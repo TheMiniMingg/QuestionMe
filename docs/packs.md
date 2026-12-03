@@ -90,8 +90,8 @@ venue so it can be found.
 tests, how items are generated, what is randomised on every run, the correct
 answer, and `answer_check`: `calc:<capability>` (graded by a tested
 calculation function) or `rubric:<name>`. Each pack has at least one
-`planted_flaw` family. Generators and grading arrive with the calculation
-sandbox; held-out items stay in the private repo.
+`planted_flaw` family. Generators, grading and model runs are described in
+[exams.md](exams.md); held-out items stay in the private repo.
 
 ## Calculation capabilities the packs need
 

@@ -1,0 +1,78 @@
+# Exams
+
+Each pack's `exam/spec.toml` lists item families (see [packs.md](packs.md#exams)). This
+page covers the code that turns a family into fresh items, grades answers, and runs an
+exam against a model. It lives in `src/questionme/exams/`.
+
+## Rules
+
+- **Code computes every number.** A numeric answer key must be a `Computed` value, which
+  only `GenContext.calc` produces: it runs a registered, tested function (W5's
+  `questionme.calc`) through a sandbox runner and tags every number in the output with
+  that run's `calc:` reference. A plain float is refused, and so is a number derived by
+  hand from a computed one (arithmetic on a `Computed` returns a plain `float`).
+- **The answer check is the one the spec names.** For `answer_check = "calc:<capability>"`
+  every item must call at least one function that `calc.capabilities.functions_for`
+  lists for that capability. `rubric:<name>` families are graded on choices and flags.
+- **Fresh and reproducible.** Each run gets new numbers from its seed; the same seed gives
+  the same items. Generators draw randomness only from `ctx.rng` or `ctx.np_rng`.
+- **Held-out items stay private.** They live in the private repo and are passed to
+  `run_exam(..., items=...)`, which marks the result `held_out`.
+
+## Writing a generator
+
+One module per pack, `src/questionme/exams/generators/<pack_id>.py`. Modules there are
+imported automatically (names starting with `_` are helpers); a private package can add
+generators through the `questionme.exams` entry-point group.
+
+```python
+from questionme.exams import GenContext, ItemDraft, flag, generator, number
+
+
+@generator("PR-EX-02")
+def drawdown_limit(ctx: GenContext) -> ItemDraft:
+    equity = [100.0]
+    for _ in range(250):
+        equity.append(round(equity[-1] * (1 + ctx.rng.gauss(0.0004, 0.012)), 4))
+    limit = round(ctx.rng.uniform(0.08, 0.2), 2)
+    out = ctx.calc("risk.drawdown", {"values": equity})
+    return ItemDraft(
+        prompt=f"An account stops trading at a {limit:.0%} drawdown from its peak ...",
+        data={"equity": equity},
+        answers=[
+            number("max_drawdown", out["max_drawdown"], rel_tol=0.01,
+                   describe="largest peak-to-trough fall, as a positive decimal"),
+            flag("limit_hit", out["max_drawdown"] >= limit,
+                 describe="true if the stop would have triggered"),
+        ],
+    )
+```
+
+Answer kinds:
+
+| Builder | Model returns | Graded as |
+|---|---|---|
+| `number(name, computed, rel_tol=, abs_tol=)` | a number (or numeric string) | within tolerance |
+| `choice(name, value, options)` | one option | case-insensitive match |
+| `flag(name, value)` | `true`/`false` | exact |
+| `pick(name, values, options)` | a list of options | exact set |
+
+An item is correct only when every key is right. Say units in `describe` ("as a decimal,
+0.05 = 5%"). A generator that raises `ExamGenerationError` (for example, a degenerate
+random draw the calculation rejects) is retried with a new draw, up to five times.
+
+`Pack.exam()` returns the exam once every family in the spec has a generator, and `None`
+until then. `tests/exams/test_pack_exams.py` requires a generator for every family of a
+wave 2 or later pack, and checks that every computed key grades as correct.
+
+## Running an exam
+
+```python
+from questionme.exams import run_exam
+
+run = await run_exam(pack.exam(), provider, "claude-...", seed=20261203)
+run.result  # ExamResult: exact model version, score, pass/fail, cost record ids
+```
+
+Each item goes to the model once at temperature 0 with a JSON answer schema. Exams on a
+real model run on the user's own machine with their own key; tests use the mock provider.
