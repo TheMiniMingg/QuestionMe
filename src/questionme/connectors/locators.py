@@ -20,7 +20,10 @@ from questionme.connectors.github import GitHubLocator
 _SCHEMES = ("file:", "git:", "github:", "mcp:", "mingstreet:", "http://", "https://")
 _OWNER = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
 _NAME = r"[A-Za-z0-9._-]{1,100}"
-_SHORT = re.compile(rf"^({_OWNER})/({_NAME})$")
+_SHORT = re.compile(
+    rf"^(?:(?:www\.)?github\.com/)?({_OWNER})/({_NAME})(?:/pull/([1-9][0-9]{{0,9}}))?/?$"
+)
+_PATHLIKE = ("/", "~", "./", "../")
 _GITHUB_HOSTS = frozenset({"github.com", "www.github.com"})
 
 
@@ -56,12 +59,16 @@ def to_locator(text: str) -> str:
 
     * A GitHub link (repository, pull request, commit, comparison, file or folder) becomes a
       ``github:`` locator; ``owner/repo`` does too, unless a folder of that name exists here.
-    * An existing folder becomes ``git:`` when it is the top of a git repository (it holds
-      ``.git``) and ``file:`` otherwise; an existing file becomes ``file:``. Paths are made
-      absolute and ``~`` is expanded.
+    * A path (one that exists, or that starts with ``/``, ``~``, ``./`` or ``../``) becomes
+      ``git:`` when it is a folder holding ``.git`` and ``file:`` otherwise. Paths are made
+      absolute and ``~`` is expanded. ``owner/repo/pull/N`` is a pull request.
     * Anything else is returned stripped, for the registry to accept or refuse.
     """
     loc = text.strip()
+    if loc.startswith(("github.com/", "www.github.com/")):
+        github = _github_url("https://" + loc)
+        if github is not None:
+            return github
     github = _github_url(loc)
     if github is not None:
         return github
@@ -69,14 +76,16 @@ def to_locator(text: str) -> str:
         return loc
     path = Path(loc).expanduser()
     try:
-        if path.exists():
-            path = path.resolve()
-            if path.is_dir() and (path / ".git").exists():
-                return git_locator(path)
-            return file_locator(path)
+        exists = path.exists()
     except OSError:
-        pass
+        exists = False
+    if exists or loc.startswith(_PATHLIKE):
+        path = path.resolve()
+        if path.is_dir() and (path / ".git").exists():
+            return git_locator(path)
+        return file_locator(path)
     short = _SHORT.fullmatch(loc)
     if short:
-        return GitHubLocator(short.group(1), short.group(2)).render()
+        owner, repo, pull = short.group(1), short.group(2).removesuffix(".git"), short.group(3)
+        return GitHubLocator(owner, repo, pull=int(pull) if pull else None).render()
     return loc
