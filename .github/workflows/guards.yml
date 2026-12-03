@@ -5,9 +5,11 @@
 #
 #   secrets     gitleaks over every commit of the pull request (or the push)
 #   data-files  tools/check_data_files.py over the tree and every commit
-#   tests       unit tests for the redaction module and the data check
 #   selftest    plants a key, a market-data CSV and a database in a scratch
 #               repo and proves both the hook and the CI checks block them
+#
+# The guards' unit tests (tests/privacy, tests/tools) run with the rest of the
+# suite in ci.yml, on macOS and Linux.
 name: guards
 
 on:
@@ -82,27 +84,6 @@ jobs:
           fi
           echo "Checking $range"
           python tools/check_data_files.py --commits "$range"
-
-  tests:
-    name: guard tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Run redaction and data-check tests
-        env:
-          PYTHONPATH: src
-        run: |
-          python -m pip install --quiet "pytest>=8"
-          python -m pytest -q -p no:cacheprovider tests/privacy tests/tools
 
   selftest:
     name: planted key and data are blocked (${{ matrix.os }})
