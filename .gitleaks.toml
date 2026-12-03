@@ -11,6 +11,14 @@ title = "QuestionMe gitleaks config"
 [extend]
 useDefault = true
 
+# Pack citation keys such as key = "almgren-chriss-2001" are author-year slugs,
+# not secrets, but the default generic-api-key rule reads `key = "..."` as one.
+[[allowlists]]
+description = "author-year citation keys in pack sources"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^[a-z]+(?:-[a-z]+)*-(?:1[89]|20)\d{2}(?:-[a-z0-9]+)*$''']
+
 [[rules]]
 id = "questionme-env-secret"
 description = "A QuestionMe secret set in a file (QUESTIONME_*_KEY, _TOKEN, _SECRET)"
