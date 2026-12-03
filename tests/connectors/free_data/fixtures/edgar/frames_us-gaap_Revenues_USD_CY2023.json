@@ -1,0 +1,27 @@
+{
+ "taxonomy": "us-gaap",
+ "tag": "Revenues",
+ "ccp": "CY2023",
+ "uom": "USD",
+ "label": "Revenues",
+ "description": "Fake.",
+ "pts": 2,
+ "data": [
+  {
+   "accn": "0000000001-24-000002",
+   "cik": 1,
+   "entityName": "Fake Example Corp",
+   "loc": "US-DE",
+   "end": "2023-12-31",
+   "val": 1200
+  },
+  {
+   "accn": "0000000002-24-000010",
+   "cik": 2,
+   "entityName": "Test Holdings Inc",
+   "loc": "US-NY",
+   "end": "2023-12-31",
+   "val": 800
+  }
+ ]
+}

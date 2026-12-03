@@ -1,0 +1,96 @@
+{
+ "cik": 1,
+ "entityName": "Fake Example Corp",
+ "facts": {
+  "dei": {
+   "EntityCommonStockSharesOutstanding": {
+    "label": "Shares outstanding",
+    "description": "x",
+    "units": {
+     "shares": [
+      {
+       "end": "2024-10-25",
+       "val": 5000000,
+       "accn": "0000000001-24-000003",
+       "fy": 2024,
+       "fp": "Q3",
+       "form": "10-Q",
+       "filed": "2024-11-01"
+      }
+     ]
+    }
+   }
+  },
+  "us-gaap": {
+   "Revenues": {
+    "label": "Revenues",
+    "description": "Fake revenue for tests.",
+    "units": {
+     "USD": [
+      {
+       "start": "2022-01-01",
+       "end": "2022-12-31",
+       "val": 1000,
+       "accn": "0000000001-23-000001",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-21",
+       "frame": "CY2022"
+      },
+      {
+       "start": "2022-01-01",
+       "end": "2022-12-31",
+       "val": 950,
+       "accn": "0000000001-24-000002",
+       "fy": 2023,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2024-02-20"
+      },
+      {
+       "start": "2023-01-01",
+       "end": "2023-12-31",
+       "val": 1200,
+       "accn": "0000000001-24-000002",
+       "fy": 2023,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2024-02-20",
+       "frame": "CY2023"
+      },
+      {
+       "start": "2024-07-01",
+       "end": "2024-09-30",
+       "val": 330,
+       "accn": "0000000001-24-000003",
+       "fy": 2024,
+       "fp": "Q3",
+       "form": "10-Q",
+       "filed": "2024-11-01",
+       "frame": "CY2024Q3"
+      }
+     ]
+    }
+   },
+   "NetIncomeLoss": {
+    "label": "Net Income (Loss)",
+    "description": "Fake.",
+    "units": {
+     "USD": [
+      {
+       "start": "2023-01-01",
+       "end": "2023-12-31",
+       "val": -40,
+       "accn": "0000000001-24-000002",
+       "fy": 2023,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2024-02-20"
+      }
+     ]
+    }
+   }
+  }
+ }
+}
