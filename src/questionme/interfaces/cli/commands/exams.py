@@ -1,0 +1,167 @@
+"""``questionme exams``: which domains the review model has passed, and ``exams run``.
+
+A review only inspects the domains whose exam the review model has passed (the competence
+gate in ``review.loop.ExamPolicy``), so a new setup runs the exams once before its first
+review. Exams go through the model layer like every other call, so the spend caps in your
+settings apply and each call writes one cost record.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated, Any
+
+import typer
+
+if TYPE_CHECKING:
+    from questionme.models.base import ModelProvider
+
+app = typer.Typer(
+    help="Exams that switch domains on for your review model.",
+    invoke_without_command=True,
+    no_args_is_help=False,
+)
+
+
+def register(root: typer.Typer) -> None:
+    root.add_typer(app, name="exams")
+
+
+def _review_choice() -> Any:
+    from questionme.config.settings import SettingsError, load_settings
+
+    try:
+        settings = load_settings()
+        return settings, settings.model_for("review")
+    except SettingsError as exc:
+        typer.echo(f"{exc}\nRun `questionme setup` to choose a model first.", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+def _exam_packs(only: list[str] | None) -> list[Any]:
+    from questionme.exams.framework import PackExam
+    from questionme.packs.loader import load_packs
+
+    packs = [p for p in load_packs() if isinstance(p.exam(), PackExam)]
+    if only:
+        unknown = sorted(set(only) - {p.id for p in packs})
+        if unknown:
+            known = ", ".join(sorted(p.id for p in packs))
+            raise typer.BadParameter(f"no exam for {', '.join(unknown)} (exams: {known})")
+        packs = [p for p in packs if p.id in only]
+    return packs
+
+
+@app.callback()
+def status(ctx: typer.Context) -> None:
+    """Show, for your review model, which domains' exams it has passed."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from questionme.review.loop import is_version_of
+    from questionme.store import Store
+
+    _, choice = _review_choice()
+    typer.echo(f"Review model: {choice.provider.value} {choice.model}")
+    with Store.open() as store:
+        for pack in _exam_packs(None):
+            results = [
+                r
+                for r in store.exam_results.find(
+                    provider=choice.provider.value, domain=pack.domain, order_by="created_at"
+                )
+                # The same match the review's competence gate uses (review.loop.ExamPolicy).
+                if is_version_of(r.model, choice.model)
+            ]
+            best = max(results, key=lambda r: (r.passed, r.score), default=None)
+            if best is None:
+                line = "not taken"
+            else:
+                state = "passed" if best.passed else "not passed"
+                line = (
+                    f"{state} ({best.items_correct}/{best.items_total}, "
+                    f"needs {best.pass_threshold:.0%})"
+                )
+            typer.echo(f"  {pack.id:<24} {line}")
+    typer.echo("\nRun them with: questionme exams run")
+
+
+class _GatedProvider:
+    """A provider that sends every call through the model layer (spend caps, cost records)
+    and remembers the cost record ids, so the exam result points at stored records."""
+
+    def __init__(self, client: Any, kind: Any, inner: ModelProvider) -> None:
+        self._client = client
+        self._kind = kind
+        self._inner = inner
+        self.cost_record_ids: list[str] = []
+
+    @property
+    def name(self) -> str:
+        return self._inner.name
+
+    def pricing(self, model: str) -> Any:
+        return self._inner.pricing(model)
+
+    async def complete(self, request: Any) -> Any:
+        call = await self._client.complete(request, provider=self._kind)
+        self.cost_record_ids.append(call.cost.id)
+        return call.response
+
+
+@app.command("run")
+def run(
+    pack: Annotated[
+        list[str] | None, typer.Argument(help="Pack ids to examine (default: every exam).")
+    ] = None,
+    items: Annotated[
+        int | None, typer.Option(min=1, max=200, help="Items per exam (default: the pack's).")
+    ] = None,
+    seed: Annotated[int | None, typer.Option(help="Seed for the generated items.")] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask before starting.")] = False,
+) -> None:
+    """Run exams against your review model and save the results."""
+    import asyncio
+    import secrets as _random
+
+    from questionme.config.secrets import SecretStore
+    from questionme.exams.runner import ExamRunAborted, run_exam
+    from questionme.models.base import ModelError
+    from questionme.models.registry import build_client, build_provider
+    from questionme.store import Store
+
+    settings, choice = _review_choice()
+    packs = _exam_packs(pack)
+    total = sum(items or p.exam().items_per_run for p in packs)
+    typer.echo(
+        f"{len(packs)} exam(s), {total} questions, one model call each, "
+        f"to {choice.provider.value} {choice.model}."
+    )
+    if not yes and not typer.confirm("Start?", default=True):
+        raise typer.Exit(code=1)
+    run_seed = seed if seed is not None else _random.randbelow(2**31)
+    secret_store = SecretStore()
+    try:
+        inner = build_provider(choice.provider, settings, secret_store)
+    except ModelError as exc:
+        typer.echo(f"{exc}\nRun `questionme setup` to add the key.", err=True)
+        raise typer.Exit(code=2) from exc
+    failed = 0
+    with Store.open() as store:
+        client = build_client(store, settings, secret_store, providers={choice.provider: inner})
+        for p in packs:
+            gated = _GatedProvider(client, choice.provider, inner)
+            try:
+                done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
+            except ExamRunAborted as exc:
+                failed += 1
+                typer.echo(f"  {p.id:<24} stopped: {exc}", err=True)
+                continue
+            result = done.result.model_copy(update={"cost_record_ids": gated.cost_record_ids})
+            store.exam_results.add(result)
+            state = "passed" if result.passed else "not passed"
+            typer.echo(
+                f"  {p.id:<24} {state} ({result.items_correct}/{result.items_total}, "
+                f"needs {result.pass_threshold:.0%})"
+            )
+    typer.echo(f"\nSeed {run_seed}. Reviews now inspect the domains marked passed.")
+    if failed:
+        raise typer.Exit(code=1)

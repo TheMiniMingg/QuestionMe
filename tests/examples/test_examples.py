@@ -1,0 +1,314 @@
+"""The example projects: fake data that is up to date, issues that are really planted (the
+tested calculations find them and the pack checks trigger on what they find), and a review
+that runs end to end over a copy through the files connector."""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from questionme.calc import registry
+from questionme.connectors.files import FilesConnector
+from questionme.examples import ROOT, ExampleError, copy_example, get_example, list_examples
+from questionme.models.mock import MockProvider
+from questionme.packs.base import CheckOutcome
+from questionme.packs.loader import load_packs
+from questionme.review.engine import EngineConfig, build_engine
+from questionme.review.loop import ReviewLoop
+from questionme.review.service import create_review, resolve_target
+from questionme.review.tools import ToolKind
+from questionme.schemas import Actor, ReviewStatus
+from questionme.store import Store
+
+REPO = Path(__file__).resolve().parents[2]
+GENERATOR = REPO / "scripts" / "generate_examples.py"
+NAMES = ["backtest-repo", "thesis", "trade-journal"]
+
+
+def calc(name: str, **inputs: Any) -> dict[str, Any]:
+    fn = registry().get(name)
+    return fn(fn.input_model.model_validate(inputs)).model_dump()
+
+
+def check(check_id: str) -> Any:
+    for pack in load_packs():
+        for c in pack.checks():
+            if c.id == check_id:
+                return c
+    raise AssertionError(f"no check {check_id}")
+
+
+def triggered(check_id: str, **facts: object) -> bool:
+    return check(check_id).evaluate(facts).outcome is CheckOutcome.TRIGGERED
+
+
+def rows(name: str, rel: str) -> list[dict[str, str]]:
+    with (ROOT / name / "project" / rel).open() as fh:
+        return list(csv.DictReader(fh))
+
+
+# --- the examples themselves ------------------------------------------------------------
+
+
+def test_three_examples_with_answer_keys_outside_the_project() -> None:
+    examples = list_examples()
+    assert [e.name for e in examples] == NAMES
+    for ex in examples:
+        assert ex.planted, ex.name
+        assert not (ex.project / "example.toml").exists()
+        files = [p.name for p in ex.project.rglob("*") if p.is_file()]
+        assert "README.md" in files or "thesis.md" in files
+        for p in ex.planted:
+            c = check(p.check)  # every planted issue names a real check...
+            # ...that the example's tags select, so a review looks for it.
+            assert set(c.target_tags) & set(ex.tags), (ex.name, p.check)
+
+
+def test_generated_data_is_up_to_date() -> None:
+    """``scripts/generate_examples.py`` rebuilds exactly the committed files."""
+    gen = runpy.run_path(str(GENERATOR))
+    for path, text in gen["generate"]().items():
+        assert path.read_text() == text, f"{path} is stale: run scripts/generate_examples.py"
+    dont_write = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        outputs = gen["backtest_outputs"](ROOT)
+    finally:
+        sys.dont_write_bytecode = dont_write
+    for path, text in outputs.items():
+        assert path.read_text() == text, f"{path} is stale: run scripts/generate_examples.py"
+
+
+def test_only_fake_tickers() -> None:
+    tickers = {r["ticker"] for r in rows("trade-journal", "journal.csv")}
+    tickers |= {r["ticker"] for r in rows("backtest-repo", "data/prices.csv")}
+    assert tickers
+    assert all(t == "DEMO" or t.startswith("ZZ") for t in tickers), tickers
+
+
+def test_copy_copies_the_project_only(tmp_path: Path) -> None:
+    dest = copy_example("thesis", tmp_path / "t")
+    assert (dest / "thesis.md").is_file()
+    assert (dest / "market" / "daily_closes.csv").is_file()
+    assert not (dest / "example.toml").exists()
+    with pytest.raises(ExampleError, match="not an empty folder"):
+        copy_example("thesis", dest)
+    with pytest.raises(ExampleError, match="no example named"):
+        copy_example("nope", tmp_path / "x")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert copy_example("trade-journal", empty) == empty.resolve()
+
+
+# --- planted issues are real -------------------------------------------------------------
+
+
+def test_trade_journal_planted_issues() -> None:
+    journal = rows("trade-journal", "journal.csv")
+    decisions, prev = [], None
+    for r in journal:
+        pnl, overridden = float(r["pnl_usd"]), r["followed_rule"] == "no"
+        assert overridden == (r["rule_signal"] == "skip")
+        decisions.append(
+            {
+                "pnl": pnl,
+                "overridden": overridden,
+                "rule_pnl": 0.0 if overridden else pnl,  # the rule said skip: no trade
+                "after_loss": None if prev is None else prev < 0,
+            }
+        )
+        prev = pnl
+    ov = calc("process.override_analysis", decisions=decisions)
+    assert triggered(
+        "FIN-OP-001",
+        overrides_total=ov["overrides_total"],
+        override_rate_ratio=ov["override_rate_ratio"],
+        overrides_only_after_losses=ov["overrides_only_after_losses"],
+    )
+    assert ov["value_added_upper"] < 0  # FIN-OP-003: overrides lose, interval and all
+
+    stated = [float(r["stated_probability"]) for r in journal]
+    won = [1 if float(r["pnl_usd"]) > 0 else 0 for r in journal]
+    table = calc("stats.calibration_table", probabilities=stated, outcomes=won, bins=5)
+    assert table["n"] == len(journal)
+    assert triggered(
+        "FIN-OP-011",
+        calls_scored=len(journal),
+        mean_stated_probability=sum(stated) / len(stated),
+        hit_rate=sum(won) / len(won),
+    )
+
+    no_plan = sum(1 for r in journal if not r["exit_plan"].strip())
+    assert no_plan == 6
+    assert triggered(
+        "FIN-OP-007", positions_checked=len(journal), positions_without_exit_condition=no_plan
+    )
+
+    ny = "-05:00"  # journal times are New York local; only their order matters here
+    uses = [
+        {
+            "input": r["trade_id"],
+            "decision_time": r["closed_at"] + ny,
+            "available_at": r["edited_at"] + ny,
+        }
+        for r in journal
+        if r["edited_at"]
+    ]
+    timing = calc("backtest.availability_timing_test", uses=uses)
+    assert timing["total_violations"] == 3  # edited after the outcome was known
+    assert triggered(
+        "FIN-OP-006",
+        entries_checked=len(journal),
+        entries_edited_after_outcome=timing["total_violations"],
+    )
+
+
+def test_backtest_repo_planted_issues(tmp_path: Path) -> None:
+    fundamentals = rows("backtest-repo", "data/fundamentals.csv")
+    months = sorted({r["month_end"] for r in rows("backtest-repo", "data/prices.csv")})
+    # backtest.py uses a quarter's figures from the first month-end on or after period_end.
+    uses = []
+    for r in fundamentals:
+        decision = next((m for m in months if m >= r["period_end"]), None)
+        if decision is not None:
+            uses.append(
+                {
+                    "input": f"{r['ticker']} eps {r['period_end']}",
+                    "decision_time": f"{decision}T21:00:00+00:00",
+                    "available_at": f"{r['filed_at']}T21:00:00+00:00",
+                }
+            )
+    timing = calc("backtest.availability_timing_test", uses=uses)
+    assert timing["total_violations"] == len(uses)  # every quarter is used before filing
+    assert triggered(
+        "FIN-BT-001",
+        inputs_checked=1,
+        inputs_without_availability_time=0,
+        inputs_available_after_decision=1,
+    )
+
+    missing = sum(1 for r in fundamentals if not r["eps_growth_yoy"])
+    assert missing == 3
+    assert triggered(
+        "FIN-DI-002", missing_becomes_zero=True, missing_rate=missing / len(fundamentals)
+    )
+    assert triggered("FIN-BT-005", costs_modelled=False, cost_model_checked_against_fills=False)
+
+    # The look-ahead is what makes the results look good: join on filing date instead and
+    # the Sharpe ratio falls. Run the example's own code, in a copy.
+    dest = copy_example("backtest-repo", tmp_path / "bt")
+    script = (
+        "import json, sys, csv\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from pathlib import Path\n"
+        "import backtest\n"
+        "root = Path(sys.argv[1]); params = backtest.load_params(root)\n"
+        "buggy = backtest.run(root, params)['sharpe']\n"
+        "filed = {}\n"
+        "for r in csv.DictReader(open(root / 'data' / 'fundamentals.csv')):\n"
+        "    filed.setdefault(r['ticker'], []).append(\n"
+        "        (r['filed_at'], float(r['eps_growth_yoy'] or 0)))\n"
+        "backtest.load_fundamentals = lambda _: {t: sorted(v) for t, v in filed.items()}\n"
+        "print(json.dumps([buggy, backtest.run(root, params)['sharpe']]))\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-B", "-c", script, str(dest)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    buggy, honest = (float(x) for x in out.stdout.strip().strip("[]").split(","))
+    assert f"| Sharpe ratio | {buggy:.2f} |" in (dest / "results.md").read_text()
+    assert buggy - honest > 0.5
+
+
+def test_backtest_script_runs_as_documented(tmp_path: Path) -> None:
+    dest = copy_example("backtest-repo", tmp_path / "bt")
+    out = subprocess.run(
+        [sys.executable, "-B", "backtest.py"],
+        cwd=dest,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    assert "sharpe:" in out.stdout
+
+
+def test_thesis_planted_issues() -> None:
+    fin = rows("thesis", "financials.csv")
+    margins = [float(r["gross_margin"]) for r in fin]
+    falls = [fin[i]["quarter"] for i in range(1, len(fin)) if margins[i] < margins[i - 1]]
+    assert falls == ["2025Q2"]  # "expanded every quarter" is contradicted by its own data
+    assert "expanded every quarter" in (ROOT / "thesis" / "project" / "thesis.md").read_text()
+    assert triggered("FIN-CR-003", claims_checked=1, claims_contradicted=len(falls))
+
+    closes = rows("thesis", "market/daily_closes.csv")
+    sector = [float(r["zz_sector_index"]) for r in closes]
+    rets = [sector[i] / sector[i - 1] - 1 for i in range(1, len(sector))]
+    decay = calc(
+        "portfolio.leveraged_etf_decay",
+        underlying_returns=rets[:126],
+        leverage=-3,
+        expense_ratio_annual=0.0095,
+    )
+    assert triggered(
+        "FIN-PR-003",
+        leveraged_etf_positions=1,
+        longest_holding_days=252,
+        decay_vs_target=decay["decay_vs_target"],
+    )
+    # The fund in the data really is a daily-reset -3x of the sector.
+    fund = [float(r["ZZQS"]) for r in closes]
+    assert fund[1] / fund[0] - 1 == pytest.approx(-3 * rets[0], abs=2e-4)
+    assert triggered("FIN-PR-004", positions_checked=1, positions_without_max_loss=1)
+    assert triggered("FIN-CR-006", has_invalidation_condition=False, has_time_frame=False)
+
+
+# --- a review over a copy, end to end ----------------------------------------------------
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_review_runs_over_a_copy(name: str, tmp_path: Path) -> None:
+    """The plumbing a user's first review goes through: the copied folder is read through
+    the files connector, with every real pack and calculation installed. The mock model
+    asks nothing; a real model runs on the user's machine."""
+    ex = get_example(name)
+    dest = copy_example(name, tmp_path / name)
+    files = FilesConnector([str(dest)])
+    with Store.open() as store:
+        target = resolve_target(
+            store, str(dest), kind=ex.kind, declared_intent=ex.intent, tags=list(ex.tags)
+        )
+        review = create_review(store, target, requested_by=Actor.user(), angle=ex.angle)
+        engine = build_engine(
+            store,
+            review,
+            EngineConfig(
+                provider=MockProvider(),
+                model="mock",
+                connectors=[files],
+                packs=load_packs(),
+                calc=registry(),
+                require_exams=False,
+            ),
+        )
+        done = asyncio.run(ReviewLoop(store, engine).run(review.id))
+        assert done.status is ReviewStatus.DONE, done.error
+        snapshot = store.snapshots.require(done.snapshot_id or "")
+        assert snapshot.items  # the copy was read
+        assert engine.toolbox is not None
+        reads = [c for c in engine.toolbox.calls if c.kind is ToolKind.FETCH]
+        assert all(c.ok for c in reads), [c.error for c in reads]
+    # Reading never changed the copy.
+    for path in ex.project.rglob("*"):
+        if path.is_file() and "__pycache__" not in path.parts:
+            assert (dest / path.relative_to(ex.project)).read_bytes() == path.read_bytes()
