@@ -85,3 +85,18 @@ def forge(inputs: Target) -> Done:
 def environment(inputs: Target) -> Done:
     """Report the environment variable names the worker sees."""
     return Done(detail=",".join(sorted(os.environ)))
+
+
+@calc("testonly.remount_escape")
+def remount_escape(inputs: Target) -> Done:
+    """Native code (ctypes, which the audit hook does not stop) remounts ``/`` read-write,
+    then writes outside scratch. Linux only."""
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    ms_remount, ms_bind = 32, 4096
+    for mp in ("/", os.path.dirname(inputs.path)):
+        libc.mount(None, mp.encode(), None, ms_remount | ms_bind, None)
+    with open(inputs.path, "w") as fh:
+        fh.write("escaped")
+    return Done(detail="written")

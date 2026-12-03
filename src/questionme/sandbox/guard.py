@@ -70,6 +70,7 @@ PATH_EVENTS: dict[str, tuple[int, ...]] = {
     "shutil.copyfile": (1,),
     "shutil.copytree": (1,),
     "shutil.make_archive": (0,),
+    "sqlite3.connect": (0,),
 }
 
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC

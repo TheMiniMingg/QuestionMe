@@ -6,8 +6,9 @@ scratch folder:
 * ``sandbox_exec`` (macOS): a Seatbelt profile denying network, process creation and file
   writes outside scratch.
 * ``linux_namespaces`` (Linux): new user, network and mount namespaces; every mount is
-  remounted read-only and only scratch is bound back writable. No root needed, but the
-  kernel must allow unprivileged user namespaces.
+  remounted read-only and only scratch is bound back writable, then every capability is
+  dropped (``setpriv``) so the worker cannot remount anything writable again. No root
+  needed, but the kernel must allow unprivileged user namespaces.
 * ``docker``: a container with ``--network none``, a read-only root, no capabilities and an
   unprivileged user, with scratch bind-mounted. Needs the ``questionme-sandbox`` image
   (``docker build -f src/questionme/sandbox/Dockerfile -t questionme-sandbox .``).
@@ -45,19 +46,21 @@ PREFERENCE = {
 DEFAULT_DOCKER_IMAGE = "questionme-sandbox:latest"
 
 #: Runs inside new user + mount (+ network) namespaces: bind scratch onto itself, make every
-#: mount read-only, then make scratch writable again, and exec the worker.
-#: $1 is the scratch path; the rest is the command. Mount points with escaped characters
-#: are skipped (they stay as they were, and the in-process guard still applies).
+#: mount read-only, make scratch writable again, then drop every capability and exec the
+#: worker. Without the drop, the worker is root in its user namespace and could simply
+#: remount ``/`` read-write. $1 is the scratch path, $2 the setpriv binary; the rest is the
+#: command. Mount points with escaped characters are skipped (they stay as they were, and
+#: the in-process guard still applies).
 LINUX_MOUNT_SCRIPT = r"""
 set -u
-scratch="$1"; shift
+scratch="$1"; setpriv="$2"; shift 2
 mount --bind "$scratch" "$scratch" || exit 97
 while read -r _ _ _ _ mp _; do
   case "$mp" in *\\*) continue;; esac
   mount -o remount,bind,ro "$mp" 2>/dev/null
 done < /proc/self/mountinfo
 mount -o remount,bind,rw "$scratch" || exit 98
-exec "$@"
+exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all -- "$@"
 """
 
 
@@ -100,6 +103,7 @@ def wrap_command(
     if isolation is Isolation.LINUX_NAMESPACES:
         exe = shutil.which("unshare") or "/usr/bin/unshare"
         sh = shutil.which("sh") or "/bin/sh"
+        setpriv = shutil.which("setpriv") or "/usr/bin/setpriv"
         return [
             exe,
             "--user",
@@ -113,6 +117,7 @@ def wrap_command(
             LINUX_MOUNT_SCRIPT,
             "sh",
             scratch,
+            setpriv,
             *worker_cmd,
         ]
     exe = shutil.which("docker") or "docker"
@@ -158,7 +163,9 @@ def _probe(isolation: Isolation, docker_image: str) -> bool:
     ):
         return False
     if isolation is Isolation.LINUX_NAMESPACES and (
-        not sys.platform.startswith("linux") or not shutil.which("unshare")
+        not sys.platform.startswith("linux")
+        or not shutil.which("unshare")
+        or not shutil.which("setpriv")
     ):
         return False
     if isolation is Isolation.DOCKER:

@@ -226,6 +226,11 @@ def test_os_layer_alone_blocks_escape(iso: Isolation, tmp_path: Path) -> None:
     assert s.run(req("testonly.write_scratch")).ok
     if iso is Isolation.SANDBOX_EXEC:
         assert not s.run(req("testonly.spawn")).ok
+    if iso is Isolation.LINUX_NAMESPACES:
+        # The worker is root in its user namespace; without dropping capabilities it could
+        # remount everything writable again.
+        assert not s.run(req("testonly.remount_escape", path=str(target))).ok
+        assert not target.exists()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")

@@ -59,11 +59,14 @@ use the pack's fact names where one applies (`events_per_predictor`, `max_strike
 from questionme.calc import CalcInput, CalcOutput
 from questionme.calc._framework import calc
 
+
 class In(CalcInput):
     x: float
 
+
 class Out(CalcOutput):
     doubled: float
+
 
 @calc("myarea.double", version="1")  # models are read from the type hints
 def double(inputs: In) -> Out:
@@ -87,7 +90,9 @@ Two layers stop a calculation from reaching anything:
    - macOS: `sandbox-exec` with a profile that denies network, new processes and writes
      outside the scratch folder.
    - Linux: `unshare` into new user, network and mount namespaces; every mount is remounted
-     read-only and only scratch is writable. Needs unprivileged user namespaces.
+     read-only, only scratch is writable, and `setpriv` then drops every capability so the
+     worker (root inside its namespace) cannot remount anything writable again. Needs
+     unprivileged user namespaces and util-linux's `setpriv`.
    - Docker (either platform): `--network none --read-only --cap-drop ALL`, an unprivileged
      user, scratch bind-mounted. Build the image with
      `docker build -f src/questionme/sandbox/Dockerfile -t questionme-sandbox .`
@@ -111,15 +116,29 @@ response. Each must fail, with the guard on and (for the OS layer) with the guar
 from questionme.calc import registry
 from questionme.sandbox import CalcRequest, default_runner
 
-calc = registry()          # W6: EngineConfig.calc
-sandbox = default_runner() # W6: ToolBox(sandbox=...); W7 exam answer checks
-result = sandbox.run(CalcRequest(function="stats.wilson_interval",
-                                 inputs={"successes": 7, "trials": 12}))
-result.ref        # "calc:..." for citations
+calc = registry()  # W6: EngineConfig.calc
+sandbox = default_runner()  # W6: ToolBox(sandbox=...); W7 exam answer checks
+result = sandbox.run(
+    CalcRequest(function="stats.wilson_interval", inputs={"successes": 7, "trials": 12})
+)
+result.ref  # "calc:..." for citations
 result.sandboxed  # False only on the plain-process fallback
 ```
 
 `InProcessRunner` runs the same functions without isolation, for tests and quick scripts.
+
+### Before model-written code (roadmap step 6)
+
+Today the worker only runs registered, tested functions, so the sandbox is defence in depth.
+Before it runs code a model wrote, tighten these:
+
+- The macOS profile starts from `(allow default)`. It denies network, process creation and
+  writes, but still allows file reads and Mach IPC to system services, which a hostile
+  program could use as a side channel. Step 6 should move to a deny-by-default profile.
+- The audit hook does not see native code (`ctypes`, C extensions). The OS layer is the real
+  barrier; `tests/sandbox` checks it with the hook switched off, including a `ctypes`
+  remount attempt on Linux.
+- Reads are not restricted on any backend, and a result can carry what a calculation read.
 
 ## Free data: FRED/ALFRED and SEC EDGAR
 
