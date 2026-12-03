@@ -1,0 +1,72 @@
+id = "FIN-PR-006"
+title = "No drawdown limit, or nothing happens when it is hit"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["sizing_and_drawdowns"]
+sources = ["grossman-zhou-1993", "chekhlov-uryasev-zabarankin-2005"]
+
+[applies_when]
+text = "An account, engine or strategy trades with real or paper money."
+target_tags = ["portfolio", "risk", "engine", "account"]
+
+[[context_needed]]
+fact = "drawdown_limit_defined"
+type = "bool"
+source = "tool"
+description = "Whether a drawdown limit for the account or strategy exists in code, config or written rules."
+
+[[context_needed]]
+fact = "drawdown_action_defined"
+type = "bool"
+source = "tool"
+description = "Whether what happens at the limit is defined (cut size, stop new trades, review)."
+
+[investigate]
+steps = [
+  "Search code, config and written rules for a drawdown limit.",
+  "Check that reaching it changes behaviour: lower sizing, no new entries, or an alert.",
+]
+calcs = ["drawdown"]
+
+[trigger]
+expr = "not drawdown_limit_defined or not drawdown_action_defined"
+text = "There is no drawdown limit, or reaching it changes nothing."
+
+[finding]
+pattern = "Drawdown limit defined: {drawdown_limit_defined}; action at the limit defined: {drawdown_action_defined}."
+
+[question]
+pattern = "How far below its peak should this account or strategy be allowed to fall before sizing is cut or trading pauses?"
+why_it_matters = "Without a limit wired to an action, a losing streak runs until someone happens to notice."
+
+[resolving_evidence]
+text = "A written limit with an automated or scheduled action at the limit."
+
+[[reopen]]
+fact = "drawdown_limit_defined"
+change = "any"
+
+[[reopen]]
+fact = "drawdown_action_defined"
+change = "any"
+
+[[fixtures]]
+name = "no limit at all"
+expect = "triggered"
+facts = { drawdown_limit_defined = false, drawdown_action_defined = false }
+
+[[fixtures]]
+name = "limit but no action"
+expect = "triggered"
+facts = { drawdown_limit_defined = true, drawdown_action_defined = false }
+
+[[fixtures]]
+name = "limit with an action"
+expect = "clear"
+facts = { drawdown_limit_defined = true, drawdown_action_defined = true }
+
+[[fixtures]]
+name = "action not checked"
+expect = "insufficient_context"
+facts = { drawdown_limit_defined = true }
