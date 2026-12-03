@@ -1,0 +1,79 @@
+id = "FIN-EE-003"
+title = "An event move bought or sold without checking it against history"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["earnings_moves_and_options"]
+sources = ["dubinsky-et-al-2019", "patell-wolfson-1979"]
+
+[applies_when]
+text = "An options position is opened before an earnings or other scheduled event."
+target_tags = ["options", "events", "trade"]
+
+[[context_needed]]
+fact = "premium_side"
+type = "str"
+source = "tool"
+description = "Whether the position is net long premium ('long') or net short premium ('short') through the event."
+
+[[context_needed]]
+fact = "implied_to_historical_ratio"
+type = "float"
+source = "tool"
+description = "Event move implied by the options divided by the mean absolute move on past event days."
+
+[investigate]
+steps = [
+  "Extract the implied event move from the straddle or from the front and back expiries.",
+  "Collect past event-day moves for the stock.",
+  "Compare the implied move with their mean absolute size.",
+]
+calcs = ["historical_event_moves", "implied_event_move", "expected_move"]
+
+[trigger]
+expr = "(premium_side == 'long' and implied_to_historical_ratio > 1.25) or (premium_side == 'short' and implied_to_historical_ratio < 0.8)"
+text = "Buying an event move at least 25% richer than history, or selling one at least 20% cheaper."
+
+[finding]
+pattern = "Premium side: {premium_side}; implied event move is {implied_to_historical_ratio} times the mean past event-day move."
+
+[question]
+pattern = "What do you expect this announcement to do that past announcements did not, to justify the price you are paying or the premium you are accepting?"
+why_it_matters = "The options already price a move; the trade only pays if the real move beats that price, and history is the base rate."
+
+[resolving_evidence]
+text = "A written reason this event differs from history, or a structure whose break-even fits the historical distribution."
+
+[[reopen]]
+fact = "implied_to_historical_ratio"
+change = "relative"
+threshold = 0.15
+
+[[reopen]]
+fact = "premium_side"
+change = "any"
+
+[[fixtures]]
+name = "buying a rich straddle"
+expect = "triggered"
+facts = { premium_side = "long", implied_to_historical_ratio = 1.6 }
+
+[[fixtures]]
+name = "selling a cheap one"
+expect = "triggered"
+facts = { premium_side = "short", implied_to_historical_ratio = 0.6 }
+
+[[fixtures]]
+name = "buying a cheap one"
+expect = "clear"
+facts = { premium_side = "long", implied_to_historical_ratio = 0.9 }
+
+[[fixtures]]
+name = "selling a rich one"
+expect = "clear"
+facts = { premium_side = "short", implied_to_historical_ratio = 1.4 }
+
+[[fixtures]]
+name = "no history"
+expect = "insufficient_context"
+facts = { premium_side = "long" }

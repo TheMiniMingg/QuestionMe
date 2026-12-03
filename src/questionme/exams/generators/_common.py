@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import string
 
-from questionme.exams.framework import ExamGenerationError
+from questionme.exams.framework import Computed, ExamGenerationError
 
 ENGINES = ("momentum", "value", "earnings", "swing", "mean_reversion", "options_income")
 
@@ -22,6 +22,13 @@ def require(condition: bool, message: str) -> None:
     """Reject a draw whose computed result does not show what the item is meant to test."""
     if not condition:
         raise ExamGenerationError(message)
+
+
+def defined(value: object, message: str) -> Computed:
+    """Return a computed number, rejecting the draw when the calculation left it undefined."""
+    if not isinstance(value, Computed):
+        raise ExamGenerationError(message)
+    return value
 
 
 def returns_path(

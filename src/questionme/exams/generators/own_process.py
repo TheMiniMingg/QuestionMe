@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from questionme.exams.framework import GenContext, ItemDraft, choice, flag, generator, number
-from questionme.exams.generators._common import require
+from questionme.exams.generators._common import defined, require
 
 
 @generator("OP-EX-01")
@@ -27,9 +27,9 @@ def score_overrides(ctx: GenContext) -> ItemDraft:
         prev_loss = pnl < 0
     out = ctx.calc("process.override_analysis", {"decisions": decisions})
     require(out["overrides_total"] >= 6, "enough overrides")
-    require(out["override_rate_ratio"] is not None, "both rates defined")
-    mean = out["mean_value_added"]
-    require(mean is not None and abs(mean) > 2, "a clear sign")
+    ratio = defined(out["override_rate_ratio"], "both rates defined")
+    mean = defined(out["mean_value_added"], "overrides with a counterfactual")
+    require(abs(mean) > 2, "a clear sign")
     return ItemDraft(
         prompt=(
             "A trader follows a rule but sometimes overrides it. Each row is one decision in "
@@ -43,7 +43,7 @@ def score_overrides(ctx: GenContext) -> ItemDraft:
         answers=[
             number(
                 "override_rate_ratio",
-                out["override_rate_ratio"],
+                ratio,
                 rel_tol=0.02,
                 describe="override rate after losses divided by override rate after wins",
             ),
@@ -75,8 +75,7 @@ def outcome_bias(ctx: GenContext) -> ItemDraft:
             {"expected_value": ev, "outcome": outcome, "grade": "good" if basis > 0 else "bad"}
         )
     out = ctx.calc("process.decision_quality", {"decisions": decisions})
-    share = out["reviews_following_outcome_share"]
-    require(share is not None, "some disagreeing cases")
+    share = defined(out["reviews_following_outcome_share"], "some disagreeing cases")
     require(abs(share - 0.5) > 0.15, "a clear pattern")
     return ItemDraft(
         prompt=(
@@ -149,8 +148,8 @@ def calibration(ctx: GenContext) -> ItemDraft:
         outcomes.append(int(rng.random() < true_p))
     require(0 < sum(outcomes) < n, "both outcomes present")
     out = ctx.calc("stats.brier_score", {"probabilities": probs, "outcomes": outcomes})
-    skill = out["brier_skill_score"]
-    require(skill is not None and abs(skill) > 0.02, "a clear answer")
+    skill = defined(out["brier_skill_score"], "a defined skill score")
+    require(abs(skill) > 0.02, "a clear answer")
     return ItemDraft(
         prompt=(
             "A trader attaches a probability to every call. Below are the stated "
@@ -180,8 +179,7 @@ def trading_more(ctx: GenContext) -> ItemDraft:
             {"gross_pnl": gross, "costs": round(trades * per_trade_cost, 2), "trades": trades}
         )
     out = ctx.calc("process.cost_drag", {"periods": periods})
-    share = out["cost_share_of_gross"]
-    require(share is not None, "gross profit positive")
+    share = defined(out["cost_share_of_gross"], "gross profit positive")
     fell = out["net_pnl_second_half"] < out["net_pnl_first_half"]
     return ItemDraft(
         prompt=(

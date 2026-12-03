@@ -7,6 +7,7 @@ import numpy as np
 from questionme.exams.framework import GenContext, ItemDraft, choice, flag, generator, number
 from questionme.exams.generators._common import (
     ENGINES,
+    defined,
     equity_curve,
     require,
     returns_path,
@@ -197,8 +198,8 @@ def kelly_uncertain_edge(ctx: GenContext) -> ItemDraft:
             "fraction_of_kelly": 1.0,
         },
     )
-    low = out["kelly_at_lower_bound"]
-    require(low is not None and abs(low) > 0.005, "lower bound not on the edge")
+    low = defined(out["kelly_at_lower_bound"], "a Kelly fraction at the lower bound")
+    require(abs(low) > 0.005, "lower bound not on the edge")
     return ItemDraft(
         prompt=(
             f"A setup wins {p:.1%} of the time in testing (lower 95% bound {lower:.1%}) and "

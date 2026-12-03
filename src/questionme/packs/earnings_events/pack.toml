@@ -1,0 +1,14 @@
+id = "earnings_events"
+name = "Earnings and corporate events"
+version = "0.1.0"
+domain = 7
+wave = 2
+check_prefix = "FIN-EE"
+depends_on = ["core_reasoning", "probability", "derivatives", "backtesting", "execution"]
+summary = """
+How scheduled events catch positions out: earnings and other events inside a holding
+period that the plan never mentions, estimated dates treated as confirmed, event moves
+bought or sold without comparing them with history, event-day losses beyond the position
+limit, index rebalances and lockup expiries, ex-dividend drops, expiry-week pinning,
+peers' announcements, and post-earnings drift assumed without testing it after costs.
+"""
