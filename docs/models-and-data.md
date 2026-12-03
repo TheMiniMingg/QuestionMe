@@ -1,0 +1,128 @@
+# Models, keys, spend and your data
+
+This page covers workstream W2: the model layer, secrets, settings, and the `setup`,
+`export`, `import`, `backup`, `bundle` and `costs` commands.
+
+## Setup
+
+```sh
+questionme setup
+```
+
+Setup asks only for what it cannot find out itself:
+
+- **Provider and key.** A key already in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, or already
+  in the keychain, is used without asking. A local model server that is running (Ollama on
+  port 11434, LM Studio on 1234) is offered. Otherwise it asks once and stores the key in
+  the system keychain (the macOS Keychain on a Mac).
+- **FRED key** (free) and the **SEC EDGAR contact** name and email, which EDGAR asks every
+  automated client to send. The contact defaults to your git `user.name` and `user.email`.
+- **Backup folder.** Refused if it is inside any git working tree or inside the data folder.
+- **Test call.** One short call that shows its exact model version and cost.
+
+Run it again any time to change something. For scripts and CI:
+
+```sh
+echo "$KEY" | questionme setup --yes --provider anthropic --key-stdin --check
+questionme setup --yes --provider openai_compatible --base-url http://localhost:11434/v1 --model llama3.3
+```
+
+Keys are never accepted as command-line arguments (they would land in shell history). A key
+piped with `--key-stdin` replaces the stored one.
+
+## Where things live
+
+| What | Where | In exports, backups, bundles? |
+| --- | --- | --- |
+| Model keys, FRED key, tokens | Keychain (service `questionme`) or environment variables | Never |
+| Settings (no secrets) | `settings.json` in the data folder | Exports and backups; bundles get only its shape |
+| Records, cost log | `questionme.db` in the data folder | Exports and backups; bundles get counts and structure |
+
+Secrets are read in this order: `QUESTIONME_<NAME>` (for example
+`QUESTIONME_ANTHROPIC_API_KEY`), then the provider's usual variable (`ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `FRED_API_KEY`, `GITHUB_TOKEN`), then the keychain. Set
+`QUESTIONME_NO_KEYRING=1` to skip the keychain (containers, CI). The settings file refuses
+anything shaped like a key, so a key pasted into the wrong prompt is never written there.
+
+## Model layer
+
+Code calls models through one client, `questionme.models.ModelClient` (build it with
+`build_client(store, settings)`):
+
+```python
+call = await client.ask("map", "Describe this repository", sources=["git:engine"])
+call.response.text  # the output
+call.response.model  # the exact model version that answered
+call.cost.cost_usd  # dollars, computed by code from the provider's usage report
+```
+
+- **Providers:** `anthropic` (official SDK, streaming, structured output through JSON
+  Schema, no sampling parameters, no server-side fallback to another model), `openai` and
+  `openai_compatible` (Chat Completions; works with Ollama, LM Studio, vLLM), and `mock`
+  (deterministic and offline, for tests and cloud sessions).
+- **One model or one per step.** `default_model` in settings, and `step_models` keyed by
+  purpose or a prefix ending in `:` (for example `exam:` for every exam). A provider is set
+  up on first use, so one missing its key fails only the steps routed to it.
+- **Endpoints.** Anthropic and OpenAI calls go to their official endpoints unless
+  settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored.
+- **Every call writes one cost record** with the exact model version, tokens (uncached,
+  cached, cache writes, output), dollars and latency. Prices come from the built-in table
+  (`models/pricing.py`, with its date and sources), or your overrides in `prices`. A model
+  with no known price is costed at the provider's most expensive rate and marked as an
+  estimate, so a spend cap still holds. Calls to a model on this machine cost $0.
+- **Spend caps are enforced in code, before the call,** against the call's worst case
+  (the prompt counted high, at 1 token per 2 ASCII characters and 2 per other character,
+  plus the full `max_tokens` of output):
+  per call (default $2), per review (the review's own budget, else $2) and per calendar
+  month in UTC (default $50). Parallel calls reserve their worst case, so they cannot jointly
+  overshoot a cap. Separate processes each can overshoot by at most the calls they have in
+  flight. A call that times out or loses its connection may still be billed, so it
+  records its worst case as an estimate.
+- **Source policies:** `source_policies` can mark a source `local_only` (its content may
+  only go to a model on this machine) or `never`. A key covers names under it:
+  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.
+
+`questionme costs` shows spend by model for this month (or `--month 2026-11`, `--all`,
+`--review <id>`) and the most recent calls with their cost.
+
+## Export, import and backup
+
+```sh
+questionme export                      # to exports/ in the data folder
+questionme export ~/Desktop/qm.zip
+questionme import ~/Desktop/qm.zip --dry-run
+questionme import ~/Desktop/qm.zip
+```
+
+An export is one zip with every record, the settings and any other data files, each
+checksummed. Import adds what is missing and never overwrites: a record that differs from
+your copy is kept as yours and listed (`--on-conflict fail` imports nothing instead).
+Settings are imported only when you have none, or with `--replace-settings`.
+
+Backups use the same format, so a backup is restored with `questionme import`.
+
+```sh
+questionme backup run                  # now, to the folder from setup
+questionme backup schedule             # hourly check; backs up when one is due
+questionme backup status
+questionme backup unschedule
+```
+
+On macOS the schedule is a launchd agent (`~/Library/LaunchAgents/io.questionme.backup.plist`)
+that runs every hour and at login; launchd catches up after the Mac sleeps, and
+`backup run --if-due` does nothing until a backup is due (every 24 hours by default). On
+Linux it is a systemd user timer with `Persistent=true`. Only the newest 14 backups are kept;
+only files named `questionme-backup-*.zip` are ever deleted.
+
+## Bug reports
+
+```sh
+questionme bundle --review rev_...
+```
+
+A bundle is built from an allowlist: versions, platform, table counts, the shape of the
+settings, model names, token counts, costs and the structure of one review (statuses, kinds,
+severities, ids, timestamps). Every other value, including all text from your sources and
+from models, becomes `[redacted N chars]`. Before it is written the bundle is checked for
+anything shaped like a key, the exact value of every secret you have set, your SEC contact,
+your home folder and your backup folder; if any appears, nothing is written.
