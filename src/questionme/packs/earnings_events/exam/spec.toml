@@ -1,0 +1,45 @@
+# Earnings and events exam families: find the event, price the move, size the supply.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "EE-EX-01"
+judgement = "Find the event a plan forgot."
+setup = "Generated positions with exit dates and an event calendar (earnings, ex-dividend, lockup, expiry) where one event inside a holding period is not mentioned in its plan."
+randomized = ["positions", "dates", "event kinds", "which event is unplanned"]
+correct_answer = "The position with the unplanned event and the number of unplanned events."
+answer_check = "calc:event_overlap"
+planted_flaw = true
+
+[[family]]
+id = "EE-EX-02"
+judgement = "Compare a priced event move with history."
+setup = "Generated past event-day moves and the move implied by today's straddle."
+randomized = ["past moves", "implied move"]
+correct_answer = "The ratio of implied to mean past move and how often past moves exceeded it."
+answer_check = "calc:historical_event_moves"
+
+[[family]]
+id = "EE-EX-03"
+judgement = "Back the event move and the volatility crush out of two expiries."
+setup = "Generated implied volatilities and times for the expiry spanning the event and a later one."
+randomized = ["front IV", "back IV", "times", "spot"]
+correct_answer = "The implied one-day event move and the front IV expected after the event."
+answer_check = "calc:implied_event_move"
+
+[[family]]
+id = "EE-EX-04"
+judgement = "Size an index change against liquidity."
+setup = "A generated index weight change, assets tracking the index, price, float and volume."
+randomized = ["weight change", "indexed assets", "price", "float", "volume"]
+correct_answer = "Shares index funds must trade in days of volume and as a share of float."
+answer_check = "calc:supply_demand_shock"
+
+[[family]]
+id = "EE-EX-05"
+judgement = "Spot early assignment risk before an ex-dividend date."
+setup = "A generated short in-the-money call with a dividend before expiry."
+randomized = ["spot", "strike", "dividend", "dates", "volatility"]
+correct_answer = "Whether exercise before the ex-date is optimal (assignment likely) and the margin by which intrinsic value exceeds the call's value after the drop."
+answer_check = "calc:dividend_schedule"
+planted_flaw = true

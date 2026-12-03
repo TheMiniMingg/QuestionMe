@@ -1,0 +1,64 @@
+id = "FIN-GB-004"
+title = "Exits anchored to the entry price"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["gains_losses_and_reference_points"]
+sources = ["tversky-kahneman-1974", "shefrin-statman-1985", "george-hwang-2004"]
+
+[applies_when]
+text = "Stops, targets or exits are set for positions."
+target_tags = ["trade", "exits", "behavior", "journal"]
+
+[[context_needed]]
+fact = "levels_total"
+type = "int"
+source = "tool"
+description = "Stops, targets or exits examined."
+
+[[context_needed]]
+fact = "share_at_entry"
+type = "float"
+source = "tool"
+description = "Share of those levels within half a percent of the position's entry price."
+
+[investigate]
+steps = [
+  "Collect stops, targets and exits with each position's entry price.",
+  "Count levels within half a percent of the entry price.",
+]
+calcs = ["anchor_scan"]
+
+[trigger]
+expr = "levels_total >= 10 and share_at_entry > 0.2"
+text = "More than a fifth of exit levels sit on the entry price."
+
+[finding]
+pattern = "Share of exit levels at the entry price: {share_at_entry} of {levels_total}."
+
+[question]
+pattern = "Why should the market care where you bought? What would the exit be for someone entering today?"
+why_it_matters = "Exiting at break-even feels like avoiding a loss but uses a price that says nothing about the stock's future."
+
+[resolving_evidence]
+text = "Exit levels set from the stock's own levels, volatility or thesis, checked against what a fresh entrant would choose."
+
+[[reopen]]
+fact = "share_at_entry"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "many break-even exits"
+expect = "triggered"
+facts = { levels_total = 40, share_at_entry = 0.35 }
+
+[[fixtures]]
+name = "few"
+expect = "clear"
+facts = { levels_total = 40, share_at_entry = 0.05 }
+
+[[fixtures]]
+name = "exits not collected"
+expect = "insufficient_context"
+facts = { levels_total = 40 }

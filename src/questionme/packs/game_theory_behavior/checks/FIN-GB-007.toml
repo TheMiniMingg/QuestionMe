@@ -1,0 +1,69 @@
+id = "FIN-GB-007"
+title = "A published edge assumed to survive"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["herding_and_consensus", "other_side_and_crowding"]
+sources = ["mclean-pontiff-2016", "stein-2009"]
+
+[applies_when]
+text = "A strategy trades a pattern from a paper, book, forum or popular indicator."
+target_tags = ["strategy", "signal", "engine", "backtest"]
+
+[[context_needed]]
+fact = "signal_is_published"
+type = "bool"
+source = "tool"
+description = "Whether the pattern has been publicly described."
+
+[[context_needed]]
+fact = "tested_after_publication"
+type = "bool"
+source = "tool"
+description = "Whether it was tested on data after it became public, net of costs."
+
+[investigate]
+steps = [
+  "Find when the pattern became public.",
+  "Split the backtest at that date.",
+  "Compare returns before and after, net of costs.",
+]
+calcs = ["window_sensitivity", "random_entry_baseline"]
+
+[trigger]
+expr = "signal_is_published and not tested_after_publication"
+text = "A public pattern is traded without a test on data from after it was published."
+
+[finding]
+pattern = "Published: {signal_is_published}; tested after publication: {tested_after_publication}."
+
+[question]
+pattern = "How has this pattern done since it became public, after costs?"
+why_it_matters = "Once a pattern is known, others trade it, and the returns that made it worth publishing tend to shrink."
+
+[resolving_evidence]
+text = "A post-publication, cost-inclusive test."
+
+[[reopen]]
+fact = "tested_after_publication"
+change = "any"
+
+[[fixtures]]
+name = "only pre-publication test"
+expect = "triggered"
+facts = { signal_is_published = true, tested_after_publication = false }
+
+[[fixtures]]
+name = "tested after"
+expect = "clear"
+facts = { signal_is_published = true, tested_after_publication = true }
+
+[[fixtures]]
+name = "in-house signal"
+expect = "clear"
+facts = { signal_is_published = false, tested_after_publication = false }
+
+[[fixtures]]
+name = "tests not found"
+expect = "insufficient_context"
+facts = { signal_is_published = true }

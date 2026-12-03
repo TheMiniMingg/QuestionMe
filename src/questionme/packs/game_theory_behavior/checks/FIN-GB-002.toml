@@ -1,0 +1,70 @@
+id = "FIN-GB-002"
+title = "A short in a crowded name"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["other_side_and_crowding"]
+sources = ["brunnermeier-pedersen-2005", "stein-2009", "shleifer-vishny-1997"]
+
+[applies_when]
+text = "A position is short a stock, or long puts sized as a short."
+target_tags = ["trade", "position", "short", "risk"]
+
+[[context_needed]]
+fact = "position_is_short"
+type = "bool"
+source = "tool"
+description = "Whether the position profits when the stock falls."
+
+[[context_needed]]
+fact = "days_to_cover"
+type = "float"
+source = "tool"
+description = "Short interest divided by average daily volume."
+
+[investigate]
+steps = [
+  "Fetch short interest, float and average daily volume.",
+  "Compute days to cover and short interest as a share of float.",
+  "Size the position against daily volume.",
+]
+calcs = ["crowding_metrics"]
+
+[trigger]
+expr = "position_is_short and days_to_cover > 5"
+text = "The position is short a stock whose short interest would take more than five days of volume to cover."
+
+[finding]
+pattern = "Days to cover: {days_to_cover}."
+
+[question]
+pattern = "If shorts are forced to buy back at once, how far could the price run and where would this position get out?"
+why_it_matters = "Crowded shorts can be squeezed: forced buying by others moves the price against every short at the same time."
+
+[resolving_evidence]
+text = "Days to cover and borrow conditions checked, with an exit plan that survives a squeeze."
+
+[[reopen]]
+fact = "days_to_cover"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "eight days to cover"
+expect = "triggered"
+facts = { position_is_short = true, days_to_cover = 8.0 }
+
+[[fixtures]]
+name = "one day to cover"
+expect = "clear"
+facts = { position_is_short = true, days_to_cover = 1.0 }
+
+[[fixtures]]
+name = "long position"
+expect = "clear"
+facts = { position_is_short = false, days_to_cover = 9.0 }
+
+[[fixtures]]
+name = "short interest not fetched"
+expect = "insufficient_context"
+facts = { position_is_short = true }

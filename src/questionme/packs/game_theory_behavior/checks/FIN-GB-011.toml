@@ -1,0 +1,64 @@
+id = "FIN-GB-011"
+title = "Long-shot payoffs bought at a losing price"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["gains_losses_and_reference_points"]
+sources = ["tversky-kahneman-1992", "barberis-huang-2008"]
+
+[applies_when]
+text = "A trade pays off only in an unlikely outcome (far out-of-the-money options, lottery-like stocks)."
+target_tags = ["options", "trade", "behavior", "sizing"]
+
+[[context_needed]]
+fact = "payoff_probability"
+type = "float"
+source = "tool"
+description = "Estimated probability the trade pays off."
+
+[[context_needed]]
+fact = "expected_value_per_dollar"
+type = "float"
+source = "tool"
+description = "Expected profit per dollar risked, from the estimated outcome distribution."
+
+[investigate]
+steps = [
+  "Estimate the payoff probability and size from history or option prices.",
+  "Compute expected value per dollar.",
+  "Compare with how the decision weighed the long shot.",
+]
+calcs = ["prospect_value", "risk_neutral_probability"]
+
+[trigger]
+expr = "payoff_probability < 0.1 and expected_value_per_dollar < 0"
+text = "A long-shot trade with negative expected value."
+
+[finding]
+pattern = "Payoff probability: {payoff_probability}; expected value per dollar: {expected_value_per_dollar}."
+
+[question]
+pattern = "On these odds the trade loses money on average; what makes the long shot worth its price here?"
+why_it_matters = "People overweight small probabilities of big wins, so long shots tend to be overpriced."
+
+[resolving_evidence]
+text = "An estimate showing positive expected value, or the trade sized as a deliberate cost (for example, a hedge)."
+
+[[reopen]]
+fact = "expected_value_per_dollar"
+change = "any"
+
+[[fixtures]]
+name = "lottery option"
+expect = "triggered"
+facts = { payoff_probability = 0.04, expected_value_per_dollar = -0.35 }
+
+[[fixtures]]
+name = "priced fairly"
+expect = "clear"
+facts = { payoff_probability = 0.04, expected_value_per_dollar = 0.1 }
+
+[[fixtures]]
+name = "odds not estimated"
+expect = "insufficient_context"
+facts = { expected_value_per_dollar = -0.2 }

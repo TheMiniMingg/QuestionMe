@@ -185,6 +185,25 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     "table_recompute": ("data.table_recompute",),
     "unit_range_scan": ("data.unit_range_scan",),
     "vintage_comparison": ("data.vintage_comparison",),
+    # --- wave 2: markets and decisions (W12) -------------------------------------------
+    "book_exposure": ("portfolio.book_exposure",),
+    "risk_contribution": ("portfolio.risk_contribution",),
+    "leveraged_etf_decay": ("portfolio.leveraged_etf_decay",),
+    "liquidation_horizon": ("portfolio.liquidation_horizon",),
+    "dealer_gamma_exposure": ("options.dealer_gamma_exposure",),
+    "trade_side_classification": ("flow.classify_trades",),
+    "crowding_metrics": ("flow.crowding_metrics",),
+    "event_overlap": ("events.event_overlap",),
+    "supply_demand_shock": ("events.supply_demand_shock",),
+    "historical_event_moves": ("events.historical_event_moves",),
+    "override_analysis": ("process.override_analysis",),
+    "decision_quality": ("process.decision_quality",),
+    "cost_drag": ("process.cost_drag",),
+    "disposition_effect": ("behavior.disposition_effect",),
+    "prospect_value": ("behavior.prospect_value",),
+    "risk_after_outcomes": ("behavior.risk_after_outcomes",),
+    "anchor_scan": ("behavior.anchor_scan",),
+    "nash_equilibrium": ("game.bimatrix_2x2",),
 }
 
 

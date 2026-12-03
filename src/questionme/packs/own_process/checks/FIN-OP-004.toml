@@ -1,0 +1,70 @@
+id = "FIN-OP-004"
+title = "Calls judged by outcome instead of reasoning"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["outcomes_vs_decisions"]
+sources = ["baron-hershey-1988", "duke-2018"]
+
+[applies_when]
+text = "Past calls are reviewed or graded (postmortems, journal reviews, scorecards)."
+target_tags = ["process", "journal", "review"]
+
+[[context_needed]]
+fact = "reviews_total"
+type = "int"
+source = "tool"
+description = "Graded reviews of past calls with the call's expected value written down beforehand."
+
+[[context_needed]]
+fact = "reviews_following_outcome_share"
+type = "float"
+source = "tool"
+description = "Among reviewed calls whose outcome and expected value disagree, the share graded by the outcome."
+
+[investigate]
+steps = [
+  "Collect reviews and the expected value written before each call.",
+  "Find calls where a positive-expectancy decision lost or a negative one won.",
+  "Measure how often those reviews followed the outcome.",
+]
+calcs = ["decision_quality"]
+
+[trigger]
+expr = "reviews_total >= 5 and reviews_following_outcome_share > 0.6"
+text = "When result and reasoning disagree, reviews mostly grade the result."
+
+[finding]
+pattern = "Reviews: {reviews_total}; where outcome and process disagree, {reviews_following_outcome_share} of grades follow the outcome."
+
+[question]
+pattern = "Should reviews grade each call on the information and odds at the time, separately from how it turned out?"
+why_it_matters = "Grading by outcome rewards lucky bad calls and punishes unlucky good ones, so the process drifts toward whatever just worked."
+
+[resolving_evidence]
+text = "A review form that grades process before the outcome is revealed, with outcome-agreement tracked over time."
+
+[[reopen]]
+fact = "reviews_following_outcome_share"
+change = "absolute"
+threshold = 0.15
+
+[[fixtures]]
+name = "grades track outcomes"
+expect = "triggered"
+facts = { reviews_total = 20, reviews_following_outcome_share = 0.9 }
+
+[[fixtures]]
+name = "grades track process"
+expect = "clear"
+facts = { reviews_total = 20, reviews_following_outcome_share = 0.3 }
+
+[[fixtures]]
+name = "too few reviews"
+expect = "clear"
+facts = { reviews_total = 3, reviews_following_outcome_share = 1.0 }
+
+[[fixtures]]
+name = "no disagreeing cases measured"
+expect = "insufficient_context"
+facts = { reviews_total = 12 }

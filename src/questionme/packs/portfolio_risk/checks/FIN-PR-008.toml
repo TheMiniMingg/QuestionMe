@@ -1,0 +1,70 @@
+id = "FIN-PR-008"
+title = "Risk concentrated where capital looks spread"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["concentration_and_same_bet"]
+sources = ["maillard-roncalli-teiletche-2010", "choueifaty-coignard-2008"]
+
+[applies_when]
+text = "A portfolio is described or limited by capital weights."
+target_tags = ["portfolio", "allocation", "risk"]
+
+[[context_needed]]
+fact = "max_risk_share"
+type = "float"
+source = "tool"
+description = "Largest single position's share of portfolio volatility (Euler risk contribution)."
+
+[[context_needed]]
+fact = "capital_share_of_max_risk"
+type = "float"
+source = "tool"
+description = "That position's share of capital."
+
+[investigate]
+steps = [
+  "Estimate the covariance of positions from returns.",
+  "Compute each position's contribution to portfolio volatility.",
+  "Compare the largest risk share with its capital share.",
+]
+calcs = ["risk_contribution", "covariance_shrinkage"]
+
+[trigger]
+expr = "max_risk_share > 0.4 and max_risk_share > 2 * capital_share_of_max_risk"
+text = "One position carries over 40% of the risk and more than twice its share of capital."
+
+[finding]
+pattern = "Largest risk contribution: {max_risk_share} of portfolio volatility from a position with {capital_share_of_max_risk} of capital."
+
+[question]
+pattern = "Should limits on this portfolio be set by risk contribution rather than capital weight, given that one position drives most of the risk?"
+why_it_matters = "Capital weights make a book look diversified while one volatile position decides most outcomes."
+
+[resolving_evidence]
+text = "Limits or reporting by risk contribution, or a rebalance that brings the largest share down."
+
+[[reopen]]
+fact = "max_risk_share"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "20% of capital, 60% of risk"
+expect = "triggered"
+facts = { max_risk_share = 0.6, capital_share_of_max_risk = 0.2 }
+
+[[fixtures]]
+name = "risk in line with capital"
+expect = "clear"
+facts = { max_risk_share = 0.45, capital_share_of_max_risk = 0.4 }
+
+[[fixtures]]
+name = "spread risk"
+expect = "clear"
+facts = { max_risk_share = 0.2, capital_share_of_max_risk = 0.05 }
+
+[[fixtures]]
+name = "no covariance yet"
+expect = "insufficient_context"
+facts = { capital_share_of_max_risk = 0.2 }
