@@ -1,0 +1,70 @@
+id = "FIN-MR-004"
+title = "An exit assumed at normal liquidity in a stress plan"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["liquidity_and_crashes"]
+sources = ["brunnermeier-pedersen-2009", "nagel-2012"]
+
+[applies_when]
+text = "A risk limit, stop or stress plan assumes the position can be cut or closed."
+target_tags = ["risk", "liquidity", "execution", "stress"]
+
+[[context_needed]]
+fact = "exit_liquidity_assumption"
+type = "str"
+source = "tool"
+description = "'normal' if the plan uses average volume and spreads, 'stressed' if it uses stressed figures."
+
+[[context_needed]]
+fact = "days_to_exit_stressed"
+type = "float"
+source = "tool"
+description = "Days to exit at a set share of volume when volume and spreads are at their stressed levels."
+
+[investigate]
+steps = [
+  "Measure volume and spreads in past stress periods for the instrument or close peers.",
+  "Compute days to exit at a set share of stressed volume, and the cost of crossing stressed spreads.",
+  "Compare with the plan's assumption.",
+]
+calcs = ["liquidation_horizon", "spread_stats"]
+
+[trigger]
+expr = "exit_liquidity_assumption == 'normal' and days_to_exit_stressed > 1"
+text = "The plan assumes normal liquidity, but in stress the exit would take more than a day."
+
+[finding]
+pattern = "Exit liquidity assumed: {exit_liquidity_assumption}. Days to exit at stressed volume: {days_to_exit_stressed}."
+
+[question]
+pattern = "Is the stress loss still acceptable if the exit takes this long and costs stressed spreads?"
+why_it_matters = "Liquidity dries up when it is most needed; volume concentrates and spreads widen, so exits take longer and cost more exactly in a sell-off."
+
+[resolving_evidence]
+text = "The stress plan rerun with stressed volume and spreads, and the position size adjusted if the loss is too large."
+
+[[reopen]]
+fact = "days_to_exit_stressed"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "small-cap position at average volume"
+expect = "triggered"
+facts = { exit_liquidity_assumption = "normal", days_to_exit_stressed = 6.0 }
+
+[[fixtures]]
+name = "liquid index ETF"
+expect = "clear"
+facts = { exit_liquidity_assumption = "normal", days_to_exit_stressed = 0.01 }
+
+[[fixtures]]
+name = "stressed liquidity already used"
+expect = "clear"
+facts = { exit_liquidity_assumption = "stressed", days_to_exit_stressed = 6.0 }
+
+[[fixtures]]
+name = "stressed volume not measured"
+expect = "insufficient_context"
+facts = { exit_liquidity_assumption = "normal" }

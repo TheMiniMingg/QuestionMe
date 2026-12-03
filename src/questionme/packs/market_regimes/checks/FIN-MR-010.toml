@@ -1,0 +1,69 @@
+id = "FIN-MR-010"
+title = "Short volatility sized from a calm history"
+version = "0.1.0"
+severity = "critical"
+kind = "edge_case"
+knowledge = ["liquidity_and_crashes", "correlation_and_volatility"]
+sources = ["brunnermeier-nagel-pedersen-2008", "schwert-1989"]
+
+[applies_when]
+text = "A position or strategy that is short volatility or carry (short options, short VIX products, credit carry) is sized from its track record or backtest."
+target_tags = ["options", "volatility", "sizing", "risk"]
+
+[[context_needed]]
+fact = "short_volatility_exposure"
+type = "bool"
+source = "tool"
+description = "Whether the position loses when volatility spikes (net short vega or short gamma, or a carry trade)."
+
+[[context_needed]]
+fact = "history_includes_vol_spike"
+type = "bool"
+source = "tool"
+description = "Whether the sizing history includes at least one major volatility spike (for example implied volatility doubling within weeks)."
+
+[investigate]
+steps = [
+  "Find the history behind the sizing.",
+  "Check it for a major volatility spike.",
+  "Replay past spikes on the current position.",
+]
+calcs = ["stress_replay", "empirical_tail_frequency"]
+
+[trigger]
+expr = "short_volatility_exposure and not history_includes_vol_spike"
+text = "A short-volatility position is sized from a history that never saw a volatility spike."
+
+[finding]
+pattern = "Short volatility: {short_volatility_exposure}. Sizing history includes a volatility spike: {history_includes_vol_spike}."
+
+[question]
+pattern = "What does the position lose in a replay of a past volatility spike, and is that survivable?"
+why_it_matters = "Short volatility and carry earn steadily and then crash; a calm history shows the income but none of the crash."
+
+[resolving_evidence]
+text = "The position's loss in replayed volatility spikes, with size set so the worst is survivable."
+
+[[reopen]]
+fact = "history_includes_vol_spike"
+change = "any"
+
+[[fixtures]]
+name = "put-selling sized from two calm years"
+expect = "triggered"
+facts = { short_volatility_exposure = true, history_includes_vol_spike = false }
+
+[[fixtures]]
+name = "spikes in the history"
+expect = "clear"
+facts = { short_volatility_exposure = true, history_includes_vol_spike = true }
+
+[[fixtures]]
+name = "long volatility"
+expect = "clear"
+facts = { short_volatility_exposure = false, history_includes_vol_spike = false }
+
+[[fixtures]]
+name = "history not checked"
+expect = "insufficient_context"
+facts = { short_volatility_exposure = true }

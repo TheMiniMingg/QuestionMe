@@ -1,0 +1,17 @@
+id = "market_regimes"
+name = "Market dynamics and regimes"
+version = "0.1.0"
+domain = 27
+wave = 2
+check_prefix = "FIN-MR"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+How markets change state and what that does to rules built in another state.
+Regimes: rules tuned in one regime and run in another, edges that come from a
+single regime, regime labels assigned with hindsight, and relationships that
+broke. Correlation and volatility: stock-bond hedges that assume the sign never
+flips, position sizes that ignore a change in volatility, momentum into a
+rebound after a crash, and short volatility sized from calm history. Liquidity:
+exits assumed at normal liquidity, stop orders assumed to fill at the stop, and
+edges assumed to persist after they became widely known.
+"""

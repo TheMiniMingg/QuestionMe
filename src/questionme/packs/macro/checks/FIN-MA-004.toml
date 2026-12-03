@@ -1,0 +1,70 @@
+id = "FIN-MA-004"
+title = "Reserve drains from Treasury cash or the Fed's balance sheet ignored"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["policy_and_liquidity"]
+sources = ["fed-h41", "copeland-duffie-yang-2021"]
+
+[applies_when]
+text = "A view on short-term funding, repo, bank stocks or broad risk appetite over the coming weeks or months."
+target_tags = ["macro", "liquidity", "rates"]
+
+[[context_needed]]
+fact = "reserve_change_share"
+type = "float"
+source = "tool"
+description = "Projected change in bank reserves over the horizon, as a share of current reserves, from the Treasury's cash target, reverse repo usage and the Fed's balance sheet plan."
+
+[[context_needed]]
+fact = "liquidity_considered"
+type = "bool"
+source = "tool"
+description = "Whether the view mentions Treasury cash, reverse repos or reserves."
+
+[investigate]
+steps = [
+  "Read current reserves, the Treasury General Account and reverse repo balances from H.4.1.",
+  "Project the Treasury's cash target and the Fed's balance sheet runoff over the horizon.",
+  "Compute the implied change in reserves.",
+]
+calcs = ["net_liquidity"]
+
+[trigger]
+expr = "not liquidity_considered and abs(reserve_change_share) > 0.05"
+text = "Reserves are set to move by more than 5% over the horizon and the view does not mention it."
+
+[finding]
+pattern = "Projected change in reserves over the horizon: {reserve_change_share}. Liquidity addressed: {liquidity_considered}."
+
+[question]
+pattern = "Does the view hold if this drain (or injection) of reserves happens on schedule?"
+why_it_matters = "Rebuilding Treasury cash or shrinking the Fed's balance sheet drains reserves without any rate change; in September 2019 that was enough to spike repo rates."
+
+[resolving_evidence]
+text = "A reserves projection over the horizon and the view restated with it."
+
+[[reopen]]
+fact = "reserve_change_share"
+change = "absolute"
+threshold = 0.03
+
+[[fixtures]]
+name = "Treasury cash rebuild after a debt-limit deal"
+expect = "triggered"
+facts = { reserve_change_share = -0.14, liquidity_considered = false }
+
+[[fixtures]]
+name = "stable reserves"
+expect = "clear"
+facts = { reserve_change_share = 0.01, liquidity_considered = false }
+
+[[fixtures]]
+name = "already in the view"
+expect = "clear"
+facts = { reserve_change_share = -0.14, liquidity_considered = true }
+
+[[fixtures]]
+name = "projection not built"
+expect = "insufficient_context"
+facts = { liquidity_considered = false }

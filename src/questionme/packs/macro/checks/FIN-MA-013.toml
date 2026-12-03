@@ -1,0 +1,69 @@
+id = "FIN-MA-013"
+title = "A rate change expected to work within weeks"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["policy_and_liquidity"]
+sources = ["friedman-1961", "havranek-rusnak-2013"]
+
+[applies_when]
+text = "A position expects a policy change to show up in inflation, growth or earnings within its horizon."
+target_tags = ["macro", "rates", "forecast"]
+
+[[context_needed]]
+fact = "assumed_effect_lag_months"
+type = "float"
+source = "tool"
+description = "How many months the analysis assumes before the policy change shows up in the economy."
+
+[[context_needed]]
+fact = "position_horizon_months"
+type = "float"
+source = "tool"
+description = "How long the position can be held, in months."
+
+[investigate]
+steps = [
+  "Find the lag the thesis assumes between the policy change and its economic effect.",
+  "Compare with the range of lags found in the research.",
+  "Compare with the position's horizon.",
+]
+
+[trigger]
+expr = "assumed_effect_lag_months < 6 and position_horizon_months < 12"
+text = "The thesis expects the economy to respond within six months and the position ends within a year."
+
+[finding]
+pattern = "Assumed lag before the policy works: {assumed_effect_lag_months} months. Position horizon: {position_horizon_months} months."
+
+[question]
+pattern = "What happens to the position if the effect arrives a year or more later, as it usually has?"
+why_it_matters = "Policy acts with long and variable lags; across studies the peak effect on prices arrives after about one to three years."
+
+[resolving_evidence]
+text = "A horizon matched to realistic policy lags, or a thesis that relies on the market's reaction rather than the economy's."
+
+[[reopen]]
+fact = "position_horizon_months"
+change = "absolute"
+threshold = 6
+
+[[fixtures]]
+name = "three-month trade on a cut feeding inflation"
+expect = "triggered"
+facts = { assumed_effect_lag_months = 2.0, position_horizon_months = 3.0 }
+
+[[fixtures]]
+name = "realistic lag assumed"
+expect = "clear"
+facts = { assumed_effect_lag_months = 18.0, position_horizon_months = 3.0 }
+
+[[fixtures]]
+name = "long horizon"
+expect = "clear"
+facts = { assumed_effect_lag_months = 2.0, position_horizon_months = 30.0 }
+
+[[fixtures]]
+name = "lag never stated"
+expect = "insufficient_context"
+facts = { position_horizon_months = 3.0 }

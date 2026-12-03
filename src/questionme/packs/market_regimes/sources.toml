@@ -1,0 +1,185 @@
+# Sources cited by the market dynamics and regimes pack: research on regime
+# models, correlation and volatility dynamics, liquidity crises and anomaly
+# decay, plus official reports on market disruptions.
+
+[[source]]
+key = "ang-chen-2002"
+kind = "paper"
+authors = ["Andrew Ang", "Joseph Chen"]
+year = 2002
+title = "Asymmetric correlations of equity portfolios"
+venue = "Journal of Financial Economics 63(3): 443-494"
+
+[[source]]
+key = "forbes-rigobon-2002"
+kind = "paper"
+authors = ["Kristin J. Forbes", "Roberto Rigobon"]
+year = 2002
+title = "No contagion, only interdependence: measuring stock market comovements"
+venue = "Journal of Finance 57(5): 2223-2261"
+
+[[source]]
+key = "schwert-1989"
+kind = "paper"
+authors = ["G. William Schwert"]
+year = 1989
+title = "Why does stock market volatility change over time?"
+venue = "Journal of Finance 44(5): 1115-1153"
+
+[[source]]
+key = "moreira-muir-2017"
+kind = "paper"
+authors = ["Alan Moreira", "Tyler Muir"]
+year = 2017
+title = "Volatility-managed portfolios"
+venue = "Journal of Finance 72(4): 1611-1644"
+
+[[source]]
+key = "campbell-sunderam-viceira-2017"
+kind = "paper"
+authors = ["John Y. Campbell", "Adi Sunderam", "Luis M. Viceira"]
+year = 2017
+title = "Inflation bets or deflation hedges? The changing risks of nominal bonds"
+venue = "Critical Finance Review 6(2): 263-301"
+
+[[source]]
+key = "baele-bekaert-inghelbrecht-2010"
+kind = "paper"
+authors = ["Lieven Baele", "Geert Bekaert", "Koen Inghelbrecht"]
+year = 2010
+title = "The determinants of stock and bond return comovements"
+venue = "Review of Financial Studies 23(6): 2374-2428"
+
+[[source]]
+key = "brunnermeier-pedersen-2009"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Lasse Heje Pedersen"]
+year = 2009
+title = "Market liquidity and funding liquidity"
+venue = "Review of Financial Studies 22(6): 2201-2238"
+
+[[source]]
+key = "nagel-2012"
+kind = "paper"
+authors = ["Stefan Nagel"]
+year = 2012
+title = "Evaporating liquidity"
+venue = "Review of Financial Studies 25(7): 2005-2039"
+
+[[source]]
+key = "brunnermeier-nagel-pedersen-2008"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Stefan Nagel", "Lasse H. Pedersen"]
+year = 2008
+title = "Carry trades and currency crashes"
+venue = "NBER Macroeconomics Annual 23: 313-347"
+
+[[source]]
+key = "shleifer-vishny-1997"
+kind = "paper"
+authors = ["Andrei Shleifer", "Robert W. Vishny"]
+year = 1997
+title = "The limits of arbitrage"
+venue = "Journal of Finance 52(1): 35-55"
+
+[[source]]
+key = "khandani-lo-2011"
+kind = "paper"
+authors = ["Amir E. Khandani", "Andrew W. Lo"]
+year = 2011
+title = "What happened to the quants in August 2007? Evidence from factors and transactions data"
+venue = "Journal of Financial Markets 14(1): 1-46"
+
+[[source]]
+key = "sec-cftc-2010-flash-crash"
+kind = "regulator"
+year = 2010
+title = "Findings regarding the market events of May 6, 2010"
+venue = "Report of the staffs of the CFTC and SEC to the Joint Advisory Committee on Emerging Regulatory Issues"
+
+[[source]]
+key = "joint-staff-2015-treasury"
+kind = "regulator"
+year = 2015
+title = "Joint staff report: the U.S. Treasury market on October 15, 2014"
+venue = "U.S. Department of the Treasury, Federal Reserve Board, Federal Reserve Bank of New York, SEC and CFTC"
+
+[[source]]
+key = "kim-1994"
+kind = "paper"
+authors = ["Chang-Jin Kim"]
+year = 1994
+title = "Dynamic linear models with Markov-switching"
+venue = "Journal of Econometrics 60(1-2): 1-22"
+
+[[source]]
+key = "ang-bekaert-2002"
+kind = "paper"
+authors = ["Andrew Ang", "Geert Bekaert"]
+year = 2002
+title = "International asset allocation with regime shifts"
+venue = "Review of Financial Studies 15(4): 1137-1187"
+
+[[source]]
+key = "guidolin-timmermann-2007"
+kind = "paper"
+authors = ["Massimo Guidolin", "Allan Timmermann"]
+year = 2007
+title = "Asset allocation under multivariate regime switching"
+venue = "Journal of Economic Dynamics and Control 31(11): 3503-3544"
+
+[[source]]
+key = "chow-1960"
+kind = "paper"
+authors = ["Gregory C. Chow"]
+year = 1960
+title = "Tests of equality between sets of coefficients in two linear regressions"
+venue = "Econometrica 28(3): 591-605"
+
+[[source]]
+key = "andrews-1993"
+kind = "paper"
+authors = ["Donald W. K. Andrews"]
+year = 1993
+title = "Tests for parameter instability and structural change with unknown change point"
+venue = "Econometrica 61(4): 821-856"
+
+[[source]]
+key = "bai-perron-1998"
+kind = "paper"
+authors = ["Jushan Bai", "Pierre Perron"]
+year = 1998
+title = "Estimating and testing linear models with multiple structural changes"
+venue = "Econometrica 66(1): 47-78"
+
+[[source]]
+key = "moskowitz-ooi-pedersen-2012"
+kind = "paper"
+authors = ["Tobias J. Moskowitz", "Yao Hua Ooi", "Lasse Heje Pedersen"]
+year = 2012
+title = "Time series momentum"
+venue = "Journal of Financial Economics 104(2): 228-250"
+
+[[source]]
+key = "daniel-moskowitz-2016"
+kind = "paper"
+authors = ["Kent Daniel", "Tobias J. Moskowitz"]
+year = 2016
+title = "Momentum crashes"
+venue = "Journal of Financial Economics 122(2): 221-247"
+
+[[source]]
+key = "mclean-pontiff-2016"
+kind = "paper"
+authors = ["R. David McLean", "Jeffrey Pontiff"]
+year = 2016
+title = "Does academic research destroy stock return predictability?"
+venue = "Journal of Finance 71(1): 5-32"
+
+[[source]]
+key = "lo-2004"
+kind = "paper"
+authors = ["Andrew W. Lo"]
+year = 2004
+title = "The adaptive markets hypothesis"
+venue = "Journal of Portfolio Management 30(5): 15-29"

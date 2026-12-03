@@ -1,0 +1,70 @@
+id = "FIN-MR-009"
+title = "An edge sized from its full history after it became widely known"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["trends_and_decay"]
+sources = ["mclean-pontiff-2016", "lo-2004"]
+
+[applies_when]
+text = "A strategy based on a published or widely used signal is sized from its historical edge."
+target_tags = ["signal", "sizing", "backtest", "regime"]
+
+[[context_needed]]
+fact = "sized_from_full_history"
+type = "bool"
+source = "tool"
+description = "Whether the expected edge used for sizing averages the whole history, including before the signal was public."
+
+[[context_needed]]
+fact = "post_publication_edge_ratio"
+type = "float"
+source = "tool"
+description = "Average edge after the signal became public (publication or wide adoption) divided by the edge before."
+
+[investigate]
+steps = [
+  "Find when the signal was published or became widely used.",
+  "Split the edge before and after that date.",
+  "Compare the post-publication edge with the figure used for sizing.",
+]
+calcs = ["regime_split", "edge_interval"]
+
+[trigger]
+expr = "sized_from_full_history and post_publication_edge_ratio < 0.5"
+text = "The edge after publication is less than half the edge before, but sizing uses the full-history average."
+
+[finding]
+pattern = "Sized from the full-history edge: {sized_from_full_history}. Edge after publication over edge before: {post_publication_edge_ratio}."
+
+[question]
+pattern = "Should size be set from the post-publication edge instead?"
+why_it_matters = "Published predictors earned much less once known as capital crowded in; full-history averages overstate what is left."
+
+[resolving_evidence]
+text = "Edge and its interval after publication only, with size set from that figure."
+
+[[reopen]]
+fact = "post_publication_edge_ratio"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "a well-known anomaly at full-history size"
+expect = "triggered"
+facts = { sized_from_full_history = true, post_publication_edge_ratio = 0.35 }
+
+[[fixtures]]
+name = "edge held up"
+expect = "clear"
+facts = { sized_from_full_history = true, post_publication_edge_ratio = 0.9 }
+
+[[fixtures]]
+name = "sized from recent data"
+expect = "clear"
+facts = { sized_from_full_history = false, post_publication_edge_ratio = 0.35 }
+
+[[fixtures]]
+name = "publication date unknown"
+expect = "insufficient_context"
+facts = { sized_from_full_history = true }

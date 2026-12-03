@@ -1,0 +1,207 @@
+# Sources cited by the fixed income pack. Standard texts and papers on rates,
+# credit and capital structure, plus US regulator and market documentation.
+
+[[source]]
+key = "fabozzi-2021"
+kind = "book"
+authors = ["Frank J. Fabozzi", "Francesco A. Fabozzi"]
+year = 2021
+title = "Bond Markets, Analysis, and Strategies (10th edition)"
+venue = "Pearson"
+
+[[source]]
+key = "tuckman-serrat-2022"
+kind = "book"
+authors = ["Bruce Tuckman", "Angel Serrat"]
+year = 2022
+title = "Fixed Income Securities: Tools for Today's Markets (4th edition)"
+venue = "Wiley"
+
+[[source]]
+key = "litterman-scheinkman-1991"
+kind = "paper"
+authors = ["Robert Litterman", "José Scheinkman"]
+year = 1991
+title = "Common factors affecting bond returns"
+venue = "Journal of Fixed Income 1(1): 54-61"
+
+[[source]]
+key = "ho-1992"
+kind = "paper"
+authors = ["Thomas S. Y. Ho"]
+year = 1992
+title = "Key rate durations: measures of interest rate risks"
+venue = "Journal of Fixed Income 2(2): 29-44"
+
+[[source]]
+key = "fama-bliss-1987"
+kind = "paper"
+authors = ["Eugene F. Fama", "Robert R. Bliss"]
+year = 1987
+title = "The information in long-maturity forward rates"
+venue = "American Economic Review 77(4): 680-692"
+
+[[source]]
+key = "campbell-shiller-1991"
+kind = "paper"
+authors = ["John Y. Campbell", "Robert J. Shiller"]
+year = 1991
+title = "Yield spreads and interest rate movements: a bird's eye view"
+venue = "Review of Economic Studies 58(3): 495-514"
+
+[[source]]
+key = "adrian-crump-moench-2013"
+kind = "paper"
+authors = ["Tobias Adrian", "Richard K. Crump", "Emanuel Moench"]
+year = 2013
+title = "Pricing the term structure with linear regressions"
+venue = "Journal of Financial Economics 110(1): 110-138"
+
+[[source]]
+key = "fleckenstein-longstaff-lustig-2014"
+kind = "paper"
+authors = ["Matthias Fleckenstein", "Francis A. Longstaff", "Hanno Lustig"]
+year = 2014
+title = "The TIPS-Treasury bond puzzle"
+venue = "Journal of Finance 69(5): 2151-2197"
+
+[[source]]
+key = "merton-1974"
+kind = "paper"
+authors = ["Robert C. Merton"]
+year = 1974
+title = "On the pricing of corporate debt: the risk structure of interest rates"
+venue = "Journal of Finance 29(2): 449-470"
+
+[[source]]
+key = "elton-gruber-agrawal-mann-2001"
+kind = "paper"
+authors = ["Edwin J. Elton", "Martin J. Gruber", "Deepak Agrawal", "Christopher Mann"]
+year = 2001
+title = "Explaining the rate spread on corporate bonds"
+venue = "Journal of Finance 56(1): 247-277"
+
+[[source]]
+key = "collin-dufresne-goldstein-martin-2001"
+kind = "paper"
+authors = ["Pierre Collin-Dufresne", "Robert S. Goldstein", "J. Spencer Martin"]
+year = 2001
+title = "The determinants of credit spread changes"
+venue = "Journal of Finance 56(6): 2177-2207"
+
+[[source]]
+key = "huang-huang-2012"
+kind = "paper"
+authors = ["Jing-Zhi Huang", "Ming Huang"]
+year = 2012
+title = "How much of the corporate-treasury yield spread is due to credit risk?"
+venue = "Review of Asset Pricing Studies 2(2): 153-202"
+
+[[source]]
+key = "bao-pan-wang-2011"
+kind = "paper"
+authors = ["Jack Bao", "Jun Pan", "Jiang Wang"]
+year = 2011
+title = "The illiquidity of corporate bonds"
+venue = "Journal of Finance 66(3): 911-946"
+
+[[source]]
+key = "hull-predescu-white-2004"
+kind = "paper"
+authors = ["John Hull", "Mirela Predescu", "Alan White"]
+year = 2004
+title = "The relationship between credit default swap spreads, bond yields, and credit rating announcements"
+venue = "Journal of Banking and Finance 28(11): 2789-2811"
+
+[[source]]
+key = "altman-kishore-1996"
+kind = "paper"
+authors = ["Edward I. Altman", "Vellore M. Kishore"]
+year = 1996
+title = "Almost everything you wanted to know about recoveries on defaulted bonds"
+venue = "Financial Analysts Journal 52(6): 57-64"
+
+[[source]]
+key = "modigliani-miller-1958"
+kind = "paper"
+authors = ["Franco Modigliani", "Merton H. Miller"]
+year = 1958
+title = "The cost of capital, corporation finance and the theory of investment"
+venue = "American Economic Review 48(3): 261-297"
+
+[[source]]
+key = "myers-1977"
+kind = "paper"
+authors = ["Stewart C. Myers"]
+year = 1977
+title = "Determinants of corporate borrowing"
+venue = "Journal of Financial Economics 5(2): 147-175"
+
+[[source]]
+key = "smith-warner-1979"
+kind = "paper"
+authors = ["Clifford W. Smith Jr.", "Jerold B. Warner"]
+year = 1979
+title = "On financial contracting: an analysis of bond covenants"
+venue = "Journal of Financial Economics 7(2): 117-161"
+
+[[source]]
+key = "chava-roberts-2008"
+kind = "paper"
+authors = ["Sudheer Chava", "Michael R. Roberts"]
+year = 2008
+title = "How does financing impact investment? The role of debt covenants"
+venue = "Journal of Finance 63(5): 2085-2121"
+
+[[source]]
+key = "he-xiong-2012"
+kind = "paper"
+authors = ["Zhiguo He", "Wei Xiong"]
+year = 2012
+title = "Rollover risk and credit risk"
+venue = "Journal of Finance 67(2): 391-430"
+
+[[source]]
+key = "almeida-campello-laranjeira-weisbenner-2012"
+kind = "paper"
+authors = ["Heitor Almeida", "Murillo Campello", "Bruno Laranjeira", "Scott Weisbenner"]
+year = 2012
+title = "Corporate debt maturity and the real effects of the 2007 credit crisis"
+venue = "Critical Finance Review 1(1): 3-58"
+
+[[source]]
+key = "sec-2006-executive-compensation-disclosure"
+kind = "regulator"
+year = 2006
+title = "Executive Compensation and Related Person Disclosure (pledged shares in the beneficial ownership table, Item 403(b) of Regulation S-K)"
+venue = "U.S. Securities and Exchange Commission, Release No. 33-8732A"
+
+[[source]]
+key = "dou-masulis-zein-2019"
+kind = "paper"
+authors = ["Ye Dou", "Ronald W. Masulis", "Jason Zein"]
+year = 2019
+title = "Shareholder wealth consequences of insider pledging of company stock as collateral for personal loans"
+venue = "Review of Financial Studies 32(12): 4810-4854"
+
+[[source]]
+key = "sec-2020-rule-2a-5"
+kind = "regulator"
+year = 2020
+title = "Good Faith Determinations of Fair Value (Rule 2a-5 under the Investment Company Act)"
+venue = "U.S. Securities and Exchange Commission, Release No. IC-34128"
+
+[[source]]
+key = "finra-trace"
+kind = "regulator"
+year = 2024
+title = "Trade Reporting and Compliance Engine (TRACE)"
+url = "https://www.finra.org/filing-reporting/trace"
+
+[[source]]
+key = "haddad-moreira-muir-2021"
+kind = "paper"
+authors = ["Valentin Haddad", "Alan Moreira", "Tyler Muir"]
+year = 2021
+title = "When selling becomes viral: disruptions in debt markets in the COVID-19 crisis and the Fed's response"
+venue = "Review of Financial Studies 34(11): 5309-5351"
