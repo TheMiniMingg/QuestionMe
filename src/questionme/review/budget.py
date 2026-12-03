@@ -39,6 +39,7 @@ class BudgetMeter:
         self._start = clock()
         self.tool_calls = 0
         self.cost_usd = Decimal(0)
+        self.halted: str | None = None
 
     def usage(self) -> BudgetUsage:
         return BudgetUsage(
@@ -49,12 +50,17 @@ class BudgetMeter:
 
     @property
     def exhausted(self) -> bool:
-        return self.usage().exceeds(self.budget)
+        return self.halted is not None or self.usage().exceeds(self.budget)
+
+    def halt(self, reason: str) -> None:
+        """Stop all further spending, for a limit outside the review's own budget (a spend
+        cap from the user's settings)."""
+        self.halted = reason
 
     def ensure_available(self) -> None:
         """Raise :class:`BudgetExhaustedError` if any limit is already reached."""
         usage = self.usage()
-        if usage.exceeds(self.budget):
+        if self.halted is not None or usage.exceeds(self.budget):
             raise BudgetExhaustedError(usage, self.budget)
 
     def charge_tool_call(self) -> None:
