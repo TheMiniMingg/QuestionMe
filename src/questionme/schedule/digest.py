@@ -23,7 +23,7 @@ from questionme.schedule.delivery import (
     send_now,
 )
 from questionme.schedule.health import compute as compute_health
-from questionme.schedule.overrides import Overrides, load_overrides
+from questionme.schedule.overrides import Overrides, load_overrides, score
 from questionme.schedule.overrides import apply as apply_overrides
 from questionme.schedule.settings import ScheduleSettings
 from questionme.schemas import (
@@ -87,6 +87,9 @@ def select(
     groups: dict[str, int] = {}
     questions = sorted(questions, key=lambda q: (_group(store, q, groups), *rank_key(q)))
     kept, _held = apply_overrides(questions, overrides)
+    # Learning weights re-rank within a group; the Roadmap's group order always comes first.
+    order = {q.id: i for i, q in enumerate(questions)}
+    kept.sort(key=lambda q: (_group(store, q, groups), -score(q, overrides), order[q.id]))
     always = [
         q
         for q in kept

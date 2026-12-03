@@ -229,6 +229,10 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
     error: str | None = None
     result: JobResult | None = None
     try:
+        if job.needs_reviews:
+            from questionme.review.service import get_engine_factory
+
+            get_engine_factory()  # fail before the job records anything it cannot review
         result = await asyncio.wait_for(job.run(ctx), timeout=job.timeout.total_seconds())
     except TimeoutError:
         error = f"timed out after {job.timeout}"
@@ -303,6 +307,7 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
     ]
     in_window = [s for s in slots if rt.now - s <= job.catch_up]
     to_run = in_window[-1:] if job.coalesce else in_window
+    missed: list[datetime] = []
     for slot in slots:
         if slot in to_run:
             continue
@@ -319,12 +324,7 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
                 )
                 if rec is not None:
                     report.missed.append(f"{job.name}@{local(slot)}")
-                    _tell(
-                        rt,
-                        job,
-                        f"{job.name} for {local(slot)} was missed (the computer "
-                        "was asleep or off, or the scheduler was not running).",
-                    )
+                    missed.append(slot)
         else:
             later = to_run[-1] if to_run else None
             rec = _record(
@@ -337,6 +337,18 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
             )
             if rec is not None:
                 report.skipped.append(f"{job.name}@{local(slot)}")
+    if missed:  # one notice per job, however long the computer was off
+        when = (
+            f"for {local(missed[0])}"
+            if len(missed) == 1
+            else f"{len(missed)} times, from {local(missed[0])} to {local(missed[-1])}"
+        )
+        _tell(
+            rt,
+            job,
+            f"{job.name} was missed {when} (the computer was asleep or off, or the "
+            "scheduler was not running).",
+        )
     just_ran: set[str] = set()
     for slot in to_run:
         try:

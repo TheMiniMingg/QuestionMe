@@ -319,3 +319,19 @@ def test_health_line_reports_spend_and_a_scheduler_that_stopped() -> None:
         assert "last ran 3 h ago" in compute(store, since=now - timedelta(days=1), now=now).line()
         state_set(store, SCHEDULER_STATE, "last_tick", now.isoformat())
         assert compute(store, since=now - timedelta(days=1), now=now).ok
+
+
+def test_learning_weights_rank_within_a_digest_group_never_across_groups() -> None:
+    from questionme.schedule.digest import select
+    from questionme.schedule.overrides import CheckOverride, Overrides
+
+    with Store.open() as store:
+        _, (pos,) = finished_review(
+            store, target("mingstreet:top_pick/FAKP", "position"), severities=[Severity.MEDIUM]
+        )
+        _, (health,) = finished_review(
+            store, target("mingstreet:feature/fake", "data_health"), severities=[Severity.HIGH]
+        )
+        boosted = Overrides(checks={"FIN-BT-001": CheckOverride(weight=3.0)})
+        shown, _ = select(store, [health, pos], limit=5, overrides=boosted)
+        assert [q.id for q in shown] == [pos.id, health.id]

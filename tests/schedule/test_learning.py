@@ -200,3 +200,80 @@ def test_the_monthly_job_sends_a_report_and_changes_nothing() -> None:
         assert p.status is ProposalStatus.PROPOSED
         assert load_overrides().checks == {}
         assert notifier.sent
+
+
+# --------------------------------------------------------------------------------------
+# Regressions from the PR audit
+# --------------------------------------------------------------------------------------
+
+
+def test_a_question_dismissed_twice_counts_once() -> None:
+    with Store.open() as store:
+        qs = ask(store, n=5, dismissed=2)
+        for q in qs[:2]:
+            store.responses.add(
+                Response(
+                    id=Response.make_id(),
+                    question_id=q.id,
+                    kind=ResponseKind.DISMISS,
+                    responder=USER,
+                )
+            )
+        proposals = propose(store, MONTH, min_questions=5)
+        assert all(p.kind is not ProposalKind.DISABLE_CHECK for p in proposals)
+
+
+def test_a_proposal_without_domains_still_needs_a_passing_exam() -> None:
+    from questionme.schemas import ChangeProposal
+
+    with Store.open() as store:
+        p = store.proposals.add(
+            ChangeProposal(
+                id=ChangeProposal.make_id(),
+                report_month=MONTH,
+                kind=ProposalKind.DISABLE_CHECK,
+                subject="FIN-XX-009",
+                change={"disabled": True},
+                rationale="fake",
+                domains=[],
+            )
+        )
+        decide(store, p.id, user=USER, approve=True)
+        (blocked,) = apply_approved(store, provider="mock", model=EXACT_MODEL)
+        assert blocked.status is ProposalStatus.BLOCKED
+        pass_exams(store, Domain.CORE_REASONING)
+        (applied,) = apply_approved(store, provider="mock", model=EXACT_MODEL)
+        assert applied.status is ProposalStatus.APPLIED
+
+
+def test_reverting_one_of_two_changes_to_a_check_keeps_the_other() -> None:
+    from questionme.schemas import ChangeProposal
+
+    with Store.open() as store:
+        pass_exams(store, Domain.QUANT_BACKTESTING)
+        made = []
+        for kind, change in (
+            (ProposalKind.DISABLE_CHECK, {"disabled": True}),
+            (ProposalKind.CHECK_WEIGHT, {"weight": 0.5}),
+        ):
+            p = store.proposals.add(
+                ChangeProposal(
+                    id=ChangeProposal.make_id(),
+                    report_month=MONTH,
+                    kind=kind,
+                    subject="FIN-BT-001",
+                    change=change,
+                    rationale="fake",
+                    domains=[Domain.QUANT_BACKTESTING],
+                )
+            )
+            decide(store, p.id, user=USER, approve=True)
+            apply_approved(store, provider="mock", model=EXACT_MODEL)
+            made.append(p)
+        disable, weight = made
+        revert(store, disable.id, user=USER)
+        check = load_overrides().checks["FIN-BT-001"]
+        assert not check.disabled
+        assert check.weight == 0.5
+        revert(store, weight.id, user=USER)
+        assert "FIN-BT-001" not in load_overrides().checks

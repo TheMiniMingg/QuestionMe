@@ -37,9 +37,18 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
     if not isinstance(picks, dict):
         raise ConnectorError("get_top_picks returned an unexpected shape")
     built = parse_time(picks.get("built_at")) or item.source.as_of
-    run_label = ctx.slot.astimezone(MARKET_TZ).strftime("%H:%M ET")
-    if built is None or built < ctx.slot - timedelta(minutes=1):
-        if ctx.now - ctx.slot > timedelta(minutes=ctx.settings.top_picks.wait_minutes):
+    slot = ctx.slot
+    if ctx.run.details.get("manual"):
+        # Run by hand: follow up on the latest scheduled run rather than wait for one.
+        latest = ctx.job.cadence_for(ctx.settings).latest(
+            ctx.now, ctx.calendar, lookback=timedelta(days=7)
+        )
+        slot = latest or slot
+    run_label = slot.astimezone(MARKET_TZ).strftime("%H:%M ET")
+    if built is None or built < slot - timedelta(minutes=1):
+        if ctx.run.details.get("manual"):
+            raise JobError(f"the {run_label} Top Picks run has not been published yet")
+        if ctx.now - slot > timedelta(minutes=ctx.settings.top_picks.wait_minutes):
             raise JobError(
                 f"the {run_label} Top Picks run was not published within "
                 f"{ctx.settings.top_picks.wait_minutes} minutes (latest results built "
@@ -60,7 +69,7 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
         opened = parse_time(trade.get("entry_date"))
         sym = symbol_of(trade.get("symbol"))
         key = f"trade:{trade.get('id')}"
-        if sym and opened and opened >= ctx.slot - OPENED_SLACK and key not in seen:
+        if sym and opened and opened >= slot - OPENED_SLACK and key not in seen:
             new[sym] = {
                 "key": key,
                 "symbol": sym,
@@ -74,7 +83,10 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
         sym = symbol_of(pick.get("symbol"))
         group = str(pick.get("group") or "")
         key = f"pick:{_pick_key(pick)}"
-        if sym is None or key in seen or sym in new:
+        if sym is None or key in seen:
+            continue
+        if sym in new:  # also opened as a trade by this run: one review covers both
+            new[sym].setdefault("also", []).append(key)
             continue
         if group == "actionable" or (include_watch and group == "watch"):
             new[sym] = {
@@ -108,7 +120,8 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
         )
         if review is not None:
             review_ids.append(review.id)
-            seen.append(str(info["key"]))  # at the daily cap it is tried again next run
+            # At the daily cap nothing is marked, so it is tried again next run.
+            seen.extend([str(info["key"]), *(str(k) for k in info.get("also", []))])
     ctx.state_set("seen", seen[-MAX_SEEN:])
     if review_ids:
         names = ", ".join(new)

@@ -446,3 +446,128 @@ def test_parse_time_reads_market_dates_without_a_zone() -> None:
     assert parse_time("2026-12-03T16:10:00Z") is not None
     assert parse_time("not a date") is None
     assert parse_time(None) is None
+
+
+# --------------------------------------------------------------------------------------
+# Regressions from the PR audit
+# --------------------------------------------------------------------------------------
+
+
+def test_without_a_model_the_sweep_records_nothing_so_nothing_repeats() -> None:
+    from questionme.review import service
+
+    source = sweep_source(
+        get_track_record=lambda a: {
+            "open_trades": [
+                {"id": "fk-7", "symbol": "FAKB", "side": "call", "entry_date": at(11).isoformat()}
+            ],
+            "recent_closed": [],
+        }
+    )
+    service.set_engine_factory(None)
+    with Store.open() as store:
+        r = sweep(store, at(12, 31), source)
+        assert r.status is JobRunStatus.FAILED
+        r = sweep(store, at(16, 31), source)
+        assert r.status is JobRunStatus.FAILED
+        assert store.decisions.find() == []
+
+
+def test_items_recorded_before_a_failure_are_not_recorded_again(monkeypatch) -> None:
+    from questionme.schedule import jobs as jobs_module
+
+    trades = [
+        {"id": f"fk-{i}", "symbol": f"FAK{i}", "side": "call", "entry_date": at(11).isoformat()}
+        for i in range(3)
+    ]
+    source = sweep_source(get_track_record=lambda a: {"open_trades": trades, "recent_closed": []})
+    real = jobs_module.JobContext.queue_review
+    calls = {"n": 0}
+
+    def flaky(self, target, **kw):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("fake crash mid-sweep")
+        return real(self, target, **kw)
+
+    monkeypatch.setattr(jobs_module.JobContext, "queue_review", flaky)
+    with Store.open() as store:
+        r = sweep(store, at(12, 31), source)
+        assert r.status is JobRunStatus.FAILED
+        assert len(store.decisions.find()) == 2  # the first two were recorded
+        sweep(store, at(16, 31), source)
+        # Only the third trade is new now; the first two are not recorded twice.
+        assert len(store.decisions.find()) == 3
+
+
+def test_trades_already_open_before_the_first_sweep_are_not_reviewed() -> None:
+    source = sweep_source(
+        get_track_record=lambda a: {
+            "open_trades": [
+                {
+                    "id": "fk-old",
+                    "symbol": "FAKO",
+                    "side": "call",
+                    "entry_date": (THU - timedelta(days=30)).isoformat(),
+                }
+            ],
+            "recent_closed": [],
+        }
+    )
+    with Store.open() as store:
+        sweep(store, at(12, 31), source)
+        assert store.decisions.find() == []
+        assert store.reviews.find() == []
+
+
+def test_data_health_lines_appear_once_in_the_digest_sections() -> None:
+    source = sweep_source(
+        get_data_health=lambda a: {
+            "feeds": {"rows": []},
+            "audit": {"not_passing": [{"id": "AUD-FAKE-2", "state": "fail", "finding": "x"}]},
+        }
+    )
+    with Store.open() as store:
+        sweep(store, at(12, 31), source)
+        sections = state_get(store, SCHEDULER_STATE, "digest_sections", {})
+        assert sections.get("Data health")
+        assert not any("audit" in line for line in sections.get("Decision sources", []))
+
+
+def test_a_pick_that_was_also_opened_as_a_trade_is_reviewed_once() -> None:
+    source = picks_source(
+        at(11, 2),
+        [pick("FAKN", side="put")],
+        open_trades=[
+            {"id": "fk-n", "symbol": "FAKN", "side": "put", "entry_date": at(11).isoformat()}
+        ],
+    )
+    with Store.open() as store:
+        run(store, at(10, 55), [TOP_PICKS], source)
+        run(store, at(11, 5), [TOP_PICKS], source)
+        assert len(store.reviews.find()) == 1
+        source.handlers["get_top_picks"] = lambda a: {
+            "built_at": at(15, 32).isoformat(),
+            "picks": [pick("FAKN", side="put")],
+        }
+        run(store, at(15, 35), [TOP_PICKS], source)
+        assert len(store.reviews.find()) == 1
+
+
+def test_a_manual_top_picks_run_follows_up_on_the_latest_run_instead_of_waiting() -> None:
+    from questionme.schedule.runner import run_now
+
+    source = picks_source(at(11, 2), [pick("FAKM")])
+    with Store.open() as store:
+        r = run_now(
+            store,
+            "top_picks",
+            now=at(13),
+            settings=ScheduleSettings(),
+            jobs=[TOP_PICKS],
+            fetcher=source,
+            notifier=NullNotifier(),
+        )
+        assert r.status is JobRunStatus.DONE, r.error
+        assert "11:00 ET" in (r.summary or "")
+        assert len(store.reviews.find()) == 1

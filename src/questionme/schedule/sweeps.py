@@ -116,6 +116,15 @@ async def sweep_trades(ctx: JobContext, since: datetime) -> list[str]:
     if item.source.as_of:
         record_source_health(ctx, mingstreet_as_of=item.source.as_of.isoformat())
     seen = _seen(ctx, "trades_seen")
+    try:
+        return await _sweep_trades(ctx, since, results, seen)
+    finally:  # what was recorded stays recorded, even if a later item fails
+        _remember(ctx, "trades_seen", seen)
+
+
+async def _sweep_trades(
+    ctx: JobContext, since: datetime, results: dict[str, Any], seen: dict[str, Any]
+) -> list[str]:
     lines: list[str] = []
     settings = ctx.settings
     for trade in results.get("open_trades") or []:
@@ -125,6 +134,9 @@ async def sweep_trades(ctx: JobContext, since: datetime) -> list[str]:
         if not tid or sym is None or tid in seen:
             continue
         seen[tid] = "open"
+        opened = parse_time(trade.get("entry_date"))
+        if opened is not None and opened < since:
+            continue  # opened before QuestionMe started watching
         side = clean(str(trade.get("side") or ""), 20)
         decision, _ = record_decision(
             ctx.store,
@@ -189,13 +201,70 @@ async def sweep_trades(ctx: JobContext, since: datetime) -> list[str]:
         )
         if done:
             add_digest_items(ctx, "Postmortems", [done.line])
-    _remember(ctx, "trades_seen", seen)
     return lines
 
 
 # --------------------------------------------------------------------------------------
 # Engines and Owner controls (what changed since the last sweep)
 # --------------------------------------------------------------------------------------
+
+
+def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    settings = ctx.settings
+    if not isinstance(engine_block, dict):
+        raise ConnectorError("whats_changed_for_me returned an unexpected engines block")
+    for trade in engine_block.get("closed") or []:
+        if not isinstance(trade, dict):
+            continue
+        sym = symbol_of(trade.get("symbol"))
+        engine = clean(str(trade.get("made_by") or "engine"), 40)
+        key = f"{engine}|{sym}|{trade.get('side')}|{trade.get('opened')}"
+        if sym is None or seen.get(key) == "closed":
+            continue
+        seen[key] = "closed"
+        result = trade.get("result_pct")
+        result_pct = float(result) if isinstance(result, int | float) else None
+        title = f"{engine} engine {sym} {clean(str(trade.get('side') or ''), 20)}"
+        big_loss = result_pct is not None and result_pct <= settings.postmortem.engine_loss_pct
+        if not big_loss:
+            continue
+        outcome = postmortem.Outcome(
+            key=f"engine:{key}",
+            title=title,
+            kind=DecisionKind.TRADE_CLOSE,
+            instrument=sym,
+            closed_at=parse_time(trade.get("closed")),
+            result_pct=result_pct,
+            facts={
+                "engine": engine,
+                "status": trade.get("status"),
+                "opened": trade.get("opened"),
+                "closed": trade.get("closed"),
+            },
+            related_locators=[f"{TARGET_SCHEME}engine/{engine}", f"{TARGET_SCHEME}stock/{sym}"],
+        )
+        done = postmortem.handle(
+            ctx,
+            outcome,
+            review=True,
+            problem_below_pct=settings.postmortem.log_problem_loss_pct,
+        )
+        if done:
+            add_digest_items(ctx, "Postmortems", [done.line])
+    opened = [t for t in engine_block.get("opened") or [] if isinstance(t, dict)]
+    new_opens = 0
+    for trade in opened:
+        key = (
+            f"{trade.get('made_by')}|{trade.get('symbol')}|{trade.get('side')}|"
+            f"{trade.get('opened')}"
+        )
+        if key not in seen:
+            seen[key] = "open"
+            new_opens += 1
+    if new_opens:
+        lines.append(f"{new_opens} new engine trade(s) opened")
+    return lines
 
 
 async def sweep_changes(
@@ -205,61 +274,12 @@ async def sweep_changes(
     if not isinstance(results, dict):
         raise ConnectorError("whats_changed_for_me returned an unexpected shape")
     lines: list[str] = []
-    settings = ctx.settings
     if engines:
         seen = _seen(ctx, "engine_trades_seen")
-        engine_block = results.get("engines") or {}
-        for trade in engine_block.get("closed") or []:
-            if not isinstance(trade, dict):
-                continue
-            sym = symbol_of(trade.get("symbol"))
-            engine = clean(str(trade.get("made_by") or "engine"), 40)
-            key = f"{engine}|{sym}|{trade.get('side')}|{trade.get('opened')}"
-            if sym is None or seen.get(key) == "closed":
-                continue
-            seen[key] = "closed"
-            result = trade.get("result_pct")
-            result_pct = float(result) if isinstance(result, int | float) else None
-            title = f"{engine} engine {sym} {clean(str(trade.get('side') or ''), 20)}"
-            big_loss = result_pct is not None and result_pct <= settings.postmortem.engine_loss_pct
-            if not big_loss:
-                continue
-            outcome = postmortem.Outcome(
-                key=f"engine:{key}",
-                title=title,
-                kind=DecisionKind.TRADE_CLOSE,
-                instrument=sym,
-                closed_at=parse_time(trade.get("closed")),
-                result_pct=result_pct,
-                facts={
-                    "engine": engine,
-                    "status": trade.get("status"),
-                    "opened": trade.get("opened"),
-                    "closed": trade.get("closed"),
-                },
-                related_locators=[f"{TARGET_SCHEME}engine/{engine}", f"{TARGET_SCHEME}stock/{sym}"],
-            )
-            done = postmortem.handle(
-                ctx,
-                outcome,
-                review=True,
-                problem_below_pct=settings.postmortem.log_problem_loss_pct,
-            )
-            if done:
-                add_digest_items(ctx, "Postmortems", [done.line])
-        opened = [t for t in engine_block.get("opened") or [] if isinstance(t, dict)]
-        new_opens = 0
-        for trade in opened:
-            key = (
-                f"{trade.get('made_by')}|{trade.get('symbol')}|{trade.get('side')}|"
-                f"{trade.get('opened')}"
-            )
-            if key not in seen:
-                seen[key] = "open"
-                new_opens += 1
-        if new_opens:
-            lines.append(f"{new_opens} new engine trade(s) opened")
-        _remember(ctx, "engine_trades_seen", seen)
+        try:
+            lines += _sweep_engines(ctx, results.get("engines") or {}, seen)
+        finally:
+            _remember(ctx, "engine_trades_seen", seen)
     if controls:
         for change in results.get("control_changes") or []:
             text = clean(json.dumps(change, sort_keys=True, default=str), 600)
@@ -323,76 +343,78 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
     seen = _seen(ctx, "journal_seen")
     authors = [a.lower() for a in ctx.settings.sweep.journal_authors]
     lines: list[str] = []
-    for entry in results.get("entries") or []:
-        if not isinstance(entry, dict) or not entry.get("id"):
-            continue
-        eid = str(entry["id"])[:40]
-        author = str(entry.get("author") or "")
-        if authors and not any(a in author.lower() for a in authors):
-            continue
-        call = entry.get("call") if isinstance(entry.get("call"), dict) else None
-        subject = symbol_of(call.get("subject")) if call else None
-        verdict = _outcome_of(entry)
-        if eid not in seen:
-            written = _written_at(entry)
-            seen[eid] = verdict
-            if written is not None and written < since:
-                continue  # written before QuestionMe was watching
-            summary = clean(str(entry.get("text") or ""), 1500) or "(no text)"
-            decision, target = record_decision(
-                ctx.store,
-                f"Journal entry {eid}: {summary}",
-                decided_by=Actor(kind=ActorKind.SYSTEM, name="mingstreet:journal"),
-                kind=DecisionKind.RESEARCH_CALL,
-                instrument=subject,
-            )
-            target = resolve_target(
-                ctx.store,
-                target.locator,
-                kind=target.kind,
-                attributes={"schedule_group": "journal", "journal_id": eid},
-            )
-            ctx.decision_ids.append(decision.id)
-            line = f"New journal entry {eid}"
-            if call and ctx.settings.sweep.review_new_journal_calls:
-                review = ctx.queue_review(
-                    target,
-                    angle="A new forward-looking call in the journal. Question its premises, "
-                    "what would prove it wrong, and the events before its by-date.",
-                    max_questions=3,
-                )
-                if review:
-                    line += f": review {review.id} queued"
-            lines.append(line)
-            continue
-        if verdict and seen.get(eid) != verdict:
-            seen[eid] = verdict
-            if verdict not in ctx.settings.postmortem.journal_outcomes:
+    try:
+        for entry in results.get("entries") or []:
+            if not isinstance(entry, dict) or not entry.get("id"):
                 continue
-            outcome = postmortem.Outcome(
-                key=f"journal:{eid}:{verdict}",
-                title=f"Journal call {eid}" + (f" on {subject}" if subject else ""),
-                kind=DecisionKind.RESEARCH_CALL,
-                instrument=subject,
-                closed_at=None,
-                verdict=verdict,
-                facts={
-                    "direction": call.get("direction") if call else None,
-                    "target price": call.get("target") if call else None,
-                    "by": call.get("by") if call else None,
-                    "confidence": call.get("confidence") if call else None,
-                },
-                related_locators=[
-                    t.locator
-                    for t in ctx.store.targets.find()
-                    if t.attributes.get("journal_id") == eid
-                ]
-                + ([f"{TARGET_SCHEME}stock/{subject}"] if subject else []),
-            )
-            done = postmortem.handle(ctx, outcome, review=True, problem_below_pct=None)
-            if done:
-                add_digest_items(ctx, "Postmortems", [done.line])
-    _remember(ctx, "journal_seen", seen)
+            eid = str(entry["id"])[:40]
+            author = str(entry.get("author") or "")
+            if authors and not any(a in author.lower() for a in authors):
+                continue
+            call = entry.get("call") if isinstance(entry.get("call"), dict) else None
+            subject = symbol_of(call.get("subject")) if call else None
+            verdict = _outcome_of(entry)
+            if eid not in seen:
+                written = _written_at(entry)
+                seen[eid] = verdict
+                if written is not None and written < since:
+                    continue  # written before QuestionMe was watching
+                summary = clean(str(entry.get("text") or ""), 1500) or "(no text)"
+                decision, target = record_decision(
+                    ctx.store,
+                    f"Journal entry {eid}: {summary}",
+                    decided_by=Actor(kind=ActorKind.SYSTEM, name="mingstreet:journal"),
+                    kind=DecisionKind.RESEARCH_CALL,
+                    instrument=subject,
+                )
+                target = resolve_target(
+                    ctx.store,
+                    target.locator,
+                    kind=target.kind,
+                    attributes={"schedule_group": "journal", "journal_id": eid},
+                )
+                ctx.decision_ids.append(decision.id)
+                line = f"New journal entry {eid}"
+                if call and ctx.settings.sweep.review_new_journal_calls:
+                    review = ctx.queue_review(
+                        target,
+                        angle="A new forward-looking call in the journal. Question its premises, "
+                        "what would prove it wrong, and the events before its by-date.",
+                        max_questions=3,
+                    )
+                    if review:
+                        line += f": review {review.id} queued"
+                lines.append(line)
+                continue
+            if verdict and seen.get(eid) != verdict:
+                seen[eid] = verdict
+                if verdict not in ctx.settings.postmortem.journal_outcomes:
+                    continue
+                outcome = postmortem.Outcome(
+                    key=f"journal:{eid}:{verdict}",
+                    title=f"Journal call {eid}" + (f" on {subject}" if subject else ""),
+                    kind=DecisionKind.RESEARCH_CALL,
+                    instrument=subject,
+                    closed_at=None,
+                    verdict=verdict,
+                    facts={
+                        "direction": call.get("direction") if call else None,
+                        "target price": call.get("target") if call else None,
+                        "by": call.get("by") if call else None,
+                        "confidence": call.get("confidence") if call else None,
+                    },
+                    related_locators=[
+                        t.locator
+                        for t in ctx.store.targets.find()
+                        if t.attributes.get("journal_id") == eid
+                    ]
+                    + ([f"{TARGET_SCHEME}stock/{subject}"] if subject else []),
+                )
+                done = postmortem.handle(ctx, outcome, review=True, problem_below_pct=None)
+                if done:
+                    add_digest_items(ctx, "Postmortems", [done.line])
+    finally:  # what was recorded stays recorded, even if a later entry fails
+        _remember(ctx, "journal_seen", seen)
     return lines
 
 
@@ -479,20 +501,22 @@ async def run_sweep(ctx: JobContext) -> JobResult:
         steps.append(("journal", lambda: sweep_journal(ctx, since)))
     if "data_health" in sources:
         steps.append(("data health", lambda: sweep_data_health(ctx)))
+    health_lines: list[str] = []
     for name, step in steps:
         try:
-            lines.extend(await step())
+            out = await step()
         except ConnectorError as exc:
             errors.append(f"{name}: {exc}")
-    if errors and not lines and len(errors) == len(steps):
+            continue
+        (health_lines if name == "data health" else lines).extend(out)
+    if errors and len(errors) == len(steps):
         raise ConnectorError("every source failed: " + "; ".join(errors))
     for err in errors:
         ctx.notice(f"Decision-source sweep could not read {err}")
     if not errors:  # a source that failed is read again from the same point next time
         ctx.state_set("cursor", ctx.now.isoformat())
-    add_digest_items(
-        ctx, "Decision sources", [ln for ln in lines if not ln.startswith("Newly failing")]
-    )
+    add_digest_items(ctx, "Decision sources", lines)  # data health has its own section
+    lines += health_lines
     if ctx.problem_ids or ctx.decision_ids:
         lines.append(
             f"{len(ctx.decision_ids)} decision(s) and outcome(s) recorded, "

@@ -159,6 +159,10 @@ def handle(
         except ProblemError as exc:
             ctx.note(f"could not log a problem for {outcome.title}: {exc}")
 
+    # Recorded: never record this outcome again, even if queueing its review fails below.
+    done.append(outcome.key)
+    ctx.state_set(DONE_KEY, done[-MAX_REMEMBERED:])
+
     review_id = None
     if review:
         angle = (
@@ -183,8 +187,6 @@ def handle(
         )
     if review_id:
         line += f". Postmortem review {review_id} queued"
-    done.append(outcome.key)
-    ctx.state_set(DONE_KEY, done[-MAX_REMEMBERED:])
     return PostmortemResult(line=line, review_id=review_id, problem_id=problem_id)
 
 

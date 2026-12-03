@@ -274,3 +274,48 @@ def test_a_job_that_queues_reviews_fails_clearly_without_a_model() -> None:
         assert store.deliveries.find(
             kind=DeliveryKind.NOTICE.value, status=DeliveryStatus.PENDING.value
         )
+
+
+def test_many_missed_slots_make_one_notice_and_urgent_notices_wait_out_quiet_hours() -> None:
+    from questionme.schedule.settings import NotificationSettings
+
+    notifier = NullNotifier()
+    j = job(run=Recorder(), catch_up=timedelta(hours=1), notify_on_failure=True)
+    # Quiet all day, so the urgent notice waits.
+    quiet = ScheduleSettings(
+        notifications=NotificationSettings(quiet_start="00:00", quiet_end="23:59")
+    )
+    with Store.open() as store:
+        tick(
+            store,
+            now=at(8),
+            settings=quiet,
+            jobs=[j],
+            fetcher=None,
+            notifier=notifier,
+            launcher=lambda rid: None,
+        )
+        later = THU + timedelta(days=6)
+        tick(
+            store,
+            now=at(16, 0, later),
+            settings=quiet,
+            jobs=[j],
+            fetcher=None,
+            notifier=notifier,
+            launcher=lambda rid: None,
+        )
+        notices = store.deliveries.find(kind=DeliveryKind.NOTICE.value)
+        assert len(notices) == 1
+        assert "times, from" in (notices[0].body or "")
+        assert notifier.sent == []
+        tick(
+            store,
+            now=at(16, 5, later),
+            settings=ScheduleSettings(),
+            jobs=[j],
+            fetcher=None,
+            notifier=notifier,
+            launcher=lambda rid: None,
+        )
+        assert len(notifier.sent) == 1

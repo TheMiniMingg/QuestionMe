@@ -390,16 +390,32 @@ def flush_pending(
         overrides = load_overrides(base)
     report = FlushReport()
     pending = store.deliveries.find(status=DeliveryStatus.PENDING.value, order_by="created_at")
+    urgent = [
+        d
+        for d in pending
+        if d.kind is DeliveryKind.NOTICE
+        and d.details.get("urgent")
+        and not d.details.get("desktop_sent")
+    ]
+    # Urgent notices (a failed or missed run) wait out quiet hours, and several go as one.
+    if urgent and not in_quiet_hours(settings.notifications, now):
+        first = urgent[0]
+        title = "QuestionMe: " + (
+            first.title if len(urgent) == 1 else f"{len(urgent)} scheduler problems"
+        )
+        body = first.body or first.title
+        if len(urgent) > 1:
+            body += f" And {len(urgent) - 1} more: `questionme schedule status`."
+        try:
+            notifier.send(title, body)
+        except NotifyError as exc:
+            log.warning("notice notification failed: %s", exc)
+        for d in urgent:
+            _save(store, d, details={**d.details, "desktop_sent": True})
     for delivery in pending:
         if delivery.kind is DeliveryKind.DIGEST:
             continue  # the digest job renders its own
         if delivery.kind is DeliveryKind.NOTICE:
-            if delivery.details.get("urgent") and not delivery.details.get("desktop_sent"):
-                try:
-                    notifier.send("QuestionMe: " + delivery.title, delivery.body or "")
-                except NotifyError as exc:
-                    log.warning("notice notification failed: %s", exc)
-                _save(store, delivery, details={**delivery.details, "desktop_sent": True})
             continue  # notices stay pending until a digest shows them
         reviews = [r for rid in delivery.review_ids if (r := store.reviews.get(rid)) is not None]
         unfinished = [r for r in reviews if r.status not in FINISHED_REVIEW]

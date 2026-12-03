@@ -29,6 +29,7 @@ from questionme.memory.measures import CHANGED_MY_DECISION, measures
 from questionme.schedule.overrides import (
     CheckOverride,
     DomainOverride,
+    Overrides,
     load_overrides,
     save_overrides,
 )
@@ -115,6 +116,7 @@ def tally(
         return out
 
     answered: set[str] = set()
+    dismissed: set[str] = set()
     good: set[str] = set()
     for r in store.responses.find(responder_kind="user", order_by="created_at"):
         q = questions.get(r.question_id)
@@ -124,7 +126,8 @@ def tally(
             answered.add(r.question_id)
             for t in buckets(q):
                 t.answered += 1
-        if r.kind is ResponseKind.DISMISS:
+        if r.kind is ResponseKind.DISMISS and q.id not in dismissed:
+            dismissed.add(q.id)  # a question dismissed twice counts once
             for t in buckets(q):
                 t.dismissed += 1
                 if r.reason:
@@ -374,6 +377,14 @@ def exam_gate(
     now = now or utcnow()
     ids: list[str] = []
     missing: list[Domain] = []
+    if not p.domains:
+        # No domain to examine: any recent passing exam on this model must exist.
+        for r in store.exam_results.find(
+            provider=provider, passed=True, order_by="created_at", descending=True
+        ):
+            if is_version_of(r.model, model) and now - r.created_at <= EXAM_FRESHNESS:
+                return [r.id], []
+        return [], [Domain.CORE_REASONING]
     for d in p.domains:
         found = None
         for r in store.exam_results.find(
@@ -387,6 +398,35 @@ def exam_gate(
         else:
             ids.append(found.id)
     return ids, missing
+
+
+def _apply_one(overrides: Overrides, p: ChangeProposal) -> None:
+    if p.kind in (
+        ProposalKind.CHECK_WEIGHT,
+        ProposalKind.DISABLE_CHECK,
+        ProposalKind.ENABLE_CHECK,
+    ):
+        cur = overrides.checks.get(p.subject, CheckOverride())
+        update: dict[str, Any] = {"proposal_id": p.id}
+        if "weight" in p.change:
+            update["weight"] = float(p.change["weight"])
+        if "disabled" in p.change:
+            update["disabled"] = bool(p.change["disabled"])
+        overrides.checks[p.subject] = cur.model_copy(update=update)
+    elif p.kind is ProposalKind.DOMAIN_WEIGHT:
+        overrides.domains[p.subject] = DomainOverride(
+            weight=float(p.change.get("weight", 1.0)), proposal_id=p.id
+        )
+
+
+def rebuild_overrides(store: Store, *, without: str | None = None) -> Overrides:
+    """The overrides that every applied proposal adds up to, in the order applied."""
+    overrides = Overrides()
+    applied = store.proposals.find(status=ProposalStatus.APPLIED.value)
+    for p in sorted(applied, key=lambda x: (x.applied_at or x.created_at, x.id)):
+        if p.id != without:
+            _apply_one(overrides, p)
+    return overrides
 
 
 def apply_approved(
@@ -424,22 +464,7 @@ def apply_approved(
                 )
             )
             continue
-        if p.kind in (
-            ProposalKind.CHECK_WEIGHT,
-            ProposalKind.DISABLE_CHECK,
-            ProposalKind.ENABLE_CHECK,
-        ):
-            cur = overrides.checks.get(p.subject, CheckOverride())
-            update: dict[str, Any] = {"proposal_id": p.id}
-            if "weight" in p.change:
-                update["weight"] = float(p.change["weight"])
-            if "disabled" in p.change:
-                update["disabled"] = bool(p.change["disabled"])
-            overrides.checks[p.subject] = cur.model_copy(update=update)
-        elif p.kind is ProposalKind.DOMAIN_WEIGHT:
-            overrides.domains[p.subject] = DomainOverride(
-                weight=float(p.change.get("weight", 1.0)), proposal_id=p.id
-            )
+        _apply_one(overrides, p)
         changed = True
         out.append(
             store.proposals.update(
@@ -462,19 +487,13 @@ def apply_approved(
 def revert(
     store: Store, proposal_id: str, *, user: Actor, base: Path | None = None
 ) -> ChangeProposal:
+    """Undo an applied change: the overrides are rebuilt from every other applied one."""
     if not user.is_user:
         raise LearningError("only the user reverts a change")
     p = store.proposals.get(proposal_id)
     if p is None or p.status is not ProposalStatus.APPLIED:
         raise LearningError(f"{proposal_id} is not an applied proposal")
-    overrides = load_overrides(base)
-    check = overrides.checks.get(p.subject)
-    if check is not None and check.proposal_id == p.id:
-        overrides.checks.pop(p.subject)
-    dom = overrides.domains.get(p.subject)
-    if dom is not None and dom.proposal_id == p.id:
-        overrides.domains.pop(p.subject)
-    save_overrides(overrides, base)
+    save_overrides(rebuild_overrides(store, without=p.id), base)
     return store.proposals.update(
         p.model_copy(
             update={
