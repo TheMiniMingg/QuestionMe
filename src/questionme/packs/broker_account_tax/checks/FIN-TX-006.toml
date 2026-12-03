@@ -14,7 +14,7 @@ target_tags = ["position", "risk", "sizing"]
 fact = "drop_to_call"
 type = "float"
 source = "tool"
-description = "Fall in price (negative decimal) that triggers a maintenance call at the broker's requirement."
+description = "Call price / price - 1 at the broker's requirement: negative is the fall to a call, positive means already in one."
 
 [[context_needed]]
 fact = "monthly_volatility"
@@ -30,8 +30,8 @@ steps = [
 calcs = ["margin_call_price", "realised_volatility"]
 
 [trigger]
-expr = "abs(drop_to_call) < 1.5 * monthly_volatility"
-text = "A maintenance call is less than one and a half monthly standard deviations away."
+expr = "drop_to_call > -1.5 * monthly_volatility"
+text = "The account is in a call, or one is less than one and a half monthly standard deviations away."
 
 [finding]
 pattern = "Drop to call: {drop_to_call}. Monthly volatility: {monthly_volatility}."
@@ -52,6 +52,11 @@ threshold = 0.03
 name = "call 9% away, vol 12%"
 expect = "triggered"
 facts = { drop_to_call = -0.09, monthly_volatility = 0.12 }
+
+[[fixtures]]
+name = "already in a call"
+expect = "triggered"
+facts = { drop_to_call = 0.3, monthly_volatility = 0.12 }
 
 [[fixtures]]
 name = "call 40% away"

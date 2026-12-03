@@ -98,6 +98,10 @@ class WashSaleInput(CalcInput):
     """In any order; trades on the same date keep their given order. Sales use first in,
     first out lots within the same account."""
     window_days: int = Field(default=30, ge=1, le=90)
+    tax_deferred_accounts: list[str] = Field(
+        default_factory=lambda: ["ira", "roth_ira", "401k"], max_length=50
+    )
+    """Accounts whose replacement shares get no basis increase (the loss is lost)."""
 
 
 class WashSaleRow(CalcRecord):
@@ -125,18 +129,27 @@ class WashSaleOutput(CalcOutput):
 @calc("tax.wash_sale_scan")
 def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
     """Flag losses disallowed because the same security was bought within the window
-    before or after the sale, in any account."""
+    before or after the sale, in any account. Each replacement share is used once, and the
+    disallowed loss is added to its basis (except in tax-deferred accounts)."""
     order = sorted(range(len(inputs.trades)), key=lambda i: (inputs.trades[i].date, i))
     trades = [inputs.trades[i] for i in order]
+    deferred = {a.lower() for a in inputs.tax_deferred_accounts}
+    # (account, symbol) -> lot pieces [trade index, quantity, price per share, used flag].
     lots: dict[tuple[str, str], list[list[float]]] = {}
-    """(account, symbol) -> lots of [trade index, quantity left, price]."""
-    used_as_replacement = [0.0] * len(trades)
+    pending: dict[int, list[tuple[float, float]]] = {}
+    """Future buys already matched as replacements: (shares, basis added per share)."""
     rows: list[WashSaleRow] = []
     total_loss = 0.0
     for i, t in enumerate(trades):
         key = (t.account, t.symbol)
         if t.side == "buy":
-            lots.setdefault(key, []).append([i, t.quantity, t.price])
+            pieces = lots.setdefault(key, [])
+            rest = t.quantity
+            for q, add in pending.pop(i, []):
+                pieces.append([i, q, t.price + add, 1.0])
+                rest -= q
+            if rest > 1e-12:
+                pieces.append([i, rest, t.price, 0.0])
             continue
         held = sum(lot[1] for lot in lots.get(key, []))
         if t.quantity > held + 1e-9:
@@ -145,39 +158,53 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             )
         left = t.quantity
         basis = 0.0
-        consumed: Counter[int] = Counter()
         for lot in lots[key]:
             if left <= 1e-12:
                 break
             take = min(left, lot[1])
             basis += take * lot[2]
             lot[1] -= take
-            consumed[int(lot[0])] += take
             left -= take
         lots[key] = [lot for lot in lots[key] if lot[1] > 1e-12]
         loss = basis - t.quantity * t.price
         if loss <= 0:
             continue
         total_loss += loss
+        per_share = loss / t.quantity
         need = t.quantity
         accounts: list[str] = []
-        lo, hi = (
-            t.date - timedelta(days=inputs.window_days),
-            t.date + timedelta(days=inputs.window_days),
-        )
+        lo = t.date - timedelta(days=inputs.window_days)
+        hi = t.date + timedelta(days=inputs.window_days)
         for j, b in enumerate(trades):
             if need <= 1e-12:
                 break
             if b.side != "buy" or b.symbol != t.symbol or not lo <= b.date <= hi:
                 continue
-            room = b.quantity - consumed[j] - used_as_replacement[j]
-            if room <= 1e-12:
-                continue
-            take = min(need, room)
-            used_as_replacement[j] += take
-            need -= take
-            if b.account not in accounts:
-                accounts.append(b.account)
+            add = 0.0 if b.account.lower() in deferred else per_share
+            took = 0.0
+            if j > i:
+                room = b.quantity - sum(q for q, _ in pending.get(j, []))
+                took = min(need, max(room, 0.0))
+                if took > 1e-12:
+                    pending.setdefault(j, []).append((took, add))
+            else:
+                pieces = lots.get((b.account, b.symbol), [])
+                shift = 0
+                for k, piece in enumerate(list(pieces)):
+                    if need - took <= 1e-12:
+                        break
+                    if int(piece[0]) != j or piece[3] or piece[1] <= 1e-12:
+                        continue
+                    q = min(need - took, piece[1])
+                    piece[1] -= q
+                    pieces.insert(k + shift, [j, q, piece[2] + add, 1.0])
+                    shift += 1
+                    took += q
+                pieces[:] = [p for p in pieces if p[1] > 1e-12]
+            if took > 1e-12:
+                need -= took
+                if b.account not in accounts:
+                    accounts.append(b.account)
         shares = t.quantity - need
         rows.append(
             WashSaleRow(
@@ -186,7 +213,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
                 account=t.account,
                 loss=loss,
                 disallowed_shares=shares,
-                disallowed_loss=loss * shares / t.quantity,
+                disallowed_loss=per_share * shares,
                 replacement_accounts=accounts,
             )
         )
@@ -496,6 +523,9 @@ class PdtInput(CalcInput):
     threshold: int = Field(default=4, ge=1, le=20)
     """Day trades within five business days that mark a pattern day trader."""
     minimum_equity: float = Field(default=25_000, ge=0)
+    total_trades: dict[date, int] | None = Field(default=None, max_length=5000)
+    """All trades per business day, day trades included. When given, a window flags only
+    if its day trades are more than 6% of its trades, as FINRA's definition requires."""
 
 
 class PdtOutput(CalcOutput):
@@ -524,10 +554,21 @@ def pattern_day_trader(inputs: PdtInput) -> PdtOutput:
         start, end = inputs.as_of - timedelta(days=14), inputs.as_of
     days = _business_days(start, end, hol)
     per_day = [counts.get(d, 0) for d in days]
-    best = max((sum(per_day[k : k + 5]) for k in range(max(len(days) - 4, 1))), default=0)
+    windows = range(max(len(days) - 4, 1))
+    best = max((sum(per_day[k : k + 5]) for k in windows), default=0)
+    totals = inputs.total_trades
+
+    def pattern(k: int) -> bool:
+        n = sum(per_day[k : k + 5])
+        if n < inputs.threshold:
+            return False
+        if totals is None:
+            return True
+        return n > 0.06 * sum(totals.get(d, 0) for d in days[k : k + 5])
+
     upto = [k for k, d in enumerate(days) if d <= inputs.as_of]
     now = sum(per_day[k] for k in upto[-5:]) if upto else 0
-    flagged = best >= inputs.threshold
+    flagged = any(pattern(k) for k in windows)
     return PdtOutput(
         max_in_five_days=best,
         flagged=flagged,
@@ -1069,10 +1110,10 @@ def schedule_audit(inputs: ScheduleAuditInput) -> ScheduleAuditOutput:
         if d.weekday() in inputs.run_weekdays:
             runs += 1
             local = datetime.combine(d, rt, tzinfo=rz)
-            back = local.astimezone(ZoneInfo("UTC")).astimezone(rz)
-            if back.replace(tzinfo=None) != local.replace(tzinfo=None):
+            utc = local.astimezone(ZoneInfo("UTC"))
+            if utc.astimezone(rz).replace(tzinfo=None) != local.replace(tzinfo=None):
                 gap += 1
-            m = local.astimezone(mz)
+            m = utc.astimezone(mz)
             md = m.date()
             times.add(m.strftime("%H:%M"))
             ready = datetime.combine(md, close, tzinfo=mz) + timedelta(
@@ -1111,6 +1152,10 @@ class MissedRunsInput(CalcInput):
         stamps = [*self.run_times, self.window_start, self.window_end]
         if any(t is not None and t.tzinfo is None for t in stamps):
             raise ValueError("give every time with its time zone")
+        if self.window_start is not None and self.window_start > min(self.run_times):
+            raise ValueError("window_start must be at or before the first run")
+        if self.window_end is not None and self.window_end < max(self.run_times):
+            raise ValueError("window_end must be at or after the last run")
         return self
 
 
@@ -1296,6 +1341,13 @@ class AvailabilityInput(CalcInput):
     components: list[Component] = Field(min_length=1, max_length=200)
     """All are needed (in series)."""
     target: float | None = Field(default=None, gt=0, le=1)
+
+    @field_validator("components")
+    @classmethod
+    def _unique(cls, v: list[Component]) -> list[Component]:
+        if len({c.name for c in v}) != len(v):
+            raise ValueError("component names must be unique")
+        return v
 
 
 class AvailabilityOutput(CalcOutput):

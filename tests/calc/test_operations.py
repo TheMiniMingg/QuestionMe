@@ -413,3 +413,99 @@ def test_rounded_shares() -> None:
     out = ex("display.rounded_shares")
     assert out["rounded_sum"] == 99
     assert sum(out["largest_remainder_percent"]) == pytest.approx(100)
+
+
+# --- audit fixes -----------------------------------------------------------------------
+
+
+def test_wash_sale_uses_each_replacement_share_once_and_carries_basis() -> None:
+    trades = [
+        {"date": "2025-02-20", "symbol": "X", "side": "buy", "quantity": 100, "price": 50},
+        {"date": "2025-03-01", "symbol": "X", "side": "buy", "quantity": 100, "price": 50},
+        {"date": "2025-03-10", "symbol": "X", "side": "sell", "quantity": 100, "price": 40},
+        {"date": "2025-03-12", "symbol": "X", "side": "sell", "quantity": 100, "price": 40},
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    # The first sale is washed by the 1 March lot, whose basis rises by 10 a share; the
+    # second sale sells that lot (loss 2,000) and has no replacement left.
+    assert out["rows"][0]["disallowed_loss"] == pytest.approx(1000)
+    assert out["rows"][1]["loss"] == pytest.approx(2000)
+    assert out["rows"][1]["disallowed_loss"] == 0
+    assert out["total_loss"] == pytest.approx(3000)
+    assert out["allowed_loss"] == pytest.approx(2000)
+
+
+def test_wash_sale_ira_replacement_gets_no_basis() -> None:
+    trades = [
+        {"date": "2025-01-02", "symbol": "X", "side": "buy", "quantity": 10, "price": 50},
+        {"date": "2025-03-10", "symbol": "X", "side": "sell", "quantity": 10, "price": 40},
+        {
+            "date": "2025-03-15",
+            "symbol": "X",
+            "side": "buy",
+            "quantity": 10,
+            "price": 40,
+            "account": "ira",
+        },
+        {
+            "date": "2025-06-15",
+            "symbol": "X",
+            "side": "sell",
+            "quantity": 10,
+            "price": 39,
+            "account": "ira",
+        },
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["disallowed_loss"] == pytest.approx(100)
+    assert out["rows"][1]["loss"] == pytest.approx(10)
+
+
+def test_availability_refuses_duplicate_names() -> None:
+    with pytest.raises(ValueError, match="unique"):
+        run(
+            "ops.service_availability",
+            {
+                "components": [
+                    {"name": "db", "availability": 0.9},
+                    {"name": "db", "availability": 0.99},
+                ]
+            },
+        )
+
+
+def test_missed_runs_window_must_contain_the_runs() -> None:
+    with pytest.raises(ValueError, match="window_end"):
+        run(
+            "ops.missed_runs",
+            {
+                "run_times": ["2026-03-02T00:00:00+00:00", "2026-03-02T01:00:00+00:00"],
+                "expected_interval_minutes": 60,
+                "window_end": "2026-03-02T00:30:00+00:00",
+            },
+        )
+
+
+def test_schedule_gap_time_is_reported_as_the_real_fire_time() -> None:
+    out = run(
+        "ops.schedule_audit",
+        {
+            "run_time": "02:30",
+            "run_timezone": "America/New_York",
+            "run_weekdays": [6],
+            "market_timezone": "America/New_York",
+            "start": "2026-03-08",
+            "end": "2026-03-08",
+        },
+    )
+    assert out["market_local_times"] == ["03:30"]
+
+
+def test_pattern_day_trader_applies_the_six_percent_test() -> None:
+    base = EXAMPLES["account.pattern_day_trader"]
+    busy = {d: 50 for d in ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"]}
+    out = run("account.pattern_day_trader", {**base, "total_trades": busy})
+    assert out["max_in_five_days"] == 4
+    assert out["flagged"] is False
+    quiet = {d: 10 for d in busy}
+    assert run("account.pattern_day_trader", {**base, "total_trades": quiet})["flagged"] is True

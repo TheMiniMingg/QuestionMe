@@ -16,7 +16,7 @@ capabilities that name them:
 
 | Capability | Function | What it answers |
 |---|---|---|
-| `wash_sale_scan` | `tax.wash_sale_scan` | Flag losses disallowed because the same security was bought within the window before or after the sale, in any account. |
+| `wash_sale_scan` | `tax.wash_sale_scan` | Flag losses disallowed because the same security was bought within the window before or after the sale, in any account. Each replacement share is used once, and the disallowed loss is added to its basis (except in tax-deferred accounts). |
 | `lot_relief` | `tax.lot_relief` | Realised gain and tax from selling the same shares under first-in-first-out, last-in-first-out and highest-cost lot selection. |
 | `after_tax_return` | `tax.after_tax_return` | After-tax gain of a sale and what waiting for the long-term rate is worth. |
 | `section_1256_tax` | `tax.section_1256` | Tax on a gain treated as a section 1256 contract (60% long-term, 40% short-term, whatever the holding period) against the same gain taxed as short-term. |
