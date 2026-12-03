@@ -75,6 +75,8 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 
 [tool.pyright]
 include = ["src", "tests"]
+# The example projects are user code shipped as data (scripts that import each other).
+exclude = ["src/questionme/examples/*/project", "**/__pycache__", "**/.*"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
 venvPath = "."
