@@ -24,6 +24,11 @@ dependencies = [
     "openai>=3.63,<4",
     "keyring>=25.7",
     "jsonschema>=4.26",
+    "numpy>=2.1",
+    "scipy>=1.14",
+    "statsmodels>=0.14.4",
+    "arch>=7.1",
+    "httpx>=0.27",
 ]
 
 [project.scripts]
