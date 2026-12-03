@@ -1,0 +1,18 @@
+# Fake private-repo config for tests and the Action self-test. Generated data only.
+[model]
+provider = "mock"
+model = "mock-1.0.0"
+
+[review]
+depth = "quick"
+max_questions = 5
+max_cost_usd = "1.00"
+require_exams = true
+exam_results = "exam-results.json"
+
+[packs]
+builtin = false
+knowledge = ["knowledge"]
+
+[comment]
+allow_public = false
