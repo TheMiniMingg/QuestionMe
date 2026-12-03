@@ -1,0 +1,73 @@
+id = "FIN-SI-003"
+title = "Earnings forecast without operating leverage"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["operating_leverage_and_cycles"]
+sources = ["lev-1974", "novy-marx-2011"]
+
+[applies_when]
+text = "A forecast projects earnings from a revenue forecast."
+target_tags = ["research", "model", "valuation"]
+
+[[context_needed]]
+fact = "margin_held_constant"
+type = "bool"
+source = "tool"
+description = "Whether the forecast holds the operating margin fixed as revenue changes."
+
+[[context_needed]]
+fact = "degree_of_operating_leverage"
+type = "float"
+source = "tool"
+description = "Contribution over operating income from the cost structure."
+
+[investigate]
+steps = [
+  "Split costs into fixed and variable from the filings or segment data.",
+  "Compute the degree of operating leverage and earnings under the revenue scenarios.",
+]
+calcs = ["operating_leverage"]
+
+[trigger]
+expr = "margin_held_constant and degree_of_operating_leverage > 3"
+text = "The forecast holds margins fixed although a 1% revenue change moves operating income over 3%."
+
+[finding]
+pattern = "Margin held constant in the forecast: {margin_held_constant}. Degree of operating leverage: {degree_of_operating_leverage}."
+
+[question]
+pattern = "How do earnings look in your downside revenue case once fixed costs stay put?"
+why_it_matters = "With high fixed costs, a modest revenue miss turns into a large earnings miss."
+
+[resolving_evidence]
+text = "A forecast that models fixed and variable costs separately."
+
+[[reopen]]
+fact = "degree_of_operating_leverage"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
+fact = "margin_held_constant"
+change = "any"
+
+[[fixtures]]
+name = "fixed margins, DOL 5"
+expect = "triggered"
+facts = { margin_held_constant = true, degree_of_operating_leverage = 5.0 }
+
+[[fixtures]]
+name = "cost model built"
+expect = "clear"
+facts = { margin_held_constant = false, degree_of_operating_leverage = 5.0 }
+
+[[fixtures]]
+name = "mostly variable"
+expect = "clear"
+facts = { margin_held_constant = true, degree_of_operating_leverage = 1.5 }
+
+[[fixtures]]
+name = "costs not split"
+expect = "insufficient_context"
+facts = { margin_held_constant = true }

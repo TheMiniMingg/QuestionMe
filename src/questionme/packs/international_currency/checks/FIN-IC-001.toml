@@ -1,0 +1,73 @@
+id = "FIN-IC-001"
+title = "A foreign holding judged in its local currency"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["currency_returns_and_hedging"]
+sources = ["solnik-mcleavey-2009"]
+
+[applies_when]
+text = "A position in a foreign-listed stock or fund, held by an investor in another currency."
+target_tags = ["position", "track_record", "report"]
+
+[[context_needed]]
+fact = "judged_in_local_currency"
+type = "bool"
+source = "tool"
+description = "Whether returns or targets are tracked in the local currency."
+
+[[context_needed]]
+fact = "currency_contribution"
+type = "float"
+source = "tool"
+description = "Home-currency return minus local return over the holding period."
+
+[investigate]
+steps = [
+  "Pull local prices and exchange rates over the holding period.",
+  "Split the home-currency return into local and currency parts.",
+]
+calcs = ["fx_return_decomposition"]
+
+[trigger]
+expr = "judged_in_local_currency and abs(currency_contribution) > 0.03"
+text = "Returns are tracked in the local currency while currency moved the result by more than 3 points."
+
+[finding]
+pattern = "Tracked in local currency: {judged_in_local_currency}. Currency contribution: {currency_contribution}."
+
+[question]
+pattern = "Is the currency move part of the view, and should the position be judged and sized on its home-currency result?"
+why_it_matters = "The investor earns the home-currency return; a currency move can turn a local gain into a loss."
+
+[resolving_evidence]
+text = "Returns tracked in the home currency, with the currency part shown or hedged."
+
+[[reopen]]
+fact = "currency_contribution"
+change = "absolute"
+threshold = 0.02
+
+[[reopen]]
+fact = "judged_in_local_currency"
+change = "any"
+
+[[fixtures]]
+name = "currency took 6 points"
+expect = "triggered"
+facts = { judged_in_local_currency = true, currency_contribution = -0.06 }
+
+[[fixtures]]
+name = "tracked at home"
+expect = "clear"
+facts = { judged_in_local_currency = false, currency_contribution = -0.06 }
+
+[[fixtures]]
+name = "currency flat"
+expect = "clear"
+facts = { judged_in_local_currency = true, currency_contribution = 0.01 }
+
+[[fixtures]]
+name = "rates not pulled"
+expect = "insufficient_context"
+facts = { judged_in_local_currency = true }

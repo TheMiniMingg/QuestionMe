@@ -1,0 +1,45 @@
+# Fundamentals exam families: read through adjustments, dilution, accruals and red flags.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "FA-EX-01"
+judgement = "Find the 'one-time' charge that recurs."
+setup = "A generated reconciliation of adjusted to reported earnings over several quarters, with one excluded category that appears every quarter."
+randomized = ["reported earnings", "categories", "amounts", "which category recurs"]
+correct_answer = "The share of adjusted earnings made by adjustments, the recurring category, and whether stock-based pay is added back."
+answer_check = "calc:adjusted_vs_reported"
+planted_flaw = true
+
+[[family]]
+id = "FA-EX-02"
+judgement = "Measure what stock-based pay costs holders."
+setup = "Generated yearly diluted share counts, stock-based pay, free cash flow and buyback spending."
+randomized = ["share counts", "pay", "free cash flow", "buybacks"]
+correct_answer = "Stock-based pay as a share of free cash flow, free cash flow after pay, and whether buybacks only absorbed dilution."
+answer_check = "calc:sbc_dilution"
+
+[[family]]
+id = "FA-EX-03"
+judgement = "Tell which company's profit is least backed by cash."
+setup = "Generated net income, operating cash flow and total assets for several companies."
+randomized = ["companies", "income", "cash flow", "assets"]
+correct_answer = "The company with the highest accruals ratio and that ratio."
+answer_check = "calc:accruals_ratio"
+
+[[family]]
+id = "FA-EX-04"
+judgement = "Spot receivables outgrowing sales."
+setup = "Generated revenue, cost of sales, receivables, inventory and payables for two years, with receivables that may outrun revenue."
+randomized = ["revenue", "growth", "receivables", "inventory"]
+correct_answer = "The change in days sales outstanding and the gap between receivables growth and revenue growth."
+answer_check = "calc:working_capital_trends"
+planted_flaw = true
+
+[[family]]
+id = "FA-EX-05"
+judgement = "Screen two years of statements for manipulation."
+setup = "Generated balance sheet, income statement and cash flow items for two years."
+randomized = ["all statement items"]
+correct_answer = "The M-score, whether it is above -1.78, and the index that contributes most."
+answer_check = "calc:beneish_m_score"

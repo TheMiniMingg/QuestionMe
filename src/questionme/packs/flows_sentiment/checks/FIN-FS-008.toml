@@ -1,0 +1,79 @@
+id = "FIN-FS-008"
+title = "A forced flow read as news about value"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["systematic_flows"]
+sources = ["coval-stafford-2007"]
+
+[applies_when]
+text = "A thesis or signal reacts to a price move on a known flow date (rebalance, index change, expiry, fund outflows)."
+target_tags = ["signal", "research", "flow"]
+
+[[context_needed]]
+fact = "move_on_flow_date"
+type = "bool"
+source = "tool"
+description = "Whether the move happened on a known mechanical flow date."
+
+[[context_needed]]
+fact = "treats_move_as_signal"
+type = "bool"
+source = "tool"
+description = "Whether the thesis or rule reads the move as information about the company."
+
+[[context_needed]]
+fact = "flow_share_of_volume"
+type = "float"
+source = "tool"
+description = "Estimated mechanical flow over that day's volume."
+
+[investigate]
+steps = [
+  "Match the move's date against rebalance, index and expiry calendars.",
+  "Estimate the mechanical flow and compare with that day's volume.",
+]
+calcs = ["rebalance_flow", "supply_demand_shock"]
+
+[trigger]
+expr = "move_on_flow_date and treats_move_as_signal and flow_share_of_volume > 0.2"
+text = "The move happened on a flow date where mechanical flow was over a fifth of volume, and it is read as news."
+
+[finding]
+pattern = "Move on a flow date: {move_on_flow_date}. Mechanical flow / volume: {flow_share_of_volume}."
+
+[question]
+pattern = "Would you read the move the same way if you knew the trading was forced and unrelated to the company?"
+why_it_matters = "Forced trades move prices away from value and then revert; acting on them as news buys high or sells low."
+
+[resolving_evidence]
+text = "The signal re-tested excluding flow dates, or confirming news independent of the flow."
+
+[[reopen]]
+fact = "flow_share_of_volume"
+change = "relative"
+threshold = 0.3
+
+[[reopen]]
+fact = "treats_move_as_signal"
+change = "any"
+
+[[fixtures]]
+name = "index day move"
+expect = "triggered"
+facts = { move_on_flow_date = true, treats_move_as_signal = true, flow_share_of_volume = 0.45 }
+
+[[fixtures]]
+name = "ordinary day"
+expect = "clear"
+facts = { move_on_flow_date = false, treats_move_as_signal = true, flow_share_of_volume = 0.45 }
+
+[[fixtures]]
+name = "small flow"
+expect = "clear"
+facts = { move_on_flow_date = true, treats_move_as_signal = true, flow_share_of_volume = 0.05 }
+
+[[fixtures]]
+name = "flow not sized"
+expect = "insufficient_context"
+facts = { move_on_flow_date = true, treats_move_as_signal = true }

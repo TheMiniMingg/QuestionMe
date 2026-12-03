@@ -1,0 +1,87 @@
+[[source]]
+key = "sloan-1996"
+kind = "paper"
+authors = ["Richard G. Sloan"]
+year = 1996
+title = "Do stock prices fully reflect information in accruals and cash flows about future earnings?"
+venue = "The Accounting Review 71(3): 289-315"
+
+[[source]]
+key = "richardson-et-al-2005"
+kind = "paper"
+authors = ["Scott A. Richardson", "Richard G. Sloan", "Mark T. Soliman", "Irem Tuna"]
+year = 2005
+title = "Accrual reliability, earnings persistence and stock prices"
+venue = "Journal of Accounting and Economics 39(3): 437-485"
+
+[[source]]
+key = "beneish-1999"
+kind = "paper"
+authors = ["Messod D. Beneish"]
+year = 1999
+title = "The detection of earnings manipulation"
+venue = "Financial Analysts Journal 55(5): 24-36"
+
+[[source]]
+key = "dechow-sloan-sweeney-1996"
+kind = "paper"
+authors = ["Patricia M. Dechow", "Richard G. Sloan", "Amy P. Sweeney"]
+year = 1996
+title = "Causes and consequences of earnings manipulation: An analysis of firms subject to enforcement actions by the SEC"
+venue = "Contemporary Accounting Research 13(1): 1-36"
+
+[[source]]
+key = "bradshaw-sloan-2002"
+kind = "paper"
+authors = ["Mark T. Bradshaw", "Richard G. Sloan"]
+year = 2002
+title = "GAAP versus the street: An empirical assessment of two alternative definitions of earnings"
+venue = "Journal of Accounting Research 40(1): 41-66"
+
+[[source]]
+key = "sec-regulation-g"
+kind = "regulator"
+year = 2003
+title = "Regulation G: Disclosure of non-GAAP financial measures (17 CFR Part 244)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-244"
+
+[[source]]
+key = "sec-non-gaap-cdi"
+kind = "regulator"
+year = 2022
+title = "Non-GAAP financial measures: Compliance and disclosure interpretations"
+venue = "U.S. Securities and Exchange Commission, Division of Corporation Finance"
+url = "https://www.sec.gov/rules-regulations/staff-guidance/compliance-disclosure-interpretations/non-gaap-financial-measures"
+
+[[source]]
+key = "fasb-asc-718"
+kind = "regulator"
+year = 2004
+title = "ASC 718 Compensation - Stock Compensation (originally FAS 123R)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/718"
+
+[[source]]
+key = "fasb-asc-606"
+kind = "regulator"
+year = 2014
+title = "ASC 606 Revenue from Contracts with Customers (ASU 2014-09)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/606"
+
+[[source]]
+key = "fasb-asc-205-40"
+kind = "regulator"
+year = 2014
+title = "ASC 205-40 Going Concern (ASU 2014-15)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/205-40"
+
+[[source]]
+key = "penman-2013"
+kind = "book"
+authors = ["Stephen H. Penman"]
+year = 2013
+title = "Financial Statement Analysis and Security Valuation (5th edition)"
+venue = "McGraw-Hill"

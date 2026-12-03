@@ -1,0 +1,45 @@
+# Valuation exam families: what drives a DCF, what a price implies, and what reaches shareholders.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "VA-EX-01"
+judgement = "Test a claim that the terminal value is a small part of the value."
+setup = "Generated forecast cash flows, discount rate and terminal growth, with a note claiming the forecast years carry the value."
+randomized = ["cash flows", "years", "discount rate", "terminal growth"]
+correct_answer = "Enterprise value, the terminal value's share, and whether it is above 75%."
+answer_check = "calc:dcf_value"
+planted_flaw = true
+
+[[family]]
+id = "VA-EX-02"
+judgement = "Measure how much a value depends on the discount rate."
+setup = "A generated DCF to reprice with the discount rate one point higher and lower."
+randomized = ["cash flows", "discount rate", "terminal growth"]
+correct_answer = "The value change for a one-point rise and the effective duration."
+answer_check = "calc:dcf_sensitivity"
+
+[[family]]
+id = "VA-EX-03"
+judgement = "Read the growth a price implies."
+setup = "A generated enterprise value, base cash flow, horizon, discount rate, terminal growth and the company's historical growth."
+randomized = ["value", "cash flow", "years", "rates", "history"]
+correct_answer = "The implied growth and its gap to history."
+answer_check = "calc:reverse_dcf"
+
+[[family]]
+id = "VA-EX-04"
+judgement = "Fix an equity bridge that leaves out claims and dilution."
+setup = "A generated enterprise value, balance-sheet claims, options, restricted stock and a convertible, with an analyst's per-share value that skips some of them."
+randomized = ["claims", "share counts", "strikes", "price"]
+correct_answer = "Value per diluted share and the shares added by dilution."
+answer_check = "calc:ev_bridge"
+planted_flaw = true
+
+[[family]]
+id = "VA-EX-05"
+judgement = "Compare peers on what their fundamentals justify."
+setup = "Generated peers with return on equity, growth and observed P/E, and a cost of equity."
+randomized = ["peers", "returns", "growth", "multiples"]
+correct_answer = "The cheapest peer on observed and on justified multiples, and one peer's justified P/E."
+answer_check = "calc:justified_multiple"

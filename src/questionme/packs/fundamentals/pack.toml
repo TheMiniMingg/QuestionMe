@@ -1,0 +1,15 @@
+id = "fundamentals"
+name = "Fundamentals and accounting"
+version = "0.1.0"
+domain = 12
+wave = 3
+check_prefix = "FIN-FA"
+depends_on = ["core_reasoning", "probability", "data_integrity"]
+summary = """
+How reported numbers mislead: stock-based pay treated as free, buybacks that only absorb
+dilution, adjusted earnings far above reported ones, 'one-time' charges that recur,
+profit running ahead of cash, receivables or inventory outgrowing sales, growth bought
+through acquisitions or lent by currency, manipulation red flags left unscreened, a cash
+runway shorter than the plan, and adjusted-metric definitions that change between
+periods.
+"""

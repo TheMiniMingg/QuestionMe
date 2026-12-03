@@ -1,0 +1,74 @@
+id = "FIN-FA-006"
+title = "Receivables or inventory outgrowing sales"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["accruals_and_cash", "red_flags"]
+sources = ["fasb-asc-606", "beneish-1999"]
+
+[applies_when]
+text = "A thesis relies on revenue growth or margins for a company that sells on credit or holds stock."
+target_tags = ["research", "signal", "report"]
+
+[[context_needed]]
+fact = "receivables_minus_revenue_growth"
+type = "float"
+source = "tool"
+description = "Receivables growth minus revenue growth over the window."
+
+[[context_needed]]
+fact = "inventory_minus_cogs_growth"
+type = "float"
+source = "tool"
+description = "Inventory growth minus cost-of-sales growth over the window."
+
+[investigate]
+steps = [
+  "Compute days sales outstanding and inventory days for each period.",
+  "Compare receivables and inventory growth with the growth of the sales they should follow.",
+]
+calcs = ["working_capital_trends"]
+
+[trigger]
+expr = "receivables_minus_revenue_growth > 0.15 or inventory_minus_cogs_growth > 0.2"
+text = "Receivables grew more than 15 points faster than revenue, or inventory 20 points faster than cost of sales."
+
+[finding]
+pattern = "Receivables growth minus revenue growth: {receivables_minus_revenue_growth}. Inventory growth minus cost-of-sales growth: {inventory_minus_cogs_growth}."
+
+[question]
+pattern = "Is there a reason customers are paying more slowly, or stock is building, that does not point to pulled-forward or unsold sales?"
+why_it_matters = "Sales booked before cash comes in, or stock built ahead of demand, inflate today's results and reverse later."
+
+[resolving_evidence]
+text = "A disclosed reason (a new large customer with longer terms, a planned stock build) and collections in the next period."
+
+[[reopen]]
+fact = "receivables_minus_revenue_growth"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "inventory_minus_cogs_growth"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "receivables balloon"
+expect = "triggered"
+facts = { receivables_minus_revenue_growth = 0.3, inventory_minus_cogs_growth = 0.0 }
+
+[[fixtures]]
+name = "stock piles up"
+expect = "triggered"
+facts = { receivables_minus_revenue_growth = 0.02, inventory_minus_cogs_growth = 0.35 }
+
+[[fixtures]]
+name = "in step with sales"
+expect = "clear"
+facts = { receivables_minus_revenue_growth = 0.03, inventory_minus_cogs_growth = -0.05 }
+
+[[fixtures]]
+name = "inventory not read"
+expect = "insufficient_context"
+facts = { receivables_minus_revenue_growth = 0.05 }

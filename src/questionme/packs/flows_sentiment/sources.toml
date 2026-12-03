@@ -1,0 +1,95 @@
+[[source]]
+key = "harvey-et-al-2018"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Edward Hoyle", "Russell Korgaonkar", "Sandy Rattray", "Matthew Sargaison", "Otto Van Hemert"]
+year = 2018
+title = "The impact of volatility targeting"
+venue = "Journal of Portfolio Management 45(1): 14-33"
+
+[[source]]
+key = "moreira-muir-2017"
+kind = "paper"
+authors = ["Alan Moreira", "Tyler Muir"]
+year = 2017
+title = "Volatility-managed portfolios"
+venue = "Journal of Finance 72(4): 1611-1644"
+
+[[source]]
+key = "moskowitz-ooi-pedersen-2012"
+kind = "paper"
+authors = ["Tobias J. Moskowitz", "Yao Hua Ooi", "Lasse Heje Pedersen"]
+year = 2012
+title = "Time series momentum"
+venue = "Journal of Financial Economics 104(2): 228-250"
+
+[[source]]
+key = "hurst-ooi-pedersen-2017"
+kind = "paper"
+authors = ["Brian Hurst", "Yao Hua Ooi", "Lasse Heje Pedersen"]
+year = 2017
+title = "A century of evidence on trend-following investing"
+venue = "Journal of Portfolio Management 44(1): 15-29"
+
+[[source]]
+key = "perold-sharpe-1988"
+kind = "paper"
+authors = ["Andre F. Perold", "William F. Sharpe"]
+year = 1988
+title = "Dynamic strategies for asset allocation"
+venue = "Financial Analysts Journal 44(1): 16-27"
+
+[[source]]
+key = "cheng-madhavan-2009"
+kind = "paper"
+authors = ["Minder Cheng", "Ananth Madhavan"]
+year = 2009
+title = "The dynamics of leveraged and inverse exchange-traded funds"
+venue = "Journal of Investment Management 7(4): 43-62"
+
+[[source]]
+key = "coval-stafford-2007"
+kind = "paper"
+authors = ["Joshua Coval", "Erik Stafford"]
+year = 2007
+title = "Asset fire sales (and purchases) in equity markets"
+venue = "Journal of Financial Economics 86(2): 479-512"
+
+[[source]]
+key = "baker-wurgler-2006"
+kind = "paper"
+authors = ["Malcolm Baker", "Jeffrey Wurgler"]
+year = 2006
+title = "Investor sentiment and the cross-section of stock returns"
+venue = "Journal of Finance 61(4): 1645-1680"
+
+[[source]]
+key = "sec-rule-10b-18"
+kind = "regulator"
+year = 1982
+title = "Rule 10b-18: Purchases of certain equity securities by the issuer and others (17 CFR 240.10b-18)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFR4ad1d0d3d9ec6d0/section-240.10b-18"
+
+[[source]]
+key = "sec-rule-10b5-1-2022"
+kind = "regulator"
+year = 2022
+title = "Insider trading arrangements and related disclosures (Rule 10b5-1 amendments, Release 33-11138)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/rules-regulations/2022/12/insider-trading-arrangements-related-disclosures"
+
+[[source]]
+key = "cftc-cot-notes"
+kind = "regulator"
+year = 2024
+title = "Commitments of Traders: explanatory notes"
+venue = "U.S. Commodity Futures Trading Commission"
+url = "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ExplanatoryNotes/index.htm"
+
+[[source]]
+key = "finra-short-interest"
+kind = "regulator"
+year = 2024
+title = "Short interest reporting (FINRA Rule 4560)"
+venue = "FINRA"
+url = "https://www.finra.org/filing-reporting/short-interest"

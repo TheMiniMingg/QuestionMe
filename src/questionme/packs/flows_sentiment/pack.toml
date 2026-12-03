@@ -1,0 +1,16 @@
+id = "flows_sentiment"
+name = "Flows, sentiment and positioning"
+version = "0.1.0"
+domain = 14
+wave = 3
+check_prefix = "FIN-FS"
+depends_on = ["core_reasoning", "probability", "backtesting", "execution", "earnings_events"]
+summary = """
+How mechanical flows and stale positioning data catch a trade out: volatility-target
+funds selling into a volatility jump, trend followers near a signal flip, month- and
+quarter-end rebalancing against the position, buyback support assumed during a blackout
+or from an authorisation that is not being spent, leveraged ETF rebalancing at the
+close, positioning reports older than they look or used before they were published,
+sentiment extremes used as signals without a tested base rate, and forced flows read as
+news.
+"""
