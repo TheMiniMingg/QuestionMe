@@ -60,7 +60,6 @@ ALLOWED_MODULES: frozenset[str] = frozenset(
         "bisect",
         "datetime",
         "random",
-        "typing",
         "numpy",
         "scipy",
         "pandas",
@@ -160,6 +159,17 @@ BLOCKED_ATTRIBUTES: frozenset[str] = frozenset(
         "system",
         "popen",
         "spawn",
+        # More file, network and code-evaluation entry points in the allowed libraries.
+        "open_memmap",
+        "load_pickle",
+        "HDFStore",
+        "ExcelWriter",
+        "ExcelFile",
+        "get_rdataset",
+        "webdoc",
+        "ForwardRef",
+        "get_type_hints",
+        "safe_eval",
     }
 )
 
@@ -229,12 +239,36 @@ def module_allowed(name: str) -> bool:
     return not any(name == b or name.startswith(b + ".") for b in BLOCKED_SUBMODULES)
 
 
+#: Last parts of the blocked submodules (``np.testing``, ``sm.datasets``...), refused as
+#: attributes too, so the blocked module cannot be reached through its parent. ``format``
+#: (numpy.lib.format) stays allowed as a name because ``str.format`` is everywhere.
+_BLOCKED_SUBMODULE_NAMES = frozenset(b.rsplit(".", 1)[-1] for b in BLOCKED_SUBMODULES) - {"format"}
+
+
 def _attr_blocked(attr: str) -> bool:
-    if attr.startswith("__") and attr.endswith("__"):
+    # Private and dunder attributes are never needed for a calculation, and they are how
+    # introspection escapes start (frames, code objects, ``ForwardRef._evaluate``).
+    if attr.startswith("_"):
         return True
-    if attr in BLOCKED_ATTRIBUTES or attr in _WRITE_TO:
+    if attr in BLOCKED_ATTRIBUTES or attr in _WRITE_TO or attr in _BLOCKED_SUBMODULE_NAMES:
         return True
-    return attr.startswith("read_")
+    return attr.startswith("read_") or "pickle" in attr
+
+
+def _method_name_blocked(text: str) -> bool:
+    """A string that names a blocked method or builtin (``"eval"``, ``"to_csv"``,
+    ``"_evaluate"``). Plain separators such as ``"_"`` or ``"__"`` are fine."""
+    if not text.isidentifier() or not text.strip("_"):
+        return False
+    return _attr_blocked(text) or text in BLOCKED_BUILTINS
+
+
+def _is_lookup(node: ast.Call) -> bool:
+    """``d.get("load")``, ``d.pop(...)`` and ``print(...)`` take keys or text, not names."""
+    func = node.func
+    if isinstance(func, ast.Attribute):
+        return func.attr in ("get", "pop", "setdefault")
+    return isinstance(func, ast.Name) and func.id == "print"
 
 
 def check_code(code: str) -> CodeCheck:
@@ -292,6 +326,17 @@ def check_code(code: str) -> CodeCheck:
             and any(w in node.value for w in _DUNDER_WORDS)
         ):
             problems.append(f"line {node.lineno}: a string naming a dunder attribute")
+        elif isinstance(node, ast.Call) and not _is_lookup(node):
+            # Methods called by name (``df.agg("eval", ...)``, ``s.apply("to_csv")``).
+            for arg in [*node.args, *(k.value for k in node.keywords)]:
+                if (
+                    isinstance(arg, ast.Constant)
+                    and isinstance(arg.value, str)
+                    and _method_name_blocked(arg.value)
+                ):
+                    problems.append(
+                        f"line {node.lineno}: passing {arg.value!r} as a method name is not allowed"
+                    )
     # Keep the list short and stable.
     seen: list[str] = []
     for p in problems:

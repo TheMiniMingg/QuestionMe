@@ -18,6 +18,7 @@ from questionme.sandbox.isolation import (
     default_keep_paths,
     linux_hide_plan,
     macos_strict_profile,
+    safe_keep_paths,
     wrap_command,
 )
 from questionme.sandbox.runner import SubprocessSandbox
@@ -90,12 +91,43 @@ def test_good_code_passes_and_is_named_by_its_hash() -> None:
         ("def run(i):\n    return {}", "compute(inputs)"),
         ("def compute(:\n", "syntax error"),
         ("x = 1\n" * 5000, "longer than"),
+        ("import typing\ndef compute(i):\n    return {}", "import of 'typing'"),
+        ("def compute(i):\n    return {'x': i['f']._evaluate}", "'_evaluate'"),
+        ("import numpy as np\ndef compute(i):\n    return {'x': np.testing}", "'testing'"),
+        (
+            "import statsmodels.api as sm\ndef compute(i):\n    return {'x': sm.datasets}",
+            "datasets",
+        ),
+        ("import pandas as pd\ndef compute(i):\n    return {'x': pd.HDFStore}", "HDFStore"),
+        ("def compute(i):\n    return {'x': i['df'].agg('eval', 'a+1')}", "'eval' as a method"),
+        ("def compute(i):\n    return {'x': i['s'].apply('to_csv')}", "'to_csv' as a method"),
+        ("def compute(i):\n    return {'x': i['m'].load_pickle}", "load_pickle"),
     ],
 )
 def test_static_checks_refuse(code: str, problem: str) -> None:
     check = model_code.check_code(code)
     assert not check.ok
     assert problem in check.error
+
+
+def test_ordinary_strings_and_lookups_still_pass() -> None:
+    code = (
+        "def compute(inputs):\n"
+        "    name = '_'.join(inputs['parts']).replace('_', ' ').split('__')\n"
+        "    load = inputs.get('load', 0.0)\n"
+        "    print('query', 'eval')\n"
+        "    return {'load': load, 'n': len(name)}\n"
+    )
+    check = model_code.check_code(code)
+    assert check.ok, check.problems
+
+
+def test_kept_paths_never_expose_a_hidden_folder(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    venv = home / "project" / ".venv"
+    venv.mkdir(parents=True)
+    kept = safe_keep_paths(["/", str(home), str(tmp_path), str(venv), "/usr"], [str(home)])
+    assert kept == (str(venv), "/usr")
 
 
 def test_outputs_are_converted_and_bounded() -> None:

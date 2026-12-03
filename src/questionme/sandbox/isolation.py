@@ -72,12 +72,13 @@ exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-se
 #: folders) behind empty tmpfs mounts, binding back only the paths the worker needs (the
 #: Python installation, QuestionMe's own code, scratch). ``$QM_PLAN`` lists, per hidden
 #: folder, ``H<folder>``, then ``K<kept path>`` lines, then ``M``: build an empty tmpfs in
-#: scratch, bind the kept paths into it, and move it over the folder. Any failure stops the
+#: scratch, bind the kept paths into it, and move it over the folder. ``mount -n`` keeps
+#: mount(8) from writing its table under ``/run``, which may be one of the hidden folders. Any failure stops the
 #: run, so model code never runs with less isolation than planned.
 LINUX_STRICT_SCRIPT = r"""
 set -u
 scratch="$1"; setpriv="$2"; shift 2
-mount --bind "$scratch" "$scratch" || exit 97
+mount -n --bind "$scratch" "$scratch" || exit 97
 work="$scratch/.qm-hide"
 mkdir -p "$work" || exit 96
 n=0; cur_h=""; cur_t=""
@@ -85,20 +86,20 @@ while IFS= read -r line; do
   case "$line" in
     H*) n=$((n+1)); cur_h="${line#H}"; cur_t="$work/$n"
         mkdir -p "$cur_t" || exit 95
-        mount -t tmpfs -o size=1m,mode=0755 qmhide "$cur_t" || exit 95 ;;
+        mount -n -t tmpfs -o size=1m,mode=0755 qmhide "$cur_t" || exit 95 ;;
     K*) k="${line#K}"; rel="${k#"$cur_h"}"
         mkdir -p "$cur_t$rel" || exit 94
-        mount --bind "$k" "$cur_t$rel" || exit 94 ;;
-    M) mount --move "$cur_t" "$cur_h" || exit 93 ;;
+        mount -n --bind "$k" "$cur_t$rel" || exit 94 ;;
+    M) mount -n --move "$cur_t" "$cur_h" || exit 93 ;;
   esac
 done <<QMEOF
 $QM_PLAN
 QMEOF
 while read -r _ _ _ _ mp _; do
   case "$mp" in *\\*) continue;; esac
-  mount -o remount,bind,ro "$mp" 2>/dev/null
+  mount -n -o remount,bind,ro "$mp" 2>/dev/null
 done < /proc/self/mountinfo
-mount -o remount,bind,rw "$scratch" || exit 98
+mount -n -o remount,bind,rw "$scratch" || exit 98
 exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all -- "$@"
 """
 
@@ -243,8 +244,8 @@ def default_keep_paths(extra: Sequence[str] = ()) -> tuple[str, ...]:
 
 
 def default_hide_paths() -> tuple[str, ...]:
-    """Folders that may hold private files: the user's home, the data folder, temp folders
-    and other users' homes."""
+    """Folders that may hold private files: the user's home, the data folder, temp folders,
+    other users' homes, mounted drives and runtime folders (sockets, keyrings)."""
     from questionme.config.paths import data_dir
 
     return (
@@ -255,7 +256,28 @@ def default_hide_paths() -> tuple[str, ...]:
         "/var/tmp",  # noqa: S108
         "/root",
         "/home",
+        "/mnt",
+        "/media",
+        "/srv",
+        "/opt",
+        "/run",
+        "/var/mail",
+        "/var/spool",
     )
+
+
+def safe_keep_paths(keep: Sequence[str], hide: Sequence[str]) -> tuple[str, ...]:
+    """Drop kept paths that would expose a hidden folder: ``/`` and any folder that
+    contains (or is) one of ``hide``. A Python installed straight into the home folder then
+    fails to start in strict mode instead of exposing the home folder."""
+    hidden = {os.path.realpath(h) for h in hide if os.path.isabs(h)}
+    out = []
+    for k in keep:
+        real = os.path.realpath(k)
+        if real == "/" or any(_under(h, real) for h in hidden):
+            continue
+        out.append(k)
+    return tuple(out)
 
 
 def wrap_command(

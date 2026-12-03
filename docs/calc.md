@@ -153,16 +153,21 @@ Three layers, strongest first:
    needs. macOS: a deny-by-default Seatbelt profile that allows reads only from the Python
    installation, QuestionMe's own code, system libraries and scratch (file metadata stays
    readable), and nothing else: no network, no new processes, no Mach services. Linux:
-   before the read-only pass, your home folder, the data folder and temp folders are
-   replaced by empty in-memory mounts, with only the Python installation, QuestionMe's
-   code and scratch bound back. Docker: the container only holds the image.
+   before the read-only pass, your home folder, the data folder, temp folders, other
+   homes, `/mnt`, `/media`, `/srv`, `/opt`, `/run` and mail spools are replaced by empty
+   in-memory mounts, with only the Python installation, QuestionMe's code and scratch
+   bound back. Other system folders such as `/etc` and `/usr` stay readable, so keep
+   private files out of unusual top-level folders, or use Docker, where the container only
+   holds the image. A kept path that would expose a hidden folder (a Python installed
+   straight into your home folder, say) is dropped, so the worker fails to start rather
+   than run with less isolation.
 2. **The audit hook**, as for tested functions.
 3. **Static checks** (`sandbox/model_code.py`), run before the worker starts and again
    inside it: imports only from math, statistics, decimal, fractions, itertools,
-   functools, collections, heapq, bisect, datetime, random, typing, numpy, scipy, pandas,
+   functools, collections, heapq, bisect, datetime, random, numpy, scipy, pandas,
    statsmodels and arch (minus their file I/O, foreign-code and formula submodules); no
-   `open`, `eval`, `exec`, `getattr` or other dynamic builtins; no dunder attributes, even
-   inside strings; and no library calls that read or write files (`read_*`, `to_csv`,
+   `open`, `eval`, `exec`, `getattr` or other dynamic builtins; no private or dunder
+   attributes (dunder names are refused even inside strings); and no library calls that read or write files (`read_*`, `to_csv`,
    `np.load` and the like) or evaluate strings (`DataFrame.query`, formulas). These give an
    early, readable refusal; the OS layer is the barrier.
 

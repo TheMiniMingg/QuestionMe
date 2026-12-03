@@ -46,6 +46,7 @@ from questionme.sandbox.isolation import (
     default_hide_paths,
     default_keep_paths,
     linux_hide_plan,
+    safe_keep_paths,
     wrap_command,
 )
 from questionme.schemas import new_id, utcnow
@@ -222,9 +223,10 @@ class SubprocessSandbox:
         name = f"qm-sandbox-{run_id}" if docker else None
         strict = None
         if (model or self.strict_isolation) and not docker:
+            hide = default_hide_paths()
             strict = StrictPaths(
-                keep=(*default_keep_paths(self.extra_paths), scratch),
-                hide=default_hide_paths(),
+                keep=(*safe_keep_paths(default_keep_paths(self.extra_paths), hide), scratch),
+                hide=hide,
             )
         cmd = wrap_command(
             self.isolation,
