@@ -181,3 +181,18 @@ def test_bodies_over_the_ceiling_are_cut_not_failed(monkeypatch: pytest.MonkeyPa
     assert item.truncated
     assert item.text == "q" * 100
     assert item.source.content_hash == content_hash(body[:1000])
+
+
+def test_body_exactly_at_the_ceiling_is_not_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    import questionme.connectors.web as web
+
+    monkeypatch.setattr(web, "HASH_CEILING_BYTES", 1000)
+    body = b"q" * 1000
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=body, headers={"content-type": "text/plain"})
+
+    conn = WebConnector(["docs.example.com"], transport=httpx.MockTransport(handle))
+    item = asyncio.run(conn.fetch("https://docs.example.com/exact"))
+    assert not item.truncated
+    assert item.source.content_hash == content_hash(body)

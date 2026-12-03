@@ -56,7 +56,8 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
 Every `FetchedItem` has `source.untrusted = True`, a `retrieved_at` time, the source's own
 `as_of` when it states one, and a `content_hash` of the content exactly as fetched (big
 content is cut, and marked `truncated`, but hashed whole, so the hash does not depend on
-where it was cut; a web body is downloaded and hashed up to 50 MB at most, and a non-text
+where it was cut; a web body is downloaded and hashed up to 50 MB at most, so a longer page's hash covers
+its first 50 MB only, and a non-text
 one is refused from its headers before any of it is read). Comparisons and pull requests that the GitHub API shortens are marked
 `truncated` too. A repository overview (`git:/repo`, `github:owner/repo`) keeps its own
 locator, separate from any one commit's. `connectors/untrusted.py` gives
@@ -104,10 +105,12 @@ plan per target kind:
 
 Use `resolve_read_plan(locator, registry.fetch)` for every target and pass its
 `locators`, `prefetched` and `note` to `snapshot_target`. Mingstreet addresses an engine's
-entry by position (`engines.<i>`), so for an engine it reads the comparison first, adds the
-entry whose id matches, and hands back the comparison it used so the snapshot stores that
-same copy. If the server is down it falls back to the base reads (the snapshot then records
-the failures); `read_plan` alone refuses engine targets. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
+entry by position (`engines.<i>`), so for an engine it reads the comparison first, reads the
+entry at the matching position, checks that entry's id, and hands back both reads so the
+snapshot stores those same copies. If the server is down, the list comes back cut or oddly
+shaped, or the entry's id no longer matches, it falls back to the base reads with a note (the
+snapshot then records it); a refused read, or an id a complete list does not contain, is
+raised. `read_plan` alone refuses engine targets. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
 command, and the name of the secret holding the token) go in the user's settings or the
 private companion repository, never here. Public tests use a fake server with the same
 envelope (`tests/fake_mingstreet.py`); real Mingstreet calls belong only in the private

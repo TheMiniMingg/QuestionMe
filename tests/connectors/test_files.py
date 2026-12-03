@@ -135,3 +135,14 @@ def test_os_errors_become_connector_errors(tree: Path, monkeypatch: pytest.Monke
     monkeypatch.setattr(Path, "open", deny)
     with pytest.raises(ConnectorError, match="Permission denied"):
         asyncio.run(FilesConnector([tree]).fetch(file_locator(target)))
+
+
+def test_files_inside_secret_named_folders_are_refused(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    (root / "credentials").mkdir(parents=True)
+    (root / "credentials" / "prod.txt").write_text("not a real credential\n")
+    (root / "ok.md").write_text("ok")
+    conn = FilesConnector([root])
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(conn.fetch(file_locator(root / "credentials" / "prod.txt")))
+    assert {r.title for r in asyncio.run(conn.list_items(file_locator(root)))} == {"ok.md"}

@@ -17,7 +17,7 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
-from questionme.connectors.base import ConnectorError, FetchedItem
+from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
 
 SERVER_NAME = "mingstreet"
@@ -180,12 +180,13 @@ async def resolve_read_plan(
 ) -> ReadPlan:
     """The read plan for any Mingstreet target, with lookups done.
 
-    For an engine this reads the engines comparison, finds the engine's position by id and
-    adds a read of exactly that entry. The comparison it read is returned in ``prefetched``
-    so the snapshot stores that same copy (the index and the stored list always agree). If
-    the lookup cannot be made because the server failed, the plan falls back to the base
-    reads, so the snapshot still records what failed; an id Mingstreet does not list is an
-    error, because the target itself is wrong.
+    For an engine this reads the engines comparison, finds the engine's position by id,
+    reads exactly that entry and checks the entry's id, so the snapshot never stores another
+    engine's numbers under this target (the list can change between reads). Both reads are
+    returned in ``prefetched`` and stored as they are. If the server fails, or its answer is
+    cut or not shaped as expected, the plan falls back to the base reads with a ``note``, so
+    the snapshot still records what failed. A refused read (no Mingstreet connector, or the
+    tool not allowed) is raised, as is an id that a complete engines list does not contain.
     """
     target = parse_target(locator)
     plan = _base_plan(target)
@@ -193,13 +194,34 @@ async def resolve_read_plan(
         return ReadPlan(plan)
     try:
         compare = await fetch(plan[0])
+    except AccessDeniedError:
+        raise
     except ConnectorError as exc:
         return ReadPlan(plan, note=f"engine lookup failed: {exc}")
     rows = compare.data.get("results") if isinstance(compare.data, dict) else None
     if isinstance(rows, dict):
         rows = rows.get("compare")
-    ids = [row.get("id") if isinstance(row, dict) else None for row in rows or []]
+    if not isinstance(rows, list):
+        return ReadPlan(plan, note="engine lookup failed: the engines list had an unexpected shape")
+    ids = [row.get("id") if isinstance(row, dict) else None for row in rows]
     if target.key not in ids:
+        if compare.truncated:
+            return ReadPlan(plan, note="engine lookup failed: the engines list came back cut")
         raise ConnectorError(f"Mingstreet lists no engine with id {target.key!r}")
-    entry = _call("get_feature", feature_id="engines", path=f"engines.{ids.index(target.key)}")
-    return ReadPlan([plan[0], entry, *plan[1:]], prefetched=[compare])
+    entry_locator = _call(
+        "get_feature", feature_id="engines", path=f"engines.{ids.index(target.key)}"
+    )
+    try:
+        entry = await fetch(entry_locator)
+    except AccessDeniedError:
+        raise
+    except ConnectorError as exc:
+        return ReadPlan(plan, prefetched=[compare], note=f"engine lookup failed: {exc}")
+    found = entry.data.get("results") if isinstance(entry.data, dict) else None
+    if not isinstance(found, dict) or found.get("id") != target.key:
+        return ReadPlan(
+            plan,
+            prefetched=[compare],
+            note="engine lookup failed: the engines list changed between reads; try again",
+        )
+    return ReadPlan([plan[0], entry_locator, *plan[1:]], prefetched=[compare, entry])

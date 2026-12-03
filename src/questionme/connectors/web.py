@@ -173,7 +173,7 @@ class WebConnector:
                     take = chunk[: HASH_CEILING_BYTES - hashed]
                     hasher.update(take)
                     hashed += len(take)
-                    if hashed >= HASH_CEILING_BYTES:
+                    if len(chunk) > len(take):
                         cut = True
                         break  # stop downloading; the hash covers the fixed-length prefix
                 return (bytes(kept), cut, "sha256:" + hasher.hexdigest()), response

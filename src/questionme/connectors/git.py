@@ -184,8 +184,12 @@ class LocalGitConnector:
 
     # -- running git --------------------------------------------------------------------
 
-    async def _run(self, repo: Path, *args: str) -> tuple[bytes, bool, str]:
-        """Run one read-only git command: (output cut to the cap, cut or not, full hash)."""
+    def _cap(self, out: bytes) -> tuple[bytes, bool, str]:
+        """(output cut to the size cap, cut or not, hash of the whole output)."""
+        return out[: self._max_bytes], len(out) > self._max_bytes, content_hash(out)
+
+    async def _run(self, repo: Path, *args: str) -> bytes:
+        """Run one read-only git command and return its whole output."""
         env = {k: v for k, v in os.environ.items() if k not in _ENV_DROP}
         env.update(
             GIT_TERMINAL_PROMPT="0",
@@ -218,10 +222,10 @@ class LocalGitConnector:
             message = err.decode("utf-8", "replace").strip().splitlines()
             detail = message[-1] if message else f"exit {proc.returncode}"
             raise ConnectorError(f"git {args[0]} failed in {repo}: {detail[:300]}")
-        return out[: self._max_bytes], len(out) > self._max_bytes, content_hash(out)
+        return out
 
     async def _commit(self, repo: Path, rev: str) -> tuple[str, datetime | None]:
-        out, *_ = await self._run(
+        out = await self._run(
             repo, "log", "-1", "--no-show-signature", "--format=%H%x00%cI", "--end-of-options",
             rev, "--",
         )  # fmt: skip
@@ -243,7 +247,7 @@ class LocalGitConnector:
         args = ["ls-tree", "-r", "-l", "-z", "--full-tree", sha]
         if loc.path:
             args += ["--", loc.path]
-        out, *_ = await self._run(loc.repo, *args)
+        out = await self._run(loc.repo, *args)
         refs: list[ItemRef] = []
         # -z: NUL-terminated records and raw (unquoted) paths, so any file name survives.
         for record in out.split(b"\x00"):
@@ -278,8 +282,8 @@ class LocalGitConnector:
 
     async def _overview(self, loc: GitLocator) -> FetchedItem:
         sha, when = await self._commit(loc.repo, "HEAD")
-        branch, *_ = await self._run(loc.repo, "rev-parse", "--abbrev-ref", "HEAD")
-        log, *_ = await self._run(
+        branch = await self._run(loc.repo, "rev-parse", "--abbrev-ref", "HEAD")
+        log = await self._run(
             loc.repo, "log", f"-{LOG_LIMIT}", "--no-show-signature",
             "--format=%H %cI %an%x09%s", sha, "--",
         )  # fmt: skip
@@ -299,10 +303,11 @@ class LocalGitConnector:
     async def _show_commit(self, loc: GitLocator) -> FetchedItem:
         assert loc.rev is not None
         sha, when = await self._commit(loc.repo, loc.rev)
-        out, truncated, digest = await self._run(
+        full = await self._run(
             loc.repo, "log", "-1", "--no-show-signature", "--stat", "--no-color",
             "--format=commit %H%nauthor: %an%ndate: %cI%n%n%B", sha, "--",
         )  # fmt: skip
+        out, truncated, digest = self._cap(full)
         return make_item(
             kind=SourceKind.GIT,
             locator=GitLocator(loc.repo, sha).render(),
@@ -317,7 +322,7 @@ class LocalGitConnector:
         assert loc.rev is not None
         assert loc.path is not None
         sha, when = await self._commit(loc.repo, loc.rev)
-        kind, *_ = await self._run(loc.repo, "cat-file", "-t", f"{sha}:{loc.path}")
+        kind = await self._run(loc.repo, "cat-file", "-t", f"{sha}:{loc.path}")
         if kind.strip() == b"tree":
             refs = await self.list_items(GitLocator(loc.repo, sha, None, loc.path).render())
             listing = "\n".join(f"{r.title}\t{r.size_bytes}" for r in refs)
@@ -329,7 +334,9 @@ class LocalGitConnector:
                 as_of=when,
             )
         # cat-file blob never runs textconv or filter drivers.
-        out, truncated, digest = await self._run(loc.repo, "cat-file", "blob", f"{sha}:{loc.path}")
+        out, truncated, digest = self._cap(
+            await self._run(loc.repo, "cat-file", "blob", f"{sha}:{loc.path}")
+        )
         return make_item(
             kind=SourceKind.GIT,
             locator=GitLocator(loc.repo, sha, None, loc.path).render(),
@@ -345,11 +352,11 @@ class LocalGitConnector:
         assert loc.rev_to is not None
         base, _ = await self._commit(loc.repo, loc.rev)
         head, when = await self._commit(loc.repo, loc.rev_to)
-        out, truncated, digest = await self._run(
+        patch = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat",
             "--patch", base, head, "--", ":(top)", *SECRET_PATHSPECS,
         )  # fmt: skip
-        names, *_ = await self._run(
+        names = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, head,
             "--", ":(top)",
         )  # fmt: skip
@@ -358,11 +365,15 @@ class LocalGitConnector:
             for p in (n.decode("utf-8", "replace") for n in names.split(b"\x00"))
             if p and is_secret_path(p)
         )
+        note = b""
         if hidden:
-            note = "\n\nsecret-looking files changed (content not shown):\n" + "\n".join(
-                f"  {p}" for p in hidden
-            )
-            out += note.encode("utf-8")
+            # Put first, so cutting a long diff never drops it; hashed with the diff.
+            note = (
+                "secret-looking files changed (content not shown):\n"
+                + "".join(f"  {p}\n" for p in hidden)
+                + "\n"
+            ).encode("utf-8")
+        out, truncated, digest = self._cap(note + patch)
         return make_item(
             kind=SourceKind.GIT,
             locator=GitLocator(loc.repo, base, head).render(),

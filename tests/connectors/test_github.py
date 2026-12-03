@@ -285,3 +285,11 @@ def test_oddly_shaped_answers_become_connector_errors() -> None:
     conn = GitHubConnector(["fake-owner/fake-repo"], transport=httpx.MockTransport(odd))
     with pytest.raises(ConnectorError, match="unexpected shape"):
         asyncio.run(conn.fetch("github:fake-owner/fake-repo@main:engine.py"))
+
+
+def test_pull_request_listing_reads_only_the_pages_it_needs() -> None:
+    fake = FakeGitHub()
+    refs = asyncio.run(connector(fake).list_items("github:fake-owner/fake-repo/pull/9", limit=5))
+    assert len(refs) == 5
+    pages = [r for r in fake.requests if r.url.path.endswith("/pulls/9/files")]
+    assert len(pages) == 1

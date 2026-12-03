@@ -160,11 +160,12 @@ class FilesConnector:
         if not any(resolved == root or root in resolved.parents for root in self._roots):
             raise AccessDeniedError(f"{resolved} is outside the allowed folders")
         root = next(r for r in self._roots if resolved == r or r in resolved.parents)
-        for part in resolved.relative_to(root).parts:
+        relative = resolved.relative_to(root)
+        for part in relative.parts:
             if part.lower() in _SKIP_LOWER:
                 raise AccessDeniedError(f"{resolved} is inside a folder that is never read")
-        if is_secret_name(resolved.name):
-            raise AccessDeniedError(f"{resolved.name} usually holds secrets and is never read")
+        if is_secret_path(relative.as_posix()):
+            raise AccessDeniedError(f"{resolved} looks like it holds secrets and is never read")
         return resolved
 
     def can_read(self, locator: str) -> bool:
@@ -191,7 +192,9 @@ class FilesConnector:
 
     def _walk(self, base: Path) -> Iterable[Path]:
         for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if d.lower() not in _SKIP_LOWER)
+            dirnames[:] = sorted(
+                d for d in dirnames if d.lower() not in _SKIP_LOWER and not is_secret_name(d)
+            )
             for name in sorted(filenames):
                 if is_secret_name(name) or name.lower() in _SKIP_LOWER:
                     continue

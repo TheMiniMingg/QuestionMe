@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import pytest
@@ -283,7 +284,7 @@ def test_engine_plan_reads_that_engine_by_id_and_stores_the_copy_it_used() -> No
     plan = asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", registry.fetch))
     entry = mcp_locator("mingstreet", "get_feature", {"feature_id": "engines", "path": "engines.1"})
     assert plan.locators[1] == entry
-    assert [i.source.locator for i in plan.prefetched] == [plan.locators[0]]
+    assert [i.source.locator for i in plan.prefetched] == plan.locators[:2]
     item = asyncio.run(registry.fetch(entry))
     assert isinstance(item.data, dict)
     assert item.data["results"]["id"] == "fake-engine"
@@ -296,14 +297,14 @@ def test_engine_plan_reads_that_engine_by_id_and_stores_the_copy_it_used() -> No
     assert stock.locators == read_plan("mingstreet:stock/FAKEA")
     with pytest.raises(ValueError, match="resolve_read_plan"):
         read_plan("mingstreet:engine/fake-engine")
-    # The snapshot stores the prefetched comparison instead of reading it again.
+    # The snapshot stores the prefetched comparison and entry instead of reading them again.
     fake.calls.clear()
     with Store.open() as store:
         target = Target.create(TargetKind.ENGINE, "mingstreet:engine/fake-engine")
         asyncio.run(
             snapshot_target(store, registry, target, plan.locators, prefetched=plan.prefetched)
         )
-    assert [args.get("path") for name, args in fake.calls if name == "get_feature"] == ["engines.1"]
+    assert [args.get("path") for name, args in fake.calls if name == "get_feature"] == []
 
 
 def test_engine_snapshot_still_happens_when_the_server_is_down() -> None:
@@ -374,3 +375,50 @@ def test_fetch_all_survives_unexpected_errors_and_malformed_locators(tmp_path: P
         result = asyncio.run(snapshot_target(store, registry, target, locators))
     assert len(result.snapshot.items) == 1
     assert len(result.failures) == 3
+
+
+def _engines_fetch(
+    rows: list[dict[str, str]], entry_id: str | None, *, truncated: bool = False
+) -> tuple[list[str], Callable[[str], Awaitable[FetchedItem]]]:
+    from questionme.connectors._common import make_item
+    from questionme.schemas import SourceKind
+
+    seen: list[str] = []
+
+    async def fetch(locator: str) -> FetchedItem:
+        seen.append(locator)
+        if "engines." in locator:
+            data: dict[str, object] = {"results": {"id": entry_id}}
+        else:
+            data = {"results": {"compare": rows}}
+        return make_item(
+            kind=SourceKind.MCP_TOOL, locator=locator, raw=str(data), data=data,
+            truncated=truncated and "engines." not in locator,
+        )  # fmt: skip
+
+    return seen, fetch
+
+
+def test_engine_entry_that_changed_between_reads_is_not_stored_as_the_target() -> None:
+    rows = [{"id": "fake-other"}, {"id": "fake-engine"}]
+    _, fetch = _engines_fetch(rows, entry_id="fake-other")
+    plan = asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", fetch))
+    assert plan.note is not None
+    assert "changed between reads" in plan.note
+    assert not any("engines." in loc for loc in plan.locators)
+    assert [i.source.locator for i in plan.prefetched] == [plan.locators[0]]
+
+
+def test_cut_engines_list_falls_back_instead_of_blaming_the_target() -> None:
+    _, fetch = _engines_fetch([{"id": "fake-other"}], entry_id=None, truncated=True)
+    plan = asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", fetch))
+    assert plan.note is not None
+    assert "came back cut" in plan.note
+
+
+def test_refused_engine_lookup_is_raised_not_hidden() -> None:
+    async def refuse(locator: str) -> FetchedItem:
+        raise AccessDeniedError("not allowed")
+
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", refuse))

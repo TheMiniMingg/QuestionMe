@@ -12,7 +12,7 @@ import pytest
 
 from questionme.connectors.base import AccessDeniedError, ConnectorError, write_like_methods
 from questionme.connectors.git import LocalGitConnector, git_locator
-from questionme.schemas import SourceKind
+from questionme.schemas import SourceKind, content_hash
 
 
 def git(repo: Path, *args: str, date: str = "2026-01-02T10:00:00+00:00") -> str:
@@ -237,3 +237,13 @@ def test_allowed_subfolder_of_a_repo_diffs_the_whole_commit(repo: Path) -> None:
     text = asyncio.run(conn.fetch(f"git:{sub}@HEAD~1..HEAD")).text or ""
     assert "+Entry bar is 9." in text
     assert "+THRESHOLD = 12" in text  # outside the subfolder, same commit range
+
+
+def test_diff_hash_covers_the_text_shown_including_the_note(repo: Path) -> None:
+    (repo / ".env").write_text("TOKEN=other-placeholder\n")
+    (repo / "engine.py").write_text("THRESHOLD = 13\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "note", date="2026-01-09T10:00:00+00:00")
+    diff = asyncio.run(LocalGitConnector([repo]).fetch(f"git:{repo}@HEAD~1..HEAD"))
+    assert not diff.truncated
+    assert diff.source.content_hash == content_hash((diff.text or "").encode())

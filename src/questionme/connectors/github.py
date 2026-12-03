@@ -237,20 +237,28 @@ class GitHubConnector:
             if loc.pull is not None:
                 pr, _ = await self._get(client, f"{self._repo_path(loc)}/pulls/{loc.pull}")
                 head = _dig(pr, "head", "sha")
-                files, _ = await self._pull_files(client, loc)
                 if not isinstance(head, str):
                     raise ConnectorError(f"pull request {loc.pull} has no head commit")
-                # Files the PR deletes do not exist at its head, so they are not listed.
-                return [
-                    ItemRef(
-                        locator=GitHubLocator(loc.owner, loc.repo, head, None, name).render(),
-                        title=name,
+                refs: list[ItemRef] = []
+                page = 1
+                while len(refs) < limit and page <= PULL_FILE_CAP // 100:
+                    batch, _ = await self._get(
+                        client,
+                        f"{self._repo_path(loc)}/pulls/{loc.pull}/files",
+                        {"per_page": 100, "page": page},
                     )
-                    for f in files
-                    if (name := str(f.get("filename") or ""))
-                    and f.get("status") != "removed"
-                    and not is_secret_path(name)
-                ][:limit]
+                    if not isinstance(batch, list):
+                        break
+                    for f in batch:
+                        name = str(f.get("filename") or "")
+                        # Deleted files do not exist at the head, so they are not listed.
+                        if name and f.get("status") != "removed" and not is_secret_path(name):
+                            ref_loc = GitHubLocator(loc.owner, loc.repo, head, None, name)
+                            refs.append(ItemRef(locator=ref_loc.render(), title=name))
+                    if len(batch) < 100:
+                        break
+                    page += 1
+                return refs[:limit]
             ref = loc.ref or "HEAD"
             commit = await self._commit(client, loc, ref)
             sha = commit["sha"]
