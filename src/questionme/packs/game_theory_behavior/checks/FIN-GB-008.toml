@@ -1,0 +1,69 @@
+id = "FIN-GB-008"
+title = "Risk raised after a run of gains"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["gains_losses_and_reference_points"]
+sources = ["thaler-johnson-1990"]
+
+[applies_when]
+text = "A sizing record is available."
+target_tags = ["sizing", "risk", "behavior", "journal"]
+
+[[context_needed]]
+fact = "trades_counted"
+type = "int"
+source = "tool"
+description = "Trades in the record."
+
+[[context_needed]]
+fact = "risk_ratio_after_gains"
+type = "float"
+source = "tool"
+description = "Mean risk on trades after a winning trade divided by mean risk after a losing trade."
+
+[investigate]
+steps = [
+  "Pair each trade with the result of the one before.",
+  "Compare average risk after wins and after losses.",
+]
+calcs = ["risk_after_outcomes"]
+
+[trigger]
+expr = "trades_counted >= 30 and risk_ratio_after_gains > 1.25"
+text = "Risk per trade is more than 25% higher after wins than after losses."
+
+[finding]
+pattern = "Risk after wins vs after losses: {risk_ratio_after_gains}x over {trades_counted} trades."
+
+[question]
+pattern = "Sizes grow after wins; is that a sizing rule, or treating recent gains as house money?"
+why_it_matters = "Treating gains as house money ties size to recent luck instead of to the edge and the account."
+
+[resolving_evidence]
+text = "A sizing rule written down that explains the change, and a record that follows it."
+
+[[reopen]]
+fact = "risk_ratio_after_gains"
+change = "relative"
+threshold = 0.15
+
+[[fixtures]]
+name = "bigger after wins"
+expect = "triggered"
+facts = { trades_counted = 80, risk_ratio_after_gains = 1.5 }
+
+[[fixtures]]
+name = "steady"
+expect = "clear"
+facts = { trades_counted = 80, risk_ratio_after_gains = 1.02 }
+
+[[fixtures]]
+name = "few trades"
+expect = "clear"
+facts = { trades_counted = 10, risk_ratio_after_gains = 2.0 }
+
+[[fixtures]]
+name = "not replayed"
+expect = "insufficient_context"
+facts = { trades_counted = 80 }

@@ -1,0 +1,64 @@
+id = "FIN-OP-006"
+title = "Journal entries written or edited after the outcome"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["outcomes_vs_decisions"]
+sources = ["fischhoff-1975", "baron-hershey-1988"]
+
+[applies_when]
+text = "A journal or decision log is used to judge past reasoning."
+target_tags = ["process", "journal"]
+
+[[context_needed]]
+fact = "entries_checked"
+type = "int"
+source = "tool"
+description = "Journal entries whose creation and edit times were compared with the outcome time."
+
+[[context_needed]]
+fact = "entries_edited_after_outcome"
+type = "int"
+source = "tool"
+description = "Entries created or edited after the outcome they describe was known."
+
+[investigate]
+steps = [
+  "Read creation and edit timestamps of journal entries.",
+  "Compare each with the time its outcome was known (close, expiry, data release).",
+]
+calcs = ["availability_timing_test"]
+
+[trigger]
+expr = "entries_checked > 0 and entries_edited_after_outcome > 0"
+text = "Some journal entries were written or changed after their outcome was known."
+
+[finding]
+pattern = "Entries checked: {entries_checked}; created or edited after the outcome: {entries_edited_after_outcome}."
+
+[question]
+pattern = "Should entries lock at the outcome time, with later notes kept separately, so the journal shows what you believed before you knew?"
+why_it_matters = "Edits made after the fact carry hindsight and make past judgement look better than it was."
+
+[resolving_evidence]
+text = "Entries locked or versioned at the outcome, with post-outcome notes stored apart."
+
+[[reopen]]
+fact = "entries_edited_after_outcome"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "calls edited after the close"
+expect = "triggered"
+facts = { entries_checked = 50, entries_edited_after_outcome = 7 }
+
+[[fixtures]]
+name = "all written before"
+expect = "clear"
+facts = { entries_checked = 50, entries_edited_after_outcome = 0 }
+
+[[fixtures]]
+name = "timestamps not compared"
+expect = "insufficient_context"
+facts = { entries_checked = 50 }

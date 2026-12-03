@@ -1,0 +1,70 @@
+id = "FIN-MR-006"
+title = "A relationship relied on across a structural break"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["regime_models_and_breaks"]
+sources = ["chow-1960", "andrews-1993", "bai-perron-1998"]
+
+[applies_when]
+text = "A model uses an estimated relationship (a beta, hedge ratio, spread or regression) over a long history."
+target_tags = ["model", "statistics", "hedge", "regime"]
+
+[[context_needed]]
+fact = "break_p_value"
+type = "float"
+source = "tool"
+description = "p-value of a structural-break test at the most plausible break date (with critical values that allow for the date having been searched for, when it was)."
+
+[[context_needed]]
+fact = "break_handled"
+type = "bool"
+source = "tool"
+description = "Whether the model uses only post-break data, allows the coefficients to change, or tests stability."
+
+[investigate]
+steps = [
+  "Identify candidate break dates (rule changes, crises, regime shifts) or search over dates.",
+  "Run a Chow test at a known date, or a sup-F test with Andrews critical values over searched dates.",
+  "Compare coefficients before and after.",
+]
+calcs = ["structural_break_test"]
+
+[trigger]
+expr = "break_p_value < 0.05 and not break_handled"
+text = "The relationship differs significantly before and after a break, and the model pools the two periods."
+
+[finding]
+pattern = "Break test p-value: {break_p_value}. Break handled in the model: {break_handled}."
+
+[question]
+pattern = "Which period's relationship do you expect to hold from here, and why?"
+why_it_matters = "Pooling data across a break gives coefficients that describe neither period; a hedge ratio or beta can be badly wrong for today."
+
+[resolving_evidence]
+text = "Coefficients estimated on each side of the break, with the choice of period justified."
+
+[[reopen]]
+fact = "break_p_value"
+change = "absolute"
+threshold = 0.04
+
+[[fixtures]]
+name = "hedge ratio changed after a rule change"
+expect = "triggered"
+facts = { break_p_value = 0.001, break_handled = false }
+
+[[fixtures]]
+name = "no evidence of a break"
+expect = "clear"
+facts = { break_p_value = 0.4, break_handled = false }
+
+[[fixtures]]
+name = "post-break data only"
+expect = "clear"
+facts = { break_p_value = 0.001, break_handled = true }
+
+[[fixtures]]
+name = "test not run"
+expect = "insufficient_context"
+facts = { break_handled = false }

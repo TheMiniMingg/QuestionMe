@@ -1,0 +1,68 @@
+id = "FIN-PP-003"
+title = "A proposed or blocked rule treated as in force"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["rules_process_and_timing"]
+sources = ["federal-register-rulemaking-guide"]
+
+[applies_when]
+text = "A decision relies on a regulation, law or executive action."
+target_tags = ["policy", "regulation", "event"]
+
+[[context_needed]]
+fact = "rule_stage"
+type = "str"
+source = "tool"
+description = "Where the measure stands: 'announced', 'proposed', 'final', 'effective', 'enjoined' (blocked by a court) or 'withdrawn'."
+
+[[context_needed]]
+fact = "treated_as_in_force"
+type = "bool"
+source = "tool"
+description = "Whether the analysis treats the measure as already binding."
+
+[investigate]
+steps = [
+  "Find the measure in the Federal Register, the agency's site or the court docket.",
+  "Record its stage, effective date and compliance date, and any litigation.",
+  "Compare with how the analysis treats it.",
+]
+
+[trigger]
+expr = "rule_stage in ['announced', 'proposed', 'enjoined', 'withdrawn'] and treated_as_in_force"
+text = "A measure that is not binding is treated as if it were."
+
+[finding]
+pattern = "Stage of the measure: {rule_stage}. Treated as in force: {treated_as_in_force}."
+
+[question]
+pattern = "What happens to the position if the measure changes, is delayed, or never takes effect?"
+why_it_matters = "Proposed rules change after comment, final rules have later effective and compliance dates, and courts can block them; the market may have priced the measure as certain."
+
+[resolving_evidence]
+text = "The measure's stage and dates from the primary source, with the position valued under the paths it could still take."
+
+[[reopen]]
+fact = "rule_stage"
+change = "any"
+
+[[fixtures]]
+name = "proposed rule priced as final"
+expect = "triggered"
+facts = { rule_stage = "proposed", treated_as_in_force = true }
+
+[[fixtures]]
+name = "rule in effect"
+expect = "clear"
+facts = { rule_stage = "effective", treated_as_in_force = true }
+
+[[fixtures]]
+name = "proposal treated as a proposal"
+expect = "clear"
+facts = { rule_stage = "proposed", treated_as_in_force = false }
+
+[[fixtures]]
+name = "stage not checked"
+expect = "insufficient_context"
+facts = { treated_as_in_force = true }

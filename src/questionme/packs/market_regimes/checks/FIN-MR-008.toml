@@ -1,0 +1,76 @@
+id = "FIN-MR-008"
+title = "Momentum exposure into a rebound after a crash"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["trends_and_decay"]
+sources = ["daniel-moskowitz-2016", "moskowitz-ooi-pedersen-2012"]
+
+[applies_when]
+text = "A strategy or portfolio is long recent winners and short or underweight recent losers."
+target_tags = ["equity", "factor", "regime", "risk"]
+
+[[context_needed]]
+fact = "momentum_exposure"
+type = "bool"
+source = "tool"
+description = "Whether the book has meaningful cross-sectional momentum exposure (factor loading or explicit rule)."
+
+[[context_needed]]
+fact = "market_return_24m"
+type = "float"
+source = "tool"
+description = "Market return over the past 24 months, as a fraction."
+
+[[context_needed]]
+fact = "market_vol_annual"
+type = "float"
+source = "tool"
+description = "Current annualised market volatility forecast."
+
+[investigate]
+steps = [
+  "Estimate the book's momentum loading by regression on a momentum factor.",
+  "Compute the market's past 24-month return and current volatility.",
+  "Replay past momentum crashes on the book.",
+]
+calcs = ["factor_regression", "realised_volatility", "stress_replay"]
+
+[trigger]
+expr = "momentum_exposure and market_return_24m < 0 and market_vol_annual > 0.25"
+text = "The book carries momentum after a two-year market fall while volatility is high, the state in which momentum has crashed."
+
+[finding]
+pattern = "Momentum exposure: {momentum_exposure}. Market return over 24 months: {market_return_24m}. Market volatility: {market_vol_annual}."
+
+[question]
+pattern = "Is the book sized for a sharp rebound in the losers it is short?"
+why_it_matters = "Momentum's worst crashes came in panic states, after market falls and with high volatility, when the market rebounded and past losers rallied hardest."
+
+[resolving_evidence]
+text = "The book's loss in replayed momentum crashes, with the exposure reduced or hedged if too large."
+
+[[reopen]]
+fact = "market_vol_annual"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "momentum book in spring 2009 conditions"
+expect = "triggered"
+facts = { momentum_exposure = true, market_return_24m = -0.4, market_vol_annual = 0.45 }
+
+[[fixtures]]
+name = "calm bull market"
+expect = "clear"
+facts = { momentum_exposure = true, market_return_24m = 0.3, market_vol_annual = 0.14 }
+
+[[fixtures]]
+name = "no momentum exposure"
+expect = "clear"
+facts = { momentum_exposure = false, market_return_24m = -0.4, market_vol_annual = 0.45 }
+
+[[fixtures]]
+name = "volatility not forecast"
+expect = "insufficient_context"
+facts = { momentum_exposure = true, market_return_24m = -0.4 }

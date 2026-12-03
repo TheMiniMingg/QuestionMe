@@ -1,0 +1,64 @@
+id = "FIN-OF-008"
+title = "A put/call ratio that mixes index hedges with stock bets"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["volume_and_information", "dealer_positioning"]
+sources = ["pan-poteshman-2006", "garleanu-pedersen-poteshman-2009", "bollen-whaley-2004"]
+
+[applies_when]
+text = "A put/call ratio is used as a sentiment or timing signal."
+target_tags = ["options", "flow", "signal", "macro"]
+
+[[context_needed]]
+fact = "put_call_ratio_used"
+type = "bool"
+source = "tool"
+description = "Whether a put/call ratio feeds the decision."
+
+[[context_needed]]
+fact = "includes_index_options"
+type = "bool"
+source = "tool"
+description = "Whether the ratio pools index or index-ETF options with single-stock options."
+
+[investigate]
+steps = [
+  "Find which options the ratio counts.",
+  "Split it into index and single-stock parts.",
+  "Check whether the signal holds for each part on its own.",
+]
+calcs = ["summary_statistics"]
+
+[trigger]
+expr = "put_call_ratio_used and includes_index_options"
+text = "The ratio pools index hedging with single-stock trading."
+
+[finding]
+pattern = "Put/call ratio used: {put_call_ratio_used}; pools index options: {includes_index_options}."
+
+[question]
+pattern = "With index puts bought mostly as hedges, does the signal still hold when index and single-stock options are split?"
+why_it_matters = "Index puts are bought steadily as portfolio insurance, so a pooled ratio can move with hedging demand rather than views on stocks."
+
+[resolving_evidence]
+text = "The ratio split by index and single-stock options, with the signal tested on each."
+
+[[reopen]]
+fact = "includes_index_options"
+change = "any"
+
+[[fixtures]]
+name = "total equity and index ratio"
+expect = "triggered"
+facts = { put_call_ratio_used = true, includes_index_options = true }
+
+[[fixtures]]
+name = "single-stock ratio only"
+expect = "clear"
+facts = { put_call_ratio_used = true, includes_index_options = false }
+
+[[fixtures]]
+name = "source of ratio unknown"
+expect = "insufficient_context"
+facts = { put_call_ratio_used = true }

@@ -1,0 +1,64 @@
+id = "FIN-OF-006"
+title = "Yesterday's open interest used for an intraday decision"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["volume_and_information", "dealer_positioning"]
+sources = ["hull-2021", "ni-pearson-poteshman-2005"]
+
+[applies_when]
+text = "An intraday decision uses open interest, gamma levels or max-pain strikes."
+target_tags = ["options", "flow", "dealer", "intraday"]
+
+[[context_needed]]
+fact = "decision_uses_open_interest"
+type = "bool"
+source = "tool"
+description = "Whether the intraday decision uses open interest or levels built from it."
+
+[[context_needed]]
+fact = "volume_to_open_interest"
+type = "float"
+source = "tool"
+description = "Today's volume in the relevant series divided by the open interest published this morning."
+
+[investigate]
+steps = [
+  "Find the open interest snapshot the decision used and when it was published.",
+  "Compare today's volume in the same series with it.",
+]
+calcs = ["quote_staleness", "dealer_gamma_exposure"]
+
+[trigger]
+expr = "decision_uses_open_interest and volume_to_open_interest > 0.5"
+text = "Today's volume is more than half of the open interest the decision relies on."
+
+[finding]
+pattern = "Today's volume as a share of this morning's open interest: {volume_to_open_interest}."
+
+[question]
+pattern = "Today's trading is large next to the open interest this level was built from; how might positioning have changed since the morning snapshot?"
+why_it_matters = "Open interest is published once a day, so heavy same-day trading can change the positioning the level assumes."
+
+[resolving_evidence]
+text = "The level recomputed after today's open interest is published, or a decision that holds if positioning changed."
+
+[[reopen]]
+fact = "volume_to_open_interest"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "heavy same-day volume"
+expect = "triggered"
+facts = { decision_uses_open_interest = true, volume_to_open_interest = 1.4 }
+
+[[fixtures]]
+name = "light volume"
+expect = "clear"
+facts = { decision_uses_open_interest = true, volume_to_open_interest = 0.1 }
+
+[[fixtures]]
+name = "volume not fetched"
+expect = "insufficient_context"
+facts = { decision_uses_open_interest = true }

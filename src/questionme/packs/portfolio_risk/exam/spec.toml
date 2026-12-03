@@ -1,0 +1,53 @@
+# Portfolio and risk exam families: aggregate the book, read risk not capital, size within limits.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "PR-EX-01"
+judgement = "Find the same bet hidden across engines."
+setup = "A generated book of positions from several engines where one underlying is held in the same direction by two or three engines."
+randomized = ["tickers", "engines", "deltas", "which name is doubled up"]
+correct_answer = "The doubled-up underlying and its share of the book's absolute delta."
+answer_check = "calc:book_exposure"
+planted_flaw = true
+
+[[family]]
+id = "PR-EX-02"
+judgement = "Judge a leveraged ETF over a multi-day hold."
+setup = "A generated daily index path and a 2x, 3x or inverse daily-reset fund."
+randomized = ["path", "volatility", "leverage", "length"]
+correct_answer = "The fund's return over the path and whether it lagged leverage x the index."
+answer_check = "calc:leveraged_etf_decay"
+
+[[family]]
+id = "PR-EX-03"
+judgement = "Find where the risk sits, not the capital."
+setup = "Generated weights, volatilities and correlations for three or four positions."
+randomized = ["weights", "volatilities", "correlations"]
+correct_answer = "The position with the largest risk contribution and its share of portfolio volatility."
+answer_check = "calc:risk_contribution"
+
+[[family]]
+id = "PR-EX-04"
+judgement = "Test a drawdown limit against history."
+setup = "A generated equity curve with a planted slump, and a drawdown limit."
+randomized = ["path", "slump depth", "limit"]
+correct_answer = "The maximum drawdown and whether the limit would have been hit."
+answer_check = "calc:drawdown"
+planted_flaw = true
+
+[[family]]
+id = "PR-EX-05"
+judgement = "Size a bet when the edge is uncertain."
+setup = "A generated win probability with its lower confidence bound and a payoff ratio."
+randomized = ["win probability", "lower bound", "payoff ratio"]
+correct_answer = "Full Kelly at the point estimate, Kelly at the lower bound, and whether sizing on the point estimate oversizes."
+answer_check = "calc:kelly_fraction"
+
+[[family]]
+id = "PR-EX-06"
+judgement = "Add up the book's daily time decay."
+setup = "A generated book of long and short option positions with their theta and an equity figure."
+randomized = ["positions", "theta", "equity", "limit"]
+correct_answer = "Book decay per day as a share of equity and whether it exceeds the stated limit."
+answer_check = "calc:book_exposure"

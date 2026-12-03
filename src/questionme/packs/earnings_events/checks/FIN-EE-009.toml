@@ -1,0 +1,65 @@
+id = "FIN-EE-009"
+title = "A peer's or customer's announcement before exit is ignored"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["drift_and_read_through"]
+sources = ["cohen-frazzini-2008"]
+
+[applies_when]
+text = "A held company has major peers, suppliers or customers that report during the holding period."
+target_tags = ["trade", "events", "stock"]
+
+[[context_needed]]
+fact = "peer_events_before_exit"
+type = "int"
+source = "tool"
+description = "Earnings or guidance dates of major peers, suppliers or customers before exit."
+
+[[context_needed]]
+fact = "peer_events_considered"
+type = "int"
+source = "tool"
+description = "Of those, ones the plan mentions."
+
+[investigate]
+steps = [
+  "List the held company's major peers, suppliers and customers from filings.",
+  "Find their announcement dates before exit.",
+  "Check the plan for each.",
+]
+calcs = ["event_overlap", "correlation"]
+
+[trigger]
+expr = "peer_events_before_exit > peer_events_considered"
+text = "Related companies report before exit and the plan does not consider all of them."
+
+[finding]
+pattern = "Related-company announcements before exit: {peer_events_before_exit}; considered in the plan: {peer_events_considered}."
+
+[question]
+pattern = "Could a peer's or customer's results move this position before its own news, and should the plan account for those dates?"
+why_it_matters = "Read-through from related companies can move a stock as much as its own announcement, and earlier."
+
+[resolving_evidence]
+text = "Related-company dates in the plan with an action for each."
+
+[[reopen]]
+fact = "peer_events_before_exit"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "largest customer reports first"
+expect = "triggered"
+facts = { peer_events_before_exit = 2, peer_events_considered = 0 }
+
+[[fixtures]]
+name = "all considered"
+expect = "clear"
+facts = { peer_events_before_exit = 2, peer_events_considered = 2 }
+
+[[fixtures]]
+name = "peers not mapped"
+expect = "insufficient_context"
+facts = { peer_events_considered = 0 }

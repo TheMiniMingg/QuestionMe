@@ -1,0 +1,76 @@
+id = "FIN-FI-005"
+title = "A debt maturity wall larger than the cash to meet it"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["capital_structure"]
+sources = ["he-xiong-2012", "almeida-campello-laranjeira-weisbenner-2012"]
+
+[applies_when]
+text = "A position in a company's shares or bonds, where the company has debt maturing within two years."
+target_tags = ["credit", "equity", "fundamentals", "capital_structure"]
+
+[[context_needed]]
+fact = "debt_due_24m"
+type = "float"
+source = "tool"
+description = "Principal of debt maturing in the next 24 months, from the latest filing."
+
+[[context_needed]]
+fact = "liquidity_sources_24m"
+type = "float"
+source = "tool"
+description = "Cash, committed undrawn credit lines and expected free cash flow over the same 24 months."
+
+[[context_needed]]
+fact = "refinancing_considered"
+type = "bool"
+source = "tool"
+description = "Whether the analysis addresses how the maturities will be met or refinanced."
+
+[investigate]
+steps = [
+  "Build the maturity schedule from the latest filing's debt note.",
+  "Total cash, committed undrawn facilities and expected free cash flow over 24 months.",
+  "Compute the funding gap and check whether the analysis mentions it.",
+]
+calcs = ["maturity_wall"]
+
+[trigger]
+expr = "debt_due_24m > liquidity_sources_24m and not refinancing_considered"
+text = "More debt comes due within two years than the company can pay from its own resources, and the analysis does not say how it will be refinanced."
+
+[finding]
+pattern = "Debt due in 24 months: {debt_due_24m}. Cash, committed lines and expected free cash flow: {liquidity_sources_24m}. Refinancing addressed: {refinancing_considered}."
+
+[question]
+pattern = "Does the thesis still hold if the company has to refinance in a closed or costly credit market?"
+why_it_matters = "A firm that must roll debt depends on credit markets on that date; when they tighten, rollover costs and default risk rise together."
+
+[resolving_evidence]
+text = "A refinancing plan (new issue, extension, asset sale or equity) with its cost and the downside if it fails."
+
+[[reopen]]
+fact = "liquidity_sources_24m"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "wall twice the liquidity"
+expect = "triggered"
+facts = { debt_due_24m = 2000.0, liquidity_sources_24m = 900.0, refinancing_considered = false }
+
+[[fixtures]]
+name = "covered from cash"
+expect = "clear"
+facts = { debt_due_24m = 500.0, liquidity_sources_24m = 1500.0, refinancing_considered = false }
+
+[[fixtures]]
+name = "refinancing already planned"
+expect = "clear"
+facts = { debt_due_24m = 2000.0, liquidity_sources_24m = 900.0, refinancing_considered = true }
+
+[[fixtures]]
+name = "maturity schedule not read"
+expect = "insufficient_context"
+facts = { liquidity_sources_24m = 900.0, refinancing_considered = false }

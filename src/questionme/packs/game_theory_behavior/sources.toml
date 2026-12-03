@@ -1,0 +1,127 @@
+[[source]]
+key = "tversky-kahneman-1992"
+kind = "paper"
+authors = ["Amos Tversky", "Daniel Kahneman"]
+year = 1992
+title = "Advances in prospect theory: Cumulative representation of uncertainty"
+venue = "Journal of Risk and Uncertainty 5(4): 297-323"
+
+[[source]]
+key = "shefrin-statman-1985"
+kind = "paper"
+authors = ["Hersh Shefrin", "Meir Statman"]
+year = 1985
+title = "The disposition to sell winners too early and ride losers too long: Theory and evidence"
+venue = "Journal of Finance 40(3): 777-790"
+
+[[source]]
+key = "odean-1998"
+kind = "paper"
+authors = ["Terrance Odean"]
+year = 1998
+title = "Are investors reluctant to realize their losses?"
+venue = "Journal of Finance 53(5): 1775-1798"
+
+[[source]]
+key = "thaler-johnson-1990"
+kind = "paper"
+authors = ["Richard H. Thaler", "Eric J. Johnson"]
+year = 1990
+title = "Gambling with the house money and trying to break even: The effects of prior outcomes on risky choice"
+venue = "Management Science 36(6): 643-660"
+
+[[source]]
+key = "bikhchandani-hirshleifer-welch-1992"
+kind = "paper"
+authors = ["Sushil Bikhchandani", "David Hirshleifer", "Ivo Welch"]
+year = 1992
+title = "A theory of fads, fashion, custom, and cultural change as informational cascades"
+venue = "Journal of Political Economy 100(5): 992-1026"
+
+[[source]]
+key = "scharfstein-stein-1990"
+kind = "paper"
+authors = ["David S. Scharfstein", "Jeremy C. Stein"]
+year = 1990
+title = "Herd behavior and investment"
+venue = "American Economic Review 80(3): 465-479"
+
+[[source]]
+key = "milgrom-stokey-1982"
+kind = "paper"
+authors = ["Paul Milgrom", "Nancy Stokey"]
+year = 1982
+title = "Information, trade and common knowledge"
+venue = "Journal of Economic Theory 26(1): 17-27"
+
+[[source]]
+key = "brunnermeier-pedersen-2005"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Lasse Heje Pedersen"]
+year = 2005
+title = "Predatory trading"
+venue = "Journal of Finance 60(4): 1825-1863"
+
+[[source]]
+key = "osler-2003"
+kind = "paper"
+authors = ["Carol L. Osler"]
+year = 2003
+title = "Currency orders and exchange rate dynamics: An explanation for the predictive success of technical analysis"
+venue = "Journal of Finance 58(5): 1791-1819"
+
+[[source]]
+key = "george-hwang-2004"
+kind = "paper"
+authors = ["Thomas J. George", "Chuan-Yang Hwang"]
+year = 2004
+title = "The 52-week high and momentum investing"
+venue = "Journal of Finance 59(5): 2145-2176"
+
+[[source]]
+key = "stein-2009"
+kind = "paper"
+authors = ["Jeremy C. Stein"]
+year = 2009
+title = "Presidential address: Sophisticated investors and market efficiency"
+venue = "Journal of Finance 64(4): 1517-1548"
+
+[[source]]
+key = "shleifer-vishny-1997"
+kind = "paper"
+authors = ["Andrei Shleifer", "Robert W. Vishny"]
+year = 1997
+title = "The limits of arbitrage"
+venue = "Journal of Finance 52(1): 35-55"
+
+[[source]]
+key = "nash-1950"
+kind = "paper"
+authors = ["John F. Nash"]
+year = 1950
+title = "Equilibrium points in n-person games"
+venue = "Proceedings of the National Academy of Sciences 36(1): 48-49"
+
+[[source]]
+key = "barberis-thaler-2003"
+kind = "paper"
+authors = ["Nicholas Barberis", "Richard Thaler"]
+year = 2003
+title = "A survey of behavioral finance"
+venue = "Handbook of the Economics of Finance, vol. 1B: 1053-1128"
+
+[[source]]
+key = "barberis-huang-2008"
+kind = "paper"
+authors = ["Nicholas Barberis", "Ming Huang"]
+year = 2008
+title = "Stocks as lotteries: The implications of probability weighting for security prices"
+venue = "American Economic Review 98(5): 2066-2100"
+
+[[source]]
+key = "lakonishok-shleifer-vishny-1992"
+kind = "paper"
+authors = ["Josef Lakonishok", "Andrei Shleifer", "Robert W. Vishny"]
+year = 1992
+title = "The impact of institutional trading on stock prices"
+venue = "Journal of Financial Economics 32(1): 23-43"

@@ -1,0 +1,69 @@
+id = "FIN-OP-005"
+title = "Decisions made without a forecast written first"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["outcomes_vs_decisions", "calibration_and_overconfidence"]
+sources = ["tetlock-2015-superforecasting", "fischhoff-1975"]
+
+[applies_when]
+text = "Trades or decisions are logged."
+target_tags = ["process", "journal", "trades"]
+
+[[context_needed]]
+fact = "decisions_total"
+type = "int"
+source = "tool"
+description = "Logged decisions in the period."
+
+[[context_needed]]
+fact = "decisions_with_prior_forecast"
+type = "int"
+source = "tool"
+description = "Decisions with a probability, target or expected value written before entry."
+
+[investigate]
+steps = [
+  "Match decisions to journal entries timestamped before entry.",
+  "Count those with a stated probability, target or expected value.",
+]
+calcs = ["summary_statistics"]
+
+[trigger]
+expr = "decisions_total >= 5 and decisions_with_prior_forecast < 0.8 * decisions_total"
+text = "Fewer than 80% of decisions have a forecast written before entry."
+
+[finding]
+pattern = "Decisions: {decisions_total}; with a forecast written before entry: {decisions_with_prior_forecast}."
+
+[question]
+pattern = "Should each decision record, before entry, what you expect to happen and how likely it is, so it can be scored later?"
+why_it_matters = "Without a prior forecast there is nothing to score, and memory rewrites what was expected."
+
+[resolving_evidence]
+text = "A forecast field required at entry, and a rising share of scored decisions."
+
+[[reopen]]
+fact = "decisions_with_prior_forecast"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "most trades unforecast"
+expect = "triggered"
+facts = { decisions_total = 40, decisions_with_prior_forecast = 6 }
+
+[[fixtures]]
+name = "most forecast"
+expect = "clear"
+facts = { decisions_total = 40, decisions_with_prior_forecast = 38 }
+
+[[fixtures]]
+name = "few decisions"
+expect = "clear"
+facts = { decisions_total = 3, decisions_with_prior_forecast = 0 }
+
+[[fixtures]]
+name = "journal not matched"
+expect = "insufficient_context"
+facts = { decisions_total = 30 }

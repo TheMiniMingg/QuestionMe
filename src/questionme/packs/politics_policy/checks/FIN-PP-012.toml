@@ -1,0 +1,69 @@
+id = "FIN-PP-012"
+title = "A temporary measure modelled as permanent"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["trade_and_industrial_policy", "rules_process_and_timing"]
+sources = ["federal-register-rulemaking-guide", "ustr-section-301"]
+
+[applies_when]
+text = "A valuation or forecast includes a tax credit, subsidy, tariff, exemption or other measure with an end date or a review."
+target_tags = ["policy", "valuation", "fundamentals"]
+
+[[context_needed]]
+fact = "sunset_within_horizon"
+type = "bool"
+source = "tool"
+description = "Whether the measure expires, steps down or faces a scheduled review within the forecast horizon."
+
+[[context_needed]]
+fact = "model_assumes_permanent"
+type = "bool"
+source = "tool"
+description = "Whether the model keeps the measure for the whole horizon."
+
+[investigate]
+steps = [
+  "Find the measure's statutory end date, phase-down or review date.",
+  "Compare it with the forecast horizon.",
+  "Revalue with the measure ending on schedule.",
+]
+calcs = ["policy_exposure_scenario"]
+
+[trigger]
+expr = "sunset_within_horizon and model_assumes_permanent"
+text = "The measure ends or is reviewed inside the forecast, but the model keeps it throughout."
+
+[finding]
+pattern = "Ends or is reviewed within the horizon: {sunset_within_horizon}. Model keeps it throughout: {model_assumes_permanent}."
+
+[question]
+pattern = "What is the value if the measure lapses on schedule, and why should it be extended?"
+why_it_matters = "Credits, tariffs and exemptions have end dates and reviews; earnings that depend on them can step down on a known date."
+
+[resolving_evidence]
+text = "A valuation with the measure ending on schedule beside one with it extended, and the case for extension."
+
+[[reopen]]
+fact = "sunset_within_horizon"
+change = "any"
+
+[[fixtures]]
+name = "tax credit phasing out in year three of a ten-year model"
+expect = "triggered"
+facts = { sunset_within_horizon = true, model_assumes_permanent = true }
+
+[[fixtures]]
+name = "phase-out already modelled"
+expect = "clear"
+facts = { sunset_within_horizon = true, model_assumes_permanent = false }
+
+[[fixtures]]
+name = "no end date in horizon"
+expect = "clear"
+facts = { sunset_within_horizon = false, model_assumes_permanent = true }
+
+[[fixtures]]
+name = "end date not checked"
+expect = "insufficient_context"
+facts = { model_assumes_permanent = true }

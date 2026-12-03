@@ -1,0 +1,76 @@
+id = "FIN-PP-004"
+title = "Policy news traded after the market priced it"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["rules_process_and_timing", "policy_uncertainty_and_pricing"]
+sources = ["mackinlay-1997", "pastor-veronesi-2012"]
+
+[applies_when]
+text = "A trade entered in reaction to a policy announcement or political news."
+target_tags = ["policy", "event", "signal"]
+
+[[context_needed]]
+fact = "entry_after_announcement"
+type = "bool"
+source = "tool"
+description = "Whether the trade was entered after the news was public."
+
+[[context_needed]]
+fact = "pre_announcement_move_share"
+type = "float"
+source = "tool"
+description = "Share of the total abnormal move (pre-announcement window through entry) that happened before the official announcement."
+
+[[context_needed]]
+fact = "post_entry_abnormal_return"
+type = "float"
+source = "tool"
+description = "Average abnormal return after entry in past similar announcements, as a fraction."
+
+[investigate]
+steps = [
+  "Run an event study around the announcement against a market model.",
+  "Split the abnormal move into before the announcement, from announcement to entry, and after entry.",
+  "Check past similar announcements for drift after the entry time.",
+]
+calcs = ["event_study"]
+
+[trigger]
+expr = "entry_after_announcement and pre_announcement_move_share > 0.5 and post_entry_abnormal_return < 0.005"
+text = "Most of the move came before the news was official, and similar past announcements show no drift after this entry time."
+
+[finding]
+pattern = "Entered after the announcement: {entry_after_announcement}. Share of the move before the announcement: {pre_announcement_move_share}. Typical abnormal return after this entry time: {post_entry_abnormal_return}."
+
+[question]
+pattern = "What edge is left after the market has moved, and what is the trade's case if the news is already in the price?"
+why_it_matters = "Policy news often leaks or is anticipated; trading the headline after the move buys the risk without the reward."
+
+[resolving_evidence]
+text = "An event study of this and similar announcements showing drift after the entry time, or the trade dropped."
+
+[[reopen]]
+fact = "pre_announcement_move_share"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "bought on a leaked subsidy after the run-up"
+expect = "triggered"
+facts = { entry_after_announcement = true, pre_announcement_move_share = 0.8, post_entry_abnormal_return = -0.002 }
+
+[[fixtures]]
+name = "news genuinely unexpected"
+expect = "clear"
+facts = { entry_after_announcement = true, pre_announcement_move_share = 0.1, post_entry_abnormal_return = -0.002 }
+
+[[fixtures]]
+name = "documented drift after announcements"
+expect = "clear"
+facts = { entry_after_announcement = true, pre_announcement_move_share = 0.8, post_entry_abnormal_return = 0.02 }
+
+[[fixtures]]
+name = "event study not run"
+expect = "insufficient_context"
+facts = { entry_after_announcement = true }

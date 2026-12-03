@@ -1,0 +1,69 @@
+id = "FIN-OP-010"
+title = "Rules changed right after a single loss"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["small_samples_and_streaks"]
+sources = ["kahneman-sibony-sunstein-2021", "harvey-liu-2015-backtesting"]
+
+[applies_when]
+text = "Strategy rules, parameters or engine settings change over time."
+target_tags = ["process", "engine", "rules"]
+
+[[context_needed]]
+fact = "rule_changes_total"
+type = "int"
+source = "tool"
+description = "Rule or parameter changes in the period (from git history, config history or a controls log)."
+
+[[context_needed]]
+fact = "rule_changes_after_single_loss"
+type = "int"
+source = "tool"
+description = "Changes made within three trading days of a single losing trade, with no broader evidence cited."
+
+[investigate]
+steps = [
+  "List rule and parameter changes with their dates and stated reasons.",
+  "Match each to the trades just before it.",
+]
+calcs = ["results_by_version"]
+
+[trigger]
+expr = "rule_changes_total >= 2 and rule_changes_after_single_loss / rule_changes_total > 0.5"
+text = "Most rule changes came right after one losing trade."
+
+[finding]
+pattern = "Rule changes: {rule_changes_total}; made within three days of a single loss: {rule_changes_after_single_loss}."
+
+[question]
+pattern = "Should rule changes wait for a scheduled review with a minimum amount of evidence, rather than follow the last loss?"
+why_it_matters = "Reacting to single outcomes chases noise and leaves no stable rule long enough to measure."
+
+[resolving_evidence]
+text = "A change log with evidence for each change, and changes batched into scheduled reviews."
+
+[[reopen]]
+fact = "rule_changes_after_single_loss"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "changes chase losses"
+expect = "triggered"
+facts = { rule_changes_total = 6, rule_changes_after_single_loss = 5 }
+
+[[fixtures]]
+name = "changes at reviews"
+expect = "clear"
+facts = { rule_changes_total = 6, rule_changes_after_single_loss = 1 }
+
+[[fixtures]]
+name = "no changes"
+expect = "clear"
+facts = { rule_changes_total = 0, rule_changes_after_single_loss = 0 }
+
+[[fixtures]]
+name = "trades not matched"
+expect = "insufficient_context"
+facts = { rule_changes_total = 4 }

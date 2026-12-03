@@ -1,0 +1,68 @@
+id = "FIN-EE-010"
+title = "Post-earnings drift assumed without a test after costs"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["drift_and_read_through"]
+sources = ["bernard-thomas-1989", "mclean-pontiff-2016", "novy-marx-velikov-2016"]
+
+[applies_when]
+text = "A strategy trades in the direction of an earnings surprise after the announcement."
+target_tags = ["engine", "strategy", "backtest", "events"]
+
+[[context_needed]]
+fact = "drift_signal_used"
+type = "bool"
+source = "tool"
+description = "Whether a rule buys or sells after announcements in the direction of the surprise."
+
+[[context_needed]]
+fact = "drift_tested_after_costs"
+type = "bool"
+source = "tool"
+description = "Whether the rule was tested on recent data net of realistic costs against a baseline."
+
+[investigate]
+steps = [
+  "Find rules that trade after announcements in the surprise's direction.",
+  "Look for a recent, cost-inclusive test against a random-entry baseline.",
+]
+calcs = ["cost_sensitivity", "random_entry_baseline"]
+
+[trigger]
+expr = "drift_signal_used and not drift_tested_after_costs"
+text = "A drift rule is used without a recent test net of costs."
+
+[finding]
+pattern = "Drift rule used: {drift_signal_used}; tested on recent data after costs: {drift_tested_after_costs}."
+
+[question]
+pattern = "Has the drift you are trading survived in recent years after costs, or is the rule relying on results from older studies?"
+why_it_matters = "Published anomalies often shrink after publication and once costs are counted."
+
+[resolving_evidence]
+text = "A recent, cost-inclusive backtest against a baseline facing the same constraints."
+
+[[reopen]]
+fact = "drift_tested_after_costs"
+change = "any"
+
+[[fixtures]]
+name = "untested drift rule"
+expect = "triggered"
+facts = { drift_signal_used = true, drift_tested_after_costs = false }
+
+[[fixtures]]
+name = "tested"
+expect = "clear"
+facts = { drift_signal_used = true, drift_tested_after_costs = true }
+
+[[fixtures]]
+name = "no drift rule"
+expect = "clear"
+facts = { drift_signal_used = false, drift_tested_after_costs = false }
+
+[[fixtures]]
+name = "tests not found yet"
+expect = "insufficient_context"
+facts = { drift_signal_used = true }

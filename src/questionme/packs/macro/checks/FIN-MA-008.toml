@@ -1,0 +1,76 @@
+id = "FIN-MA-008"
+title = "Unadjusted data compared month to month"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["prices_growth_and_seasonality"]
+sources = ["census-x13", "bls-cpi-handbook"]
+
+[applies_when]
+text = "A monthly or quarterly series is compared with the period before."
+target_tags = ["macro", "data", "signal"]
+
+[[context_needed]]
+fact = "seasonally_adjusted"
+type = "bool"
+source = "tool"
+description = "Whether the series used is seasonally adjusted."
+
+[[context_needed]]
+fact = "comparison_period"
+type = "str"
+source = "tool"
+description = "'mom' (month on month), 'qoq' (quarter on quarter) or 'yoy' (year on year)."
+
+[[context_needed]]
+fact = "seasonal_share_of_change"
+type = "float"
+source = "tool"
+description = "Share of the observed change that matches the series' typical move for that time of year."
+
+[investigate]
+steps = [
+  "Check whether the series is seasonally adjusted.",
+  "Estimate the typical move for this month or quarter from past years.",
+  "Compare the observed change with the typical seasonal move.",
+]
+calcs = ["seasonal_check"]
+
+[trigger]
+expr = "not seasonally_adjusted and comparison_period in ['mom', 'qoq'] and abs(seasonal_share_of_change) > 0.3"
+text = "Unadjusted data are compared with the prior period, and the usual seasonal move explains much of the change."
+
+[finding]
+pattern = "Seasonally adjusted: {seasonally_adjusted}. Comparison: {comparison_period}. Share of the change matching the usual seasonal move: {seasonal_share_of_change}."
+
+[question]
+pattern = "Does the change still stand out on the seasonally adjusted series or a year-over-year comparison?"
+why_it_matters = "Unadjusted month-to-month moves mostly measure the season (holiday hiring, weather), not the economy."
+
+[resolving_evidence]
+text = "The same comparison on seasonally adjusted data or year over year."
+
+[[reopen]]
+fact = "seasonal_share_of_change"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "December retail jump, unadjusted"
+expect = "triggered"
+facts = { seasonally_adjusted = false, comparison_period = "mom", seasonal_share_of_change = 0.9 }
+
+[[fixtures]]
+name = "year-over-year comparison"
+expect = "clear"
+facts = { seasonally_adjusted = false, comparison_period = "yoy", seasonal_share_of_change = 0.9 }
+
+[[fixtures]]
+name = "adjusted series"
+expect = "clear"
+facts = { seasonally_adjusted = true, comparison_period = "mom", seasonal_share_of_change = 0.9 }
+
+[[fixtures]]
+name = "seasonal pattern not estimated"
+expect = "insufficient_context"
+facts = { seasonally_adjusted = false, comparison_period = "mom" }

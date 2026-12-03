@@ -1,0 +1,76 @@
+id = "FIN-FI-003"
+title = "Spread-implied default probability read as a forecast"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["credit_spreads_and_default"]
+sources = ["hull-2021", "elton-gruber-agrawal-mann-2001", "huang-huang-2012"]
+
+[applies_when]
+text = "A default probability is derived from a credit spread, CDS or bond price and used in a decision."
+target_tags = ["credit", "bonds", "risk", "forecast"]
+
+[[context_needed]]
+fact = "pd_from_spread"
+type = "bool"
+source = "tool"
+description = "Whether the default probability shown comes from a spread, CDS or bond price."
+
+[[context_needed]]
+fact = "presented_as_forecast"
+type = "bool"
+source = "tool"
+description = "Whether the analysis treats it as the real-world chance of default."
+
+[[context_needed]]
+fact = "implied_to_historical_ratio"
+type = "float"
+source = "tool"
+description = "Spread-implied default probability divided by the historical default rate for the same rating and horizon."
+
+[investigate]
+steps = [
+  "Recompute the hazard rate and cumulative default probability from the spread and recovery assumption.",
+  "Compare it with historical default rates for the same rating and horizon.",
+  "Check whether the analysis labels it risk-neutral or real-world.",
+]
+calcs = ["spread_implied_default"]
+
+[trigger]
+expr = "pd_from_spread and presented_as_forecast and implied_to_historical_ratio > 1.5"
+text = "A spread-implied default probability is used as a real-world forecast while it sits well above historical default rates."
+
+[finding]
+pattern = "Default probability from the spread: {pd_from_spread}. Used as a forecast: {presented_as_forecast}. Implied over historical default rate: {implied_to_historical_ratio}x."
+
+[question]
+pattern = "Is the decision about the market price of default risk, or about how likely default really is?"
+why_it_matters = "Spreads also pay for liquidity, taxes and a risk premium, so spread-implied default probabilities overstate real-world default rates, often by several times."
+
+[resolving_evidence]
+text = "The default probability split into the risk-neutral figure and a real-world estimate, with the one the decision needs stated."
+
+[[reopen]]
+fact = "implied_to_historical_ratio"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "high-yield spread read as default odds"
+expect = "triggered"
+facts = { pd_from_spread = true, presented_as_forecast = true, implied_to_historical_ratio = 3.2 }
+
+[[fixtures]]
+name = "labelled as risk-neutral"
+expect = "clear"
+facts = { pd_from_spread = true, presented_as_forecast = false, implied_to_historical_ratio = 3.2 }
+
+[[fixtures]]
+name = "from a historical model"
+expect = "clear"
+facts = { pd_from_spread = false, presented_as_forecast = true, implied_to_historical_ratio = 1.0 }
+
+[[fixtures]]
+name = "historical comparison not run"
+expect = "insufficient_context"
+facts = { pd_from_spread = true, presented_as_forecast = true }

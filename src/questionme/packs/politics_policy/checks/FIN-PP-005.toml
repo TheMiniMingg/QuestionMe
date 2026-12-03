@@ -1,0 +1,76 @@
+id = "FIN-PP-005"
+title = "Who pays a tariff assumed without evidence"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["trade_and_industrial_policy"]
+sources = ["amiti-redding-weinstein-2019", "fajgelbaum-et-al-2020"]
+
+[applies_when]
+text = "A company in the position imports goods or inputs subject to new or higher tariffs."
+target_tags = ["equity", "policy", "fundamentals"]
+
+[[context_needed]]
+fact = "affected_import_share_of_cogs"
+type = "float"
+source = "tool"
+description = "Share of cost of goods sold that comes from imports the tariff covers."
+
+[[context_needed]]
+fact = "tariff_rate"
+type = "float"
+source = "tool"
+description = "Tariff rate on those imports, as a fraction."
+
+[[context_needed]]
+fact = "incidence_sourced"
+type = "bool"
+source = "tool"
+description = "Whether the assumption about who bears the tariff (supplier, company or customer) rests on evidence such as guidance, past tariffs or pricing data."
+
+[investigate]
+steps = [
+  "Estimate the imported share of costs and the tariff rate from filings and tariff schedules.",
+  "Compute the margin hit if the company absorbs the tariff, and the price rise needed to pass it on.",
+  "Check what evidence backs the analysis's pass-through assumption.",
+]
+calcs = ["tariff_impact"]
+
+[trigger]
+expr = "not incidence_sourced and affected_import_share_of_cogs * tariff_rate > 0.01"
+text = "The tariff raises costs by more than 1% of cost of goods sold and the split of who pays it is assumed without evidence."
+
+[finding]
+pattern = "Imported share of costs under the tariff: {affected_import_share_of_cogs}. Tariff rate: {tariff_rate}. Incidence backed by evidence: {incidence_sourced}."
+
+[question]
+pattern = "Which is the thesis betting on: suppliers cutting prices, the company absorbing the cost, or customers paying more?"
+why_it_matters = "Studies of the 2018 tariffs found near-complete pass-through to US import prices, so the US company or its customers, not the foreign supplier, mostly paid."
+
+[resolving_evidence]
+text = "Margins under full absorption and full pass-through, with the chosen split tied to evidence."
+
+[[reopen]]
+fact = "tariff_rate"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "retailer with 40% of costs under a 25% tariff"
+expect = "triggered"
+facts = { affected_import_share_of_cogs = 0.4, tariff_rate = 0.25, incidence_sourced = false }
+
+[[fixtures]]
+name = "small cost effect"
+expect = "clear"
+facts = { affected_import_share_of_cogs = 0.05, tariff_rate = 0.1, incidence_sourced = false }
+
+[[fixtures]]
+name = "incidence backed by guidance"
+expect = "clear"
+facts = { affected_import_share_of_cogs = 0.4, tariff_rate = 0.25, incidence_sourced = true }
+
+[[fixtures]]
+name = "import share unknown"
+expect = "insufficient_context"
+facts = { tariff_rate = 0.25, incidence_sourced = false }

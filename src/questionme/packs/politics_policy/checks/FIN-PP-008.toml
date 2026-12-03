@@ -1,0 +1,69 @@
+id = "FIN-PP-008"
+title = "A scheduled political or policy date inside the position's life left off the calendar"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["policy_uncertainty_and_pricing", "rules_process_and_timing"]
+sources = ["kelly-pastor-veronesi-2016", "gao-12-701"]
+
+[applies_when]
+text = "A position open across a known political or policy date: an election, a central bank meeting, a tariff deadline, a debt-limit date, a court ruling or a regulator's decision."
+target_tags = ["policy", "event", "risk", "calendar"]
+
+[[context_needed]]
+fact = "scheduled_policy_events_in_horizon"
+type = "int"
+source = "tool"
+description = "Number of scheduled political or policy events relevant to the position before it closes or expires."
+
+[[context_needed]]
+fact = "events_considered"
+type = "bool"
+source = "tool"
+description = "Whether the plan names those dates and what it does around them."
+
+[investigate]
+steps = [
+  "Build the calendar of relevant political and policy dates up to the position's close or expiry.",
+  "Check which dates fall inside the position's life.",
+  "Check whether the plan names them.",
+]
+
+[trigger]
+expr = "scheduled_policy_events_in_horizon > 0 and not events_considered"
+text = "A relevant political or policy date falls inside the position's life and the plan does not mention it."
+
+[finding]
+pattern = "Relevant policy dates before the position closes: {scheduled_policy_events_in_horizon}. Dates addressed in the plan: {events_considered}."
+
+[question]
+pattern = "Does the plan hold the position through these dates on purpose, and at what size?"
+why_it_matters = "Scheduled political dates carry priced risk; options spanning them cost more, and deadline brinkmanship can move markets even when the bad outcome is avoided."
+
+[resolving_evidence]
+text = "The dates on the plan, with the intended action and size around each."
+
+[[reopen]]
+fact = "scheduled_policy_events_in_horizon"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "options expiring after an election"
+expect = "triggered"
+facts = { scheduled_policy_events_in_horizon = 1, events_considered = false }
+
+[[fixtures]]
+name = "nothing scheduled"
+expect = "clear"
+facts = { scheduled_policy_events_in_horizon = 0, events_considered = false }
+
+[[fixtures]]
+name = "dates already in the plan"
+expect = "clear"
+facts = { scheduled_policy_events_in_horizon = 2, events_considered = true }
+
+[[fixtures]]
+name = "calendar not built"
+expect = "insufficient_context"
+facts = { events_considered = false }

@@ -1,0 +1,70 @@
+id = "FIN-FI-001"
+title = "Rate risk judged from a parallel shift when the curve can twist"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["rates_and_curves"]
+sources = ["litterman-scheinkman-1991", "ho-1992", "tuckman-serrat-2022"]
+
+[applies_when]
+text = "A position, hedge or book holds rate exposure at more than one maturity and its rate risk is described."
+target_tags = ["rates", "bonds", "risk", "hedge"]
+
+[[context_needed]]
+fact = "nonparallel_scenarios_tested"
+type = "bool"
+source = "tool"
+description = "Whether the risk work includes steepening, flattening or key-rate scenarios, not only parallel shifts."
+
+[[context_needed]]
+fact = "worst_twist_loss_share"
+type = "float"
+source = "tool"
+description = "Loss in the worst standard twist scenario (100bp steepener, flattener or butterfly) as a share of the gross parallel loss: the sum of the losses each position would take on its own from a 100bp parallel move."
+
+[investigate]
+steps = [
+  "Map the cash flows of every rate position onto key-rate buckets.",
+  "Compute key rate durations and the P&L of standard steepener, flattener and butterfly scenarios.",
+  "Compare the worst twist loss with the parallel-shift loss the risk report shows.",
+]
+calcs = ["key_rate_durations", "curve_shift_scenarios"]
+
+[trigger]
+expr = "not nonparallel_scenarios_tested and worst_twist_loss_share > 0.5"
+text = "Only parallel shifts are tested and a curve twist loses more than half the gross parallel loss."
+
+[finding]
+pattern = "Non-parallel scenarios tested: {nonparallel_scenarios_tested}. Worst twist loss as a share of the gross 100bp parallel loss: {worst_twist_loss_share}."
+
+[question]
+pattern = "Is the book meant to carry this curve exposure, or should the hedge match key rates instead of total duration?"
+why_it_matters = "Slope and curvature moves explain a real share of bond returns; a book hedged for a parallel move can still lose when the curve steepens or flattens."
+
+[resolving_evidence]
+text = "Key rate durations for the book and the P&L under standard twist scenarios, with the hedge adjusted or the exposure accepted."
+
+[[reopen]]
+fact = "worst_twist_loss_share"
+change = "absolute"
+threshold = 0.25
+
+[[fixtures]]
+name = "duration-neutral barbell against a bullet"
+expect = "triggered"
+facts = { nonparallel_scenarios_tested = false, worst_twist_loss_share = 1.8 }
+
+[[fixtures]]
+name = "twists already tested"
+expect = "clear"
+facts = { nonparallel_scenarios_tested = true, worst_twist_loss_share = 1.8 }
+
+[[fixtures]]
+name = "single-maturity exposure"
+expect = "clear"
+facts = { nonparallel_scenarios_tested = false, worst_twist_loss_share = 0.1 }
+
+[[fixtures]]
+name = "scenarios not run yet"
+expect = "insufficient_context"
+facts = { nonparallel_scenarios_tested = false }

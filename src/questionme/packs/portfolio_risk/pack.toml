@@ -1,0 +1,14 @@
+id = "portfolio_risk"
+name = "Portfolio construction and risk management"
+version = "0.1.0"
+domain = 5
+wave = 2
+check_prefix = "FIN-PR"
+depends_on = ["core_reasoning", "probability", "derivatives", "backtesting", "execution", "math_numerical"]
+summary = """
+How a book of positions hides risk: the same bet held through several engines or
+accounts, total time decay nobody adds up, leveraged and inverse ETFs held as if they
+track a multiple, position sizes with no loss limit, drawdown limits history already
+broke, short-volatility tails behind steady gains, risk concentrated where capital looks
+spread, positions too large to exit, and leverage or net exposure nobody watches.
+"""
