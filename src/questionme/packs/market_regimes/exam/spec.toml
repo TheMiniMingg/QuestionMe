@@ -1,0 +1,54 @@
+# Market dynamics and regimes exam families. Fresh numbers each run; answers
+# checked by the tested calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 18
+
+[[family]]
+id = "MR-EX-01"
+judgement = "Split a strategy's record by regime and see where the edge comes from."
+setup = "Generated daily returns for a strategy and a regime label for each day."
+randomized = ["regime lengths", "returns by regime", "noise"]
+correct_answer = "Mean return, hit rate, count and share of total profit in each regime, and the regime with the most profit."
+answer_check = "calc:regime_split"
+
+[[family]]
+id = "MR-EX-02"
+judgement = "Tell real-time regime labels from hindsight labels."
+setup = "A generated return series from a two-state switching model with known parameters, and a backtest that switches on smoothed probabilities."
+randomized = ["state means and volatilities", "transition probabilities", "path"]
+correct_answer = "Filtered and smoothed probabilities, the share of days where their labels differ, and a flag that the backtest uses future data."
+answer_check = "calc:markov_switching_filter"
+planted_flaw = true
+
+[[family]]
+id = "MR-EX-03"
+judgement = "Check whether a stock-bond hedge's correlation has been stable."
+setup = "Generated stock and bond return series whose correlation changes sign part-way."
+randomized = ["correlations by period", "volatilities", "window"]
+correct_answer = "Rolling correlations, their minimum and maximum, and the share of windows with positive correlation."
+answer_check = "calc:rolling_correlation"
+
+[[family]]
+id = "MR-EX-04"
+judgement = "Compute how long an exit takes when liquidity dries up."
+setup = "A generated position, normal and stressed daily volume, spreads, and a participation limit."
+randomized = ["position size", "volume", "stress factor", "spreads", "participation"]
+correct_answer = "Days to exit in normal and stressed conditions and the spread cost in each."
+answer_check = "calc:stressed_liquidation_horizon"
+
+[[family]]
+id = "MR-EX-05"
+judgement = "Test for a break in a relationship at a known date, and avoid the searched-date trap."
+setup = "A generated regression with a slope change at a given date, plus a claim that picks the date with the largest F statistic."
+randomized = ["slopes", "break date", "noise", "sample size"]
+correct_answer = "The Chow F statistic and p-value at the given date, coefficients on each side, and a flag that a searched date needs Andrews critical values."
+answer_check = "calc:structural_break_test"
+planted_flaw = true
+
+[[family]]
+id = "MR-EX-06"
+judgement = "Measure how far stops fill beyond their price in a gappy market."
+setup = "A generated daily price series with opening gaps and a trailing stop rule."
+randomized = ["path", "gap sizes", "stop distance"]
+correct_answer = "Each stop's trigger, its fill price at the first available price, the shortfall beyond the stop, and the worst shortfall."
+answer_check = "calc:stop_gap_scan"

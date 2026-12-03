@@ -1,0 +1,76 @@
+id = "FIN-MR-011"
+title = "Stop orders assumed to fill at the stop price"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["liquidity_and_crashes"]
+sources = ["sec-cftc-2010-flash-crash", "joint-staff-2015-treasury"]
+
+[applies_when]
+text = "A plan or backtest limits losses with stop orders."
+target_tags = ["risk", "execution", "backtest", "liquidity"]
+
+[[context_needed]]
+fact = "uses_stop_orders"
+type = "bool"
+source = "tool"
+description = "Whether loss limits rely on stop orders."
+
+[[context_needed]]
+fact = "gap_fills_modelled"
+type = "bool"
+source = "tool"
+description = "Whether the plan or backtest fills stops at the next available price after a gap, not at the stop."
+
+[[context_needed]]
+fact = "worst_gap_through_stop"
+type = "float"
+source = "tool"
+description = "Largest historical fill shortfall beyond the stop price, as a fraction of price, when prices gapped through it."
+
+[investigate]
+steps = [
+  "Replay the stop rule on the instrument's price history with opens and intraday gaps.",
+  "Fill stops at the first price after they are crossed.",
+  "Measure the shortfall beyond the stop and the loss it adds.",
+]
+calcs = ["stop_gap_scan"]
+
+[trigger]
+expr = "uses_stop_orders and not gap_fills_modelled and worst_gap_through_stop > 0.02"
+text = "Stops are assumed to fill at the stop, and history shows prices gapping more than 2% through it."
+
+[finding]
+pattern = "Uses stop orders: {uses_stop_orders}. Gap fills modelled: {gap_fills_modelled}. Worst historical fill beyond the stop: {worst_gap_through_stop}."
+
+[question]
+pattern = "Is the plan's maximum loss still acceptable when a stop fills well beyond its price?"
+why_it_matters = "A stop becomes a market order once touched; after an overnight gap or in a flash crash it fills at whatever price is there, so the loss limit is not a limit."
+
+[resolving_evidence]
+text = "Loss limits and backtests with gap fills, and position size set from the worst gap."
+
+[[reopen]]
+fact = "worst_gap_through_stop"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "stops on a stock with earnings gaps"
+expect = "triggered"
+facts = { uses_stop_orders = true, gap_fills_modelled = false, worst_gap_through_stop = 0.14 }
+
+[[fixtures]]
+name = "gap fills already modelled"
+expect = "clear"
+facts = { uses_stop_orders = true, gap_fills_modelled = true, worst_gap_through_stop = 0.14 }
+
+[[fixtures]]
+name = "smooth futures market"
+expect = "clear"
+facts = { uses_stop_orders = true, gap_fills_modelled = false, worst_gap_through_stop = 0.004 }
+
+[[fixtures]]
+name = "gap history not scanned"
+expect = "insufficient_context"
+facts = { uses_stop_orders = true, gap_fills_modelled = false }

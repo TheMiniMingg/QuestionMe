@@ -1,0 +1,76 @@
+id = "FIN-MA-006"
+title = "A policy-rate view the market already prices"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["policy_and_liquidity"]
+sources = ["kuttner-2001", "gurkaynak-sack-swanson-2005", "bernanke-kuttner-2005"]
+
+[applies_when]
+text = "A trade or forecast rests on what the central bank will do at coming meetings."
+target_tags = ["macro", "rates", "event", "forecast"]
+
+[[context_needed]]
+fact = "depends_on_policy_path"
+type = "bool"
+source = "tool"
+description = "Whether the trade's payoff depends on the policy-rate path."
+
+[[context_needed]]
+fact = "market_pricing_compared"
+type = "bool"
+source = "tool"
+description = "Whether the view is compared with the path implied by futures or OIS."
+
+[[context_needed]]
+fact = "view_vs_market_bp"
+type = "float"
+source = "tool"
+description = "The view's expected policy rate at the relevant meeting minus the market-implied rate, in basis points."
+
+[investigate]
+steps = [
+  "Derive the market-implied path from fed funds futures or OIS.",
+  "Compare it with the view at each relevant meeting.",
+  "Estimate what the trade earns if the market's path comes true.",
+]
+calcs = ["futures_implied_path"]
+
+[trigger]
+expr = "depends_on_policy_path and not market_pricing_compared and abs(view_vs_market_bp) < 15"
+text = "The view differs from what the market already prices by less than a quarter of a typical move, and the comparison is not made."
+
+[finding]
+pattern = "Payoff depends on the policy path: {depends_on_policy_path}. Compared with market pricing: {market_pricing_compared}. View minus market-implied rate: {view_vs_market_bp}bp."
+
+[question]
+pattern = "Where does the view differ from what the market already expects, and is that difference worth the trade?"
+why_it_matters = "Prices move on the unexpected part of a decision; a correct forecast of an expected move earns little."
+
+[resolving_evidence]
+text = "The view set against the market-implied path, with the payoff under both."
+
+[[reopen]]
+fact = "view_vs_market_bp"
+change = "absolute"
+threshold = 10
+
+[[fixtures]]
+name = "betting on a cut already priced"
+expect = "triggered"
+facts = { depends_on_policy_path = true, market_pricing_compared = false, view_vs_market_bp = -3.0 }
+
+[[fixtures]]
+name = "a genuine disagreement"
+expect = "clear"
+facts = { depends_on_policy_path = true, market_pricing_compared = false, view_vs_market_bp = -40.0 }
+
+[[fixtures]]
+name = "comparison already made"
+expect = "clear"
+facts = { depends_on_policy_path = true, market_pricing_compared = true, view_vs_market_bp = -3.0 }
+
+[[fixtures]]
+name = "futures not read"
+expect = "insufficient_context"
+facts = { depends_on_policy_path = true, market_pricing_compared = false }

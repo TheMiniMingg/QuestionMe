@@ -1,0 +1,46 @@
+# Politics, policy and regulation exam families. Fresh numbers each run;
+# answers checked by the tested calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 15
+
+[[family]]
+id = "PP-EX-01"
+judgement = "Measure what a policy outcome does to earnings."
+setup = "A generated company with revenue and margin by segment, and policy outcomes that hit some segments."
+randomized = ["segments", "margins", "which segments are hit", "size of the hit"]
+correct_answer = "Exposed revenue share and the change in operating profit under each outcome."
+answer_check = "calc:policy_exposure_scenario"
+
+[[family]]
+id = "PP-EX-02"
+judgement = "Size a position whose payoff depends on a political outcome."
+setup = "A generated position with payoffs under each outcome and market-implied probabilities, plus a plan that assumes one outcome."
+randomized = ["probabilities", "payoffs", "account size"]
+correct_answer = "Expected value, probability of loss, loss in the bad outcome as a share of the account, and a flag that the plan ignores the other outcome."
+answer_check = "calc:event_scenarios"
+planted_flaw = true
+
+[[family]]
+id = "PP-EX-03"
+judgement = "Read a merger spread as a completion probability and a return."
+setup = "Generated offer value, current price, fallback price and closing dates with and without a second request."
+randomized = ["offer", "price", "fallback", "closing dates"]
+correct_answer = "Implied completion probability, the gross spread, and the annualised return at each closing date."
+answer_check = "calc:merger_arb"
+
+[[family]]
+id = "PP-EX-04"
+judgement = "Tell how much of a policy move was priced before the announcement."
+setup = "Generated stock and market returns around an announcement, with a pre-announcement drift."
+randomized = ["returns", "beta", "drift size and timing", "entry day"]
+correct_answer = "Abnormal returns by window, the share before the announcement, and the abnormal return after entry."
+answer_check = "calc:event_study"
+planted_flaw = true
+
+[[family]]
+id = "PP-EX-05"
+judgement = "Work out who pays a tariff and what it does to margins."
+setup = "A generated company's revenue, cost of goods, imported share, tariff rate and pass-through cases."
+randomized = ["imported share", "tariff rate", "pass-through", "price elasticity"]
+correct_answer = "The cost increase, the gross margin under full absorption and under the given pass-through, and the price rise needed to hold margin."
+answer_check = "calc:tariff_impact"

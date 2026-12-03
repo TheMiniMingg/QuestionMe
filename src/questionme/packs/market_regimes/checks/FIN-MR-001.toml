@@ -1,0 +1,69 @@
+id = "FIN-MR-001"
+title = "A rule run in a regime it was never fitted in"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["regime_models_and_breaks", "correlation_and_volatility"]
+sources = ["ang-bekaert-2002", "guidolin-timmermann-2007", "lo-2004"]
+
+[applies_when]
+text = "A trading rule, model or threshold fitted on a historical window is in live use."
+target_tags = ["model", "signal", "backtest", "regime"]
+
+[[context_needed]]
+fact = "regimes_in_sample"
+type = "int"
+source = "tool"
+description = "Number of distinct regimes (for example calm and turbulent, rising and falling rates) represented in the fitting window."
+
+[[context_needed]]
+fact = "current_regime_in_sample"
+type = "bool"
+source = "tool"
+description = "Whether today's regime, by the same classification, appears in the fitting window."
+
+[investigate]
+steps = [
+  "Classify the fitting window and today into regimes with a filtered (real-time) method.",
+  "Count the regimes the fitting window covers.",
+  "Check whether today's regime is among them.",
+]
+calcs = ["markov_switching_filter", "regime_split"]
+
+[trigger]
+expr = "not current_regime_in_sample or regimes_in_sample < 2"
+text = "Today's regime never appears in the fitting window, or the window covers a single regime."
+
+[finding]
+pattern = "Regimes in the fitting window: {regimes_in_sample}. Today's regime seen in fitting: {current_regime_in_sample}."
+
+[question]
+pattern = "Is the rule expected to behave the same in a regime it was never tested in, and what would show it is not?"
+why_it_matters = "A rule tuned in calm markets or a falling-rate decade can behave very differently when volatility, correlations or rates change state."
+
+[resolving_evidence]
+text = "Performance in each regime, including one like today's, or reduced size until the rule has a record in it."
+
+[[reopen]]
+fact = "current_regime_in_sample"
+change = "any"
+
+[[fixtures]]
+name = "fitted on 2010-2019, live in a high-rate, high-vol year"
+expect = "triggered"
+facts = { regimes_in_sample = 1, current_regime_in_sample = false }
+
+[[fixtures]]
+name = "fitted on one regime that is today's"
+expect = "triggered"
+facts = { regimes_in_sample = 1, current_regime_in_sample = true }
+
+[[fixtures]]
+name = "long sample with today's regime"
+expect = "clear"
+facts = { regimes_in_sample = 3, current_regime_in_sample = true }
+
+[[fixtures]]
+name = "today's regime not classified"
+expect = "insufficient_context"
+facts = { regimes_in_sample = 3 }

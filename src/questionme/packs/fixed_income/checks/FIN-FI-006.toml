@@ -1,0 +1,76 @@
+id = "FIN-FI-006"
+title = "Interest cost not reset to today's rates on maturing debt"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["capital_structure", "rates_and_curves"]
+sources = ["he-xiong-2012", "fabozzi-2021"]
+
+[applies_when]
+text = "Earnings, cash flow or valuation projections for a company with debt maturing within three years."
+target_tags = ["equity", "fundamentals", "valuation", "capital_structure"]
+
+[[context_needed]]
+fact = "refinancing_modelled"
+type = "bool"
+source = "tool"
+description = "Whether projected interest expense reprices maturing debt at current market yields."
+
+[[context_needed]]
+fact = "coupon_gap_bp"
+type = "float"
+source = "tool"
+description = "Current market yield for the company's debt minus the average coupon on the debt maturing, in basis points."
+
+[[context_needed]]
+fact = "coverage_after_refinancing"
+type = "float"
+source = "tool"
+description = "EBIT divided by interest expense after the maturing debt is refinanced at current yields."
+
+[investigate]
+steps = [
+  "List debt maturing within three years with its coupon.",
+  "Look up the company's current market yield or a peer yield for its rating.",
+  "Recompute interest expense and interest coverage with the maturing debt refinanced at that yield.",
+]
+calcs = ["maturity_wall"]
+
+[trigger]
+expr = "not refinancing_modelled and coupon_gap_bp > 100 and coverage_after_refinancing < 3"
+text = "Maturing debt will refinance well above its current coupon, the projection keeps the old coupon, and coverage after the reset is thin."
+
+[finding]
+pattern = "Refinancing at market yields modelled: {refinancing_modelled}. Market yield minus maturing coupon: {coupon_gap_bp}bp. Interest coverage after refinancing: {coverage_after_refinancing}x."
+
+[question]
+pattern = "Should the earnings and valuation case be rerun with interest at today's rates?"
+why_it_matters = "Debt issued when rates were low reprices when it is rolled; keeping the old coupon overstates future earnings and coverage."
+
+[resolving_evidence]
+text = "Projections with interest reset to current yields as each tranche matures, and the effect on earnings and coverage."
+
+[[reopen]]
+fact = "coupon_gap_bp"
+change = "absolute"
+threshold = 75
+
+[[fixtures]]
+name = "cheap debt rolling into higher rates"
+expect = "triggered"
+facts = { refinancing_modelled = false, coupon_gap_bp = 320.0, coverage_after_refinancing = 1.9 }
+
+[[fixtures]]
+name = "coverage stays strong"
+expect = "clear"
+facts = { refinancing_modelled = false, coupon_gap_bp = 320.0, coverage_after_refinancing = 8.0 }
+
+[[fixtures]]
+name = "already modelled"
+expect = "clear"
+facts = { refinancing_modelled = true, coupon_gap_bp = 320.0, coverage_after_refinancing = 1.9 }
+
+[[fixtures]]
+name = "market yield not found"
+expect = "insufficient_context"
+facts = { refinancing_modelled = false, coverage_after_refinancing = 1.9 }

@@ -1,0 +1,76 @@
+id = "FIN-FI-010"
+title = "Real and nominal rates or cash flows mixed"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["rates_and_curves"]
+sources = ["brealey-myers-allen-2020", "fabozzi-2021"]
+
+[applies_when]
+text = "Cash flows are discounted, or returns compared, using an interest rate or yield."
+target_tags = ["rates", "valuation", "bonds", "macro"]
+
+[[context_needed]]
+fact = "rate_basis"
+type = "str"
+source = "tool"
+description = "Whether the discount rate or yield used is 'real' or 'nominal'."
+
+[[context_needed]]
+fact = "cash_flow_basis"
+type = "str"
+source = "tool"
+description = "Whether the cash flows or returns it is applied to are 'real' or 'nominal'."
+
+[[context_needed]]
+fact = "value_error_share"
+type = "float"
+source = "tool"
+description = "Relative change in value when the rate is converted to the cash flows' basis with the Fisher relation."
+
+[investigate]
+steps = [
+  "Find the rate's source (nominal Treasury, inflation-linked yield, real return target).",
+  "Check whether the cash flows grow with inflation or are fixed in money terms.",
+  "Convert with the Fisher relation and revalue.",
+]
+calcs = ["real_nominal_conversion", "rate_conversion"]
+
+[trigger]
+expr = "rate_basis != cash_flow_basis and abs(value_error_share) > 0.02"
+text = "A real rate is applied to nominal cash flows or the reverse, and the mismatch moves the value by more than 2%."
+
+[finding]
+pattern = "Rate basis: {rate_basis}. Cash flow basis: {cash_flow_basis}. Value change after converting: {value_error_share}."
+
+[question]
+pattern = "Which basis was intended, and does the decision change at the corrected value?"
+why_it_matters = "Discounting nominal cash flows at a real rate overstates value, and the reverse understates it, by roughly the inflation rate compounded over the cash flows' life."
+
+[resolving_evidence]
+text = "Rate and cash flows on the same basis, with the value recomputed."
+
+[[reopen]]
+fact = "value_error_share"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "real yield on nominal coupons"
+expect = "triggered"
+facts = { rate_basis = "real", cash_flow_basis = "nominal", value_error_share = 0.19 }
+
+[[fixtures]]
+name = "both nominal"
+expect = "clear"
+facts = { rate_basis = "nominal", cash_flow_basis = "nominal", value_error_share = 0.0 }
+
+[[fixtures]]
+name = "mismatch on a very short horizon"
+expect = "clear"
+facts = { rate_basis = "real", cash_flow_basis = "nominal", value_error_share = 0.004 }
+
+[[fixtures]]
+name = "cash flow basis unknown"
+expect = "insufficient_context"
+facts = { rate_basis = "real", value_error_share = 0.19 }

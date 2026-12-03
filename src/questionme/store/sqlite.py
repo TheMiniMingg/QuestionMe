@@ -29,13 +29,16 @@ from typing import Any, Self
 
 from questionme.config.paths import db_path, ensure_outside_git
 from questionme.schemas import (
+    ChangeProposal,
     Claim,
     CostRecord,
     Decision,
+    Delivery,
     Evidence,
     ExamResult,
     Finding,
     Hypothesis,
+    JobRun,
     Problem,
     Question,
     Record,
@@ -249,6 +252,38 @@ SPECS: tuple[TableSpec[Any], ...] = (
         },
         append_only=True,
     ),
+    TableSpec[JobRun](
+        JobRun,
+        "job_runs",
+        {
+            "job": lambda r: r.job,
+            "slot": lambda r: r.slot,
+            "status": lambda r: r.status,
+            "updated_at": lambda r: r.updated_at,
+        },
+    ),
+    TableSpec[Delivery](
+        Delivery,
+        "deliveries",
+        {
+            "kind": lambda r: r.kind,
+            "status": lambda r: r.status,
+            "job_run_id": lambda r: r.job_run_id,
+            "sent_at": lambda r: r.sent_at,
+            "updated_at": lambda r: r.updated_at,
+        },
+    ),
+    TableSpec[ChangeProposal](
+        ChangeProposal,
+        "proposals",
+        {
+            "report_month": lambda r: r.report_month,
+            "kind": lambda r: r.kind,
+            "subject": lambda r: r.subject,
+            "status": lambda r: r.status,
+            "updated_at": lambda r: r.updated_at,
+        },
+    ),
 )
 
 SPEC_BY_MODEL: dict[type[Record], TableSpec[Any]] = {spec.model: spec for spec in SPECS}
@@ -340,6 +375,9 @@ class Store:
         self.problems = Repository[Problem](self, SPEC_BY_MODEL[Problem])
         self.exam_results = Repository[ExamResult](self, SPEC_BY_MODEL[ExamResult])
         self.cost_records = Repository[CostRecord](self, SPEC_BY_MODEL[CostRecord])
+        self.job_runs = Repository[JobRun](self, SPEC_BY_MODEL[JobRun])
+        self.deliveries = Repository[Delivery](self, SPEC_BY_MODEL[Delivery])
+        self.proposals = Repository[ChangeProposal](self, SPEC_BY_MODEL[ChangeProposal])
 
     # -- lifecycle -----------------------------------------------------------------------
 
@@ -448,6 +486,9 @@ class Store:
             self.problems,
             self.exam_results,
             self.cost_records,
+            self.job_runs,
+            self.deliveries,
+            self.proposals,
         )
 
 

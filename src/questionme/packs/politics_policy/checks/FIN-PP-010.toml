@@ -1,0 +1,70 @@
+id = "FIN-PP-010"
+title = "A political outcome mapped to market direction by story, not evidence"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["elections_and_event_odds"]
+sources = ["snowberg-wolfers-zitzewitz-2007", "mackinlay-1997", "tetlock-2015-superforecasting"]
+
+[applies_when]
+text = "A trade assumes that a political outcome (a party winning, a bill passing) moves a market in a given direction."
+target_tags = ["policy", "event", "forecast"]
+
+[[context_needed]]
+fact = "mapping_evidence"
+type = "str"
+source = "tool"
+description = "What backs the link from outcome to price: 'none', 'anecdote', 'study' (event study or published research) or 'market' (prices that move with the outcome's odds)."
+
+[[context_needed]]
+fact = "n_historical_episodes"
+type = "int"
+source = "tool"
+description = "Number of past comparable episodes the link rests on."
+
+[investigate]
+steps = [
+  "Find what the link from outcome to price rests on.",
+  "Count comparable past episodes and measure the reaction in each with an event study.",
+  "Where odds trade, check whether the asset moves when the odds move.",
+]
+calcs = ["event_study", "conditional_vs_base_rate"]
+
+[trigger]
+expr = "mapping_evidence in ['none', 'anecdote'] or n_historical_episodes < 5"
+text = "The link from outcome to price rests on a story or on fewer than five episodes."
+
+[finding]
+pattern = "Evidence for the link: {mapping_evidence}. Comparable episodes: {n_historical_episodes}."
+
+[question]
+pattern = "What would you expect to see in prices if the link were wrong, and have you looked?"
+why_it_matters = "Claims like 'party X is good for stocks' rest on a few terms where starting conditions and luck dominate; the market may already price a different link."
+
+[resolving_evidence]
+text = "An event study or market evidence (asset moving with the outcome's odds) across enough episodes."
+
+[[reopen]]
+fact = "n_historical_episodes"
+change = "absolute"
+threshold = 2
+
+[[fixtures]]
+name = "anecdote about the last two elections"
+expect = "triggered"
+facts = { mapping_evidence = "anecdote", n_historical_episodes = 2 }
+
+[[fixtures]]
+name = "study on few episodes"
+expect = "triggered"
+facts = { mapping_evidence = "study", n_historical_episodes = 3 }
+
+[[fixtures]]
+name = "market evidence over many events"
+expect = "clear"
+facts = { mapping_evidence = "market", n_historical_episodes = 40 }
+
+[[fixtures]]
+name = "study, episodes not counted"
+expect = "insufficient_context"
+facts = { mapping_evidence = "study" }

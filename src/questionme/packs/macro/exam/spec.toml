@@ -1,0 +1,79 @@
+# Macro exam families. Fresh numbers each run; answers checked by the tested
+# calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 20
+
+[[family]]
+id = "MA-EX-01"
+judgement = "Decide whether a signal backtested on revised data survives on real-time vintages."
+setup = "A generated series with first releases and later revisions, and a threshold rule."
+randomized = ["series path", "revision sizes", "threshold"]
+correct_answer = "The revision statistics, and the dates where the signal differs between first-release and revised data."
+answer_check = "calc:vintage_comparison"
+planted_flaw = true
+
+[[family]]
+id = "MA-EX-02"
+judgement = "Read a release as surprise plus revisions."
+setup = "A generated headline figure, consensus, revisions to prior months and a history of surprises."
+randomized = ["headline", "consensus", "revisions", "surprise history"]
+correct_answer = "The surprise, the standardised surprise, the net revision, and whether revisions outweigh the headline surprise."
+answer_check = "calc:release_surprise"
+
+[[family]]
+id = "MA-EX-03"
+judgement = "Project bank reserves from the Treasury's cash plans and the Fed's balance sheet."
+setup = "Generated Fed assets, Treasury General Account, reverse repo balances and planned changes."
+randomized = ["balances", "Treasury cash target", "runoff", "reverse repo change"]
+correct_answer = "Reserves now and at the horizon, and the change as a share of current reserves."
+answer_check = "calc:net_liquidity"
+
+[[family]]
+id = "MA-EX-04"
+judgement = "Turn a recession signal's history into lead times."
+setup = "Generated signal dates and recession start dates, including a false signal."
+randomized = ["signal dates", "recession dates"]
+correct_answer = "Lead time for each matched signal, the minimum, median and maximum, and the false signals."
+answer_check = "calc:signal_lead_times"
+
+[[family]]
+id = "MA-EX-05"
+judgement = "Read what fed funds futures price for a meeting."
+setup = "Generated futures prices for the meeting month and the month before, the meeting day and the current rate."
+randomized = ["futures prices", "meeting day", "current rate"]
+correct_answer = "The implied rate after the meeting, the implied change, and the implied probability of a 25bp move."
+answer_check = "calc:futures_implied_path"
+
+[[family]]
+id = "MA-EX-06"
+judgement = "Separate a base effect from current momentum."
+setup = "A generated 25-month price index with a spike a year ago."
+randomized = ["index path", "spike size and month"]
+correct_answer = "The year-over-year rates, the share of the change from the month dropping out, and annualised three- and six-month rates."
+answer_check = "calc:base_effects"
+planted_flaw = true
+
+[[family]]
+id = "MA-EX-07"
+judgement = "Catch a seasonal move read as news."
+setup = "A generated unadjusted monthly series with a seasonal pattern, and a claim about the latest month-on-month change."
+randomized = ["seasonal pattern", "trend", "noise", "month"]
+correct_answer = "The typical move for that month, the share of the change it explains, and the adjusted change."
+answer_check = "calc:seasonal_check"
+planted_flaw = true
+
+[[family]]
+id = "MA-EX-08"
+judgement = "Convert between nominal and real, and back out breakeven inflation."
+setup = "Generated nominal growth or yield, inflation, and a real yield."
+randomized = ["nominal rate", "inflation", "real yield"]
+correct_answer = "Real growth by the exact Fisher relation, the error of the subtraction shortcut, and breakeven inflation."
+answer_check = "calc:real_nominal_conversion"
+
+[[family]]
+id = "MA-EX-09"
+judgement = "Compute a Taylor-rule prescription and its sensitivity to inputs."
+setup = "Generated inflation, output gap, ranges of neutral-rate and output-gap estimates, and rule weights."
+randomized = ["inflation", "output gap", "neutral rate range", "weights"]
+correct_answer = "The prescription at the central inputs, and the lowest and highest across the ranges."
+answer_check = "calc:taylor_rule"

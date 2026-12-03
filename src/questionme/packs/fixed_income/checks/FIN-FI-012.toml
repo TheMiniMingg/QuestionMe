@@ -1,0 +1,69 @@
+id = "FIN-FI-012"
+title = "A bond fund treated as a bond that returns par at maturity"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["duration_convexity_and_options"]
+sources = ["fabozzi-2021", "tuckman-serrat-2022"]
+
+[applies_when]
+text = "A plan holds a bond fund or ETF and expects losses from higher rates to be recovered."
+target_tags = ["bonds", "rates", "funds"]
+
+[[context_needed]]
+fact = "instrument_type"
+type = "str"
+source = "tool"
+description = "'bond' for an individual bond, 'fund' for a bond fund or ETF without a maturity date, 'target_maturity_fund' for a fund that matures."
+
+[[context_needed]]
+fact = "assumes_pull_to_par"
+type = "bool"
+source = "tool"
+description = "Whether the plan assumes the price returns to par, or losses vanish, on a fixed date."
+
+[investigate]
+steps = [
+  "Identify whether the holding has a maturity date.",
+  "Find where the plan assumes losses are recovered by a date.",
+  "Simulate a constant-duration fund and a bond held to maturity under the same rate rise.",
+]
+calcs = ["constant_duration_fund", "bond_risk"]
+
+[trigger]
+expr = "instrument_type == 'fund' and assumes_pull_to_par"
+text = "A fund with no maturity date is expected to return to par like a bond held to maturity."
+
+[finding]
+pattern = "Instrument: {instrument_type}. Plan assumes a return to par on a date: {assumes_pull_to_par}."
+
+[question]
+pattern = "Should the plan use the fund's duration and current yield to estimate recovery time instead?"
+why_it_matters = "A bond fund keeps rolling into new bonds, so it never matures; it recovers a rate loss through higher reinvestment yield over roughly its duration, not on a fixed date."
+
+[resolving_evidence]
+text = "A recovery estimate from the fund's duration and yield, or a switch to individual bonds or a target-maturity fund if the date matters."
+
+[[reopen]]
+fact = "instrument_type"
+change = "any"
+
+[[fixtures]]
+name = "aggregate bond ETF held to 'maturity'"
+expect = "triggered"
+facts = { instrument_type = "fund", assumes_pull_to_par = true }
+
+[[fixtures]]
+name = "individual bond held to maturity"
+expect = "clear"
+facts = { instrument_type = "bond", assumes_pull_to_par = true }
+
+[[fixtures]]
+name = "target-maturity fund"
+expect = "clear"
+facts = { instrument_type = "target_maturity_fund", assumes_pull_to_par = true }
+
+[[fixtures]]
+name = "plan text not read"
+expect = "insufficient_context"
+facts = { instrument_type = "fund" }
