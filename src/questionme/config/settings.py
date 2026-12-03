@@ -1,0 +1,267 @@
+"""Settings: everything QuestionMe is configured with, except secrets.
+
+Settings live in ``settings.json`` in the data folder (never in a repository; the data folder
+refuses git working trees). Secrets live in the keychain or environment
+(:mod:`questionme.config.secrets`); :func:`save_settings` refuses to write anything that
+looks like a key, so a pasted key can never end up in this file.
+
+Spend caps here are enforced in code by the model client (:mod:`questionme.models.client`),
+not by instructions to a model.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Self
+from urllib.parse import urlsplit
+
+from pydantic import Field, ValidationError, field_validator, model_validator
+
+from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
+from questionme.schemas import QMModel
+
+SETTINGS_FILENAME = "settings.json"
+SETTINGS_FORMAT_VERSION = 1
+
+
+class SettingsError(RuntimeError):
+    pass
+
+
+class ProviderKind(StrEnum):
+    ANTHROPIC = "anthropic"
+    OPENAI = "openai"
+    OPENAI_COMPATIBLE = "openai_compatible"
+    """Any server speaking the OpenAI Chat Completions API (Ollama, LM Studio, vLLM...)."""
+    MOCK = "mock"
+    """Deterministic offline provider for tests and demos. Costs are simulated."""
+
+
+#: Which secret holds each provider's key (``None``: the provider needs no key).
+PROVIDER_SECRET: dict[ProviderKind, SecretName | None] = {
+    ProviderKind.ANTHROPIC: SecretName.ANTHROPIC_API_KEY,
+    ProviderKind.OPENAI: SecretName.OPENAI_API_KEY,
+    ProviderKind.OPENAI_COMPATIBLE: SecretName.OPENAI_COMPATIBLE_API_KEY,
+    ProviderKind.MOCK: None,
+}
+
+#: Suggested model per provider for a first setup. Users can pick any model.
+DEFAULT_MODELS: dict[ProviderKind, str] = {
+    ProviderKind.ANTHROPIC: "claude-opus-5-5",
+    ProviderKind.OPENAI: "gpt-6.2-sol",
+    ProviderKind.MOCK: "mock",
+}
+
+
+class ModelChoice(QMModel):
+    provider: ProviderKind
+    model: str = Field(min_length=1, max_length=200)
+
+
+class ProviderConfig(QMModel):
+    base_url: str | None = Field(default=None, max_length=500)
+    """Required for ``openai_compatible``; optional for the others (a proxy or gateway)."""
+    max_retries: int = Field(default=2, ge=0, le=10)
+    """Retries done by the provider SDK on rate limits, overloads and network errors."""
+    timeout_s: float = Field(default=600, gt=0, le=3600)
+
+    @field_validator("base_url")
+    @classmethod
+    def _plain_http_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            raise ValueError("base_url must be an http(s) URL")
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError(
+                "base_url must not carry credentials, a query or a fragment; keys belong in "
+                "the keychain"
+            )
+        return value.rstrip("/")
+
+
+class SpendCaps(QMModel):
+    """Dollar limits checked before every model call, against worst-case cost."""
+
+    per_review_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
+    """Used when a review has no budget of its own."""
+    monthly_usd: Decimal | None = Field(default=Decimal("50.00"), ge=0)
+    """Calendar month in UTC. ``None`` means no monthly cap."""
+    per_call_usd: Decimal | None = Field(default=Decimal("2.00"), ge=0)
+    """Worst-case cost of a single call. ``None`` means no per-call cap."""
+
+
+class PriceOverride(QMModel):
+    """A price for a model the built-in table lacks or has wrong (dollars per 1M tokens)."""
+
+    provider: ProviderKind
+    model: str = Field(min_length=1, max_length=200)
+    input_per_mtok: Decimal = Field(ge=0)
+    output_per_mtok: Decimal = Field(ge=0)
+    cached_input_per_mtok: Decimal | None = Field(default=None, ge=0)
+    cache_write_per_mtok: Decimal | None = Field(default=None, ge=0)
+
+
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class SecEdgarContact(QMModel):
+    """The name and email SEC EDGAR asks every automated client to declare."""
+
+    name: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        if not _EMAIL.match(value):
+            raise ValueError("not an email address")
+        return value
+
+    def user_agent(self) -> str:
+        return f"{self.name} {self.email}"
+
+
+class BackupSettings(QMModel):
+    folder: Path | None = None
+    """Where scheduled backups go. Must be outside every git working tree."""
+    every_hours: int = Field(default=24, ge=1, le=24 * 31)
+    keep: int = Field(default=14, ge=1, le=1000)
+
+    @field_validator("folder")
+    @classmethod
+    def _outside_git(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        return ensure_outside_git(value, "backup folder")
+
+
+class SourcePolicy(StrEnum):
+    """Whether content from a source may be sent to a model."""
+
+    ANY_MODEL = "any_model"
+    LOCAL_ONLY = "local_only"
+    """Only to a model running on this machine."""
+    NEVER = "never"
+
+
+class Settings(QMModel):
+    format_version: int = SETTINGS_FORMAT_VERSION
+    default_model: ModelChoice | None = None
+    step_models: dict[str, ModelChoice] = Field(default_factory=dict)
+    """Model per step, keyed by request purpose or a purpose prefix ending in ``:``
+    (``exam:`` matches ``exam:derivatives``). The longest match wins."""
+    providers: dict[ProviderKind, ProviderConfig] = Field(default_factory=dict)
+    spend: SpendCaps = Field(default_factory=SpendCaps)
+    prices: list[PriceOverride] = Field(default_factory=list)
+    sec_edgar: SecEdgarContact | None = None
+    backup: BackupSettings = Field(default_factory=BackupSettings)
+    source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
+    """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
+    names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources
+    without a policy may go to any configured model."""
+
+    @model_validator(mode="after")
+    def _compatible_needs_url(self) -> Self:
+        uses_compatible = any(
+            c.provider is ProviderKind.OPENAI_COMPATIBLE
+            for c in [self.default_model, *self.step_models.values()]
+            if c is not None
+        )
+        cfg = self.providers.get(ProviderKind.OPENAI_COMPATIBLE)
+        if uses_compatible and (cfg is None or cfg.base_url is None):
+            raise ValueError(
+                "the openai_compatible provider needs providers.openai_compatible.base_url"
+            )
+        return self
+
+    def provider_config(self, kind: ProviderKind) -> ProviderConfig:
+        return self.providers.get(kind, ProviderConfig())
+
+    def model_for(self, purpose: str) -> ModelChoice:
+        """The model configured for a step, falling back to the default model."""
+        if purpose in self.step_models:
+            return self.step_models[purpose]
+        best: tuple[int, ModelChoice] | None = None
+        for key, choice in self.step_models.items():
+            if (
+                key.endswith(":")
+                and purpose.startswith(key)
+                and (best is None or len(key) > best[0])
+            ):
+                best = (len(key), choice)
+        if best is not None:
+            return best[1]
+        if self.default_model is None:
+            raise SettingsError("No model is configured. Run `questionme setup`.")
+        return self.default_model
+
+    def source_policy(self, source: str) -> SourcePolicy:
+        best: tuple[int, SourcePolicy] | None = None
+        for key, policy in self.source_policies.items():
+            covers = source == key or source.startswith(key + "/") or source.startswith(key + ":")
+            if covers and (best is None or len(key) > best[0]):
+                best = (len(key), policy)
+        return best[1] if best else SourcePolicy.ANY_MODEL
+
+
+def settings_path(base: Path | None = None) -> Path:
+    return (base if base is not None else data_dir()) / SETTINGS_FILENAME
+
+
+def load_settings(base: Path | None = None) -> Settings:
+    """Settings from the data folder, or defaults when none are saved yet."""
+    path = settings_path(base)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return Settings()
+    try:
+        return Settings.model_validate_json(raw)
+    except ValidationError as exc:
+        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}") from exc
+
+
+def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:
+    """Serialise settings, refusing if anything in them looks like a key."""
+    text = settings.model_dump_json(indent=2)
+    if contains_known_secret(text, known_secrets or []) or looks_like_secret(text):
+        raise SettingsError(
+            "Refusing to save settings: a value looks like a key or token. Keys go in the "
+            "keychain (`questionme setup`) or an environment variable, never in settings."
+        )
+    return text
+
+
+def save_settings(
+    settings: Settings, base: Path | None = None, *, known_secrets: list[str] | None = None
+) -> Path:
+    """Write settings atomically, readable only by this user. Refuses key-like values."""
+    text = check_no_secrets(settings, known_secrets)
+    folder = ensure_outside_git(base if base is not None else data_dir(), "settings folder")
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / SETTINGS_FILENAME
+    fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    return path
+
+
+def settings_as_dict(settings: Settings) -> dict[str, object]:
+    return json.loads(settings.model_dump_json())

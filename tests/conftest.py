@@ -2,7 +2,8 @@
 
 1. Every test gets its own data folder in a temp directory (``QUESTIONME_DATA_DIR``), so no
    test touches the real one.
-2. The whole run fails if any file inside the repository was created, changed or deleted
+2. No test reads the real keychain or a developer's real keys from the environment.
+3. The whole run fails if any file inside the repository was created, changed or deleted
    while the tests ran: private data must never land where git can see it, and that
    includes test output.
 """
@@ -13,11 +14,15 @@ from pathlib import Path
 
 import pytest
 
+from questionme.config.secrets import ENV_VARS
+
 from repo_guard import diff_trees, snapshot_tree
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 _BEFORE: dict[str, tuple[int, int]] = {}
+
+SECRET_ENV_VARS = sorted({var for names in ENV_VARS.values() for var in names})
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -47,4 +52,8 @@ def isolated_data_dir(
     monkeypatch.setenv("QUESTIONME_DATA_DIR", str(base / "data"))
     monkeypatch.setenv("XDG_DATA_HOME", str(base / "xdg-data"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(base / "xdg-config"))
+    # Never touch the real keychain, and never pick up a developer's real keys.
+    monkeypatch.setenv("QUESTIONME_NO_KEYRING", "1")
+    for var in SECRET_ENV_VARS:
+        monkeypatch.delenv(var, raising=False)
     return base / "data"
