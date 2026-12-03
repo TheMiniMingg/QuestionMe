@@ -1,0 +1,17 @@
+id = "modeling_model_risk"
+name = "Modeling, model risk and computational methods"
+version = "0.1.0"
+domain = 29
+wave = 2
+check_prefix = "FIN-MO"
+depends_on = ["core_reasoning", "probability", "math_numerical"]
+summary = """
+Whether a model deserves the trust its outputs get: a single assumption
+deciding the result, models in use with no outcomes analysis or challenger,
+models used outside what they were built for, chains of models passing on
+point values only, overrides not recorded or scored, models with no written
+purpose or limits, parameters jumping between fits, results that do not
+reproduce, outputs shown without their uncertainty, and model changes that
+went live without re-validation. Numerical convergence and Monte Carlo
+noise are covered by the math core (domain 30).
+"""

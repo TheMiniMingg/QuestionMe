@@ -1,0 +1,47 @@
+# Machine learning exam families: code computes the scores; the exam tests choosing and reading them.
+pass_threshold = 0.8
+items_per_run = 15
+
+[[family]]
+id = "ML-EX-01"
+judgement = "Find the leaky split."
+setup = "Generated fold definitions with dates and label horizons; some folds overlap or train on the future."
+randomized = ["fold boundaries", "label horizon", "embargo"]
+correct_answer = "The folds that leak and the purge and embargo that fix them."
+answer_check = "calc:purged_split_check"
+planted_flaw = true
+
+[[family]]
+id = "ML-EX-02"
+judgement = "Compare shuffled and time-ordered cross-validation."
+setup = "A generated autocorrelated series with a weak predictor."
+randomized = ["autocorrelation", "signal strength", "fold count"]
+correct_answer = "Both scores and that the shuffled one is optimistic."
+answer_check = "calc:cross_validation"
+planted_flaw = true
+
+[[family]]
+id = "ML-EX-03"
+judgement = "Read a calibration table for a classifier."
+setup = "Generated scores and outcomes from an over- or underconfident classifier."
+randomized = ["distortion", "sample size", "bins"]
+correct_answer = "The calibration error and the direction of miscalibration."
+answer_check = "calc:calibration_table"
+
+[[family]]
+id = "ML-EX-04"
+judgement = "Judge a rare-event classifier."
+setup = "A generated confusion matrix and base rate where accuracy looks high."
+randomized = ["base rate", "precision", "recall"]
+correct_answer = "The majority-class baseline, precision and recall, and whether the model adds anything."
+answer_check = "calc:conditional_vs_base_rate"
+planted_flaw = true
+
+[[family]]
+id = "ML-EX-05"
+judgement = "Find the feature that uses later data."
+setup = "Generated feature definitions with source publish times and a prediction time."
+randomized = ["features", "publish lags", "which one leaks"]
+correct_answer = "The leaking feature and its availability gap."
+answer_check = "calc:availability_timing_test"
+planted_flaw = true

@@ -1,0 +1,65 @@
+id = "FIN-MO-001"
+title = "One assumption decides the result"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["assumptions_and_sensitivity"]
+sources = ["saltelli-et-al-2008", "box-1976"]
+
+[applies_when]
+text = "A model's output drives a decision and depends on assumed inputs (volatility, drift, correlation, cost, horizon, priors)."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision"]
+
+[[context_needed]]
+fact = "assumptions_tested"
+type = "int"
+source = "tool"
+description = "Assumptions varied across their plausible ranges, alone and together."
+
+[[context_needed]]
+fact = "assumptions_that_flip_decision"
+type = "int"
+source = "tool"
+description = "Assumptions whose plausible range alone reverses the decision."
+
+[investigate]
+steps = [
+  "List the model's assumed inputs and a plausible range for each from data or sources.",
+  "Re-run across those ranges, one at a time and jointly.",
+  "Mark assumptions whose range alone reverses the decision.",
+]
+calcs = ["scenario_grid", "prior_sensitivity"]
+
+[trigger]
+expr = "assumptions_tested > 0 and assumptions_that_flip_decision > 0"
+text = "Within a plausible range of one assumption, the decision reverses."
+
+[finding]
+pattern = "Assumptions tested: {assumptions_tested}. Assumptions that alone reverse the decision within a plausible range: {assumptions_that_flip_decision}, each with the value where it flips."
+
+[question]
+pattern = "For each of these, how confident are you that the true value is on the side the decision needs?"
+why_it_matters = "A result that flips inside the plausible range of one input is a bet on that input, not on the model."
+
+[resolving_evidence]
+text = "Either the decision holds across every plausible range, or the deciding assumption is measured or stated as the bet."
+
+[[reopen]]
+fact = "assumptions_that_flip_decision"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "vol assumption flips EV"
+expect = "triggered"
+facts = { assumptions_tested = 6, assumptions_that_flip_decision = 1 }
+
+[[fixtures]]
+name = "robust"
+expect = "clear"
+facts = { assumptions_tested = 6, assumptions_that_flip_decision = 0 }
+
+[[fixtures]]
+name = "not varied"
+expect = "insufficient_context"
+facts = { assumptions_tested = 6 }

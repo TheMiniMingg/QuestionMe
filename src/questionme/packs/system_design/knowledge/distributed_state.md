@@ -1,0 +1,8 @@
+# State, ordering, retries and latency
+
+Paraphrased notes. Each bullet cites its source.
+
+- Clocks on different machines drift, so wall-clock timestamps from different sources cannot be trusted to order events closer together than the clock skew; logical clocks or a single sequencer give a safe order. [@lamport-1978] [@kleppmann-2017]
+- Messages and calls are delivered at least once in practice, so any operation that may be retried must be idempotent (doing it twice has the same effect as once), or be de-duplicated by a key. [@hohpe-woolf-2003] [@kleppmann-2017]
+- An update written in several steps without a transaction or an atomic swap lets readers see a half-written state; publish by writing elsewhere and switching a pointer in one step. [@kleppmann-2017]
+- When one request fans out to many calls, rare slow calls dominate: with 100 calls each slow 1% of the time, about 63% of requests wait on at least one slow call. [@dean-barroso-2013]

@@ -1,0 +1,64 @@
+id = "FIN-SD-008"
+title = "Readers can see a half-written update"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["distributed_state"]
+sources = ["kleppmann-2017"]
+
+[applies_when]
+text = "An output (a dataset, page, file set or table) is rebuilt in several steps while others may read it."
+target_tags = ["system", "pipeline", "data", "dashboard", "code"]
+
+[[context_needed]]
+fact = "multi_step_publishes"
+type = "int"
+source = "tool"
+description = "Outputs written in more than one step while readers may be active."
+
+[[context_needed]]
+fact = "publishes_not_atomic"
+type = "int"
+source = "tool"
+description = "Of those, outputs with no transaction, atomic rename or version switch, so a reader can see a mix of old and new."
+
+[investigate]
+steps = [
+  "List outputs rebuilt in several writes (several files, tables or keys).",
+  "Check whether readers can run during the rebuild.",
+  "Look for a transaction, write-then-rename, or a version pointer switched in one step; interrupt a test rebuild halfway and read.",
+]
+
+[trigger]
+expr = "multi_step_publishes > 0 and publishes_not_atomic > 0"
+text = "A reader can see some parts updated and others not."
+
+[finding]
+pattern = "Outputs written in several steps: {multi_step_publishes}. Without an atomic switch: {publishes_not_atomic}."
+
+[question]
+pattern = "Is it acceptable for readers of these outputs to see a mix of old and new for a moment, or must every read be all old or all new?"
+why_it_matters = "A half-written update mixes old and new values, for example new prices with old signals, and nothing in the output says so."
+
+[resolving_evidence]
+text = "Each multi-step output is published by an atomic switch, shown by interrupting a rebuild in a test."
+
+[[reopen]]
+fact = "publishes_not_atomic"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "files overwritten one by one"
+expect = "triggered"
+facts = { multi_step_publishes = 3, publishes_not_atomic = 2 }
+
+[[fixtures]]
+name = "rename after write"
+expect = "clear"
+facts = { multi_step_publishes = 3, publishes_not_atomic = 0 }
+
+[[fixtures]]
+name = "not checked"
+expect = "insufficient_context"
+facts = { multi_step_publishes = 3 }

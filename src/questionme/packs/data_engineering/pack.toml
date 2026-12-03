@@ -1,0 +1,16 @@
+id = "data_engineering"
+name = "Data engineering and data stack"
+version = "0.1.0"
+domain = 25
+wave = 2
+check_prefix = "FIN-DE"
+depends_on = ["core_reasoning", "data_integrity"]
+summary = """
+How data moves and is stored on its way to a decision: schema changes that
+break readers, numbers with no lineage, caches serving old data, critical
+feeds that all come from one provider, restatements overwriting what was
+known at the time, late records dropped from windows, stages that pass data
+on unchecked, fetches that silently return one page, types and precision
+lost in text formats, joins that drop or duplicate rows, and re-runs of a
+past date that give a different answer.
+"""

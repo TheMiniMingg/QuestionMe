@@ -1,0 +1,46 @@
+# System design exam families: find the structural flaw in a generated system.
+pass_threshold = 0.8
+items_per_run = 15
+
+[[family]]
+id = "SD-EX-01"
+judgement = "Find the single points of failure in a generated system diagram."
+setup = "A generated dependency graph (jobs, feeds, credentials, hosts) with critical outputs marked and some components redundant."
+randomized = ["graph shape", "which components are redundant", "which outputs are critical"]
+correct_answer = "The set of components whose removal alone disconnects a critical output."
+answer_check = "rubric:single_point_set"
+planted_flaw = true
+
+[[family]]
+id = "SD-EX-02"
+judgement = "Spot an undeclared shared dependency between two engines."
+setup = "Generated configs and import lists for several engines, with one cache or helper shared but not declared."
+randomized = ["engine count", "which item is shared", "decoy shared items that are declared"]
+correct_answer = "The shared item and the engines that depend on it."
+answer_check = "rubric:shared_dependency_match"
+planted_flaw = true
+
+[[family]]
+id = "SD-EX-03"
+judgement = "Classify feedback loops as reinforcing or balancing and say whether they settle."
+setup = "A generated causal-loop description with signed links and a shock; a short simulation trace."
+randomized = ["link signs", "delays", "damping factor"]
+correct_answer = "Each loop's polarity and whether the simulated shock grows or decays."
+answer_check = "rubric:loop_polarity"
+
+[[family]]
+id = "SD-EX-04"
+judgement = "Find the repeat-unsafe action in a retry path."
+setup = "Generated job code paths with retries and catch-up, one action not idempotent."
+randomized = ["which action", "retry trigger", "presence of decoy keys"]
+correct_answer = "The action whose second run changes the state, and the key that would fix it."
+answer_check = "calc:idempotence_test"
+planted_flaw = true
+
+[[family]]
+id = "SD-EX-05"
+judgement = "Decide whether clock skew can reverse an ordering."
+setup = "Generated event pairs from two sources with stated skew bounds and the rule's gap."
+randomized = ["skew", "gap", "event times"]
+correct_answer = "Which pairs have an uncertain order given the skew."
+answer_check = "rubric:ordering_uncertain_set"

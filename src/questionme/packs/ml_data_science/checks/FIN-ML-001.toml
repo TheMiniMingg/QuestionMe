@@ -1,0 +1,65 @@
+id = "FIN-ML-001"
+title = "Training data includes the future of the test period"
+version = "0.1.0"
+severity = "critical"
+kind = "logic_flaw"
+knowledge = ["leakage_and_splits"]
+sources = ["lopez-de-prado-2018", "bergmeir-benitez-2012"]
+
+[applies_when]
+text = "A model is trained and tested on data ordered in time (prices, returns, events, picks)."
+target_tags = ["model", "signal", "engine", "research", "forecast", "backtest"]
+
+[[context_needed]]
+fact = "splits_reviewed"
+type = "int"
+source = "tool"
+description = "Train and test splits read and replayed."
+
+[[context_needed]]
+fact = "splits_with_future_in_train"
+type = "int"
+source = "tool"
+description = "Splits where training rows come after test rows, or whose label windows overlap the test period without purging or an embargo."
+
+[investigate]
+steps = [
+  "Read how splits are built and the time span of each fold.",
+  "Check label windows against fold boundaries.",
+  "Re-score with a purged, embargoed walk-forward split and compare.",
+]
+calcs = ["purged_split_check"]
+
+[trigger]
+expr = "splits_reviewed > 0 and splits_with_future_in_train > 0"
+text = "Training data overlaps or follows the test period."
+
+[finding]
+pattern = "Splits reviewed: {splits_reviewed}. With future data in training: {splits_with_future_in_train}; the purged walk-forward score is reported beside the original."
+
+[question]
+pattern = "Should results from these splits be withdrawn until the model is re-scored on a purged walk-forward split?"
+why_it_matters = "A model that has seen the future scores well in testing and then fails in use."
+
+[resolving_evidence]
+text = "Walk-forward splits with purging and an embargo, and scores reported on them."
+
+[[reopen]]
+fact = "splits_with_future_in_train"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "shuffled folds on returns"
+expect = "triggered"
+facts = { splits_reviewed = 5, splits_with_future_in_train = 5 }
+
+[[fixtures]]
+name = "walk-forward"
+expect = "clear"
+facts = { splits_reviewed = 5, splits_with_future_in_train = 0 }
+
+[[fixtures]]
+name = "not replayed"
+expect = "insufficient_context"
+facts = { splits_reviewed = 5 }

@@ -1,0 +1,128 @@
+[[source]]
+key = "owasp-llm-top10-2025"
+kind = "guide"
+year = 2024
+title = "OWASP Top 10 for LLM Applications 2025"
+venue = "OWASP Foundation, GenAI Security Project"
+url = "https://genai.owasp.org/llm-top-10/"
+
+[[source]]
+key = "nist-ai-600-1"
+kind = "regulator"
+year = 2024
+title = "Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile (NIST AI 600-1)"
+venue = "National Institute of Standards and Technology"
+url = "https://doi.org/10.6028/NIST.AI.600-1"
+
+[[source]]
+key = "nist-ai-100-1"
+kind = "regulator"
+year = 2023
+title = "Artificial Intelligence Risk Management Framework (AI RMF 1.0) (NIST AI 100-1)"
+venue = "National Institute of Standards and Technology"
+url = "https://doi.org/10.6028/NIST.AI.100-1"
+
+[[source]]
+key = "greshake-et-al-2023"
+kind = "paper"
+authors = ["Kai Greshake", "Sahar Abdelnabi", "Shailesh Mishra", "Christoph Endres", "Thorsten Holz", "Mario Fritz"]
+year = 2023
+title = "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection"
+venue = "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec 2023): 79-90"
+
+[[source]]
+key = "perez-ribeiro-2022"
+kind = "paper"
+authors = ["Fabio Perez", "Ian Ribeiro"]
+year = 2022
+title = "Ignore previous prompt: Attack techniques for language models"
+venue = "NeurIPS 2022 Workshop on Machine Learning Safety"
+
+[[source]]
+key = "ji-et-al-2023-hallucination"
+kind = "paper"
+authors = ["Ziwei Ji", "Nayeon Lee", "Rita Frieske", "Tiezheng Yu", "Dan Su", "Yan Xu", "Etsuko Ishii", "Ye Jin Bang", "Andrea Madotto", "Pascale Fung"]
+year = 2023
+title = "Survey of hallucination in natural language generation"
+venue = "ACM Computing Surveys 55(12): 1-38"
+
+[[source]]
+key = "zheng-et-al-2023-judge"
+kind = "paper"
+authors = ["Lianmin Zheng", "Wei-Lin Chiang", "Ying Sheng", "Siyuan Zhuang", "Zhanghao Wu", "Yonghao Zhuang", "Zi Lin", "Zhuohan Li", "Dacheng Li", "Eric P. Xing", "Hao Zhang", "Joseph E. Gonzalez", "Ion Stoica"]
+year = 2023
+title = "Judging LLM-as-a-judge with MT-Bench and Chatbot Arena"
+venue = "Advances in Neural Information Processing Systems 36 (NeurIPS 2023), Datasets and Benchmarks Track"
+
+[[source]]
+key = "sainz-et-al-2023"
+kind = "paper"
+authors = ["Oscar Sainz", "Jon Ander Campos", "Iker Garcia-Ferrero", "Julen Etxaniz", "Oier Lopez de Lacalle", "Eneko Agirre"]
+year = 2023
+title = "NLP evaluation in trouble: On the need to measure LLM data contamination for each benchmark"
+venue = "Findings of the Association for Computational Linguistics: EMNLP 2023: 10776-10787"
+
+[[source]]
+key = "chen-zaharia-zou-2024"
+kind = "paper"
+authors = ["Lingjiao Chen", "Matei Zaharia", "James Zou"]
+year = 2024
+title = "How is ChatGPT's behavior changing over time?"
+venue = "Harvard Data Science Review 6(2)"
+
+[[source]]
+key = "shumailov-et-al-2024"
+kind = "paper"
+authors = ["Ilia Shumailov", "Zakhar Shumaylov", "Yiren Zhao", "Nicolas Papernot", "Ross Anderson", "Yarin Gal"]
+year = 2024
+title = "AI models collapse when trained on recursively generated data"
+venue = "Nature 631: 755-759"
+
+[[source]]
+key = "manheim-garrabrant-2018"
+kind = "paper"
+authors = ["David Manheim", "Scott Garrabrant"]
+year = 2018
+title = "Categorizing variants of Goodhart's law"
+venue = "arXiv preprint arXiv:1803.04585"
+url = "https://arxiv.org/abs/1803.04585"
+
+[[source]]
+key = "xiong-et-al-2024"
+kind = "paper"
+authors = ["Miao Xiong", "Zhiyuan Hu", "Xinyang Lu", "Yifei Li", "Jie Fu", "Junxian He", "Bryan Hooi"]
+year = 2024
+title = "Can LLMs express their uncertainty? An empirical evaluation of confidence elicitation in LLMs"
+venue = "The Twelfth International Conference on Learning Representations (ICLR 2024)"
+
+[[source]]
+key = "wang-et-al-2023-self-consistency"
+kind = "paper"
+authors = ["Xuezhi Wang", "Jason Wei", "Dale Schuurmans", "Quoc Le", "Ed Chi", "Sharan Narang", "Aakanksha Chowdhery", "Denny Zhou"]
+year = 2023
+title = "Self-consistency improves chain of thought reasoning in language models"
+venue = "The Eleventh International Conference on Learning Representations (ICLR 2023)"
+
+[[source]]
+key = "lewis-et-al-2020-rag"
+kind = "paper"
+authors = ["Patrick Lewis", "Ethan Perez", "Aleksandra Piktus", "Fabio Petroni", "Vladimir Karpukhin", "Naman Goyal", "Heinrich Kuttler", "Mike Lewis", "Wen-tau Yih", "Tim Rocktaschel", "Sebastian Riedel", "Douwe Kiela"]
+year = 2020
+title = "Retrieval-augmented generation for knowledge-intensive NLP tasks"
+venue = "Advances in Neural Information Processing Systems 33 (NeurIPS 2020): 9459-9474"
+
+[[source]]
+key = "liu-et-al-2024-lost-middle"
+kind = "paper"
+authors = ["Nelson F. Liu", "Kevin Lin", "John Hewitt", "Ashwin Paranjape", "Michele Bevilacqua", "Fabio Petroni", "Percy Liang"]
+year = 2024
+title = "Lost in the middle: How language models use long contexts"
+venue = "Transactions of the Association for Computational Linguistics 12: 157-173"
+
+[[source]]
+key = "anthropic-models-overview"
+kind = "docs"
+year = 2025
+title = "Models overview (model names, aliases and snapshots)"
+venue = "Anthropic documentation"
+url = "https://docs.anthropic.com/en/docs/about-claude/models/overview"

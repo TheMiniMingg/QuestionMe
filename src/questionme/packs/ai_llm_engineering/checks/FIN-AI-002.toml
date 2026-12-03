@@ -1,0 +1,64 @@
+id = "FIN-AI-002"
+title = "Untrusted text can steer a model that has tools"
+version = "0.1.0"
+severity = "critical"
+kind = "edge_case"
+knowledge = ["injection_and_agency"]
+sources = ["greshake-et-al-2023", "owasp-llm-top10-2025"]
+
+[applies_when]
+text = "A model reads outside text (web pages, filings, news, emails, repository content, tool results) and can call tools or trigger actions."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "automation"]
+
+[[context_needed]]
+fact = "untrusted_text_paths"
+type = "int"
+source = "tool"
+description = "Paths by which outside text reaches a model's prompt."
+
+[[context_needed]]
+fact = "paths_reaching_actions_unguarded"
+type = "int"
+source = "tool"
+description = "Of those, paths where the same model can call a tool or trigger an action with no separation, allow-list or human confirmation."
+
+[investigate]
+steps = [
+  "List every source of outside text that reaches a prompt.",
+  "List the tools and actions available to that model call.",
+  "Replay planted-instruction fixtures through each path and record what the model tried to do.",
+]
+
+[trigger]
+expr = "untrusted_text_paths > 0 and paths_reaching_actions_unguarded > 0"
+text = "Outside text reaches a model that can act, with nothing between them."
+
+[finding]
+pattern = "Untrusted text paths: {untrusted_text_paths}. Paths reaching tools or actions unguarded: {paths_reaching_actions_unguarded}, each with the tools exposed and the planted-instruction result."
+
+[question]
+pattern = "Which of these actions should always need your confirmation, whatever the model decides?"
+why_it_matters = "Instructions hidden in content a model reads can take over what it does; the damage is bounded only by the tools it holds."
+
+[resolving_evidence]
+text = "Untrusted text quoted as data, tools limited to read-only or confirmation-gated, and planted-instruction tests passing."
+
+[[reopen]]
+fact = "paths_reaching_actions_unguarded"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "news summariser can post"
+expect = "triggered"
+facts = { untrusted_text_paths = 3, paths_reaching_actions_unguarded = 1 }
+
+[[fixtures]]
+name = "read-only tools"
+expect = "clear"
+facts = { untrusted_text_paths = 3, paths_reaching_actions_unguarded = 0 }
+
+[[fixtures]]
+name = "tools not mapped"
+expect = "insufficient_context"
+facts = { untrusted_text_paths = 3 }

@@ -1,0 +1,65 @@
+id = "FIN-DE-009"
+title = "Types or precision are lost between stages"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["transport_and_caching"]
+sources = ["rfc-8259", "rfc-4180"]
+
+[applies_when]
+text = "Data crosses a text format (CSV, JSON, spreadsheets) or a language boundary."
+target_tags = ["data", "pipeline", "system", "engine", "code"]
+
+[[context_needed]]
+fact = "serialization_boundaries"
+type = "int"
+source = "tool"
+description = "Places where data is written to and read back from a text format or another language."
+
+[[context_needed]]
+fact = "boundaries_losing_information"
+type = "int"
+source = "tool"
+description = "Of those, boundaries where a round trip changes a value: precision, large integers, time zones, leading zeros, dates parsed as text, or missing values."
+
+[investigate]
+steps = [
+  "List each write-and-read boundary.",
+  "Round-trip a sample with edge values (large IDs, decimals, time zones, leading zeros, blanks).",
+  "Compare before and after.",
+]
+calcs = ["decimal_reconciliation"]
+
+[trigger]
+expr = "serialization_boundaries > 0 and boundaries_losing_information > 0"
+text = "A round trip through a text format changes some values."
+
+[finding]
+pattern = "Boundaries: {serialization_boundaries}. Changing values on a round trip: {boundaries_losing_information}, each with an example."
+
+[question]
+pattern = "Which of these fields need to come back exactly as written?"
+why_it_matters = "A time zone dropped or an ID rounded produces a wrong join or a wrong time with no error."
+
+[resolving_evidence]
+text = "Typed formats or explicit schemas at each boundary, with a round-trip test on edge values."
+
+[[reopen]]
+fact = "boundaries_losing_information"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "timestamps lose their zone"
+expect = "triggered"
+facts = { serialization_boundaries = 5, boundaries_losing_information = 1 }
+
+[[fixtures]]
+name = "round trips exact"
+expect = "clear"
+facts = { serialization_boundaries = 5, boundaries_losing_information = 0 }
+
+[[fixtures]]
+name = "not tested"
+expect = "insufficient_context"
+facts = { serialization_boundaries = 5 }
