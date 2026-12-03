@@ -27,6 +27,9 @@ class StopReason(StrEnum):
     NO_MATERIAL_CHANGE = "no_material_change"
     """An iteration changed nothing material."""
     USER_CANCELLED = "user_cancelled"
+    NEEDS_CONTEXT = "needs_context"
+    """The understanding gate held the loop: intent or a key fact is missing and no tool can
+    find it, so the review asked a clarifying question instead of guessing."""
 
 
 class ReviewDepth(StrEnum):
