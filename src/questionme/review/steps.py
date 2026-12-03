@@ -9,11 +9,15 @@ decides what counts as settled.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable, Sequence
 from typing import Literal
 
 from pydantic import Field
 
+from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
+from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
+from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
 from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.gate import GateAssessment
@@ -48,6 +52,8 @@ from questionme.schemas import (
     content_hash,
 )
 from questionme.store import Store
+
+log = logging.getLogger(__name__)
 
 SeverityName = Literal["critical", "high", "medium", "low", "info"]
 
@@ -228,9 +234,34 @@ class ModelFramer:
         sources: list[SourceRef] = []
         texts: list[str] = []
         snapshot_items: list[SnapshotItem] = []
-        if self.toolbox.can_read(target.locator):
+
+        def record(loc: str, item: FetchedItem) -> None:
+            text = item_text(item)
+            src = item.source.model_copy(
+                update={
+                    "excerpt": text[:1500] if text else None,
+                    "content_hash": item.source.content_hash or content_hash(text),
+                }
+            )
+            sources.append(src)
+            texts.append(text)
+            snapshot_items.append(
+                SnapshotItem(
+                    locator=loc, content_hash=src.content_hash or content_hash(text), source=src
+                )
+            )
+
+        locators: list[str] = []
+        if target.locator.startswith(MINGSTREET_SCHEME):
+            # A Mingstreet target is an address, not something a connector reads: expand it
+            # into the MCP reads that describe it (engine lookups included).
+            plan = await self._mingstreet_plan(target.locator)
+            done = {i.source.locator for i in plan.prefetched}
+            for item in plan.prefetched:
+                record(item.source.locator, item)
+            locators = [loc for loc in plan.locators if loc not in done]
+        elif self.toolbox.can_read(target.locator):
             listing = await self.toolbox.list_items(target.locator, limit=200)
-            locators: list[str] = []
             if listing.ok and listing.items:
                 ranked = sorted(
                     (i for i in listing.items if (i.size_bytes or 0) <= self.max_item_bytes),
@@ -239,24 +270,10 @@ class ModelFramer:
                 locators = [i.locator for i in ranked[: self.max_items]]
             else:
                 locators = [target.locator]
-            for loc in locators:
-                outcome = await self.toolbox.fetch(loc)
-                if not outcome.ok or outcome.item is None:
-                    continue
-                text = item_text(outcome.item)
-                src = outcome.item.source.model_copy(
-                    update={
-                        "excerpt": text[:1500] if text else None,
-                        "content_hash": outcome.item.source.content_hash or content_hash(text),
-                    }
-                )
-                sources.append(src)
-                texts.append(text)
-                snapshot_items.append(
-                    SnapshotItem(
-                        locator=loc, content_hash=src.content_hash or content_hash(text), source=src
-                    )
-                )
+        for loc in locators[: self.max_items]:
+            outcome = await self.toolbox.fetch(loc)
+            if outcome.ok and outcome.item is not None:
+                record(loc, outcome.item)
 
         claims: list[Claim] = []
         if target.declared_intent:
@@ -356,6 +373,23 @@ class ModelFramer:
             hypotheses=unknowns,
             domains=domains,
         )
+
+    async def _mingstreet_plan(self, locator: str) -> ReadPlan:
+        async def fetch(loc: str) -> FetchedItem:
+            if not self.toolbox.can_read(loc):
+                raise AccessDeniedError(f"no connector can read {loc}")
+            outcome = await self.toolbox.fetch(loc)
+            if not outcome.ok or outcome.item is None:
+                raise ConnectorError(outcome.call.error or f"could not read {loc}")
+            return outcome.item
+
+        try:
+            return await resolve_read_plan(locator, fetch)
+        except (ConnectorError, ValueError) as exc:
+            # Not readable here (no Mingstreet connector, a refused tool, or an unknown id):
+            # frame with nothing read, so the understanding gate asks instead of guessing.
+            log.warning("could not plan reads for %s: %s", locator, exc)
+            return ReadPlan([], note=str(exc))
 
     def _decision_text(self, target: Target) -> str | None:
         decision_id = target.attributes.get("decision_id")
