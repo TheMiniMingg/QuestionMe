@@ -7,6 +7,8 @@
   notification.
 * ``learning_report``, day 1 of each month at 18:00 ET: proposals from your responses and
   outcomes.
+* ``change_triggers`` (every 15 minutes) and ``weekly_deep_review`` (Saturdays 09:00 ET)
+  for targets you watch (``schedule/watch.py``).
 
 Times come from the schedule settings.
 """
@@ -130,4 +132,17 @@ LEARNING_REPORT = Job(
     catch_up=timedelta(days=7),
 )
 
-BUILTIN_JOBS: tuple[Job, ...] = (DECISION_SWEEP, MORNING_DIGEST, TOP_PICKS, LEARNING_REPORT)
+
+def _watch_jobs() -> tuple[Job, ...]:
+    from questionme.schedule.watch import WATCH_JOBS
+
+    return WATCH_JOBS
+
+
+BUILTIN_JOBS: tuple[Job, ...] = (
+    DECISION_SWEEP,
+    MORNING_DIGEST,
+    TOP_PICKS,
+    LEARNING_REPORT,
+    *_watch_jobs(),
+)

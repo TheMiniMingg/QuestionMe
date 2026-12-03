@@ -1,0 +1,17 @@
+# Exact gitleaks fingerprints (commit:file:rule:line) of findings checked by hand
+# and confirmed fake. Each line covers that one commit and line only: moving or
+# editing the value creates a new fingerprint and the scan fails again, so fix
+# the test instead (build key-shaped strings at runtime). Add a line only in a
+# reviewed PR, with the reason. See docs/privacy.md.
+
+# Fake keychain value in a W2 test ("from-keychain-123"); landed before the guards.
+bc34a0bcd05ac358f90aaa49e20f4f98063601ac:tests/config/test_secrets_settings.py:generic-api-key:43
+# Fake FRED-shaped key in a W5 test ("abcdef0123...", a repeated hex pattern); landed before the guards.
+05e3d91cc480bb5f87088cc29a33192ab4b31555:tests/connectors/free_data/test_free_data.py:generic-api-key:30
+# The same W5 test value, reached main again through the ws5 branch's own commit.
+ff9e9d88b15803667d76f49dc4bd3f01af2d3958:tests/connectors/free_data/test_free_data.py:generic-api-key:30
+# Fake keys in W14 free-data tests and a W10 scheduler test; landed before the guards.
+b432613706cd12c37b7e668a323cc153820c5d43:tests/schedule/test_install_and_cli.py:anthropic-key-loose:50
+df255b47363fb3affd73f8e593279d3ad47c2021:tests/connectors/free_data/test_more_sources.py:generic-api-key:44
+df255b47363fb3affd73f8e593279d3ad47c2021:tests/connectors/free_data/test_more_sources.py:generic-api-key:45
+df255b47363fb3affd73f8e593279d3ad47c2021:tests/connectors/free_data/test_more_sources.py:fred-api-key:1001

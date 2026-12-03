@@ -166,3 +166,26 @@ back or pushed down by them.
 Two defaults stand until you decide otherwise: the sweep reads **every** decision source,
 and `journal_authors` is empty, so **every author's** journal entries are questioned. Set
 `journal_authors` to a list of names to narrow it.
+
+## Watched targets
+
+```
+questionme watch <target> [--no-changes] [--no-weekly] [--min-hours 4]
+questionme watch                # list what is watched
+questionme unwatch <target>
+```
+
+Two built-in jobs act only on targets you watch (code in `schedule/watch.py`):
+
+| Job | When | What |
+| --- | --- | --- |
+| `change_triggers` | every 15 minutes | Re-reads each item of the target's latest snapshot and compares content hashes. A change must hold still for one check, so a file being edited is not reviewed half-written. Then it queues a quick review (at most 3 questions) whose angle names the changed items, and sends a notification when it finishes. |
+| `weekly_deep_review` | Saturdays 09:00 ET | A deep review of every target watched weekly, unless one ran in the last six days, sent as one report when they finish. |
+
+The change trigger needs the target to have been reviewed once, because it measures change
+against that review's snapshot. The same change is never reviewed twice. Change-triggered
+reviews of one target are at least `--min-hours` apart (4 by default). Items that cannot be
+read count as unknown, not as changed. New files in a watched folder are picked up by the
+next full review, not by the 15-minute check. Both jobs count toward
+`max_reviews_per_day`. The watch settings are stored on the target (`attributes.watch`),
+so exports carry them.
