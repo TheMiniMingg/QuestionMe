@@ -309,6 +309,8 @@ class ModelFramer:
             src = (
                 sources[c.source] if c.source is not None and 0 <= c.source < len(sources) else None
             )
+            if kind is ClaimKind.DOCUMENTED_INTENT and src is None:
+                kind = ClaimKind.INFERRED_INTENT  # "documented" needs a document to point at
             claims.append(
                 Claim(
                     id=Claim.make_id(),

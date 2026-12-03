@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -122,7 +123,9 @@ class ExamPolicy:
     """Switches on only the domains whose exam the reasoning model has passed.
 
     Exam results are stored per exact model version. ``model`` may be the configured name;
-    a passed exam recorded for ``<model>-<suffix>`` (a dated version of it) also counts.
+    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD`` or
+    ``<model>@YYYYMMDD``) also counts, but a different model whose name merely starts with
+    it does not. Passes on the public items and on the private held-out items both count.
     """
 
     def __init__(self, store: Store, provider: str, model: str, *, required: bool = True) -> None:
@@ -133,10 +136,9 @@ class ExamPolicy:
 
     def passed(self, domain: Domain) -> bool:
         for result in self.store.exam_results.find(
-            provider=self.provider, domain=domain, passed=True, held_out=False
+            provider=self.provider, domain=domain, passed=True
         ):
-            exact = result.model
-            if exact == self.model or exact.startswith((self.model + "-", self.model + "@")):
+            if is_version_of(result.model, self.model):
                 return True
         return False
 
@@ -415,7 +417,9 @@ class ReviewLoop:
                 status=HypothesisStatus.OPEN,
                 note=f"The evaluation step failed: {exc}"[:4000],
             )
-        updated, finding = self._apply_verdict(ctx, h, verdict, mine, bool(new_evidence))
+        # A failed tool call still yields an INSUFFICIENT record; only verified evidence is new.
+        gathered_new = any(ev.verification is not None for ev in new_evidence)
+        updated, finding = self._apply_verdict(ctx, h, verdict, mine, gathered_new)
         stored = self.store.hypotheses.update(updated)
         ctx.hypotheses = [stored if x.id == h.id else x for x in ctx.hypotheses]
         if finding is not None:
@@ -578,6 +582,7 @@ class ReviewLoop:
                 for hid, plan in screened.reinvestigate.items():
                     self._reopen(ctx, hid, plan)
                 stop = await self._iterate(ctx, generate=False)
+                self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
         unanswerable = getattr(engine.asker, "unanswerable", None)
@@ -617,6 +622,30 @@ class ReviewLoop:
             )
         )
         ctx.hypotheses = [stored if h.id == hid else h for h in ctx.hypotheses]
+
+    def _close_reopened(self, ctx: ReviewContext, hids: Sequence[str]) -> None:
+        """A reopened hypothesis gets one more pass; if that did not settle it, ask about it.
+
+        Without this, one left OPEN (the pass found something but not enough, or the budget
+        ran out first) would end the review as neither a question nor a finding.
+        """
+        for hid in hids:
+            current = next((h for h in ctx.hypotheses if h.id == hid), None)
+            if current is None or current.status is not HypothesisStatus.OPEN:
+                continue
+            note = "Its tools could not settle this after another look. " + (
+                current.resolution_note or ""
+            )
+            stored = self.store.hypotheses.update(
+                current.model_copy(
+                    update={
+                        "status": HypothesisStatus.UNRESOLVED,
+                        "resolution_note": note[:4000],
+                        "updated_at": utcnow(),
+                    }
+                )
+            )
+            ctx.hypotheses = [stored if h.id == hid else h for h in ctx.hypotheses]
 
     def _note_unknown(self, ctx: ReviewContext, hid: str, reason: str) -> None:
         current = next((h for h in ctx.hypotheses if h.id == hid), None)
@@ -715,6 +744,13 @@ class ReviewLoop:
             (log_dir / f"{report.review_id}.json").write_text(report.model_dump_json(indent=2))
         except OSError as exc:
             log.warning("could not write the review log: %s", exc)
+
+
+def is_version_of(exact: str, configured: str) -> bool:
+    """True when ``exact`` is ``configured`` itself or a dated snapshot of it."""
+    if exact == configured:
+        return True
+    return re.fullmatch(re.escape(configured) + r"[-@]\d{8}", exact) is not None
 
 
 def _unique[T](items: Sequence[T]) -> list[T]:

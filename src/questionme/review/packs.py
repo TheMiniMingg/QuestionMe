@@ -183,13 +183,17 @@ class PackCheckGenerator:
         self.index = index
         self.client = client
         self.max_checks = max_checks
-        self.proposed: set[str] = set()
+        self.cleared: set[str] = set()
+        """Checks that hold with no facts at all, so are never worth proposing."""
 
     async def propose(self, ctx: ReviewContext) -> list[Hypothesis]:
+        # A check counts as proposed only once the loop has accepted its hypothesis, so a
+        # check cut by the per-iteration cap is offered again next iteration.
+        taken = {h.provenance.check_id for h in ctx.hypotheses if h.provenance is not None}
         candidates = [
             (p, c)
             for p, c in self.index.for_domains(ctx.domains)
-            if str(_get(c, "id")) not in self.proposed
+            if str(_get(c, "id")) not in taken and str(_get(c, "id")) not in self.cleared
         ]
         if not candidates:
             return []
@@ -200,10 +204,10 @@ class PackCheckGenerator:
         hypotheses: list[Hypothesis] = []
         for pack, check in candidates[: self.max_checks]:
             check_id = str(_get(check, "id"))
-            self.proposed.add(check_id)
             result = check.evaluate({})  # pyright: ignore[reportAttributeAccessIssue]
             outcome, _missing = _outcome(result)
             if outcome == "clear":
+                self.cleared.add(check_id)
                 continue  # holds with no facts at all: nothing to suspect
             statement = _get(check, "trigger_text") or _get(check, "title") or check_id
             stake = _get(check, "why_it_matters") or _get(check, "title") or "See the pack check."

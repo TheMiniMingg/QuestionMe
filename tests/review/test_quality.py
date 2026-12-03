@@ -238,3 +238,21 @@ def test_critical_evidence_backed_always_surfaces_and_constructive_gets_a_slot()
     shown, _ = select(review, [*defects, constructive])
     assert constructive in shown
     assert len(shown) == 4
+
+
+def test_premise_added_by_grounding_is_screened_for_numbers_and_copied_text() -> None:
+    ctx, h = make_ctx()
+    copied = "The engine always buys the close of the day after the signal fires, by design."
+    for statement, gate_ in (
+        ("Sharpe of 3.4 is overstated by 40%", QualityGate.NUMBERS),
+        (copied, QualityGate.UNTRUSTED_TEXT),
+    ):
+        from questionme.schemas import Evidence
+
+        ev = Evidence(id=Evidence.make_id(), target_id=ctx.target.id, summary="model guess")
+        ctx.evidence = [ev]
+        ctx.hypotheses = [h.model_copy(update={"statement": statement})]
+        cand = q(ctx, h, hypothetical_premise=None, evidence_ids=[ev.id])
+        result = screen(ctx, [cand], untrusted_texts=lambda: [f"README: {copied}"])
+        assert result.accepted == []
+        assert any(s.gate is gate_ and s.action is GateAction.DROPPED for s in result.log)

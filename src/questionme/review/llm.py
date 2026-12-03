@@ -108,7 +108,12 @@ class ModelClient:
                 return output.model_validate(parse_json_text(response.text))
             except (ValidationError, json.JSONDecodeError, ValueError) as exc:
                 last_error = str(exc)[:1500]
-                messages = [*messages, Message(role="assistant", content=response.text[:4000])]
+                said = response.text
+                if not said.strip() and response.parsed is not None:
+                    # Native structured output leaves text empty; an empty assistant turn
+                    # would be rejected, so echo back what was parsed.
+                    said = json.dumps(response.parsed, default=str)
+                messages = [*messages, Message(role="assistant", content=(said or "{}")[:4000])]
         raise StepError(f"{purpose}: model output did not validate: {last_error}")
 
     async def _call(

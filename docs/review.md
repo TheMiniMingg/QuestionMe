@@ -26,7 +26,7 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    changes nothing material, or at an iteration cap. The reason is stored on the review.
 6. **Ask.** Only unresolved, consequential hypotheses become questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
-   materiality, untrusted text, grounding, numbers, novelty and **self-answerable**. A
+   materiality, grounding, untrusted text, numbers, novelty and **self-answerable**. A
    question its own tools could answer goes **back to investigation** instead of to you.
    The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
    and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
@@ -68,8 +68,9 @@ claude mcp add questionme -- questionme mcp
 | `cancel_review` | Stops a queued or running review |
 
 Reviews run in the background because Claude apps can cut off a tool call that runs past
-about a minute. A review left running by a process that stopped is marked failed the next
-time the server starts.
+about a minute. On the first tool call after the server starts, it picks up what a stopped
+server left behind: queued reviews run, and a review left running past its time budget (plus
+five minutes) is marked failed so it can be started again.
 
 ## CLI
 

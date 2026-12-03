@@ -29,7 +29,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from questionme.jobs.runner import JobRunner
+from questionme.jobs.runner import JobRunner, recover_interrupted
 from questionme.review import service
 from questionme.review.render import DATA_NOTICE, question_view, review_view
 from questionme.schemas import (
@@ -73,6 +73,7 @@ class _State:
         self._runner = runner
         self._lock = threading.Lock()
         self.resumed = False
+        self.recovered = False
 
     @property
     def store(self) -> Store:
@@ -91,6 +92,26 @@ class _State:
             self.resumed = True
             runner.resume()
         return runner
+
+    def ready(self) -> Store:
+        """The store, after picking up reviews a stopped server left behind (first use only).
+
+        Every tool calls this, so queued reviews resume and abandoned ones are marked failed
+        however the client starts, not only when it queues a new review.
+        """
+        store = self.store
+        if self.resumed:
+            return store
+        try:
+            service.get_engine_factory()
+        except service.EngineUnavailableError:
+            # No engine yet: nothing can run, but abandoned reviews can still be closed.
+            if not self.recovered:
+                self.recovered = True
+                recover_interrupted(store)
+            return store
+        self.runner()
+        return store
 
 
 def _wrap(payload: dict[str, Any]) -> dict[str, Any]:
@@ -181,7 +202,7 @@ def create_server(
             service.get_engine_factory()
         except service.EngineUnavailableError as exc:
             return _error(str(exc))
-        store = state.store
+        store = state.ready()
         t = service.resolve_target(
             store,
             target,
@@ -240,7 +261,7 @@ def create_server(
             service.get_engine_factory()
         except service.EngineUnavailableError as exc:
             return _error(str(exc))
-        store = state.store
+        store = state.ready()
         _decision, target = service.record_decision(
             store,
             decision,
@@ -275,7 +296,7 @@ def create_server(
         limit: Annotated[int, Field(ge=1, le=50)] = 10,
     ) -> dict[str, Any]:
         """Questions waiting for the user, most severe first, with the review's status."""
-        store = state.store
+        store = state.ready()
         payload: dict[str, Any] = {}
         if review_id:
             review = store.reviews.get(review_id)
@@ -295,7 +316,7 @@ def create_server(
     @mcp.tool(annotations=ToolAnnotations(title="Get a review", readOnlyHint=True))
     def get_review(review_id: str) -> dict[str, Any]:
         """One review: status, findings, questions and the coverage line."""
-        store = state.store
+        store = state.ready()
         review = store.reviews.get(review_id)
         if review is None:
             return _error(f"no review {review_id}")
@@ -329,7 +350,7 @@ def create_server(
         ] = None,
     ) -> dict[str, Any]:
         """Record a proposed response. It changes nothing until the user accepts it."""
-        store = state.store
+        store = state.ready()
         kind = RESPONSES[response]
         if kind is ResponseKind.ANSWER and not note:
             return _error("an answer needs a note")
@@ -362,7 +383,7 @@ def create_server(
     )
     def cancel_review(review_id: str) -> dict[str, Any]:
         """Stop a queued or running review."""
-        store = state.store
+        store = state.ready()
         try:
             review = service.cancel_review(store, review_id)
         except service.NotFoundError as exc:

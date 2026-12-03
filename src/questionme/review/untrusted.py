@@ -81,14 +81,28 @@ _SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 
 
 def copied_span(text: str, untrusted_texts: Iterable[str], min_len: int = 60) -> str | None:
-    """A sentence of at least ``min_len`` characters in ``text`` copied from untrusted text.
+    """A run of at least ``min_len`` characters in ``text`` copied from untrusted text.
 
     Questions may quote short facts, but a long verbatim span from fetched content is how
-    injected instructions ride along into an assistant's context.
+    injected instructions ride along into an assistant's context. The span can sit anywhere,
+    including inside a longer sentence such as "If this holds: <copied text>".
     """
     haystacks = [" ".join(t.split()).lower() for t in untrusted_texts if t]
     if not haystacks:
         return None
+    words = " ".join(text.split()).lower().split(" ")
+    for start in range(len(words)):
+        end = start
+        length = -1
+        while end < len(words) and length < min_len:
+            length += len(words[end]) + 1
+            end += 1
+        if length < min_len:
+            break  # the rest of the text is shorter than a copied span
+        window = " ".join(words[start:end])
+        if any(window in hay for hay in haystacks):
+            return window
+    return None
     for raw in _SENTENCE.findall(text):
         sentence = " ".join(raw.split())
         if len(sentence) < min_len:
@@ -96,4 +110,12 @@ def copied_span(text: str, untrusted_texts: Iterable[str], min_len: int = 60) ->
         needle = sentence.lower()
         if any(needle in hay for hay in haystacks):
             return sentence
+    # The other direction: a long fetched sentence embedded in a longer one of ours, such as
+    # "If this holds: <copied sentence>".
+    flat = " ".join(text.split()).lower()
+    for hay in haystacks:
+        for raw in _SENTENCE.findall(hay):
+            sentence = raw.strip()
+            if len(sentence) >= min_len and sentence in flat:
+                return sentence
     return None

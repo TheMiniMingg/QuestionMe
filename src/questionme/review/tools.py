@@ -20,11 +20,10 @@ import time
 from collections.abc import Iterable, Sequence
 from enum import StrEnum
 
-from pydantic import AwareDatetime, Field, ValidationError
+from pydantic import AwareDatetime, Field
 
 from questionme.connectors.base import (
     Connector,
-    ConnectorError,
     FetchedItem,
     ItemRef,
     write_like_methods,
@@ -202,7 +201,7 @@ class ToolBox:
             try:
                 result.items = await connector.list_items(locator, limit=limit)
                 call.ok = True
-            except (ConnectorError, OSError, ValueError, TimeoutError) as exc:
+            except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
@@ -233,7 +232,7 @@ class ToolBox:
                 text = item_text(item)
                 if text:
                     self.untrusted_texts.append(text)
-            except (ConnectorError, OSError, ValueError, TimeoutError) as exc:
+            except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
@@ -253,7 +252,7 @@ class ToolBox:
             call.calc_ref = calc.ref if calc.ok else None
             if calc.ok:
                 self.calc_results[calc.ref] = calc
-        except (KeyError, ValueError, ValidationError, RuntimeError) as exc:
+        except Exception as exc:  # a failed calculation is recorded, not raised
             call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
@@ -281,7 +280,7 @@ class ToolBox:
                 sandboxed=False,
                 duration_ms=int((time.monotonic() - started) * 1000),
             )
-        except (ValidationError, ValueError, ArithmeticError) as exc:
+        except Exception as exc:  # any error in a tested function is a failed call
             return CalcResult(
                 function=function,
                 function_version=fn.version,

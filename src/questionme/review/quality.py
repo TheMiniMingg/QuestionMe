@@ -252,20 +252,7 @@ class QualityGates:
                     "informational only; the answer would not change anything",
                 )
                 continue
-            # untrusted text -----------------------------------------------------------
-            fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
-            joined = "\n".join(fields)
-            phrase = looks_like_instructions(joined)
-            copied = copied_span(joined, untrusted)
-            if phrase or copied:
-                log(
-                    QualityGate.UNTRUSTED_TEXT,
-                    GateAction.DROPPED,
-                    q,
-                    f"carries instruction-like or copied fetched text: {(phrase or copied)!r}",
-                )
-                continue
-            # grounding ----------------------------------------------------------------
+            # grounding (before the text checks, so they also screen the premise it adds) -
             if q.kind is not QuestionKind.CLARIFYING:
                 cited = [e for e in q.evidence_ids if e in evidence_ids]
                 figures = [f for f in q.figures if f.calc_ref in calc_refs]
@@ -292,6 +279,19 @@ class QualityGates:
                     )
                 if update:
                     q = Question.model_validate({**q.model_dump(), **update})
+            # untrusted text -----------------------------------------------------------
+            fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
+            joined = "\n".join(fields)
+            phrase = looks_like_instructions(joined)
+            copied = copied_span(joined, untrusted)
+            if phrase or copied:
+                log(
+                    QualityGate.UNTRUSTED_TEXT,
+                    GateAction.DROPPED,
+                    q,
+                    f"carries instruction-like or copied fetched text: {(phrase or copied)!r}",
+                )
+                continue
             # numbers ------------------------------------------------------------------
             allowed = context_numbers | _figure_numbers(q)
             for ev in ctx.evidence:

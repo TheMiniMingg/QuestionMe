@@ -454,3 +454,105 @@ def test_gate_assessment_holds_for_disputed_claims() -> None:
     assert gate.holds_loop
     assert not gate.allows(QuestionKind.SUBSTANTIVE)
     assert gate.allows(QuestionKind.CLARIFYING)
+
+
+# -- regressions found by the PR audit ---------------------------------------------------
+
+
+def test_reinvestigated_hypothesis_left_open_is_still_asked() -> None:
+    calls = {"n": 0}
+
+    def second_look(t: Target) -> list[Evidence]:
+        calls["n"] += 1
+        return [verified_evidence(t, "partial config")] if calls["n"] > 1 else []
+
+    def decide(h: Hypothesis, ev: Sequence[Evidence]) -> tuple[HypothesisStatus, list[str]]:
+        # The second look finds something, but not enough to settle it.
+        return (HypothesisStatus.OPEN if ev else HypothesisStatus.UNRESOLVED), []
+
+    gen = StubGenerator([lambda t: [hyp(t, "config unknown")]])
+    inv = StubInvestigator({"config unknown": second_look})
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                generators=[gen],
+                investigator=inv,
+                evaluator=StubEvaluator(decide),
+                self_answer=PlanOnce(),
+            ),
+        )
+        assert inv.order == ["config unknown", "config unknown"]
+        (row,) = store.hypotheses.find(review_id=review.id)
+        assert row.status is HypothesisStatus.UNRESOLVED
+        assert len(review.question_ids) == 1
+
+
+def test_failed_tool_calls_are_not_new_evidence() -> None:
+    gen = StubGenerator([lambda t: [hyp(t, "unreadable")]])
+    inv = StubInvestigator({"unreadable": lambda t: [unverified_evidence(t, "call failed")]})
+    evaluator = StubEvaluator(lambda h, ev: (HypothesisStatus.OPEN, []))
+    with Store.open() as store:
+        review = run(store, engine_with(generators=[gen], investigator=inv, evaluator=evaluator))
+        (row,) = store.hypotheses.find(review_id=review.id)
+        assert inv.order == ["unreadable"]  # not a second costly pass
+        assert row.status is HypothesisStatus.UNRESOLVED
+        assert "no tool could gather more evidence" in (row.resolution_note or "")
+
+
+def test_confirmed_problem_is_never_listed_as_checked_clear() -> None:
+    gen = StubGenerator([lambda t: [hyp(t, "deriv bug", domains=[Domain.DERIVATIVES])]])
+    inv = StubInvestigator({"deriv bug": lambda t: [verified_evidence(t, "bug seen")]})
+    evaluator = StubEvaluator(lambda h, ev: (HypothesisStatus.SUPPORTED, [e.id for e in ev]))
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                framer=StubFramer(domains=[Domain.CORE_REASONING, Domain.DERIVATIVES]),
+                generators=[gen],
+                investigator=inv,
+                evaluator=evaluator,
+            ),
+        )
+        assert review.question_ids == []
+        assert len(review.finding_ids) == 1
+        assert review.coverage is not None
+        assert Domain.DERIVATIVES in review.coverage.questioned
+        assert Domain.DERIVATIVES not in review.coverage.checked_clear
+
+
+def test_exam_counts_dated_snapshots_but_not_other_models() -> None:
+    from questionme.review.loop import is_version_of
+
+    assert is_version_of("stub-1", "stub-1")
+    assert is_version_of("stub-1-20261203", "stub-1")
+    assert is_version_of("stub-1@20261203", "stub-1")
+    assert not is_version_of("stub-1-1-20261203", "stub-1")
+    assert not is_version_of("stub-1-mini", "stub-1")
+    with Store.open() as store:
+        pass_exams(store, Domain.DERIVATIVES, model="stub-1-1-20261203")
+        assert not ExamPolicy(store, "mock", "stub-1").passed(Domain.DERIVATIVES)
+        pass_exams(store, Domain.DERIVATIVES, model="stub-1-20261203")
+        assert ExamPolicy(store, "mock", "stub-1").passed(Domain.DERIVATIVES)
+
+
+def test_undocumented_intent_guess_does_not_make_the_gate_ready() -> None:
+    from questionme.review.gate import assess
+    from questionme.schemas import GateState
+
+    target = Target.create(TargetKind.ENGINE, "fake/engine", "Fake")
+    review = Review(id=Review.make_id(), target_id=target.id, requested_by=Actor.user())
+    claims = sourced_claims(target, intent=False)
+    claims.append(
+        Claim(
+            id=Claim.make_id(),
+            target_id=target.id,
+            statement="Probably finds entries",
+            kind=ClaimKind.DOCUMENTED_INTENT,
+            provenance=ClaimProvenance.INFERRED,
+        )
+    )
+    ctx = ReviewContext(review=review, target=target, claims=claims)
+    gate = assess(ctx)
+    assert gate.state is GateState.PARTIAL
+    assert any("intent is inferred" in r for r in gate.reasons)

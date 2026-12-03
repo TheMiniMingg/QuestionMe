@@ -19,6 +19,7 @@ from __future__ import annotations
 from questionme.review.base import ReviewContext
 from questionme.schemas import (
     SEVERITY_RANK,
+    Claim,
     ClaimKind,
     ClaimProvenance,
     ClaimStatus,
@@ -90,7 +91,7 @@ def assess(ctx: ReviewContext) -> GateAssessment:
     if not mapped:
         partial = True
         reasons.append("only intent is known; no sourced claim about how it behaves")
-    if not any(c.kind in (ClaimKind.DECLARED_INTENT, ClaimKind.DOCUMENTED_INTENT) for c in intents):
+    if not any(_firm_intent(c) for c in intents):
         partial = True
         reasons.append("intent is inferred, not declared or documented")
     key_unknowns = [
@@ -108,3 +109,12 @@ def assess(ctx: ReviewContext) -> GateAssessment:
     return GateAssessment(
         state=GateState.READY, reasons=reasons or ["mapped with sources"], missing=[]
     )
+
+
+def _firm_intent(claim: Claim) -> bool:
+    """Declared by the user, or documented with a source to point at. Never a bare guess."""
+    if claim.kind is ClaimKind.DECLARED_INTENT:
+        return claim.provenance is not ClaimProvenance.INFERRED
+    if claim.kind is ClaimKind.DOCUMENTED_INTENT:
+        return claim.provenance is not ClaimProvenance.INFERRED and bool(claim.sources)
+    return False

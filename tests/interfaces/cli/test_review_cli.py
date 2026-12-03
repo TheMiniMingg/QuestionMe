@@ -35,7 +35,7 @@ def test_review_prints_findings_questions_and_coverage(factory) -> None:
     assert result.exit_code == 0, result.output
     assert "Findings (1)" in result.output
     assert "Questions (2)" in result.output
-    assert "Questioned:" in result.output
+    assert "Questioned or found:" in result.output
     assert "Not inspected:" in result.output
 
 

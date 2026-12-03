@@ -12,7 +12,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from questionme.interfaces.mcp_server import create_server
 from questionme.jobs.runner import JobRunner
 from questionme.review import service
-from questionme.schemas import QuestionStatus, ReviewStatus
+from questionme.schemas import Actor, QuestionStatus, ReviewStatus, TargetKind
 from questionme.store import Store
 from review_fakes import TRACKER, ScriptedProvider, ready_store, tracker_factory, tracker_handlers
 
@@ -66,7 +66,7 @@ def test_tools_and_full_flow() -> None:
                         await client.call_tool("list_questions", {"review_id": review_id})
                     )
                     assert listed["review"]["status"] == "done"
-                    assert "Questioned:" in listed["review"]["coverage"]
+                    assert "Questioned or found:" in listed["review"]["coverage"]
                     questions = listed["questions"]
                     assert len(questions) == 2
                     assert all(q["checked"] and q["why_tools_cannot_answer"] for q in questions)
@@ -129,3 +129,33 @@ def test_review_target_without_a_provider_says_how_to_set_one_up(monkeypatch) ->
 
         anyio.run(flow)
         assert store.reviews.count() == 0
+
+
+def test_reading_tools_pick_up_reviews_a_stopped_server_left_queued() -> None:
+    provider = ScriptedProvider(tracker_handlers())
+    factory = tracker_factory(provider)
+    service.set_engine_factory(factory)
+    try:
+        with Store.open() as store:
+            ready_store(store)
+            target = service.resolve_target(
+                store, TRACKER, kind=TargetKind.ENGINE, tags=["backtest", "engine"]
+            )
+            left = service.create_review(store, target, requested_by=Actor.user())
+            runner = JobRunner(store, factory)
+            server = create_server(store, runner)
+
+            async def flow() -> None:
+                async with create_connected_server_and_client_session(server) as client:
+                    # No new review is queued; only a read happens.
+                    payload(await client.call_tool("get_review", {"review_id": left.id}))
+                    assert runner.is_active(left.id) or (
+                        store.reviews.require(left.id).status is not ReviewStatus.QUEUED
+                    )
+                    await anyio.to_thread.run_sync(lambda: runner.wait(left.id, timeout=20))
+
+            anyio.run(flow)
+            runner.shutdown()
+            assert store.reviews.require(left.id).status is ReviewStatus.DONE
+    finally:
+        service.set_engine_factory(None)

@@ -72,12 +72,24 @@ def select(review: Review, candidates: Sequence[Question]) -> tuple[list[Questio
 def coverage(
     ctx: ReviewContext, shown: Iterable[Question], *, extra_not_inspected: Iterable[Domain] = ()
 ) -> Coverage:
-    """The coverage line for a finished review."""
+    """The coverage line for a finished review.
+
+    ``questioned`` holds every domain where something material was raised: a shown question,
+    a confirmed problem (a supported finding), or an unresolved material hypothesis whose
+    question was held back or dropped. Only domains with none of these are checked-clear.
+    """
     questioned: list[Domain] = []
     for q in shown:
         for d in q.domains:
             if d not in questioned:
                 questioned.append(d)
+    for h in ctx.hypotheses:
+        if h.stake_severity is Severity.INFO:
+            continue
+        if h.status in (HypothesisStatus.SUPPORTED, HypothesisStatus.UNRESOLVED):
+            for d in h.domains:
+                if d in ctx.domains and d not in questioned:  # switched-off domains stay out
+                    questioned.append(d)
     investigated: set[Domain] = set()
     untouched: set[Domain] = set()
     for h in ctx.hypotheses:
@@ -104,6 +116,6 @@ def coverage_line(cov: Coverage) -> str:
         return ", ".join(d.value.replace("_", " ") for d in ds) or "none"
 
     return (
-        f"Questioned: {names(cov.questioned)}. Checked, nothing material: "
+        f"Questioned or found: {names(cov.questioned)}. Checked, nothing material: "
         f"{names(cov.checked_clear)}. Not inspected: {names(cov.not_inspected)}."
     )
