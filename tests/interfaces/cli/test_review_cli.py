@@ -150,3 +150,30 @@ def test_accept_all_proposals_at_once(factory) -> None:
     with Store.open() as store:
         assert not service.pending_proposals(store)
     assert "No proposed responses" in cli("respond", "--accept", "all").output
+
+
+def test_accept_all_never_overrides_the_users_own_later_answer(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--json")
+    view = json.loads(result.output[result.output.index("{") :])
+    first, second = (q["id"] for q in view["questions"][:2])
+    claude = Actor(kind=ActorKind.ASSISTANT, name="claude")
+    with Store.open() as store:
+        # A stale proposal: the user answered the question themselves afterwards.
+        service.respond(store, first, ResponseKind.THUMBS_UP, responder=claude)
+        service.respond(store, first, ResponseKind.THUMBS_DOWN, responder=Actor.user("me"))
+        # Two proposals on one question: only the newest counts.
+        service.respond(store, second, ResponseKind.THUMBS_UP, responder=claude)
+        service.respond(store, second, ResponseKind.GOOD_QUESTION, responder=claude)
+        pending = service.pending_proposals(store)
+        assert [(p.question_id, p.kind) for p in pending] == [(second, ResponseKind.GOOD_QUESTION)]
+    out = cli("respond", "--accept", "all")
+    assert out.exit_code == 0, out.output
+    assert out.output.count("Accepted") == 1
+    with Store.open() as store:
+        assert store.questions.require(first).status is QuestionStatus.ADDRESSED_NEEDS_WORK
+        mine = [
+            r for r in store.responses.find(question_id=first) if r.responder.kind is ActorKind.USER
+        ]
+        assert [r.kind for r in mine] == [ResponseKind.THUMBS_DOWN]

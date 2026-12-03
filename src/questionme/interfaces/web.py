@@ -465,8 +465,10 @@ def running_url(base: Any = None, *, timeout_s: float = 1.0) -> str | None:
     if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost"):
         return None
     probe = f"http://{parts.netloc}/"
+    # Straight to this computer: a proxy from the environment must not answer for it.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(probe, timeout=timeout_s):  # loopback only (checked above)
+        with opener.open(probe, timeout=timeout_s):  # loopback only (checked above)
             pass
     except urllib.error.HTTPError:
         return url  # 403 without the cookie: it is ours and it is up

@@ -52,16 +52,22 @@ def free_port() -> int:
 class FakeAuthServer:
     """Protected resource + authorization server, enough for the MCP SDK's flow."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self, *, auth_base: str = "https://fake-mcp.example", token_path: str = "/token",
+        refresh_returns_refresh_token: bool = True,
+    ) -> None:  # fmt: skip
         self.valid = {"access-1"}
         self.requests: list[str] = []
         self.refreshes = 0
         self.registrations = 0
+        self.auth_base = auth_base
+        self.token_path = token_path
+        self.rotate = refresh_returns_refresh_token
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        self.requests.append(f"{request.method} {path}")
-        base = "https://fake-mcp.example"
+        self.requests.append(f"{request.method} {request.url.host}{path}")
+        base = self.auth_base
         if path.startswith("/.well-known/oauth-protected-resource"):
             return httpx.Response(200, json={"resource": URL, "authorization_servers": [base]})
         if path.startswith("/.well-known/oauth-authorization-server") or path.startswith(
@@ -72,7 +78,7 @@ class FakeAuthServer:
                 json={
                     "issuer": base,
                     "authorization_endpoint": f"{base}/authorize",
-                    "token_endpoint": f"{base}/token",
+                    "token_endpoint": f"{base}{self.token_path}",
                     "registration_endpoint": f"{base}/register",
                     "response_types_supported": ["code"],
                     "code_challenge_methods_supported": ["S256"],
@@ -82,18 +88,17 @@ class FakeAuthServer:
             self.registrations += 1
             body = json.loads(request.content)
             return httpx.Response(201, json={**body, "client_id": "client-1"})
-        if path == "/token":
+        if path == self.token_path and f"https://{request.url.host}" == self.auth_base:
             form = parse_qs(request.content.decode())
             grant = form["grant_type"][0]
             if grant == "refresh_token":
                 self.refreshes += 1
                 assert form["refresh_token"][0] == "refresh-1"
                 self.valid.add("access-2")
-                return httpx.Response(
-                    200,
-                    json={"access_token": "access-2", "token_type": "bearer", "expires_in": 3600,
-                          "refresh_token": "refresh-1"},
-                )  # fmt: skip
+                answer = {"access_token": "access-2", "token_type": "bearer", "expires_in": 3600}
+                if self.rotate:
+                    answer["refresh_token"] = "refresh-1"
+                return httpx.Response(200, json=answer)
             assert form["code"][0] == "code-1"
             return httpx.Response(
                 200,
@@ -230,3 +235,44 @@ def test_tokens_that_do_not_parse_read_as_signed_out() -> None:
     assert anyio.run(store.get_tokens) is None
     store.forget()
     assert kv.data == {}
+
+
+def _expire(kv: DictKV) -> None:
+    data = json.loads(kv.data["oauth:fake:tokens"])
+    data["expires_at"] = time.time() - 60
+    kv.data["oauth:fake:tokens"] = json.dumps(data)
+
+
+def test_later_refreshes_reach_a_separate_sign_in_server_and_keep_the_refresh_token() -> None:
+    # Sign-in lives on another host with its own token path, and refresh answers leave the
+    # refresh token out. Each background run is a new process with a fresh provider.
+    server = FakeAuthServer(
+        auth_base="https://fake-auth.example",
+        token_path="/oauth/token",
+        refresh_returns_refresh_token=False,
+    )
+    kv = DictKV()
+    port = free_port()
+    with CallbackServer(port) as callback:
+
+        async def browser(url: str) -> None:
+            state = parse_qs(urlsplit(url).query)["state"][0]
+            back = f"http://127.0.0.1:{port}/callback?code=code-1&state={state}"
+            threading.Thread(
+                target=lambda: urllib.request.urlopen(back, timeout=5).read(), daemon=True
+            ).start()
+
+        auth = build_auth(
+            config(), TokenStore("fake", kv), redirect=browser, callback=callback.wait, port=port
+        )
+        assert anyio.run(get, auth, server).status_code == 200
+
+    for run in (1, 2):
+        _expire(kv)
+        server.valid = {"access-2"}
+        fresh = build_auth(config(), TokenStore("fake", kv))  # a new process: no browser
+        assert anyio.run(get, fresh, server).status_code == 200
+        assert server.refreshes == run
+        saved = json.loads(kv.data["oauth:fake:tokens"])
+        assert saved["token"]["refresh_token"] == "refresh-1"
+    assert not any(r.endswith("fake-mcp.example/token") for r in server.requests)

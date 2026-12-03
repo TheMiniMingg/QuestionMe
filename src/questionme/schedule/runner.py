@@ -493,8 +493,12 @@ def default_fetcher() -> Fetch | None:
     return default_source()[0]
 
 
-def default_source() -> tuple[Fetch | None, frozenset[str]]:
-    """The default fetcher and the names of the connectors behind it."""
+def default_source() -> tuple[Fetch | None, frozenset[str] | None]:
+    """The default fetcher and the names of the connectors behind it.
+
+    The names are ``None`` when the connectors could not be read at all (a broken setting,
+    a keychain error): that is a failure to report, not "not set up" to skip quietly.
+    """
     try:
         from questionme.config.settings import load_settings
         from questionme.connectors import build_registry
@@ -506,7 +510,7 @@ def default_source() -> tuple[Fetch | None, frozenset[str]]:
         registry = build_registry(conn, **_registry_kwargs())
     except Exception:
         log.exception("could not build the connector registry")
-        return None, frozenset()
+        return None, None
     if not registry.connectors:
         return None, frozenset()
     return registry.fetch, frozenset(c.name for c in registry.connectors)

@@ -578,6 +578,9 @@ def _connect_mingstreet(
         )
         return settings
     existing = ms.current(settings)
+    if existing is not None and existing.transport == "stdio" and not url:
+        typer.echo("Mingstreet: connected through the local program you set up (kept as is).")
+        return settings
     address = url or (existing.url if existing else None) or ms.detect_url()
     if address and not url and not existing:
         typer.echo(f"Mingstreet: found its address in Claude Code ({address}).")

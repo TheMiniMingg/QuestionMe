@@ -115,10 +115,11 @@ def register_claude_code(*, claude: str | None = None, run: Runner = _run) -> Re
     state: State = "added"
     if registered:
         state = "updated"
-        for scope in ("user", "local", "project"):
-            # Whichever scope held the old entry; the others answer "not found".
-            run([claude, "mcp", "remove", "--scope", scope, SERVER_NAME])
     try:
+        if registered:
+            for scope in ("user", "local", "project"):
+                # Whichever scope held the old entry; the others answer "not found".
+                run([claude, "mcp", "remove", "--scope", scope, SERVER_NAME])
         out = run([claude, "mcp", "add", "--scope", "user", SERVER_NAME, "--", *want])
     except (OSError, subprocess.SubprocessError) as exc:
         return Registration("Claude Code", "failed", f"{type(exc).__name__}: {exc}")

@@ -121,6 +121,22 @@ def test_a_job_whose_source_is_not_connected_is_skipped_without_a_notice() -> No
         assert store.deliveries.find(kind="notice") == []
 
 
+def test_a_broken_connector_setting_is_a_failure_not_a_quiet_skip(monkeypatch) -> None:
+    import questionme.config.settings as settings_mod
+
+    def broken(*_a, **_k):
+        raise ValueError("FAKE invalid mcp_servers entry")
+
+    monkeypatch.setattr(settings_mod, "load_settings", broken)
+    calls = Calls()
+    j = job(calls, needs_source="mcp:mingstreet", notify_on_failure=True)
+    with Store.open() as store:
+        run_tick(store, at(9, 1), [j])
+        (run,) = store.job_runs.find(job="demo")
+        assert run.status is not JobRunStatus.SKIPPED
+        assert calls.slots == [at(9)]  # it runs, and its own error is what gets reported
+
+
 def test_a_fetcher_passed_in_counts_as_connected() -> None:
     calls = Calls()
     j = job(calls, needs_source="mcp:mingstreet")

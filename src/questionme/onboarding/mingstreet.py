@@ -72,9 +72,15 @@ def with_mingstreet(settings: Any, url: str) -> Any:
         raise ValueError("this version of QuestionMe cannot keep connectors in its settings yet")
     conn = connector_settings(settings) or ConnectorSettings()
     existing = next((s for s in conn.mcp_servers if s.name == SERVER_NAME), None)
-    cfg = server_config(
-        url=url, allowed_tools=list(existing.allowed_tools) if existing else None
-    ).model_copy(update={"auth": "oauth"})
+    if existing is not None and existing.transport == "http":
+        # Keep everything you set (headers, timeouts, allowlist); change only the address.
+        # A server you gave a header key keeps using it rather than a browser sign-in.
+        auth = existing.auth if existing.header_secrets else "oauth"
+        cfg = existing.model_copy(update={"url": url, "auth": auth})
+    else:
+        cfg = server_config(
+            url=url, allowed_tools=list(existing.allowed_tools) if existing else None
+        ).model_copy(update={"auth": "oauth"})
     cfg = McpServerConfig.model_validate(cfg.model_dump())  # re-check the url
     servers = [s for s in conn.mcp_servers if s.name != SERVER_NAME] + [cfg]
     conn = conn.model_copy(update={"mcp_servers": servers})

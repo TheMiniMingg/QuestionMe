@@ -15,6 +15,7 @@ from mcp import types
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from questionme.interfaces.mcp_server import CONFIRMED_IN_APP, create_server
+from questionme.review import service
 from questionme.schemas import (
     ActorKind,
     QuestionStatus,
@@ -107,6 +108,8 @@ def test_declining_in_the_app_changes_nothing() -> None:
         assert out["applied"] is False
         assert "did not confirm" in out["user_declined"]
         assert store.questions.require(qid).status is QuestionStatus.OPEN
+        # The refused proposal is gone, so "accept all" can never apply it later.
+        assert service.pending_proposals(store, qid) == []
 
 
 def test_unticking_confirm_changes_nothing() -> None:
@@ -119,6 +122,7 @@ def test_unticking_confirm_changes_nothing() -> None:
         )
         assert out["applied"] is False
         assert store.questions.require(qid).status is QuestionStatus.OPEN
+        assert service.pending_proposals(store, qid) == []
 
 
 def test_an_app_without_forms_gets_a_proposal_and_how_to_accept_it() -> None:

@@ -81,6 +81,26 @@ def test_a_narrowed_allowlist_and_other_servers_are_kept() -> None:
     assert "other" in servers
 
 
+def test_rerunning_setup_keeps_a_header_key_and_custom_fields() -> None:
+    first = mingstreet.with_mingstreet(WithConnectors(), "https://fake-mingstreet.example/mcp")
+    cfg = mingstreet.current(first)
+    assert cfg is not None
+    keyed = cfg.model_copy(
+        update={
+            "auth": "none",
+            "header_secrets": {"Authorization": "MINGSTREET_MCP_AUTH"},
+            "timeout_seconds": 120.0,
+        }
+    )
+    conn = first.connector_settings().model_copy(update={"mcp_servers": [keyed]})
+    s = first.model_copy(update={"connectors": conn.model_dump(mode="json")})
+    again = mingstreet.current(mingstreet.with_mingstreet(s, keyed.url or ""))
+    assert again is not None
+    assert again.auth == "none"  # still uses the header key, no browser sign-in
+    assert again.header_secrets == {"Authorization": "MINGSTREET_MCP_AUTH"}
+    assert again.timeout_seconds == 120.0
+
+
 def test_an_http_address_that_is_not_local_is_refused() -> None:
     import pytest
 

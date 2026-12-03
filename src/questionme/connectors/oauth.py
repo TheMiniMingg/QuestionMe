@@ -77,6 +77,9 @@ class TokenStore:
     def __init__(self, server: str, kv: KeyValue) -> None:
         self.server = server
         self._kv = kv
+        self.discovered: Callable[[], dict[str, Any]] | None = None
+        """Set by :func:`build_auth`: the authorization server details found during sign-in,
+        saved with the tokens so a later process refreshes at the right token endpoint."""
 
     @property
     def _tokens_key(self) -> str:
@@ -114,9 +117,28 @@ class TokenStore:
         value = data.get("expires_at") if data else None
         return float(value) if isinstance(value, int | float) else None
 
+    def server_details(self) -> dict[str, Any]:
+        """The authorization server details saved at sign-in (empty if none)."""
+        data = self._load(self._tokens_key)
+        found = data.get("server") if data else None
+        return found if isinstance(found, dict) else {}
+
     async def set_tokens(self, tokens: OAuthToken) -> None:
+        previous = self._load(self._tokens_key) or {}
+        if not tokens.refresh_token:
+            # Many servers leave the refresh token out of a refresh answer: the old one
+            # still works, and dropping it would force a new browser sign-in.
+            old = previous.get("token")
+            old_refresh = old.get("refresh_token") if isinstance(old, dict) else None
+            if isinstance(old_refresh, str) and old_refresh:
+                tokens = tokens.model_copy(update={"refresh_token": old_refresh})
         expires = time.time() + tokens.expires_in if tokens.expires_in else None
-        payload = {"token": tokens.model_dump(mode="json"), "expires_at": expires}
+        server = (self.discovered() if self.discovered else {}) or previous.get("server") or {}
+        payload = {
+            "token": tokens.model_dump(mode="json"),
+            "expires_at": expires,
+            "server": server,
+        }
         _redact(tokens.access_token, tokens.refresh_token)
         self._kv.set(self._tokens_key, json.dumps(payload))
 
@@ -195,6 +217,17 @@ def build_auth(
             expires = store.expires_at()
             if expires is not None:
                 self.context.token_expiry_time = expires
+            # Nor the authorization server it found: without it a refresh in a new process
+            # goes to <server origin>/token, which is wrong when sign-in lives elsewhere.
+            _restore_server(self.context, store.server_details())
+
+        async def _handle_refresh_response(  # pyright: ignore[reportImplicitOverride]
+            self, response: httpx.Response
+        ) -> bool:
+            ok = await super()._handle_refresh_response(response)
+            if ok:  # pick up the refresh token kept from before
+                self.context.current_tokens = await store.get_tokens()
+            return ok
 
     metadata = OAuthClientMetadata(
         client_name="QuestionMe",
@@ -203,7 +236,7 @@ def build_auth(
         response_types=["code"],
         token_endpoint_auth_method="none",  # noqa: S106 - a public client, not a password
     )
-    return Provider(
+    provider = Provider(
         server_url=config.url,
         client_metadata=metadata,
         storage=store,
@@ -211,6 +244,39 @@ def build_auth(
         callback_handler=callback or no_callback,
         timeout=SIGN_IN_TIMEOUT_S,
     )
+    store.discovered = lambda: _server_details(provider.context)
+    return provider
+
+
+def _server_details(context: Any) -> dict[str, Any]:
+    details: dict[str, Any] = {}
+    if context.oauth_metadata is not None:
+        details["metadata"] = context.oauth_metadata.model_dump(mode="json", exclude_none=True)
+    if context.protected_resource_metadata is not None:
+        details["resource"] = context.protected_resource_metadata.model_dump(
+            mode="json", exclude_none=True
+        )
+    if context.auth_server_url:
+        details["auth_server_url"] = context.auth_server_url
+    return details
+
+
+def _restore_server(context: Any, details: dict[str, Any]) -> None:
+    from mcp.shared.auth import OAuthMetadata, ProtectedResourceMetadata
+
+    try:
+        if context.oauth_metadata is None and isinstance(details.get("metadata"), dict):
+            context.oauth_metadata = OAuthMetadata.model_validate(details["metadata"])
+        if context.protected_resource_metadata is None and isinstance(
+            details.get("resource"), dict
+        ):
+            context.protected_resource_metadata = ProtectedResourceMetadata.model_validate(
+                details["resource"]
+            )
+    except ValueError:  # saved by another version: discover again on the next refusal
+        return
+    if not context.auth_server_url and isinstance(details.get("auth_server_url"), str):
+        context.auth_server_url = details["auth_server_url"]
 
 
 def background_auth(config: McpServerConfig) -> httpx.Auth:

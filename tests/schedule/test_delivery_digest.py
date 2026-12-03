@@ -199,7 +199,6 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
     assert "rm -rf" not in script
     assert evil[:20] in argv[3]
     calls.clear()
-    monkeypatch.setattr(dl, "open_page_command", lambda: None)
     MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier").send(
         "t", "m", open_path=Path("/tmp/x.md")
     )
@@ -217,11 +216,33 @@ def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -
     monkeypatch.setattr(dl.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
     monkeypatch.setattr(dl, "open_page_command", lambda: "'/Users/x/q env/bin/questionme' open")
     MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier").send(
-        "t", "m", open_path=Path("/tmp/x.md")
+        "t", "m", open_path=Path("/tmp/x.md"), open_page=True
     )
     argv = calls[0]
     assert argv[argv.index("-execute") + 1] == "'/Users/x/q env/bin/questionme' open"
     assert "-open" not in argv
+
+
+def test_only_notifications_about_questions_open_the_page(monkeypatch, tmp_path) -> None:
+    seen: list[dict] = []
+
+    class Mac:
+        name = "desktop"
+        opens_page = True
+
+        def send(self, title, message, **kw) -> None:
+            seen.append(kw)
+
+    with Store.open() as store:
+        for kind, qids in ((DeliveryKind.REPORT, []), (DeliveryKind.DIGEST, ["q1"])):
+            d = store.deliveries.add(
+                Delivery(id=Delivery.make_id(), kind=kind, title=f"FAKE {kind.value}")
+            )
+            dl.send_now(store, d, Mac(), message="m", body="b", question_ids=qids, base=tmp_path)
+    report, digest = seen
+    assert "open_page" not in report  # a report click opens the report file
+    assert report["open_path"] is not None
+    assert digest["open_page"] is True
 
 
 def test_open_page_command_runs_this_install() -> None:

@@ -525,14 +525,17 @@ def create_server(
                             }
                         )
                 else:
+                    # The user turned it down: drop it so `respond --accept all` or the
+                    # page can never apply it later.
+                    service.withdraw_proposal(store, proposal_id)
                     return _wrap(
                         {
-                            "response_id": proposal_id,
-                            "recorded_as": "proposal",
+                            "recorded_as": "nothing (the user declined)",
                             "applied": False,
                             "question_status": result.question.status.value,
                             "user_declined": "The user did not confirm it in the app; the "
-                            "question is unchanged. Ask them what they meant.",
+                            "question is unchanged and the proposal was dropped. Ask them "
+                            "what they meant.",
                         }
                     )
         return _wrap(
