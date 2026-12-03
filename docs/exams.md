@@ -40,10 +40,17 @@ def drawdown_limit(ctx: GenContext) -> ItemDraft:
         prompt=f"An account stops trading at a {limit:.0%} drawdown from its peak ...",
         data={"equity": equity},
         answers=[
-            number("max_drawdown", out["max_drawdown"], rel_tol=0.01,
-                   describe="largest peak-to-trough fall, as a positive decimal"),
-            flag("limit_hit", out["max_drawdown"] >= limit,
-                 describe="true if the stop would have triggered"),
+            number(
+                "max_drawdown",
+                out["max_drawdown"],
+                rel_tol=0.01,
+                describe="largest peak-to-trough fall, as a positive decimal",
+            ),
+            flag(
+                "limit_hit",
+                out["max_drawdown"] >= limit,
+                describe="true if the stop would have triggered",
+            ),
         ],
     )
 ```
