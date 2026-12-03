@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import tempfile
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from pathlib import Path
 
@@ -25,6 +25,21 @@ _HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 class ScheduleSettingsError(RuntimeError):
     pass
+
+
+def _clock_times(values: list[str]) -> list[str]:
+    """Times of day, as ``HH:MM``. A bad one is refused when the file is read; left to the
+    scheduler it failed that job at every tick and broke ``schedule status``. Accepts what
+    the cadence accepts (``8``, ``8:15``)."""
+    out = []
+    for value in values:
+        hours, _, minutes = str(value).partition(":")
+        try:
+            at = time(int(hours), int(minutes or 0))
+        except ValueError:
+            raise ValueError(f"{value!r} is not a time of day such as 08:15") from None
+        out.append(at.strftime("%H:%M"))
+    return out
 
 
 class DigestSettings(QMModel):
@@ -59,6 +74,8 @@ class TopPicksSettings(QMModel):
     """Also question picks in the watch group, not only actionable picks and new trades."""
     max_questions: int = Field(default=3, ge=1, le=3)
 
+    _times = field_validator("times")(_clock_times)
+
 
 class SweepSettings(QMModel):
     times: list[str] = Field(default_factory=lambda: ["08:15", "12:30", "16:30"])
@@ -72,6 +89,8 @@ class SweepSettings(QMModel):
     review_new_trades: bool = True
     first_lookback_days: int = Field(default=3, ge=1, le=14)
     """How far back the very first sweep looks."""
+
+    _times = field_validator("times")(_clock_times)
 
 
 class PostmortemSettings(QMModel):
