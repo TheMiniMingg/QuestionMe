@@ -51,9 +51,9 @@ Code calls models through one client, `questionme.models.ModelClient` (build it 
 
 ```python
 call = await client.ask("map", "Describe this repository", sources=["git:engine"])
-call.response.text      # the output
-call.response.model     # the exact model version that answered
-call.cost.cost_usd      # dollars, computed by code from the provider's usage report
+call.response.text  # the output
+call.response.model  # the exact model version that answered
+call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 ```
 
 - **Providers:** `anthropic` (official SDK, streaming, structured output through JSON
