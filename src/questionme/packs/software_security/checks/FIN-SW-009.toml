@@ -1,0 +1,64 @@
+id = "FIN-SW-009"
+title = "Errors are caught and silently dropped"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["testing_that_tests"]
+sources = ["yuan-et-al-2014"]
+
+[applies_when]
+text = "The code catches exceptions or checks error results."
+target_tags = ["code", "engine", "system", "pipeline", "scheduler"]
+
+[[context_needed]]
+fact = "error_handlers_reviewed"
+type = "int"
+source = "tool"
+description = "Exception handlers and error-result checks read."
+
+[[context_needed]]
+fact = "handlers_that_swallow"
+type = "int"
+source = "tool"
+description = "Handlers that catch broadly and continue with no re-raise, alert, or marked degraded result (empty, pass, log-only, or a default value)."
+
+[investigate]
+steps = [
+  "List broad catches and ignored error returns.",
+  "For each, record what the program does next.",
+  "Check whether the failure is visible to whoever relies on the output.",
+]
+
+[trigger]
+expr = "error_handlers_reviewed > 0 and handlers_that_swallow > 0"
+text = "Some failures are caught and hidden, so the output looks normal."
+
+[finding]
+pattern = "Handlers reviewed: {error_handlers_reviewed}. Handlers that swallow the error: {handlers_that_swallow}, each with what the output looks like after."
+
+[question]
+pattern = "For each of these failures, would you rather the run stop, or carry on with the output marked as incomplete?"
+why_it_matters = "Mishandled non-fatal errors are a leading cause of serious failures; a swallowed error turns a loud failure into a quiet wrong answer."
+
+[resolving_evidence]
+text = "Each handler re-raises, alerts, or marks the output as degraded, with a test of the error path."
+
+[[reopen]]
+fact = "handlers_that_swallow"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "bare except continue"
+expect = "triggered"
+facts = { error_handlers_reviewed = 25, handlers_that_swallow = 4 }
+
+[[fixtures]]
+name = "all surfaced"
+expect = "clear"
+facts = { error_handlers_reviewed = 25, handlers_that_swallow = 0 }
+
+[[fixtures]]
+name = "not read"
+expect = "insufficient_context"
+facts = { handlers_that_swallow = 2 }

@@ -1,0 +1,70 @@
+id = "FIN-ML-007"
+title = "Model scores used as probabilities without calibration"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["evaluation_and_calibration"]
+sources = ["niculescu-mizil-caruana-2005", "guo-et-al-2017"]
+
+[applies_when]
+text = "A classifier's scores are used as probabilities (expected value, sizing, odds shown to a person)."
+target_tags = ["model", "signal", "engine", "research", "forecast", "sizing", "decision"]
+
+[[context_needed]]
+fact = "scores_used_as_probabilities"
+type = "bool"
+source = "tool"
+description = "Scores feed an expected value, a size or a displayed probability."
+
+[[context_needed]]
+fact = "calibration_error"
+type = "float"
+source = "tool"
+description = "Expected calibration error on held-out data."
+
+[investigate]
+steps = [
+  "Find where scores are read as probabilities.",
+  "Compute a calibration table and error on held-out data.",
+  "Fit a calibration map (isotonic or Platt) on separate data and compare.",
+]
+calcs = ["calibration_table", "brier_score"]
+
+[trigger]
+expr = "scores_used_as_probabilities and calibration_error > 0.05"
+text = "Scores read as probabilities are off from observed rates."
+
+[finding]
+pattern = "Scores used as probabilities: {scores_used_as_probabilities}. Calibration error on held-out data: {calibration_error}."
+
+[question]
+pattern = "Until a calibration map is fitted, should these scores only rank, rather than size or show odds?"
+why_it_matters = "Uncalibrated scores overstate or understate edge, and every expected value or size built on them inherits the error."
+
+[resolving_evidence]
+text = "Calibration error under 0.05 on held-out data, or a fitted calibration map applied before use."
+
+[[reopen]]
+fact = "calibration_error"
+change = "absolute"
+threshold = 0.03
+
+[[fixtures]]
+name = "boosted trees, raw scores"
+expect = "triggered"
+facts = { scores_used_as_probabilities = true, calibration_error = 0.11 }
+
+[[fixtures]]
+name = "calibrated"
+expect = "clear"
+facts = { scores_used_as_probabilities = true, calibration_error = 0.02 }
+
+[[fixtures]]
+name = "ranking only"
+expect = "clear"
+facts = { scores_used_as_probabilities = false, calibration_error = 0.11 }
+
+[[fixtures]]
+name = "not computed"
+expect = "insufficient_context"
+facts = { scores_used_as_probabilities = true }

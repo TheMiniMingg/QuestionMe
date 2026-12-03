@@ -1,0 +1,64 @@
+id = "FIN-SW-003"
+title = "Flaky tests are retried or skipped instead of fixed"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["testing_that_tests"]
+sources = ["luo-et-al-2014-flaky"]
+
+[applies_when]
+text = "CI history exists for the target's tests."
+target_tags = ["code", "system", "pipeline"]
+
+[[context_needed]]
+fact = "runs_reviewed"
+type = "int"
+source = "tool"
+description = "CI runs read from history."
+
+[[context_needed]]
+fact = "flaky_tests_unresolved"
+type = "int"
+source = "tool"
+description = "Tests that passed and failed on the same commit, or are retried, skipped or quarantined with no open fix."
+
+[investigate]
+steps = [
+  "Read CI history for tests that both passed and failed on the same commit.",
+  "Find retry wrappers, skip markers and quarantine lists.",
+  "Classify each flaky test by likely cause (time, order, network, concurrency).",
+]
+
+[trigger]
+expr = "runs_reviewed > 0 and flaky_tests_unresolved > 0"
+text = "Some tests flip on the same code and are being worked around."
+
+[finding]
+pattern = "CI runs read: {runs_reviewed}. Flaky tests retried, skipped or quarantined without a fix: {flaky_tests_unresolved}, each with its likely cause."
+
+[question]
+pattern = "Which of these flaky tests cover behaviour you rely on, so they get fixed rather than deleted?"
+why_it_matters = "A suite that is re-run until green teaches everyone to ignore red, so a real failure in a flaky test goes through."
+
+[resolving_evidence]
+text = "Each flaky test fixed or deleted with a reason, and no blanket retries in CI."
+
+[[reopen]]
+fact = "flaky_tests_unresolved"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "retry wrapper hides two"
+expect = "triggered"
+facts = { runs_reviewed = 200, flaky_tests_unresolved = 2 }
+
+[[fixtures]]
+name = "none"
+expect = "clear"
+facts = { runs_reviewed = 200, flaky_tests_unresolved = 0 }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { flaky_tests_unresolved = 1 }

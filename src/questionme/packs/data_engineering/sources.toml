@@ -1,0 +1,88 @@
+[[source]]
+key = "akidau-et-al-2015"
+kind = "paper"
+authors = ["Tyler Akidau", "Robert Bradshaw", "Craig Chambers", "Slava Chernyak", "Rafael J. Fernandez-Moctezuma", "Reuven Lax", "Sam McVeety", "Daniel Mills", "Frances Perry", "Eric Schmidt", "Sam Whittle"]
+year = 2015
+title = "The dataflow model: A practical approach to balancing correctness, latency, and cost in massive-scale, unbounded, out-of-order data processing"
+venue = "Proceedings of the VLDB Endowment 8(12): 1792-1803"
+
+[[source]]
+key = "schelter-et-al-2018"
+kind = "paper"
+authors = ["Sebastian Schelter", "Dustin Lange", "Philipp Schmidt", "Meltem Celikel", "Felix Biessmann", "Andreas Grafberger"]
+year = 2018
+title = "Automating large-scale data quality verification"
+venue = "Proceedings of the VLDB Endowment 11(12): 1781-1794"
+
+[[source]]
+key = "buneman-khanna-tan-2001"
+kind = "paper"
+authors = ["Peter Buneman", "Sanjeev Khanna", "Wang-Chiew Tan"]
+year = 2001
+title = "Why and where: A characterization of data provenance"
+venue = "Database Theory: ICDT 2001, Lecture Notes in Computer Science 1973: 316-330"
+
+[[source]]
+key = "snodgrass-1999"
+kind = "book"
+authors = ["Richard T. Snodgrass"]
+year = 1999
+title = "Developing Time-Oriented Database Applications in SQL"
+venue = "Morgan Kaufmann"
+
+[[source]]
+key = "w3c-prov-o-2013"
+kind = "docs"
+year = 2013
+title = "PROV-O: The PROV Ontology (W3C Recommendation)"
+venue = "World Wide Web Consortium"
+url = "https://www.w3.org/TR/prov-o/"
+
+[[source]]
+key = "rfc-8259"
+kind = "docs"
+year = 2017
+title = "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format"
+venue = "Internet Engineering Task Force"
+url = "https://www.rfc-editor.org/rfc/rfc8259"
+
+[[source]]
+key = "rfc-4180"
+kind = "docs"
+year = 2005
+title = "RFC 4180: Common Format and MIME Type for Comma-Separated Values (CSV) Files"
+venue = "Internet Engineering Task Force"
+url = "https://www.rfc-editor.org/rfc/rfc4180"
+
+[[source]]
+key = "confluent-schema-evolution"
+kind = "docs"
+year = 2025
+title = "Schema evolution and compatibility"
+venue = "Confluent documentation"
+url = "https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html"
+
+[[source]]
+key = "github-rest-pagination"
+kind = "docs"
+year = 2025
+title = "Using pagination in the REST API"
+venue = "GitHub Docs"
+url = "https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api"
+
+[[source]]
+key = "fowler-2021-bitemporal"
+kind = "guide"
+authors = ["Martin Fowler"]
+year = 2021
+title = "Bitemporal History"
+venue = "martinfowler.com"
+url = "https://martinfowler.com/articles/bitemporal-history.html"
+
+[[source]]
+key = "pandas-merge-validate"
+kind = "docs"
+year = 2025
+title = "pandas.DataFrame.merge (validate argument)"
+venue = "pandas documentation"
+url = "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"

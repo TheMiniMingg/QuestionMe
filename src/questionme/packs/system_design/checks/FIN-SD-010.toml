@@ -1,0 +1,69 @@
+id = "FIN-SD-010"
+title = "No chosen behaviour when an upstream is down"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["failure_and_redundancy"]
+sources = ["nygard-2018", "aws-well-architected-reliability"]
+
+[applies_when]
+text = "The system depends on upstream feeds, services or models that can be unavailable."
+target_tags = ["system", "pipeline", "engine", "dashboard"]
+
+[[context_needed]]
+fact = "upstream_dependencies"
+type = "int"
+source = "tool"
+description = "Upstream feeds, services or models the system reads."
+
+[[context_needed]]
+fact = "dependencies_with_defined_degraded_mode"
+type = "int"
+source = "tool"
+description = "Of those, dependencies whose outage behaviour (stop, or continue with marked older data) is written down and tested."
+
+[investigate]
+steps = [
+  "List upstream dependencies.",
+  "Read or simulate what the system does when each is down: errors, empty results, old data, or defaults.",
+  "Check whether the behaviour is documented and tested.",
+]
+
+[trigger]
+expr = "upstream_dependencies > dependencies_with_defined_degraded_mode"
+text = "For some dependencies, what happens during an outage is whatever the code happens to do."
+
+[finding]
+pattern = "Upstream dependencies: {upstream_dependencies}. With a chosen and tested outage behaviour: {dependencies_with_defined_degraded_mode}. What each of the others does now is listed."
+
+[question]
+pattern = "When each of these is down, should the system stop, or carry on with older data marked with its age?"
+why_it_matters = "Behaviour nobody chose is usually the worst one: carrying on with stale or default values shown as current."
+
+[resolving_evidence]
+text = "A written and tested outage behaviour for every upstream dependency."
+
+[[reopen]]
+fact = "dependencies_with_defined_degraded_mode"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "upstream_dependencies"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "two feeds with no plan"
+expect = "triggered"
+facts = { upstream_dependencies = 5, dependencies_with_defined_degraded_mode = 3 }
+
+[[fixtures]]
+name = "all defined"
+expect = "clear"
+facts = { upstream_dependencies = 5, dependencies_with_defined_degraded_mode = 5 }
+
+[[fixtures]]
+name = "behaviour not tested"
+expect = "insufficient_context"
+facts = { upstream_dependencies = 5 }

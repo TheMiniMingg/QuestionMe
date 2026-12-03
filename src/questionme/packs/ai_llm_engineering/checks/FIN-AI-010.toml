@@ -1,0 +1,64 @@
+id = "FIN-AI-010"
+title = "Time-sensitive questions answered from model memory"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["outputs_and_hallucination"]
+sources = ["ji-et-al-2023-hallucination", "lewis-et-al-2020-rag"]
+
+[applies_when]
+text = "A model is asked about facts that change (prices, dates, rules, recent events, product details)."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "research"]
+
+[[context_needed]]
+fact = "time_sensitive_queries"
+type = "int"
+source = "tool"
+description = "Prompts asking for facts that change over time."
+
+[[context_needed]]
+fact = "queries_without_dated_source"
+type = "int"
+source = "tool"
+description = "Of those, prompts with no retrieved source carrying an as-of date."
+
+[investigate]
+steps = [
+  "Classify prompts by whether their answer changes over time.",
+  "Check whether each gets a retrieved, dated source.",
+  "Compare a sample of answers with current sources.",
+]
+
+[trigger]
+expr = "time_sensitive_queries > 0 and queries_without_dated_source > 0"
+text = "The model answers questions about changing facts from its training data."
+
+[finding]
+pattern = "Time-sensitive prompts: {time_sensitive_queries}. Without a dated source: {queries_without_dated_source}."
+
+[question]
+pattern = "For these, is an answer as of the model's training date useful to you, or must it be current?"
+why_it_matters = "A model's knowledge stops at its training cutoff; without a dated source, an old fact looks current."
+
+[resolving_evidence]
+text = "A retrieved, dated source for every time-sensitive prompt, with the as-of date carried to the output."
+
+[[reopen]]
+fact = "queries_without_dated_source"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "asks the model for current guidance"
+expect = "triggered"
+facts = { time_sensitive_queries = 4, queries_without_dated_source = 2 }
+
+[[fixtures]]
+name = "all retrieved"
+expect = "clear"
+facts = { time_sensitive_queries = 4, queries_without_dated_source = 0 }
+
+[[fixtures]]
+name = "not classified"
+expect = "insufficient_context"
+facts = { queries_without_dated_source = 1 }

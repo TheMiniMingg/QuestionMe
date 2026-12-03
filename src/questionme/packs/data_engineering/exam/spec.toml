@@ -1,0 +1,47 @@
+# Data engineering exam families: find the data-handling defect in a generated pipeline.
+pass_threshold = 0.8
+items_per_run = 15
+
+[[family]]
+id = "DE-EX-01"
+judgement = "Find the join that changes the totals."
+setup = "Generated tables with keys; one join has duplicate keys on the side expected to be unique."
+randomized = ["tables", "which key duplicates", "decoy unmatched keys"]
+correct_answer = "The faulty join, the duplicated keys, and the total before and after."
+answer_check = "calc:duplicate_scan"
+planted_flaw = true
+
+[[family]]
+id = "DE-EX-02"
+judgement = "Spot the stale cache hit."
+setup = "A generated cache log with source update times and served values."
+randomized = ["update times", "cache TTLs", "which hits are stale"]
+correct_answer = "The stale hits and their real ages."
+answer_check = "calc:carried_value_scan"
+planted_flaw = true
+
+[[family]]
+id = "DE-EX-03"
+judgement = "Recompute window totals with late records."
+setup = "Generated records with event and arrival times, a window close rule, and the job's published totals."
+randomized = ["arrival delays", "window close", "records"]
+correct_answer = "Correct totals per window and which published totals are wrong."
+answer_check = "calc:table_recompute"
+planted_flaw = true
+
+[[family]]
+id = "DE-EX-04"
+judgement = "Trace a number to its source."
+setup = "A generated lineage graph from raw feeds to a displayed score, with one broken link."
+randomized = ["graph", "where it breaks"]
+correct_answer = "The inputs behind the score and the link with no record."
+answer_check = "rubric:lineage_break"
+
+[[family]]
+id = "DE-EX-05"
+judgement = "Find values a CSV or JSON round trip changes."
+setup = "Generated records with large IDs, decimals, zoned timestamps, leading zeros and blanks, written and read back."
+randomized = ["values", "format", "reader settings"]
+correct_answer = "The fields that changed and how."
+answer_check = "rubric:changed_field_set"
+planted_flaw = true

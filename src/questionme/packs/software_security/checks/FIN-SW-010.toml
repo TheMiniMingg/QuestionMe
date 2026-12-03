@@ -1,0 +1,64 @@
+id = "FIN-SW-010"
+title = "Code reaches main without passing checks"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["secrets_access_and_input"]
+sources = ["github-protected-branches", "nist-sp-800-218"]
+
+[applies_when]
+text = "The target's code is deployed or run from a main branch."
+target_tags = ["code", "system"]
+
+[[context_needed]]
+fact = "merges_reviewed"
+type = "int"
+source = "tool"
+description = "Recent merges or direct pushes to the main branch read from history."
+
+[[context_needed]]
+fact = "merges_without_passing_checks"
+type = "int"
+source = "tool"
+description = "Of those, merges or pushes made while required checks were failing, pending or absent."
+
+[investigate]
+steps = [
+  "Read the branch protection settings, if readable.",
+  "Read recent merges and their check results.",
+  "Count merges or direct pushes without green checks.",
+]
+
+[trigger]
+expr = "merges_reviewed > 0 and merges_without_passing_checks > 0"
+text = "Code has reached the main branch without passing checks."
+
+[finding]
+pattern = "Merges reviewed: {merges_reviewed}. Without passing checks: {merges_without_passing_checks}."
+
+[question]
+pattern = "Should the main branch refuse merges until checks pass, or are there times you need to push past them?"
+why_it_matters = "Tests only protect what is blocked from merging when they fail."
+
+[resolving_evidence]
+text = "Branch protection requiring passing checks, or a recorded reason for each bypass."
+
+[[reopen]]
+fact = "merges_without_passing_checks"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "direct pushes"
+expect = "triggered"
+facts = { merges_reviewed = 60, merges_without_passing_checks = 7 }
+
+[[fixtures]]
+name = "all green"
+expect = "clear"
+facts = { merges_reviewed = 60, merges_without_passing_checks = 0 }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { merges_without_passing_checks = 1 }

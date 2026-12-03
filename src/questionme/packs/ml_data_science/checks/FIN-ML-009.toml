@@ -1,0 +1,70 @@
+id = "FIN-ML-009"
+title = "A complex model is never compared with a simple one"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["evaluation_and_calibration"]
+sources = ["makridakis-et-al-2018", "gu-kelly-xiu-2020"]
+
+[applies_when]
+text = "A complex model (boosted trees, neural network, large ensemble) is used for a forecast or signal."
+target_tags = ["model", "signal", "engine", "research", "forecast"]
+
+[[context_needed]]
+fact = "complex_models"
+type = "int"
+source = "tool"
+description = "Complex models in use."
+
+[[context_needed]]
+fact = "models_compared_with_simple_baseline"
+type = "int"
+source = "tool"
+description = "Of those, models compared out of sample with a simple baseline (linear model, historical average, naive forecast) on the same split."
+
+[investigate]
+steps = [
+  "List complex models in use.",
+  "Fit a simple baseline on the same training data.",
+  "Compare both on the same out-of-sample period with an interval on the difference.",
+]
+calcs = ["cross_validation"]
+
+[trigger]
+expr = "complex_models > models_compared_with_simple_baseline"
+text = "A complex model is used without showing it beats a simple one."
+
+[finding]
+pattern = "Complex models: {complex_models}. Compared with a simple baseline out of sample: {models_compared_with_simple_baseline}."
+
+[question]
+pattern = "If the simple model did as well, would you switch to it for being easier to understand and check?"
+why_it_matters = "Complex models often fail to beat simple baselines out of sample; the extra complexity then adds only risk."
+
+[resolving_evidence]
+text = "An out-of-sample comparison with a simple baseline, with an interval on the difference."
+
+[[reopen]]
+fact = "models_compared_with_simple_baseline"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "complex_models"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "never compared"
+expect = "triggered"
+facts = { complex_models = 2, models_compared_with_simple_baseline = 0 }
+
+[[fixtures]]
+name = "compared"
+expect = "clear"
+facts = { complex_models = 2, models_compared_with_simple_baseline = 2 }
+
+[[fixtures]]
+name = "comparison not found"
+expect = "insufficient_context"
+facts = { complex_models = 2 }

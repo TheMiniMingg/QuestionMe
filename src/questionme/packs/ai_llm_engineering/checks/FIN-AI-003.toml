@@ -1,0 +1,64 @@
+id = "FIN-AI-003"
+title = "Evaluation items leak into prompts or tuning"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["evaluation_and_judging"]
+sources = ["sainz-et-al-2023", "nist-ai-100-1"]
+
+[applies_when]
+text = "A model, prompt or agent is evaluated on a test set used to decide whether it is good enough."
+target_tags = ["model", "agent", "research", "code"]
+
+[[context_needed]]
+fact = "eval_items"
+type = "int"
+source = "tool"
+description = "Items in the evaluation set."
+
+[[context_needed]]
+fact = "eval_items_leaked"
+type = "int"
+source = "tool"
+description = "Items found (exactly or near-duplicate) in prompts, few-shot examples, tuning data, docs the model retrieves, or public pages from before the model's training cutoff."
+
+[investigate]
+steps = [
+  "Hash and fuzzy-match each evaluation item against prompts, examples, tuning data and retrievable docs.",
+  "Check whether items were public before the model's training cutoff.",
+  "Score the clean subset separately.",
+]
+
+[trigger]
+expr = "eval_items > 0 and eval_items_leaked > 0"
+text = "Some evaluation items are visible to the model through another route."
+
+[finding]
+pattern = "Evaluation items: {eval_items}. Leaked through prompts, tuning data, retrieval or the public web: {eval_items_leaked}; the score on the clean subset is reported beside the full score."
+
+[question]
+pattern = "Should the leaked items be retired from the evaluation, or kept and reported separately?"
+why_it_matters = "A model that has seen the test answers scores well without being good at the task."
+
+[resolving_evidence]
+text = "A clean evaluation set with a leakage scan recorded, and scores reported on it."
+
+[[reopen]]
+fact = "eval_items_leaked"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "few-shot examples overlap"
+expect = "triggered"
+facts = { eval_items = 120, eval_items_leaked = 9 }
+
+[[fixtures]]
+name = "no overlap"
+expect = "clear"
+facts = { eval_items = 120, eval_items_leaked = 0 }
+
+[[fixtures]]
+name = "scan not run"
+expect = "insufficient_context"
+facts = { eval_items = 120 }

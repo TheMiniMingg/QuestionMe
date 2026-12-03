@@ -1,0 +1,81 @@
+id = "FIN-ML-005"
+title = "A model learns only from its own past picks"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["drift_and_feedback"]
+sources = ["bottou-et-al-2013", "perdomo-et-al-2020"]
+
+[applies_when]
+text = "A model is trained or tuned on outcomes that exist only for items it (or an earlier version) chose."
+target_tags = ["model", "signal", "engine", "research", "forecast", "track_record", "strategy"]
+
+[[context_needed]]
+fact = "training_rows"
+type = "int"
+source = "tool"
+description = "Rows in the training set."
+
+[[context_needed]]
+fact = "rows_from_own_picks"
+type = "int"
+source = "tool"
+description = "Rows whose outcome was observed only because the model picked them."
+
+[[context_needed]]
+fact = "exploration_rows"
+type = "int"
+source = "tool"
+description = "Rows chosen at random or by a rule independent of the model."
+
+[investigate]
+steps = [
+  "Trace how each training row's outcome came to be observed.",
+  "Count rows from the model's own picks and from random or independent selection.",
+  "Compare outcomes of picked items with a random baseline over the same period.",
+]
+calcs = ["random_entry_baseline"]
+
+[trigger]
+expr = "training_rows > 0 and rows_from_own_picks > 0 and exploration_rows == 0"
+text = "Every observed outcome comes from the model's own choices."
+
+[finding]
+pattern = "Training rows: {training_rows}. From the model's own picks: {rows_from_own_picks}. From random or independent selection: {exploration_rows}."
+
+[question]
+pattern = "Would you accept a small share of random picks so the model can learn what it passes on?"
+why_it_matters = "A model that only sees outcomes of what it picked cannot learn what it missed, and its errors reinforce themselves."
+
+[resolving_evidence]
+text = "A share of random or independent selections in the training data, with picked and random outcomes compared."
+
+[[reopen]]
+fact = "exploration_rows"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "rows_from_own_picks"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "only own picks"
+expect = "triggered"
+facts = { training_rows = 400, rows_from_own_picks = 400, exploration_rows = 0 }
+
+[[fixtures]]
+name = "random control included"
+expect = "clear"
+facts = { training_rows = 400, rows_from_own_picks = 350, exploration_rows = 50 }
+
+[[fixtures]]
+name = "labels not from picks"
+expect = "clear"
+facts = { training_rows = 400, rows_from_own_picks = 0, exploration_rows = 0 }
+
+[[fixtures]]
+name = "selection not traced"
+expect = "insufficient_context"
+facts = { training_rows = 400, exploration_rows = 0 }

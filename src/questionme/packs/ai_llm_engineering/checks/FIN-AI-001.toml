@@ -1,0 +1,64 @@
+id = "FIN-AI-001"
+title = "Model output used as fact"
+version = "0.1.0"
+severity = "critical"
+kind = "assumption"
+knowledge = ["outputs_and_hallucination"]
+sources = ["ji-et-al-2023-hallucination", "nist-ai-600-1"]
+
+[applies_when]
+text = "A language model produces numbers, facts or labels that feed a decision, score or published result."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "decision", "signal"]
+
+[[context_needed]]
+fact = "model_outputs_traced"
+type = "int"
+source = "tool"
+description = "Model outputs traced to where they are used."
+
+[[context_needed]]
+fact = "unverified_outputs_used"
+type = "int"
+source = "tool"
+description = "Outputs used as inputs to a decision or published number with no check against a source or a calculation."
+
+[investigate]
+steps = [
+  "Trace each model output to what consumes it.",
+  "Mark outputs that carry facts or numbers (prices, dates, counts, names, labels).",
+  "Check whether each is verified against a source or recomputed in code before use.",
+]
+
+[trigger]
+expr = "model_outputs_traced > 0 and unverified_outputs_used > 0"
+text = "Model output feeds a decision without being checked."
+
+[finding]
+pattern = "Model outputs traced: {model_outputs_traced}. Used without verification: {unverified_outputs_used}, each with what it feeds."
+
+[question]
+pattern = "For each of these, is a wrong value an annoyance, or could it move money?"
+why_it_matters = "Language models state wrong facts and numbers fluently; one unverified value can flow into every decision downstream."
+
+[resolving_evidence]
+text = "Every fact or number from a model checked against a cited source or recomputed in code before use."
+
+[[reopen]]
+fact = "unverified_outputs_used"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "model-extracted EPS used directly"
+expect = "triggered"
+facts = { model_outputs_traced = 8, unverified_outputs_used = 2 }
+
+[[fixtures]]
+name = "all verified"
+expect = "clear"
+facts = { model_outputs_traced = 8, unverified_outputs_used = 0 }
+
+[[fixtures]]
+name = "consumers not traced"
+expect = "insufficient_context"
+facts = { model_outputs_traced = 8 }

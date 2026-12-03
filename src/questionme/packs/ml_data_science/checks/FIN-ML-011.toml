@@ -1,0 +1,69 @@
+id = "FIN-ML-011"
+title = "Feature importance read as cause"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["evaluation_and_calibration"]
+sources = ["lipton-2018", "strobl-et-al-2007"]
+
+[applies_when]
+text = "Feature importances or attributions are used to explain why something happens or to change a rule."
+target_tags = ["model", "signal", "engine", "research", "forecast", "report"]
+
+[[context_needed]]
+fact = "importance_claims"
+type = "int"
+source = "tool"
+description = "Claims or decisions based on feature importance or attribution."
+
+[[context_needed]]
+fact = "claims_tested_by_ablation"
+type = "int"
+source = "tool"
+description = "Of those, claims checked by removing or permuting the feature out of sample, or by an independent test."
+
+[investigate]
+steps = [
+  "List claims drawn from importances.",
+  "Re-run with the feature removed or permuted out of sample.",
+  "Check for correlated features sharing the credit.",
+]
+
+[trigger]
+expr = "importance_claims > claims_tested_by_ablation"
+text = "Importance scores are used as explanations without a test."
+
+[finding]
+pattern = "Claims from feature importance: {importance_claims}. Tested by ablation or an independent check: {claims_tested_by_ablation}."
+
+[question]
+pattern = "Which of these explanations are you about to act on?"
+why_it_matters = "Importance shows what the fitted model leans on, not what drives the market; correlated features split or steal credit."
+
+[resolving_evidence]
+text = "Each acted-on claim backed by an out-of-sample ablation or an independent test."
+
+[[reopen]]
+fact = "claims_tested_by_ablation"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "importance_claims"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "SHAP used to justify a rule"
+expect = "triggered"
+facts = { importance_claims = 3, claims_tested_by_ablation = 0 }
+
+[[fixtures]]
+name = "ablated"
+expect = "clear"
+facts = { importance_claims = 3, claims_tested_by_ablation = 3 }
+
+[[fixtures]]
+name = "tests not found"
+expect = "insufficient_context"
+facts = { importance_claims = 3 }

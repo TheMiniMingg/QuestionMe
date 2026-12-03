@@ -1,0 +1,73 @@
+id = "FIN-SW-005"
+title = "Dependencies are not pinned"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["dependencies_and_supply_chain"]
+sources = ["ladisa-et-al-2023", "pip-secure-installs"]
+
+[applies_when]
+text = "The target installs third-party packages in CI, on a server or on a schedule."
+target_tags = ["code", "system", "pipeline"]
+
+[[context_needed]]
+fact = "lockfile_present"
+type = "bool"
+source = "tool"
+description = "A lockfile with exact versions (and ideally hashes) is committed and used by installs."
+
+[[context_needed]]
+fact = "unpinned_direct_dependencies"
+type = "int"
+source = "tool"
+description = "Direct dependencies installed from a range or an unpinned name where no lockfile applies."
+
+[investigate]
+steps = [
+  "Find how each environment installs packages.",
+  "Check for a committed lockfile and whether installs use it.",
+  "List dependencies installed from ranges or bare names.",
+]
+
+[trigger]
+expr = "not lockfile_present or unpinned_direct_dependencies > 0"
+text = "Installs can pull in a different version than the one tested."
+
+[finding]
+pattern = "Lockfile used by installs: {lockfile_present}. Direct dependencies installed unpinned: {unpinned_direct_dependencies}."
+
+[question]
+pattern = "Should scheduled jobs install exactly what was tested, even if that means upgrading on purpose rather than automatically?"
+why_it_matters = "An unpinned install can change behaviour overnight with no code change, or pull in a compromised release."
+
+[resolving_evidence]
+text = "A lockfile with hashes, used by every install, with upgrades made as reviewed changes."
+
+[[reopen]]
+fact = "lockfile_present"
+change = "any"
+
+[[reopen]]
+fact = "unpinned_direct_dependencies"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "no lockfile"
+expect = "triggered"
+facts = { lockfile_present = false }
+
+[[fixtures]]
+name = "lockfile but cron installs ranges"
+expect = "triggered"
+facts = { lockfile_present = true, unpinned_direct_dependencies = 3 }
+
+[[fixtures]]
+name = "locked"
+expect = "clear"
+facts = { lockfile_present = true, unpinned_direct_dependencies = 0 }
+
+[[fixtures]]
+name = "unknown"
+expect = "insufficient_context"
+facts = { lockfile_present = true }

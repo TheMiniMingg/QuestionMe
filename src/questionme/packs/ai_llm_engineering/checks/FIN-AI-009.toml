@@ -1,0 +1,64 @@
+id = "FIN-AI-009"
+title = "A model loop has no budget cap"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["injection_and_agency"]
+sources = ["owasp-llm-top10-2025"]
+
+[applies_when]
+text = "Code calls a model in a loop, an agent, a retry or a scheduled job."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "scheduler"]
+
+[[context_needed]]
+fact = "model_loops"
+type = "int"
+source = "tool"
+description = "Loops, agents or schedules that call a model repeatedly."
+
+[[context_needed]]
+fact = "loops_without_cap"
+type = "int"
+source = "tool"
+description = "Of those, loops with no limit on iterations, tokens or spend."
+
+[investigate]
+steps = [
+  "Find every repeated model call.",
+  "Check for iteration, token and spend limits, and what happens when they are hit.",
+  "Estimate worst-case cost per run.",
+]
+
+[trigger]
+expr = "model_loops > 0 and loops_without_cap > 0"
+text = "A repeated model call can run without limit."
+
+[finding]
+pattern = "Repeated model call sites: {model_loops}. Without an iteration, token or spend cap: {loops_without_cap}."
+
+[question]
+pattern = "What is the most one run of each of these should be allowed to spend?"
+why_it_matters = "An agent stuck in a loop, or a retry on a persistent error, can spend a month's budget in hours."
+
+[resolving_evidence]
+text = "Iteration, token and spend caps on every loop, enforced in code and tested."
+
+[[reopen]]
+fact = "loops_without_cap"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "agent with no max steps"
+expect = "triggered"
+facts = { model_loops = 3, loops_without_cap = 1 }
+
+[[fixtures]]
+name = "all capped"
+expect = "clear"
+facts = { model_loops = 3, loops_without_cap = 0 }
+
+[[fixtures]]
+name = "caps not read"
+expect = "insufficient_context"
+facts = { model_loops = 3 }

@@ -1,0 +1,70 @@
+id = "FIN-MO-010"
+title = "Model outputs shown without their uncertainty or limits"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["assumptions_and_sensitivity"]
+sources = ["saltelli-et-al-2020", "box-1976"]
+
+[applies_when]
+text = "Model outputs are shown to a person who acts on them (probabilities, fair values, expected moves, targets)."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "dashboard", "report"]
+
+[[context_needed]]
+fact = "outputs_displayed"
+type = "int"
+source = "tool"
+description = "Kinds of model output shown to people."
+
+[[context_needed]]
+fact = "outputs_with_uncertainty"
+type = "int"
+source = "tool"
+description = "Of those, outputs shown with an interval, error band or stated limits."
+
+[investigate]
+steps = [
+  "List model outputs on pages, reports and notifications.",
+  "Check whether each carries an interval, error band or stated limits.",
+  "Compute the interval where the tools can.",
+]
+calcs = ["bootstrap_ci"]
+
+[trigger]
+expr = "outputs_displayed > outputs_with_uncertainty"
+text = "Some model outputs are shown as exact numbers with no sense of how uncertain they are."
+
+[finding]
+pattern = "Model outputs shown: {outputs_displayed}. Shown with uncertainty or limits: {outputs_with_uncertainty}; computed intervals for the others are attached."
+
+[question]
+pattern = "For which of these outputs would seeing the range change what you do?"
+why_it_matters = "A precise-looking number invites more trust than the model has earned."
+
+[resolving_evidence]
+text = "An interval or stated limits beside each displayed model output."
+
+[[reopen]]
+fact = "outputs_with_uncertainty"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "outputs_displayed"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "fair value with no band"
+expect = "triggered"
+facts = { outputs_displayed = 6, outputs_with_uncertainty = 2 }
+
+[[fixtures]]
+name = "all banded"
+expect = "clear"
+facts = { outputs_displayed = 6, outputs_with_uncertainty = 6 }
+
+[[fixtures]]
+name = "pages not read"
+expect = "insufficient_context"
+facts = { outputs_displayed = 6 }
