@@ -22,13 +22,14 @@ from questionme.exams.framework import (
     pick,
     registered_generators,
 )
-from questionme.exams.runner import ExamRun, parse_answer, run_exam
+from questionme.exams.runner import ExamRun, ExamRunAborted, parse_answer, run_exam
 
 __all__ = [
     "AnswerField",
     "Computed",
     "ExamGenerationError",
     "ExamRun",
+    "ExamRunAborted",
     "GenContext",
     "ItemDraft",
     "PackExam",
