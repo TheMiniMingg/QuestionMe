@@ -53,6 +53,8 @@ DELIVERIES_DIRNAME = "deliveries"
 FINISHED_REVIEW = frozenset({ReviewStatus.DONE, ReviewStatus.FAILED, ReviewStatus.CANCELLED})
 #: How far back "already pushed" is checked.
 PUSHED_LOOKBACK = timedelta(days=60)
+#: The most questions one critical push carries (``Delivery.max_questions`` allows 30).
+MAX_PUSHED = 30
 
 
 class NotifyError(RuntimeError):
@@ -528,6 +530,11 @@ def push_critical(
     if not fresh:
         return None
     fresh.sort(key=rank_key)
+    # A delivery holds at most MAX_PUSHED questions; the rest are named in the body and
+    # stay open for the digest. Without the cap the record is refused and every later tick
+    # fails at this step (its `since` never moves on), so nothing else gets delivered.
+    more = len(fresh) - MAX_PUSHED
+    fresh = fresh[:MAX_PUSHED]
     delivery = store.deliveries.add(
         Delivery(
             id=Delivery.make_id(),
@@ -537,9 +544,14 @@ def push_critical(
             details={"critical": True},
         )
     )
-    body = "\n".join(
-        [f"# {delivery.title}", "", *(question_block(store, q, i) for i, q in enumerate(fresh, 1))]
-    )
+    lines = [
+        f"# {delivery.title}",
+        "",
+        *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
+    ]
+    if more > 0:
+        lines += ["", f"{more} more critical question(s): `questionme questions`."]
+    body = "\n".join(lines)
     target = store.targets.get(fresh[0].target_id)
     return send_now(
         store,
