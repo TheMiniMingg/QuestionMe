@@ -1,0 +1,162 @@
+"""Model calls for the review loop: structured output, metered, cost-logged.
+
+Every call goes through :class:`ModelClient`, which
+
+* checks the review's budget before calling and charges the cost afterwards;
+* stores exactly one :class:`~questionme.schemas.CostRecord` per call (with the review id);
+* asks for JSON matching a Pydantic model and validates it, retrying once with the error;
+* remembers the exact model version that answered, for question provenance.
+
+The model only reasons and words things. It never supplies a number shown to the user and
+never settles a hypothesis on its own; see ``review/loop.py`` for how that is enforced.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from questionme.models.base import (
+    Message,
+    ModelError,
+    ModelProvider,
+    ModelRequest,
+    ModelResponse,
+    cost_record_for,
+)
+from questionme.review.budget import BudgetMeter
+from questionme.schemas import QuestionProvenance, content_hash
+from questionme.store import Store
+
+#: Bumped when any review prompt changes meaningfully; stored on questions as prompt_id.
+PROMPT_VERSION = "w6.1"
+
+
+class StepOutput(BaseModel):
+    """Base for structured model output: lenient about extra keys, strict about types."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class StepError(RuntimeError):
+    """A model step failed (provider error or output that never validated)."""
+
+
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+
+
+def parse_json_text(text: str) -> object:
+    """Parse JSON from model text, tolerating a code fence or leading prose."""
+    stripped = _FENCE.sub("", text.strip()).strip()
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        start = min((i for i in (stripped.find("{"), stripped.find("[")) if i >= 0), default=-1)
+        if start < 0:
+            raise
+        return json.loads(stripped[start:])
+
+
+class ModelClient:
+    """One provider and model, bound to one review's store, meter and id."""
+
+    def __init__(
+        self,
+        provider: ModelProvider,
+        model: str,
+        *,
+        store: Store | None = None,
+        meter: BudgetMeter | None = None,
+        review_id: str | None = None,
+        max_tokens: int = 4096,
+        temperature: float | None = 0.0,
+    ) -> None:
+        self.provider = provider
+        self.model = model
+        self.store = store
+        self.meter = meter
+        self.review_id = review_id
+        self.max_tokens = max_tokens
+        self.temperature = temperature
+        self.exact_model: str | None = None
+        """The exact model version from the latest response."""
+        self.calls = 0
+
+    async def structured[T: StepOutput](
+        self, purpose: str, *, system: str, prompt: str, output: type[T]
+    ) -> T:
+        """Ask for JSON matching ``output``; validate it, retrying once with the error."""
+        schema = output.model_json_schema()
+        messages = [Message(role="user", content=prompt)]
+        last_error = ""
+        for attempt in range(2):
+            if attempt:
+                messages = [
+                    *messages,
+                    Message(
+                        role="user",
+                        content=f"That output was invalid: {last_error}. "
+                        "Reply again with only JSON matching the schema.",
+                    ),
+                ]
+            response = await self._call(purpose, system, messages, schema)
+            try:
+                if response.parsed is not None:
+                    return output.model_validate(response.parsed)
+                return output.model_validate(parse_json_text(response.text))
+            except (ValidationError, json.JSONDecodeError, ValueError) as exc:
+                last_error = str(exc)[:1500]
+                said = response.text
+                if not said.strip() and response.parsed is not None:
+                    # Native structured output leaves text empty; an empty assistant turn
+                    # would be rejected, so echo back what was parsed.
+                    said = json.dumps(response.parsed, default=str)
+                messages = [*messages, Message(role="assistant", content=(said or "{}")[:4000])]
+        raise StepError(f"{purpose}: model output did not validate: {last_error}")
+
+    async def _call(
+        self, purpose: str, system: str, messages: list[Message], schema: dict[str, object]
+    ) -> ModelResponse:
+        if self.meter is not None:
+            self.meter.ensure_available()
+        request = ModelRequest(
+            model=self.model,
+            purpose=purpose,
+            system=system,
+            messages=messages,
+            response_schema=schema,
+            review_id=self.review_id,
+            max_tokens=self.max_tokens,
+            temperature=self.temperature,
+        )
+        try:
+            response = await self.provider.complete(request)
+        except ModelError as exc:
+            raise StepError(f"{purpose}: model call failed: {exc}") from exc
+        self.calls += 1
+        self.exact_model = response.model
+        record = cost_record_for(self.provider, request, response)
+        if self.store is not None:
+            self.store.cost_records.add(record)
+        if self.meter is not None:
+            self.meter.charge_cost(record.cost_usd)
+        return response
+
+    def provenance(
+        self,
+        purpose: str,
+        system: str,
+        *,
+        pack_refs: list[str] | None = None,
+        check_id: str | None = None,
+    ) -> QuestionProvenance:
+        return QuestionProvenance(
+            provider=self.provider.name,
+            model=self.exact_model or self.model,
+            pack_refs=sorted(set(pack_refs or [])),
+            check_id=check_id,
+            prompt_id=f"{purpose}@{PROMPT_VERSION}",
+            prompt_hash=content_hash(system),
+        )

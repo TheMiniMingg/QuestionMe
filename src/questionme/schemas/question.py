@@ -8,7 +8,7 @@ from typing import ClassVar, Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
-from questionme.schemas.common import Domain, QMModel, Record, RecordId, Severity, utcnow
+from questionme.schemas.common import Actor, Domain, QMModel, Record, RecordId, Severity, utcnow
 
 
 class QuestionKind(StrEnum):
@@ -94,6 +94,21 @@ class QuestionProvenance(QMModel):
         return refs
 
 
+class Reopen(QMModel):
+    """A closed question put back to ``open`` because what it depends on changed materially.
+
+    Reopening is QuestionMe's own act (never a tap), so it is recorded on the question with
+    the reason and the review or snapshot that showed the change.
+    """
+
+    at: AwareDatetime = Field(default_factory=utcnow)
+    by: Actor = Field(default_factory=Actor.system)
+    previous_status: QuestionStatus
+    reason: str = Field(min_length=1, max_length=2000)
+    review_id: RecordId | None = None
+    snapshot_id: RecordId | None = None
+
+
 class Question(Record):
     kind_name: ClassVar[str] = "question"
 
@@ -123,6 +138,13 @@ class Question(Record):
     quality: QualitySignal = QualitySignal.NONE
     follow_up_of: RecordId | None = None
     updated_at: AwareDatetime = Field(default_factory=utcnow)
+    fingerprint: str | None = Field(default=None, max_length=200)
+    """What it asks about, independent of wording (target, check or hypothesis). Used to
+    find the same question asked again in a later review."""
+    stale_since: AwareDatetime | None = None
+    """Set when evidence or claims it rests on went stale; the next review rechecks it."""
+    reopens: list[Reopen] = Field(default_factory=list)
+    """Each time QuestionMe put it back to ``open`` after a material change."""
 
     @property
     def is_hypothetical(self) -> bool:

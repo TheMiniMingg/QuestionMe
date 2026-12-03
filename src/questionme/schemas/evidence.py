@@ -8,7 +8,7 @@ tools, never by a user's tap or an assistant's proposal.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import ClassVar, Self
+from typing import Any, ClassVar, Self
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -74,6 +74,23 @@ class Evidence(Record):
     sources: list[SourceRef] = Field(default_factory=list)
     verification: Verification | None = None
     updated_at: AwareDatetime = Field(default_factory=utcnow)
+    stale_since: AwareDatetime | None = None
+    """When something it depends on changed (set together with status ``stale``)."""
+    stale_reason: str | None = Field(default=None, max_length=2000)
+    status_before_stale: EvidenceStatus | None = None
+    """What it showed before it went stale, kept for history; it no longer counts."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_stale(cls, data: Any) -> Any:
+        """Evidence stored as ``stale`` before ``stale_since`` existed still loads."""
+        if (
+            isinstance(data, dict)
+            and data.get("status") in (EvidenceStatus.STALE, EvidenceStatus.STALE.value)
+            and data.get("stale_since") is None
+        ):
+            data = {**data, "stale_since": data.get("updated_at") or data.get("created_at")}
+        return data
 
     @model_validator(mode="after")
     def _verified_states_need_verification(self) -> Self:
@@ -82,4 +99,6 @@ class Evidence(Record):
             and self.verification is None
         ):
             raise ValueError(f"evidence can only be {self.status} with a verification")
+        if (self.status is EvidenceStatus.STALE) != (self.stale_since is not None):
+            raise ValueError("stale evidence records stale_since, and only stale evidence does")
         return self

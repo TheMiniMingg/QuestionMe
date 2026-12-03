@@ -1,0 +1,23 @@
+{
+ "realtime_start": "2020-04-29",
+ "realtime_end": "2020-04-29",
+ "seriess": [
+  {
+   "id": "QMTEST",
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-05-27",
+   "title": "QuestionMe Test Series (fake)",
+   "observation_start": "2019-01-01",
+   "observation_end": "2020-01-01",
+   "frequency": "Quarterly",
+   "frequency_short": "Q",
+   "units": "Billions of Dollars",
+   "units_short": "Bil. of $",
+   "seasonal_adjustment": "Seasonally Adjusted Annual Rate",
+   "seasonal_adjustment_short": "SAAR",
+   "last_updated": "2020-04-29 07:52:01-05",
+   "popularity": 1,
+   "notes": "Invented data for tests."
+  }
+ ]
+}

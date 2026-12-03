@@ -299,3 +299,82 @@ def test_review_can_stop_for_missing_context() -> None:
     )
     assert done.stop_reason is StopReason.NEEDS_CONTEXT
     assert StopReason("needs_context") is StopReason.NEEDS_CONTEXT
+
+
+# -- memory and responses (W9 contracts) ---------------------------------------------------
+
+
+def test_problem_links_need_who_made_them_and_none_is_the_users_call() -> None:
+    from questionme.schemas import Problem
+
+    t = target()
+    q = question(t)
+    base = {"id": Problem.make_id(), "title": "FAKE problem", "reported_by": Actor.user()}
+    with pytest.raises(ValidationError, match="records who made it"):
+        Problem.model_validate({**base, "earlier_question_id": q.id})
+    with pytest.raises(ValidationError, match="only set with a link decision"):
+        Problem.model_validate({**base, "linked_by": Actor.user()})
+    claude = Actor(kind=ActorKind.ASSISTANT, name="claude")
+    proposed = Problem.model_validate({**base, "earlier_question_id": q.id, "linked_by": claude})
+    assert not proposed.link_confirmed
+    assert not proposed.link_decided
+    mine = Problem.model_validate({**base, "earlier_question_id": q.id, "linked_by": Actor.user()})
+    assert mine.link_confirmed
+    assert mine.link_decided
+    with pytest.raises(ValidationError, match="only the user"):
+        Problem.model_validate({**base, "no_earlier_question": True, "linked_by": claude})
+    with pytest.raises(ValidationError, match="both link"):
+        Problem.model_validate(
+            {
+                **base,
+                "no_earlier_question": True,
+                "earlier_question_id": q.id,
+                "linked_by": Actor.user(),
+            }
+        )
+    missed = Problem.model_validate(
+        {**base, "no_earlier_question": True, "linked_by": Actor.user()}
+    )
+    assert missed.link_decided
+    assert not missed.link_confirmed
+
+
+def test_stale_evidence_records_when_and_keeps_what_it_showed() -> None:
+    from questionme.schemas import utcnow
+
+    t = target()
+    e = evidence(t)
+    with pytest.raises(ValidationError, match="stale_since"):
+        Evidence.model_validate({**e.model_dump(), "stale_since": utcnow()})
+    stale = Evidence.model_validate(
+        {
+            **e.model_dump(),
+            "status": EvidenceStatus.STALE,
+            "stale_since": utcnow(),
+            "status_before_stale": EvidenceStatus.SUPPORTED,
+            "stale_reason": "engine.py changed",
+        }
+    )
+    assert stale.verification is not None  # history kept; it just no longer counts
+    # Evidence stored as stale before stale_since existed still loads.
+    legacy = {**e.model_dump(mode="json"), "status": "stale"}
+    legacy.pop("stale_since")
+    loaded = Evidence.model_validate(legacy)
+    assert loaded.stale_since == e.updated_at
+
+
+def test_reopens_and_fingerprint_round_trip_on_questions() -> None:
+    from questionme.schemas import QuestionStatus, Reopen
+
+    t = target()
+    q = question(t).model_copy(
+        update={
+            "fingerprint": "chk:FIN-BT-001",
+            "reopens": [
+                Reopen(previous_status=QuestionStatus.ADDRESSED_NO_ACTION, reason="threshold hit")
+            ],
+        }
+    )
+    again = Question.model_validate_json(q.model_dump_json())
+    assert again == q
+    assert again.reopens[0].by.kind is ActorKind.SYSTEM
