@@ -22,8 +22,10 @@ Rules the framework enforces, so a generator cannot quietly break them:
 * **The answer check is the one the spec names.** For a family whose ``answer_check`` is
   ``calc:<capability>``, at least one call per item must go to a function that
   :func:`questionme.calc.capabilities.functions_for` lists for that capability.
-* **Items are reproducible.** The same seed gives the same items; a new seed gives new
-  numbers. A generator draws randomness only from ``ctx.rng`` (or ``ctx.np_rng``).
+* **Items are reproducible.** The same seed gives the same prompts and answer keys; a new
+  seed gives new numbers. The ``calc:`` references are provenance for each run's
+  calculations, so they differ between runs. A generator draws randomness only from
+  ``ctx.rng`` (or ``ctx.np_rng``).
 
 Generators live in ``questionme/exams/generators/<pack_id>.py`` and are found
 automatically; a private package can add its own through the ``questionme.exams``
@@ -36,6 +38,7 @@ import hashlib
 import json
 import math
 import random
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
@@ -138,6 +141,7 @@ class AnswerField:
     rel_tol: float = 0.0
     abs_tol: float = 0.0
     calc_ref: str | None = None
+    calc_path: str | None = None
 
     def expected(self) -> dict[str, JSONValue]:
         out: dict[str, JSONValue] = {
@@ -155,6 +159,10 @@ class AnswerField:
 
 
 _NAME_OK = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+#: Smallest usable tolerance band. A key whose relative band is narrower than this (a key
+#: of zero, or float noise near it) needs an explicit ``abs_tol``.
+_MIN_TOLERANCE = 1e-12
 
 
 def _check_name(name: str) -> None:
@@ -184,6 +192,10 @@ def number(
         raise ExamGenerationError(f"answer {name!r} needs a positive tolerance")
     if not math.isfinite(value):
         raise ExamGenerationError(f"answer {name!r} is not finite")
+    if abs_tol == 0 and abs(float(value)) * rel_tol < _MIN_TOLERANCE:
+        raise ExamGenerationError(
+            f"answer {name!r} is zero or near zero; give it an abs_tol so a right answer can match"
+        )
     return AnswerField(
         name=name,
         kind="number",
@@ -192,6 +204,7 @@ def number(
         rel_tol=rel_tol,
         abs_tol=abs_tol,
         calc_ref=value.ref,
+        calc_path=value.path,
     )
 
 
@@ -303,7 +316,6 @@ def _discover() -> None:
     global _discovered
     if _discovered:
         return
-    _discovered = True
     import importlib
     import pkgutil
     from importlib.metadata import entry_points
@@ -315,6 +327,8 @@ def _discover() -> None:
             importlib.import_module(f"{pkg.__name__}.{mod.name}")
     for ep in entry_points(group="questionme.exams"):
         ep.load()
+    # Only now: a failed import must fail again next time, not leave a partial registry.
+    _discovered = True
 
 
 def registered_generators() -> dict[str, Generator]:
@@ -375,12 +389,53 @@ def _check_draft(draft: ItemDraft, family: ExamFamily, calls: Sequence[CalcResul
                 f"{family.id}: answer_check is {family.answer_check} but no call went to "
                 f"{sorted(allowed)}"
             )
-    refs = {c.ref for c in calls}
+    by_ref = {c.ref: c for c in calls if c.ok}
     for a in draft.answers:
-        if a.kind == "number" and a.calc_ref not in refs:
+        if a.kind != "number":
+            continue
+        call = by_ref.get(a.calc_ref or "")
+        if call is None:
             raise ExamGenerationError(
                 f"{family.id}: answer {a.name!r} cites a calculation from another item"
             )
+        # The value must be what that call output at that path (not a hand-made Computed),
+        # and not one of the call's own inputs echoed back.
+        found = _at_path(call.outputs, a.calc_path or "")
+        if not _is_number(found) or float(found) != a.value:
+            raise ExamGenerationError(
+                f"{family.id}: answer {a.name!r} does not match {a.calc_path!r} of its calculation"
+            )
+        echoed = call.inputs.get(a.calc_path or "")
+        if (
+            isinstance(echoed, int | float)
+            and not isinstance(echoed, bool)
+            and float(echoed) == a.value
+        ):
+            raise ExamGenerationError(
+                f"{family.id}: answer {a.name!r} is an input of its calculation, not a result"
+            )
+
+
+_PATH_PART = re.compile(r"([^.\[\]]+)|\[(\d+)\]")
+
+
+def _at_path(value: Any, path: str) -> Any:
+    """The element of a calc's outputs at a ``Computed.path`` such as ``rows[2].lower``."""
+    for key, index in _PATH_PART.findall(path):
+        if key:
+            if not isinstance(value, Mapping) or key not in value:
+                return None
+            value = value[key]
+        else:
+            i = int(index)
+            if not isinstance(value, list) or i >= len(value):
+                return None
+            value = value[i]
+    return value
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def build_item(
@@ -414,16 +469,27 @@ def build_item(
 # --------------------------------------------------------------------------------------
 
 
+_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$")
+
+
 def _as_float(v: object) -> float | None:
     if isinstance(v, bool):
         return None
     if isinstance(v, int | float):
-        return float(v) if math.isfinite(v) else None
+        try:
+            f = float(v)
+        except OverflowError:  # an int too large for a float
+            return None
+        return f if math.isfinite(f) else None
     if isinstance(v, str):
-        s = v.strip().replace(",", "")
+        s = v.strip()
+        if "," in s:
+            if not _THOUSANDS.match(s):
+                return None  # "0,05" may be a decimal comma; never guess
+            s = s.replace(",", "")
         try:
             f = float(s)
-        except ValueError:
+        except (ValueError, OverflowError):
             return None
         return f if math.isfinite(f) else None
     return None
@@ -465,10 +531,12 @@ def _field_ok(spec: Mapping[str, Any], got: object) -> bool:
     return False
 
 
-def grade_answer(item: ExamItem, answer: Mapping[str, object] | None) -> ExamGrade:
+def grade_answer(item: ExamItem, answer: object) -> ExamGrade:
     """Correct only if every expected key is present and right. Extra keys are ignored."""
-    if answer is None:
+    if not isinstance(answer, Mapping):
         return ExamGrade(item_id=item.id, correct=False, detail="no parseable answer")
+    if not item.expected:
+        return ExamGrade(item_id=item.id, correct=False, detail="item has no answer key")
     wrong = [
         name
         for name, spec in item.expected.items()
@@ -538,7 +606,8 @@ class PackExam:
 
     def generate(self, seed: int, n: int | None = None) -> list[ExamItem]:
         """``n`` items (default ``items_per_run``), cycling through every family so each
-        is covered once ``n`` reaches the family count. Same seed, same items."""
+        is covered once ``n`` reaches the family count. Same seed, same prompts and keys
+        (``calc_refs`` name each run's own calculations)."""
         count = self.items_per_run if n is None else n
         families = list(self.pack.exam_spec.families)
         order = families[:]

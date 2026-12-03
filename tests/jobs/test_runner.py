@@ -82,10 +82,15 @@ def test_recover_marks_abandoned_running_reviews_failed() -> None:
             fresh.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
         )
         waiting = queued(store)
-        assert recover_interrupted(store) == [waiting.id]
+        to_run = recover_interrupted(store)
         assert store.reviews.require(review.id).status is ReviewStatus.FAILED
         assert "interrupted" in (store.reviews.require(review.id).error or "")
         assert store.reviews.require(fresh.id).status is ReviewStatus.RUNNING
+        # The interrupted review's work is picked up by a new review (W9 resume), once.
+        (resumed,) = [r for r in store.reviews.find() if r.resumed_from == review.id]
+        assert resumed.status is ReviewStatus.QUEUED
+        assert set(to_run) == {waiting.id, resumed.id}
+        assert set(recover_interrupted(store)) == {waiting.id, resumed.id}
 
 
 def test_worker_runs_one_queued_review(monkeypatch) -> None:
