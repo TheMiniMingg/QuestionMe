@@ -288,6 +288,10 @@ def test_macos_strict_profile_text() -> None:
     assert p.startswith("(version 1)\n(deny default)")
     assert '(subpath "/opt/py")' in p
     assert '(allow file-write* (subpath "/private/var/s"))' in p
+    # dyld may map code from the Python install, never from the writable scratch folder.
+    mapped = p.split("(allow file-map-executable", 1)[1].split(")\n(", 1)[0]
+    assert '(subpath "/opt/py")' in mapped
+    assert "/private/var/s" not in mapped
     assert "network" not in p
     assert "process-fork" not in p  # denied by default
 

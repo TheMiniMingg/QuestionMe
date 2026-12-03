@@ -155,12 +155,17 @@ def macos_strict_profile(scratch: str, python: str, read_paths: Sequence[str]) -
         | {p for p in (*read_paths, *MACOS_SYSTEM_READS) if p}
     )
     read_rules = "\n".join(f"  (subpath {_sbpl_string(p)})" for p in reads)
+    # dyld maps the interpreter and its extension modules (numpy's .so files) as code,
+    # which is its own operation (file-map-executable), not covered by file-read*: without
+    # it dyld aborts the process at startup with SIGABRT.
     return f"""(version 1)
 (deny default)
 (allow process-exec {allow_exec})
 (allow signal (target self))
 (allow sysctl-read)
 (allow file-read-metadata)
+(allow file-map-executable
+{read_rules})
 (allow file-read*
 {read_rules}
   (subpath {root})

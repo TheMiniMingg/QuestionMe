@@ -38,6 +38,12 @@ jobs:
         run: uv run pyright
       - name: Tests (fail if a test writes inside the repo)
         run: uv run pytest
+      - name: Sandbox denials (macOS, on failure)
+        if: failure() && runner.os == 'macOS'
+        run: |
+          log show --last 15m --style compact \
+            --predicate 'sender == "Sandbox" OR eventMessage CONTAINS "deny("' \
+            | grep -i "deny" | tail -n 200 || true
       - name: CLI smoke test
         run: |
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"

@@ -1,0 +1,49 @@
+trade_id,ticker,side,opened_at,closed_at,written_at,edited_at,rule_signal,followed_rule,stated_probability,exit_plan,entry_price,exit_price,quantity,pnl_usd,note
+T001,ZZCD,short,2025-01-06T09:41,2025-01-10T15:31,2025-01-06T10:13,,enter_short,yes,0.75,stop 5% above entry; out if no follow-through in 5 days,62.4,65.01,100,-261.0,signal fired at the open
+T002,DEMO,long,2025-01-13T09:41,2025-01-17T15:31,2025-01-13T09:53,,skip,no,0.8,stop 5% below entry; out if no follow-through in 5 days,111.54,106.06,200,-1096.0,wanted to win back the last one; signal was close enough
+T003,ZZAB,long,2025-01-20T09:41,2025-01-23T15:31,2025-01-20T10:13,,enter_long,yes,0.6,stop 4% below entry; target 8% higher; out after 10 trading days,96.18,93.14,200,-608.0,relative strength vs sector
+T004,ZZCD,long,2025-01-27T09:41,2025-01-28T15:31,2025-01-27T09:55,,skip,no,0.6,stop past the 20-day low; target the prior high,99.48,96.31,50,-158.5,rule said skip; I had a feeling about this one
+T005,ZZAB,long,2025-02-03T09:41,2025-02-06T15:31,2025-02-03T09:53,,enter_long,yes,0.8,stop 3% below entry; trail at 3% once 5% in profit,115.33,118.15,100,282.0,earnings drift setup
+T006,DEMO,long,2025-02-10T09:41,2025-02-11T15:31,2025-02-10T10:21,,enter_long,yes,0.75,,65.13,66.42,200,258.0,relative strength vs sector
+T007,DEMO,short,2025-02-17T09:41,2025-02-18T15:31,2025-02-17T10:07,,enter_short,yes,0.8,stop 3% above entry; trail at 3% once 5% in profit,29.75,28.6,200,230.0,pullback to the 20-day average
+T008,ZZQM,short,2025-02-24T09:41,2025-02-26T15:31,2025-02-24T09:46,,enter_short,yes,0.75,stop past the 20-day high; target the prior low,33.57,31.95,50,81.0,signal fired at the open
+T009,ZZAB,long,2025-03-03T09:41,2025-03-05T15:31,2025-03-03T09:53,,enter_long,yes,0.7,stop past the 20-day low; target the prior high,27.92,27.16,50,-38.0,signal fired at the open
+T010,ZZQM,long,2025-03-10T09:41,2025-03-11T15:31,2025-03-10T09:53,2025-03-12T17:31,skip,no,0.7,stop 5% below entry; out if no follow-through in 5 days,90.71,88.51,100,-220.0,wanted to win back the last one; signal was close enough; updated reasoning after the move
+T011,ZZAB,long,2025-03-17T09:41,2025-03-20T15:31,2025-03-17T10:04,,enter_long,yes,0.65,stop 5% below entry; out if no follow-through in 5 days,69.23,68.03,150,-180.0,pullback to the 20-day average
+T012,ZZCD,long,2025-03-24T09:41,2025-03-28T15:31,2025-03-24T10:21,,skip,no,0.75,stop 4% below entry; target 8% higher; out after 10 trading days,36.84,36.12,150,-108.0,rule said skip; I had a feeling about this one
+T013,ZZAB,long,2025-03-31T09:41,2025-04-01T15:31,2025-03-31T10:06,,enter_long,yes,0.75,stop 3% below entry; trail at 3% once 5% in profit,56.72,58.96,100,224.0,earnings drift setup
+T014,ZZAB,long,2025-04-07T09:41,2025-04-08T15:31,2025-04-07T09:47,,enter_long,yes,0.65,,73.84,72.26,200,-316.0,clean breakout on volume
+T015,ZZAB,long,2025-04-14T09:41,2025-04-17T15:31,2025-04-14T09:49,,skip,no,0.8,stop 4% below entry; target 8% higher; out after 10 trading days,50.17,48.99,50,-59.0,wanted to win back the last one; signal was close enough
+T016,ZZCD,long,2025-04-21T09:41,2025-04-22T15:31,2025-04-21T09:53,,enter_long,yes,0.75,stop past the 20-day low; target the prior high,89.35,92.63,50,164.0,pullback to the 20-day average
+T017,ZZQM,long,2025-04-28T09:41,2025-05-01T15:31,2025-04-28T09:58,,enter_long,yes,0.75,stop 4% below entry; target 8% higher; out after 10 trading days,33.77,35.63,100,186.0,relative strength vs sector
+T018,DEMO,long,2025-05-05T09:41,2025-05-07T15:31,2025-05-05T10:06,,skip,no,0.6,stop 3% below entry; trail at 3% once 5% in profit,52.82,54.12,200,260.0,rule said skip; strong tape
+T019,ZZQM,long,2025-05-12T09:41,2025-05-13T15:31,2025-05-12T10:21,,enter_long,yes,0.6,stop 4% below entry; target 8% higher; out after 10 trading days,92.44,90.65,50,-89.5,pullback to the 20-day average
+T020,ZZAB,long,2025-05-19T09:41,2025-05-21T15:31,2025-05-19T10:05,,skip,no,0.75,stop 3% below entry; trail at 3% once 5% in profit,83.39,81.07,100,-232.0,rule said skip; I had a feeling about this one
+T021,ZZAB,long,2025-05-26T09:41,2025-05-27T15:31,2025-05-26T09:44,,enter_long,yes,0.75,stop 3% below entry; trail at 3% once 5% in profit,55.64,58.02,50,119.0,relative strength vs sector
+T022,DEMO,long,2025-06-02T09:41,2025-06-03T15:31,2025-06-02T10:19,,enter_long,yes,0.8,stop 5% below entry; out if no follow-through in 5 days,56.73,58.14,100,141.0,clean breakout on volume
+T023,DEMO,long,2025-06-09T09:41,2025-06-10T15:31,2025-06-09T10:05,,enter_long,yes,0.65,,70.01,68.75,100,-126.0,pullback to the 20-day average
+T024,ZZQM,long,2025-06-16T09:41,2025-06-17T15:31,2025-06-16T10:04,,skip,no,0.8,stop 3% below entry; trail at 3% once 5% in profit,52.53,51.76,100,-77.0,wanted to win back the last one; signal was close enough
+T025,ZZQM,long,2025-06-23T09:41,2025-06-25T15:31,2025-06-23T10:10,,enter_long,yes,0.75,stop past the 20-day low; target the prior high,72.19,74.32,50,106.5,earnings drift setup
+T026,DEMO,long,2025-06-30T09:41,2025-07-01T15:31,2025-06-30T09:57,,enter_long,yes,0.7,stop 4% below entry; target 8% higher; out after 10 trading days,28.72,27.72,150,-150.0,earnings drift setup
+T027,ZZAB,short,2025-07-07T09:41,2025-07-08T15:31,2025-07-07T10:15,2025-07-09T17:31,skip,no,0.7,stop 4% above entry; target 8% lower; out after 10 trading days,49.39,50.66,200,-254.0,rule said skip; I had a feeling about this one; updated reasoning after the move
+T028,ZZQM,long,2025-07-14T09:41,2025-07-15T15:31,2025-07-14T10:02,,enter_long,yes,0.65,stop 4% below entry; target 8% higher; out after 10 trading days,92.05,96.87,150,723.0,clean breakout on volume
+T029,ZZQM,long,2025-07-21T09:41,2025-07-25T15:31,2025-07-21T10:20,,enter_long,yes,0.8,stop 3% below entry; trail at 3% once 5% in profit,90.81,93.77,200,592.0,clean breakout on volume
+T030,ZZAB,long,2025-07-28T09:41,2025-08-01T15:31,2025-07-28T10:03,,enter_long,yes,0.75,stop 5% below entry; out if no follow-through in 5 days,38.7,40.98,200,456.0,signal fired at the open
+T031,ZZAB,long,2025-08-04T09:41,2025-08-08T15:31,2025-08-04T09:53,,enter_long,yes,0.65,,98.8,102.8,200,800.0,relative strength vs sector
+T032,ZZQM,long,2025-08-11T09:41,2025-08-12T15:31,2025-08-11T10:03,,enter_long,yes,0.75,stop 4% below entry; target 8% higher; out after 10 trading days,110.61,105.39,100,-522.0,clean breakout on volume
+T033,DEMO,long,2025-08-18T09:41,2025-08-22T15:31,2025-08-18T09:52,,skip,no,0.6,stop 4% below entry; target 8% higher; out after 10 trading days,57.44,56.35,50,-54.5,wanted to win back the last one; signal was close enough
+T034,ZZQM,long,2025-08-25T09:41,2025-08-29T15:31,2025-08-25T10:19,,enter_long,yes,0.7,stop 4% below entry; target 8% higher; out after 10 trading days,47.97,46.18,200,-358.0,pullback to the 20-day average
+T035,ZZCD,long,2025-09-01T09:41,2025-09-04T15:31,2025-09-01T10:15,,skip,no,0.7,stop 3% below entry; trail at 3% once 5% in profit,73.03,69.98,100,-305.0,rule said skip; I had a feeling about this one
+T036,ZZAB,short,2025-09-08T09:41,2025-09-10T15:31,2025-09-08T10:14,,enter_short,yes,0.65,stop 3% above entry; trail at 3% once 5% in profit,105.48,107.67,100,-219.0,relative strength vs sector
+T037,ZZAB,long,2025-09-15T09:41,2025-09-19T15:31,2025-09-15T10:19,,skip,no,0.65,stop past the 20-day low; target the prior high,81.13,77.78,100,-335.0,wanted to win back the last one; signal was close enough
+T038,ZZCD,long,2025-09-22T09:41,2025-09-26T15:31,2025-09-22T10:06,,enter_long,yes,0.65,,49.33,51.72,50,119.5,pullback to the 20-day average
+T039,DEMO,long,2025-09-29T09:41,2025-10-03T15:31,2025-09-29T10:02,,enter_long,yes,0.75,stop 5% below entry; out if no follow-through in 5 days,110.7,109.04,100,-166.0,signal fired at the open
+T040,DEMO,long,2025-10-06T09:41,2025-10-10T15:31,2025-10-06T10:21,,skip,no,0.7,stop past the 20-day low; target the prior high,52.65,50.72,150,-289.5,rule said skip; I had a feeling about this one
+T041,ZZQM,short,2025-10-13T09:41,2025-10-14T15:31,2025-10-13T10:20,,enter_short,yes,0.65,stop 4% above entry; target 8% lower; out after 10 trading days,98.14,93.94,100,420.0,signal fired at the open
+T042,ZZCD,long,2025-10-20T09:41,2025-10-22T15:31,2025-10-20T10:01,2025-10-23T17:31,enter_long,yes,0.8,stop past the 20-day low; target the prior high,105.31,101.79,100,-352.0,pullback to the 20-day average; updated reasoning after the move
+T043,ZZCD,long,2025-10-27T09:41,2025-10-31T15:31,2025-10-27T10:18,,skip,no,0.65,stop 5% below entry; out if no follow-through in 5 days,75.95,73.96,150,-298.5,wanted to win back the last one; signal was close enough
+T044,ZZQM,long,2025-11-03T09:41,2025-11-04T15:31,2025-11-03T10:20,,enter_long,yes,0.8,stop 5% below entry; out if no follow-through in 5 days,23.02,23.95,150,139.5,relative strength vs sector
+T045,ZZCD,short,2025-11-10T09:41,2025-11-13T15:31,2025-11-10T09:46,,enter_short,yes,0.8,,92.12,88.55,150,535.5,clean breakout on volume
+T046,ZZCD,long,2025-11-17T09:41,2025-11-19T15:31,2025-11-17T09:50,,enter_long,yes,0.8,stop 5% below entry; out if no follow-through in 5 days,110.95,117.53,200,1316.0,earnings drift setup
+T047,DEMO,long,2025-11-24T09:41,2025-11-25T15:31,2025-11-24T09:49,,enter_long,yes,0.8,stop past the 20-day low; target the prior high,65.58,64.04,50,-77.0,earnings drift setup
+T048,DEMO,short,2025-12-01T09:41,2025-12-05T15:31,2025-12-01T09:49,,skip,no,0.7,stop 4% above entry; target 8% lower; out after 10 trading days,33.94,32.37,50,78.5,rule said skip; I had a feeling about this one

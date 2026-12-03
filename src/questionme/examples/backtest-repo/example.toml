@@ -1,0 +1,27 @@
+name = "backtest-repo"
+title = "Backtest repository"
+summary = "A small momentum-plus-earnings backtest in plain Python with fake prices and fundamentals."
+kind = "engine"
+tags = ["backtest", "engine", "research", "strategy", "data", "code"]
+intent = "A monthly quality-momentum strategy we plan to trade live next month."
+angle = "Is the backtest good enough to go live?"
+
+[[planted]]
+check = "FIN-BT-001"
+what = "Look-ahead: backtest.py joins EPS growth on the quarter end, but results are filed 26 to 48 days later (filed_at). With filing dates the Sharpe ratio drops from about 2.1 to about 1.4."
+where = "backtest.py: latest_growth compares period_end with the decision month"
+
+[[planted]]
+check = "FIN-BT-005"
+what = "No trading costs at all, and results.md argues they are too small to matter without measuring them."
+where = "backtest.py: run; results.md"
+
+[[planted]]
+check = "FIN-BT-006"
+what = "Parameters were picked by tune.py on the whole 2019 to 2024 sample, so no period is left untouched for testing."
+where = "tune.py; params.json"
+
+[[planted]]
+check = "FIN-DI-002"
+what = "Missing EPS growth becomes 0 (three quarters are blank), which silently treats unknown as flat growth."
+where = "backtest.py: load_fundamentals, float(row['eps_growth_yoy'] or 0)"
