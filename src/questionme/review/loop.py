@@ -30,7 +30,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from pydantic import Field
 
@@ -73,6 +73,9 @@ from questionme.schemas import (
     utcnow,
 )
 from questionme.store import Store, VersionConflictError
+
+if TYPE_CHECKING:
+    from questionme.memory.hooks import MemoryHooks, MemoryPlan
 
 log = logging.getLogger(__name__)
 
@@ -173,6 +176,8 @@ class LoopReport(QMModel):
     """Screened questions held back by the attention budget."""
     tool_calls: list[dict[str, object]] = Field(default_factory=list)
     unanswerable: dict[str, str] = Field(default_factory=dict)
+    memory: dict[str, Any] | None = None
+    """What memory carried over, marked stale, deduplicated or reopened."""
 
 
 @dataclass
@@ -195,6 +200,8 @@ class ReviewEngine:
     cancel_event: threading.Event | None = None
     log_dir: Path | None = None
     """Where to write the transparency log (in the data folder; never inside a repo)."""
+    memory: MemoryHooks | None = None
+    """Memory across reviews: resume, stale propagation, prior answers, dedup and reopens."""
 
 
 class ReviewLoop:
@@ -224,6 +231,8 @@ class ReviewLoop:
         try:
             ctx = await engine.framer.frame(review, target)
             ctx = self._persist_frame(ctx)
+            if engine.memory is not None:
+                ctx = engine.memory.after_frame(ctx)
             if engine.exam_policy is not None:
                 on, off = engine.exam_policy.split(ctx.domains)
                 ctx.domains = on
@@ -547,7 +556,9 @@ class ReviewLoop:
         engine = self.engine
         toolbox = engine.toolbox
         return QualityGates(
-            store=self.store,
+            # With memory, earlier reviews are matched by memory (dedup, carry, reopen), which
+            # also catches rewordings; the gates' exact-text novelty check would pre-empt it.
+            store=None if engine.memory is not None else self.store,
             self_answer=engine.self_answer,
             tool_fact_gaps=engine.tool_fact_gaps,
             untrusted_texts=(lambda: toolbox.untrusted_texts) if toolbox else None,
@@ -590,9 +601,19 @@ class ReviewLoop:
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}
             for hid, reason in self.report.unanswerable.items():
                 self._note_unknown(ctx, hid, reason)
-        shown, held = select(ctx.review, screened.accepted)
+        accepted, plan = self._remember(ctx, screened.accepted)
+        shown, held = select(ctx.review, accepted)
         self.report.held_question_texts = [q.text for q in held]
-        return self._finish(ctx, stop, shown)
+        return self._finish(ctx, stop, shown, plan)
+
+    def _remember(
+        self, ctx: ReviewContext, accepted: Sequence[Question]
+    ) -> tuple[list[Question], MemoryPlan | None]:
+        """Match screened questions against earlier ones (dedup, carry, reopen)."""
+        if self.engine.memory is None:
+            return list(accepted), None
+        plan = self.engine.memory.dedupe(ctx, accepted)
+        return plan.kept, plan
 
     def _complete_question(self, ctx: ReviewContext, q: Question) -> Question:
         """Fill the fields the driver owns, whatever the asker wrote in them."""
@@ -664,19 +685,30 @@ class ReviewLoop:
     ) -> Review:
         question = await self.engine.clarifier.clarify(ctx, gate)
         question = self._complete_question(ctx, question)
-        screened = await QualityGates(store=self.store).screen(ctx, gate, [question])
+        gates = QualityGates(store=None if self.engine.memory is not None else self.store)
+        screened = await gates.screen(ctx, gate, [question])
         assert self.report is not None
         self.report.screening.extend(screened.log)
-        return self._finish(
-            ctx, StopReason.NEEDS_CONTEXT if stop is None else stop, screened.accepted
-        )
+        accepted, plan = self._remember(ctx, screened.accepted)
+        return self._finish(ctx, StopReason.NEEDS_CONTEXT if stop is None else stop, accepted, plan)
 
-    def _finish(self, ctx: ReviewContext, stop: StopReason, shown: Sequence[Question]) -> Review:
+    def _finish(
+        self,
+        ctx: ReviewContext,
+        stop: StopReason,
+        shown: Sequence[Question],
+        plan: MemoryPlan | None = None,
+    ) -> Review:
         stored_ids: list[str] = []
+        carried: list[str] = []
+        reopened: list[str] = []
         with self.store.transaction():
             for q in shown:
                 self.store.questions.add(q)
                 stored_ids.append(q.id)
+            if self.engine.memory is not None:
+                remembered = self.engine.memory.finish(ctx, plan or _empty_plan())
+                carried, reopened = remembered.carried_ids, remembered.reopened_ids
         extra_off: list[Domain] = []
         cov = coverage(ctx, shown, extra_not_inspected=extra_off)
         return self._save_review(
@@ -689,6 +721,8 @@ class ReviewLoop:
             question_ids=stored_ids,
             finding_ids=[f.id for f in ctx.findings],
             coverage=cov,
+            carried_question_ids=carried,
+            reopened_question_ids=reopened,
         )
 
     def _finish_cancelled(self, review_id: str, ctx: ReviewContext | None) -> Review:
@@ -734,6 +768,8 @@ class ReviewLoop:
     def _write_report(self) -> None:
         report = self.report
         log_dir = self.engine.log_dir
+        if report is not None and self.engine.memory is not None:
+            report.memory = self.engine.memory.report()
         if report is None or log_dir is None:
             return
         toolbox = self.engine.toolbox
@@ -759,6 +795,12 @@ def _unique[T](items: Sequence[T]) -> list[T]:
         if item not in out:
             out.append(item)
     return out
+
+
+def _empty_plan() -> MemoryPlan:
+    from questionme.memory.hooks import MemoryPlan
+
+    return MemoryPlan()
 
 
 def _severity_rank(severity: Severity) -> int:
