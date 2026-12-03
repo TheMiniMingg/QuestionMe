@@ -94,6 +94,10 @@ def _remember_list(ids: list[str]) -> None:
         return
 
 
+#: A number this short is a place in the last list; a longer run of digits is part of an id.
+LIST_NUMBER_DIGITS = 4
+
+
 def resolve_question_ref(store: Any, ref: str) -> str:
     """A question id from what you typed: the full id, a number from the last
     ``questionme questions`` list, or a part of an id (its last characters, say) that
@@ -105,7 +109,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
     ref = ref.strip()
     if store.questions.get(ref) is not None:
         return ref
-    if ref.isdigit():
+    if ref.isdigit() and len(ref) <= LIST_NUMBER_DIGITS:
         try:
             ids = json.loads((data_dir() / LAST_LIST).read_text(encoding="utf-8"))
         except (OSError, ValueError):

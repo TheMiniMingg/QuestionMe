@@ -177,3 +177,22 @@ def test_accept_all_never_overrides_the_users_own_later_answer(factory) -> None:
             r for r in store.responses.find(question_id=first) if r.responder.kind is ActorKind.USER
         ]
         assert [r.kind for r in mine] == [ResponseKind.THUMBS_DOWN]
+
+
+def test_an_id_part_made_only_of_digits_is_not_taken_for_a_list_number() -> None:
+    from questionme.interfaces.cli.commands.review import resolve_question_ref
+
+    qid = "qst_01KFAKE00000000005259598"
+
+    class Questions:
+        def get(self, ref: str):
+            return object() if ref == qid else None
+
+    class FakeStore:
+        questions = Questions()
+
+        def fetchall(self, sql: str, params: tuple[str, ...]):
+            frag = params[0].strip("%")
+            return [(qid,)] if frag in qid else []
+
+    assert resolve_question_ref(FakeStore(), "05259598") == qid
