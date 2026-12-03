@@ -1,0 +1,75 @@
+id = "FIN-OM-003"
+title = "Same-game legs priced as independent"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["odds_and_margins"]
+sources = ["levitt-2004"]
+
+[applies_when]
+text = "A multi-leg bet or entry whose legs come from the same game or event."
+target_tags = ["model", "pricing", "decision"]
+
+[[context_needed]]
+fact = "legs_from_same_game"
+type = "bool"
+source = "tool"
+description = "Whether two or more legs come from one game or event."
+
+[[context_needed]]
+fact = "leg_outcome_correlation"
+type = "float"
+source = "tool"
+description = "Historical correlation between the legs' outcomes."
+
+[[context_needed]]
+fact = "model_assumes_independence"
+type = "bool"
+source = "tool"
+description = "Whether the entry's probability is the product of leg probabilities."
+
+[investigate]
+steps = [
+  "Estimate the correlation between legs from past games.",
+  "Reprice the joint probability with that correlation.",
+]
+calcs = ["correlation", "parlay_pricing"]
+
+[trigger]
+expr = "legs_from_same_game and model_assumes_independence and abs(leg_outcome_correlation) > 0.15"
+text = "Correlated same-game legs are multiplied as if independent."
+
+[finding]
+pattern = "Same game: {legs_from_same_game}. Correlation: {leg_outcome_correlation}. Independence assumed: {model_assumes_independence}."
+
+[question]
+pattern = "How does the joint probability change with the legs' correlation, and has the book already priced it?"
+why_it_matters = "Positive correlation makes the combination likelier than the product; books price that in, negative correlation makes it less likely."
+
+[resolving_evidence]
+text = "A joint probability that uses the correlation, compared with the offered price."
+
+[[reopen]]
+fact = "leg_outcome_correlation"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "correlated legs"
+expect = "triggered"
+facts = { legs_from_same_game = true, leg_outcome_correlation = 0.4, model_assumes_independence = true }
+
+[[fixtures]]
+name = "joint model"
+expect = "clear"
+facts = { legs_from_same_game = true, leg_outcome_correlation = 0.4, model_assumes_independence = false }
+
+[[fixtures]]
+name = "different games"
+expect = "clear"
+facts = { legs_from_same_game = false, leg_outcome_correlation = 0.4, model_assumes_independence = true }
+
+[[fixtures]]
+name = "correlation unknown"
+expect = "insufficient_context"
+facts = { legs_from_same_game = true, model_assumes_independence = true }

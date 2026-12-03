@@ -1,0 +1,73 @@
+id = "FIN-IO-002"
+title = "Runs on market holidays with no calendar check"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["schedules_and_calendars"]
+sources = ["nyse-hours"]
+
+[applies_when]
+text = "A weekday job that trades, scores or reports on market data."
+target_tags = ["scheduler", "pipeline", "engine"]
+
+[[context_needed]]
+fact = "runs_on_closed_days"
+type = "int"
+source = "tool"
+description = "Runs in the past year on market holidays or weekends (market time)."
+
+[[context_needed]]
+fact = "job_checks_calendar"
+type = "bool"
+source = "tool"
+description = "Whether the job reads an exchange calendar before acting."
+
+[investigate]
+steps = [
+  "Replay the schedule against the exchange holiday list.",
+  "Read the job for a calendar check.",
+]
+calcs = ["schedule_audit"]
+
+[trigger]
+expr = "runs_on_closed_days > 0 and not job_checks_calendar"
+text = "The job fires on market holidays and nothing stops it acting on stale data."
+
+[finding]
+pattern = "Runs on closed days: {runs_on_closed_days}. Calendar check: {job_checks_calendar}."
+
+[question]
+pattern = "What does the job do on a holiday: repeat yesterday's signals, place orders that queue, or alert on missing data?"
+why_it_matters = "Holiday runs see unchanged prices; signals repeat, returns read zero and orders can queue for the next open."
+
+[resolving_evidence]
+text = "An exchange calendar check, or holidays shown to be harmless for this job."
+
+[[reopen]]
+fact = "runs_on_closed_days"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "job_checks_calendar"
+change = "any"
+
+[[fixtures]]
+name = "holiday runs"
+expect = "triggered"
+facts = { runs_on_closed_days = 9, job_checks_calendar = false }
+
+[[fixtures]]
+name = "calendar checked"
+expect = "clear"
+facts = { runs_on_closed_days = 9, job_checks_calendar = true }
+
+[[fixtures]]
+name = "no holiday runs"
+expect = "clear"
+facts = { runs_on_closed_days = 0, job_checks_calendar = false }
+
+[[fixtures]]
+name = "code not read"
+expect = "insufficient_context"
+facts = { runs_on_closed_days = 9 }

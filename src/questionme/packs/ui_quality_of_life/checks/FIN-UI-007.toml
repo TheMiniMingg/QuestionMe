@@ -1,0 +1,75 @@
+id = "FIN-UI-007"
+title = "A rate change stated as percent when it is points"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["honest_numbers"]
+sources = ["gigerenzer-edwards-2003"]
+
+[applies_when]
+text = "A display or note that reports a change in a rate (yield, win rate, margin, probability)."
+target_tags = ["report", "dashboard", "research"]
+
+[[context_needed]]
+fact = "labelled_as_relative"
+type = "bool"
+source = "tool"
+description = "Whether the change is labelled as a percent change."
+
+[[context_needed]]
+fact = "shown_change"
+type = "float"
+source = "tool"
+description = "The change as displayed, decimal."
+
+[[context_needed]]
+fact = "relative_change"
+type = "float"
+source = "tool"
+description = "After / before - 1."
+
+[investigate]
+steps = [
+  "Recompute the change in points and as a relative change.",
+  "Compare with the number shown and its label.",
+]
+calcs = ["change_framing"]
+
+[trigger]
+expr = "labelled_as_relative and abs(shown_change - relative_change) > 0.01"
+text = "The number labelled as a percent change is not the relative change."
+
+[finding]
+pattern = "Labelled relative: {labelled_as_relative}. Shown: {shown_change}. Relative change: {relative_change}."
+
+[question]
+pattern = "Is this a change of points or of percent, and does the label say which?"
+why_it_matters = "A move from 2% to 3% is one point or 50%; mixing them shrinks or inflates the change by the size of the rate."
+
+[resolving_evidence]
+text = "The change labelled in points (or basis points), with the relative change beside it if useful."
+
+[[reopen]]
+fact = "shown_change"
+change = "absolute"
+threshold = 0.005
+
+[[fixtures]]
+name = "points shown as percent"
+expect = "triggered"
+facts = { labelled_as_relative = true, shown_change = 0.01, relative_change = 0.5 }
+
+[[fixtures]]
+name = "labelled in points"
+expect = "clear"
+facts = { labelled_as_relative = false, shown_change = 0.01, relative_change = 0.5 }
+
+[[fixtures]]
+name = "really relative"
+expect = "clear"
+facts = { labelled_as_relative = true, shown_change = 0.5, relative_change = 0.5 }
+
+[[fixtures]]
+name = "before value missing"
+expect = "insufficient_context"
+facts = { labelled_as_relative = true, shown_change = 0.01 }

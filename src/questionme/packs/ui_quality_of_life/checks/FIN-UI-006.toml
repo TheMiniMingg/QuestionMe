@@ -1,0 +1,64 @@
+id = "FIN-UI-006"
+title = "An alert that takes too long to act on"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["access_and_speed"]
+sources = ["card-moran-newell-1980", "nielsen-1993"]
+
+[applies_when]
+text = "An alert or signal that asks for a timely action (close, hedge, acknowledge)."
+target_tags = ["dashboard", "signal", "execution"]
+
+[[context_needed]]
+fact = "seconds_to_act"
+type = "float"
+source = "tool"
+description = "Keystroke-level estimate of the steps from the alert to the action."
+
+[[context_needed]]
+fact = "seconds_available"
+type = "float"
+source = "user"
+description = "How long the person can take before acting late costs money."
+
+[investigate]
+steps = [
+  "Write out the steps from alert to action as keystroke-level operators.",
+  "Estimate the time and compare it with the time available.",
+]
+calcs = ["steps_to_act"]
+
+[trigger]
+expr = "seconds_to_act > seconds_available"
+text = "Acting on the alert takes longer than the time available."
+
+[finding]
+pattern = "Time to act: {seconds_to_act} seconds. Time available: {seconds_available} seconds."
+
+[question]
+pattern = "Can the alert link straight to the action, with the order or form already filled in?"
+why_it_matters = "Each screen and decision between alert and action adds seconds, and the slow path is used under pressure."
+
+[resolving_evidence]
+text = "A one-step path from alert to action, or an alert raised early enough."
+
+[[reopen]]
+fact = "seconds_to_act"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "too many steps"
+expect = "triggered"
+facts = { seconds_to_act = 25.0, seconds_available = 10.0 }
+
+[[fixtures]]
+name = "one click"
+expect = "clear"
+facts = { seconds_to_act = 3.0, seconds_available = 10.0 }
+
+[[fixtures]]
+name = "time not stated"
+expect = "insufficient_context"
+facts = { seconds_to_act = 25.0 }

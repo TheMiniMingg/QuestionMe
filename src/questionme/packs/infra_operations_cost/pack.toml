@@ -1,0 +1,15 @@
+id = "infra_operations_cost"
+name = "Infrastructure, operations and cost"
+version = "0.1.0"
+domain = 24
+wave = 3
+check_prefix = "FIN-IO"
+depends_on = ["core_reasoning", "data_integrity", "system_design"]
+summary = """
+How scheduled market jobs fail quietly and cost more than planned: schedules pinned to
+UTC that fire before the close for part of the year, runs on market holidays, missed
+runs nobody hears about, duplicate runs of jobs that are not idempotent, costs that
+outgrow the budget, API limits with no headroom, retries that multiply load on a failing
+dependency, availability promised above what the chain of dependencies allows, run times
+creeping toward their deadline, and keys and certificates that expire without renewal.
+"""

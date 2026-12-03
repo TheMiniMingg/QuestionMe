@@ -1,0 +1,64 @@
+id = "FIN-OM-004"
+title = "A prediction-market position that earns less than cash"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["testing_an_edge"]
+sources = ["wolfers-zitzewitz-2004"]
+
+[applies_when]
+text = "Buying a binary contract that resolves weeks or months out."
+target_tags = ["decision", "position", "pricing"]
+
+[[context_needed]]
+fact = "annualized_return"
+type = "float"
+source = "tool"
+description = "Expected return after fees, annualised over the time to resolution."
+
+[[context_needed]]
+fact = "cash_rate"
+type = "float"
+source = "tool"
+description = "Annual rate on cash over the same period."
+
+[investigate]
+steps = [
+  "Compute the expected profit after fees on profit and per contract.",
+  "Annualise over the days to resolution and compare with cash.",
+]
+calcs = ["prediction_market_return"]
+
+[trigger]
+expr = "annualized_return < cash_rate"
+text = "After fees and time, the expected return is below the cash rate."
+
+[finding]
+pattern = "Annualised expected return: {annualized_return}. Cash rate: {cash_rate}."
+
+[question]
+pattern = "Is a probability edge worth locking the money up until resolution when cash pays more?"
+why_it_matters = "A few points of edge spread over many months can be worth less than cash, before counting the risk."
+
+[resolving_evidence]
+text = "Expected return above cash, or a shorter-dated market for the same view."
+
+[[reopen]]
+fact = "annualized_return"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "long-dated small edge"
+expect = "triggered"
+facts = { annualized_return = 0.02, cash_rate = 0.04 }
+
+[[fixtures]]
+name = "worth it"
+expect = "clear"
+facts = { annualized_return = 0.25, cash_rate = 0.04 }
+
+[[fixtures]]
+name = "fees not read"
+expect = "insufficient_context"
+facts = { cash_rate = 0.04 }

@@ -1,0 +1,58 @@
+id = "FIN-UI-003"
+title = "Text too faint to read"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["access_and_speed"]
+sources = ["wcag-22"]
+
+[applies_when]
+text = "A screen with text over coloured or grey backgrounds, in light or dark mode."
+target_tags = ["dashboard", "system"]
+
+[[context_needed]]
+fact = "min_text_contrast"
+type = "float"
+source = "tool"
+description = "Lowest contrast ratio between normal-size text and its background, across themes."
+
+[investigate]
+steps = [
+  "Collect text and background colours in every theme.",
+  "Compute each pair's contrast ratio.",
+]
+calcs = ["contrast_ratio"]
+
+[trigger]
+expr = "min_text_contrast < 4.5"
+text = "Some normal-size text is below 4.5:1 contrast."
+
+[finding]
+pattern = "Lowest text contrast: {min_text_contrast}."
+
+[question]
+pattern = "Is the faint text something the reader needs, such as a timestamp, a warning or a unit?"
+why_it_matters = "Low-contrast text is skipped on bright screens and by readers with weaker eyesight, and secondary text is often the caveat."
+
+[resolving_evidence]
+text = "Colours raised to 4.5:1 in every theme."
+
+[[reopen]]
+fact = "min_text_contrast"
+change = "absolute"
+threshold = 0.3
+
+[[fixtures]]
+name = "grey on white"
+expect = "triggered"
+facts = { min_text_contrast = 3.2 }
+
+[[fixtures]]
+name = "passes"
+expect = "clear"
+facts = { min_text_contrast = 7.1 }
+
+[[fixtures]]
+name = "theme not read"
+expect = "insufficient_context"
+facts = {  }

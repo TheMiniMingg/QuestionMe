@@ -1,0 +1,68 @@
+id = "FIN-TX-004"
+title = "A dividend trade sold before the dividend qualifies"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["holding_periods"]
+sources = ["irs-pub-550"]
+
+[applies_when]
+text = "A trade bought around an ex-dividend date with the dividend as part of its return."
+target_tags = ["trade", "strategy", "event"]
+
+[[context_needed]]
+fact = "plan_assumes_qualified_rate"
+type = "bool"
+source = "tool"
+description = "Whether the return uses the qualified dividend rate."
+
+[[context_needed]]
+fact = "qualifies"
+type = "bool"
+source = "tool"
+description = "Whether the planned holding meets the more-than-60-day test."
+
+[investigate]
+steps = [
+  "Place the buy and planned sale against the 121-day window around the ex-date.",
+  "Find the earliest sale date that qualifies.",
+]
+calcs = ["qualified_dividend_test"]
+
+[trigger]
+expr = "plan_assumes_qualified_rate and not qualifies"
+text = "The return assumes the qualified rate but the planned holding is too short."
+
+[finding]
+pattern = "Assumes qualified rate: {plan_assumes_qualified_rate}. Holding qualifies: {qualifies}."
+
+[question]
+pattern = "Does the trade still pay if the dividend is taxed as ordinary income, or should it be held to the qualifying date?"
+why_it_matters = "A short holding turns the dividend into ordinary income, often at nearly twice the rate."
+
+[resolving_evidence]
+text = "The plan restated at the ordinary rate, or the exit moved to the earliest qualifying date."
+
+[[reopen]]
+fact = "qualifies"
+change = "any"
+
+[[fixtures]]
+name = "held 40 days"
+expect = "triggered"
+facts = { plan_assumes_qualified_rate = true, qualifies = false }
+
+[[fixtures]]
+name = "held long enough"
+expect = "clear"
+facts = { plan_assumes_qualified_rate = true, qualifies = true }
+
+[[fixtures]]
+name = "ordinary rate used"
+expect = "clear"
+facts = { plan_assumes_qualified_rate = false, qualifies = false }
+
+[[fixtures]]
+name = "exit date unknown"
+expect = "insufficient_context"
+facts = { plan_assumes_qualified_rate = true }

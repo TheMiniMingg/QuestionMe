@@ -1,0 +1,79 @@
+[[source]]
+key = "beyer-2016"
+kind = "book"
+authors = ["Betsy Beyer", "Chris Jones", "Jennifer Petoff", "Niall Richard Murphy"]
+year = 2016
+title = "Site Reliability Engineering: How Google Runs Production Systems"
+venue = "O'Reilly Media"
+
+[[source]]
+key = "treynor-et-al-2017"
+kind = "paper"
+authors = ["Ben Treynor", "Mike Dahlin", "Vivek Rau", "Betsy Beyer"]
+year = 2017
+title = "The calculus of service availability"
+venue = "Communications of the ACM 60(9): 42-47"
+
+[[source]]
+key = "brooker-retries"
+kind = "docs"
+year = 2019
+title = "Timeouts, retries, and backoff with jitter"
+venue = "Amazon Builders' Library"
+url = "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+
+[[source]]
+key = "dean-barroso-2013"
+kind = "paper"
+authors = ["Jeffrey Dean", "Luiz André Barroso"]
+year = 2013
+title = "The tail at scale"
+venue = "Communications of the ACM 56(2): 74-80"
+
+[[source]]
+key = "nygard-2018"
+kind = "book"
+authors = ["Michael T. Nygard"]
+year = 2018
+title = "Release It! Design and Deploy Production-Ready Software (2nd edition)"
+venue = "Pragmatic Bookshelf"
+
+[[source]]
+key = "kleppmann-2017"
+kind = "book"
+authors = ["Martin Kleppmann"]
+year = 2017
+title = "Designing Data-Intensive Applications"
+venue = "O'Reilly Media"
+
+[[source]]
+key = "python-zoneinfo"
+kind = "docs"
+year = 2024
+title = "zoneinfo: IANA time zone support"
+venue = "Python documentation"
+url = "https://docs.python.org/3/library/zoneinfo.html"
+
+[[source]]
+key = "nyse-hours"
+kind = "exchange"
+year = 2026
+title = "Holidays and trading hours"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "finops-framework"
+kind = "guide"
+year = 2024
+title = "FinOps Framework"
+venue = "FinOps Foundation"
+url = "https://www.finops.org/framework/"
+
+[[source]]
+key = "letsencrypt-faq"
+kind = "docs"
+year = 2024
+title = "Frequently Asked Questions"
+venue = "Let's Encrypt"
+url = "https://letsencrypt.org/docs/faq/"

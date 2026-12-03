@@ -1,0 +1,68 @@
+id = "FIN-UI-004"
+title = "Up and down shown only by red and green"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["access_and_speed"]
+sources = ["wcag-22", "birch-2012"]
+
+[applies_when]
+text = "Gains, losses or status shown by colour."
+target_tags = ["dashboard", "report", "signal"]
+
+[[context_needed]]
+fact = "status_by_colour_only"
+type = "bool"
+source = "tool"
+description = "Whether colour is the only cue (no sign, arrow, icon or text)."
+
+[[context_needed]]
+fact = "status_colour_contrast"
+type = "float"
+source = "tool"
+description = "Contrast ratio between the two status colours."
+
+[investigate]
+steps = [
+  "Check for a second cue beside the colour.",
+  "Compute the contrast between the two status colours.",
+]
+calcs = ["contrast_ratio"]
+
+[trigger]
+expr = "status_by_colour_only and status_colour_contrast < 2"
+text = "Status relies on two colours of nearly the same lightness and nothing else."
+
+[finding]
+pattern = "Colour only: {status_by_colour_only}. Contrast between status colours: {status_colour_contrast}."
+
+[question]
+pattern = "Can a reader with red-green colour blindness tell a gain from a loss on this screen?"
+why_it_matters = "Red and green of similar lightness look alike to about one man in twelve."
+
+[resolving_evidence]
+text = "A sign, arrow or label beside the colour, or colours that differ in lightness."
+
+[[reopen]]
+fact = "status_by_colour_only"
+change = "any"
+
+[[fixtures]]
+name = "red and green only"
+expect = "triggered"
+facts = { status_by_colour_only = true, status_colour_contrast = 1.1 }
+
+[[fixtures]]
+name = "signs shown"
+expect = "clear"
+facts = { status_by_colour_only = false, status_colour_contrast = 1.1 }
+
+[[fixtures]]
+name = "light versus dark"
+expect = "clear"
+facts = { status_by_colour_only = true, status_colour_contrast = 4.0 }
+
+[[fixtures]]
+name = "colours not read"
+expect = "insufficient_context"
+facts = { status_by_colour_only = true }

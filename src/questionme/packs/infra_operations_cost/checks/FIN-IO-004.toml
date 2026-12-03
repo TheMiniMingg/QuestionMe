@@ -1,0 +1,73 @@
+id = "FIN-IO-004"
+title = "Duplicate runs of a job that is not idempotent"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["schedules_and_calendars"]
+sources = ["kleppmann-2017"]
+
+[applies_when]
+text = "A job that writes records, sends messages or places orders."
+target_tags = ["scheduler", "pipeline", "execution"]
+
+[[context_needed]]
+fact = "duplicate_runs_30d"
+type = "int"
+source = "tool"
+description = "Runs within half an interval of the previous one in the last 30 days."
+
+[[context_needed]]
+fact = "job_idempotent"
+type = "bool"
+source = "tool"
+description = "Whether running the job twice for the same period gives the same result."
+
+[investigate]
+steps = [
+  "Find runs closer together than half the interval.",
+  "Run the job twice on the same input and compare.",
+]
+calcs = ["missed_runs", "idempotence_test"]
+
+[trigger]
+expr = "duplicate_runs_30d > 0 and not job_idempotent"
+text = "The job has run twice in a row and a second run changes the result."
+
+[finding]
+pattern = "Duplicate runs: {duplicate_runs_30d}. Idempotent: {job_idempotent}."
+
+[question]
+pattern = "When the job runs twice, what is doubled: rows, messages or orders?"
+why_it_matters = "Retries and overlapping triggers happen; a job that is not idempotent turns each into a real duplicate."
+
+[resolving_evidence]
+text = "An idempotency key or upsert, or a lock that refuses a second run."
+
+[[reopen]]
+fact = "duplicate_runs_30d"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "job_idempotent"
+change = "any"
+
+[[fixtures]]
+name = "doubled"
+expect = "triggered"
+facts = { duplicate_runs_30d = 2, job_idempotent = false }
+
+[[fixtures]]
+name = "safe repeat"
+expect = "clear"
+facts = { duplicate_runs_30d = 2, job_idempotent = true }
+
+[[fixtures]]
+name = "never doubled"
+expect = "clear"
+facts = { duplicate_runs_30d = 0, job_idempotent = false }
+
+[[fixtures]]
+name = "not tested"
+expect = "insufficient_context"
+facts = { duplicate_runs_30d = 2 }
