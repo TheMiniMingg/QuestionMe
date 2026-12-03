@@ -129,8 +129,8 @@ def _q(severity: Severity, status: QuestionStatus, *, backed: bool):
 def _decide(prior, cand, **kw):
     args: dict[str, Any] = {
         "same_version": False,
-        "candidate_verified": cand.hypothetical_premise is None,
-        "prior_verified": prior.hypothetical_premise is None,
+        "candidate_verified": cand.hypothetical_premise is None and bool(cand.evidence_ids),
+        "prior_verified": prior.hypothetical_premise is None and bool(prior.evidence_ids),
         "deps_changed": True,
     }
     args.update(kw)
@@ -153,6 +153,12 @@ def test_reopen_rules() -> None:
     # Changed and worse (severity up, or newly evidence-backed): reopen.
     assert _decide(up, worse) is Action.REOPEN
     assert _decide(up, _q(S.HIGH, Q.OPEN, backed=True)) is Action.REOPEN
+    # A higher severity alone, without verified evidence, is the model's guess: not material.
+    assert _decide(up, _q(S.CRITICAL, Q.OPEN, backed=False)) is Action.DROP_NOT_MATERIAL
+    # A higher severity that verified evidence backs is, even if the prior was backed too.
+    backed_up = _q(S.HIGH, Q.ADDRESSED_NO_ACTION, backed=True)
+    assert _decide(backed_up, worse) is Action.REOPEN
+    assert _decide(backed_up, _q(S.HIGH, Q.OPEN, backed=True)) is Action.DROP_NOT_MATERIAL
     # Worse, but nothing it rested on changed: not material.
     assert _decide(up, worse, deps_changed=False) is Action.DROP_NOT_MATERIAL
 

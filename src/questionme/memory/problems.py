@@ -57,10 +57,17 @@ def suggest_questions(
     return scored[:limit]
 
 
-def _check_question(store: Store, question_id: str, occurred_at: datetime) -> Question:
+def _check_question(
+    store: Store, question_id: str, occurred_at: datetime, target_id: str | None = None
+) -> Question:
     q = store.questions.get(question_id)
     if q is None:
         raise ProblemError(f"no question {question_id}")
+    if target_id and q.target_id != target_id:
+        raise ProblemError(
+            f"{question_id} is about a different target than this problem, so it cannot "
+            "have named it"
+        )
     if q.created_at > occurred_at:
         raise ProblemError(
             f"{question_id} was asked after the problem surfaced, so it did not name it first"
@@ -94,7 +101,7 @@ def log_problem(
     if no_earlier_question and not reported_by.is_user:
         raise ProblemError("only the user can say that no earlier question named a problem")
     if earlier_question_id:
-        q = _check_question(store, earlier_question_id, occurred)
+        q = _check_question(store, earlier_question_id, occurred, target_id)
         target_id = target_id or q.target_id
     suggestions = suggest_questions(
         store, f"{title} {description or ''}", target_id=target_id, before=occurred
@@ -142,7 +149,7 @@ def link_problem(
         if not by.is_user and problem.link_decided:
             raise ProblemError("the user already decided this link; it can only change it")
         if question_id is not None:
-            _check_question(store, question_id, problem.occurred_at)
+            _check_question(store, question_id, problem.occurred_at, problem.target_id)
         updated = problem.model_copy(
             update={
                 "earlier_question_id": question_id,

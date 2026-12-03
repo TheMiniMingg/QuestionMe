@@ -51,6 +51,10 @@ def content_words(text: str) -> frozenset[str]:
     return frozenset(_stem(w) for w in words if w not in _STOP and len(w) > 1)
 
 
+def normalized(text: str) -> str:
+    return " ".join(_WORD.findall(text.lower()))
+
+
 def jaccard(a: frozenset[str], b: frozenset[str]) -> float:
     if not a or not b:
         return 0.0
@@ -84,17 +88,19 @@ def question_similarity(
     """How alike two questions are (0 to 1).
 
     Equal fingerprints count as the same question. Questions from two different pack checks
-    never do. Otherwise, when both hypotheses are known, the question is about its
-    hypothesis: hypotheses of different kinds are different concerns, and for the same kind
-    the score averages the overlap of the hypotheses and of the question texts (two
-    questions can read alike while asking about different things). Without both
-    hypotheses, only the texts are compared.
+    never do; otherwise word-for-word the same text does. Otherwise, when both hypotheses are
+    known, the question is about its hypothesis: hypotheses of different kinds are
+    different concerns, and for the same kind the score averages the overlap of the
+    hypotheses and of the question texts (two questions can read alike while asking about
+    different things). Without both hypotheses, only the texts are compared.
     """
     if a.fingerprint and b.fingerprint and a.fingerprint == b.fingerprint:
         return 1.0
     a_chk, b_chk = a.provenance.check_id, b.provenance.check_id
     if a_chk and b_chk and a_chk != b_chk:
         return 0.0  # different pack checks are different concerns, however they read
+    if normalized(a.text) == normalized(b.text):
+        return 1.0  # word for word the same question to the user
     text = text_similarity(a.text, b.text)
     if a_hyp is None or b_hyp is None:
         return text

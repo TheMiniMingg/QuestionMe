@@ -282,6 +282,24 @@ def list_questions(
     if status is not None:
         filters["status"] = status
     questions = store.questions.find(order_by="created_at", descending=True, limit=500, **filters)
+    if review_id:
+        # A review also shows what it reopened and what it carried from earlier reviews.
+        review = store.reviews.get(review_id)
+        seen = {q.id for q in questions}
+        extra = [
+            *(review.reopened_question_ids if review else []),
+            *(review.carried_question_ids if review else []),
+        ]
+        for qid in extra:
+            q = store.questions.get(qid)
+            if q is None or q.id in seen:
+                continue
+            if target_id and q.target_id != target_id:
+                continue
+            if status is not None and q.status is not status:
+                continue
+            seen.add(q.id)
+            questions.append(q)
     from questionme.schemas import SEVERITY_RANK
 
     questions.sort(key=lambda q: (SEVERITY_RANK[q.severity], -q.created_at.timestamp()))

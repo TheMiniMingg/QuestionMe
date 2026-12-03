@@ -23,12 +23,14 @@ checks. Tag a response with `--tag changed_my_decision` to count it as a hit.
 
 Every review snapshots its target. When the next review runs:
 
-1. **Resume.** A review interrupted by a stopped process is marked failed and a new review
-   picks up its hypotheses, evidence and findings (once; see `memory/resume.py`).
-2. **Stale propagation.** Evidence citing an item whose hash changed (or computed from the
+1. **Stale propagation.** Evidence citing an item whose hash changed (or computed from the
    target without citing one) becomes `stale`; claims read from it too (never your own
    answers); questions resting on them get `stale_since`. Nothing reopens at this point.
    An item missing from the new snapshot is not a change.
+2. **Resume.** A review interrupted by a stopped process is marked failed and a new review
+   picks up its hypotheses, evidence and findings (once; see `memory/resume.py`). Resume
+   runs after stale propagation: a hypothesis whose evidence went stale comes back open
+   and is investigated again, and its old finding is not carried.
 3. **Context.** Your answers and stated intent from earlier reviews join the map, so a
    restart keeps context and answers.
 4. **Dedup.** Each screened question is matched to earlier questions about the target, by
@@ -39,10 +41,16 @@ Every review snapshots its target. When the next review runs:
    - answered, target changed: **reopened only if material**. A pack check's reopen
      thresholds decide when both reviews established its facts (compared with the facts
      at the time you answered, so slow drift adds up); otherwise only if what it rests on
-     changed and the concern got worse (higher severity, or newly backed by verified
-     evidence);
+     changed and the concern got worse in a way verified evidence shows (newly backed by
+     verified evidence, or a higher severity that verified evidence backs);
    - dismissed: reopened only if critical and evidence-backed;
    - needs work: its open follow-up is carried.
+
+Two questions from different pack checks never match; otherwise the same words always
+do. If two new questions resemble the same earlier one, the closer one is matched and the
+other is asked. A reopened question counts against the review's attention budget like a
+new one; one the budget holds stays resolved and is weighed again next review. A review's
+question list (`list_questions` with a review id) includes what it carried and reopened.
 
 Each reopen is recorded on the question (`reopens`: when, from which status, why, which
 review). The review lists `carried_question_ids` and `reopened_question_ids`, and its

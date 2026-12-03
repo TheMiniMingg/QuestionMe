@@ -602,8 +602,15 @@ class ReviewLoop:
             for hid, reason in self.report.unanswerable.items():
                 self._note_unknown(ctx, hid, reason)
         accepted, plan = self._remember(ctx, screened.accepted)
-        shown, held = select(ctx.review, accepted)
+        # A reopened question asks for attention like a new one, so it counts against the
+        # same budget (a critical, evidence-backed one still always surfaces).
+        reopening = plan.reopening() if plan is not None else []
+        shown, held = select(ctx.review, [*accepted, *reopening])
         self.report.held_question_texts = [q.text for q in held]
+        if plan is not None and reopening:
+            reopen_ids = {q.id for q in reopening}
+            plan.hold_reopens({q.id for q in shown if q.id in reopen_ids})
+            shown = [q for q in shown if q.id not in reopen_ids]
         return self._finish(ctx, stop, shown, plan)
 
     def _remember(

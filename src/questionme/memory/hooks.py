@@ -41,6 +41,7 @@ from questionme.schemas import (
     EvidenceStatus,
     Finding,
     Hypothesis,
+    HypothesisStatus,
     Question,
     QuestionStatus,
     Reopen,
@@ -74,6 +75,21 @@ class MemoryPlan:
 
     def with_action(self, *actions: Action) -> list[Placed]:
         return [p for p in self.placed if p.decision.action in actions]
+
+    def reopening(self) -> list[Question]:
+        """The candidates that would reopen an earlier question (they need attention too)."""
+        return [p.candidate for p in self.with_action(Action.REOPEN)]
+
+    def hold_reopens(self, shown_ids: set[str]) -> None:
+        """Keep only the reopens the attention budget showed.
+
+        A held reopen is left as it was (still resolved): the next review weighs it again.
+        """
+        self.placed = [
+            p
+            for p in self.placed
+            if p.decision.action is not Action.REOPEN or p.candidate.id in shown_ids
+        ]
 
 
 @dataclass
@@ -116,10 +132,12 @@ class MemoryHooks:
     # -- 1. after framing ---------------------------------------------------------------
 
     def after_frame(self, ctx: ReviewContext) -> ReviewContext:
-        if ctx.review.resumed_from:
-            self._resume(ctx, ctx.review.resumed_from)
+        # Stale propagation first, so a resumed review never picks up evidence that the
+        # change it is resuming into has just made stale.
         if ctx.snapshot is not None and self.store.snapshots.get(ctx.snapshot.id) is not None:
             self.log.stale = propagate(self.store, ctx.snapshot)
+        if ctx.review.resumed_from:
+            self._resume(ctx, ctx.review.resumed_from)
         self._prior_context(ctx)
         return ctx
 
@@ -148,25 +166,31 @@ class MemoryHooks:
         for h in old_hyps:
             if h.statement.strip() in seen:
                 continue
-            copy = h.model_copy(
-                update={
-                    "id": Hypothesis.make_id(),
-                    "review_id": ctx.review.id,
-                    "iteration": 1,
-                    "version": 1,
-                    "created_at": utcnow(),
-                    "updated_at": utcnow(),
-                }
-            )
+            fresh = [eid for eid in h.evidence_ids if not self._is_stale(eid)]
+            update: dict[str, Any] = {
+                "id": Hypothesis.make_id(),
+                "review_id": ctx.review.id,
+                "iteration": 1,
+                "version": 1,
+                "created_at": utcnow(),
+                "updated_at": utcnow(),
+                "evidence_ids": fresh,
+            }
+            went_stale = len(fresh) < len(h.evidence_ids)
+            if went_stale and h.status is not HypothesisStatus.OPEN:
+                # What settled it has changed since: investigate it again.
+                update["status"] = HypothesisStatus.OPEN
+            copy = Hypothesis.model_validate({**h.model_dump(), **update})
             self.store.hypotheses.add(copy)
             ctx.hypotheses.append(copy)
-            id_map[h.id] = copy.id
-            evidence_ids |= set(h.evidence_ids)
+            if not went_stale:
+                id_map[h.id] = copy.id  # only a still-valid verdict keeps its finding
+            evidence_ids |= set(fresh)
             seen.add(h.statement.strip())
         have = {e.id for e in ctx.evidence}
         for eid in sorted(evidence_ids - have):
             ev = self.store.evidence.get(eid)
-            if ev is not None and ev.status is not EvidenceStatus.STALE:
+            if ev is not None:
                 ctx.evidence.append(ev)
         for f in self.store.findings.find(review_id=old_review_id):
             if f.hypothesis_id not in id_map:
@@ -222,11 +246,11 @@ class MemoryHooks:
                 continue
             best = next((p for p in matches if p.id not in claimed), None)
             if best is None:
-                # Every earlier question it matches is already taken by another question in
-                # this review: it duplicates that one.
-                self._note(
-                    cand, Decision(Action.DROP_RESOLVED, f"same as {matches[0].id}", matches[0])
-                )
+                # Every earlier question it resembles is taken by a closer match in this
+                # review, so it is a different concern: ask it. (Exact repeats within one
+                # review are already dropped by the quality gates.)
+                self._note(cand, Decision(Action.ASK, "new: its look-alikes are taken"))
+                plan.kept.append(cand)
                 continue
             claimed.add(best.id)
             decision = self._decide(ctx, best, cand, prior_hyp(best))
@@ -283,11 +307,7 @@ class MemoryHooks:
         return None
 
     def _evidence_stale(self, q: Question) -> bool:
-        for eid in q.evidence_ids:
-            ev = self.store.evidence.get(eid)
-            if ev is not None and ev.status is EvidenceStatus.STALE:
-                return True
-        return False
+        return any(self._is_stale(eid) for eid in q.evidence_ids)
 
     def _same_version(self, ctx: ReviewContext, prior: Question, deps_changed: bool) -> bool:
         if ctx.snapshot is None or prior.snapshot_id is None:
@@ -320,12 +340,11 @@ class MemoryHooks:
             cand = placed.candidate
             update: dict[str, Any] = {}
             if action in (Action.CARRY, Action.REOPEN):
-                # Fresh numbers and evidence from this review; the wording stays as asked.
-                if cand.figures and cand.provenance.check_id == current.provenance.check_id:
-                    update["figures"] = cand.figures
-                merged = list(dict.fromkeys([*current.evidence_ids, *cand.evidence_ids]))
-                if merged != current.evidence_ids:
-                    update["evidence_ids"] = merged
+                update |= self._regrounded(current, cand)
+                if snapshot_id and current.snapshot_id != snapshot_id:
+                    update["snapshot_id"] = snapshot_id
+                if current.stale_since is not None:
+                    update["stale_since"] = None
             if action is Action.REOPEN:
                 update["status"] = QuestionStatus.OPEN
                 update["reopens"] = [
@@ -337,17 +356,17 @@ class MemoryHooks:
                         snapshot_id=snapshot_id,
                     ),
                 ]
-            if action is not Action.DROP_RESOLVED or current.stale_since is not None:
-                # Rechecked against this version: no longer stale, and "same version" from
-                # now on means this one.
-                if current.stale_since is not None:
-                    update["stale_since"] = None
-                if snapshot_id and current.snapshot_id != snapshot_id:
-                    update["snapshot_id"] = snapshot_id
+            if action is Action.DROP_NOT_MATERIAL and current.stale_since is not None:
+                # Rechecked: no longer flagged. Its snapshot, evidence and hypothesis stay
+                # those it was answered on, so small changes are measured from the answer
+                # and add up instead of resetting the baseline on every review.
+                update["stale_since"] = None
             if update:
                 update["updated_at"] = now
                 try:
-                    self.store.questions.update(current.model_copy(update=update))
+                    self.store.questions.update(
+                        Question.model_validate({**current.model_dump(), **update})
+                    )
                 except VersionConflictError:
                     log.warning("question %s changed while memory updated it", current.id)
                     continue
@@ -358,6 +377,32 @@ class MemoryHooks:
         self._keep_facts(ctx)
         result.carried_ids = list(dict.fromkeys(result.carried_ids))
         return result
+
+    def _regrounded(self, current: Question, cand: Question) -> dict[str, Any]:
+        """Carry or reopen: the question now rests on what this review found.
+
+        It moves to the candidate's hypothesis (whose facts become the baseline for the next
+        reopen check), drops evidence that went stale, adds this review's evidence and takes
+        its premise and fresh numbers. The wording stays as first asked.
+        """
+        update: dict[str, Any] = {}
+        if cand.hypothesis_id and cand.hypothesis_id != current.hypothesis_id:
+            update["hypothesis_id"] = cand.hypothesis_id
+        fresh = [eid for eid in current.evidence_ids if not self._is_stale(eid)]
+        evidence = list(dict.fromkeys([*fresh, *cand.evidence_ids]))
+        if evidence != current.evidence_ids:
+            update["evidence_ids"] = evidence
+        if cand.hypothetical_premise != current.hypothetical_premise and (
+            cand.hypothetical_premise is not None or evidence
+        ):
+            update["hypothetical_premise"] = cand.hypothetical_premise
+        if cand.figures and cand.provenance.check_id == current.provenance.check_id:
+            update["figures"] = cand.figures
+        return update
+
+    def _is_stale(self, evidence_id: str) -> bool:
+        ev = self.store.evidence.get(evidence_id)
+        return ev is not None and ev.status is EvidenceStatus.STALE
 
     def _keep_facts(self, ctx: ReviewContext) -> None:
         updated: list[Hypothesis] = []

@@ -13,8 +13,9 @@ A later review often lands on a concern an earlier review already asked about. T
     (``Check.should_reopen(old_facts, new_facts)``), so an ordinary price move does not
     reopen every question about a position;
   - otherwise the change is material only if what the question rests on changed *and* the
-    concern got worse: a higher severity, or now backed by verified evidence where before
-    it was only a hypothetical.
+    concern got worse in a way verified evidence shows: now backed by verified evidence
+    where before it was not, or a higher severity that verified evidence backs (a model
+    rating its own guess as more severe never reopens what the user resolved).
 
 * **Dismissed** questions stay dismissed unless they are critical and evidence-backed: a
   Dismiss can improve wording or relevance but cannot silence a critical, evidence-backed
@@ -111,11 +112,12 @@ def decide(
     else:
         escalated = _worse(candidate.severity, prior.severity)
         newly_backed = candidate_verified and not prior_verified
-        material = deps_changed and (escalated or newly_backed)
+        material = deps_changed and (newly_backed or (escalated and candidate_verified))
         if material:
             why = (
-                f"what it rests on changed and its severity rose to {candidate.severity}"
-                if escalated
+                f"what it rests on changed and, backed by verified evidence, its severity "
+                f"rose to {candidate.severity}"
+                if escalated and candidate_verified
                 else "what it rests on changed and it is now backed by verified evidence"
             )
         elif not deps_changed:

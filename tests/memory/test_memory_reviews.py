@@ -295,3 +295,56 @@ def test_an_interrupted_review_is_resumed_with_its_work() -> None:
         assert done.id not in [
             store.reviews.require(i).resumed_from for i in recover_interrupted(store)
         ]
+
+
+def test_a_review_lists_what_it_carried_and_reopened() -> None:
+    feed = Feed()
+    with Store.open() as store:
+        ready_store(store)
+        first, _ = run(store, feed)
+        second, _ = run(store, feed)
+        listed = {q.id for q in service.list_questions(store, review_id=second.id)}
+        assert listed == set(first.question_ids)
+        # Carrying moves the question onto this review's hypothesis: its facts are the
+        # baseline the next reopen check measures from.
+        second_hyps = {h.id for h in store.hypotheses.find(review_id=second.id)}
+        for qid in first.question_ids:
+            assert store.questions.require(qid).hypothesis_id in second_hyps
+
+        stale_q = next(q for q in first.question_ids if check_of(store, q) == "DATA-INT-002")
+        service.respond(store, stale_q, ResponseKind.THUMBS_UP, responder=ME)
+        feed.as_of = ["2026-11-24", "2026-11-30"]
+        third, _ = run(store, feed)
+        assert third.reopened_question_ids == [stale_q]
+        assert stale_q in {q.id for q in service.list_questions(store, review_id=third.id)}
+
+
+def test_small_changes_add_up_from_the_answer() -> None:
+    """Each move stays inside the threshold, but together they cross it."""
+    feed = Feed()
+    with Store.open() as store:
+        ready_store(store)
+        first, _ = run(store, feed)
+        stale_q = next(q for q in first.question_ids if check_of(store, q) == "DATA-INT-002")
+        service.respond(store, stale_q, ResponseKind.THUMBS_UP, responder=ME)
+        feed.as_of = ["2026-11-29", "2026-11-30"]  # 3 -> 2 days: inside
+        assert run(store, feed)[0].reopened_question_ids == []
+        feed.as_of = ["2026-11-30", "2026-11-30"]  # 2 -> 1, but 3 -> 1 since you answered
+        assert run(store, feed)[0].reopened_question_ids == [stale_q]
+
+
+def test_a_reopen_counts_against_the_attention_budget(monkeypatch) -> None:
+    from questionme.review import loop
+
+    feed = Feed()
+    with Store.open() as store:
+        ready_store(store)
+        first, _ = run(store, feed)
+        for qid in first.question_ids:
+            service.respond(store, qid, ResponseKind.THUMBS_UP, responder=ME)
+        monkeypatch.setattr(loop, "select", lambda review, cands: ([], list(cands)))
+        feed.as_of = ["2026-11-24", "2026-11-30"]
+        held, _ = run(store, feed)
+        assert held.reopened_question_ids == []
+        for qid in first.question_ids:
+            assert store.questions.require(qid).status is QuestionStatus.ADDRESSED_NO_ACTION
