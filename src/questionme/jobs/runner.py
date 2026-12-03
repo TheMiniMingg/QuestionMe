@@ -117,29 +117,48 @@ class JobRunner:
         return submitted
 
     def submit(self, review_id: str) -> bool:
-        """Claim and schedule a queued review. False if it is not queued or already claimed."""
+        """Schedule a queued review. False if it is not queued or this runner already has it.
+
+        The review stays QUEUED while it waits for a free slot and is claimed (RUNNING, with
+        ``started_at``) only once it starts. A review waiting behind others therefore never
+        looks abandoned to ``recover_interrupted`` in another process, and if two processes
+        schedule the same review, the optimistic version check lets exactly one claim it.
+        """
         self.start()
         review = self.store.reviews.get(review_id)
         if review is None or review.status is not ReviewStatus.QUEUED:
             return False
-        try:
-            claimed = self.store.reviews.update(
-                review.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
-            )
-        except VersionConflictError:
-            return False
         event = threading.Event()
         assert self._loop is not None
         with self._lock:
+            if self.is_active(review_id):
+                return False
             self._cancel[review_id] = event
             self._futures[review_id] = asyncio.run_coroutine_threadsafe(
-                self._run(claimed, event), self._loop
+                self._run(review_id, event), self._loop
             )
         return True
 
-    async def _run(self, review: Review, cancel: threading.Event) -> Review | None:
+    def _claim(self, review_id: str) -> Review | None:
+        review = self.store.reviews.get(review_id)
+        if review is None or review.status is not ReviewStatus.QUEUED:
+            return None  # cancelled while waiting, or another process took it
+        try:
+            return self.store.reviews.update(
+                review.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
+            )
+        except VersionConflictError:
+            return None
+
+    async def _run(self, review_id: str, cancel: threading.Event) -> Review | None:
         assert self._semaphore is not None
         async with self._semaphore:
+            claimed = self._claim(review_id)
+            if claimed is None:
+                with self._lock:
+                    self._cancel.pop(review_id, None)
+                return self.store.reviews.get(review_id)
+            review = claimed
             try:
                 engine = self.factory(self.store, review, cancel)
                 return await ReviewLoop(self.store, engine).run(review.id)

@@ -83,6 +83,13 @@ questionme respond --accept <response id>      # accept a proposal Claude made
 questionme mcp
 ```
 
+## Targets
+
+A target can be named the way people write it; it is stored in the form the connectors read.
+A local path becomes `file:/abs/path` (or `git:/abs/path` for a git checkout), a GitHub URL or
+`owner/repo` becomes `github:owner/repo` (with `/pull/N` for a pull request), and `mcp:...`,
+`mingstreet:...` and other web URLs are kept as given.
+
 ## Plugging in the other workstreams
 
 The loop depends only on the protocols in `*/base.py`. `review/engine.py` builds an engine

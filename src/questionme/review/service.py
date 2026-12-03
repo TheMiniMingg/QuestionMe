@@ -90,6 +90,41 @@ def get_engine_factory() -> EngineFactory:
 # --------------------------------------------------------------------------------------
 
 _GITHUB = re.compile(r"^(?:https?://github\.com/)?[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+_GITHUB_URL = re.compile(
+    r"^(?:https?://(?:www\.)?github\.com/|github\.com/)?"
+    r"(?P<owner>[A-Za-z0-9-]+)/(?P<repo>[A-Za-z0-9._-]+?)(?:\.git)?/?"
+    r"(?:/pull/(?P<pull>[1-9][0-9]{0,9})/?)?$"
+)
+_SCHEMES = ("mcp:", "mingstreet:", "file:", "git:", "github:")
+
+
+def normalize_locator(locator: str) -> str:
+    """The locator in the form the connectors read.
+
+    Paths become ``file:<absolute path>`` (or ``git:<absolute path>`` for a git checkout),
+    and GitHub URLs or ``owner/repo`` become ``github:owner/repo`` (``/pull/N`` kept).
+    Locators that already carry a scheme, and other web URLs, are left as they are.
+    """
+    loc = locator.strip()
+    if loc.startswith(_SCHEMES):
+        return loc
+    if loc.startswith(("http://", "https://")) and "github.com/" not in loc:
+        return loc
+    path = Path(loc).expanduser()
+    try:
+        exists = path.exists()
+    except OSError:
+        exists = False
+    if exists or loc.startswith(("/", "~", "./", "../")):
+        resolved = path.resolve()
+        if resolved.is_dir() and (resolved / ".git").exists():
+            return f"git:{resolved}"
+        return f"file:{resolved}"
+    match = _GITHUB_URL.match(loc)
+    if match:
+        out = f"github:{match.group('owner')}/{match.group('repo')}"
+        return out + (f"/pull/{match.group('pull')}" if match.group("pull") else "")
+    return loc
 
 
 def infer_kind(locator: str) -> TargetKind:
@@ -97,6 +132,12 @@ def infer_kind(locator: str) -> TargetKind:
     loc = locator.strip()
     if loc.startswith(("mcp:", "mingstreet:")):
         return TargetKind.MCP_RESOURCE
+    if loc.startswith("github:"):
+        return TargetKind.CODE_CHANGE if "/pull/" in loc else TargetKind.REPO
+    if loc.startswith("git:"):
+        return TargetKind.REPO
+    if loc.startswith("file:"):
+        loc = loc[len("file:") :]
     path = Path(loc).expanduser()
     try:
         if path.is_dir():
@@ -127,6 +168,7 @@ def resolve_target(
     attributes: dict[str, object] | None = None,
 ) -> Target:
     """The stored target for ``kind`` and ``locator``, created or updated as needed."""
+    locator = normalize_locator(locator)
     kind = kind or infer_kind(locator)
     target_id = Target.stable_id_for(kind, locator)
     for _ in range(5):

@@ -99,6 +99,28 @@ def test_infer_kind(tmp_path) -> None:
     assert service.infer_kind("someone/some-repo") is TargetKind.REPO
 
 
+def test_locators_are_stored_in_the_form_connectors_read(tmp_path) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    notes = tmp_path / "notes.md"
+    notes.write_text("x")
+    norm = service.normalize_locator
+    assert norm(str(repo)) == f"git:{repo.resolve()}"
+    assert norm(str(notes)) == f"file:{notes.resolve()}"
+    assert norm("https://github.com/someone/some-repo.git") == "github:someone/some-repo"
+    assert norm("someone/some-repo") == "github:someone/some-repo"
+    assert (
+        norm("https://github.com/someone/some-repo/pull/12") == "github:someone/some-repo/pull/12"
+    )
+    for unchanged in ("mcp:fakestreet/x", "github:a/b@main:README.md", "https://example.com/a"):
+        assert norm(unchanged) == unchanged
+    assert service.infer_kind(norm("someone/some-repo/pull/12")) is TargetKind.CODE_CHANGE
+    with Store.open() as store:
+        t = service.resolve_target(store, str(notes))
+        assert t.locator == f"file:{notes.resolve()}"
+        assert t.kind is TargetKind.DOCUMENT
+
+
 def test_decisions_become_targets_the_framer_can_read() -> None:
     with Store.open() as store:
         decision, t = service.record_decision(
