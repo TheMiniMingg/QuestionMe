@@ -8,7 +8,9 @@ For every call it
    ``max_tokens`` of output) and the money already spent or reserved by calls in flight,
 4. calls the provider, and
 5. writes exactly one :class:`~questionme.schemas.CostRecord` with the exact model version
-   and the call's tokens and dollars, and returns it with the response.
+   and the call's tokens and dollars, and returns it with the response. A call that times
+   out or loses its connection may still have been billed, so it records its worst case as
+   an estimate before the error is raised.
 
 Caps are enforced here, in code. A model cannot talk its way past them.
 
@@ -22,7 +24,8 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Iterable, Mapping
+import time
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -42,6 +45,7 @@ from questionme.models.base import (
     Usage,
     cost_record_for,
 )
+from questionme.models.errors import ModelTransportError
 from questionme.models.mock import estimate_tokens, request_text
 from questionme.models.pricing import PriceEntry, PriceTable, is_local_url
 from questionme.models.structured import check_schema
@@ -154,10 +158,13 @@ class ModelClient:
         providers: Mapping[ProviderKind, ModelProvider],
         *,
         prices: PriceTable | None = None,
+        provider_factory: Callable[[ProviderKind], ModelProvider] | None = None,
     ) -> None:
         self._store = store
         self._settings = settings
         self._providers = dict(providers)
+        self._factory = provider_factory
+        self._provider_lock = threading.Lock()
         self._prices = prices or price_table_from(settings)
         self._ledger = SpendLedger(store)
         self._check_lock = threading.Lock()
@@ -241,12 +248,23 @@ class ModelClient:
         price, _ = self._prices.lookup_or_fallback(impl.name, request.model, base_url=base_url)
         worst = worst_case_cost(request, price)
         token = self._check_and_reserve(request.review_id, worst)
+        started = time.monotonic()
         try:
-            response = await impl.complete(request)
+            try:
+                response = await impl.complete(request)
+            except ModelTransportError:
+                # The request may have reached the provider and been billed, so the worst
+                # case is recorded as an estimate and still counts against the caps.
+                self._store.cost_records.add(
+                    self._failed_call_record(impl, request, price, started)
+                )
+                raise
+            record = self._cost_record(impl, request, response, base_url)
+            self._store.cost_records.add(record)
         finally:
+            # Released only after the spend is recorded, so a concurrent check never sees
+            # it as neither reserved nor recorded.
             self._ledger.release(token)
-        record = self._cost_record(impl, request, response, base_url)
-        self._store.cost_records.add(record)
         call = ModelCall(response=response, cost=record)
         log.info("model call: %s", call.cost_line)
         return call
@@ -254,12 +272,16 @@ class ModelClient:
     # -- helpers ---------------------------------------------------------------------------
 
     def _provider(self, kind: ProviderKind) -> ModelProvider:
-        try:
+        with self._provider_lock:
+            if kind not in self._providers:
+                if self._factory is None:
+                    raise ModelError(
+                        f"Provider {kind.value} is not set up. Run `questionme setup`."
+                    )
+                # Built on first use; a ModelError here (a missing key, say) fails only
+                # the calls routed to this provider.
+                self._providers[kind] = self._factory(kind)
             return self._providers[kind]
-        except KeyError:
-            raise ModelError(
-                f"Provider {kind.value} is not set up. Run `questionme setup`."
-            ) from None
 
     def is_local(self, kind: ProviderKind) -> bool:
         if kind is ProviderKind.MOCK:
@@ -306,6 +328,23 @@ class ModelClient:
             return review.budget.max_cost_usd
         return self._settings.spend.per_review_usd
 
+    def _failed_call_record(
+        self, impl: ModelProvider, request: ModelRequest, price: PriceEntry, started: float
+    ) -> CostRecord:
+        usage = worst_case_usage(request)
+        return CostRecord(
+            id=CostRecord.make_id(),
+            provider=impl.name,
+            model=request.model,
+            purpose=request.purpose,
+            review_id=request.review_id,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cost_usd=price.cost(usage),
+            cost_is_estimate=True,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+
     def _cost_record(
         self,
         impl: ModelProvider,
@@ -336,15 +375,26 @@ class ModelClient:
         )
 
 
-def worst_case_cost(request: ModelRequest, price: PriceEntry) -> Decimal:
-    """Upper-bound cost of a request: an over-estimate of the prompt plus full output."""
+def worst_case_usage(request: ModelRequest) -> Usage:
+    """An over-estimate of a request's tokens: the prompt counted high, plus full output.
+
+    Tokenizers differ, so this is a bound, not a count: 1 token per 2 ASCII characters
+    (typical English and code run 3 to 4 characters per token, dense base64 about 2.5) and
+    2 tokens per other character (CJK and emoji often take 1 to 2 each), plus 8 per message
+    for role framing. The schema is counted too when there is one.
+    """
     text = request_text(request)
-    # ~3 characters per token over-counts typical English and code; +8 per message for
-    # role framing; the schema is sent too when there is one.
-    schema_chars = len(str(request.response_schema)) if request.response_schema else 0
-    prompt_tokens = (len(text) + schema_chars) // 3 + 8 * (len(request.messages) + 1) + 1
-    usage = Usage(input_tokens=prompt_tokens, output_tokens=request.max_tokens)
-    return price.cost(usage)
+    if request.response_schema:
+        text += str(request.response_schema)
+    non_ascii = sum(1 for ch in text if ord(ch) > 127)
+    ascii_chars = len(text) - non_ascii
+    prompt_tokens = ascii_chars // 2 + 2 * non_ascii + 8 * (len(request.messages) + 1) + 1
+    return Usage(input_tokens=prompt_tokens, output_tokens=request.max_tokens)
+
+
+def worst_case_cost(request: ModelRequest, price: PriceEntry) -> Decimal:
+    """Upper-bound cost of a request (see :func:`worst_case_usage`)."""
+    return price.cost(worst_case_usage(request))
 
 
 def price_table_from(settings: Settings) -> PriceTable:

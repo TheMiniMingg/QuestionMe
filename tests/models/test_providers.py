@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -11,6 +12,7 @@ from pydantic import SecretStr
 
 from questionme.models.anthropic_provider import AnthropicProvider
 from questionme.models.base import Message, ModelError, ModelProvider, ModelRequest
+from questionme.models.errors import ModelTransportError
 from questionme.models.mock import MOCK_MODEL_VERSION, MockProvider, MockReply
 from questionme.models.openai_provider import OpenAICompatibleProvider, OpenAIProvider
 
@@ -217,3 +219,43 @@ def test_openai_errors_are_mapped() -> None:
         asyncio.run(provider.complete(req(model="gpt-6.2-sol")))
     assert err.value.retryable
     assert "overloaded" in str(err.value)
+
+
+def test_first_party_providers_ignore_base_url_environment_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stray *_BASE_URL must never send the key somewhere the settings do not name."""
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://elsewhere.invalid/v1")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://elsewhere.invalid")
+    http, seen = mock_http(lambda r: openai_completion("ok"))
+    provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, http_client=http)
+    asyncio.run(provider.complete(req(model="gpt-6.2-sol")))
+    assert seen[0].url.host == "api.openai.com"
+
+    http, seen = mock_http(lambda r: anthropic_sse("ok"))
+    provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=0, http_client=http)
+    asyncio.run(provider.complete(req()))
+    assert seen[0].url.host == "api.anthropic.com"
+
+
+def test_anthropic_without_any_credentials_is_a_model_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    http, _ = mock_http(lambda r: anthropic_sse("ok"))
+    provider = AnthropicProvider(None, max_retries=0, http_client=http)
+    with pytest.raises(ModelError, match="No Anthropic credentials"):
+        asyncio.run(provider.complete(req()))
+
+
+def test_timeouts_are_transport_errors() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("slow", request=request)
+
+    http, _ = mock_http(handler)
+    provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, http_client=http)
+    with pytest.raises(ModelTransportError):
+        asyncio.run(provider.complete(req(model="gpt-6.2-sol")))

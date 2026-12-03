@@ -19,10 +19,14 @@ import anthropic
 from pydantic import SecretStr
 
 from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pricing, Usage
+from questionme.models.errors import ModelTransportError
 from questionme.models.pricing import PriceTable
 from questionme.models.structured import parse_structured
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
+# Named explicitly so a stray ANTHROPIC_BASE_URL in the environment can never send the key
+# somewhere the settings do not name.
+DEFAULT_BASE_URL = "https://api.anthropic.com"
 
 
 class AnthropicProvider:
@@ -41,7 +45,7 @@ class AnthropicProvider:
             # With no key the SDK resolves its own credentials (an `ant auth login`
             # profile, for example); QuestionMe never reads those itself.
             api_key=api_key.get_secret_value() if api_key is not None else None,
-            base_url=base_url,
+            base_url=base_url or DEFAULT_BASE_URL,
             max_retries=max_retries,
             timeout=timeout_s,
             http_client=http_client,
@@ -78,11 +82,17 @@ class AnthropicProvider:
                 retryable=exc.status_code in _RETRYABLE_STATUS,
             ) from None
         except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
-            raise ModelError(
-                f"anthropic request failed: {type(exc).__name__}", retryable=True
-            ) from None
+            raise ModelTransportError(f"anthropic request failed: {type(exc).__name__}") from None
         except anthropic.AnthropicError as exc:
             raise ModelError(f"anthropic client error: {type(exc).__name__}") from None
+        except TypeError as exc:
+            # The SDK raises TypeError when it finds no key and no signed-in profile.
+            if "authentication" in str(exc).lower():
+                raise ModelError(
+                    "No Anthropic credentials. Run `questionme setup`, set "
+                    "ANTHROPIC_API_KEY, or sign in with `ant auth login`."
+                ) from None
+            raise
         latency_ms = int((time.monotonic() - started) * 1000)
 
         text = "".join(

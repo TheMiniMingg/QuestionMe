@@ -147,7 +147,12 @@ def setup(
     import asyncio
 
     from questionme.config.paths import UnsafeLocationError, data_dir
-    from questionme.config.secrets import KeychainUnavailableError, SecretError, SecretName
+    from questionme.config.secrets import (
+        KeychainUnavailableError,
+        SecretError,
+        SecretName,
+        SecretSource,
+    )
     from questionme.config.settings import (
         DEFAULT_MODELS,
         PROVIDER_SECRET,
@@ -232,14 +237,22 @@ def setup(
             typer.echo(f"Invalid server URL: {exc}", err=True)
             raise typer.Exit(2) from exc
     elif base_url is not None:
-        providers[provider] = ProviderConfig(base_url=base_url)
+        try:
+            providers[provider] = settings.provider_config(provider).model_copy(
+                update={"base_url": ProviderConfig(base_url=base_url).base_url}
+            )
+        except ValueError as exc:
+            typer.echo(f"Invalid --base-url: {exc}", err=True)
+            raise typer.Exit(2) from exc
 
     # -- key -------------------------------------------------------------------------------
     secret_name = PROVIDER_SECRET[provider]
     if secret_name is not None:
         found = secrets.get(secret_name)
         optional = provider in (ProviderKind.OPENAI_COMPATIBLE, ProviderKind.ANTHROPIC)
-        if found is not None and not replace_key:
+        # A piped key is always meant to be stored, even over one that is already there
+        # (a rotated key, for example).
+        if found is not None and not (replace_key or key_stdin):
             typer.echo(f"Model key: using the one in your {found.where}.")
         else:
             key: str | None = None
@@ -276,6 +289,11 @@ def setup(
                     typer.echo(
                         f"Model key: stored in the system keychain ({secrets.keychain_name()})."
                     )
+                    if found is not None and found.source is SecretSource.ENV:
+                        typer.echo(
+                            f"Note: your {found.where} is still set and is used before "
+                            "the keychain. Unset it to use the new key."
+                        )
                 except KeychainUnavailableError as exc:
                     typer.echo(f"Model key NOT stored: {exc}", err=True)
                 except SecretError as exc:

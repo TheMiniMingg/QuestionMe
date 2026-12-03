@@ -51,11 +51,6 @@ def build_provider(
     raise ModelError(f"unknown provider {kind!r}")  # pragma: no cover
 
 
-def configured_kinds(settings: Settings) -> set[ProviderKind]:
-    choices = [settings.default_model, *settings.step_models.values()]
-    return {c.provider for c in choices if c is not None}
-
-
 def build_client(
     store: Store,
     settings: Settings,
@@ -63,11 +58,17 @@ def build_client(
     *,
     providers: dict[ProviderKind, ModelProvider] | None = None,
 ) -> ModelClient:
-    """A :class:`ModelClient` with every provider the settings use."""
-    secrets = secrets or SecretStore()
+    """A :class:`ModelClient` for the settings.
+
+    Providers are built on first use, so one provider that is missing its key only fails
+    the calls routed to it, never the whole client.
+    """
+    secrets_ = secrets or SecretStore()
     prices = price_table_from(settings)
-    built: dict[ProviderKind, ModelProvider] = dict(providers or {})
-    for kind in configured_kinds(settings):
-        if kind not in built:
-            built[kind] = build_provider(kind, settings, secrets, prices=prices)
-    return ModelClient(store, settings, built, prices=prices)
+
+    def factory(kind: ProviderKind) -> ModelProvider:
+        return build_provider(kind, settings, secrets_, prices=prices)
+
+    return ModelClient(
+        store, settings, dict(providers or {}), prices=prices, provider_factory=factory
+    )

@@ -20,11 +20,15 @@ import openai
 from pydantic import SecretStr
 
 from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pricing, Usage
+from questionme.models.errors import ModelTransportError
 from questionme.models.pricing import PriceTable
 from questionme.models.structured import parse_structured
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504}
 _NO_KEY = "not-needed"
+# Named explicitly so a stray OPENAI_BASE_URL in the environment can never send the key
+# somewhere the settings do not name.
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 
 class OpenAIProvider:
@@ -47,7 +51,7 @@ class OpenAIProvider:
             raise ModelError("No OpenAI key. Run `questionme setup` or set OPENAI_API_KEY.")
         self._client = openai.AsyncOpenAI(
             api_key=key or _NO_KEY,
-            base_url=base_url,
+            base_url=base_url or DEFAULT_BASE_URL,
             max_retries=max_retries,
             timeout=timeout_s,
             http_client=http_client,
@@ -101,9 +105,7 @@ class OpenAIProvider:
                 retryable=exc.status_code in _RETRYABLE_STATUS,
             ) from None
         except (openai.APIConnectionError, openai.APITimeoutError) as exc:
-            raise ModelError(
-                f"{self.name} request failed: {type(exc).__name__}", retryable=True
-            ) from None
+            raise ModelTransportError(f"{self.name} request failed: {type(exc).__name__}") from None
         except openai.OpenAIError as exc:
             raise ModelError(f"{self.name} client error: {type(exc).__name__}") from None
         latency_ms = int((time.monotonic() - started) * 1000)

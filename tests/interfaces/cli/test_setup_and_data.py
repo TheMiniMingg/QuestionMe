@@ -210,3 +210,51 @@ def test_costs_for_a_past_month(isolated_data_dir: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "2026-01: $0.0000" in result.output
     assert invoke("costs", "--month", "January").exit_code != 0
+
+
+def test_setup_refuses_a_bad_base_url_and_keeps_other_provider_settings(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    from questionme.config.settings import ProviderConfig, save_settings
+
+    s = load_settings().model_copy(
+        update={"providers": {ProviderKind.ANTHROPIC: ProviderConfig(timeout_s=1800)}}
+    )
+    save_settings(s)
+    keyring.set_password("questionme", "anthropic_api_key", FAKE_ANTHROPIC_KEY)
+    result = invoke(
+        "setup", "--yes", "--provider", "anthropic", "--base-url", "ftp://proxy", "--no-check"
+    )
+    assert result.exit_code == 2
+    assert "Invalid --base-url" in result.output
+
+    result = invoke(
+        "setup",
+        "--yes",
+        "--provider",
+        "anthropic",
+        "--base-url",
+        "https://gw.example",
+        "--no-check",
+    )
+    assert result.exit_code == 0, result.output
+    cfg = load_settings().provider_config(ProviderKind.ANTHROPIC)
+    assert cfg.base_url == "https://gw.example"
+    assert cfg.timeout_s == 1800
+
+
+def test_a_piped_key_replaces_the_stored_one(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    keyring.set_password("questionme", "anthropic_api_key", "sk-ant-old-" + "a" * 40)
+    result = invoke(
+        "setup",
+        "--yes",
+        "--provider",
+        "anthropic",
+        "--key-stdin",
+        "--no-check",
+        input=FAKE_ANTHROPIC_KEY + "\n",
+    )
+    assert result.exit_code == 0, result.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY

@@ -27,7 +27,8 @@ echo "$KEY" | questionme setup --yes --provider anthropic --key-stdin --check
 questionme setup --yes --provider openai_compatible --base-url http://localhost:11434/v1 --model llama3.3
 ```
 
-Keys are never accepted as command-line arguments (they would land in shell history).
+Keys are never accepted as command-line arguments (they would land in shell history). A key
+piped with `--key-stdin` replaces the stored one.
 
 ## Where things live
 
@@ -60,18 +61,23 @@ call.cost.cost_usd      # dollars, computed by code from the provider's usage re
   `openai_compatible` (Chat Completions; works with Ollama, LM Studio, vLLM), and `mock`
   (deterministic and offline, for tests and cloud sessions).
 - **One model or one per step.** `default_model` in settings, and `step_models` keyed by
-  purpose or a prefix ending in `:` (for example `exam:` for every exam).
+  purpose or a prefix ending in `:` (for example `exam:` for every exam). A provider is set
+  up on first use, so one missing its key fails only the steps routed to it.
+- **Endpoints.** Anthropic and OpenAI calls go to their official endpoints unless
+  settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored.
 - **Every call writes one cost record** with the exact model version, tokens (uncached,
   cached, cache writes, output), dollars and latency. Prices come from the built-in table
   (`models/pricing.py`, with its date and sources), or your overrides in `prices`. A model
   with no known price is costed at the provider's most expensive rate and marked as an
   estimate, so a spend cap still holds. Calls to a model on this machine cost $0.
 - **Spend caps are enforced in code, before the call,** against the call's worst case
-  (an over-estimate of the prompt plus the full `max_tokens` of output):
+  (the prompt counted high, at 1 token per 2 ASCII characters and 2 per other character,
+  plus the full `max_tokens` of output):
   per call (default $2), per review (the review's own budget, else $2) and per calendar
   month in UTC (default $50). Parallel calls reserve their worst case, so they cannot jointly
   overshoot a cap. Separate processes each can overshoot by at most the calls they have in
-  flight.
+  flight. A call that times out or loses its connection may still be billed, so it
+  records its worst case as an estimate.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
   `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.

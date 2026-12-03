@@ -19,8 +19,14 @@ from questionme.config.settings import (
     SpendCaps,
 )
 from questionme.models import MockProvider, MockReply, ModelClient, build_client
-from questionme.models.base import ModelError, ModelRequest
-from questionme.models.client import SourcePolicyError, SpendCapError, month_start
+from questionme.models.base import Message, ModelError, ModelRequest
+from questionme.models.client import (
+    SourcePolicyError,
+    SpendCapError,
+    month_start,
+    worst_case_usage,
+)
+from questionme.models.errors import ModelTransportError
 from questionme.models.structured import InvalidSchemaError
 from questionme.schemas import CostRecord, ReviewBudget, utcnow
 from questionme.store import Store
@@ -155,6 +161,12 @@ def test_parallel_calls_cannot_jointly_overshoot_a_cap() -> None:
 
 def test_unpriced_model_is_costed_high_and_flagged_as_an_estimate() -> None:
     class Unpriced(MockProvider):
+        """Stands in for a real provider (mock models are always priced)."""
+
+        @property
+        def name(self) -> str:
+            return "openai"
+
         def model_version(self, requested: str) -> str:
             return "brand-new-model"
 
@@ -282,3 +294,66 @@ def _spent(amount: Decimal) -> CostRecord:
         output_tokens=1,
         cost_usd=amount,
     )
+
+
+def test_a_timed_out_call_records_its_worst_case_as_an_estimate() -> None:
+    """A timeout may still be billed, so it counts against the caps."""
+
+    class TimesOut(MockProvider):
+        async def complete(self, request: ModelRequest):  # type: ignore[override]
+            raise ModelTransportError("mock request failed: APITimeoutError")
+
+    with Store.open() as store:
+        c = client(store, provider=TimesOut())
+        with pytest.raises(ModelTransportError):
+            asyncio.run(c.ask("map", "hi", max_tokens=1_000))
+        (record,) = store.cost_records.iter_all()
+        assert record.cost_is_estimate
+        assert record.output_tokens == 1_000
+        assert record.cost_usd > 0
+        assert c.ledger.reserved() == 0
+
+
+def test_the_reservation_is_held_until_the_cost_is_recorded() -> None:
+    with Store.open() as store:
+        c = client(store)
+        seen: list[Decimal] = []
+        add = store.cost_records.add
+
+        def watching_add(record: CostRecord) -> None:
+            seen.append(c.ledger.reserved())
+            add(record)
+
+        store.cost_records.add = watching_add  # type: ignore[method-assign]
+        asyncio.run(c.ask("map", "hi"))
+        assert seen
+        assert seen[0] > 0
+        assert c.ledger.reserved() == 0
+
+
+def test_worst_case_counts_dense_text_high() -> None:
+    def prompt_tokens(text: str) -> int:
+        r = ModelRequest(model="m", purpose="p", messages=[Message(role="user", content=text)])
+        return worst_case_usage(r).input_tokens
+
+    # CJK often takes a token or more per character; English about one per four.
+    assert prompt_tokens("汉" * 1_000) >= 2_000
+    assert 500 <= prompt_tokens("word " * 200) <= 600
+
+
+def test_mock_provider_is_priced_at_the_mock_rate_for_any_model_name() -> None:
+    s = settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="gpt-6.2-sol"))
+    with Store.open() as store:
+        call = asyncio.run(client(store, s).ask("map", "hi", max_tokens=8_000))
+        assert not call.cost.cost_is_estimate
+
+
+def test_a_provider_missing_its_key_fails_only_its_own_calls() -> None:
+    s = settings(
+        step_models={"exam:": ModelChoice(provider=ProviderKind.OPENAI, model="gpt-6.2-sol")}
+    )
+    with Store.open() as store:
+        c = build_client(store, s, SecretStore(use_keyring=False, environ={}))
+        assert asyncio.run(c.ask("map", "hello")).cost.provider == "mock"
+        with pytest.raises(ModelError, match="No OpenAI key"):
+            asyncio.run(c.ask("exam:derivatives", "hello"))

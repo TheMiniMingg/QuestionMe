@@ -275,3 +275,15 @@ def test_dry_run_schedule_writes_nothing(tmp_path: Path) -> None:
     assert result.files
     assert not result.files[0].exists()
     assert result.failed == []
+
+
+def test_linux_schedule_escapes_systemd_specifiers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odd = tmp_path / '100%data "x"'
+    monkeypatch.setenv("QUESTIONME_DATA_DIR", str(odd))
+    schedule.install(home=tmp_path, platform="linux", runner=lambda a: 0)
+    service = (tmp_path / ".config" / "systemd" / "user" / "questionme-backup.service").read_text()
+    env_line = next(line for line in service.splitlines() if line.startswith("Environment="))
+    assert "100%%data" in env_line
+    assert '\\"x\\"' in env_line

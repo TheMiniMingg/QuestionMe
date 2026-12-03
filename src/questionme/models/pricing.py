@@ -220,7 +220,8 @@ class PriceTable:
         for candidate in _candidates(model):
             if (provider, candidate) in self.overrides:
                 return self.overrides[(provider, candidate)]
-        if provider == "mock" and (model == "mock" or model.startswith("mock-")):
+        if provider == "mock":
+            # Simulated calls are priced at the mock rate whatever model name they carry.
             return MOCK_PRICE
         if provider == "openai_compatible" and self.local_free and is_local_url(base_url):
             return FREE

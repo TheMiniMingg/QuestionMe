@@ -120,7 +120,7 @@ def install(
         exec_start = " ".join(_systemd_quote(a) for a in argv)
         service_text = (
             "[Unit]\nDescription=QuestionMe backup\n\n[Service]\nType=oneshot\n"
-            f'Environment="{DATA_DIR_ENV}={base}"\nExecStart={exec_start}\n'
+            f"Environment={_systemd_quote(f'{DATA_DIR_ENV}={base}')}\nExecStart={exec_start}\n"
         )
         timer_text = (
             "[Unit]\nDescription=QuestionMe backup (hourly check)\n\n[Timer]\n"
@@ -188,6 +188,9 @@ def installed(*, home: Path | None = None, platform: str | None = None) -> Path 
 
 
 def _systemd_quote(arg: str) -> str:
-    if arg and all(c.isalnum() or c in "/._-=:" for c in arg):
+    """Quote one value for a unit file. ``%`` is doubled: systemd expands ``%x`` specifiers
+    even inside quotes."""
+    arg = arg.replace("%", "%%")
+    if arg and all(c.isalnum() or c in "/._-=:%" for c in arg):
         return arg
     return '"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"'
