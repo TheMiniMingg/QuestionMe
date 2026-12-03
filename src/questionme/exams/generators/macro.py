@@ -18,7 +18,8 @@ def vintages(ctx: GenContext) -> ItemDraft:
     n = ctx.rng.randint(18, 30)
     start = ctx.rng.randint(2005, 2020)
     periods = [_month_label(start, k) for k in range(n)]
-    threshold = round(ctx.rng.uniform(-0.2, 0.3), 2)
+    # Three decimals ending in 5, so no two-decimal value can sit on the threshold.
+    threshold = round(round(ctx.rng.uniform(-0.2, 0.3), 2) + 0.005, 3)
     bias = ctx.rng.uniform(-0.15, 0.15)
     first, latest = [], []
     for _ in range(n):

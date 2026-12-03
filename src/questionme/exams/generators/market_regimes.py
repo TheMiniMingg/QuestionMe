@@ -12,14 +12,15 @@ from questionme.exams.framework import ExamGenerationError
 def regime_split(ctx: GenContext) -> ItemDraft:
     regimes = ["calm", "volatile", "crisis"]
     params = {
-        "calm": (ctx.rng.uniform(-0.0005, 0.0015), 0.006),
+        "calm": (ctx.rng.uniform(0.0003, 0.002), 0.006),
         "volatile": (ctx.rng.uniform(-0.001, 0.003), 0.015),
         "crisis": (ctx.rng.uniform(-0.002, 0.006), 0.03),
     }
     returns: list[float] = []
     labels: list[str] = []
+    order = ctx.rng.sample(regimes, 3)  # every regime appears at least once
     while len(returns) < 200:
-        lab = ctx.rng.choices(regimes, weights=[0.6, 0.3, 0.1])[0]
+        lab = order.pop() if order else ctx.rng.choices(regimes, weights=[0.6, 0.3, 0.1])[0]
         mu, sd = params[lab]
         for _ in range(ctx.rng.randint(5, 25)):
             returns.append(round(ctx.rng.gauss(mu, sd), 5))
