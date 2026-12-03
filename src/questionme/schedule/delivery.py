@@ -93,6 +93,16 @@ def _short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def open_page_command() -> str | None:
+    """The shell command a notification click runs: ``questionme open`` from this install."""
+    import shlex
+
+    script = Path(sys.executable).parent / "questionme"
+    if not script.is_file():
+        return None
+    return shlex.join([str(script), "open"])
+
+
 class MacNotifier:
     """macOS Notification Center."""
 
@@ -128,7 +138,12 @@ class MacNotifier:
             if sub:
                 argv += ["-subtitle", sub]
             if open_path is not None:
-                argv += ["-open", open_path.resolve().as_uri()]
+                page = open_page_command()
+                if page is not None:
+                    # A click opens the local page with the tap buttons, not a text file.
+                    argv += ["-execute", page]
+                else:
+                    argv += ["-open", open_path.resolve().as_uri()]
             _run(argv)
             return
         script = (

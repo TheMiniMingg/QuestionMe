@@ -527,7 +527,11 @@ def _registry_kwargs() -> dict[str, Any]:
 
     def secret(name: str) -> str | None:
         found = lookup(name)
-        return getattr(found, "value", found) if found is not None else None
+        value = getattr(found, "value", found)
+        getter = getattr(value, "get_secret_value", None)
+        if callable(getter):
+            value = getter()
+        return value if isinstance(value, str) and value else None
 
     return {"secrets": secret}
 

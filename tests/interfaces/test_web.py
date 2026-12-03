@@ -172,3 +172,56 @@ def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
     for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):
         assert safe_back(bad) == "/"
+
+
+# --------------------------------------------------------------------------------------
+# `questionme open`: reuse a running page, stop when idle
+# --------------------------------------------------------------------------------------
+
+
+def test_running_url_finds_a_live_page_and_ignores_a_stale_file(tmp_path) -> None:
+    import json
+    import os
+    import threading
+
+    from questionme.interfaces import web as web_mod
+
+    assert web_mod.running_url(tmp_path) is None
+    server, _app, url = make_server("127.0.0.1", 0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        web_mod.write_state(url, tmp_path)
+        assert oct(os.stat(web_mod.state_path(tmp_path)).st_mode & 0o777) == "0o600"
+        assert web_mod.running_url(tmp_path) == url
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert web_mod.running_url(tmp_path, timeout_s=0.5) is None  # file left, page gone
+    web_mod.state_path(tmp_path).write_text(
+        json.dumps({"pid": os.getpid(), "url": "http://evil.example/login?t=x"})
+    )
+    assert web_mod.running_url(tmp_path) is None  # only ever a loopback page
+    web_mod.clear_state(tmp_path)
+    assert not web_mod.state_path(tmp_path).exists()
+
+
+def test_a_page_started_by_open_stops_when_idle() -> None:
+    import threading
+    import time
+
+    from questionme.interfaces.web import serve_until_idle
+
+    server, app, _ = make_server("127.0.0.1", 0)
+    app.last_seen = time.monotonic() - 10
+    done = threading.Event()
+
+    def run() -> None:
+        serve_until_idle(server, app, 0.2)
+        done.set()
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        assert done.wait(5)
+    finally:
+        server.server_close()

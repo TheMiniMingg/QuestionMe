@@ -50,8 +50,10 @@ def _call(store: Store, args: dict[str, Any], answer: Any | None) -> tuple[dict[
 
     async def flow() -> dict[str, Any]:
         server = create_server(store, assistant_name="claude-code")
-        kwargs = {"elicitation_callback": elicit} if answer is not None else {}
-        async with create_connected_server_and_client_session(server, **kwargs) as client:
+        callback = elicit if answer is not None else None
+        async with create_connected_server_and_client_session(
+            server, elicitation_callback=callback
+        ) as client:
             return payload(await client.call_tool("respond", args))
 
     return anyio.run(flow), shown

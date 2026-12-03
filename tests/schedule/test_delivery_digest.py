@@ -199,11 +199,41 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
     assert "rm -rf" not in script
     assert evil[:20] in argv[3]
     calls.clear()
+    monkeypatch.setattr(dl, "open_page_command", lambda: None)
     MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier").send(
         "t", "m", open_path=Path("/tmp/x.md")
     )
     assert calls[0][0].endswith("terminal-notifier")
     assert Path("/tmp/x.md").resolve().as_uri() in calls[0]  # /private/tmp on macOS
+
+
+def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(dl.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
+    monkeypatch.setattr(dl, "open_page_command", lambda: "'/Users/x/q env/bin/questionme' open")
+    MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier").send(
+        "t", "m", open_path=Path("/tmp/x.md")
+    )
+    argv = calls[0]
+    assert argv[argv.index("-execute") + 1] == "'/Users/x/q env/bin/questionme' open"
+    assert "-open" not in argv
+
+
+def test_open_page_command_quotes_this_installs_script() -> None:
+    import shlex
+    import sys
+
+    cmd = dl.open_page_command()
+    script = Path(sys.executable).parent / "questionme"
+    if script.is_file():
+        assert shlex.split(cmd or "") == [str(script), "open"]
+    else:
+        assert cmd is None
 
 
 def test_a_failing_desktop_is_recorded_and_the_file_still_written(monkeypatch) -> None:
