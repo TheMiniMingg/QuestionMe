@@ -1,0 +1,69 @@
+id = "FIN-PP-006"
+title = "Policy exposure through key suppliers or customers missed"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["trade_and_industrial_policy"]
+sources = ["ear-15-cfr-730-774", "ofac-sanctions"]
+
+[applies_when]
+text = "A company in the position relies on a few large suppliers or customers."
+target_tags = ["equity", "policy", "risk", "supply_chain"]
+
+[[context_needed]]
+fact = "key_counterparty_in_scope"
+type = "bool"
+source = "tool"
+description = "Whether a disclosed major supplier or customer is named in, or plainly in the scope of, an export control, sanction, tariff or other pending measure."
+
+[[context_needed]]
+fact = "counterparty_exposure_measured"
+type = "bool"
+source = "tool"
+description = "Whether the analysis measures the effect through that counterparty."
+
+[investigate]
+steps = [
+  "List major suppliers and customers from filings (concentration disclosures, risk factors).",
+  "Check them against the Entity List, sanctions lists and pending trade measures.",
+  "Estimate the revenue or cost effect if the counterparty is cut off.",
+]
+calcs = ["policy_exposure_scenario"]
+
+[trigger]
+expr = "key_counterparty_in_scope and not counterparty_exposure_measured"
+text = "A major supplier or customer is in the policy's scope and the knock-on effect is not measured."
+
+[finding]
+pattern = "Key supplier or customer in the policy's scope: {key_counterparty_in_scope}. Knock-on effect measured: {counterparty_exposure_measured}."
+
+[question]
+pattern = "Could the company replace that supplier or customer, and how long would it take?"
+why_it_matters = "Listing a counterparty can cut it off overnight; a company with no direct exposure can still lose a key customer or its only supplier."
+
+[resolving_evidence]
+text = "The effect on revenue or costs if the counterparty is cut off, and the time and cost to replace it."
+
+[[reopen]]
+fact = "key_counterparty_in_scope"
+change = "any"
+
+[[fixtures]]
+name = "main customer added to the Entity List"
+expect = "triggered"
+facts = { key_counterparty_in_scope = true, counterparty_exposure_measured = false }
+
+[[fixtures]]
+name = "no counterparty affected"
+expect = "clear"
+facts = { key_counterparty_in_scope = false, counterparty_exposure_measured = false }
+
+[[fixtures]]
+name = "knock-on effect already measured"
+expect = "clear"
+facts = { key_counterparty_in_scope = true, counterparty_exposure_measured = true }
+
+[[fixtures]]
+name = "counterparties not screened"
+expect = "insufficient_context"
+facts = { counterparty_exposure_measured = false }

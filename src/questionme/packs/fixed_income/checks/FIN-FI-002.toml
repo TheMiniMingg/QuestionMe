@@ -1,0 +1,76 @@
+id = "FIN-FI-002"
+title = "Modified duration used for a callable or mortgage bond"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["duration_convexity_and_options"]
+sources = ["fabozzi-2021", "tuckman-serrat-2022"]
+
+[applies_when]
+text = "A bond, fund or model holds securities whose cash flows change with rates (callable bonds, mortgage-backed securities)."
+target_tags = ["bonds", "rates", "risk"]
+
+[[context_needed]]
+fact = "has_embedded_option"
+type = "bool"
+source = "tool"
+description = "Whether the security can be called, prepaid or put, so its cash flows depend on rates."
+
+[[context_needed]]
+fact = "duration_measure"
+type = "str"
+source = "tool"
+description = "Which duration the analysis uses: 'modified', 'macaulay' or 'effective' (repriced in a rate model)."
+
+[[context_needed]]
+fact = "effective_convexity"
+type = "float"
+source = "tool"
+description = "Effective convexity from repricing the bond with its option after shifting the curve up and down."
+
+[investigate]
+steps = [
+  "Read the terms for call schedules, prepayment or put features.",
+  "Reprice the bond in a short-rate tree with the option, shifting the curve up and down.",
+  "Compare effective duration and convexity with the modified duration the analysis uses.",
+]
+calcs = ["callable_bond_analytics", "bond_risk"]
+
+[trigger]
+expr = "has_embedded_option and duration_measure in ['modified', 'macaulay'] and effective_convexity < 0"
+text = "The bond has an embedded option that makes it negatively convex, but its risk is measured with fixed-cash-flow duration."
+
+[finding]
+pattern = "Embedded option: {has_embedded_option}. Duration used: {duration_measure}. Effective convexity: {effective_convexity}."
+
+[question]
+pattern = "Does the plan still work if the bond's price stops rising as rates fall, or its life extends as rates rise?"
+why_it_matters = "A callable or mortgage bond is capped near its call price when rates fall and lengthens when rates rise; modified duration misses both."
+
+[resolving_evidence]
+text = "Effective duration and convexity from an option-aware model, with the position's rate scenarios rerun."
+
+[[reopen]]
+fact = "effective_convexity"
+change = "absolute"
+threshold = 0.5
+
+[[fixtures]]
+name = "callable near its call price, modified duration"
+expect = "triggered"
+facts = { has_embedded_option = true, duration_measure = "modified", effective_convexity = -1.4 }
+
+[[fixtures]]
+name = "effective duration already used"
+expect = "clear"
+facts = { has_embedded_option = true, duration_measure = "effective", effective_convexity = -1.4 }
+
+[[fixtures]]
+name = "plain bullet bond"
+expect = "clear"
+facts = { has_embedded_option = false, duration_measure = "modified", effective_convexity = 0.9 }
+
+[[fixtures]]
+name = "option not yet repriced"
+expect = "insufficient_context"
+facts = { has_embedded_option = true, duration_measure = "modified" }

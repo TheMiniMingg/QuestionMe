@@ -713,6 +713,10 @@ EXAMPLES.update(
     }
 )
 
+# Wave 2: fixed income, macro, policy and regimes (kept in their own module).
+from calc_examples_wave2_fi_macro import EXAMPLES as _WAVE2_FI_MACRO  # noqa: E402
+
+EXAMPLES.update(_WAVE2_FI_MACRO)
 # --- wave 2: markets and decisions (W12) ----------------------------------------------
 EXAMPLES.update(
     {

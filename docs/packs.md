@@ -229,3 +229,5 @@ The wave 2 market packs, and the capabilities they add, are in [packs-wave2-mark
 | FIN-MN-011 | high | logic_flaw | A rate quoted in one convention used in another |
 | FIN-MN-012 | medium | assumption | A first-order approximation used for a large move |
 | FIN-MN-013 | medium | data_quality | A probability density that does not add up to one or goes negative |
+
+Wave 2 fixed income, macro, policy and regimes packs: [packs-wave2-fixed-income-macro.md](packs-wave2-fixed-income-macro.md).

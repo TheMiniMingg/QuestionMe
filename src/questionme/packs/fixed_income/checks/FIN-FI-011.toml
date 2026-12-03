@@ -1,0 +1,76 @@
+id = "FIN-FI-011"
+title = "Carry and roll-down presented as expected return"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["rates_and_curves"]
+sources = ["tuckman-serrat-2022", "fama-bliss-1987", "campbell-shiller-1991"]
+
+[applies_when]
+text = "A bond or rate position is justified by its yield, carry or roll-down over a holding period."
+target_tags = ["rates", "bonds", "forecast"]
+
+[[context_needed]]
+fact = "breakeven_yield_rise_bp"
+type = "float"
+source = "tool"
+description = "Rise in yield over the holding period, in basis points, that would wipe out the carry and roll-down."
+
+[[context_needed]]
+fact = "yield_move_1sd_bp"
+type = "float"
+source = "tool"
+description = "One standard deviation of the yield's change over the holding period, from recent history, in basis points."
+
+[[context_needed]]
+fact = "rate_scenarios_shown"
+type = "bool"
+source = "tool"
+description = "Whether the case shows returns under rate moves, not only the unchanged-curve return."
+
+[investigate]
+steps = [
+  "Compute carry and roll-down over the holding period if the curve does not move.",
+  "Compute the yield rise that would wipe it out.",
+  "Compare with the typical yield move over the same period.",
+]
+calcs = ["carry_rolldown", "realised_volatility"]
+
+[trigger]
+expr = "not rate_scenarios_shown and breakeven_yield_rise_bp < yield_move_1sd_bp"
+text = "An ordinary one-standard-deviation rate move would wipe out the carry, and the case shows only the unchanged-curve return."
+
+[finding]
+pattern = "Yield rise that wipes out carry and roll-down: {breakeven_yield_rise_bp}bp. One-standard-deviation yield move over the period: {yield_move_1sd_bp}bp. Rate scenarios shown: {rate_scenarios_shown}."
+
+[question]
+pattern = "Is the position a view on rates, or a carry trade that should be sized for normal rate swings?"
+why_it_matters = "Carry assumes the curve stays put; forward rates are poor forecasts, so the realised return is dominated by how rates actually move."
+
+[resolving_evidence]
+text = "Returns across a range of rate moves, with the breakeven move compared to recent volatility."
+
+[[reopen]]
+fact = "yield_move_1sd_bp"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "thin carry, volatile rates"
+expect = "triggered"
+facts = { breakeven_yield_rise_bp = 12.0, yield_move_1sd_bp = 35.0, rate_scenarios_shown = false }
+
+[[fixtures]]
+name = "carry well above normal moves"
+expect = "clear"
+facts = { breakeven_yield_rise_bp = 80.0, yield_move_1sd_bp = 35.0, rate_scenarios_shown = false }
+
+[[fixtures]]
+name = "scenarios already shown"
+expect = "clear"
+facts = { breakeven_yield_rise_bp = 12.0, yield_move_1sd_bp = 35.0, rate_scenarios_shown = true }
+
+[[fixtures]]
+name = "volatility not computed"
+expect = "insufficient_context"
+facts = { breakeven_yield_rise_bp = 12.0, rate_scenarios_shown = false }

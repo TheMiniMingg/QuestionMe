@@ -1,0 +1,70 @@
+id = "FIN-MR-002"
+title = "An edge that comes almost entirely from one regime"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["regime_models_and_breaks"]
+sources = ["guidolin-timmermann-2007", "hamilton-1989"]
+
+[applies_when]
+text = "A strategy's track record or backtest is summarised by overall performance."
+target_tags = ["backtest", "track_record", "regime"]
+
+[[context_needed]]
+fact = "top_regime_pnl_share"
+type = "float"
+source = "tool"
+description = "Share of total profit earned in the single best regime."
+
+[[context_needed]]
+fact = "regime_split_shown"
+type = "bool"
+source = "tool"
+description = "Whether the record shows performance by regime."
+
+[investigate]
+steps = [
+  "Label each period of the record with a real-time regime classification.",
+  "Split profit, hit rate and Sharpe ratio by regime, with counts.",
+  "Find the share of profit from the best regime.",
+]
+calcs = ["regime_split"]
+
+[trigger]
+expr = "not regime_split_shown and top_regime_pnl_share > 0.7"
+text = "More than 70% of the profit comes from one regime and the record does not show it."
+
+[finding]
+pattern = "Share of profit from the best regime: {top_regime_pnl_share}. Split by regime shown: {regime_split_shown}."
+
+[question]
+pattern = "Is the strategy meant to be a bet on that regime, and what is the plan when the regime ends?"
+why_it_matters = "An overall average can hide a strategy that only works in one state of the market and loses in the others."
+
+[resolving_evidence]
+text = "Performance by regime with counts and intervals, and the expected result if the best regime does not recur."
+
+[[reopen]]
+fact = "top_regime_pnl_share"
+change = "absolute"
+threshold = 0.15
+
+[[fixtures]]
+name = "all profit from the low-volatility bull regime"
+expect = "triggered"
+facts = { top_regime_pnl_share = 0.95, regime_split_shown = false }
+
+[[fixtures]]
+name = "profit spread across regimes"
+expect = "clear"
+facts = { top_regime_pnl_share = 0.45, regime_split_shown = false }
+
+[[fixtures]]
+name = "split already shown"
+expect = "clear"
+facts = { top_regime_pnl_share = 0.95, regime_split_shown = true }
+
+[[fixtures]]
+name = "regimes not labelled"
+expect = "insufficient_context"
+facts = { regime_split_shown = false }

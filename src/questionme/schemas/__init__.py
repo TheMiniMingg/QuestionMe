@@ -69,6 +69,17 @@ from questionme.schemas.review import (
     ReviewStatus,
     StopReason,
 )
+from questionme.schemas.schedule import (
+    FINAL_RUN_STATUSES,
+    ChangeProposal,
+    Delivery,
+    DeliveryKind,
+    DeliveryStatus,
+    JobRun,
+    JobRunStatus,
+    ProposalKind,
+    ProposalStatus,
+)
 from questionme.schemas.target import GateState, Snapshot, SnapshotItem, Target, TargetKind
 
 #: Every persisted record type, in dependency order (parents before children).
@@ -87,6 +98,9 @@ RECORD_TYPES: tuple[type[Record], ...] = (
     Problem,
     ExamResult,
     CostRecord,
+    JobRun,
+    Delivery,
+    ChangeProposal,
 )
 
 __all__ = [
@@ -95,6 +109,7 @@ __all__ = [
     "DOMAIN_INFO",
     "DOMAIN_NUMBER",
     "DOMAIN_WAVE",
+    "FINAL_RUN_STATUSES",
     "ID_PREFIXES",
     "RECORD_TYPES",
     "SETTLED_STATUSES",
@@ -104,6 +119,7 @@ __all__ = [
     "Actor",
     "ActorKind",
     "BudgetUsage",
+    "ChangeProposal",
     "CheckedItem",
     "Claim",
     "ClaimKind",
@@ -113,6 +129,9 @@ __all__ = [
     "Coverage",
     "Decision",
     "DecisionKind",
+    "Delivery",
+    "DeliveryKind",
+    "DeliveryStatus",
     "Domain",
     "DomainInfo",
     "Evidence",
@@ -125,7 +144,11 @@ __all__ = [
     "HypothesisKind",
     "HypothesisStatus",
     "JSONValue",
+    "JobRun",
+    "JobRunStatus",
     "Problem",
+    "ProposalKind",
+    "ProposalStatus",
     "QMModel",
     "QualitySignal",
     "Question",

@@ -7,6 +7,7 @@ from decimal import Decimal
 from questionme.schemas import (
     Actor,
     ActorKind,
+    ChangeProposal,
     CheckedItem,
     Claim,
     ClaimKind,
@@ -15,6 +16,8 @@ from questionme.schemas import (
     Coverage,
     Decision,
     DecisionKind,
+    Delivery,
+    DeliveryKind,
     Domain,
     Evidence,
     EvidenceStatus,
@@ -24,7 +27,10 @@ from questionme.schemas import (
     Hypothesis,
     HypothesisKind,
     HypothesisStatus,
+    JobRun,
+    JobRunStatus,
     Problem,
+    ProposalKind,
     Question,
     QuestionCategory,
     QuestionProvenance,
@@ -222,6 +228,42 @@ def cost_record() -> CostRecord:
     )
 
 
+def job_run(job: str = "morning_digest") -> JobRun:
+    from datetime import UTC, datetime
+
+    return JobRun.for_slot(
+        job,
+        datetime(2026, 12, 3, 13, 15, tzinfo=UTC),
+        status=JobRunStatus.DONE,
+        started_at=datetime(2026, 12, 3, 13, 16, tzinfo=UTC),
+        finished_at=datetime(2026, 12, 3, 13, 17, tzinfo=UTC),
+        summary="FAKE digest with 3 questions",
+    )
+
+
+def delivery(run: JobRun | None = None) -> Delivery:
+    return Delivery(
+        id=Delivery.make_id(),
+        kind=DeliveryKind.DIGEST,
+        title="FAKE morning digest",
+        job_run_id=run.id if run else None,
+        max_questions=5,
+    )
+
+
+def proposal() -> ChangeProposal:
+    return ChangeProposal(
+        id=ChangeProposal.make_id(),
+        report_month="2026-12",
+        kind=ProposalKind.CHECK_WEIGHT,
+        subject="FIN-BT-001",
+        change={"weight": 0.5},
+        rationale="FAKE: most of its questions were dismissed as bad",
+        evidence={"asked": 10, "dismissed": 7},
+        domains=[Domain.QUANT_BACKTESTING],
+    )
+
+
 def one_of_each() -> list[Record]:
     """One valid record of every persisted type, parents first."""
     t = target()
@@ -246,4 +288,7 @@ def one_of_each() -> list[Record]:
         problem(t, q),
         exam_result(),
         cost_record(),
+        run := job_run(),
+        delivery(run),
+        proposal(),
     ]

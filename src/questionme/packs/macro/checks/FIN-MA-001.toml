@@ -1,0 +1,70 @@
+id = "FIN-MA-001"
+title = "A macro signal tested on revised data that flips in real time"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["real_time_data"]
+sources = ["croushore-stark-2001", "croushore-2011", "alfred"]
+
+[applies_when]
+text = "A rule, model or backtest uses a macro series (GDP, payrolls, inflation, output gap) that is revised after release."
+target_tags = ["macro", "backtest", "signal"]
+
+[[context_needed]]
+fact = "uses_vintage_data"
+type = "bool"
+source = "tool"
+description = "Whether each historical date uses the data vintage available on that date."
+
+[[context_needed]]
+fact = "sign_change_share"
+type = "float"
+source = "tool"
+description = "Share of historical dates where the signal computed from first-release data differs from the signal on today's revised data (vintage comparison run on values minus the rule's threshold)."
+
+[investigate]
+steps = [
+  "Identify the revised series the signal uses.",
+  "Pull the vintages available on each signal date from ALFRED or a real-time data set.",
+  "Recompute the signal on real-time data and count the dates where it flips.",
+]
+calcs = ["vintage_comparison"]
+
+[trigger]
+expr = "not uses_vintage_data and sign_change_share > 0.1"
+text = "The test uses revised data, and more than one in ten signals would have come out differently on the data known at the time."
+
+[finding]
+pattern = "Uses point-in-time vintages: {uses_vintage_data}. Share of signal dates that flip on first-release data: {sign_change_share}."
+
+[question]
+pattern = "Should the backtest and its reported edge be rerun on real-time vintages before the signal is relied on?"
+why_it_matters = "Revisions are large and not random; a signal that looks good on revised data may have pointed the other way when the decision had to be made."
+
+[resolving_evidence]
+text = "The signal and its performance recomputed on point-in-time vintages."
+
+[[reopen]]
+fact = "sign_change_share"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "output-gap rule on revised GDP"
+expect = "triggered"
+facts = { uses_vintage_data = false, sign_change_share = 0.27 }
+
+[[fixtures]]
+name = "already on vintages"
+expect = "clear"
+facts = { uses_vintage_data = true, sign_change_share = 0.27 }
+
+[[fixtures]]
+name = "revisions too small to matter"
+expect = "clear"
+facts = { uses_vintage_data = false, sign_change_share = 0.02 }
+
+[[fixtures]]
+name = "vintages not yet pulled"
+expect = "insufficient_context"
+facts = { uses_vintage_data = false }

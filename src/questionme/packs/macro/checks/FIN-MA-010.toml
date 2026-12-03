@@ -1,0 +1,70 @@
+id = "FIN-MA-010"
+title = "A macro pattern drawn from a handful of cycles"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["cycles_and_recession_signals"]
+sources = ["nber-business-cycle-dating", "wilson-1927"]
+
+[applies_when]
+text = "A claim about what markets do around recessions, hiking cycles, elections or other rare macro episodes."
+target_tags = ["macro", "forecast", "statistics"]
+
+[[context_needed]]
+fact = "n_independent_episodes"
+type = "int"
+source = "tool"
+description = "Number of independent episodes behind the claim (cycles, not months inside them)."
+
+[[context_needed]]
+fact = "uncertainty_shown"
+type = "bool"
+source = "tool"
+description = "Whether the claim comes with an interval or the spread of outcomes across episodes."
+
+[investigate]
+steps = [
+  "Count the distinct episodes the claim rests on.",
+  "List the outcome in each episode.",
+  "Compute an interval for the hit rate or average.",
+]
+calcs = ["wilson_interval", "effective_sample_size"]
+
+[trigger]
+expr = "n_independent_episodes < 10 and not uncertainty_shown"
+text = "The claim rests on fewer than ten episodes and shows no uncertainty."
+
+[finding]
+pattern = "Independent episodes: {n_independent_episodes}. Uncertainty shown: {uncertainty_shown}."
+
+[question]
+pattern = "How much of the decision rests on this pattern repeating, given how few times it has been seen?"
+why_it_matters = "There have been only about a dozen US recessions since the war; a '5 of 6 times' pattern has a very wide interval and may not repeat."
+
+[resolving_evidence]
+text = "The outcome in each episode and an interval on the claim."
+
+[[reopen]]
+fact = "n_independent_episodes"
+change = "absolute"
+threshold = 2
+
+[[fixtures]]
+name = "stocks after the first cut, six cycles"
+expect = "triggered"
+facts = { n_independent_episodes = 6, uncertainty_shown = false }
+
+[[fixtures]]
+name = "many episodes"
+expect = "clear"
+facts = { n_independent_episodes = 40, uncertainty_shown = false }
+
+[[fixtures]]
+name = "interval already shown"
+expect = "clear"
+facts = { n_independent_episodes = 6, uncertainty_shown = true }
+
+[[fixtures]]
+name = "episodes not counted"
+expect = "insufficient_context"
+facts = { uncertainty_shown = false }
