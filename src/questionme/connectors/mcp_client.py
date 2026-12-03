@@ -183,7 +183,11 @@ def parse_mcp_locator(locator: str) -> McpLocator:
     arguments = None
     if query:
         arguments = {}
-        for key, value in parse_qsl(query, keep_blank_values=True, strict_parsing=True):
+        try:
+            pairs = parse_qsl(query, keep_blank_values=True, strict_parsing=True)
+        except ValueError as exc:
+            raise AccessDeniedError(f"malformed arguments in {locator!r}") from exc
+        for key, value in pairs:
             if key in arguments:
                 raise AccessDeniedError(f"argument {key!r} given twice")
             arguments[key] = _decode_value(value)

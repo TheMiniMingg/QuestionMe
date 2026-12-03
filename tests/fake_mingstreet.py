@@ -88,11 +88,17 @@ class FakeMingstreet:
             feature_id: str, path: str | None = None, max_items: int | None = None
         ) -> dict[str, Any]:
             """Read a feature."""
-            results: dict[str, Any] = {"feature": feature_id, "builtAtIso": AS_OF}
+            results: Any = {"feature": feature_id, "builtAtIso": AS_OF}
             if feature_id == "bottom-tracker":
                 results |= {"verdict": "no-drawdown", "indexes": {"FAKEIDX": {"last": 100.0}}}
             if feature_id == "engines":
-                results |= {"compare": [{"id": "fake-engine", "n": 3, "winRate": 0.5}]}
+                engines = [{"id": "fake-other", "n": 1}, {"id": "fake-engine", "n": 3}]
+                if path == "compare":
+                    results = engines  # Mingstreet returns the value at `path`
+                elif path and path.startswith("engines."):
+                    results = engines[int(path.split(".")[1])]
+                else:
+                    results |= {"compare": engines, "engines": engines}
             warnings = ["TRIMMED: long lists were shortened."] if max_items else []
             return out(
                 "get_feature",

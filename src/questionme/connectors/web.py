@@ -9,6 +9,7 @@ templates are dropped, so text hidden from a person never reaches a model.
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 from collections.abc import Sequence
 from datetime import datetime
@@ -28,6 +29,8 @@ from questionme.connectors.base import (
 from questionme.schemas import SourceKind, TargetKind, content_hash
 
 MAX_REDIRECTS = 5
+#: Largest body read at all; all of it is hashed, only ``max_bytes`` of it is kept.
+HASH_CEILING_BYTES = 50_000_000
 TIMEOUT_SECONDS = 30.0
 _TEXT_TYPES = ("text/", "application/json", "application/xml", "application/xhtml+xml")
 
@@ -123,8 +126,7 @@ class WebConnector:
         media = response.headers.get("content-type", "").split(";")[0].strip().lower()
         if not media.startswith(_TEXT_TYPES):
             raise ConnectorError(f"{url} is {media or 'an unknown type'}, not text")
-        truncated = len(raw) > self._max_bytes
-        body = raw[: self._max_bytes]
+        body, truncated, digest = raw
         text = body.decode(response.encoding or "utf-8", errors="replace")
         title = None
         if media in ("text/html", "application/xhtml+xml"):
@@ -141,20 +143,32 @@ class WebConnector:
             as_of=_last_modified(response),
             media_type=media,
             truncated=truncated,
-            digest=content_hash(raw),
+            digest=digest,
         )
 
-    async def _get(self, client: httpx.AsyncClient, url: httpx.URL) -> tuple[bytes, httpx.Response]:
+    async def _get(
+        self, client: httpx.AsyncClient, url: httpx.URL
+    ) -> tuple[tuple[bytes, bool, str], httpx.Response]:
+        """GET ``url``: ((first ``max_bytes`` of the body, cut or not, hash of the whole
+        body), response). The whole body is hashed so the hash does not depend on how the
+        network split it; bodies over :data:`HASH_CEILING_BYTES` are refused."""
         try:
             async with client.stream("GET", url) as response:
-                chunks: list[bytes] = []
+                if response.is_redirect or response.status_code >= 400:
+                    return (b"", False, content_hash(b"")), response
+                kept = bytearray()
+                hasher = hashlib.sha256()
                 size = 0
                 async for chunk in response.aiter_bytes():
-                    chunks.append(chunk)
                     size += len(chunk)
-                    if size > self._max_bytes:
-                        break
-                return b"".join(chunks), response
+                    if size > HASH_CEILING_BYTES:
+                        raise ConnectorError(f"{url} is larger than {HASH_CEILING_BYTES} bytes")
+                    hasher.update(chunk)
+                    room = self._max_bytes - len(kept)
+                    if room > 0:
+                        kept.extend(chunk[:room])
+                body = bytes(kept)
+                return (body, size > len(body), "sha256:" + hasher.hexdigest()), response
         except httpx.HTTPError as exc:
             raise ConnectorError(f"request to {url.host} failed: {type(exc).__name__}") from exc
 

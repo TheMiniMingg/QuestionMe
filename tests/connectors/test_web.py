@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -11,7 +12,7 @@ import pytest
 from questionme.connectors.base import AccessDeniedError, ConnectorError, write_like_methods
 from questionme.connectors.untrusted import scan_for_instructions
 from questionme.connectors.web import WebConnector
-from questionme.schemas import SourceKind
+from questionme.schemas import SourceKind, content_hash
 
 PAGE = Path(__file__).resolve().parents[1] / "fixtures" / "fake" / "injection" / "page.html"
 
@@ -123,3 +124,26 @@ def test_no_write_methods() -> None:
     conn, _ = connector()
     assert write_like_methods(conn) == []
     assert conn.info().sends_content_to == ["*.example.org", "docs.example.com"]
+
+
+def test_hash_does_not_depend_on_how_the_body_was_split() -> None:
+    body = b"line of fake text\n" * 2000
+
+    def chunked(size: int) -> httpx.MockTransport:
+        def handle(request: httpx.Request) -> httpx.Response:
+            async def parts() -> AsyncIterator[bytes]:
+                for i in range(0, len(body), size):
+                    yield body[i : i + size]
+
+            return httpx.Response(200, content=parts(), headers={"content-type": "text/plain"})
+
+        return httpx.MockTransport(handle)
+
+    hashes = set()
+    for size in (7, 1000, 4096):
+        conn = WebConnector(["docs.example.com"], transport=chunked(size), max_bytes=500)
+        item = asyncio.run(conn.fetch("https://docs.example.com/big"))
+        assert item.truncated
+        assert len(item.text or "") == 500
+        hashes.add(item.source.content_hash)
+    assert hashes == {content_hash(body)}

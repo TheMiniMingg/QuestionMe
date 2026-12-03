@@ -54,7 +54,9 @@ def test_overview_lists_head_and_recent_commits(repo: Path) -> None:
     head = git(repo, "rev-parse", "HEAD")
     assert item.untrusted
     assert item.source.kind is SourceKind.GIT
-    assert item.source.locator == git_locator(repo, head)
+    # The overview is "the repo now": its own locator, distinct from the commit's.
+    assert item.source.locator == git_locator(repo)
+    assert head in (item.text or "")
     assert item.text is not None
     assert "branch: main" in item.text
     assert "raise the bar" in item.text
@@ -159,3 +161,46 @@ def test_large_output_is_cut_but_hashed_whole(repo: Path) -> None:
 
 def test_no_write_methods(repo: Path) -> None:
     assert write_like_methods(LocalGitConnector([repo])) == []
+
+
+def test_overview_and_commit_are_separate_snapshot_items(repo: Path) -> None:
+    conn = LocalGitConnector([repo])
+    overview = asyncio.run(conn.fetch(git_locator(repo)))
+    commit = asyncio.run(conn.fetch(git_locator(repo, "HEAD")))
+    assert overview.source.locator != commit.source.locator
+
+
+def test_diffs_leave_out_secret_files(repo: Path) -> None:
+    (repo / ".env").write_text("TOKEN=changed-placeholder\n")
+    (repo / "keys").mkdir()
+    (repo / "keys" / "deploy.PEM").write_text("not a real key\n")
+    (repo / "engine.py").write_text("THRESHOLD = 11\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "secrets", date="2026-01-06T10:00:00+00:00")
+    diff = asyncio.run(LocalGitConnector([repo]).fetch(f"git:{repo}@HEAD~1..HEAD"))
+    text = diff.text or ""
+    assert "+THRESHOLD = 11" in text
+    assert "changed-placeholder" not in text
+    assert ".env" not in text
+    assert "deploy.PEM" not in text
+
+
+def test_unusual_file_names_list_and_fetch(repo: Path) -> None:
+    for name in ("caf\u00e9.txt", "tab\tname.txt", 'quote"name.txt'):
+        (repo / name).write_text(f"content of {name}\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "names", date="2026-01-07T10:00:00+00:00")
+    conn = LocalGitConnector([repo])
+    refs = asyncio.run(conn.list_items(git_locator(repo)))
+    titles = {r.title for r in refs}
+    assert {"caf\u00e9.txt", "tab\tname.txt", 'quote"name.txt'} <= titles
+    for ref in refs:
+        if ref.title in {"caf\u00e9.txt", "tab\tname.txt", 'quote"name.txt'}:
+            item = asyncio.run(conn.fetch(ref.locator))
+            assert item.text == f"content of {ref.title}\n"
+
+
+def test_missing_git_binary_is_a_connector_error(repo: Path) -> None:
+    conn = LocalGitConnector([repo], git_binary="/nonexistent/git")
+    with pytest.raises(ConnectorError, match="cannot run git"):
+        asyncio.run(conn.fetch(git_locator(repo)))

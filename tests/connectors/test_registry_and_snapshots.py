@@ -9,13 +9,20 @@ import pytest
 
 from questionme.config.paths import UnsafeLocationError
 from questionme.connectors import ConnectorRegistry, ConnectorSettings, build_registry
-from questionme.connectors.base import AccessDeniedError, ConnectorInfo, FetchedItem, ItemRef
+from questionme.connectors.base import (
+    AccessDeniedError,
+    ConnectorError,
+    ConnectorInfo,
+    FetchedItem,
+    ItemRef,
+)
 from questionme.connectors.files import FilesConnector, file_locator
 from questionme.connectors.mcp_client import McpConnector, McpServerConfig, mcp_locator
 from questionme.connectors.mingstreet import (
     READ_TOOLS,
     parse_target,
     read_plan,
+    resolve_read_plan,
     server_config,
 )
 from questionme.connectors.snapshots import (
@@ -225,8 +232,10 @@ def test_exit_targets_every_item_is_sourced_and_timestamped(locator: str, kind: 
     registry = mingstreet_registry(fake)
     target = Target.create(kind, locator)
     with Store.open() as store:
-        result = asyncio.run(snapshot_target(store, registry, target, read_plan(locator)))
+        plan = asyncio.run(resolve_read_plan(locator, registry.fetch))
+        result = asyncio.run(snapshot_target(store, registry, target, plan))
     assert result.failures == []
+    assert len(result.snapshot.items) == len(plan)
     for item in result.items:
         assert item.untrusted
         assert item.source.locator.startswith("mcp:mingstreet/")
@@ -261,3 +270,65 @@ def test_server_config_needs_a_transport() -> None:
     with pytest.raises(ValueError, match="needs a url"):
         server_config()
     assert isinstance(server_config(command="bridge"), McpServerConfig)
+
+
+def test_engine_plan_reads_that_engine_by_id() -> None:
+    fake = FakeMingstreet()
+    registry = mingstreet_registry(fake)
+    plan = asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", registry.fetch))
+    entry = mcp_locator("mingstreet", "get_feature", {"feature_id": "engines", "path": "engines.1"})
+    assert plan[1] == entry
+    item = asyncio.run(registry.fetch(entry))
+    assert isinstance(item.data, dict)
+    assert item.data["results"]["id"] == "fake-engine"
+    other = asyncio.run(resolve_read_plan("mingstreet:engine/fake-other", registry.fetch))
+    assert other != plan
+    with pytest.raises(ConnectorError, match="no engine"):
+        asyncio.run(resolve_read_plan("mingstreet:engine/missing", registry.fetch))
+    # Non-engine targets need no lookup.
+    assert asyncio.run(resolve_read_plan("mingstreet:stock/FAKEA", registry.fetch)) == read_plan(
+        "mingstreet:stock/FAKEA"
+    )
+
+
+class BrokenConnector:
+    """Raises an unexpected (non-connector) error, like a permission error or odd JSON."""
+
+    name = "broken"
+
+    def info(self) -> ConnectorInfo:
+        return ConnectorInfo(name="broken", description="x")
+
+    def can_read(self, locator: str) -> bool:
+        return locator.startswith("broken:")
+
+    async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
+        return []
+
+    async def fetch(self, locator: str) -> FetchedItem:
+        raise KeyError("sha /Users/someone/private/path")
+
+
+def test_fetch_all_survives_unexpected_errors_and_malformed_locators(tmp_path: Path) -> None:
+    (tmp_path / "a.md").write_text("FAKEA note")
+    fake = FakeMingstreet()
+    registry = mingstreet_registry(fake)
+    registry.add(FilesConnector([tmp_path]))
+    registry.add(BrokenConnector())
+    locators = [
+        "broken:x",
+        "mcp:mingstreet/get_stock?ticker",
+        "mcp:mingstreet/get_stock?a=1&&b=2",
+        file_locator(tmp_path / "a.md"),
+    ]
+    outcomes = asyncio.run(registry.fetch_all(locators))
+    assert [o.ok for o in outcomes] == [False, False, False, True]
+    assert outcomes[0].error == "unexpected KeyError while reading"  # no source text, no path
+    assert outcomes[1].denied
+    assert outcomes[2].denied
+    assert not registry.can_read("mcp:mingstreet/get_stock?ticker")
+    with Store.open() as store:
+        target = Target.create(TargetKind.DOCUMENT, "broken:x")
+        result = asyncio.run(snapshot_target(store, registry, target, locators))
+    assert len(result.snapshot.items) == 1
+    assert len(result.failures) == 3

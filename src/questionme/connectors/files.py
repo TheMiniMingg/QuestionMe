@@ -81,6 +81,9 @@ SKIP_DIRS: frozenset[str] = frozenset(
 )
 
 
+_SKIP_LOWER = frozenset(d.lower() for d in SKIP_DIRS)
+
+
 def is_secret_name(name: str) -> bool:
     lower = name.lower()
     return any(fnmatch.fnmatchcase(lower, pattern) for pattern in SECRET_NAME_PATTERNS)
@@ -138,7 +141,7 @@ class FilesConnector:
             raise AccessDeniedError(f"{resolved} is outside the allowed folders")
         root = next(r for r in self._roots if resolved == r or r in resolved.parents)
         for part in resolved.relative_to(root).parts:
-            if part in SKIP_DIRS:
+            if part.lower() in _SKIP_LOWER:
                 raise AccessDeniedError(f"{resolved} is inside a folder that is never read")
         if is_secret_name(resolved.name):
             raise AccessDeniedError(f"{resolved.name} usually holds secrets and is never read")
@@ -168,9 +171,9 @@ class FilesConnector:
 
     def _walk(self, base: Path) -> Iterable[Path]:
         for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+            dirnames[:] = sorted(d for d in dirnames if d.lower() not in _SKIP_LOWER)
             for name in sorted(filenames):
-                if is_secret_name(name) or name in SKIP_DIRS:
+                if is_secret_name(name) or name.lower() in _SKIP_LOWER:
                     continue
                 path = Path(dirpath) / name
                 if not self.can_read(file_locator(path)):
@@ -188,9 +191,14 @@ class FilesConnector:
         path = self._resolve(locator)
         if not path.is_file():
             raise ConnectorError(f"{path} is not a readable file")
-        stat = path.stat()
-        with path.open("rb") as handle:
-            raw = handle.read(self._max_bytes + 1)
+        try:
+            stat = path.stat()
+            with path.open("rb") as handle:
+                raw = handle.read(self._max_bytes + 1)
+            digest = file_digest(path) if len(raw) > self._max_bytes else None
+        except OSError as exc:
+            reason = exc.strerror or type(exc).__name__
+            raise ConnectorError(f"cannot read {path}: {reason}") from exc
         truncated = len(raw) > self._max_bytes
         raw = raw[: self._max_bytes]
         return make_item(
@@ -201,7 +209,7 @@ class FilesConnector:
             as_of=datetime.fromtimestamp(stat.st_mtime, tz=UTC),
             media_type=_media_type(path),
             truncated=truncated,
-            digest=file_digest(path) if truncated else None,
+            digest=digest,
         )
 
 

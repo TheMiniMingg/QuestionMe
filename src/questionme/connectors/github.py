@@ -44,6 +44,8 @@ SCHEME = "github:"
 DEFAULT_API = "https://api.github.com"
 API_VERSION = "2022-11-28"
 TIMEOUT_SECONDS = 30.0
+COMPARE_FILE_CAP = 300
+PULL_FILE_CAP = 3000
 
 _NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})"
 _REPO = re.compile(rf"^({_NAME})/({_NAME})")
@@ -233,15 +235,20 @@ class GitHubConnector:
         loc = self.parse(locator)
         async with self._client() as client:
             if loc.pull is not None:
-                files, _ = await self._get(
-                    client,
-                    f"{self._repo_path(loc)}/pulls/{loc.pull}/files",
-                    {"per_page": min(limit, 100)},
-                )
+                pr, _ = await self._get(client, f"{self._repo_path(loc)}/pulls/{loc.pull}")
+                head = _dig(pr, "head", "sha")
+                files, _ = await self._pull_files(client, loc, max_files=limit)
+                if not isinstance(head, str):
+                    raise ConnectorError(f"pull request {loc.pull} has no head commit")
                 return [
-                    ItemRef(locator=f"{loc.render()}#{f.get('filename')}", title=f.get("filename"))
-                    for f in files[:limit]
-                ]
+                    ItemRef(
+                        locator=GitHubLocator(loc.owner, loc.repo, head, None, name).render(),
+                        title=name,
+                    )
+                    for f in files
+                    if (name := str(f.get("filename") or ""))
+                    and not any(is_secret_name(p) for p in name.split("/"))
+                ][:limit]
             ref = loc.ref or "HEAD"
             commit = await self._commit(client, loc, ref)
             sha = commit["sha"]
@@ -267,16 +274,22 @@ class GitHubConnector:
 
     async def fetch(self, locator: str) -> FetchedItem:
         loc = self.parse(locator)
-        async with self._client() as client:
-            if loc.pull is not None:
-                return await self._pull(client, loc)
-            if loc.ref_to is not None:
-                return await self._compare(client, loc)
-            if loc.ref is None:
-                return await self._overview(client, loc)
-            if loc.path is None:
-                return await self._show_commit(client, loc)
-            return await self._file(client, loc)
+        try:
+            async with self._client() as client:
+                if loc.pull is not None:
+                    return await self._pull(client, loc)
+                if loc.ref_to is not None:
+                    return await self._compare(client, loc)
+                if loc.ref is None:
+                    return await self._overview(client, loc)
+                if loc.path is None:
+                    return await self._show_commit(client, loc)
+                return await self._file(client, loc)
+        except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
+            # An answer that is not shaped as documented (or a changed API).
+            raise ConnectorError(
+                f"GitHub answered {locator} in an unexpected shape ({type(exc).__name__})"
+            ) from exc
 
     async def _overview(self, client: httpx.AsyncClient, loc: GitHubLocator) -> FetchedItem:
         repo, _ = await self._get(client, self._repo_path(loc))
@@ -293,10 +306,9 @@ class GitHubConnector:
         for c in commits:
             date = c.get("commit", {}).get("committer", {}).get("date")
             lines.append(f"{c.get('sha')} {date} {_first_line(c.get('commit', {}).get('message'))}")
-        sha = head["sha"] if head else None
         return make_item(
             kind=SourceKind.GITHUB,
-            locator=GitHubLocator(loc.owner, loc.repo, sha).render() if sha else loc.render(),
+            locator=loc.render(),  # "the repository now", not one commit
             raw="\n".join(lines),
             title=loc.full_name,
             as_of=parse_timestamp(head["commit"]["committer"]["date"]) if head else None,
@@ -361,50 +373,72 @@ class GitHubConnector:
         data, _ = await self._get(
             client, f"{self._repo_path(loc)}/compare/{quote(loc.ref)}...{quote(loc.ref_to)}"
         )
-        commits = data.get("commits", []) or []
-        files = data.get("files", []) or []
-        lines = [f"status: {data.get('status')}, ahead by {data.get('ahead_by')}", "commits:"]
-        lines += [
-            f"{c.get('sha')} {_first_line(c.get('commit', {}).get('message'))}" for c in commits
+        commits = data.get("commits") or []
+        files = data.get("files") or []
+        total = data.get("total_commits")
+        # The API lists at most 250 commits (oldest first) and 300 files.
+        cut = (isinstance(total, int) and total > len(commits)) or len(files) >= COMPARE_FILE_CAP
+        lines = [
+            f"status: {data.get('status')}, ahead by {data.get('ahead_by')}, "
+            f"behind by {data.get('behind_by')}, {total} commits",
+            "commits:",
         ]
+        lines += [f"{c.get('sha')} {_first_line(_dig(c, 'commit', 'message'))}" for c in commits]
+        if cut:
+            lines.append("(the GitHub API cut this comparison; not every commit or file is shown)")
         lines.append("files:")
-        for f in files:
-            lines.append(f"--- {f.get('status')} {f.get('filename')}")
-            if f.get("patch"):
-                lines.append(str(f["patch"]))
-        head = commits[-1] if commits else None
-        base_sha = data.get("merge_base_commit", {}).get("sha") or loc.ref
-        head_sha = head.get("sha") if head else loc.ref_to
+        lines += _file_patches(files)
+        base_sha = _dig(data, "merge_base_commit", "sha") or loc.ref
+        head = await self._commit(client, loc, loc.ref_to)
         return make_item(
             kind=SourceKind.GITHUB,
-            locator=GitHubLocator(loc.owner, loc.repo, base_sha, head_sha).render(),
+            locator=GitHubLocator(loc.owner, loc.repo, str(base_sha), head["sha"]).render(),
             raw="\n".join(lines),
             title=f"{loc.full_name} {loc.ref}..{loc.ref_to}",
-            as_of=parse_timestamp(head["commit"]["committer"]["date"]) if head else None,
+            as_of=parse_timestamp(_dig(head, "commit", "committer", "date")),
             media_type="text/x-diff",
+            truncated=cut,
         )
+
+    async def _pull_files(
+        self, client: httpx.AsyncClient, loc: GitHubLocator, *, max_files: int = PULL_FILE_CAP
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """A pull request's files, paged; (files, whether more exist than were read)."""
+        files: list[dict[str, Any]] = []
+        page = 1
+        while len(files) < max_files:
+            batch, _ = await self._get(
+                client,
+                f"{self._repo_path(loc)}/pulls/{loc.pull}/files",
+                {"per_page": 100, "page": page},
+            )
+            if not isinstance(batch, list) or not batch:
+                return files, False
+            files.extend(batch)
+            if len(batch) < 100:
+                return files[:max_files], len(files) > max_files
+            page += 1
+        return files[:max_files], True
 
     async def _pull(self, client: httpx.AsyncClient, loc: GitHubLocator) -> FetchedItem:
         assert loc.pull is not None
         pr, _ = await self._get(client, f"{self._repo_path(loc)}/pulls/{loc.pull}")
-        files, _ = await self._get(
-            client, f"{self._repo_path(loc)}/pulls/{loc.pull}/files", {"per_page": 100}
-        )
+        files, more = await self._pull_files(client, loc)
+        changed = pr.get("changed_files")
+        cut = more or (isinstance(changed, int) and changed > len(files))
         lines = [
             f"pull request #{pr.get('number')}: {pr.get('title')}",
             f"state: {pr.get('state')} merged: {pr.get('merged')}",
-            f"author: {pr.get('user', {}).get('login')}",
-            f"base: {pr.get('base', {}).get('ref')} head: {pr.get('head', {}).get('sha')}",
+            f"author: {_dig(pr, 'user', 'login')}",
+            f"base: {_dig(pr, 'base', 'ref')} head: {_dig(pr, 'head', 'sha')}",
             f"updated: {pr.get('updated_at')}",
+            f"files changed: {changed} (shown: {len(files)})",
             "",
             str(pr.get("body") or ""),
             "",
             "files:",
+            *_file_patches(files),
         ]
-        for f in files:
-            lines.append(f"--- {f.get('status')} {f.get('filename')}")
-            if f.get("patch"):
-                lines.append(str(f["patch"]))
         return make_item(
             kind=SourceKind.GITHUB,
             locator=loc.render(),
@@ -412,8 +446,31 @@ class GitHubConnector:
             title=f"{loc.full_name}#{loc.pull}",
             as_of=parse_timestamp(pr.get("updated_at")),
             media_type="text/x-diff",
-            data={"pull": _pick(pr, _PR_KEYS) | {"head_sha": pr.get("head", {}).get("sha")}},
+            data={"pull": _pick(pr, _PR_KEYS) | {"head_sha": _dig(pr, "head", "sha")}},
+            truncated=cut,
         )
+
+
+def _file_patches(files: Sequence[dict[str, Any]]) -> list[str]:
+    """Per-file headers and patches; secret-looking files get a header only."""
+    lines: list[str] = []
+    for f in files:
+        name = str(f.get("filename") or "")
+        lines.append(f"--- {f.get('status')} {name}")
+        if any(is_secret_name(p) for p in name.split("/")):
+            lines.append("(content not read: secret-looking file)")
+        elif f.get("patch"):
+            lines.append(str(f["patch"]))
+    return lines
+
+
+def _dig(data: Any, *keys: str) -> Any:
+    """Nested ``.get`` that tolerates missing keys and ``null`` values."""
+    for key in keys:
+        if not isinstance(data, dict):
+            return None
+        data = data.get(key)
+    return data
 
 
 _REPO_KEYS = ("full_name", "default_branch", "visibility", "pushed_at", "archived")

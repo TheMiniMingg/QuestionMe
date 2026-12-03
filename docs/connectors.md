@@ -26,7 +26,9 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
   write-like method name, and tests check every implementation.
 - **Files**: paths are resolved (symlinks included) and must stay under an allowed root.
   Secret-looking files (`.env`, private keys, `.netrc`, credentials files...) and git
-  internals are never read, even inside an allowed folder.
+  internals are never read, even inside an allowed folder (folder names are matched
+  without regard to case, as macOS file systems do). Diffs and pull requests show only the
+  name of a changed secret-looking file, never its content.
 - **Git**: only plumbing reads run (`log`, `rev-parse`, `cat-file`, `ls-tree`, `diff`).
   Every call switches off what a repository's own config could make git run (fsmonitor,
   hooks, pager, external diff, textconv) and forbids network transports. Revisions that
@@ -51,7 +53,10 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
 
 Every `FetchedItem` has `source.untrusted = True`, a `retrieved_at` time, the source's own
 `as_of` when it states one, and a `content_hash` of the content exactly as fetched (big
-content is cut, and marked `truncated`, but hashed whole). `connectors/untrusted.py` gives
+content is cut, and marked `truncated`, but hashed whole, so the hash does not depend on
+where it was cut). Comparisons and pull requests that the GitHub API shortens are marked
+`truncated` too. A repository overview (`git:/repo`, `github:owner/repo`) keeps its own
+locator, separate from any one commit's. `connectors/untrusted.py` gives
 downstream code three tools:
 
 - `sanitize_text` removes hidden characters (bidirectional overrides, zero-width
@@ -90,11 +95,13 @@ plan per target kind:
 | Target | Locator | Read first |
 | --- | --- | --- |
 | A page or desk, such as the bottom tracker | `mingstreet:feature/bottom-tracker` | `get_feature`, data health |
-| A strategy engine | `mingstreet:engine/<id>` | engines comparison and engine list, data health |
+| A strategy engine | `mingstreet:engine/<id>` | engines comparison, that engine's own entry, data health |
 | A Top Pick | `mingstreet:top_pick/<SYMBOL>` | the pick, the stock, the track record, event risk, data health |
 | A stock | `mingstreet:stock/<SYMBOL>` | the stock, data health |
 
-The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
+Mingstreet addresses an engine's entry by position (`engines.<i>`), so
+`resolve_read_plan(locator, registry.fetch)` reads the comparison first and adds the entry
+whose id matches. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
 command, and the name of the secret holding the token) go in the user's settings or the
 private companion repository, never here. Public tests use a fake server with the same
 envelope (`tests/fake_mingstreet.py`); real Mingstreet calls belong only in the private

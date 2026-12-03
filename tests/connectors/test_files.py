@@ -109,3 +109,29 @@ def test_missing_file_and_folder_errors(tree: Path) -> None:
 
 def test_no_write_methods(tree: Path) -> None:
     assert write_like_methods(FilesConnector([tree])) == []
+
+
+def test_skip_folders_are_matched_without_regard_to_case(tmp_path: Path) -> None:
+    root = tmp_path / "proj"
+    (root / ".GIT").mkdir(parents=True)
+    (root / ".GIT" / "config").write_text("[remote]\n")
+    (root / ".Ssh").mkdir()
+    (root / ".Ssh" / "config").write_text("Host x\n")
+    (root / "ok.md").write_text("ok")
+    conn = FilesConnector([root])
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(conn.fetch(file_locator(root / ".GIT" / "config")))
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(conn.fetch(file_locator(root / ".Ssh" / "config")))
+    assert {r.title for r in asyncio.run(conn.list_items(file_locator(root)))} == {"ok.md"}
+
+
+def test_os_errors_become_connector_errors(tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = tree / "notes" / "thesis.md"
+
+    def deny(self: Path, *args: object, **kwargs: object) -> object:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "open", deny)
+    with pytest.raises(ConnectorError, match="Permission denied"):
+        asyncio.run(FilesConnector([tree]).fetch(file_locator(target)))

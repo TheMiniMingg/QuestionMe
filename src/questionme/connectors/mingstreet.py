@@ -14,8 +14,10 @@ produced and is left out of the content hash; a ``TRIMMED`` warning marks the it
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from questionme.connectors.base import ConnectorError, FetchedItem
 from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
 
 SERVER_NAME = "mingstreet"
@@ -144,11 +146,8 @@ def read_plan(locator: str) -> list[str]:
     if target.kind == "feature":
         return [call("get_feature", feature_id=target.key), health]
     if target.kind == "engine":
-        return [
-            call("get_feature", feature_id="engines", path="compare"),
-            call("get_feature", feature_id="engines", path="engines", max_items=10),
-            health,
-        ]
+        # The engine's own entry is found by id at read time: see resolve_read_plan.
+        return [call("get_feature", feature_id="engines", path="compare"), health]
     if target.kind == "top_pick":
         return [
             call("get_top_picks", symbol=target.key),
@@ -158,3 +157,31 @@ def read_plan(locator: str) -> list[str]:
             health,
         ]
     return [call("get_stock", ticker=target.key), health]
+
+
+async def resolve_read_plan(
+    locator: str, fetch: Callable[[str], Awaitable[FetchedItem]]
+) -> list[str]:
+    """:func:`read_plan` with the parts that need a lookup filled in.
+
+    Mingstreet addresses an engine's entry by its position in the engines list
+    (``engines.<i>``), not by id, so for an engine target this reads the engines comparison,
+    finds the engine's position by id, and adds a read of exactly that entry.
+    """
+    plan = read_plan(locator)
+    target = parse_target(locator)
+    if target.kind != "engine":
+        return plan
+    compare = await fetch(plan[0])
+    rows = compare.data.get("results") if isinstance(compare.data, dict) else None
+    if isinstance(rows, dict):
+        rows = rows.get("compare")
+    ids = [row.get("id") if isinstance(row, dict) else None for row in rows or []]
+    if target.key not in ids:
+        raise ConnectorError(f"Mingstreet lists no engine with id {target.key!r}")
+    entry = mcp_locator(
+        SERVER_NAME,
+        "get_feature",
+        {"feature_id": "engines", "path": f"engines.{ids.index(target.key)}"},
+    )
+    return [plan[0], entry, *plan[1:]]

@@ -121,9 +121,9 @@ class ConnectorRegistry:
                     async with connector.session() as reader:
                         for i in indexes:
                             outcomes[i] = await _one(locators[i], reader.fetch)
-                except ConnectorError as exc:
+                except Exception as exc:  # a dead server fails its own sources, not the batch
                     for i in indexes:
-                        outcomes.setdefault(i, FetchOutcome(locators[i], error=str(exc)))
+                        outcomes.setdefault(i, FetchOutcome(locators[i], error=_describe(exc)))
                 return
             for i in indexes:
                 outcomes[i] = await _one(locators[i], connector.fetch)
@@ -137,9 +137,17 @@ async def _one(locator: str, fetch: Callable[[str], Awaitable[FetchedItem]]) -> 
         item = await fetch(locator)
     except AccessDeniedError as exc:
         return FetchOutcome(locator, error=str(exc), denied=True)
-    except ConnectorError as exc:
-        return FetchOutcome(locator, error=str(exc))
+    except Exception as exc:  # one bad source must not sink the batch
+        return FetchOutcome(locator, error=_describe(exc))
     return FetchOutcome(locator, item=item)
+
+
+def _describe(exc: BaseException) -> str:
+    """Our own errors keep their message; anything else is named by type only, because its
+    text may come from the source (untrusted) or hold a local path."""
+    if isinstance(exc, ConnectorError):
+        return str(exc)
+    return f"unexpected {type(exc).__name__} while reading"
 
 
 def build_registry(

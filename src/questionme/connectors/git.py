@@ -34,7 +34,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
-from questionme.connectors.files import is_secret_name
+from questionme.connectors.files import SECRET_NAME_PATTERNS, is_secret_name
 from questionme.schemas import SourceKind, TargetKind, content_hash
 
 SCHEME = "git:"
@@ -72,6 +72,11 @@ _ENV_DROP = (
     "GIT_CONFIG",
     "GIT_CONFIG_PARAMETERS",
     "GIT_CONFIG_COUNT",
+)
+
+#: Pathspecs that keep secret-looking files out of diffs (the same names files.py refuses).
+SECRET_PATHSPECS: tuple[str, ...] = tuple(
+    f":(exclude,glob,icase)**/{pattern}" for pattern in SECRET_NAME_PATTERNS
 )
 
 _REV = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./~^{}@+-]{0,199}$")
@@ -184,17 +189,20 @@ class LocalGitConnector:
             GIT_NO_LAZY_FETCH="1",
             LC_ALL="C",
         )
-        proc = await asyncio.create_subprocess_exec(
-            self._git,
-            "-C",
-            str(repo),
-            *HARDENING,
-            *args,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=env,
-        )
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                self._git,
+                "-C",
+                str(repo),
+                *HARDENING,
+                *args,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=env,
+            )
+        except OSError as exc:
+            raise ConnectorError(f"cannot run git: {exc.strerror or type(exc).__name__}") from exc
         try:
             out, err = await asyncio.wait_for(proc.communicate(), GIT_TIMEOUT_SECONDS)
         except TimeoutError as exc:
@@ -227,14 +235,16 @@ class LocalGitConnector:
         loc = self.parse(locator)
         rev = loc.rev or "HEAD"
         sha, _ = await self._commit(loc.repo, rev)
-        args = ["ls-tree", "-r", "-l", "--full-tree", sha]
+        args = ["ls-tree", "-r", "-l", "-z", "--full-tree", sha]
         if loc.path:
             args += ["--", loc.path]
         out, *_ = await self._run(loc.repo, *args)
         refs: list[ItemRef] = []
-        for line in out.decode("utf-8", "replace").splitlines():
-            meta, _, path = line.partition("\t")
-            fields = meta.split()
+        # -z: NUL-terminated records and raw (unquoted) paths, so any file name survives.
+        for record in out.split(b"\x00"):
+            meta, _, raw_path = record.partition(b"\t")
+            path = raw_path.decode("utf-8", "replace")
+            fields = meta.decode("ascii", "replace").split()
             if len(fields) < 4 or fields[1] != "blob":
                 continue
             if any(is_secret_name(p) for p in path.split("/")):
@@ -274,7 +284,8 @@ class LocalGitConnector:
         )
         return make_item(
             kind=SourceKind.GIT,
-            locator=GitLocator(loc.repo, sha).render(),
+            # The bare repository locator: the overview is "the repo now", not one commit.
+            locator=GitLocator(loc.repo).render(),
             raw=text,
             title=f"{loc.repo.name}@{sha[:12]}",
             as_of=when,
@@ -331,7 +342,7 @@ class LocalGitConnector:
         head, when = await self._commit(loc.repo, loc.rev_to)
         out, truncated, digest = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat",
-            "--patch", base, head, "--",
+            "--patch", base, head, "--", ".", *SECRET_PATHSPECS,
         )  # fmt: skip
         return make_item(
             kind=SourceKind.GIT,
