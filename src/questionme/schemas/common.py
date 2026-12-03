@@ -35,6 +35,7 @@ ID_PREFIXES: dict[str, str] = {
     "hypothesis": "hyp",
     "finding": "fnd",
     "cost_record": "cst",
+    "problem": "prb",
 }
 
 RecordId = Annotated[str, Field(min_length=5, max_length=80, pattern=r"^[a-z]{3}_[0-9a-f]{16,64}$")]
