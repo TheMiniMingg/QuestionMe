@@ -18,6 +18,8 @@ import json
 import re
 from collections.abc import Iterable
 
+from questionme.connectors.untrusted import HIDDEN_CHARS
+
 TAG = "untrusted_data"
 
 UNTRUSTED_RULES = (
@@ -33,10 +35,30 @@ UNTRUSTED_RULES = (
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _TAG_NAME = re.compile(re.escape(TAG), re.IGNORECASE)
 
+# Look-alikes a reader (or a model) could take for the fence tag: full-width forms and the
+# common Cyrillic letters that look Latin. Only used inside a tag-like ``<...`` context.
+_LOOKALIKE = {"a": "\u0430", "e": "\u0435", "s": "\u0455", "d": "\u0501"}
+
+
+def _letters(word: str) -> str:
+    return "".join(
+        f"[{ch}{chr(ord(ch) - ord('a') + 0xFF41)}{_LOOKALIKE.get(ch, '')}]" for ch in word
+    )
+
+
+_FENCE_LIKE = re.compile(
+    r"([<\uff1c\ufe64\u2039\u2329\u27e8]\s*[/\uff0f]?\s*)"
+    + _letters("untrusted")
+    + r"[\W_\uff3f]{0,3}"
+    + _letters("data"),
+    re.IGNORECASE,
+)
+
 
 def clean(text: str, limit: int | None = None) -> str:
-    """Drop control characters and cut to ``limit`` characters (marking the cut)."""
-    out = _CONTROL.sub("", text)
+    """Drop control, invisible and bidirectional characters, and cut to ``limit``
+    characters (marking the cut)."""
+    out = _CONTROL.sub("", HIDDEN_CHARS.sub("", text))
     if limit is not None and len(out) > limit:
         out = out[:limit] + " [...cut]"
     return out
@@ -44,9 +66,15 @@ def clean(text: str, limit: int | None = None) -> str:
 
 def quote(text: str, *, source: str, limit: int = 6000) -> str:
     """Wrap untrusted ``text`` as a data block for a prompt."""
-    body = _TAG_NAME.sub("untrusted-data", clean(text, limit))
-    label = _TAG_NAME.sub("untrusted-data", clean(source, 300)).replace('"', "'")
+    body = _neutralise(clean(text, limit))
+    label = _neutralise(clean(source, 300)).replace('"', "'")
     return f'<{TAG} source="{label}">\n{body}\n</{TAG}>'
+
+
+def _neutralise(text: str) -> str:
+    """Make every fence-like tag inert, including look-alike spellings of it."""
+    text = _FENCE_LIKE.sub(lambda m: m.group(1) + "untrusted-data", text)
+    return _TAG_NAME.sub("untrusted-data", text)
 
 
 def quote_json(value: object, *, source: str, limit: int = 6000) -> str:
