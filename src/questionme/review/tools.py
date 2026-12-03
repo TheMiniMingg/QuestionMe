@@ -131,6 +131,8 @@ class ToolBox:
         self.calls: list[ToolCall] = []
         self.calc_results: dict[str, CalcResult] = {}
         """Successful calculations by ``calc:<run id>``: the only source of figures."""
+        self.fetched: dict[str, FetchedItem] = {}
+        """Successful fetches by ``tool:<call id>``: data a question's presentation may show."""
         self.untrusted_texts: list[str] = []
         """Every fetched text, kept so quality gates can spot copied (possibly injected) text."""
 
@@ -229,6 +231,7 @@ class ToolBox:
                     )
                 result.item = item
                 call.ok = True
+                self.fetched[call.ref] = item
                 text = item_text(item)
                 if text:
                     self.untrusted_texts.append(text)

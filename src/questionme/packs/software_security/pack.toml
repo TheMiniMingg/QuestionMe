@@ -1,0 +1,16 @@
+id = "software_security"
+name = "Software engineering and security"
+version = "0.1.0"
+domain = 22
+wave = 2
+check_prefix = "FIN-SW"
+depends_on = ["core_reasoning"]
+summary = """
+Whether the code does what its tests, docs and owners think: tests that pass
+without checking the result, code changes no test notices, flaky tests
+retried instead of fixed, critical functions with no known-answer test,
+errors caught and dropped, docs that disagree with the code, vulnerable or
+unpinned dependencies, secrets in code or history, untrusted input reaching
+code-running calls, merges without passing checks, and credentials broader
+than their job.
+"""

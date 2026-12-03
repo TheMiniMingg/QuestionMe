@@ -1,0 +1,65 @@
+id = "FIN-DE-005"
+title = "Restated data overwrites what was known at the time"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["lineage_and_time"]
+sources = ["snodgrass-1999", "fowler-2021-bitemporal"]
+
+[applies_when]
+text = "Stored data can be revised, restated or backfilled (fundamentals, macro series, corrected prices, re-scored picks)."
+target_tags = ["data", "pipeline", "system", "engine", "backtest", "track_record"]
+
+[[context_needed]]
+fact = "revisable_tables"
+type = "int"
+source = "tool"
+description = "Stored tables or series whose values can be revised."
+
+[[context_needed]]
+fact = "tables_overwritten_in_place"
+type = "int"
+source = "tool"
+description = "Of those, tables where a revision replaces the old value with no record of when each value was known."
+
+[investigate]
+steps = [
+  "List stored data that can be revised.",
+  "Check whether each keeps a recorded-at time beside the valid-for time.",
+  "Look for updates in place in the write path.",
+]
+calcs = ["vintage_comparison"]
+
+[trigger]
+expr = "revisable_tables > 0 and tables_overwritten_in_place > 0"
+text = "Revisions overwrite history, so the past cannot be replayed as it was known."
+
+[finding]
+pattern = "Revisable tables: {revisable_tables}. Overwritten in place: {tables_overwritten_in_place}."
+
+[question]
+pattern = "Do you need to replay past decisions exactly as they were made from these tables?"
+why_it_matters = "Once history is overwritten, backtests and track records silently use data that did not exist at decision time."
+
+[resolving_evidence]
+text = "Append-only or bitemporal storage for every revisable table."
+
+[[reopen]]
+fact = "tables_overwritten_in_place"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "scores rewritten nightly"
+expect = "triggered"
+facts = { revisable_tables = 3, tables_overwritten_in_place = 1 }
+
+[[fixtures]]
+name = "bitemporal"
+expect = "clear"
+facts = { revisable_tables = 3, tables_overwritten_in_place = 0 }
+
+[[fixtures]]
+name = "write path not read"
+expect = "insufficient_context"
+facts = { revisable_tables = 3 }

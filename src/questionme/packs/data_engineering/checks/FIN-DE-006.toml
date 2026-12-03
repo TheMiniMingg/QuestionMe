@@ -1,0 +1,65 @@
+id = "FIN-DE-006"
+title = "Late-arriving records are dropped or misassigned"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["lineage_and_time"]
+sources = ["akidau-et-al-2015"]
+
+[applies_when]
+text = "Jobs aggregate records by time window (daily totals, intraday bars, end-of-day snapshots)."
+target_tags = ["data", "pipeline", "system", "engine", "execution"]
+
+[[context_needed]]
+fact = "windowed_jobs"
+type = "int"
+source = "tool"
+description = "Jobs that aggregate by time window."
+
+[[context_needed]]
+fact = "late_records_lost"
+type = "int"
+source = "tool"
+description = "Records in a replayed sample that arrived after their window closed and were dropped or put in the wrong window."
+
+[investigate]
+steps = [
+  "List windowed jobs and when each window closes.",
+  "Replay a period with arrival times and compare window totals with a full recompute.",
+  "Count late records dropped or misassigned.",
+]
+calcs = ["table_recompute"]
+
+[trigger]
+expr = "windowed_jobs > 0 and late_records_lost > 0"
+text = "Records arriving late are lost or counted in the wrong window."
+
+[finding]
+pattern = "Windowed jobs: {windowed_jobs}. Late records dropped or misassigned in the replay: {late_records_lost}."
+
+[question]
+pattern = "For these windows, would you rather wait longer for completeness, or publish on time and correct later?"
+why_it_matters = "Closing a window before late data arrives changes totals without any error; fills, corrections and slow feeds are the usual late arrivals."
+
+[resolving_evidence]
+text = "A stated lateness allowance per window and a correction path for records after it."
+
+[[reopen]]
+fact = "late_records_lost"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "late fills dropped"
+expect = "triggered"
+facts = { windowed_jobs = 2, late_records_lost = 14 }
+
+[[fixtures]]
+name = "none lost"
+expect = "clear"
+facts = { windowed_jobs = 2, late_records_lost = 0 }
+
+[[fixtures]]
+name = "not replayed"
+expect = "insufficient_context"
+facts = { windowed_jobs = 2 }

@@ -1,0 +1,69 @@
+id = "FIN-SD-004"
+title = "A feedback loop amplifies itself with no limit"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["feedback_and_control"]
+sources = ["meadows-2008", "sterman-2000", "sculley-et-al-2015"]
+
+[applies_when]
+text = "A system's outputs feed back into its own inputs (a score that raises its own weight, sizing that follows its own P/L, a model tuned on its own picks)."
+target_tags = ["engine", "system", "strategy", "decision", "model"]
+
+[[context_needed]]
+fact = "reinforcing_loops"
+type = "int"
+source = "tool"
+description = "Loops found where an output increases its own future input or weight."
+
+[[context_needed]]
+fact = "loops_with_limit"
+type = "int"
+source = "tool"
+description = "Of those, loops with a cap, damping, decay or delay chosen on purpose."
+
+[investigate]
+steps = [
+  "Draw the loop from each output back to the inputs it affects.",
+  "Mark the loops where more output leads to more of the same output.",
+  "Look for a cap, damping factor, decay or circuit breaker on each loop, and simulate it on a shock.",
+]
+
+[trigger]
+expr = "reinforcing_loops > loops_with_limit"
+text = "A self-reinforcing loop has no deliberate limit."
+
+[finding]
+pattern = "Reinforcing loops: {reinforcing_loops}. Loops with a deliberate cap, damping or delay: {loops_with_limit}."
+
+[question]
+pattern = "How far should each of these loops be allowed to push before something stops it?"
+why_it_matters = "A reinforcing loop with no limit runs until something breaks; small early errors grow instead of fading."
+
+[resolving_evidence]
+text = "Each reinforcing loop has a cap or damping, with a simulation of a shock showing it settles."
+
+[[reopen]]
+fact = "reinforcing_loops"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "loops_with_limit"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "weight follows its own hit rate"
+expect = "triggered"
+facts = { reinforcing_loops = 2, loops_with_limit = 1 }
+
+[[fixtures]]
+name = "all loops capped"
+expect = "clear"
+facts = { reinforcing_loops = 2, loops_with_limit = 2 }
+
+[[fixtures]]
+name = "loops not traced"
+expect = "insufficient_context"
+facts = { loops_with_limit = 0 }

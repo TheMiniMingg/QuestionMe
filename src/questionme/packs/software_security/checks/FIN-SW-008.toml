@@ -1,0 +1,69 @@
+id = "FIN-SW-008"
+title = "Untrusted input reaches a code-running call"
+version = "0.1.0"
+severity = "critical"
+kind = "logic_flaw"
+knowledge = ["secrets_access_and_input"]
+sources = ["owasp-top10-2021", "python-pickle-docs"]
+
+[applies_when]
+text = "The target handles input from outside (web pages, feeds, files, users, model output) and has calls that interpret text as code or commands."
+target_tags = ["code", "system", "pipeline", "agent"]
+
+[[context_needed]]
+fact = "dangerous_sinks"
+type = "int"
+source = "tool"
+description = "Calls that run text as code or commands: SQL built from strings, shell calls, eval or exec, template rendering, pickle or unsafe YAML loads."
+
+[[context_needed]]
+fact = "sinks_reachable_by_untrusted_input"
+type = "int"
+source = "tool"
+description = "Of those, calls that untrusted input can reach without parameterisation or an allow-list."
+
+[investigate]
+steps = [
+  "Find every dangerous call.",
+  "Trace data flow from each external input to those calls.",
+  "Check for parameterised queries, argument lists instead of shell strings, safe loaders and allow-lists.",
+]
+
+[trigger]
+expr = "dangerous_sinks > 0 and sinks_reachable_by_untrusted_input > 0"
+text = "Outside input can reach a call that runs it as code or a command."
+
+[finding]
+pattern = "Code-running calls: {dangerous_sinks}. Reachable by untrusted input: {sinks_reachable_by_untrusted_input}, each with the input path."
+
+[question]
+pattern = "Are any of these inputs ones you consider trusted for a reason the code does not show?"
+why_it_matters = "An injection lets whoever controls the input run code with the program's access, including its keys."
+
+[resolving_evidence]
+text = "Each reachable call replaced by a parameterised or safe form, with a test feeding a hostile input."
+
+[[reopen]]
+fact = "sinks_reachable_by_untrusted_input"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "feed text in a SQL string"
+expect = "triggered"
+facts = { dangerous_sinks = 4, sinks_reachable_by_untrusted_input = 1 }
+
+[[fixtures]]
+name = "all parameterised"
+expect = "clear"
+facts = { dangerous_sinks = 4, sinks_reachable_by_untrusted_input = 0 }
+
+[[fixtures]]
+name = "no such calls"
+expect = "clear"
+facts = { dangerous_sinks = 0, sinks_reachable_by_untrusted_input = 0 }
+
+[[fixtures]]
+name = "flow not traced"
+expect = "insufficient_context"
+facts = { dangerous_sinks = 4 }

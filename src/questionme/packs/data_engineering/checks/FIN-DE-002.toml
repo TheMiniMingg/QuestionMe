@@ -1,0 +1,64 @@
+id = "FIN-DE-002"
+title = "A number cannot be traced back to its source"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["lineage_and_time"]
+sources = ["buneman-khanna-tan-2001", "w3c-prov-o-2013"]
+
+[applies_when]
+text = "The target shows or acts on derived numbers (scores, grades, prices, P/L, probabilities)."
+target_tags = ["data", "pipeline", "system", "engine", "dashboard", "report"]
+
+[[context_needed]]
+fact = "numbers_sampled"
+type = "int"
+source = "tool"
+description = "Displayed or decision numbers sampled for tracing."
+
+[[context_needed]]
+fact = "numbers_without_lineage"
+type = "int"
+source = "tool"
+description = "Of those, numbers that could not be traced to their inputs, the code version and the source times."
+
+[investigate]
+steps = [
+  "Sample displayed and decision numbers.",
+  "For each, try to trace inputs, transformations, code version and source as-of times.",
+  "Record where the trail breaks.",
+]
+
+[trigger]
+expr = "numbers_sampled > 0 and numbers_without_lineage > 0"
+text = "Some numbers cannot be traced to where they came from."
+
+[finding]
+pattern = "Numbers sampled: {numbers_sampled}. Without traceable lineage: {numbers_without_lineage}, each with where the trail breaks."
+
+[question]
+pattern = "Which of these numbers do you act on often enough that they need a full trail?"
+why_it_matters = "When a number is wrong, a missing trail turns a five-minute fix into guesswork, and nobody can show it was right either."
+
+[resolving_evidence]
+text = "Each decision number stored with its inputs, code version and source times."
+
+[[reopen]]
+fact = "numbers_without_lineage"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "score with no input record"
+expect = "triggered"
+facts = { numbers_sampled = 20, numbers_without_lineage = 5 }
+
+[[fixtures]]
+name = "all traceable"
+expect = "clear"
+facts = { numbers_sampled = 20, numbers_without_lineage = 0 }
+
+[[fixtures]]
+name = "not traced"
+expect = "insufficient_context"
+facts = { numbers_sampled = 20 }

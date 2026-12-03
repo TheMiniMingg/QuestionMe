@@ -1,0 +1,69 @@
+id = "FIN-SD-002"
+title = "Engines share a dependency nobody declared"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["coupling_and_interfaces"]
+sources = ["parnas-1972", "sculley-et-al-2015"]
+
+[applies_when]
+text = "Several engines, strategies or services run side by side and are treated as separate."
+target_tags = ["engine", "system", "strategy", "code"]
+
+[[context_needed]]
+fact = "engines_reviewed"
+type = "int"
+source = "tool"
+description = "Engines or services whose inputs, code and state were compared."
+
+[[context_needed]]
+fact = "undeclared_shared_dependencies"
+type = "int"
+source = "tool"
+description = "Inputs, helpers, caches, configs or state that two or more engines share without it being declared."
+
+[investigate]
+steps = [
+  "List each engine's inputs, shared code, caches, configuration and stored state.",
+  "Find items two or more engines read or write that their docs or configs do not declare as shared.",
+  "For each, show what else changes when it changes.",
+]
+
+[trigger]
+expr = "engines_reviewed >= 2 and undeclared_shared_dependencies > 0"
+text = "Two or more engines share something undeclared, so a change to one silently changes the other."
+
+[finding]
+pattern = "Engines compared: {engines_reviewed}. Undeclared shared dependencies: {undeclared_shared_dependencies}, each listed with the engines that use it."
+
+[question]
+pattern = "Should these engines keep sharing these dependencies, or should each own its own copy?"
+why_it_matters = "Engines that look independent but share an input fail together and agree for the wrong reason, so their agreement is weaker evidence than it looks."
+
+[resolving_evidence]
+text = "A declared list of shared dependencies, or each engine owning its own, with a test that a change to one does not move the other."
+
+[[reopen]]
+fact = "undeclared_shared_dependencies"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "shared helper and cache"
+expect = "triggered"
+facts = { engines_reviewed = 4, undeclared_shared_dependencies = 2 }
+
+[[fixtures]]
+name = "all sharing declared"
+expect = "clear"
+facts = { engines_reviewed = 4, undeclared_shared_dependencies = 0 }
+
+[[fixtures]]
+name = "only one engine"
+expect = "clear"
+facts = { engines_reviewed = 1, undeclared_shared_dependencies = 0 }
+
+[[fixtures]]
+name = "sharing not yet checked"
+expect = "insufficient_context"
+facts = { engines_reviewed = 4 }

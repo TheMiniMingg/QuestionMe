@@ -1,0 +1,80 @@
+id = "FIN-ML-003"
+title = "A feature uses information not known at prediction time"
+version = "0.1.0"
+severity = "critical"
+kind = "logic_flaw"
+knowledge = ["leakage_and_splits"]
+sources = ["kaufman-et-al-2012-leakage", "sklearn-common-pitfalls"]
+
+[applies_when]
+text = "A model's features are built from data with timestamps or from preprocessing fitted on data."
+target_tags = ["model", "signal", "engine", "research", "forecast", "backtest", "data"]
+
+[[context_needed]]
+fact = "features_reviewed"
+type = "int"
+source = "tool"
+description = "Features whose inputs and availability times were traced."
+
+[[context_needed]]
+fact = "features_using_later_data"
+type = "int"
+source = "tool"
+description = "Features that use data published after the prediction time (revised values, end-of-day data for intraday decisions, future-dated rows)."
+
+[[context_needed]]
+fact = "preprocessing_fitted_on_all_data"
+type = "bool"
+source = "tool"
+description = "Scaling, imputation or feature selection fitted on all data before splitting."
+
+[investigate]
+steps = [
+  "Tag every feature input with when it became available.",
+  "Compare with the prediction time for each row.",
+  "Check where scalers, imputers and selectors are fitted.",
+]
+calcs = ["availability_timing_test"]
+
+[trigger]
+expr = "features_reviewed > 0 and (features_using_later_data > 0 or preprocessing_fitted_on_all_data)"
+text = "A feature, or the preprocessing, uses information the model would not have had."
+
+[finding]
+pattern = "Features traced: {features_reviewed}. Using later data: {features_using_later_data}. Preprocessing fitted on all data: {preprocessing_fitted_on_all_data}."
+
+[question]
+pattern = "Should every reported result from this model be withdrawn until it is retrained without these inputs?"
+why_it_matters = "Leaked information makes a model look skilled in testing and useless live; it is the most common reason backtested models fail."
+
+[resolving_evidence]
+text = "Every feature's availability time before its prediction time, and preprocessing fitted inside each training fold."
+
+[[reopen]]
+fact = "features_using_later_data"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "preprocessing_fitted_on_all_data"
+change = "any"
+
+[[fixtures]]
+name = "uses revised data"
+expect = "triggered"
+facts = { features_reviewed = 20, features_using_later_data = 1, preprocessing_fitted_on_all_data = false }
+
+[[fixtures]]
+name = "scaler fitted on everything"
+expect = "triggered"
+facts = { features_reviewed = 20, features_using_later_data = 0, preprocessing_fitted_on_all_data = true }
+
+[[fixtures]]
+name = "clean"
+expect = "clear"
+facts = { features_reviewed = 20, features_using_later_data = 0, preprocessing_fitted_on_all_data = false }
+
+[[fixtures]]
+name = "availability unknown"
+expect = "insufficient_context"
+facts = { features_reviewed = 20, preprocessing_fitted_on_all_data = false }

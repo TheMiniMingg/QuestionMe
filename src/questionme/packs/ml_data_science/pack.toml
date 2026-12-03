@@ -1,0 +1,16 @@
+id = "ml_data_science"
+name = "Machine learning and data science"
+version = "0.1.0"
+domain = 28
+wave = 2
+check_prefix = "FIN-ML"
+depends_on = ["core_reasoning", "probability", "backtesting", "data_integrity"]
+summary = """
+How models learned from data mislead: training on the future of the test
+period, shuffled cross-validation on time series, features using
+information not known at prediction time, live features drifting from
+training, models learning only from their own picks, accuracy on rare events,
+uncalibrated scores used as probabilities, reporting the score used to pick
+the model, complex models never compared with simple ones, features computed
+differently live than in training, and feature importance read as cause.
+"""

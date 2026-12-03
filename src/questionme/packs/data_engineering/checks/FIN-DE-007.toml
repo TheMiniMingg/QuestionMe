@@ -1,0 +1,70 @@
+id = "FIN-DE-007"
+title = "Stages pass data on without checking it"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["schemas_and_contracts"]
+sources = ["schelter-et-al-2018", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "A pipeline moves data through several stages before it is used."
+target_tags = ["data", "pipeline", "system", "engine"]
+
+[[context_needed]]
+fact = "pipeline_stages"
+type = "int"
+source = "tool"
+description = "Stages in the pipeline."
+
+[[context_needed]]
+fact = "stages_with_input_checks"
+type = "int"
+source = "tool"
+description = "Stages that check their inputs (row counts, nulls, ranges, uniqueness, freshness) and stop or flag on failure."
+
+[investigate]
+steps = [
+  "List the stages.",
+  "Find the input checks at each.",
+  "Plant a bad batch upstream in a test and see where it is caught.",
+]
+calcs = ["missing_rate", "unit_range_scan"]
+
+[trigger]
+expr = "pipeline_stages > stages_with_input_checks"
+text = "Some stages accept whatever they are given."
+
+[finding]
+pattern = "Stages: {pipeline_stages}. With input checks: {stages_with_input_checks}."
+
+[question]
+pattern = "At which of the unchecked stages would a bad batch cost you the most?"
+why_it_matters = "Without checks at the boundaries, a bad batch travels all the way to a decision before anyone sees it."
+
+[resolving_evidence]
+text = "Input checks at each stage, with a planted bad batch caught at the first one."
+
+[[reopen]]
+fact = "stages_with_input_checks"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "pipeline_stages"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "only the last stage checks"
+expect = "triggered"
+facts = { pipeline_stages = 5, stages_with_input_checks = 1 }
+
+[[fixtures]]
+name = "every stage"
+expect = "clear"
+facts = { pipeline_stages = 5, stages_with_input_checks = 5 }
+
+[[fixtures]]
+name = "checks not read"
+expect = "insufficient_context"
+facts = { pipeline_stages = 5 }

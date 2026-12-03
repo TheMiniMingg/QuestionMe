@@ -1,0 +1,64 @@
+id = "FIN-SW-002"
+title = "Code changes the tests do not notice"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["testing_that_tests"]
+sources = ["jia-harman-2011", "inozemtseva-holmes-2014"]
+
+[applies_when]
+text = "Critical code (pricing, sizing, scoring, order building) has tests and mutation testing can run on it."
+target_tags = ["code", "engine", "pricing", "sizing"]
+
+[[context_needed]]
+fact = "mutants_run"
+type = "int"
+source = "tool"
+description = "Mutants generated and run in the critical code."
+
+[[context_needed]]
+fact = "mutants_survived"
+type = "int"
+source = "tool"
+description = "Mutants the test suite did not catch (excluding equivalent mutants)."
+
+[investigate]
+steps = [
+  "Pick the critical modules.",
+  "Run a mutation tool on them with the existing tests.",
+  "Drop equivalent mutants, then list the survivors with the line they changed.",
+]
+
+[trigger]
+expr = "mutants_run > 0 and mutants_survived > 0"
+text = "Changes to critical code go unnoticed by the tests."
+
+[finding]
+pattern = "Mutants run: {mutants_run}. Survived: {mutants_survived}, each with the changed line."
+
+[question]
+pattern = "Which of these surviving changes would cost you money if they shipped?"
+why_it_matters = "Every surviving mutant is a bug of the same shape that could ship with all tests green."
+
+[resolving_evidence]
+text = "No surviving non-equivalent mutants in critical code, or a test added for each."
+
+[[reopen]]
+fact = "mutants_survived"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "comparison flip survives"
+expect = "triggered"
+facts = { mutants_run = 120, mutants_survived = 9 }
+
+[[fixtures]]
+name = "all caught"
+expect = "clear"
+facts = { mutants_run = 120, mutants_survived = 0 }
+
+[[fixtures]]
+name = "mutation not run"
+expect = "insufficient_context"
+facts = { mutants_survived = 3 }

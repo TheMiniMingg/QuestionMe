@@ -1,0 +1,65 @@
+id = "FIN-DE-010"
+title = "A join drops or duplicates rows"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["schemas_and_contracts"]
+sources = ["pandas-merge-validate", "kleppmann-2017"]
+
+[applies_when]
+text = "The pipeline joins or merges tables."
+target_tags = ["data", "pipeline", "system", "engine", "backtest"]
+
+[[context_needed]]
+fact = "joins_reviewed"
+type = "int"
+source = "tool"
+description = "Joins read and replayed on real data."
+
+[[context_needed]]
+fact = "joins_changing_row_counts"
+type = "int"
+source = "tool"
+description = "Joins whose output has more rows than expected (non-unique keys) or fewer (unmatched keys), against the stated cardinality."
+
+[investigate]
+steps = [
+  "List joins and their stated or implied cardinality (one-to-one, many-to-one).",
+  "Check key uniqueness on each side and unmatched keys.",
+  "Compare row counts and totals before and after each join.",
+]
+calcs = ["duplicate_scan", "table_recompute"]
+
+[trigger]
+expr = "joins_reviewed > 0 and joins_changing_row_counts > 0"
+text = "Some joins change row counts unexpectedly."
+
+[finding]
+pattern = "Joins reviewed: {joins_reviewed}. Changing row counts unexpectedly: {joins_changing_row_counts}, each with the duplicated or missing keys."
+
+[question]
+pattern = "For the unmatched rows, should they be kept with blanks, dropped, or stop the run?"
+why_it_matters = "A duplicated key doubles totals and a missing key drops rows, and neither raises an error."
+
+[resolving_evidence]
+text = "Stated cardinality checked on every join, with counts reconciled before and after."
+
+[[reopen]]
+fact = "joins_changing_row_counts"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "duplicate tickers double P/L"
+expect = "triggered"
+facts = { joins_reviewed = 8, joins_changing_row_counts = 1 }
+
+[[fixtures]]
+name = "all as expected"
+expect = "clear"
+facts = { joins_reviewed = 8, joins_changing_row_counts = 0 }
+
+[[fixtures]]
+name = "not replayed"
+expect = "insufficient_context"
+facts = { joins_reviewed = 8 }

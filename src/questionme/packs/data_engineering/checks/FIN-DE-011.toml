@@ -1,0 +1,65 @@
+id = "FIN-DE-011"
+title = "Re-running a past date gives a different answer"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["lineage_and_time"]
+sources = ["fowler-2021-bitemporal", "kleppmann-2017"]
+
+[applies_when]
+text = "The pipeline can be re-run for a past date (backfills, replays, audits)."
+target_tags = ["data", "pipeline", "system", "engine", "backtest", "replay"]
+
+[[context_needed]]
+fact = "reruns_tested"
+type = "int"
+source = "tool"
+description = "Past dates re-run with the same code version."
+
+[[context_needed]]
+fact = "reruns_with_different_output"
+type = "int"
+source = "tool"
+description = "Re-runs whose outputs differ from the stored originals beyond rounding."
+
+[investigate]
+steps = [
+  "Re-run a sample of past dates with the code version recorded at the time.",
+  "Diff outputs against the stored originals.",
+  "Trace each difference to inputs that changed, unpinned code, randomness or the current time.",
+]
+calcs = ["idempotence_test", "table_recompute"]
+
+[trigger]
+expr = "reruns_tested > 0 and reruns_with_different_output > 0"
+text = "The same date and code give a different result on a re-run."
+
+[finding]
+pattern = "Past dates re-run: {reruns_tested}. Different from the original: {reruns_with_different_output}, each with the cause found."
+
+[question]
+pattern = "When a re-run disagrees with the original, which one should the track record keep?"
+why_it_matters = "If a past result cannot be reproduced, neither it nor a backtest built the same way can be checked."
+
+[resolving_evidence]
+text = "Re-runs that match the originals, with inputs pinned by version and no dependence on the current time."
+
+[[reopen]]
+fact = "reruns_with_different_output"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "uses today's universe"
+expect = "triggered"
+facts = { reruns_tested = 10, reruns_with_different_output = 3 }
+
+[[fixtures]]
+name = "reproducible"
+expect = "clear"
+facts = { reruns_tested = 10, reruns_with_different_output = 0 }
+
+[[fixtures]]
+name = "not re-run"
+expect = "insufficient_context"
+facts = { reruns_with_different_output = 1 }

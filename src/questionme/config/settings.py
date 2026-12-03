@@ -144,6 +144,28 @@ class BackupSettings(QMModel):
         return ensure_outside_git(value, "backup folder")
 
 
+#: Free-data connector names a user can switch off (see ``connectors/free_data``).
+FREE_DATA_NAMES = ("fred", "edgar", "treasury", "bls", "bea", "cftc", "finra", "fedreg")
+
+
+class FreeDataSettings(QMModel):
+    """Which free public-data sources reviews may look things up in.
+
+    Sources that need a key or contact join once it is set; the keyless ones are on unless
+    named here. A lookup tells that source which series or symbol you are looking at.
+    """
+
+    disabled: list[str] = Field(default_factory=list)
+
+    @field_validator("disabled")
+    @classmethod
+    def _known(cls, value: list[str]) -> list[str]:
+        unknown = sorted(set(value) - set(FREE_DATA_NAMES))
+        if unknown:
+            raise ValueError(f"unknown free-data sources {unknown}; known: {FREE_DATA_NAMES}")
+        return sorted(set(value))
+
+
 class SourcePolicy(StrEnum):
     """Whether content from a source may be sent to a model."""
 
@@ -163,6 +185,7 @@ class Settings(QMModel):
     spend: SpendCaps = Field(default_factory=SpendCaps)
     prices: list[PriceOverride] = Field(default_factory=list)
     sec_edgar: SecEdgarContact | None = None
+    free_data: FreeDataSettings = Field(default_factory=FreeDataSettings)
     backup: BackupSettings = Field(default_factory=BackupSettings)
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers

@@ -1,0 +1,505 @@
+"""The monthly learning report: what your responses and outcomes say about the questions.
+
+Once a month QuestionMe looks back over the previous month: per pack check and per domain,
+how many questions were asked, answered, marked "!" or "changed my decision", dismissed as
+bad (and why), and how many problems an earlier question had named. From that it proposes
+changes, never makes them:
+
+* a check whose questions you mostly dismiss: rank it lower, or switch it off;
+* a check whose questions you mark "!" or that caught problems: rank it higher;
+* the same for a whole domain;
+* a switched-off check in a domain where you later logged problems nothing named: switch it
+  back on.
+
+Each proposal is a :class:`~questionme.schemas.ChangeProposal`. It is applied only after you
+approve it (``questionme learning approve``) and the exams for its domains have passed on
+your configured model within the last 30 days; otherwise it waits as ``blocked``. Applied
+changes go to the overrides file (:mod:`questionme.schedule.overrides`) and can be reverted.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from questionme.memory.measures import CHANGED_MY_DECISION, measures
+from questionme.schedule.overrides import (
+    CheckOverride,
+    DomainOverride,
+    Overrides,
+    load_overrides,
+    save_overrides,
+)
+from questionme.schemas import (
+    Actor,
+    ChangeProposal,
+    Domain,
+    ProposalKind,
+    ProposalStatus,
+    QualitySignal,
+    Question,
+    ResponseKind,
+    utcnow,
+)
+from questionme.store import Store
+
+EXAM_FRESHNESS = timedelta(days=30)
+DISMISS_DISABLE = 0.8
+DISMISS_DOWN = 0.6
+HIT_UP = 0.4
+
+
+class LearningError(RuntimeError):
+    pass
+
+
+def month_bounds(month: str) -> tuple[datetime, datetime]:
+    year, mon = (int(x) for x in month.split("-"))
+    start = datetime(year, mon, 1, tzinfo=UTC)
+    end = datetime(year + (mon == 12), mon % 12 + 1, 1, tzinfo=UTC)
+    return start, end
+
+
+def previous_month(now: datetime) -> str:
+    first = now.astimezone(UTC).replace(day=1)
+    last = first - timedelta(days=1)
+    return f"{last.year:04d}-{last.month:02d}"
+
+
+@dataclass
+class Tally:
+    asked: int = 0
+    answered: int = 0
+    dismissed: int = 0
+    good: int = 0
+    caught: int = 0
+    reasons: list[str] = field(default_factory=list)
+    domains: set[Domain] = field(default_factory=set)
+
+    @property
+    def dismiss_rate(self) -> float:
+        return self.dismissed / self.answered if self.answered else 0.0
+
+    @property
+    def hit_rate(self) -> float:
+        return (self.good + self.caught) / self.answered if self.answered else 0.0
+
+    def as_evidence(self) -> dict[str, Any]:
+        return {
+            "asked": self.asked,
+            "answered": self.answered,
+            "dismissed": self.dismissed,
+            "good_or_changed_decision": self.good,
+            "problems_caught": self.caught,
+            "dismiss_reasons": self.reasons[-5:],
+        }
+
+
+def tally(
+    store: Store, start: datetime, end: datetime
+) -> tuple[dict[str, Tally], dict[Domain, Tally]]:
+    questions: dict[str, Question] = {
+        q.id: q for q in store.questions.find() if start <= q.created_at < end
+    }
+    by_check: dict[str, Tally] = defaultdict(Tally)
+    by_domain: dict[Domain, Tally] = defaultdict(Tally)
+
+    def buckets(q: Question) -> list[Tally]:
+        out = [by_domain[d] for d in q.domains[:1]]
+        if q.provenance.check_id:
+            t = by_check[q.provenance.check_id]
+            t.domains.update(q.domains[:1])
+            out.append(t)
+        return out
+
+    answered: set[str] = set()
+    dismissed: set[str] = set()
+    good: set[str] = set()
+    for r in store.responses.find(responder_kind="user", order_by="created_at"):
+        q = questions.get(r.question_id)
+        if q is None:
+            continue
+        if r.question_id not in answered:
+            answered.add(r.question_id)
+            for t in buckets(q):
+                t.answered += 1
+        if r.kind is ResponseKind.DISMISS and q.id not in dismissed:
+            dismissed.add(q.id)  # a question dismissed twice counts once
+            for t in buckets(q):
+                t.dismissed += 1
+                if r.reason:
+                    t.reasons.append(r.reason[:200])
+        if (
+            CHANGED_MY_DECISION in r.tags or r.kind is ResponseKind.GOOD_QUESTION
+        ) and q.id not in good:
+            good.add(q.id)
+            for t in buckets(q):
+                t.good += 1
+    for q in questions.values():
+        if q.quality is QualitySignal.GOOD and q.id not in good:
+            good.add(q.id)
+            for t in buckets(q):
+                t.good += 1
+        for t in buckets(q):
+            t.asked += 1
+    for p in store.problems.find():
+        if p.link_confirmed and p.earlier_question_id in questions:
+            for t in buckets(questions[p.earlier_question_id]):
+                t.caught += 1
+    return dict(by_check), dict(by_domain)
+
+
+def _missed_domains(store: Store, start: datetime, end: datetime) -> dict[Domain, int]:
+    out: dict[Domain, int] = defaultdict(int)
+    for p in store.problems.find():
+        if start <= p.occurred_at < end and p.no_earlier_question:
+            for d in p.domains:
+                out[d] += 1
+    return dict(out)
+
+
+def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeProposal]:
+    """Store this month's proposals (superseding older open ones for the same subject)."""
+    start, end = month_bounds(month)
+    by_check, by_domain = tally(store, start, end)
+    current = load_overrides()
+    proposals: list[ChangeProposal] = []
+
+    def add(
+        kind: ProposalKind,
+        subject: str,
+        change: dict[str, Any],
+        why: str,
+        evidence: dict[str, Any],
+        domains: list[Domain],
+    ) -> None:
+        proposals.append(
+            ChangeProposal(
+                id=ChangeProposal.make_id(),
+                report_month=month,
+                kind=kind,
+                subject=subject,
+                change=change,
+                rationale=why,
+                evidence=evidence,
+                domains=domains,
+            )
+        )
+
+    for check_id, t in sorted(by_check.items()):
+        if t.answered < min_questions:
+            continue
+        ev, doms = t.as_evidence(), sorted(t.domains)
+        existing = current.checks.get(check_id)
+        if t.dismiss_rate >= DISMISS_DISABLE and t.caught == 0:
+            if not (existing and existing.disabled):
+                add(
+                    ProposalKind.DISABLE_CHECK,
+                    check_id,
+                    {"disabled": True},
+                    f"You dismissed {t.dismissed} of {t.answered} answered questions from "
+                    f"{check_id} as bad, and none named a problem.",
+                    ev,
+                    doms,
+                )
+        elif t.dismiss_rate >= DISMISS_DOWN and t.caught == 0:
+            add(
+                ProposalKind.CHECK_WEIGHT,
+                check_id,
+                {"weight": 0.5},
+                f"You dismissed {t.dismissed} of {t.answered} answered questions from "
+                f"{check_id}; rank its questions lower.",
+                ev,
+                doms,
+            )
+        elif t.hit_rate >= HIT_UP:
+            add(
+                ProposalKind.CHECK_WEIGHT,
+                check_id,
+                {"weight": 1.5},
+                f"{t.good + t.caught} of {t.answered} answered questions from {check_id} were "
+                "marked useful or named a problem; rank its questions higher.",
+                ev,
+                doms,
+            )
+    for domain, t in sorted(by_domain.items(), key=lambda kv: kv[0].value):
+        if t.answered < 2 * min_questions:
+            continue
+        ev = t.as_evidence()
+        if t.dismiss_rate >= DISMISS_DOWN and t.caught == 0:
+            add(
+                ProposalKind.DOMAIN_WEIGHT,
+                domain.value,
+                {"weight": 0.7},
+                f"You dismissed {t.dismissed} of {t.answered} answered {domain.value} "
+                "questions; rank the domain lower.",
+                ev,
+                [domain],
+            )
+        elif t.hit_rate >= HIT_UP:
+            add(
+                ProposalKind.DOMAIN_WEIGHT,
+                domain.value,
+                {"weight": 1.3},
+                f"{t.good + t.caught} of {t.answered} answered {domain.value} questions were "
+                "marked useful or named a problem; rank the domain higher.",
+                ev,
+                [domain],
+            )
+    missed = _missed_domains(store, start, end)
+    for check_id, override in current.checks.items():
+        if not override.disabled:
+            continue
+        doms = sorted(by_check.get(check_id, Tally()).domains)
+        hit = [d for d in doms if missed.get(d)]
+        if hit:
+            add(
+                ProposalKind.ENABLE_CHECK,
+                check_id,
+                {"disabled": False},
+                f"{check_id} is switched off, and you logged problems in "
+                f"{', '.join(d.value for d in hit)} that no question named.",
+                {"missed_problems": {d.value: missed[d] for d in hit}},
+                hit,
+            )
+
+    with store.transaction():
+        subjects = {p.subject for p in proposals}
+        for old in store.proposals.find(status=ProposalStatus.PROPOSED.value):
+            if old.subject in subjects and old.report_month != month:
+                store.proposals.update(
+                    old.model_copy(
+                        update={
+                            "status": ProposalStatus.SUPERSEDED,
+                            "updated_at": utcnow(),
+                            "note": f"superseded by the {month} report",
+                        }
+                    )
+                )
+        for old in store.proposals.find(report_month=month, status=ProposalStatus.PROPOSED.value):
+            store.proposals.update(
+                old.model_copy(
+                    update={
+                        "status": ProposalStatus.SUPERSEDED,
+                        "updated_at": utcnow(),
+                        "note": "replaced when the report was made again",
+                    }
+                )
+            )
+        for p in proposals:
+            store.proposals.add(p)
+    return proposals
+
+
+def render_report(store: Store, month: str, proposals: list[ChangeProposal]) -> str:
+    start, end = month_bounds(month)
+    m = measures(store, since=start)
+    probs, qs = m["problems"], m["questions"]
+    lines = [
+        f"# QuestionMe learning report, {month}",
+        "",
+        "## How the questions did",
+        "",
+        f"- Questions asked: {qs['asked']}, answered: {qs['responded']}, marked useful or "
+        f"changed a decision: {qs['good_or_changed_decision']}.",
+        f"- Problems logged: {probs['logged']}; an earlier question named "
+        f"{probs['caught_before']}, none named {probs['missed']}, "
+        f"{probs['awaiting_your_link']} wait for your link.",
+        f"- Median lead time: {m['lead_time_days']['median'] or 'n/a'} days; median time to "
+        f"act: {m['time_to_act_minutes']['median'] or 'n/a'} minutes; questions per problem "
+        f"caught: {m['burden']['questions_per_problem_caught'] or 'n/a'}.",
+        "",
+        "Counts, not rates, until there is enough history for rates to mean something.",
+        "",
+        f"## Proposed changes ({len(proposals)})",
+        "",
+    ]
+    if not proposals:
+        lines.append("None this month: not enough answered questions to propose a change.")
+    for p in proposals:
+        lines += [
+            f"- `{p.id}` {p.kind.value.replace('_', ' ')} **{p.subject}** "
+            f"{p.change}: {p.rationale}",
+            f"  - Approve: `questionme learning approve {p.id}` · reject: "
+            f"`questionme learning reject {p.id}`",
+        ]
+    if proposals:
+        lines += [
+            "",
+            "Approved changes apply once the exams for their domains have passed on your "
+            "model in the last 30 days (`questionme learning apply`).",
+        ]
+    if m["dismiss_reasons"]:
+        lines += ["", "## Your dismiss reasons (latest)", ""]
+        lines += [f"- {r[:200]}" for r in m["dismiss_reasons"][-10:]]
+    _ = end
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------------------
+# Decisions and applying
+# --------------------------------------------------------------------------------------
+
+
+def decide(
+    store: Store, proposal_id: str, *, user: Actor, approve: bool, note: str | None = None
+) -> ChangeProposal:
+    if not user.is_user:
+        raise LearningError("only the user approves or rejects a proposal")
+    p = store.proposals.get(proposal_id)
+    if p is None:
+        raise LearningError(f"no proposal {proposal_id}")
+    if p.status is not ProposalStatus.PROPOSED:
+        raise LearningError(f"{proposal_id} is {p.status.value}, not proposed")
+    now = utcnow()
+    return store.proposals.update(
+        p.model_copy(
+            update={
+                "status": ProposalStatus.APPROVED if approve else ProposalStatus.REJECTED,
+                "decided_by": user,
+                "decided_at": now,
+                "updated_at": now,
+                "note": note,
+            }
+        )
+    )
+
+
+def exam_gate(
+    store: Store, p: ChangeProposal, *, provider: str, model: str, now: datetime | None = None
+) -> tuple[list[str], list[Domain]]:
+    """(passing exam result ids, domains without a recent pass)."""
+    from questionme.review.loop import is_version_of
+
+    now = now or utcnow()
+    ids: list[str] = []
+    missing: list[Domain] = []
+    if not p.domains:
+        # No domain to examine: any recent passing exam on this model must exist.
+        for r in store.exam_results.find(
+            provider=provider, passed=True, order_by="created_at", descending=True
+        ):
+            if is_version_of(r.model, model) and now - r.created_at <= EXAM_FRESHNESS:
+                return [r.id], []
+        return [], [Domain.CORE_REASONING]
+    for d in p.domains:
+        found = None
+        for r in store.exam_results.find(
+            provider=provider, domain=d.value, passed=True, order_by="created_at", descending=True
+        ):
+            if is_version_of(r.model, model) and now - r.created_at <= EXAM_FRESHNESS:
+                found = r
+                break
+        if found is None:
+            missing.append(d)
+        else:
+            ids.append(found.id)
+    return ids, missing
+
+
+def _apply_one(overrides: Overrides, p: ChangeProposal) -> None:
+    if p.kind in (
+        ProposalKind.CHECK_WEIGHT,
+        ProposalKind.DISABLE_CHECK,
+        ProposalKind.ENABLE_CHECK,
+    ):
+        cur = overrides.checks.get(p.subject, CheckOverride())
+        update: dict[str, Any] = {"proposal_id": p.id}
+        if "weight" in p.change:
+            update["weight"] = float(p.change["weight"])
+        if "disabled" in p.change:
+            update["disabled"] = bool(p.change["disabled"])
+        overrides.checks[p.subject] = cur.model_copy(update=update)
+    elif p.kind is ProposalKind.DOMAIN_WEIGHT:
+        overrides.domains[p.subject] = DomainOverride(
+            weight=float(p.change.get("weight", 1.0)), proposal_id=p.id
+        )
+
+
+def rebuild_overrides(store: Store, *, without: str | None = None) -> Overrides:
+    """The overrides that every applied proposal adds up to, in the order applied."""
+    overrides = Overrides()
+    applied = store.proposals.find(status=ProposalStatus.APPLIED.value)
+    for p in sorted(applied, key=lambda x: (x.applied_at or x.created_at, x.id)):
+        if p.id != without:
+            _apply_one(overrides, p)
+    return overrides
+
+
+def apply_approved(
+    store: Store, *, provider: str | None = None, model: str | None = None, base: Path | None = None
+) -> list[ChangeProposal]:
+    """Apply every approved (or blocked) proposal whose exams have passed."""
+    if provider is None or model is None:
+        from questionme.config.settings import load_settings
+
+        choice = load_settings().default_model
+        if choice is None:
+            raise LearningError(
+                "no model is configured, so exams cannot gate a change; run `questionme setup`"
+            )
+        provider, model = choice.provider.value, choice.model
+    out: list[ChangeProposal] = []
+    overrides = load_overrides(base)
+    changed = False
+    for p in store.proposals.find(
+        status=[ProposalStatus.APPROVED.value, ProposalStatus.BLOCKED.value], order_by="created_at"
+    ):
+        exam_ids, missing = exam_gate(store, p, provider=provider, model=model)
+        now = utcnow()
+        if missing:
+            note = (
+                "waiting for passing exams on "
+                + ", ".join(d.value for d in missing)
+                + f" for {model}: run `questionme exam` for those domains"
+            )
+            out.append(
+                store.proposals.update(
+                    p.model_copy(
+                        update={"status": ProposalStatus.BLOCKED, "note": note, "updated_at": now}
+                    )
+                )
+            )
+            continue
+        _apply_one(overrides, p)
+        changed = True
+        out.append(
+            store.proposals.update(
+                p.model_copy(
+                    update={
+                        "status": ProposalStatus.APPLIED,
+                        "applied_at": now,
+                        "updated_at": now,
+                        "exam_result_ids": exam_ids,
+                        "note": None,
+                    }
+                )
+            )
+        )
+    if changed:
+        save_overrides(overrides, base)
+    return out
+
+
+def revert(
+    store: Store, proposal_id: str, *, user: Actor, base: Path | None = None
+) -> ChangeProposal:
+    """Undo an applied change: the overrides are rebuilt from every other applied one."""
+    if not user.is_user:
+        raise LearningError("only the user reverts a change")
+    p = store.proposals.get(proposal_id)
+    if p is None or p.status is not ProposalStatus.APPLIED:
+        raise LearningError(f"{proposal_id} is not an applied proposal")
+    save_overrides(rebuild_overrides(store, without=p.id), base)
+    return store.proposals.update(
+        p.model_copy(
+            update={
+                "status": ProposalStatus.SUPERSEDED,
+                "updated_at": utcnow(),
+                "note": "reverted by you",
+            }
+        )
+    )
