@@ -1,0 +1,97 @@
+# Contracts
+
+The foundation (workstream W0) fixes the shapes every other part plugs into. This page lists
+them and the rules for changing them. Code is the reference; this page says where to look.
+
+## Rules
+
+1. **Private data never sits where git can see it.** Anything that writes user data calls
+   `questionme.config.paths.ensure_outside_git()` (the store does this for you). Tests use
+   generated fake data and a temporary data folder; the test run fails if it writes inside
+   the repository.
+2. **Read-only to every target.** Connectors have no write methods; the review loop gets
+   connectors and the sandbox, never anything that writes to a target.
+3. **Never ask what the tools can answer.** A hypothesis the tools settle becomes a
+   `Finding`. Only an `unresolved` hypothesis can become a `Question`, and the question
+   records what was checked and why the tools could not answer it.
+4. **Code computes every number.** A number in a question is a `Figure` citing
+   `calc:<run id>`.
+5. **Only the user's own taps count.** A `Response` from anyone else is a proposal and
+   changes nothing (`apply_response`). No tap is ever a `Verification`.
+6. **Changing a contract** (anything in `schemas/`, any `*/base.py`, the store schema) is a
+   small separate PR titled `contracts: ...`, announced to the workstreams that depend on it.
+   Additive changes (a new optional field, a new enum value, a new table) are preferred;
+   renames and removals need a migration and a reason.
+
+## Records (`questionme.schemas`)
+
+| Record | ID prefix | Mutable | Purpose |
+| --- | --- | --- | --- |
+| `Target` | `tgt` | yes | What is reviewed. ID is stable for the same kind and locator. |
+| `Snapshot` | `snp` | by convention no | Dated hashes and citations of a target's parts. |
+| `Decision` | `dec` | yes | A decision the user made (trade, rule change, journal call). |
+| `Claim` | `clm` | yes | A sourced statement about the target; intents kept separate. |
+| `Hypothesis` | `hyp` | yes | A suspected blind spot, hidden assumption, contradiction, failure mode or unknown, with its stake. |
+| `Evidence` | `evd` | yes | What was checked; `supported`/`contradicted` only with a `Verification`. |
+| `Finding` | `fnd` | yes | A hypothesis QuestionMe settled itself. Reported, never asked. |
+| `Question` | `qst` | status only | Asked only about an unresolved hypothesis. |
+| `Response` | `rsp` | no (append-only) | A tap or answer, with its responder. |
+| `Review` | `rev` | yes | One review: status, depth, budget, budget used, stop reason, coverage. |
+| `ReviewIteration` | `itr` | yes | One pass of the loop: budget used, what changed, material or not. |
+| `ExamResult` | `exm` | no (append-only) | One domain exam on one exact model version. |
+| `CostRecord` | `cst` | no (append-only) | Tokens and dollars for one model call. |
+
+Every record has `id`, `version` (bumped on each update) and `created_at` (UTC). Sources are
+`SourceRef`s, untrusted by default; model output can never be marked trusted. Every actor is
+an `Actor` whose `kind` is `user`, `assistant`, `system`, `scheduler` or `ci`.
+
+Domains: `Domain` has the 20 market domains of Roadmap v3 plus `core_reasoning`.
+`DOMAIN_BY_NUMBER` maps the roadmap's numbering (1 to 20; core reasoning is 0) and
+`DOMAIN_WAVE` gives each domain's build wave.
+
+## Store (`questionme.store`)
+
+- `Store.open(data_dir=None)` opens `questionme.db` in the data folder, in WAL mode with
+  foreign keys on, and applies migrations. A folder inside a git working tree is refused.
+- One `Repository` per record type: `store.targets`, `store.snapshots`, `store.decisions`,
+  `store.reviews`, `store.review_iterations`, `store.claims`, `store.evidence`,
+  `store.hypotheses`, `store.findings`, `store.questions`, `store.responses`,
+  `store.exam_results`, `store.cost_records`. `store.repositories()` returns them parents
+  first, for export and import.
+- `add`, `get`, `require`, `find(**filters)`, `count`, `iter_all`, `update`, `delete`.
+  Filters and ordering work on each table's index columns; a list value means `IN`.
+- Reads take the connection lock for the whole fetch; use `store.fetchall`/`fetchone`
+  rather than `store.execute(...).fetchall()` for raw queries.
+- `update` is optimistic: pass a copy of the latest stored version; it returns the record
+  with `version + 1`, or raises `VersionConflictError` if someone else changed it first.
+- Responses, exam results and cost records are append-only (enforced in code and by SQL
+  triggers). Write a new record instead.
+- `store.transaction()` groups writes; nested calls join the outer transaction.
+- Schema changes are new entries at the end of `store/migrations.py`. Never edit a merged
+  migration.
+
+## Data folder (`questionme.config.paths`)
+
+- Default: the OS per-user data folder (`~/Library/Application Support/questionme` on macOS,
+  `~/.local/share/questionme` on Linux; `XDG_DATA_HOME` is honoured on both). Override with
+  `QUESTIONME_DATA_DIR`.
+- `ensure_outside_git(path, purpose)` refuses any path inside a git working tree, including
+  paths that do not exist yet, symlinks into a repo and git worktrees. Use it for every
+  folder that will hold private data: data, config, backups, exports.
+
+## Protocols (`*/base.py`)
+
+| Module | Protocols and models | Implemented by |
+| --- | --- | --- |
+| `models/base.py` | `ModelProvider` (async `complete`, `pricing`), `ModelRequest`, `ModelResponse`, `Usage`, `Pricing`, `cost_record_for` | W2 |
+| `connectors/base.py` | `Connector` (async `list_items`, `fetch`; no writes), `FetchedItem`, `ItemRef`, `write_like_methods` | W4, W5 |
+| `sandbox/base.py` | `CalcFunction`, `CalcRegistry`, `SandboxRunner`, `CalcRequest`, `CalcResult` (`.ref` is the figure citation) | W5 |
+| `packs/base.py` | `Pack`, `Check` (three-valued `evaluate`), `Exam`, `CheckSpec` (policy format), `PackManifest`, `pack_ref` | W7 |
+| `review/base.py` | `Framer`, `HypothesisGenerator`, `Investigator`, `Evaluator`, `StopRule`, `Asker`, `ReviewContext`, `Verdict`, `DefaultStopRule` | W6 |
+
+## CLI (`questionme.interfaces.cli`)
+
+`app.py` builds the Typer app. Any module in `interfaces/cli/commands/` that defines
+`register(app: typer.Typer) -> None` is registered automatically; installed packages (such
+as a private companion repo) can add commands through the `questionme.cli` entry-point group.
+Keep heavy imports inside command functions so `questionme --help` stays fast.
