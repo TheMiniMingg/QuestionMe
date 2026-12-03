@@ -60,7 +60,7 @@ Python API for other modules:
 from questionme.present.files import write_visuals, write_review_page
 from questionme.present.html import question_fragment, review_page
 
-files = write_visuals(question)          # VisualFiles(html, png, html_url); None if no presentation
+files = write_visuals(question)  # VisualFiles(html, png, html_url); None if no presentation
 page = write_review_page(store, review)  # one page with every question of a review
 ```
 
