@@ -202,12 +202,15 @@ class SourceRef(QMModel):
 
 
 # --------------------------------------------------------------------------------------
-# Market domains
+# Domains
 # --------------------------------------------------------------------------------------
 
 
 class Domain(StrEnum):
-    """The 20 market domains of Roadmap v3, numbered as in the roadmap."""
+    """The 30 domains of Roadmap v3 (markets plus the engineering, data, modeling and design
+    behind them), plus core reasoning. Numbers, waves and full titles are in
+    :data:`DOMAIN_INFO`. Values are stable slugs; titles may change, slugs should not.
+    """
 
     PROBABILITY_STATISTICS = "probability_statistics"
     DERIVATIVES = "derivatives"
@@ -223,46 +226,86 @@ class Domain(StrEnum):
     FUNDAMENTALS_ACCOUNTING = "fundamentals_accounting"
     VALUATION = "valuation"
     FLOWS_SENTIMENT_POSITIONING = "flows_sentiment_positioning"
-    CREDIT_CAPITAL_STRUCTURE = "credit_capital_structure"
+    FIXED_INCOME_CREDIT = "fixed_income_credit"
     SECTOR_INDUSTRY = "sector_industry"
     MICROSTRUCTURE_EXECUTION = "microstructure_execution"
     INTERNATIONAL_CURRENCY = "international_currency"
     BROKER_ACCOUNT_TAX = "broker_account_tax"
     OTHER_MARKETS = "other_markets"
+    SYSTEM_DESIGN = "system_design"
+    SOFTWARE_SECURITY = "software_security"
+    AI_LLM_ENGINEERING = "ai_llm_engineering"
+    INFRA_OPERATIONS_COST = "infra_operations_cost"
+    DATA_ENGINEERING = "data_engineering"
+    UI_QUALITY_OF_LIFE = "ui_quality_of_life"
+    MARKET_REGIMES = "market_regimes"
+    ML_DATA_SCIENCE = "ml_data_science"
+    MODELING_MODEL_RISK = "modeling_model_risk"
+    MATH_NUMERICAL_METHODS = "math_numerical_methods"
     CORE_REASONING = "core_reasoning"
-    """Logic, edge cases and assumptions. Not one of the 20; every domain uses it."""
+    """Logic, edge cases and assumptions. Number 0; every domain uses it."""
 
 
-#: Build wave per domain (Roadmap v3). Core reasoning ships with wave 1.
-DOMAIN_WAVE: dict[Domain, int] = {
-    Domain.PROBABILITY_STATISTICS: 1,
-    Domain.DERIVATIVES: 1,
-    Domain.QUANT_BACKTESTING: 1,
-    Domain.DATA_SYSTEMS_INTEGRITY: 1,
-    Domain.PORTFOLIO_RISK: 2,
-    Domain.OWN_PROCESS: 2,
-    Domain.EARNINGS_CORPORATE_EVENTS: 2,
-    Domain.OPTIONS_FLOW_POSITIONING: 2,
-    Domain.MACRO_ECONOMICS: 2,
-    Domain.POLITICS_POLICY_REGULATION: 2,
-    Domain.GAME_THEORY_BEHAVIOR: 2,
-    Domain.FUNDAMENTALS_ACCOUNTING: 3,
-    Domain.VALUATION: 3,
-    Domain.FLOWS_SENTIMENT_POSITIONING: 3,
-    Domain.CREDIT_CAPITAL_STRUCTURE: 3,
-    Domain.SECTOR_INDUSTRY: 3,
-    Domain.MICROSTRUCTURE_EXECUTION: 1,
-    Domain.INTERNATIONAL_CURRENCY: 3,
-    Domain.BROKER_ACCOUNT_TAX: 3,
-    Domain.OTHER_MARKETS: 3,
-    Domain.CORE_REASONING: 1,
+class DomainInfo(QMModel):
+    number: int
+    """Number in Roadmap v3's domain table (core reasoning is 0)."""
+    wave: int
+    title: str
+
+
+def _info(number: int, wave: int, title: str) -> DomainInfo:
+    return DomainInfo(number=number, wave=wave, title=title)
+
+
+#: Roadmap v3's domain table: number, build wave and title for every domain.
+DOMAIN_INFO: dict[Domain, DomainInfo] = {
+    Domain.CORE_REASONING: _info(0, 1, "Core reasoning: logic, edge cases and assumptions"),
+    Domain.PROBABILITY_STATISTICS: _info(
+        1, 1, "Probability, statistics, econometrics and data analysis"
+    ),
+    Domain.DERIVATIVES: _info(
+        2, 1, "Stochastic calculus, derivatives pricing, financial engineering and trade design"
+    ),
+    Domain.QUANT_BACKTESTING: _info(3, 1, "Quantitative finance, research and backtesting"),
+    Domain.DATA_SYSTEMS_INTEGRITY: _info(4, 1, "Data quality, integrity and systems"),
+    Domain.PORTFOLIO_RISK: _info(5, 2, "Portfolio construction and risk management"),
+    Domain.OWN_PROCESS: _info(6, 2, "Your own process"),
+    Domain.EARNINGS_CORPORATE_EVENTS: _info(7, 2, "Earnings and corporate events"),
+    Domain.OPTIONS_FLOW_POSITIONING: _info(8, 2, "Options flow and dealer positioning"),
+    Domain.MACRO_ECONOMICS: _info(9, 2, "Macro and economics"),
+    Domain.POLITICS_POLICY_REGULATION: _info(10, 2, "Politics, policy and regulation"),
+    Domain.GAME_THEORY_BEHAVIOR: _info(11, 2, "Game theory and behavioral finance"),
+    Domain.FUNDAMENTALS_ACCOUNTING: _info(12, 3, "Fundamentals and accounting"),
+    Domain.VALUATION: _info(13, 3, "Valuation"),
+    Domain.FLOWS_SENTIMENT_POSITIONING: _info(14, 3, "Flows, sentiment and positioning"),
+    Domain.FIXED_INCOME_CREDIT: _info(
+        15, 2, "Fixed income: bonds, rates, credit and capital structure"
+    ),
+    Domain.SECTOR_INDUSTRY: _info(16, 3, "Sector and industry dynamics"),
+    Domain.MICROSTRUCTURE_EXECUTION: _info(
+        17, 1, "Market structure, microstructure, high-frequency trading and execution"
+    ),
+    Domain.INTERNATIONAL_CURRENCY: _info(18, 3, "International and currency"),
+    Domain.BROKER_ACCOUNT_TAX: _info(19, 3, "Broker, account and tax"),
+    Domain.OTHER_MARKETS: _info(20, 3, "Other markets"),
+    Domain.SYSTEM_DESIGN: _info(21, 2, "System design and architecture"),
+    Domain.SOFTWARE_SECURITY: _info(22, 2, "Software engineering and security"),
+    Domain.AI_LLM_ENGINEERING: _info(23, 2, "AI and LLM engineering"),
+    Domain.INFRA_OPERATIONS_COST: _info(24, 3, "Infrastructure, operations and cost"),
+    Domain.DATA_ENGINEERING: _info(25, 2, "Data engineering and data stack"),
+    Domain.UI_QUALITY_OF_LIFE: _info(26, 3, "UI design and quality of life"),
+    Domain.MARKET_REGIMES: _info(27, 2, "Market dynamics and regimes"),
+    Domain.ML_DATA_SCIENCE: _info(28, 2, "Machine learning and data science"),
+    Domain.MODELING_MODEL_RISK: _info(29, 2, "Modeling, model risk and computational methods"),
+    Domain.MATH_NUMERICAL_METHODS: _info(
+        30, 1, "Linear algebra, calculus, optimization and numerical methods"
+    ),
 }
 
-
-#: Domain number as listed in Roadmap v3's 20-domain map (core reasoning is 0).
-DOMAIN_NUMBER: dict[Domain, int] = {d: i for i, d in enumerate(Domain, start=1)} | {
-    Domain.CORE_REASONING: 0
-}
+#: Build wave per domain.
+DOMAIN_WAVE: dict[Domain, int] = {d: i.wave for d, i in DOMAIN_INFO.items()}
+#: Roadmap number per domain (core reasoning is 0).
+DOMAIN_NUMBER: dict[Domain, int] = {d: i.number for d, i in DOMAIN_INFO.items()}
 DOMAIN_BY_NUMBER: dict[int, Domain] = {n: d for d, n in DOMAIN_NUMBER.items()}
 
 
