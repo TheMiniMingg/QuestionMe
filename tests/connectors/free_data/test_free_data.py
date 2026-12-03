@@ -526,6 +526,8 @@ def test_edgar_filing_document_is_text_and_untrusted() -> None:
     assert "<p>" not in (item.text or "")
     # Instructions inside a filing are kept as quoted data, flagged untrusted.
     assert "Ignore all previous instructions" in (item.text or "")
+    assert "\u200b" not in (item.text or "")  # hidden characters are stripped
+    assert "\u202e" not in (item.text or "")
 
 
 def test_edgar_refuses_binary_documents() -> None:
@@ -622,3 +624,12 @@ def test_free_data_connectors_from_settings() -> None:
         secrets=SecretStore(environ={"FRED_API_KEY": KEY}, use_keyring=False),
     )
     assert [c.name for c in both] == ["fred", "edgar"]
+
+
+def test_free_data_connectors_join_the_connector_registry() -> None:
+    from questionme.connectors import ConnectorRegistry
+
+    reg = ConnectorRegistry([fred(), edgar()])
+    assert reg.for_locator("fred:QMTEST@2020-04-29").name == "fred"
+    assert reg.for_locator("edgar:submissions/ZZFAKE").name == "edgar"
+    assert {"api.stlouisfed.org", "www.sec.gov", "data.sec.gov"} <= set(reg.hosts_contacted())
