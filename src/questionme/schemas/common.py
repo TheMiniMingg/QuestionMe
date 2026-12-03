@@ -209,7 +209,8 @@ class SourceRef(QMModel):
 class Domain(StrEnum):
     """The 30 domains of Roadmap v3 (markets plus the engineering, data, modeling and design
     behind them), plus core reasoning. Numbers, waves and full titles are in
-    :data:`DOMAIN_INFO`. Values are stable slugs; titles may change, slugs should not.
+    :data:`DOMAIN_INFO`. Values are stable slugs; titles may change. A slug that must
+    change keeps loading through ``_RENAMED_DOMAIN_SLUGS``.
     """
 
     PROBABILITY_STATISTICS = "probability_statistics"
@@ -244,6 +245,18 @@ class Domain(StrEnum):
     MATH_NUMERICAL_METHODS = "math_numerical_methods"
     CORE_REASONING = "core_reasoning"
     """Logic, edge cases and assumptions. Number 0; every domain uses it."""
+
+    @classmethod
+    def _missing_(cls, value: object) -> Domain | None:
+        """Accept slugs from earlier versions so stored records still load."""
+        renamed = _RENAMED_DOMAIN_SLUGS.get(str(value))
+        return cls(renamed) if renamed is not None else None
+
+
+#: Old slug -> current slug. Add an entry whenever a slug has to change.
+_RENAMED_DOMAIN_SLUGS: dict[str, str] = {
+    "credit_capital_structure": "fixed_income_credit",  # v0.0.1, renamed 2026-12-03
+}
 
 
 class DomainInfo(QMModel):

@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from questionme.schemas import (
     DOMAIN_BY_NUMBER,
@@ -276,3 +276,15 @@ def test_domain_map_matches_the_roadmap() -> None:
     assert wave1 == {0, 1, 2, 3, 4, 17, 30}
     assert wave2 == {5, 6, 7, 8, 9, 10, 11, 15, 21, 22, 23, 25, 27, 28, 29}
     assert all(1 <= w <= 3 for w in DOMAIN_WAVE.values())
+
+
+class DomainHolder(BaseModel):
+    domain: Domain
+
+
+def test_renamed_domain_slugs_still_load() -> None:
+    assert Domain("credit_capital_structure") is Domain.FIXED_INCOME_CREDIT
+    stored = '{"domain": "credit_capital_structure"}'
+    assert DomainHolder.model_validate_json(stored).domain is Domain.FIXED_INCOME_CREDIT
+    with pytest.raises(ValueError, match="not a valid Domain"):
+        Domain("no_such_domain")
