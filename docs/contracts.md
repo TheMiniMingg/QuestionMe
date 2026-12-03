@@ -45,9 +45,10 @@ Every record has `id`, `version` (bumped on each update) and `created_at` (UTC).
 `SourceRef`s, untrusted by default; model output can never be marked trusted. Every actor is
 an `Actor` whose `kind` is `user`, `assistant`, `system`, `scheduler` or `ci`.
 
-Domains: `Domain` has the 20 market domains of Roadmap v3 plus `core_reasoning`.
-`DOMAIN_BY_NUMBER` maps the roadmap's numbering (1 to 20; core reasoning is 0) and
-`DOMAIN_WAVE` gives each domain's build wave.
+Domains: `Domain` has the 30 domains of Roadmap v3 (markets plus the engineering, data,
+modeling and design behind them) plus `core_reasoning`. `DOMAIN_INFO` gives each domain's
+roadmap number (1 to 30; core reasoning is 0), build wave and title; `DOMAIN_BY_NUMBER`,
+`DOMAIN_NUMBER` and `DOMAIN_WAVE` are derived from it. Slugs are stable; titles may change.
 
 ## Store (`questionme.store`)
 
