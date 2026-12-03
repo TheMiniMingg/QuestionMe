@@ -1,0 +1,68 @@
+id = "FIN-DI-004"
+title = "Time zones or the exchange calendar are not handled"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["versions_time_and_identity"]
+sources = ["python-zoneinfo", "nyse-hours-calendars"]
+
+[applies_when]
+text = "Code stores timestamps, joins data by time, or schedules work around market sessions."
+target_tags = ["data", "system", "scheduler", "code"]
+
+[[context_needed]]
+fact = "timestamps_tz_aware"
+type = "bool"
+source = "tool"
+description = "Whether stored and compared timestamps carry an IANA time zone (not naive, not a fixed offset)."
+
+[[context_needed]]
+fact = "uses_exchange_calendar"
+type = "bool"
+source = "tool"
+description = "Whether session logic uses an exchange calendar with holidays and early closes."
+
+[investigate]
+steps = [
+  "Search for naive datetimes, fixed UTC offsets and hard-coded 9:30 and 16:00 times.",
+  "Replay the code across a daylight-saving change, a holiday and an early-close day in the sandbox.",
+]
+calcs = ["calendar_replay"]
+
+[trigger]
+expr = "not timestamps_tz_aware or not uses_exchange_calendar"
+text = "Timestamps are naive or offset-based, or session logic ignores holidays and early closes."
+
+[finding]
+pattern = "Time-zone-aware timestamps: {timestamps_tz_aware}. Exchange calendar used: {uses_exchange_calendar}. Replays across a daylight-saving change, a holiday and an early close are in the evidence."
+
+[question]
+pattern = "On holidays and early-close days, what should this system do: skip, run early, or run as usual?"
+why_it_matters = "Daylight-saving shifts move joins by an hour, and holiday or early-close sessions make scheduled work run on closed or half days."
+
+[resolving_evidence]
+text = "IANA-zoned timestamps throughout and session logic driven by an exchange calendar, with replay tests."
+
+[[reopen]]
+fact = "uses_exchange_calendar"
+change = "any"
+
+[[fixtures]]
+name = "naive timestamps"
+expect = "triggered"
+facts = { timestamps_tz_aware = false, uses_exchange_calendar = true }
+
+[[fixtures]]
+name = "weekday-only schedule"
+expect = "triggered"
+facts = { timestamps_tz_aware = true, uses_exchange_calendar = false }
+
+[[fixtures]]
+name = "zoned and calendar-driven"
+expect = "clear"
+facts = { timestamps_tz_aware = true, uses_exchange_calendar = true }
+
+[[fixtures]]
+name = "calendar use unknown"
+expect = "insufficient_context"
+facts = { timestamps_tz_aware = true }

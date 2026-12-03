@@ -1,0 +1,69 @@
+id = "FIN-DI-010"
+title = "Bad ticks and out-of-range values pass unchecked"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["missing_and_invalid_values"]
+sources = ["brownlees-gallo-2006", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "Prices, volumes or quotes from a feed drive signals or displays."
+target_tags = ["data", "engine", "pipeline"]
+
+[[context_needed]]
+fact = "range_checks_exist"
+type = "bool"
+source = "tool"
+description = "Whether incoming values are checked against expected ranges or a robust local average before use."
+
+[[context_needed]]
+fact = "outliers_found"
+type = "int"
+source = "tool"
+description = "Values in recent data the sandbox flags as likely bad (far from a robust local average, crossed quotes, zero or negative prices)."
+
+[investigate]
+steps = [
+  "Scan recent data for crossed quotes, zero or negative prices and points far from a rolling median.",
+  "Check whether any validation runs before signals are computed.",
+]
+calcs = ["bad_tick_scan"]
+
+[trigger]
+expr = "not range_checks_exist and outliers_found > 0"
+text = "Likely bad values exist and nothing checks values before use."
+
+[finding]
+pattern = "{outliers_found} likely bad values found in recent data, and no range check runs before use; each is listed with the signals it touched."
+
+[question]
+pattern = "When a value looks bad, should the system drop it, hold the last good value with a flag, or stop the run?"
+why_it_matters = "One bad print can trigger a signal or a stop that no real price justified."
+
+[resolving_evidence]
+text = "A validation step with a stated rule for bad values, and a test with a planted bad tick."
+
+[[reopen]]
+fact = "outliers_found"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "unchecked bad prints"
+expect = "triggered"
+facts = { range_checks_exist = false, outliers_found = 3 }
+
+[[fixtures]]
+name = "validated"
+expect = "clear"
+facts = { range_checks_exist = true, outliers_found = 3 }
+
+[[fixtures]]
+name = "no outliers yet"
+expect = "clear"
+facts = { range_checks_exist = false, outliers_found = 0 }
+
+[[fixtures]]
+name = "scan not run"
+expect = "insufficient_context"
+facts = { range_checks_exist = false }

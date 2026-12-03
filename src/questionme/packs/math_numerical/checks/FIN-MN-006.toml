@@ -1,0 +1,76 @@
+id = "FIN-MN-006"
+title = "A tree or grid price not converged in its step count"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["numerical_methods"]
+sources = ["cox-ross-rubinstein-1979", "leisen-reimer-1996", "wilmott-howison-dewynne-1995", "courant-friedrichs-lewy-1928"]
+
+[applies_when]
+text = "A binomial or trinomial tree, or a finite-difference grid, prices options or computes Greeks."
+target_tags = ["pricing", "options", "model", "code"]
+
+[[context_needed]]
+fact = "price_change_on_doubling"
+type = "float"
+source = "tool"
+description = "Absolute price change when the number of steps (and grid points) is doubled."
+
+[[context_needed]]
+fact = "tolerance"
+type = "float"
+source = "tool"
+description = "Half the quoted tick size of the contract, or the precision the consumer needs."
+
+[[context_needed]]
+fact = "explicit_scheme_unstable"
+type = "bool"
+source = "tool"
+description = "Whether an explicit finite-difference scheme breaks its stability condition (time step too large for the price step)."
+
+[investigate]
+steps = [
+  "Reprice at the target's step count and at double it.",
+  "Build a short convergence table.",
+  "For explicit grids, check the stability condition.",
+]
+calcs = ["binomial_american", "tree_convergence", "fd_stability_check"]
+
+[trigger]
+expr = "explicit_scheme_unstable or price_change_on_doubling > tolerance"
+text = "The price moves by more than the tolerance when steps double, or an explicit grid is unstable."
+
+[finding]
+pattern = "Price change when the steps double: {price_change_on_doubling} (tolerance {tolerance}). Explicit scheme breaks its stability condition: {explicit_scheme_unstable}."
+
+[question]
+pattern = "Does this engine need tick-level price accuracy, or is a faster, coarser price acceptable for how it is used?"
+why_it_matters = "Tree prices oscillate as the step count changes and converge slowly near strikes and barriers, and explicit grids blow up when the time step is too large; either way the price is off by more than it appears."
+
+[resolving_evidence]
+text = "A convergence table and a step count chosen from it, or an implicit or Crank-Nicolson scheme."
+
+[[reopen]]
+fact = "price_change_on_doubling"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "not converged"
+expect = "triggered"
+facts = { price_change_on_doubling = 0.04, tolerance = 0.005, explicit_scheme_unstable = false }
+
+[[fixtures]]
+name = "unstable explicit grid"
+expect = "triggered"
+facts = { price_change_on_doubling = 0.0, tolerance = 0.005, explicit_scheme_unstable = true }
+
+[[fixtures]]
+name = "converged"
+expect = "clear"
+facts = { price_change_on_doubling = 0.001, tolerance = 0.005, explicit_scheme_unstable = false }
+
+[[fixtures]]
+name = "not repriced at double steps"
+expect = "insufficient_context"
+facts = { tolerance = 0.005, explicit_scheme_unstable = false }

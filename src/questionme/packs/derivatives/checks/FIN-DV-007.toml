@@ -1,0 +1,75 @@
+id = "FIN-DV-007"
+title = "Short gamma near expiry judged from a single point"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["events_and_probabilities"]
+sources = ["hull-2021"]
+
+[applies_when]
+text = "A position is net short gamma within a week of expiry, and its risk is judged from current Greeks or P/L."
+target_tags = ["options", "position", "risk"]
+
+[[context_needed]]
+fact = "net_short_gamma"
+type = "bool"
+source = "tool"
+description = "Whether the position's net gamma is negative."
+
+[[context_needed]]
+fact = "days_to_expiry"
+type = "int"
+source = "tool"
+description = "Calendar days to the nearest short expiry."
+
+[[context_needed]]
+fact = "scenario_grid_reviewed"
+type = "bool"
+source = "tool"
+description = "Whether a price by date grid of P/L exists for the position (the sandbox can build one)."
+
+[investigate]
+steps = [
+  "Compute net gamma and days to the nearest short expiry.",
+  "Build a P/L grid over underlying moves of plus and minus two expected moves and each remaining day.",
+]
+calcs = ["greeks", "scenario_grid"]
+
+[trigger]
+expr = "net_short_gamma and days_to_expiry <= 7 and not scenario_grid_reviewed"
+text = "Short gamma in the final week, judged without a price by date grid."
+
+[finding]
+pattern = "The position is short gamma with {days_to_expiry} days to expiry; the price by date P/L grid is in the evidence."
+
+[question]
+pattern = "Looking at the grid, at what loss or price would you act, and is that level written into the plan?"
+why_it_matters = "Gamma grows near expiry, so the loss from a given move rises fast in the last days and current delta understates it."
+
+[resolving_evidence]
+text = "A reviewed grid and a stated action level."
+
+[[reopen]]
+fact = "days_to_expiry"
+change = "absolute"
+threshold = 2
+
+[[fixtures]]
+name = "short straddle 3 days out"
+expect = "triggered"
+facts = { net_short_gamma = true, days_to_expiry = 3, scenario_grid_reviewed = false }
+
+[[fixtures]]
+name = "30 days out"
+expect = "clear"
+facts = { net_short_gamma = true, days_to_expiry = 30, scenario_grid_reviewed = false }
+
+[[fixtures]]
+name = "long gamma"
+expect = "clear"
+facts = { net_short_gamma = false, days_to_expiry = 3, scenario_grid_reviewed = false }
+
+[[fixtures]]
+name = "expiry not known"
+expect = "insufficient_context"
+facts = { net_short_gamma = true, scenario_grid_reviewed = false }

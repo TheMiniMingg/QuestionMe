@@ -1,0 +1,85 @@
+id = "FIN-EX-001"
+title = "Paper or model fills on wide option spreads"
+version = "0.1.0"
+severity = "critical"
+kind = "assumption"
+knowledge = ["costs_and_fills"]
+sources = ["muravyev-pearson-2020", "perold-1988", "mayhew-2002"]
+
+[applies_when]
+text = "Performance of an options strategy or pick list is measured with simulated, paper or model fills."
+target_tags = ["options", "track_record", "engine", "backtest"]
+
+[[context_needed]]
+fact = "fill_assumption"
+type = "str"
+source = "tool"
+description = "How fills are priced in the record: mid, last, model, touch (bid or ask), or real."
+
+[[context_needed]]
+fact = "median_spread_pct_of_mid"
+type = "float"
+source = "tool"
+description = "Median quoted spread as a fraction of mid for the contracts traded, at decision time."
+
+[[context_needed]]
+fact = "fill_gap_measured"
+type = "bool"
+source = "tool"
+description = "Whether the assumed fills were compared with real fills or with quotes at the time."
+
+[investigate]
+steps = [
+  "Find how each recorded fill was priced.",
+  "Measure quoted spreads at decision time for the contracts traded.",
+  "Where real fills exist, compute the gap between assumed and real fill per contract and in P/L terms.",
+]
+calcs = ["spread_stats", "fill_gap"]
+
+[trigger]
+expr = "fill_assumption in ['mid', 'last', 'model'] and median_spread_pct_of_mid > 0.05 and not fill_gap_measured"
+text = "Fills assume mid, last or model prices on contracts with spreads over 5% of mid, and the gap to real fills was never measured."
+
+[finding]
+pattern = "The record fills at {fill_assumption} on contracts whose median spread is {median_spread_pct_of_mid} of mid, and assumed fills were never compared with real ones; the measured gap is in the evidence where real fills exist."
+
+[question]
+pattern = "Should the headline record switch to fills at the touch, or a measured real-fill gap, until the paper fills are shown to be reachable?"
+why_it_matters = "Half the spread on a wide option is often a large share of the expected edge; paper fills at mid can turn a losing strategy into a winning record."
+
+[resolving_evidence]
+text = "The record restated with real fills or a measured fill gap."
+
+[[reopen]]
+fact = "median_spread_pct_of_mid"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "fill_gap_measured"
+change = "any"
+
+[[fixtures]]
+name = "mid fills on 12% spreads"
+expect = "triggered"
+facts = { fill_assumption = "mid", median_spread_pct_of_mid = 0.12, fill_gap_measured = false }
+
+[[fixtures]]
+name = "tight spreads"
+expect = "clear"
+facts = { fill_assumption = "mid", median_spread_pct_of_mid = 0.02, fill_gap_measured = false }
+
+[[fixtures]]
+name = "real fills"
+expect = "clear"
+facts = { fill_assumption = "real", median_spread_pct_of_mid = 0.12 }
+
+[[fixtures]]
+name = "gap measured"
+expect = "clear"
+facts = { fill_assumption = "mid", median_spread_pct_of_mid = 0.12, fill_gap_measured = true }
+
+[[fixtures]]
+name = "spreads not measured"
+expect = "insufficient_context"
+facts = { fill_assumption = "mid", fill_gap_measured = false }

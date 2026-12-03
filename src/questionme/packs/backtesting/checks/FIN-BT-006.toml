@@ -1,0 +1,86 @@
+id = "FIN-BT-006"
+title = "Tuned with no untouched test period"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["overfitting_and_validation", "lookahead_and_timing"]
+sources = ["bailey-et-al-2014-pseudo", "bailey-et-al-2017-pbo", "lopez-de-prado-2018", "harvey-liu-2015-backtesting"]
+
+[applies_when]
+text = "Parameters, thresholds or features of a strategy or model were chosen by looking at results."
+target_tags = ["backtest", "engine", "model", "research"]
+
+[[context_needed]]
+fact = "parameters_tuned"
+type = "bool"
+source = "tool"
+description = "Whether any parameter was chosen by comparing results."
+
+[[context_needed]]
+fact = "untouched_test_period"
+type = "bool"
+source = "tool"
+description = "Whether a test period exists that no tuning decision looked at (from git history of configs and result files)."
+
+[[context_needed]]
+fact = "embargo_bars"
+type = "int"
+source = "tool"
+description = "Gap between the end of training data and the start of test data, in bars."
+
+[[context_needed]]
+fact = "label_horizon_bars"
+type = "int"
+source = "tool"
+description = "Length of the forward window used to build labels or outcomes, in bars."
+
+[investigate]
+steps = [
+  "Read config and result history to find which periods were looked at when parameters changed.",
+  "Check the split for overlap: label windows that cross into the test period need purging and an embargo.",
+  "Estimate the probability of backtest overfitting with combinatorially symmetric cross-validation where the data allow.",
+]
+calcs = ["purged_split_check", "probability_of_backtest_overfitting"]
+
+[trigger]
+expr = "parameters_tuned and (not untouched_test_period or embargo_bars < label_horizon_bars)"
+text = "Parameters were tuned and no period is untouched, or labels leak across the split."
+
+[finding]
+pattern = "Parameters were tuned. Untouched test period: {untouched_test_period}. Embargo {embargo_bars} bars against a {label_horizon_bars}-bar label window. The overfitting estimate is in the evidence."
+
+[question]
+pattern = "Which future period will you treat as the real test, and what result there would make you drop this setting?"
+why_it_matters = "Tuning against all the data leaves nothing to test on; the in-sample winner often ranks below median out of sample."
+
+[resolving_evidence]
+text = "Results on a period untouched by tuning with a purge and embargo at least the label window, or a pre-stated live test."
+
+[[reopen]]
+fact = "untouched_test_period"
+change = "any"
+
+[[fixtures]]
+name = "tuned on full history"
+expect = "triggered"
+facts = { parameters_tuned = true, untouched_test_period = false, embargo_bars = 0, label_horizon_bars = 5 }
+
+[[fixtures]]
+name = "holdout but labels leak across split"
+expect = "triggered"
+facts = { parameters_tuned = true, untouched_test_period = true, embargo_bars = 0, label_horizon_bars = 20 }
+
+[[fixtures]]
+name = "clean holdout with embargo"
+expect = "clear"
+facts = { parameters_tuned = true, untouched_test_period = true, embargo_bars = 20, label_horizon_bars = 20 }
+
+[[fixtures]]
+name = "fixed rule, nothing tuned"
+expect = "clear"
+facts = { parameters_tuned = false }
+
+[[fixtures]]
+name = "holdout exists, embargo unknown"
+expect = "insufficient_context"
+facts = { parameters_tuned = true, untouched_test_period = true, label_horizon_bars = 20 }

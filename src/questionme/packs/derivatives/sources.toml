@@ -1,0 +1,215 @@
+[[source]]
+key = "black-scholes-1973"
+kind = "paper"
+authors = ["Fischer Black", "Myron Scholes"]
+year = 1973
+title = "The pricing of options and corporate liabilities"
+venue = "Journal of Political Economy 81(3): 637-654"
+
+[[source]]
+key = "merton-1973"
+kind = "paper"
+authors = ["Robert C. Merton"]
+year = 1973
+title = "Theory of rational option pricing"
+venue = "Bell Journal of Economics and Management Science 4(1): 141-183"
+
+[[source]]
+key = "black-1976"
+kind = "paper"
+authors = ["Fischer Black"]
+year = 1976
+title = "The pricing of commodity contracts"
+venue = "Journal of Financial Economics 3(1-2): 167-179"
+
+[[source]]
+key = "cox-ross-rubinstein-1979"
+kind = "paper"
+authors = ["John C. Cox", "Stephen A. Ross", "Mark Rubinstein"]
+year = 1979
+title = "Option pricing: A simplified approach"
+venue = "Journal of Financial Economics 7(3): 229-263"
+
+[[source]]
+key = "stoll-1969"
+kind = "paper"
+authors = ["Hans R. Stoll"]
+year = 1969
+title = "The relationship between put and call option prices"
+venue = "Journal of Finance 24(5): 801-824"
+
+[[source]]
+key = "hull-2021"
+kind = "book"
+authors = ["John C. Hull"]
+year = 2021
+title = "Options, Futures, and Other Derivatives (11th edition)"
+venue = "Pearson"
+
+[[source]]
+key = "occ-odd"
+kind = "exchange"
+year = 2022
+title = "Characteristics and Risks of Standardized Options (Options Disclosure Document)"
+venue = "The Options Clearing Corporation"
+url = "https://www.theocc.com/company-information/documents-and-archives/options-disclosure-document"
+
+[[source]]
+key = "oic-exercise-faq"
+kind = "guide"
+year = 2026
+title = "FAQ: Options exercise (exercise by exception thresholds)"
+venue = "Options Industry Council"
+url = "https://www.optionseducation.org/referencelibrary/faq/options-exercise"
+
+[[source]]
+key = "finra-2021-exercise-cutoff"
+kind = "regulator"
+year = 2021
+title = "Information Notice: Exercise Cut-Off Time for Expiring Options (February 3, 2021)"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/information-notice-020321"
+
+[[source]]
+key = "finra-2026-early-close-cutoff"
+kind = "regulator"
+year = 2026
+title = "Information Notice: Early Close and Exercise Cut-Off for Options Expiring November 27, 2026"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/information-notice-20261116"
+
+[[source]]
+key = "patell-wolfson-1979"
+kind = "paper"
+authors = ["James M. Patell", "Mark A. Wolfson"]
+year = 1979
+title = "Anticipated information releases reflected in call option prices"
+venue = "Journal of Accounting and Economics 1(2): 117-140"
+
+[[source]]
+key = "dubinsky-et-al-2019"
+kind = "paper"
+authors = ["Andrew Dubinsky", "Michael Johannes", "Andreas Kaeck", "Norman J. Seeger"]
+year = 2019
+title = "Option pricing of earnings announcement risks"
+venue = "Review of Financial Studies 32(2): 646-687"
+
+[[source]]
+key = "brenner-subrahmanyam-1988"
+kind = "paper"
+authors = ["Menachem Brenner", "Marti G. Subrahmanyam"]
+year = 1988
+title = "A simple formula to compute the implied standard deviation"
+venue = "Financial Analysts Journal 44(5): 80-83"
+
+[[source]]
+key = "french-roll-1986"
+kind = "paper"
+authors = ["Kenneth R. French", "Richard Roll"]
+year = 1986
+title = "Stock return variances: The arrival of information and the reaction of traders"
+venue = "Journal of Financial Economics 17(1): 5-26"
+
+[[source]]
+key = "breeden-litzenberger-1978"
+kind = "paper"
+authors = ["Douglas T. Breeden", "Robert H. Litzenberger"]
+year = 1978
+title = "Prices of state-contingent claims implicit in option prices"
+venue = "Journal of Business 51(4): 621-651"
+
+[[source]]
+key = "bliss-panigirtzoglou-2004"
+kind = "paper"
+authors = ["Robert R. Bliss", "Nikolaos Panigirtzoglou"]
+year = 2004
+title = "Option-implied risk aversion estimates"
+venue = "Journal of Finance 59(1): 407-446"
+
+[[source]]
+key = "mayhew-2002"
+kind = "paper"
+authors = ["Stewart Mayhew"]
+year = 2002
+title = "Competition, market structure, and bid-ask spreads in stock option markets"
+venue = "Journal of Finance 57(2): 931-958"
+
+[[source]]
+key = "boyle-emanuel-1980"
+kind = "paper"
+authors = ["Phelim P. Boyle", "David Emanuel"]
+year = 1980
+title = "Discretely adjusted option hedges"
+venue = "Journal of Financial Economics 8(3): 259-282"
+
+[[source]]
+key = "leland-1985"
+kind = "paper"
+authors = ["Hayne E. Leland"]
+year = 1985
+title = "Option pricing and replication with transactions costs"
+venue = "Journal of Finance 40(5): 1283-1301"
+
+[[source]]
+key = "derman-taleb-2005"
+kind = "paper"
+authors = ["Emanuel Derman", "Nassim Nicholas Taleb"]
+year = 2005
+title = "The illusions of dynamic replication"
+venue = "Quantitative Finance 5(4): 323-326"
+
+[[source]]
+key = "carr-madan-1998"
+kind = "book"
+authors = ["Peter Carr", "Dilip Madan"]
+year = 1998
+title = "Towards a theory of volatility trading"
+venue = "Volatility: New Estimation Techniques for Pricing Derivatives (R. Jarrow, ed.), Risk Books"
+
+[[source]]
+key = "rubinstein-1994"
+kind = "paper"
+authors = ["Mark Rubinstein"]
+year = 1994
+title = "Implied binomial trees"
+venue = "Journal of Finance 49(3): 771-818"
+
+[[source]]
+key = "ito-1951"
+kind = "paper"
+authors = ["Kiyosi Ito"]
+year = 1951
+title = "On stochastic differential equations"
+venue = "Memoirs of the American Mathematical Society 4: 1-51"
+
+[[source]]
+key = "shreve-2004"
+kind = "book"
+authors = ["Steven E. Shreve"]
+year = 2004
+title = "Stochastic Calculus for Finance II: Continuous-Time Models"
+venue = "Springer"
+
+[[source]]
+key = "oksendal-2003"
+kind = "book"
+authors = ["Bernt Oksendal"]
+year = 2003
+title = "Stochastic Differential Equations: An Introduction with Applications (6th edition)"
+venue = "Springer"
+
+[[source]]
+key = "merton-1976"
+kind = "paper"
+authors = ["Robert C. Merton"]
+year = 1976
+title = "Option pricing when underlying stock returns are discontinuous"
+venue = "Journal of Financial Economics 3(1-2): 125-144"
+
+[[source]]
+key = "heston-1993"
+kind = "paper"
+authors = ["Steven L. Heston"]
+year = 1993
+title = "A closed-form solution for options with stochastic volatility with applications to bond and currency options"
+venue = "Review of Financial Studies 6(2): 327-343"

@@ -1,0 +1,68 @@
+id = "FIN-DV-010"
+title = "A hedge assumed to be perfect"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["hedging_and_replication"]
+sources = ["boyle-emanuel-1980", "leland-1985", "derman-taleb-2005"]
+
+[applies_when]
+text = "A plan or engine relies on delta hedging or dynamic replication to make a position market-neutral or to capture a volatility edge."
+target_tags = ["options", "hedging", "engine", "trade"]
+
+[[context_needed]]
+fact = "relies_on_dynamic_hedge"
+type = "bool"
+source = "tool"
+description = "Whether expected P/L assumes a delta hedge adjusted over time."
+
+[[context_needed]]
+fact = "hedging_error_modelled"
+type = "bool"
+source = "tool"
+description = "Whether expected P/L includes discrete-rebalancing error, hedge costs and gap moves."
+
+[investigate]
+steps = [
+  "Find the rebalancing rule (time or delta band) and the cost per adjustment.",
+  "Simulate the hedged P/L in the sandbox with that rule, costs and some gap days; report mean and spread.",
+]
+calcs = ["hedged_pnl_simulation"]
+
+[trigger]
+expr = "relies_on_dynamic_hedge and not hedging_error_modelled"
+text = "The plan relies on a dynamic hedge and assumes it works without error or cost."
+
+[finding]
+pattern = "Expected P/L assumes a frictionless continuous hedge; the simulated hedged P/L with the actual rebalancing rule, costs and gaps is in the evidence."
+
+[question]
+pattern = "Is the edge still there after the hedging cost and error shown, and what would you do on a gap day the hedge cannot follow?"
+why_it_matters = "Discrete rebalancing leaves residual P/L and costs grow with frequency; gaps break the hedge exactly when it matters."
+
+[resolving_evidence]
+text = "Expected P/L restated with simulated hedging error and costs, and a gap plan."
+
+[[reopen]]
+fact = "hedging_error_modelled"
+change = "any"
+
+[[fixtures]]
+name = "volatility arbitrage with frictionless hedge"
+expect = "triggered"
+facts = { relies_on_dynamic_hedge = true, hedging_error_modelled = false }
+
+[[fixtures]]
+name = "simulated hedge"
+expect = "clear"
+facts = { relies_on_dynamic_hedge = true, hedging_error_modelled = true }
+
+[[fixtures]]
+name = "static position"
+expect = "clear"
+facts = { relies_on_dynamic_hedge = false }
+
+[[fixtures]]
+name = "model not read"
+expect = "insufficient_context"
+facts = { hedging_error_modelled = false }

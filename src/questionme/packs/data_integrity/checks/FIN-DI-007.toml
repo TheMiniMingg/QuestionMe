@@ -1,0 +1,68 @@
+id = "FIN-DI-007"
+title = "Revised data read as if first known"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["versions_time_and_identity"]
+sources = ["alfred", "croushore-stark-2001"]
+
+[applies_when]
+text = "A system stores or uses economic or company data that is revised after first release, to judge past decisions or train rules."
+target_tags = ["data", "macro", "backtest", "replay"]
+
+[[context_needed]]
+fact = "series_revised"
+type = "bool"
+source = "tool"
+description = "Whether the series is revised after first release (from the provider's vintage history)."
+
+[[context_needed]]
+fact = "vintage_used"
+type = "bool"
+source = "tool"
+description = "Whether the stored value for each past date is the one published as of that date."
+
+[investigate]
+steps = [
+  "Check the provider's vintage archive for the series.",
+  "Compare stored values with first-release values for a sample of dates and report the typical revision.",
+]
+calcs = ["vintage_comparison"]
+
+[trigger]
+expr = "series_revised and not vintage_used"
+text = "The series is revised, and past dates hold today's revised values."
+
+[finding]
+pattern = "The series is revised after release and past dates hold today's revised values; the first-release values and typical revision are in the evidence."
+
+[question]
+pattern = "Is this history used to judge past decisions, and if so should it switch to the values known at the time?"
+why_it_matters = "Judging a past call with revised data grades it on information nobody had."
+
+[resolving_evidence]
+text = "Values stored by vintage, or a documented reason the revisions do not matter for this use."
+
+[[reopen]]
+fact = "vintage_used"
+change = "any"
+
+[[fixtures]]
+name = "payrolls stored as latest revision"
+expect = "triggered"
+facts = { series_revised = true, vintage_used = false }
+
+[[fixtures]]
+name = "series never revised"
+expect = "clear"
+facts = { series_revised = false, vintage_used = false }
+
+[[fixtures]]
+name = "vintages used"
+expect = "clear"
+facts = { series_revised = true, vintage_used = true }
+
+[[fixtures]]
+name = "revision history unknown"
+expect = "insufficient_context"
+facts = { vintage_used = false }

@@ -1,0 +1,81 @@
+id = "FIN-MN-004"
+title = "Optimiser output used without checking it converged"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["optimization", "calculus_and_approximation"]
+sources = ["nocedal-wright-2006", "boyd-vandenberghe-2004"]
+
+[applies_when]
+text = "An optimiser or fitting routine (portfolio weights, a calibrated model, a maximum-likelihood fit) produces numbers used downstream."
+target_tags = ["model", "code", "engine", "portfolio"]
+
+[[context_needed]]
+fact = "converged"
+type = "bool"
+source = "tool"
+description = "Whether the solver reported success on the latest run."
+
+[[context_needed]]
+fact = "max_constraint_violation"
+type = "float"
+source = "tool"
+description = "Largest violation of any constraint by the returned solution."
+
+[[context_needed]]
+fact = "objective_spread_across_starts"
+type = "float"
+source = "tool"
+description = "Relative spread of the best objective value found from 10 random starts (0 when all agree)."
+
+[investigate]
+steps = [
+  "Read the solver status and constraint residuals from the latest run.",
+  "Re-run from several starting points.",
+  "Compare the objective values and solutions.",
+]
+calcs = ["optimizer_diagnostics", "multi_start_optimize"]
+
+[trigger]
+expr = "not converged or max_constraint_violation > 1e-06 or objective_spread_across_starts > 0.01"
+text = "The solver failed, broke a constraint, or lands on different answers from different starts."
+
+[finding]
+pattern = "Solver reported success: {converged}. Largest constraint violation: {max_constraint_violation}. Spread of the best objective across starting points: {objective_spread_across_starts}."
+
+[question]
+pattern = "When the solver fails or lands on different answers, should the engine stop and alert, or fall back to the last good result?"
+why_it_matters = "Optimisers return numbers even when they stop early, violate constraints or settle in a local minimum; using them silently turns a numerical failure into a trading decision."
+
+[resolving_evidence]
+text = "Status, constraint residuals and multi-start agreement checked on every run, with a stated fallback."
+
+[[reopen]]
+fact = "objective_spread_across_starts"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "max_constraint_violation"
+change = "absolute"
+threshold = 1e-05
+
+[[fixtures]]
+name = "solver failed"
+expect = "triggered"
+facts = { converged = false, max_constraint_violation = 0.0, objective_spread_across_starts = 0.0 }
+
+[[fixtures]]
+name = "local minima disagree"
+expect = "triggered"
+facts = { converged = true, max_constraint_violation = 0.0, objective_spread_across_starts = 0.08 }
+
+[[fixtures]]
+name = "clean solve"
+expect = "clear"
+facts = { converged = true, max_constraint_violation = 1e-09, objective_spread_across_starts = 0.0 }
+
+[[fixtures]]
+name = "multi-start not run"
+expect = "insufficient_context"
+facts = { converged = true, max_constraint_violation = 1e-09 }

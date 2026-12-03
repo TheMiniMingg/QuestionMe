@@ -1,0 +1,75 @@
+id = "FIN-MN-008"
+title = "Money handled in binary floating point"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["numerical_methods"]
+sources = ["goldberg-1991", "ieee-754-2019", "kahan-1965", "python-decimal"]
+
+[applies_when]
+text = "Code computes cash balances, P/L, fees or order quantities, or compares computed numbers for equality."
+target_tags = ["code", "engine", "pipeline"]
+
+[[context_needed]]
+fact = "float_equality_comparisons"
+type = "int"
+source = "tool"
+description = "Count of == or != comparisons between computed floats found by a static scan."
+
+[[context_needed]]
+fact = "reconciliation_error_cents"
+type = "float"
+source = "tool"
+description = "Largest gap between a float total and an exact decimal recomputation of the same ledger, in cents."
+
+[investigate]
+steps = [
+  "Scan the code for equality tests on computed floats.",
+  "Recompute money totals in exact decimal arithmetic.",
+  "Compare them with the totals the code produces.",
+]
+calcs = ["float_comparison_scan", "decimal_reconciliation"]
+
+[trigger]
+expr = "float_equality_comparisons > 0 or reconciliation_error_cents >= 1"
+text = "Computed floats are compared for equality, or float money totals drift by a cent or more."
+
+[finding]
+pattern = "Equality tests on computed floats: {float_equality_comparisons}. Largest gap between float and exact decimal totals (cents): {reconciliation_error_cents}."
+
+[question]
+pattern = "Which totals must reconcile to the cent with the broker statement, so they can be kept in exact decimals?"
+why_it_matters = "Binary floating point cannot represent most decimal fractions exactly; sums drift, equality tests fail unpredictably, and subtracting nearly equal numbers loses precision."
+
+[resolving_evidence]
+text = "Exact decimal or integer-cent arithmetic for money, and tolerance-based comparison elsewhere."
+
+[[reopen]]
+fact = "reconciliation_error_cents"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "float_equality_comparisons"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "equality tests on floats"
+expect = "triggered"
+facts = { float_equality_comparisons = 3, reconciliation_error_cents = 0.0 }
+
+[[fixtures]]
+name = "totals drift"
+expect = "triggered"
+facts = { float_equality_comparisons = 0, reconciliation_error_cents = 4.0 }
+
+[[fixtures]]
+name = "clean"
+expect = "clear"
+facts = { float_equality_comparisons = 0, reconciliation_error_cents = 0.0 }
+
+[[fixtures]]
+name = "ledger not reconciled"
+expect = "insufficient_context"
+facts = { float_equality_comparisons = 0 }

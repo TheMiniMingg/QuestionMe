@@ -1,0 +1,19 @@
+id = "derivatives"
+name = "Stochastic calculus, derivatives pricing, financial engineering and trade design"
+version = "0.1.0"
+domain = 2
+wave = 1
+check_prefix = "FIN-DV"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+The stochastic calculus under the models (Brownian motion, Ito's lemma,
+SDEs) and the assumptions it brings (constant volatility, no jumps,
+continuous hedging); pricing models and their inputs (Black-Scholes, Black-76, binomial American,
+the volatility smile) and trade design: early assignment around dividends,
+pin risk at expiry, volatility crush after events, trading versus calendar
+time, the wrong model for American options, risk-neutral odds read as
+forecasts, short gamma near expiry, implied volatility from bad quotes, and
+spreads whose legs can be assigned separately. Financial engineering:
+hedges assumed perfect, payoffs not decomposed into their parts, and hedges
+on a different underlying than the risk.
+"""

@@ -1,0 +1,69 @@
+id = "FIN-DV-008"
+title = "Implied volatility backed out of stale or wide quotes"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["pricing_models"]
+sources = ["hull-2021", "mayhew-2002"]
+
+[applies_when]
+text = "Implied volatility, Greeks or expected moves are computed from option quotes and drive a decision."
+target_tags = ["options", "engine", "data"]
+
+[[context_needed]]
+fact = "quote_age_seconds"
+type = "float"
+source = "tool"
+description = "Age of the option quote used, at the time of the calculation."
+
+[[context_needed]]
+fact = "spread_pct_of_mid"
+type = "float"
+source = "tool"
+description = "Bid-ask spread as a fraction of the mid price for the quote used."
+
+[investigate]
+steps = [
+  "Find the quote timestamp and the bid and ask used for each IV.",
+  "Recompute IV at the bid and at the ask in the sandbox and report the range.",
+]
+calcs = ["implied_volatility", "iv_bid_ask_range"]
+
+[trigger]
+expr = "quote_age_seconds > 900 or spread_pct_of_mid > 0.2"
+text = "The quote is over 15 minutes old or its spread is over 20% of mid, so the implied volatility is poorly pinned down."
+
+[finding]
+pattern = "The quote behind this implied volatility is {quote_age_seconds} seconds old with a spread of {spread_pct_of_mid} of mid; IV at the bid and at the ask is in the evidence."
+
+[question]
+pattern = "Given how wide the IV range is between bid and ask, should decisions from this contract wait for a fresher or tighter quote?"
+why_it_matters = "With wide or stale quotes, the choice of bid, ask or mid moves implied volatility enough to change rankings and expected moves."
+
+[resolving_evidence]
+text = "IV computed from a fresh quote with a tight spread, or the decision shown to hold across the bid-ask IV range."
+
+[[reopen]]
+fact = "spread_pct_of_mid"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "40% wide quote"
+expect = "triggered"
+facts = { quote_age_seconds = 30.0, spread_pct_of_mid = 0.4 }
+
+[[fixtures]]
+name = "hour-old quote"
+expect = "triggered"
+facts = { quote_age_seconds = 3600.0, spread_pct_of_mid = 0.05 }
+
+[[fixtures]]
+name = "fresh tight quote"
+expect = "clear"
+facts = { quote_age_seconds = 20.0, spread_pct_of_mid = 0.04 }
+
+[[fixtures]]
+name = "timestamp missing on tight quote"
+expect = "insufficient_context"
+facts = { spread_pct_of_mid = 0.04 }

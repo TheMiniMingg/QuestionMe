@@ -1,0 +1,63 @@
+[[source]]
+key = "heuer-1999-psychology"
+kind = "book"
+authors = ["Richards J. Heuer Jr."]
+year = 1999
+title = "Psychology of Intelligence Analysis"
+venue = "Center for the Study of Intelligence, Central Intelligence Agency (public domain)"
+
+[[source]]
+key = "nickerson-1998-confirmation"
+kind = "paper"
+authors = ["Raymond S. Nickerson"]
+year = 1998
+title = "Confirmation bias: A ubiquitous phenomenon in many guises"
+venue = "Review of General Psychology 2(2): 175-220"
+
+[[source]]
+key = "klein-2007-premortem"
+kind = "paper"
+authors = ["Gary Klein"]
+year = 2007
+title = "Performing a project premortem"
+venue = "Harvard Business Review 85(9): 18-19"
+
+[[source]]
+key = "myers-2011-testing"
+kind = "book"
+authors = ["Glenford J. Myers", "Corey Sandler", "Tom Badgett"]
+year = 2011
+title = "The Art of Software Testing (3rd edition)"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "popper-1959-logic"
+kind = "book"
+authors = ["Karl Popper"]
+year = 1959
+title = "The Logic of Scientific Discovery"
+venue = "Hutchinson (English edition)"
+
+[[source]]
+key = "kahneman-lovallo-1993-timid"
+kind = "paper"
+authors = ["Daniel Kahneman", "Dan Lovallo"]
+year = 1993
+title = "Timid choices and bold forecasts: A cognitive perspective on risk taking"
+venue = "Management Science 39(1): 17-31"
+
+[[source]]
+key = "kahneman-2011-thinking"
+kind = "book"
+authors = ["Daniel Kahneman"]
+year = 2011
+title = "Thinking, Fast and Slow"
+venue = "Farrar, Straus and Giroux"
+
+[[source]]
+key = "tetlock-2015-superforecasting"
+kind = "book"
+authors = ["Philip E. Tetlock", "Dan Gardner"]
+year = 2015
+title = "Superforecasting: The Art and Science of Prediction"
+venue = "Crown"

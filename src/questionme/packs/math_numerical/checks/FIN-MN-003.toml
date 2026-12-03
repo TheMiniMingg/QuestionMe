@@ -1,0 +1,70 @@
+id = "FIN-MN-003"
+title = "Optimal weights swing on small input changes"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["optimization"]
+sources = ["michaud-1989", "best-grauer-1991", "jagannathan-ma-2003"]
+
+[applies_when]
+text = "Mean-variance or another optimiser sets position weights from estimated returns and risks."
+target_tags = ["portfolio", "sizing", "engine"]
+
+[[context_needed]]
+fact = "weight_change_under_noise"
+type = "float"
+source = "tool"
+description = "Average total absolute weight change when expected returns are perturbed by one standard error, over 200 resamples."
+
+[[context_needed]]
+fact = "constrained_or_regularized"
+type = "bool"
+source = "tool"
+description = "Whether position limits, shrinkage, resampling or a penalty limit the optimiser."
+
+[investigate]
+steps = [
+  "Re-run the optimiser with the target's inputs.",
+  "Perturb expected returns within their standard errors and re-optimise.",
+  "Measure how much the weights move.",
+]
+calcs = ["qp_portfolio", "resampled_weights"]
+
+[trigger]
+expr = "weight_change_under_noise > 0.5 and not constrained_or_regularized"
+text = "Weights move a lot under input noise, and nothing limits the optimiser."
+
+[finding]
+pattern = "Perturbing expected returns by one standard error moves the weights by {weight_change_under_noise} on average, and no constraint or regularisation limits that."
+
+[question]
+pattern = "Do you trust the expected-return inputs enough to act on weights this sensitive, or should the optimiser be held closer to a simple allocation?"
+why_it_matters = "Mean-variance optimisers maximise estimation error: they overweight assets whose returns are overestimated, and small input changes produce very different portfolios."
+
+[resolving_evidence]
+text = "Weights from a constrained, shrunk or resampled optimisation, with their stability reported."
+
+[[reopen]]
+fact = "weight_change_under_noise"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "unstable unconstrained weights"
+expect = "triggered"
+facts = { weight_change_under_noise = 0.9, constrained_or_regularized = false }
+
+[[fixtures]]
+name = "stable weights"
+expect = "clear"
+facts = { weight_change_under_noise = 0.2, constrained_or_regularized = false }
+
+[[fixtures]]
+name = "constrained optimiser"
+expect = "clear"
+facts = { weight_change_under_noise = 0.9, constrained_or_regularized = true }
+
+[[fixtures]]
+name = "resampling not run"
+expect = "insufficient_context"
+facts = { constrained_or_regularized = false }

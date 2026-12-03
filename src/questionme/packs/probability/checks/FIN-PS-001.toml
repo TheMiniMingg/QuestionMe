@@ -1,0 +1,70 @@
+id = "FIN-PS-001"
+title = "Many signals tested with no multiple-testing correction"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["multiple_testing"]
+sources = ["holm-1979", "benjamini-hochberg-1995", "harvey-liu-zhu-2016", "wasserstein-lazar-2016"]
+
+[applies_when]
+text = "A result is reported as significant after more than one signal, feature, parameter set or subgroup was tested."
+target_tags = ["research", "backtest", "engine", "signal"]
+
+[[context_needed]]
+fact = "hypotheses_tested"
+type = "int"
+source = "tool"
+description = "Number of signals, variants or subgroups tested to find the reported result, counting discarded ones (from code, logs, notebooks or git history)."
+
+[[context_needed]]
+fact = "correction_applied"
+type = "bool"
+source = "tool"
+description = "Whether a family-wise (Holm, Bonferroni) or false-discovery-rate (Benjamini-Hochberg) correction, or a reality-check test, was applied."
+
+[investigate]
+steps = [
+  "Count everything tried: parameter grids, dropped signals, subgroups, alternative horizons. Git history and notebooks often show more than the report.",
+  "Recompute the corrected p-values (Holm and Benjamini-Hochberg) in the sandbox from the reported raw p-values.",
+  "Say whether the result survives the correction.",
+]
+calcs = ["multiple_testing_correction"]
+
+[trigger]
+expr = "hypotheses_tested > 1 and not correction_applied"
+text = "More than one hypothesis was tested and the reported significance ignores that."
+
+[finding]
+pattern = "The result was selected from {hypotheses_tested} tests with no multiple-testing correction; Holm and Benjamini-Hochberg adjusted p-values are in the evidence."
+
+[question]
+pattern = "If the corrected result no longer passes, do you still want to act on it, and on what other grounds?"
+why_it_matters = "With 20 independent tests of nothing, the chance that at least one passes at 5% is about 64%."
+
+[resolving_evidence]
+text = "Corrected p-values (or a reality-check test) computed over the full count of things tried, and the decision restated if the result does not survive."
+
+[[reopen]]
+fact = "hypotheses_tested"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "picked best of 40 signals uncorrected"
+expect = "triggered"
+facts = { hypotheses_tested = 40, correction_applied = false }
+
+[[fixtures]]
+name = "single pre-registered test"
+expect = "clear"
+facts = { hypotheses_tested = 1, correction_applied = false }
+
+[[fixtures]]
+name = "many tests with BH correction"
+expect = "clear"
+facts = { hypotheses_tested = 40, correction_applied = true }
+
+[[fixtures]]
+name = "count of tests unknown"
+expect = "insufficient_context"
+facts = { correction_applied = false }

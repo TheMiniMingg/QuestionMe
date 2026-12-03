@@ -1,0 +1,68 @@
+id = "FIN-EX-006"
+title = "End-of-day work ignores early closes"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["halts_and_sessions"]
+sources = ["finra-2026-early-close-cutoff", "nyse-hours-calendars"]
+
+[applies_when]
+text = "Jobs, orders or expiry decisions are timed relative to the close."
+target_tags = ["scheduler", "execution", "options", "expiry"]
+
+[[context_needed]]
+fact = "jobs_after_early_close_time"
+type = "int"
+source = "tool"
+description = "Scheduled jobs or order windows set after 1:00 p.m. Eastern that assume a full session."
+
+[[context_needed]]
+fact = "uses_session_calendar"
+type = "bool"
+source = "tool"
+description = "Whether those times come from an exchange calendar with early closes."
+
+[investigate]
+steps = [
+  "List jobs and order windows timed after 1:00 p.m. Eastern.",
+  "Replay the next early-close day and check which run after the close or after the exercise cut-off.",
+]
+calcs = ["calendar_replay"]
+
+[trigger]
+expr = "jobs_after_early_close_time > 0 and not uses_session_calendar"
+text = "Afternoon jobs assume a full session and would miss an early close."
+
+[finding]
+pattern = "{jobs_after_early_close_time} afternoon jobs or order windows assume a full session; on the next early-close day they run after the close."
+
+[question]
+pattern = "On early-close days, should these jobs move earlier with the close, or be skipped?"
+why_it_matters = "On early-close days options stop trading early and the exercise deadline moves, so a 3:30 job acts on a closed market."
+
+[resolving_evidence]
+text = "Times derived from an exchange calendar, with a replay of an early-close day."
+
+[[reopen]]
+fact = "uses_session_calendar"
+change = "any"
+
+[[fixtures]]
+name = "3:30 p.m. job, fixed clock"
+expect = "triggered"
+facts = { jobs_after_early_close_time = 2, uses_session_calendar = false }
+
+[[fixtures]]
+name = "calendar-driven"
+expect = "clear"
+facts = { jobs_after_early_close_time = 2, uses_session_calendar = true }
+
+[[fixtures]]
+name = "only morning jobs"
+expect = "clear"
+facts = { jobs_after_early_close_time = 0, uses_session_calendar = false }
+
+[[fixtures]]
+name = "schedule not read"
+expect = "insufficient_context"
+facts = { uses_session_calendar = false }

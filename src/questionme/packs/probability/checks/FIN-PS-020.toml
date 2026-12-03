@@ -1,0 +1,70 @@
+id = "FIN-PS-020"
+title = "Value at Risk shown without the loss beyond it"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["tail_risk"]
+sources = ["artzner-et-al-1999", "bcbs-2019-market-risk"]
+
+[applies_when]
+text = "A Value at Risk figure is used as a risk limit or headline risk number."
+target_tags = ["risk", "portfolio", "report", "dashboard"]
+
+[[context_needed]]
+fact = "es_reported"
+type = "bool"
+source = "tool"
+description = "Whether Expected Shortfall (the average loss beyond VaR) is shown next to VaR."
+
+[[context_needed]]
+fact = "es_to_var_ratio"
+type = "float"
+source = "tool"
+description = "Expected Shortfall divided by VaR at the same level, from the same returns."
+
+[investigate]
+steps = [
+  "Recompute VaR from the target's returns or positions.",
+  "Compute Expected Shortfall at the same level.",
+  "Check whether the limit or report shows anything beyond VaR.",
+]
+calcs = ["var_es"]
+
+[trigger]
+expr = "not es_reported and es_to_var_ratio > 1.3"
+text = "Only VaR is shown, and losses beyond it are much larger than VaR."
+
+[finding]
+pattern = "Only VaR is shown; the average loss on days beyond it is {es_to_var_ratio} times the VaR figure."
+
+[question]
+pattern = "Is the limit meant to cap a typical bad day or the worst days, and should it be set on Expected Shortfall instead?"
+why_it_matters = "VaR says how often a loss is exceeded, not by how much; two books with the same VaR can lose very different amounts beyond it, and VaR is not subadditive, so it can understate concentrated risk."
+
+[resolving_evidence]
+text = "Expected Shortfall reported next to VaR, and the limit set with it in view."
+
+[[reopen]]
+fact = "es_to_var_ratio"
+change = "relative"
+threshold = 0.15
+
+[[fixtures]]
+name = "fat tail beyond VaR"
+expect = "triggered"
+facts = { es_reported = false, es_to_var_ratio = 1.6 }
+
+[[fixtures]]
+name = "ES already shown"
+expect = "clear"
+facts = { es_reported = true, es_to_var_ratio = 1.6 }
+
+[[fixtures]]
+name = "thin tail"
+expect = "clear"
+facts = { es_reported = false, es_to_var_ratio = 1.15 }
+
+[[fixtures]]
+name = "ES not computed"
+expect = "insufficient_context"
+facts = { es_reported = false }

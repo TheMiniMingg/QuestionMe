@@ -1,0 +1,65 @@
+id = "FIN-DI-005"
+title = "Corporate actions or symbol changes not applied"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["missing_and_invalid_values", "versions_time_and_identity"]
+sources = ["polyzotis-et-al-2019", "kleppmann-2017"]
+
+[applies_when]
+text = "Price, position or option data span splits, special dividends, mergers, spin-offs or ticker changes."
+target_tags = ["data", "position", "options", "backtest"]
+
+[[context_needed]]
+fact = "corporate_actions_in_window"
+type = "int"
+source = "tool"
+description = "Corporate actions and symbol changes affecting the data in the window (from public filings or exchange notices)."
+
+[[context_needed]]
+fact = "corporate_actions_handled"
+type = "int"
+source = "tool"
+description = "How many of those the data or code correctly reflects (adjusted series, renamed symbols, adjusted option deliverables)."
+
+[investigate]
+steps = [
+  "List corporate actions and symbol changes for the instruments in the window from public sources.",
+  "Look for jumps in price series and breaks in symbol histories at those dates.",
+  "For options, check that adjusted contracts' deliverables are handled.",
+]
+calcs = ["jump_detection"]
+
+[trigger]
+expr = "corporate_actions_in_window > corporate_actions_handled"
+text = "Some corporate actions in the window are not reflected in the data or code."
+
+[finding]
+pattern = "{corporate_actions_handled} of {corporate_actions_in_window} corporate actions in the window are reflected; the unhandled ones and the jumps they cause are in the evidence."
+
+[question]
+pattern = "Should past outputs affected by these unhandled actions be corrected, or flagged and left as they were?"
+why_it_matters = "An unadjusted split looks like a crash, and a renamed symbol looks like a delisting."
+
+[resolving_evidence]
+text = "Every action in the window handled, with a test on one split and one symbol change."
+
+[[reopen]]
+fact = "corporate_actions_in_window"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "unadjusted split"
+expect = "triggered"
+facts = { corporate_actions_in_window = 2, corporate_actions_handled = 1 }
+
+[[fixtures]]
+name = "all handled"
+expect = "clear"
+facts = { corporate_actions_in_window = 2, corporate_actions_handled = 2 }
+
+[[fixtures]]
+name = "actions not listed"
+expect = "insufficient_context"
+facts = { corporate_actions_handled = 1 }

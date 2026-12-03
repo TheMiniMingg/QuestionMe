@@ -1,0 +1,68 @@
+id = "FIN-BT-010"
+title = "A risk premium mistaken for skill"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["factors_and_premia"]
+sources = ["carr-wu-2009", "coval-shumway-2001", "ilmanen-2011"]
+
+[applies_when]
+text = "A strategy earns steady returns by selling options, selling volatility, harvesting carry, or providing liquidity, and its record is short or calm."
+target_tags = ["backtest", "track_record", "options", "strategy"]
+
+[[context_needed]]
+fact = "short_tail_exposure"
+type = "bool"
+source = "tool"
+description = "Whether the payoff is short a tail (net short options or volatility, short crash risk, carry)."
+
+[[context_needed]]
+fact = "stress_period_in_sample"
+type = "bool"
+source = "tool"
+description = "Whether the sample includes a market stress period (a volatility spike or a fast drawdown) or a stress replay was run."
+
+[investigate]
+steps = [
+  "Classify the payoff: is it net short options, volatility or crash risk?",
+  "Check whether the sample covers a stress episode; if not, replay the positions through a historical stress window in the sandbox.",
+]
+calcs = ["stress_replay"]
+
+[trigger]
+expr = "short_tail_exposure and not stress_period_in_sample"
+text = "The strategy is short a tail and its record contains no stress period."
+
+[finding]
+pattern = "The strategy is short a tail and its record has no stress episode; a replay through a historical stress window is in the evidence."
+
+[question]
+pattern = "Is the loss shown in the stress replay one you could take, and is the return worth that risk?"
+why_it_matters = "Selling insurance pays most of the time; a calm sample hides the loss that pays for it."
+
+[resolving_evidence]
+text = "A stress replay accepted with sizing set for it, or a hedge that caps the tail."
+
+[[reopen]]
+fact = "short_tail_exposure"
+change = "any"
+
+[[fixtures]]
+name = "put selling over a calm year"
+expect = "triggered"
+facts = { short_tail_exposure = true, stress_period_in_sample = false }
+
+[[fixtures]]
+name = "stress replayed"
+expect = "clear"
+facts = { short_tail_exposure = true, stress_period_in_sample = true }
+
+[[fixtures]]
+name = "long options strategy"
+expect = "clear"
+facts = { short_tail_exposure = false }
+
+[[fixtures]]
+name = "payoff not classified"
+expect = "insufficient_context"
+facts = { stress_period_in_sample = false }

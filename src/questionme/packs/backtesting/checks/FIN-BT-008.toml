@@ -1,0 +1,57 @@
+id = "FIN-BT-008"
+title = "No baseline facing the same constraints"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["costs_and_baselines"]
+sources = ["harvey-liu-2015-backtesting", "white-2000"]
+
+[applies_when]
+text = "A strategy, engine or pick list is judged on its own returns."
+target_tags = ["backtest", "engine", "track_record"]
+
+[[context_needed]]
+fact = "matched_baseline"
+type = "bool"
+source = "tool"
+description = "Whether results are compared with a baseline using the same universe, holding period, position count and costs (for example random entries)."
+
+[investigate]
+steps = [
+  "Look for a random-entry or simple-rule control with the same constraints.",
+  "If missing, simulate one in the sandbox (many random draws) and place the strategy in that distribution.",
+]
+calcs = ["random_entry_baseline"]
+
+[trigger]
+expr = "not matched_baseline"
+text = "Results are not compared with a baseline that faces the same constraints."
+
+[finding]
+pattern = "No matched baseline was found; the strategy's rank within simulated random entries with the same constraints is in the evidence."
+
+[question]
+pattern = "Given where the strategy ranks against random entries with the same constraints, is the edge large enough to justify the effort and risk?"
+why_it_matters = "Market drift and the constraints themselves can produce returns that look like skill."
+
+[resolving_evidence]
+text = "A matched baseline reported next to the strategy, ideally maintained alongside it."
+
+[[reopen]]
+fact = "matched_baseline"
+change = "any"
+
+[[fixtures]]
+name = "returns judged alone"
+expect = "triggered"
+facts = { matched_baseline = false }
+
+[[fixtures]]
+name = "random control exists"
+expect = "clear"
+facts = { matched_baseline = true }
+
+[[fixtures]]
+name = "not yet checked"
+expect = "insufficient_context"
+facts = {}

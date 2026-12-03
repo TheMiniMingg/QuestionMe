@@ -1,0 +1,64 @@
+id = "FIN-CR-001"
+title = "A key assumption carries the conclusion without a source"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["assumptions"]
+sources = ["heuer-1999-psychology", "kahneman-2011-thinking"]
+
+[applies_when]
+text = "The target reaches a conclusion or decision that depends on one or more assumptions (a trade thesis, an engine rule, a research claim, a plan)."
+target_tags = ["decision", "engine", "research", "plan", "trade"]
+
+[[context_needed]]
+fact = "key_assumptions"
+type = "int"
+source = "tool"
+description = "Number of assumptions that, if false, would flip the conclusion (found during mapping)."
+
+[[context_needed]]
+fact = "key_assumptions_sourced"
+type = "int"
+source = "tool"
+description = "How many of those key assumptions cite a source, a test or a measurement."
+
+[investigate]
+steps = [
+  "List the assumptions the conclusion depends on; for each ask whether the conclusion survives if it is false.",
+  "For each key assumption look for a cited source, a test, or a measured value in the target or its history.",
+  "Try to verify unsourced assumptions with read-only tools or free data before asking.",
+]
+
+[trigger]
+expr = "key_assumptions > key_assumptions_sourced"
+text = "At least one assumption that would flip the conclusion has no source, test or measurement behind it."
+
+[finding]
+pattern = "{key_assumptions_sourced} of {key_assumptions} assumptions that would flip the conclusion are backed by a source, test or measurement; the tools could not verify the rest (listed in the evidence)."
+
+[question]
+pattern = "Do you have evidence for the remaining assumptions that is not in what was reviewed, and if one of them is false, does the decision still stand?"
+why_it_matters = "Unstated linchpins are rarely re-examined; if one is wrong, everything built on it is wrong too."
+
+[resolving_evidence]
+text = "A source, test or measurement for each key assumption, or an explicit note that the conclusion is conditional on it."
+
+[[reopen]]
+fact = "key_assumptions"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "two of three linchpins unsourced"
+expect = "triggered"
+facts = { key_assumptions = 3, key_assumptions_sourced = 1 }
+
+[[fixtures]]
+name = "all linchpins sourced"
+expect = "clear"
+facts = { key_assumptions = 2, key_assumptions_sourced = 2 }
+
+[[fixtures]]
+name = "assumptions not mapped yet"
+expect = "insufficient_context"
+facts = { key_assumptions_sourced = 1 }

@@ -1,0 +1,69 @@
+id = "FIN-EX-004"
+title = "Orders placed in the opening minutes"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["costs_and_fills", "market_structure"]
+sources = ["mcinish-wood-1992", "harris-2003"]
+
+[applies_when]
+text = "Orders are scheduled or placed near the open (or the close), by a person, a schedule or an agent."
+target_tags = ["execution", "scheduler", "trade"]
+
+[[context_needed]]
+fact = "minutes_after_open"
+type = "float"
+source = "tool"
+description = "Typical minutes after the regular open at which orders are placed (from order timestamps or the schedule)."
+
+[[context_needed]]
+fact = "spread_vs_midday"
+type = "float"
+source = "tool"
+description = "Median spread at that time divided by the median midday spread for the same contracts."
+
+[investigate]
+steps = [
+  "Read order timestamps or the schedule that places them.",
+  "Compare spreads at that time with midday spreads for the same contracts from stored quotes.",
+]
+calcs = ["intraday_spread_profile"]
+
+[trigger]
+expr = "minutes_after_open < 15 and spread_vs_midday > 1.5"
+text = "Orders go in during the first 15 minutes, when spreads are over half again as wide as midday."
+
+[finding]
+pattern = "Orders go in {minutes_after_open} minutes after the open, when spreads are {spread_vs_midday} times their midday width."
+
+[question]
+pattern = "Is there a reason these orders must go in at the open, or could they wait until spreads settle?"
+why_it_matters = "Spreads are widest just after the open, so the same order costs more in the first minutes."
+
+[resolving_evidence]
+text = "Orders moved later, or a reason to trade at the open with the cost accepted."
+
+[[reopen]]
+fact = "minutes_after_open"
+change = "absolute"
+threshold = 15
+
+[[fixtures]]
+name = "orders at 9:31"
+expect = "triggered"
+facts = { minutes_after_open = 1.0, spread_vs_midday = 2.6 }
+
+[[fixtures]]
+name = "orders at 11:00"
+expect = "clear"
+facts = { minutes_after_open = 90.0, spread_vs_midday = 1.0 }
+
+[[fixtures]]
+name = "early but spreads already tight"
+expect = "clear"
+facts = { minutes_after_open = 5.0, spread_vs_midday = 1.1 }
+
+[[fixtures]]
+name = "early, spread profile unknown"
+expect = "insufficient_context"
+facts = { minutes_after_open = 1.0 }

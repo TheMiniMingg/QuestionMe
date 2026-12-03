@@ -1,0 +1,15 @@
+id = "backtesting"
+name = "Quantitative finance, research and backtesting"
+version = "0.1.0"
+domain = 3
+wave = 1
+check_prefix = "FIN-BT"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+How backtests mislead: inputs used before they were available, today's
+universe used for the past, prices assumed where no history exists, rules
+changed mid-test, missing or unvalidated costs, tuning without an untouched
+test period, back-adjusted prices in level filters, and no fair baseline.
+Also the quantitative finance core: returns that known factors already
+explain, and risk premia mistaken for skill.
+"""

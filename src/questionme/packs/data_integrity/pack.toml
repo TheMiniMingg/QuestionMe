@@ -1,0 +1,14 @@
+id = "data_integrity"
+name = "Data quality, integrity and systems"
+version = "0.1.0"
+domain = 4
+wave = 1
+check_prefix = "FIN-DI"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+Whether the data and the systems that move it can be trusted: feeds that fail
+silently, missing values treated as zero, carried or stale data shown as
+fresh, bad ticks and unit mix-ups, rule versions changing mid-series, time
+zones and exchange calendars, corporate actions, duplicate loads, revised data
+read as first-known, and self-checks that share the failure they check for.
+"""
