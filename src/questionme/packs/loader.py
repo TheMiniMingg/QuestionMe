@@ -7,7 +7,7 @@ A pack is a folder:
       sources.toml       every public source the pack cites
       knowledge/*.md     paraphrased notes; every bullet cites [@source-key]
       checks/*.toml      one check per file, in the roadmap policy format
-      exam/spec.toml     exam item families (generated later, graded by code)
+      exam/spec.toml     exam item families (generators in questionme.exams, graded by code)
 
 The format is documented in docs/packs.md. This module uses only the
 standard library so packs can be validated before the rest of the package
@@ -23,7 +23,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from questionme.packs.base import CheckResult, pack_ref
 from questionme.packs.base import KnowledgeDoc as KnowledgeRecord
@@ -38,6 +38,9 @@ from questionme.packs.triggers import (
 from questionme.schemas import DOMAIN_BY_NUMBER, Domain
 from questionme.schemas.hypothesis import HypothesisKind
 from questionme.schemas.question import QuestionCategory
+
+if TYPE_CHECKING:  # pragma: no cover
+    from questionme.exams.framework import PackExam
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -319,9 +322,15 @@ class Pack:
     def knowledge(self) -> list[KnowledgeRecord]:
         return [n.record() for n in self.knowledge_notes]
 
-    def exam(self) -> None:
-        """Exam generators arrive with the calculation sandbox; specs are in ``exam_spec``."""
-        return None
+    def exam(self) -> PackExam | None:
+        """The pack's exam, or ``None`` while a family in ``exam_spec`` has no generator.
+
+        Answer keys run through the in-process runner; use
+        :func:`questionme.exams.build_exam` to pass a different one.
+        """
+        from questionme.exams.framework import build_exam
+
+        return build_exam(self)
 
     def check(self, check_id: str) -> Check:
         if not self._by_id:
