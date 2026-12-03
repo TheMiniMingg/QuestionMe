@@ -60,6 +60,8 @@ Domains: `Domain` has the 20 market domains of Roadmap v3 plus `core_reasoning`.
   first, for export and import.
 - `add`, `get`, `require`, `find(**filters)`, `count`, `iter_all`, `update`, `delete`.
   Filters and ordering work on each table's index columns; a list value means `IN`.
+- Reads take the connection lock for the whole fetch; use `store.fetchall`/`fetchone`
+  rather than `store.execute(...).fetchall()` for raw queries.
 - `update` is optimistic: pass a copy of the latest stored version; it returns the record
   with `version + 1`, or raises `VersionConflictError` if someone else changed it first.
 - Responses, exam results and cost records are append-only (enforced in code and by SQL
@@ -71,7 +73,8 @@ Domains: `Domain` has the 20 market domains of Roadmap v3 plus `core_reasoning`.
 ## Data folder (`questionme.config.paths`)
 
 - Default: the OS per-user data folder (`~/Library/Application Support/questionme` on macOS,
-  `~/.local/share/questionme` on Linux). Override with `QUESTIONME_DATA_DIR`.
+  `~/.local/share/questionme` on Linux; `XDG_DATA_HOME` is honoured on both). Override with
+  `QUESTIONME_DATA_DIR`.
 - `ensure_outside_git(path, purpose)` refuses any path inside a git working tree, including
   paths that do not exist yet, symlinks into a repo and git worktrees. Use it for every
   folder that will hold private data: data, config, backups, exports.

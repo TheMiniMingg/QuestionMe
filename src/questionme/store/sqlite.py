@@ -516,11 +516,8 @@ class Repository[T: Record]:
 
     def count(self, **filters: Any) -> int:
         where, params = self._where(filters)
-        return int(
-            self._store.execute(
-                f"SELECT COUNT(*) FROM {self.spec.table}{where}", params
-            ).fetchone()[0]
-        )
+        row = self._store.fetchone(f"SELECT COUNT(*) FROM {self.spec.table}{where}", params)
+        return int(row[0]) if row else 0
 
     def iter_all(self, batch_size: int = 500) -> Iterator[T]:
         """Every record in creation order, in batches (used by export)."""
