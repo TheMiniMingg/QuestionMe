@@ -279,3 +279,14 @@ def test_domain_map_matches_the_roadmap() -> None:
         Domain.MICROSTRUCTURE_EXECUTION,
     }
     assert set(DOMAIN_WAVE) == set(Domain)
+
+
+def test_review_can_stop_for_missing_context() -> None:
+    """The understanding gate may hold the loop and ask a clarifying question instead."""
+    t = target()
+    r = review(t)
+    done = Review.model_validate(
+        {**r.model_dump(), "status": ReviewStatus.DONE, "stop_reason": StopReason.NEEDS_CONTEXT}
+    )
+    assert done.stop_reason is StopReason.NEEDS_CONTEXT
+    assert StopReason("needs_context") is StopReason.NEEDS_CONTEXT

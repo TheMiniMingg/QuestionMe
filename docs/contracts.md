@@ -36,7 +36,7 @@ them and the rules for changing them. Code is the reference; this page says wher
 | `Finding` | `fnd` | yes | A hypothesis QuestionMe settled itself. Reported, never asked. |
 | `Question` | `qst` | status only | Asked only about an unresolved hypothesis. |
 | `Response` | `rsp` | no (append-only) | A tap or answer, with its responder. |
-| `Review` | `rev` | yes | One review: status, depth, budget, budget used, stop reason, coverage. |
+| `Review` | `rev` | yes | One review: status, depth, budget, budget used, stop reason (`budget`, `no_material_change`, `user_cancelled`, `needs_context`), coverage. |
 | `ReviewIteration` | `itr` | yes | One pass of the loop: budget used, what changed, material or not. |
 | `ExamResult` | `exm` | no (append-only) | One domain exam on one exact model version. |
 | `CostRecord` | `cst` | no (append-only) | Tokens and dollars for one model call. |
