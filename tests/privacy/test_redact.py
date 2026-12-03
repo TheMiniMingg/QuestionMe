@@ -397,3 +397,10 @@ def test_makelogrecord_records_are_redacted_by_the_filter() -> None:
         uninstall_log_redaction()
     assert ANTHROPIC not in record.getMessage()
     assert placeholder("anthropic_key") in record.getMessage()
+
+
+def test_empty_quoted_secret_does_not_swallow_the_rest_of_the_line() -> None:
+    line = '{"token": "", "user": "bob", "note": "ok"}'
+    assert redact(line, emails=False) == line
+    out = redact("password=\"it's long\" next='kept'")
+    assert "it's long" not in out and "next='kept'" in out

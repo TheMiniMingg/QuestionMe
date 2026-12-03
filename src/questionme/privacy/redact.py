@@ -174,7 +174,7 @@ _SECRET_RULES: tuple[_Rule, ...] = (
     _rule(
         "secret_value",
         r"(?i)(?P<name>\b[A-Za-z0-9_\-]*" + _SECRET_WORD + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=]\s*"
-        r"(?P<q>[\"'])" + _NOT_REDACTED + r"(?P<value>[^\r\n]+?)(?P=q)",
+        r"(?P<q>[\"'])" + _NOT_REDACTED + r"(?P<value>(?:(?!(?P=q))[^\r\n])+)(?P=q)",
         group="value",
         keep=_keep_assignment,
     ),
