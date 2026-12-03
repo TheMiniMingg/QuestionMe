@@ -6,17 +6,26 @@ import pytest
 
 from questionme.packs.loader import Check, Pack, load_packs
 from questionme.packs.triggers import Outcome
+from questionme.schemas.common import DOMAIN_INFO
 
 PACKS = load_packs()
 CHECKS = [(p, c) for p in PACKS for c in p.checks()]
 
 # Wave 1 of the roadmap: core reasoning (0), probability (1), derivatives (2),
-# backtesting (3), data integrity (4), microstructure and execution (17).
-WAVE_1_DOMAINS = {0, 1, 2, 3, 4, 17}
+# backtesting (3), data integrity (4), microstructure and execution (17), and
+# linear algebra, calculus, optimization and numerical methods (30).
+WAVE_1_DOMAINS = {0, 1, 2, 3, 4, 17, 30}
 
 
 def test_wave_1_domains_are_covered() -> None:
     assert {p.domain_number for p in PACKS if p.wave == 1} >= WAVE_1_DOMAINS
+
+
+def test_builtin_packs_match_the_roadmap_domain_table() -> None:
+    for p in PACKS:
+        info = DOMAIN_INFO[p.domain]
+        assert p.wave == info.wave, p.id
+        assert p.name == info.title, p.id
 
 
 def test_pack_refs_are_semver_refs() -> None:

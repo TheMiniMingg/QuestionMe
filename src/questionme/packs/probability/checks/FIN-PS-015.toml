@@ -1,0 +1,82 @@
+id = "FIN-PS-015"
+title = "Significance from standard errors the residuals do not support"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["inference_and_regression"]
+sources = ["white-1980", "newey-west-1987", "breusch-pagan-1979", "ljung-box-1978"]
+
+[applies_when]
+text = "A regression coefficient (a beta, factor loading or predictive slope) is called significant from ordinary least-squares standard errors."
+target_tags = ["research", "model", "signal"]
+
+[[context_needed]]
+fact = "naive_tstat"
+type = "float"
+source = "tool"
+description = "t-statistic from plain OLS standard errors, as reported."
+
+[[context_needed]]
+fact = "robust_tstat"
+type = "float"
+source = "tool"
+description = "t-statistic recomputed with heteroskedasticity- and autocorrelation-consistent (Newey-West) errors."
+
+[[context_needed]]
+fact = "ljung_box_pvalue"
+type = "float"
+source = "tool"
+description = "Ljung-Box p-value on the residuals."
+
+[[context_needed]]
+fact = "breusch_pagan_pvalue"
+type = "float"
+source = "tool"
+description = "Breusch-Pagan p-value on the residuals."
+
+[investigate]
+steps = [
+  "Refit the regression from the target's data.",
+  "Test the residuals for autocorrelation and changing variance.",
+  "Recompute the t-statistic with robust errors.",
+]
+calcs = ["ols_regression", "newey_west_tstat", "residual_diagnostics"]
+
+[trigger]
+expr = "abs(naive_tstat) >= 2 and abs(robust_tstat) < 2 and (ljung_box_pvalue < 0.05 or breusch_pagan_pvalue < 0.05)"
+text = "The residuals break OLS assumptions, and the coefficient stops being significant once errors allow for that."
+
+[finding]
+pattern = "The t-statistic falls from {naive_tstat} to {robust_tstat} once errors allow for the autocorrelation or uneven variance the residual tests find (Ljung-Box p = {ljung_box_pvalue}, Breusch-Pagan p = {breusch_pagan_pvalue})."
+
+[question]
+pattern = "Does the decision still stand if this relationship is only suggestive rather than established?"
+why_it_matters = "Plain OLS errors assume independent residuals with constant variance; when that fails, reported significance is overstated and a rule built on it may rest on noise."
+
+[resolving_evidence]
+text = "The coefficient reported with robust errors, and the decision checked against that interval."
+
+[[reopen]]
+fact = "robust_tstat"
+change = "absolute"
+threshold = 0.5
+
+[[fixtures]]
+name = "significance disappears"
+expect = "triggered"
+facts = { naive_tstat = 2.8, robust_tstat = 1.3, ljung_box_pvalue = 0.001, breusch_pagan_pvalue = 0.2 }
+
+[[fixtures]]
+name = "still significant with robust errors"
+expect = "clear"
+facts = { naive_tstat = 2.8, robust_tstat = 2.3, ljung_box_pvalue = 0.001, breusch_pagan_pvalue = 0.2 }
+
+[[fixtures]]
+name = "never claimed significant"
+expect = "clear"
+facts = { naive_tstat = 1.5, robust_tstat = 1.0, ljung_box_pvalue = 0.001, breusch_pagan_pvalue = 0.2 }
+
+[[fixtures]]
+name = "robust errors not computed"
+expect = "insufficient_context"
+facts = { naive_tstat = 2.8, ljung_box_pvalue = 0.001 }

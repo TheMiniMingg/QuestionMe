@@ -1,0 +1,65 @@
+id = "FIN-PS-022"
+title = "Diversification counted at calm-market correlations"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["tail_risk"]
+sources = ["longin-solnik-2001", "embrechts-mcneil-straumann-2002"]
+
+[applies_when]
+text = "Risk, sizing or a diversification claim uses correlations between positions, strategies or assets."
+target_tags = ["portfolio", "risk", "sizing"]
+
+[[context_needed]]
+fact = "full_sample_corr"
+type = "float"
+source = "tool"
+description = "Average pairwise correlation over the full sample, as the target uses it."
+
+[[context_needed]]
+fact = "stress_corr"
+type = "float"
+source = "tool"
+description = "Average pairwise correlation on the worst 5% of days for the combined book."
+
+[investigate]
+steps = [
+  "Recompute the correlations the target uses.",
+  "Recompute them on the worst days for the combined book.",
+  "Reprice the book's risk with the stress correlations.",
+]
+calcs = ["correlation", "stress_correlation"]
+
+[trigger]
+expr = "stress_corr - full_sample_corr > 0.2"
+text = "Correlations on the worst days are much higher than the ones the target uses."
+
+[finding]
+pattern = "Average correlation is {full_sample_corr} over the full sample but {stress_corr} on the worst 5% of days."
+
+[question]
+pattern = "Is this diversification something you rely on in a sell-off, or only in normal markets?"
+why_it_matters = "Correlations rise in sell-offs, so diversification measured on calm days disappears when it is needed; linear correlation also cannot describe dependence in the tails."
+
+[resolving_evidence]
+text = "Risk recomputed with stress-period correlations or a tail-dependence model, and limits checked against it."
+
+[[reopen]]
+fact = "stress_corr"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "correlations jump in stress"
+expect = "triggered"
+facts = { full_sample_corr = 0.2, stress_corr = 0.65 }
+
+[[fixtures]]
+name = "stable correlations"
+expect = "clear"
+facts = { full_sample_corr = 0.3, stress_corr = 0.38 }
+
+[[fixtures]]
+name = "stress correlation not computed"
+expect = "insufficient_context"
+facts = { full_sample_corr = 0.2 }

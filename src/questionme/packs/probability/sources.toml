@@ -196,3 +196,347 @@ authors = ["P. J. Bickel", "E. A. Hammel", "J. W. O'Connell"]
 year = 1975
 title = "Sex bias in graduate admissions: Data from Berkeley"
 venue = "Science 187(4175): 398-404"
+
+[[source]]
+key = "feller-1968"
+kind = "book"
+authors = ["William Feller"]
+year = 1968
+title = "An Introduction to Probability Theory and Its Applications, Volume I (3rd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "blitzstein-hwang-2019"
+kind = "book"
+authors = ["Joseph K. Blitzstein", "Jessica Hwang"]
+year = 2019
+title = "Introduction to Probability (2nd edition)"
+venue = "CRC Press"
+
+[[source]]
+key = "casella-berger-2002"
+kind = "book"
+authors = ["George Casella", "Roger L. Berger"]
+year = 2002
+title = "Statistical Inference (2nd edition)"
+venue = "Duxbury"
+
+[[source]]
+key = "grimmett-stirzaker-2020"
+kind = "book"
+authors = ["Geoffrey Grimmett", "David Stirzaker"]
+year = 2020
+title = "Probability and Random Processes (4th edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "durrett-2019"
+kind = "book"
+authors = ["Rick Durrett"]
+year = 2019
+title = "Probability: Theory and Examples (5th edition)"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "ziliak-mccloskey-2008"
+kind = "book"
+authors = ["Stephen T. Ziliak", "Deirdre N. McCloskey"]
+year = 2008
+title = "The Cult of Statistical Significance"
+venue = "University of Michigan Press"
+
+[[source]]
+key = "wooldridge-2020"
+kind = "book"
+authors = ["Jeffrey M. Wooldridge"]
+year = 2020
+title = "Introductory Econometrics: A Modern Approach (7th edition)"
+venue = "Cengage"
+
+[[source]]
+key = "white-1980"
+kind = "paper"
+authors = ["Halbert White"]
+year = 1980
+title = "A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity"
+venue = "Econometrica 48(4): 817-838"
+
+[[source]]
+key = "breusch-pagan-1979"
+kind = "paper"
+authors = ["Trevor S. Breusch", "Adrian R. Pagan"]
+year = 1979
+title = "A simple test for heteroscedasticity and random coefficient variation"
+venue = "Econometrica 47(5): 1287-1294"
+
+[[source]]
+key = "ljung-box-1978"
+kind = "paper"
+authors = ["Greta M. Ljung", "George E. P. Box"]
+year = 1978
+title = "On a measure of lack of fit in time series models"
+venue = "Biometrika 65(2): 297-303"
+
+[[source]]
+key = "peduzzi-et-al-1996"
+kind = "paper"
+authors = ["Peter Peduzzi", "John Concato", "Elizabeth Kemper", "Theodore R. Holford", "Alvan R. Feinstein"]
+year = 1996
+title = "A simulation study of the number of events per variable in logistic regression analysis"
+venue = "Journal of Clinical Epidemiology 49(12): 1373-1379"
+
+[[source]]
+key = "harrell-2015"
+kind = "book"
+authors = ["Frank E. Harrell Jr."]
+year = 2015
+title = "Regression Modeling Strategies (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "gelman-et-al-2013"
+kind = "book"
+authors = ["Andrew Gelman", "John B. Carlin", "Hal S. Stern", "David B. Dunson", "Aki Vehtari", "Donald B. Rubin"]
+year = 2013
+title = "Bayesian Data Analysis (3rd edition)"
+venue = "CRC Press"
+
+[[source]]
+key = "hamilton-1994"
+kind = "book"
+authors = ["James D. Hamilton"]
+year = 1994
+title = "Time Series Analysis"
+venue = "Princeton University Press"
+
+[[source]]
+key = "dickey-fuller-1979"
+kind = "paper"
+authors = ["David A. Dickey", "Wayne A. Fuller"]
+year = 1979
+title = "Distribution of the estimators for autoregressive time series with a unit root"
+venue = "Journal of the American Statistical Association 74(366): 427-431"
+
+[[source]]
+key = "box-jenkins-2015"
+kind = "book"
+authors = ["George E. P. Box", "Gwilym M. Jenkins", "Gregory C. Reinsel", "Greta M. Ljung"]
+year = 2015
+title = "Time Series Analysis: Forecasting and Control (5th edition)"
+venue = "Wiley"
+
+[[source]]
+key = "granger-newbold-1974"
+kind = "paper"
+authors = ["Clive W. J. Granger", "Paul Newbold"]
+year = 1974
+title = "Spurious regressions in econometrics"
+venue = "Journal of Econometrics 2(2): 111-120"
+
+[[source]]
+key = "engle-granger-1987"
+kind = "paper"
+authors = ["Robert F. Engle", "Clive W. J. Granger"]
+year = 1987
+title = "Co-integration and error correction: Representation, estimation, and testing"
+venue = "Econometrica 55(2): 251-276"
+
+[[source]]
+key = "gatev-goetzmann-rouwenhorst-2006"
+kind = "paper"
+authors = ["Evan Gatev", "William N. Goetzmann", "K. Geert Rouwenhorst"]
+year = 2006
+title = "Pairs trading: Performance of a relative-value arbitrage rule"
+venue = "Review of Financial Studies 19(3): 797-827"
+
+[[source]]
+key = "engle-1982"
+kind = "paper"
+authors = ["Robert F. Engle"]
+year = 1982
+title = "Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation"
+venue = "Econometrica 50(4): 987-1007"
+
+[[source]]
+key = "bollerslev-1986"
+kind = "paper"
+authors = ["Tim Bollerslev"]
+year = 1986
+title = "Generalized autoregressive conditional heteroskedasticity"
+venue = "Journal of Econometrics 31(3): 307-327"
+
+[[source]]
+key = "williams-1991"
+kind = "book"
+authors = ["David Williams"]
+year = 1991
+title = "Probability with Martingales"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "norris-1997"
+kind = "book"
+authors = ["J. R. Norris"]
+year = 1997
+title = "Markov Chains"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "hamilton-1989"
+kind = "paper"
+authors = ["James D. Hamilton"]
+year = 1989
+title = "A new approach to the economic analysis of nonstationary time series and the business cycle"
+venue = "Econometrica 57(2): 357-384"
+
+[[source]]
+key = "shreve-2004"
+kind = "book"
+authors = ["Steven E. Shreve"]
+year = 2004
+title = "Stochastic Calculus for Finance II: Continuous-Time Models"
+venue = "Springer"
+
+[[source]]
+key = "mcneil-frey-embrechts-2015"
+kind = "book"
+authors = ["Alexander J. McNeil", "Rüdiger Frey", "Paul Embrechts"]
+year = 2015
+title = "Quantitative Risk Management: Concepts, Techniques and Tools (revised edition)"
+venue = "Princeton University Press"
+
+[[source]]
+key = "artzner-et-al-1999"
+kind = "paper"
+authors = ["Philippe Artzner", "Freddy Delbaen", "Jean-Marc Eber", "David Heath"]
+year = 1999
+title = "Coherent measures of risk"
+venue = "Mathematical Finance 9(3): 203-228"
+
+[[source]]
+key = "bcbs-2019-market-risk"
+kind = "regulator"
+year = 2019
+title = "Minimum capital requirements for market risk"
+venue = "Basel Committee on Banking Supervision"
+url = "https://www.bis.org/bcbs/publ/d457.htm"
+
+[[source]]
+key = "kupiec-1995"
+kind = "paper"
+authors = ["Paul H. Kupiec"]
+year = 1995
+title = "Techniques for verifying the accuracy of risk measurement models"
+venue = "Journal of Derivatives 3(2): 73-84"
+
+[[source]]
+key = "christoffersen-1998"
+kind = "paper"
+authors = ["Peter F. Christoffersen"]
+year = 1998
+title = "Evaluating interval forecasts"
+venue = "International Economic Review 39(4): 841-862"
+
+[[source]]
+key = "embrechts-kluppelberg-mikosch-1997"
+kind = "book"
+authors = ["Paul Embrechts", "Claudia Klüppelberg", "Thomas Mikosch"]
+year = 1997
+title = "Modelling Extremal Events for Insurance and Finance"
+venue = "Springer"
+
+[[source]]
+key = "pickands-1975"
+kind = "paper"
+authors = ["James Pickands III"]
+year = 1975
+title = "Statistical inference using extreme order statistics"
+venue = "Annals of Statistics 3(1): 119-131"
+
+[[source]]
+key = "balkema-de-haan-1974"
+kind = "paper"
+authors = ["August A. Balkema", "Laurens de Haan"]
+year = 1974
+title = "Residual life time at great age"
+venue = "Annals of Probability 2(5): 792-804"
+
+[[source]]
+key = "sklar-1959"
+kind = "paper"
+authors = ["Abe Sklar"]
+year = 1959
+title = "Fonctions de répartition à n dimensions et leurs marges"
+venue = "Publications de l'Institut de Statistique de l'Université de Paris 8: 229-231"
+
+[[source]]
+key = "li-2000"
+kind = "paper"
+authors = ["David X. Li"]
+year = 2000
+title = "On default correlation: A copula function approach"
+venue = "Journal of Fixed Income 9(4): 43-54"
+
+[[source]]
+key = "embrechts-mcneil-straumann-2002"
+kind = "paper"
+authors = ["Paul Embrechts", "Alexander J. McNeil", "Daniel Straumann"]
+year = 2002
+title = "Correlation and dependence in risk management: Properties and pitfalls"
+venue = "In M. A. H. Dempster (ed.), Risk Management: Value at Risk and Beyond, Cambridge University Press, 176-223"
+
+[[source]]
+key = "longin-solnik-2001"
+kind = "paper"
+authors = ["François Longin", "Bruno Solnik"]
+year = 2001
+title = "Extreme correlation of international equity markets"
+venue = "Journal of Finance 56(2): 649-676"
+
+[[source]]
+key = "shannon-1948"
+kind = "paper"
+authors = ["Claude E. Shannon"]
+year = 1948
+title = "A mathematical theory of communication"
+venue = "Bell System Technical Journal 27: 379-423, 623-656"
+
+[[source]]
+key = "cover-thomas-2006"
+kind = "book"
+authors = ["Thomas M. Cover", "Joy A. Thomas"]
+year = 2006
+title = "Elements of Information Theory (2nd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "peters-2019"
+kind = "paper"
+authors = ["Ole Peters"]
+year = 2019
+title = "The ergodicity problem in economics"
+venue = "Nature Physics 15: 1216-1221"
+
+[[source]]
+key = "von-neumann-morgenstern-1944"
+kind = "book"
+authors = ["John von Neumann", "Oskar Morgenstern"]
+year = 1944
+title = "Theory of Games and Economic Behavior"
+venue = "Princeton University Press"
+
+[[source]]
+key = "pratt-1964"
+kind = "paper"
+authors = ["John W. Pratt"]
+year = 1964
+title = "Risk aversion in the small and in the large"
+venue = "Econometrica 32(1/2): 122-136"
+
+[[source]]
+key = "kahneman-tversky-1979"
+kind = "paper"
+authors = ["Daniel Kahneman", "Amos Tversky"]
+year = 1979
+title = "Prospect theory: An analysis of decision under risk"
+venue = "Econometrica 47(2): 263-291"

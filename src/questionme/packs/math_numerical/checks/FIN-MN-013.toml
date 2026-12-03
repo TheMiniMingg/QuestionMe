@@ -1,0 +1,75 @@
+id = "FIN-MN-013"
+title = "A probability density that does not add up to one or goes negative"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["calculus_and_approximation", "numerical_methods"]
+sources = ["breeden-litzenberger-1978", "press-et-al-2007"]
+
+[applies_when]
+text = "A probability distribution is derived numerically (from option prices, a kernel estimate or a model) and used for probabilities or expected values."
+target_tags = ["options", "model", "forecast", "pricing"]
+
+[[context_needed]]
+fact = "density_integral"
+type = "float"
+source = "tool"
+description = "Numerical integral of the density over its support."
+
+[[context_needed]]
+fact = "min_density"
+type = "float"
+source = "tool"
+description = "Lowest density value on the grid."
+
+[investigate]
+steps = [
+  "Rebuild the density on the target's grid.",
+  "Integrate it and find its minimum.",
+  "Check the input quotes for butterfly arbitrage.",
+]
+calcs = ["implied_density", "density_integral"]
+
+[trigger]
+expr = "abs(density_integral - 1) > 0.01 or min_density < 0"
+text = "The density does not integrate to one, or it is negative somewhere."
+
+[finding]
+pattern = "The density integrates to {density_integral} and its lowest value is {min_density}."
+
+[question]
+pattern = "When the implied distribution needs smoothing, which quotes should be trusted more: the wings or the at-the-money strikes?"
+why_it_matters = "Butterfly arbitrage in the quotes, sparse strikes or a coarse grid produce negative densities and probabilities that do not add up; probabilities read from such a density are wrong in ways that look precise."
+
+[resolving_evidence]
+text = "An arbitrage-free smoothed surface, and a density checked for non-negativity and unit mass."
+
+[[reopen]]
+fact = "density_integral"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "min_density"
+change = "absolute"
+threshold = 0.001
+
+[[fixtures]]
+name = "mass missing"
+expect = "triggered"
+facts = { density_integral = 0.93, min_density = 0.0 }
+
+[[fixtures]]
+name = "negative region"
+expect = "triggered"
+facts = { density_integral = 1.0, min_density = -0.002 }
+
+[[fixtures]]
+name = "valid density"
+expect = "clear"
+facts = { density_integral = 0.998, min_density = 0.0 }
+
+[[fixtures]]
+name = "not integrated"
+expect = "insufficient_context"
+facts = { min_density = 0.0 }

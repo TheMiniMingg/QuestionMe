@@ -1,0 +1,65 @@
+id = "FIN-PS-023"
+title = "An extreme loss estimated from too few extremes"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["tail_risk"]
+sources = ["embrechts-kluppelberg-mikosch-1997", "mcneil-frey-embrechts-2015"]
+
+[applies_when]
+text = "A 99% or higher loss quantile, a worst case or a tail probability is estimated from historical data."
+target_tags = ["risk", "model", "report"]
+
+[[context_needed]]
+fact = "tail_observations"
+type = "int"
+source = "tool"
+description = "Observations beyond the estimated quantile in the data used."
+
+[[context_needed]]
+fact = "tail_estimate_ci_ratio"
+type = "float"
+source = "tool"
+description = "Upper end of a bootstrap 90% interval for the tail estimate divided by the point estimate."
+
+[investigate]
+steps = [
+  "Count the observations beyond the quantile.",
+  "Bootstrap the tail estimate and fit a peaks-over-threshold model.",
+  "Compare the point estimate with the upper end of the interval.",
+]
+calcs = ["evt_pot_fit", "block_bootstrap"]
+
+[trigger]
+expr = "tail_observations < 10 or tail_estimate_ci_ratio > 1.5"
+text = "The tail figure rests on fewer than ten extremes, or its interval is very wide."
+
+[finding]
+pattern = "The tail figure rests on {tail_observations} observations beyond it, and the upper end of its bootstrap interval is {tail_estimate_ci_ratio} times the point estimate."
+
+[question]
+pattern = "Should limits use the upper end of this range rather than the point estimate?"
+why_it_matters = "A 99.9% quantile from a year of daily data rests on less than one observation; empirical tails from few points understate how bad the extremes get, which extreme value theory is built to extrapolate."
+
+[resolving_evidence]
+text = "A peaks-over-threshold estimate with an interval, or a longer sample, and limits that use the interval."
+
+[[reopen]]
+fact = "tail_observations"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "two observations in the tail"
+expect = "triggered"
+facts = { tail_observations = 2, tail_estimate_ci_ratio = 2.4 }
+
+[[fixtures]]
+name = "well populated tail"
+expect = "clear"
+facts = { tail_observations = 60, tail_estimate_ci_ratio = 1.2 }
+
+[[fixtures]]
+name = "count not available"
+expect = "insufficient_context"
+facts = { tail_estimate_ci_ratio = 1.2 }

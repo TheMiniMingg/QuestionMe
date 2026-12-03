@@ -1,0 +1,113 @@
+# Math and numerical methods exam families. Fresh numbers each run; answers
+# checked by the tested calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 24
+
+[[family]]
+id = "MN-EX-01"
+judgement = "Decide whether a correlation matrix is usable, and repair it if not."
+setup = "A generated correlation matrix estimated pairwise from series with different gaps, some with negative eigenvalues."
+randomized = ["assets", "gaps", "true correlations"]
+correct_answer = "The smallest eigenvalue, the nearest correlation matrix and the largest entry change."
+answer_check = "calc:nearest_correlation"
+planted_flaw = true
+
+[[family]]
+id = "MN-EX-02"
+judgement = "Judge whether a covariance estimate can safely be inverted."
+setup = "Generated returns for N assets over T days."
+randomized = ["N", "T", "true covariance"]
+correct_answer = "The condition number, the Ledoit-Wolf shrinkage intensity and how much minimum-variance weights change after shrinkage."
+answer_check = "calc:covariance_shrinkage"
+
+[[family]]
+id = "MN-EX-03"
+judgement = "Solve a constrained portfolio problem and read its multipliers."
+setup = "A generated covariance matrix and expected returns with budget, long-only and position-cap constraints."
+randomized = ["covariance", "expected returns", "caps"]
+correct_answer = "The optimal weights, which constraints bind, and their shadow prices."
+answer_check = "calc:qp_portfolio"
+
+[[family]]
+id = "MN-EX-04"
+judgement = "Tell a minimum from a saddle point."
+setup = "A generated smooth objective with several stationary points."
+randomized = ["objective coefficients"]
+correct_answer = "The gradient, the Hessian's eigenvalues at each stationary point, and its classification."
+answer_check = "calc:hessian_analysis"
+
+[[family]]
+id = "MN-EX-05"
+judgement = "Size a Monte Carlo run for a required precision."
+setup = "A generated option, a pilot run and a target precision."
+randomized = ["option terms", "pilot standard error", "target precision"]
+correct_answer = "The paths needed, and the reduction from antithetic and control variates."
+answer_check = "calc:monte_carlo_error"
+
+[[family]]
+id = "MN-EX-06"
+judgement = "Choose a tree step count from a convergence table."
+setup = "Generated American option terms and a tick size."
+randomized = ["strike", "volatility", "dividends", "tick size"]
+correct_answer = "The convergence table and the smallest step count that holds the price within half a tick."
+answer_check = "calc:tree_convergence"
+
+[[family]]
+id = "MN-EX-07"
+judgement = "Pick a bump size for finite-difference Greeks."
+setup = "A generated option with a known analytic Greek and several bump sizes, some with fresh random numbers."
+randomized = ["option terms", "bump sizes", "random number reuse"]
+correct_answer = "The error at each bump against the analytic Greek, the best bump, and the effect of common random numbers."
+answer_check = "calc:finite_difference_greeks"
+planted_flaw = true
+
+[[family]]
+id = "MN-EX-08"
+judgement = "Back out implied volatilities and flag impossible inputs."
+setup = "Generated option quotes across strikes, some below intrinsic value or above the underlying."
+randomized = ["quotes", "which quotes break the bounds"]
+correct_answer = "Implied volatilities for valid quotes and a marked failure for each invalid one."
+answer_check = "calc:implied_volatility"
+planted_flaw = true
+
+[[family]]
+id = "MN-EX-09"
+judgement = "Convert a rate between conventions and discount with it."
+setup = "A generated quoted rate with its compounding and day count, and a formula's convention."
+randomized = ["rate", "conventions", "horizon"]
+correct_answer = "The equivalent rate in the formula's convention, the discount factor, and the value error from skipping the conversion."
+answer_check = "calc:rate_conversion"
+
+[[family]]
+id = "MN-EX-10"
+judgement = "Estimate a bond's price change for a rate shock."
+setup = "Generated bond terms and shock sizes."
+randomized = ["coupon", "maturity", "yield", "shock"]
+correct_answer = "Modified duration, convexity, the first- and second-order estimates, and the full repricing."
+answer_check = "calc:bond_risk"
+
+[[family]]
+id = "MN-EX-11"
+judgement = "Bootstrap a zero curve and choose its interpolation."
+setup = "Generated par rates at several tenors."
+randomized = ["tenors", "par rates"]
+correct_answer = "Zero rates and forwards under two interpolation schemes, with any negative or kinked forwards named."
+answer_check = "calc:curve_bootstrap"
+
+[[family]]
+id = "MN-EX-12"
+judgement = "Check a density implied by option prices."
+setup = "Generated call prices across strikes, some with butterfly arbitrage."
+randomized = ["strikes", "prices", "where arbitrage is planted"]
+correct_answer = "The density by Breeden-Litzenberger, its integral, and the strikes where it goes negative."
+answer_check = "calc:implied_density"
+planted_flaw = true
+
+[[family]]
+id = "MN-EX-13"
+judgement = "Find floating-point errors in money arithmetic."
+setup = "A generated ledger and code fragment that sums and compares amounts in binary floats."
+randomized = ["amounts", "which comparisons are planted"]
+correct_answer = "The exact decimal totals, the drift of the float totals, and the comparisons that fail."
+answer_check = "calc:decimal_reconciliation"
+planted_flaw = true

@@ -1,0 +1,81 @@
+id = "FIN-PS-018"
+title = "Statistically significant but too small to matter"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["inference_and_regression"]
+sources = ["wasserstein-lazar-2016", "ziliak-mccloskey-2008"]
+
+[applies_when]
+text = "A signal, filter or rule change is adopted because its effect is statistically significant."
+target_tags = ["research", "signal", "rule", "backtest"]
+
+[[context_needed]]
+fact = "p_value"
+type = "float"
+source = "tool"
+description = "p-value of the effect, as reported or recomputed."
+
+[[context_needed]]
+fact = "effect_per_trade"
+type = "float"
+source = "tool"
+description = "Estimated effect per trade or per period, as a return."
+
+[[context_needed]]
+fact = "cost_per_trade"
+type = "float"
+source = "tool"
+description = "Round-trip cost per trade from measured fills or the cost model, as a return."
+
+[investigate]
+steps = [
+  "Recompute the effect size and its interval, not only the p-value.",
+  "Put the effect in the same units as trading costs.",
+  "Compare the effect with the cost of trading it.",
+]
+calcs = ["effect_size_interval", "realised_cost"]
+
+[trigger]
+expr = "p_value < 0.05 and effect_per_trade <= cost_per_trade"
+text = "The effect is significant but no larger than the cost of trading it."
+
+[finding]
+pattern = "The effect is significant (p = {p_value}) but its size, {effect_per_trade} per trade, does not exceed the {cost_per_trade} round-trip cost."
+
+[question]
+pattern = "Is there a reason to keep this change other than its p-value, such as lower risk or simpler operation?"
+why_it_matters = "A small p-value says an effect is unlikely to be zero, not that it is large enough to earn anything; with enough data, tiny effects become significant."
+
+[resolving_evidence]
+text = "The effect size net of costs, with its interval, shown next to the p-value."
+
+[[reopen]]
+fact = "effect_per_trade"
+change = "absolute"
+threshold = 0.001
+
+[[reopen]]
+fact = "cost_per_trade"
+change = "absolute"
+threshold = 0.001
+
+[[fixtures]]
+name = "significant but below cost"
+expect = "triggered"
+facts = { p_value = 0.01, effect_per_trade = 0.0008, cost_per_trade = 0.0015 }
+
+[[fixtures]]
+name = "large enough to trade"
+expect = "clear"
+facts = { p_value = 0.01, effect_per_trade = 0.004, cost_per_trade = 0.0015 }
+
+[[fixtures]]
+name = "not significant"
+expect = "clear"
+facts = { p_value = 0.3, effect_per_trade = 0.0008, cost_per_trade = 0.0015 }
+
+[[fixtures]]
+name = "cost unknown"
+expect = "insufficient_context"
+facts = { p_value = 0.01, effect_per_trade = 0.0008 }

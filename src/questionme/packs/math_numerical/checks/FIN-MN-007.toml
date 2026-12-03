@@ -1,0 +1,70 @@
+id = "FIN-MN-007"
+title = "Finite-difference Greeks that depend on the bump"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["numerical_methods", "calculus_and_approximation"]
+sources = ["glasserman-2003", "press-et-al-2007"]
+
+[applies_when]
+text = "Greeks or other sensitivities are computed by bumping an input and repricing."
+target_tags = ["options", "pricing", "risk", "code"]
+
+[[context_needed]]
+fact = "greek_bump_spread"
+type = "float"
+source = "tool"
+description = "Relative spread of the Greek across bump sizes of 1e-2, 1e-3 and 1e-4 of the input."
+
+[[context_needed]]
+fact = "same_random_numbers"
+type = "bool"
+source = "tool"
+description = "Whether bumped Monte Carlo reprices reuse the same random numbers (true for closed forms and trees)."
+
+[investigate]
+steps = [
+  "Recompute the Greek at several bump sizes.",
+  "For simulations, check whether bumped runs reuse the base run's random numbers.",
+  "Compare with an analytic or pathwise Greek where one exists.",
+]
+calcs = ["finite_difference_greeks", "greeks"]
+
+[trigger]
+expr = "greek_bump_spread > 0.05 or not same_random_numbers"
+text = "The Greek changes materially with the bump size, or bumped simulations use fresh random numbers."
+
+[finding]
+pattern = "The Greek changes by {greek_bump_spread} across bump sizes; bumped Monte Carlo reprices reuse the same random numbers: {same_random_numbers}."
+
+[question]
+pattern = "Do hedges or limits lean on this Greek closely enough that an error of this size changes what you would do?"
+why_it_matters = "Too large a bump adds truncation error, too small a bump magnifies rounding error, and repricing with fresh random numbers buries the difference in simulation noise; the Greek can be wrong with no visible failure."
+
+[resolving_evidence]
+text = "A bump size chosen from a convergence check, common random numbers, or analytic or pathwise Greeks."
+
+[[reopen]]
+fact = "greek_bump_spread"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "Greek depends on the bump"
+expect = "triggered"
+facts = { greek_bump_spread = 0.2, same_random_numbers = true }
+
+[[fixtures]]
+name = "fresh random numbers per bump"
+expect = "triggered"
+facts = { greek_bump_spread = 0.01, same_random_numbers = false }
+
+[[fixtures]]
+name = "stable Greek"
+expect = "clear"
+facts = { greek_bump_spread = 0.01, same_random_numbers = true }
+
+[[fixtures]]
+name = "bump sizes not compared"
+expect = "insufficient_context"
+facts = { same_random_numbers = true }

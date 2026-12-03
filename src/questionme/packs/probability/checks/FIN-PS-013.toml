@@ -1,0 +1,81 @@
+id = "FIN-PS-013"
+title = "A spread assumed to keep reverting"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["time_series"]
+sources = ["engle-granger-1987", "gatev-goetzmann-rouwenhorst-2006"]
+
+[applies_when]
+text = "A pairs, spread or mean-reversion trade relies on a spread returning to its average."
+target_tags = ["strategy", "signal", "trade", "backtest"]
+
+[[context_needed]]
+fact = "coint_pvalue_recent"
+type = "float"
+source = "tool"
+description = "Cointegration test p-value on the most recent window (the last third of the sample, or the last year)."
+
+[[context_needed]]
+fact = "half_life_days"
+type = "float"
+source = "tool"
+description = "Half-life of mean reversion from an AR(1) fit to the spread, in trading days."
+
+[[context_needed]]
+fact = "max_holding_days"
+type = "float"
+source = "tool"
+description = "Longest holding period or time stop the rule allows, read from its settings."
+
+[investigate]
+steps = [
+  "Rebuild the spread with the rule's hedge ratio.",
+  "Test cointegration on a rolling window, not only the full sample.",
+  "Estimate the half-life and compare it with the rule's holding limit.",
+]
+calcs = ["engle_granger_test", "half_life"]
+
+[trigger]
+expr = "coint_pvalue_recent > 0.10 or half_life_days > max_holding_days"
+text = "The spread no longer tests as mean-reverting on recent data, or it reverts more slowly than the rule holds positions."
+
+[finding]
+pattern = "On the recent window the cointegration p-value is {coint_pvalue_recent}, and the spread's half-life is {half_life_days} days against a {max_holding_days}-day holding limit."
+
+[question]
+pattern = "If the spread keeps widening instead of reverting, at what point do you accept the relationship has broken and exit?"
+why_it_matters = "A cointegrating relationship can break when one company or market changes; the rule then keeps adding to a loser while waiting for a reversion that no longer comes, and a half-life longer than the holding limit means most trades time out first."
+
+[resolving_evidence]
+text = "A break or stop rule set in advance, and cointegration and half-life rechecked on a rolling window."
+
+[[reopen]]
+fact = "coint_pvalue_recent"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "half_life_days"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "relationship broke recently"
+expect = "triggered"
+facts = { coint_pvalue_recent = 0.4, half_life_days = 10.0, max_holding_days = 20.0 }
+
+[[fixtures]]
+name = "reverts too slowly for the holding limit"
+expect = "triggered"
+facts = { coint_pvalue_recent = 0.01, half_life_days = 45.0, max_holding_days = 20.0 }
+
+[[fixtures]]
+name = "stable and quick"
+expect = "clear"
+facts = { coint_pvalue_recent = 0.01, half_life_days = 8.0, max_holding_days = 20.0 }
+
+[[fixtures]]
+name = "half-life not estimated"
+expect = "insufficient_context"
+facts = { coint_pvalue_recent = 0.02, max_holding_days = 20.0 }

@@ -1,0 +1,82 @@
+id = "FIN-MN-002"
+title = "A covariance matrix inverted with too few observations"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["linear_algebra", "optimization"]
+sources = ["ledoit-wolf-2004", "trefethen-bau-1997"]
+
+[applies_when]
+text = "A sample covariance matrix over many assets is inverted, or fed to an optimiser or hedge calculation."
+target_tags = ["portfolio", "risk", "model"]
+
+[[context_needed]]
+fact = "n_assets"
+type = "int"
+source = "tool"
+description = "Number of assets in the matrix."
+
+[[context_needed]]
+fact = "n_observations"
+type = "int"
+source = "tool"
+description = "Number of return observations used to estimate it."
+
+[[context_needed]]
+fact = "condition_number"
+type = "float"
+source = "tool"
+description = "Ratio of the largest to the smallest eigenvalue."
+
+[[context_needed]]
+fact = "shrinkage_used"
+type = "bool"
+source = "tool"
+description = "Whether a shrinkage, factor or other structured estimator is used instead of the raw sample matrix."
+
+[investigate]
+steps = [
+  "Count assets and observations behind the estimate.",
+  "Compute the condition number.",
+  "Recompute weights with a shrunk estimate and compare.",
+]
+calcs = ["eigen_decomposition", "covariance_shrinkage"]
+
+[trigger]
+expr = "not shrinkage_used and (n_observations < 3 * n_assets or condition_number > 10000)"
+text = "The raw sample matrix is used with few observations per asset or poor conditioning."
+
+[finding]
+pattern = "The matrix covers {n_assets} assets from {n_observations} observations, with condition number {condition_number}, and is used without shrinkage."
+
+[question]
+pattern = "Is a more stable, shrunk estimate acceptable even if it moves the weights you have now?"
+why_it_matters = "With few observations per asset the smallest eigenvalues are badly underestimated; inverting the matrix magnifies that error, so weights and hedge ratios swing on noise."
+
+[resolving_evidence]
+text = "A shrinkage or factor-model covariance, with weights compared before and after."
+
+[[reopen]]
+fact = "condition_number"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "50 assets, 60 days"
+expect = "triggered"
+facts = { n_assets = 50, n_observations = 60, condition_number = 300000.0, shrinkage_used = false }
+
+[[fixtures]]
+name = "long history, few assets"
+expect = "clear"
+facts = { n_assets = 10, n_observations = 750, condition_number = 40.0, shrinkage_used = false }
+
+[[fixtures]]
+name = "shrunk estimate"
+expect = "clear"
+facts = { n_assets = 50, n_observations = 60, condition_number = 300000.0, shrinkage_used = true }
+
+[[fixtures]]
+name = "history length unknown"
+expect = "insufficient_context"
+facts = { n_assets = 50, condition_number = 40.0, shrinkage_used = false }

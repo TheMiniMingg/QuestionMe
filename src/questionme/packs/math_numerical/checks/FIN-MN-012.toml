@@ -1,0 +1,70 @@
+id = "FIN-MN-012"
+title = "A first-order approximation used for a large move"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["calculus_and_approximation", "rates_and_time_value"]
+sources = ["hull-2021", "apostol-1969"]
+
+[applies_when]
+text = "Duration, delta or another first-order sensitivity estimates P/L or risk for a large move, such as a rate shock, a stress scenario or a move near expiry."
+target_tags = ["risk", "options", "position", "report"]
+
+[[context_needed]]
+fact = "second_order_included"
+type = "bool"
+source = "tool"
+description = "Whether convexity or gamma terms, or full revaluation, are used."
+
+[[context_needed]]
+fact = "approximation_error_share"
+type = "float"
+source = "tool"
+description = "Absolute gap between the linear estimate and full revaluation, as a share of the full revaluation, at the largest move used."
+
+[investigate]
+steps = [
+  "Find the moves the estimate is used for.",
+  "Fully revalue the position at those moves.",
+  "Compare with the first-order estimate.",
+]
+calcs = ["taylor_vs_full_reval", "bond_risk"]
+
+[trigger]
+expr = "not second_order_included and approximation_error_share > 0.1"
+text = "A first-order estimate is off by more than 10% at the moves it is used for."
+
+[finding]
+pattern = "At the largest move used, the first-order estimate misses full revaluation by {approximation_error_share} of the result, and no second-order term is included."
+
+[question]
+pattern = "Are the moves used here as large as the ones you actually worry about, or should bigger ones be added?"
+why_it_matters = "A Taylor expansion is accurate only near where it is taken; for large moves convexity and gamma dominate, so duration-only or delta-only estimates misstate losses, usually understating them for short-option books."
+
+[resolving_evidence]
+text = "Full revaluation, or at least second-order terms, for stress moves."
+
+[[reopen]]
+fact = "approximation_error_share"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "delta-only stress on a short-gamma book"
+expect = "triggered"
+facts = { second_order_included = false, approximation_error_share = 0.35 }
+
+[[fixtures]]
+name = "full revaluation used"
+expect = "clear"
+facts = { second_order_included = true, approximation_error_share = 0.35 }
+
+[[fixtures]]
+name = "small error"
+expect = "clear"
+facts = { second_order_included = false, approximation_error_share = 0.03 }
+
+[[fixtures]]
+name = "not revalued"
+expect = "insufficient_context"
+facts = { second_order_included = false }

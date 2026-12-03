@@ -1,7 +1,7 @@
 # Probability exam families. Fresh numbers each run; answers checked by the
 # tested calculation functions named in answer_check.
 pass_threshold = 0.8
-items_per_run = 16
+items_per_run = 32
 
 [[family]]
 id = "PS-EX-01"
@@ -53,3 +53,111 @@ randomized = ["rows", "which distortion is planted", "group sizes"]
 correct_answer = "The distortion named (spread hidden, dominant contributor, or Simpson reversal) with the recomputed median, contribution share or stratified comparison."
 answer_check = "calc:summary_statistics"
 planted_flaw = true
+
+[[family]]
+id = "PS-EX-07"
+judgement = "Turn a signal's hit rate into the probability it is right this time."
+setup = "A generated base rate, true-positive rate and false-positive rate, with a claim that quotes P(signal given event) as the signal's accuracy."
+randomized = ["base rate", "true-positive rate", "false-positive rate"]
+correct_answer = "P(event given signal) by Bayes' theorem, and the swapped conditional named."
+answer_check = "calc:bayes_posterior"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-08"
+judgement = "Decide whether a normal approximation for a mean or sum is good enough."
+setup = "Generated skewed or heavy-tailed returns (Student-t or lognormal) and a sample size."
+randomized = ["distribution", "degrees of freedom or skew", "sample size"]
+correct_answer = "Sample skew and kurtosis, the exact tail probability against the normal one, and whether the CLT approximation is adequate at this n."
+answer_check = "calc:clt_approximation_error"
+
+[[family]]
+id = "PS-EX-09"
+judgement = "Read a regression whose residuals break the OLS assumptions."
+setup = "A generated regression with autocorrelated or heteroskedastic residuals and its plain OLS output."
+randomized = ["coefficients", "residual autocorrelation", "variance pattern"]
+correct_answer = "The residual tests, the robust standard errors and which coefficients stay significant."
+answer_check = "calc:ols_regression"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-10"
+judgement = "Choose between a levels regression, a returns regression and a cointegration model."
+setup = "Generated pairs of series, some cointegrated and some independent random walks."
+randomized = ["which pairs cointegrate", "hedge ratio", "reversion speed"]
+correct_answer = "Which pairs cointegrate by Engle-Granger, the hedge ratio and the half-life for those that do, and the spurious pairs named."
+answer_check = "calc:engle_granger_test"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-11"
+judgement = "Forecast volatility when shocks cluster."
+setup = "A generated GARCH(1,1) return series and a forecast horizon."
+randomized = ["omega, alpha and beta", "recent shock", "horizon"]
+correct_answer = "The fitted persistence, the long-run volatility and the conditional forecast at the horizon."
+answer_check = "calc:garch_forecast"
+
+[[family]]
+id = "PS-EX-12"
+judgement = "Read a VaR backtest and compare VaR with Expected Shortfall."
+setup = "A generated P/L series with daily VaR forecasts at a stated level."
+randomized = ["P/L path", "VaR level", "tail thickness"]
+correct_answer = "The exceedance count against expected, the Kupiec and Christoffersen p-values, and Expected Shortfall over VaR."
+answer_check = "calc:var_backtest"
+
+[[family]]
+id = "PS-EX-13"
+judgement = "Estimate an extreme loss beyond the data."
+setup = "A generated heavy-tailed loss sample and a target quantile above the empirical range."
+randomized = ["tail index", "sample size", "threshold"]
+correct_answer = "A peaks-over-threshold estimate with its interval, compared with the empirical quantile."
+answer_check = "calc:evt_pot_fit"
+
+[[family]]
+id = "PS-EX-14"
+judgement = "Measure dependence in the tails, not just on average."
+setup = "Generated return pairs from a Gaussian or Student-t copula with the same correlation."
+randomized = ["copula", "correlation", "degrees of freedom"]
+correct_answer = "Correlation on the worst days, the empirical tail dependence, and which copula generated the data."
+answer_check = "calc:tail_dependence"
+
+[[family]]
+id = "PS-EX-15"
+judgement = "Size a bet when the edge is estimated, not known."
+setup = "A generated win probability with its standard error, a payoff ratio and a loss limit."
+randomized = ["win probability", "estimation error", "payoff ratio", "loss limit"]
+correct_answer = "Full Kelly, growth at half Kelly, the size where growth turns negative at the low end of the edge, and the ruin probability."
+answer_check = "calc:kelly_fraction"
+
+[[family]]
+id = "PS-EX-16"
+judgement = "Spot the hidden ruin in a doubling strategy."
+setup = "A generated doubling or averaging-down rule with a win probability at or below one half and a capital cap."
+randomized = ["win probability", "starting size", "capital cap", "rounds"]
+correct_answer = "The probability of a busting streak over the rounds, the expected value, and why the frequent small wins mislead."
+answer_check = "calc:gamblers_ruin"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-17"
+judgement = "Read regime persistence from a transition matrix."
+setup = "A generated two- or three-state transition count matrix."
+randomized = ["states", "transition counts"]
+correct_answer = "The transition probabilities with intervals, the stationary distribution and the expected time in each state."
+answer_check = "calc:markov_chain_stats"
+
+[[family]]
+id = "PS-EX-18"
+judgement = "Compare probability forecasters by proper scoring rules."
+setup = "Generated probability forecasts from two forecasters and the outcomes."
+randomized = ["forecasts", "outcomes", "which forecaster is sharper or better calibrated"]
+correct_answer = "Log loss and Brier score for each, and which forecaster is better calibrated and which is sharper."
+answer_check = "calc:scoring_rules"
+
+[[family]]
+id = "PS-EX-19"
+judgement = "Judge what a non-significant result can say."
+setup = "A generated test with an effect size, a sample size and a non-significant p-value."
+randomized = ["effect size", "sample size", "noise"]
+correct_answer = "The test's power, the minimum detectable effect, and whether the result can rule out an effect that matters."
+answer_check = "calc:power_analysis"

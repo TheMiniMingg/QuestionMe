@@ -14,7 +14,7 @@ this repo. Load them beside the built-in ones, so their `depends_on` resolves:
 ```
 <pack_id>/
   pack.toml          id, name, semver version, domain (0 = core reasoning,
-                     1-29 from the roadmap map), wave, check_prefix, depends_on
+                     1-30 from the roadmap map), wave, check_prefix, depends_on
   sources.toml       every public source the pack cites
   knowledge/*.md     paraphrased notes; every bullet cites [@source-key]
   checks/<ID>.toml   one check per file; the file name is the check id
@@ -92,7 +92,7 @@ sandbox; held-out items stay in the private repo.
 Checks and exams name calculation capabilities, not functions. The sandbox
 maps each name to a tested function. Wave 1 needs these:
 
-`assignment_scenario`, `availability_timing_test`, `bad_tick_scan`, `binomial_american`, `black_scholes`, `block_bootstrap`, `book_walk_cost`, `breakeven_win_rate`, `brier_score`, `calendar_replay`, `calibration_table`, `carried_value_scan`, `conditional_vs_base_rate`, `contribution_breakdown`, `correlation`, `cost_sensitivity`, `deflated_sharpe_ratio`, `distance_in_expected_moves`, `dividend_schedule`, `duplicate_scan`, `edge_interval`, `effective_sample_size`, `empirical_tail_frequency`, `ex_event_iv`, `expected_move`, `factor_regression`, `fill_gap`, `fill_rule_sensitivity`, `fill_source_breakdown`, `filled_only_record`, `freshness_history`, `greeks`, `halt_replay`, `hedged_pnl_simulation`, `idempotence_test`, `implementation_shortfall`, `implied_event_move`, `implied_volatility`, `intraday_spread_profile`, `iv_bid_ask_range`, `iv_by_strike`, `jump_detection`, `jump_diffusion_price`, `jump_test`, `kelly_fraction`, `lie_factor`, `markouts`, `min_variance_hedge_ratio`, `missing_rate`, `model_vs_quote_gap`, `moments`, `multiple_testing_correction`, `newey_west_tstat`, `option_price`, `payoff_decomposition`, `price_improvement`, `probability_of_backtest_overfitting`, `purged_split_check`, `quote_staleness`, `random_entry_baseline`, `realised_cost`, `rerun_with_missing_preserved`, `results_by_version`, `risk_neutral_probability`, `scenario_grid`, `sharpe_standard_error`, `spread_stats`, `stratified_comparison`, `stress_replay`, `summary_statistics`, `table_recompute`, `theta_projection`, `time_to_expiry`, `time_value`, `unadjusted_filter_rerun`, `unit_range_scan`, `universe_rebuild`, `vintage_comparison`, `vol_clustering_test`, `wilson_interval`, `window_sensitivity`
+`adf_test`, `arch_lm_test`, `assignment_scenario`, `availability_timing_test`, `bad_tick_scan`, `bayes_posterior`, `bayesian_update`, `binomial_american`, `black_scholes`, `block_bootstrap`, `bond_risk`, `book_walk_cost`, `breakeven_win_rate`, `brier_score`, `calendar_replay`, `calibration_table`, `carried_value_scan`, `clt_approximation_error`, `conditional_vs_base_rate`, `contribution_breakdown`, `correlation`, `cost_sensitivity`, `covariance_shrinkage`, `cross_validation`, `curve_bootstrap`, `decimal_reconciliation`, `deflated_sharpe_ratio`, `density_integral`, `distance_in_expected_moves`, `dividend_schedule`, `duplicate_scan`, `edge_interval`, `effect_size_interval`, `effective_sample_size`, `eigen_decomposition`, `empirical_tail_frequency`, `engle_granger_test`, `evt_pot_fit`, `ex_event_iv`, `expected_move`, `extrapolation_scan`, `factor_regression`, `fd_stability_check`, `fill_gap`, `fill_rule_sensitivity`, `fill_source_breakdown`, `filled_only_record`, `finite_difference_greeks`, `float_comparison_scan`, `freshness_history`, `gamblers_ruin`, `garch_forecast`, `greeks`, `half_life`, `halt_replay`, `hedged_pnl_simulation`, `hessian_analysis`, `idempotence_test`, `implementation_shortfall`, `implied_density`, `implied_event_move`, `implied_volatility`, `interpolation_overshoot`, `intraday_spread_profile`, `iv_bid_ask_range`, `iv_by_strike`, `jump_detection`, `jump_diffusion_price`, `jump_test`, `kelly_fraction`, `lie_factor`, `log_growth`, `logistic_fit`, `markouts`, `markov_chain_stats`, `min_variance_hedge_ratio`, `missing_rate`, `model_vs_quote_gap`, `moments`, `monte_carlo_error`, `multi_start_optimize`, `multiple_testing_correction`, `nearest_correlation`, `newey_west_tstat`, `no_arbitrage_bounds`, `ols_regression`, `optimizer_diagnostics`, `option_price`, `payoff_decomposition`, `power_analysis`, `price_improvement`, `prior_sensitivity`, `probability_of_backtest_overfitting`, `purged_split_check`, `qp_portfolio`, `quote_staleness`, `random_entry_baseline`, `rate_conversion`, `realised_cost`, `realised_volatility`, `rerun_with_missing_preserved`, `resampled_weights`, `residual_diagnostics`, `results_by_version`, `risk_neutral_probability`, `ruin_probability`, `scenario_grid`, `scoring_rules`, `sharpe_standard_error`, `sizing_sequence_scan`, `solver_audit`, `spread_stats`, `stratified_comparison`, `stress_correlation`, `stress_replay`, `summary_statistics`, `table_recompute`, `tail_dependence`, `taylor_vs_full_reval`, `theta_projection`, `time_to_expiry`, `time_value`, `tree_convergence`, `unadjusted_filter_rerun`, `unit_range_scan`, `universe_rebuild`, `var_backtest`, `var_es`, `vintage_comparison`, `vol_clustering_test`, `wilson_interval`, `window_sensitivity`
 
 ## Wave 1 packs
 
@@ -107,7 +107,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-CR-005 | high | logic_flaw | Declared intent differs from observed behaviour |
 | FIN-CR-006 | medium | assumption | No condition would show the plan is wrong |
 
-### Probability, statistics and data analysis (`probability@0.1.0`, domain 1)
+### Probability, statistics, econometrics and data analysis (`probability@0.2.0`, domain 1)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -122,6 +122,39 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-PS-009 | medium | data_quality | An average hides the spread behind it |
 | FIN-PS-010 | medium | data_quality | A chart distorts the size or timing of the effect |
 | FIN-PS-011 | high | logic_flaw | A total reverses inside its subgroups |
+| FIN-PS-012 | high | logic_flaw | A regression between trending series (spurious regression) |
+| FIN-PS-013 | high | assumption | A spread assumed to keep reverting |
+| FIN-PS-014 | medium | assumption | Constant volatility used while volatility clusters |
+| FIN-PS-015 | medium | logic_flaw | Significance from standard errors the residuals do not support |
+| FIN-PS-016 | medium | edge_case | A classifier fitted with too few events per predictor |
+| FIN-PS-017 | medium | assumption | A prior carries the conclusion |
+| FIN-PS-018 | medium | logic_flaw | Statistically significant but too small to matter |
+| FIN-PS-019 | medium | edge_case | Regime probabilities from a handful of switches |
+| FIN-PS-020 | high | missing_context | Value at Risk shown without the loss beyond it |
+| FIN-PS-021 | high | assumption | Value at Risk exceeded more often than it says |
+| FIN-PS-022 | high | assumption | Diversification counted at calm-market correlations |
+| FIN-PS-023 | medium | edge_case | An extreme loss estimated from too few extremes |
+| FIN-PS-024 | high | logic_flaw | A positive-expectancy bet that still shrinks capital |
+| FIN-PS-025 | high | edge_case | Size raised after losses (martingale betting) |
+
+### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.1.0`, domain 2)
+
+| Check | Severity | Kind | Title |
+|---|---|---|---|
+| FIN-DV-001 | high | edge_case | Short call can be assigned early ahead of a dividend |
+| FIN-DV-002 | high | edge_case | Short option near the strike into expiry (pin risk) |
+| FIN-DV-003 | high | assumption | Long premium through an event without modelling volatility crush |
+| FIN-DV-004 | medium | assumption | Calendar versus trading time is unclear across non-trading days |
+| FIN-DV-005 | high | logic_flaw | European formula used for an American option where it matters |
+| FIN-DV-006 | medium | logic_flaw | Risk-neutral odds presented as a forecast |
+| FIN-DV-007 | medium | edge_case | Short gamma near expiry judged from a single point |
+| FIN-DV-008 | medium | data_quality | Implied volatility backed out of stale or wide quotes |
+| FIN-DV-009 | medium | edge_case | Spread risk assumes the legs stay together |
+| FIN-DV-010 | medium | assumption | A hedge assumed to be perfect |
+| FIN-DV-011 | medium | missing_context | A packaged payoff not broken into its parts |
+| FIN-DV-012 | medium | assumption | Hedge on a different underlying than the risk |
+| FIN-DV-013 | medium | assumption | One volatility used for every strike |
+| FIN-DV-014 | high | assumption | Model assumptions treated as facts |
 
 ### Quantitative finance, research and backtesting (`backtesting@0.1.0`, domain 3)
 
@@ -154,25 +187,6 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DI-010 | medium | data_quality | Bad ticks and out-of-range values pass unchecked |
 | FIN-DI-011 | high | data_quality | Units or scale mixed between components |
 
-### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.1.0`, domain 2)
-
-| Check | Severity | Kind | Title |
-|---|---|---|---|
-| FIN-DV-001 | high | edge_case | Short call can be assigned early ahead of a dividend |
-| FIN-DV-002 | high | edge_case | Short option near the strike into expiry (pin risk) |
-| FIN-DV-003 | high | assumption | Long premium through an event without modelling volatility crush |
-| FIN-DV-004 | medium | assumption | Calendar versus trading time is unclear across non-trading days |
-| FIN-DV-005 | high | logic_flaw | European formula used for an American option where it matters |
-| FIN-DV-006 | medium | logic_flaw | Risk-neutral odds presented as a forecast |
-| FIN-DV-007 | medium | edge_case | Short gamma near expiry judged from a single point |
-| FIN-DV-008 | medium | data_quality | Implied volatility backed out of stale or wide quotes |
-| FIN-DV-009 | medium | edge_case | Spread risk assumes the legs stay together |
-| FIN-DV-010 | medium | assumption | A hedge assumed to be perfect |
-| FIN-DV-011 | medium | missing_context | A packaged payoff not broken into its parts |
-| FIN-DV-012 | medium | assumption | Hedge on a different underlying than the risk |
-| FIN-DV-013 | medium | assumption | One volatility used for every strike |
-| FIN-DV-014 | high | assumption | Model assumptions treated as facts |
-
 ### Market structure, microstructure, high-frequency trading and execution (`execution@0.1.0`, domain 17)
 
 | Check | Severity | Kind | Title |
@@ -190,3 +204,20 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-EX-011 | high | edge_case | Decisions and orders act on stale quotes |
 | FIN-EX-012 | high | assumption | Backtest fills resting orders on touch, ignoring the queue |
 
+### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.1.0`, domain 30)
+
+| Check | Severity | Kind | Title |
+|---|---|---|---|
+| FIN-MN-001 | high | data_quality | A covariance or correlation matrix that is not positive semi-definite |
+| FIN-MN-002 | high | edge_case | A covariance matrix inverted with too few observations |
+| FIN-MN-003 | high | assumption | Optimal weights swing on small input changes |
+| FIN-MN-004 | medium | edge_case | Optimiser output used without checking it converged |
+| FIN-MN-005 | medium | edge_case | A Monte Carlo result whose noise could flip the decision |
+| FIN-MN-006 | medium | edge_case | A tree or grid price not converged in its step count |
+| FIN-MN-007 | medium | edge_case | Finite-difference Greeks that depend on the bump |
+| FIN-MN-008 | medium | data_quality | Money handled in binary floating point |
+| FIN-MN-009 | high | edge_case | A solver returns a number where no solution exists |
+| FIN-MN-010 | medium | edge_case | A curve or surface used beyond its data |
+| FIN-MN-011 | high | logic_flaw | A rate quoted in one convention used in another |
+| FIN-MN-012 | medium | assumption | A first-order approximation used for a large move |
+| FIN-MN-013 | medium | data_quality | A probability density that does not add up to one or goes negative |

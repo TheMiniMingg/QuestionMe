@@ -1,0 +1,81 @@
+id = "FIN-MN-010"
+title = "A curve or surface used beyond its data"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["numerical_methods"]
+sources = ["hagan-west-2006", "runge-1901"]
+
+[applies_when]
+text = "An interpolated or fitted curve (a yield curve, a volatility smile or surface, a fitted polynomial) is evaluated to produce numbers that are used."
+target_tags = ["pricing", "options", "model", "data"]
+
+[[context_needed]]
+fact = "points_outside_range"
+type = "int"
+source = "tool"
+description = "Evaluations outside the range of quoted data, beyond the last strike or tenor."
+
+[[context_needed]]
+fact = "extrapolation_rule_stated"
+type = "bool"
+source = "tool"
+description = "Whether the code states how values beyond the data are set (flat, linear in total variance, and so on)."
+
+[[context_needed]]
+fact = "fit_overshoot"
+type = "float"
+source = "tool"
+description = "Largest overshoot of the fitted curve between data points, relative to the data range (0 for shape-preserving schemes)."
+
+[investigate]
+steps = [
+  "Log where the curve is evaluated against the range of its data.",
+  "Find the extrapolation rule in the code.",
+  "Measure overshoot between data points.",
+]
+calcs = ["extrapolation_scan", "interpolation_overshoot"]
+
+[trigger]
+expr = "(points_outside_range > 0 and not extrapolation_rule_stated) or fit_overshoot > 0.1"
+text = "The curve is used beyond its data with no stated rule, or overshoots between points."
+
+[finding]
+pattern = "{points_outside_range} evaluations fall outside the quoted data with no stated extrapolation rule, and the fit overshoots between points by {fit_overshoot} of the data range."
+
+[question]
+pattern = "Beyond the last quoted strike or tenor, how do you want the curve to behave?"
+why_it_matters = "High-degree fits oscillate between and beyond their points, and many schemes extrapolate wildly; numbers taken from there are artefacts of the method, not of the market."
+
+[resolving_evidence]
+text = "A shape-preserving interpolation and an explicit extrapolation rule, with values beyond the data flagged."
+
+[[reopen]]
+fact = "points_outside_range"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "fit_overshoot"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "silent extrapolation"
+expect = "triggered"
+facts = { points_outside_range = 12, extrapolation_rule_stated = false, fit_overshoot = 0.0 }
+
+[[fixtures]]
+name = "polynomial overshoot"
+expect = "triggered"
+facts = { points_outside_range = 0, extrapolation_rule_stated = true, fit_overshoot = 0.3 }
+
+[[fixtures]]
+name = "stated rule, smooth fit"
+expect = "clear"
+facts = { points_outside_range = 12, extrapolation_rule_stated = true, fit_overshoot = 0.02 }
+
+[[fixtures]]
+name = "evaluation points not logged"
+expect = "insufficient_context"
+facts = { extrapolation_rule_stated = false, fit_overshoot = 0.02 }

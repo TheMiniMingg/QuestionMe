@@ -1,14 +1,21 @@
 id = "probability"
-name = "Probability, statistics and data analysis"
-version = "0.1.0"
+name = "Probability, statistics, econometrics and data analysis"
+version = "0.2.0"
 domain = 1
 wave = 1
 check_prefix = "FIN-PS"
 depends_on = ["core_reasoning"]
 summary = """
-The statistical core every market domain uses: many signals tested at once,
-tiny samples, overlapping windows, the best of many backtests, fat tails,
-uncalibrated probabilities, ignored base rates, sizing from a point estimate,
-and analysis that misleads: averages that hide the spread, charts that distort,
-and totals that reverse inside their subgroups.
+The statistical core every market domain uses. Testing: many signals tested at
+once, tiny samples, overlapping windows, the best of many backtests, effects too
+small to trade, and significance from the wrong standard errors. Modelling:
+spurious regressions between trending series, spreads assumed to keep
+reverting, constant volatility where it clusters, classifiers with too few
+events, priors that decide the answer, and regimes read from a few switches.
+Tails and decisions: fat tails, VaR without what lies beyond it or never
+backtested, correlations that jump in a sell-off, extremes from too little
+data, uncalibrated probabilities, ignored base rates, positive-expectancy bets
+that still shrink capital, and martingale sizing. Analysis that misleads:
+averages that hide the spread, charts that distort, and totals that reverse
+inside their subgroups.
 """

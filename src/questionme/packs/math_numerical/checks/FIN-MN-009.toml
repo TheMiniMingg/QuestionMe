@@ -1,0 +1,75 @@
+id = "FIN-MN-009"
+title = "A solver returns a number where no solution exists"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["numerical_methods"]
+sources = ["brent-1973", "jaeckel-2015", "hull-2021"]
+
+[applies_when]
+text = "A root finder backs out an implied volatility, a yield or a break-even from a price."
+target_tags = ["options", "pricing", "data", "code"]
+
+[[context_needed]]
+fact = "inputs_outside_bounds"
+type = "int"
+source = "tool"
+description = "Inputs outside no-arbitrage bounds (an option price below intrinsic or above the underlying) for which a value was still returned."
+
+[[context_needed]]
+fact = "nonconverged_returned"
+type = "int"
+source = "tool"
+description = "Solver calls that hit their iteration limit but still returned a value."
+
+[investigate]
+steps = [
+  "Replay the solver on the target's recent inputs.",
+  "Check each input against its no-arbitrage bounds.",
+  "Count solves that hit the iteration limit but returned a value.",
+]
+calcs = ["implied_volatility", "no_arbitrage_bounds", "solver_audit"]
+
+[trigger]
+expr = "inputs_outside_bounds > 0 or nonconverged_returned > 0"
+text = "Values come back for impossible inputs or from solves that did not converge."
+
+[finding]
+pattern = "{inputs_outside_bounds} inputs outside no-arbitrage bounds and {nonconverged_returned} non-converged solves still returned a value instead of a marked failure."
+
+[question]
+pattern = "When a quote is bad, should those points be dropped from signals and surfaces, or kept with a flag?"
+why_it_matters = "A solver with no root to find, or that stops early, still returns its last guess; the guess looks like a valid implied volatility or yield and flows into signals and surfaces."
+
+[resolving_evidence]
+text = "Bracketed solvers that check bounds first and return a marked failure, with failure counts monitored."
+
+[[reopen]]
+fact = "inputs_outside_bounds"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "nonconverged_returned"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "vols returned for prices below intrinsic"
+expect = "triggered"
+facts = { inputs_outside_bounds = 5, nonconverged_returned = 0 }
+
+[[fixtures]]
+name = "non-converged solves returned"
+expect = "triggered"
+facts = { inputs_outside_bounds = 0, nonconverged_returned = 2 }
+
+[[fixtures]]
+name = "clean"
+expect = "clear"
+facts = { inputs_outside_bounds = 0, nonconverged_returned = 0 }
+
+[[fixtures]]
+name = "solver log not available"
+expect = "insufficient_context"
+facts = { inputs_outside_bounds = 0 }

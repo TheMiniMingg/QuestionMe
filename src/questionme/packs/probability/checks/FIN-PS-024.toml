@@ -1,0 +1,81 @@
+id = "FIN-PS-024"
+title = "A positive-expectancy bet that still shrinks capital"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["decision_math"]
+sources = ["kelly-1956", "peters-2019", "thorp-2006"]
+
+[applies_when]
+text = "A trade, sizing rule or strategy is justified by its expected value per bet."
+target_tags = ["sizing", "strategy", "decision", "position"]
+
+[[context_needed]]
+fact = "expected_value"
+type = "float"
+source = "tool"
+description = "Expected return per bet at the planned size, from the outcome distribution."
+
+[[context_needed]]
+fact = "expected_log_growth"
+type = "float"
+source = "tool"
+description = "Expected log growth of capital per bet at the planned size."
+
+[[context_needed]]
+fact = "prob_breach_loss_limit"
+type = "float"
+source = "tool"
+description = "Simulated probability that capital falls below the stated loss limit within a year of bets."
+
+[investigate]
+steps = [
+  "Build the outcome distribution per bet at the planned size.",
+  "Compute expected value and expected log growth.",
+  "Simulate a year of bets and count paths that breach the loss limit.",
+]
+calcs = ["kelly_fraction", "log_growth", "ruin_probability"]
+
+[trigger]
+expr = "expected_value > 0 and (expected_log_growth < 0 or prob_breach_loss_limit > 0.05)"
+text = "The average bet wins, but at this size capital shrinks on a typical path or the loss limit is often breached."
+
+[finding]
+pattern = "Each bet has positive expected value ({expected_value}), but at this size expected log growth is {expected_log_growth} and the chance of breaching the loss limit within a year is {prob_breach_loss_limit}."
+
+[question]
+pattern = "Is a {prob_breach_loss_limit} chance of hitting your loss limit an acceptable price for this edge at this size?"
+why_it_matters = "Wealth compounds, so for one account over time the growth rate matters, not the average across many parallel outcomes; oversized bets with positive expected value can make ruin likely."
+
+[resolving_evidence]
+text = "Size set from the growth rate and ruin probability (for example a fraction of Kelly), with the chosen trade-off recorded."
+
+[[reopen]]
+fact = "prob_breach_loss_limit"
+change = "absolute"
+threshold = 0.03
+
+[[reopen]]
+fact = "expected_log_growth"
+change = "absolute"
+threshold = 0.002
+
+[[fixtures]]
+name = "oversized: negative growth"
+expect = "triggered"
+facts = { expected_value = 0.02, expected_log_growth = -0.01, prob_breach_loss_limit = 0.2 }
+
+[[fixtures]]
+name = "growth positive but ruin likely"
+expect = "triggered"
+facts = { expected_value = 0.02, expected_log_growth = 0.005, prob_breach_loss_limit = 0.12 }
+
+[[fixtures]]
+name = "sized for growth"
+expect = "clear"
+facts = { expected_value = 0.02, expected_log_growth = 0.008, prob_breach_loss_limit = 0.01 }
+
+[[fixtures]]
+name = "growth not computed"
+expect = "insufficient_context"
+facts = { expected_value = 0.02, prob_breach_loss_limit = 0.01 }

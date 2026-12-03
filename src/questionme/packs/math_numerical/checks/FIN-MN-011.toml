@@ -1,0 +1,76 @@
+id = "FIN-MN-011"
+title = "A rate quoted in one convention used in another"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["rates_and_time_value"]
+sources = ["hull-2021", "isda-2006-definitions"]
+
+[applies_when]
+text = "An interest rate, dividend yield or discount rate is fed into a pricing, discounting or carry calculation."
+target_tags = ["pricing", "options", "model", "data"]
+
+[[context_needed]]
+fact = "quoted_convention"
+type = "str"
+source = "tool"
+description = "Compounding and day count of the rate as sourced, for example 'act/360 simple' or 'act/365 continuous'."
+
+[[context_needed]]
+fact = "formula_convention"
+type = "str"
+source = "tool"
+description = "Compounding and day count the formula assumes."
+
+[[context_needed]]
+fact = "value_gap_bps"
+type = "float"
+source = "tool"
+description = "Change in the computed value, in basis points of that value, after converting the rate correctly."
+
+[investigate]
+steps = [
+  "Trace the rate from its source to the formula.",
+  "Read the convention at each end.",
+  "Convert the rate and recompute the value.",
+]
+calcs = ["rate_conversion"]
+
+[trigger]
+expr = "quoted_convention != formula_convention and abs(value_gap_bps) > 1"
+text = "The rate's convention differs between source and formula, and the difference moves the value."
+
+[finding]
+pattern = "The rate is quoted as {quoted_convention} but used as {formula_convention}; converting it correctly changes the value by {value_gap_bps} basis points."
+
+[question]
+pattern = "Is this rate the right one for the horizon and the instrument, or a proxy you chose for convenience?"
+why_it_matters = "Simple, compounded and continuous rates and different day counts give different discount factors; at long horizons or high rates the error is material, and nothing in the code shows it."
+
+[resolving_evidence]
+text = "Rates converted to the formula's convention in one tested function, with the convention carried alongside the number."
+
+[[reopen]]
+fact = "value_gap_bps"
+change = "absolute"
+threshold = 2
+
+[[fixtures]]
+name = "simple act/360 used as continuous act/365"
+expect = "triggered"
+facts = { quoted_convention = "act/360 simple", formula_convention = "act/365 continuous", value_gap_bps = 6.5 }
+
+[[fixtures]]
+name = "same convention"
+expect = "clear"
+facts = { quoted_convention = "act/365 continuous", formula_convention = "act/365 continuous", value_gap_bps = 0.0 }
+
+[[fixtures]]
+name = "mismatch too small to matter"
+expect = "clear"
+facts = { quoted_convention = "act/360 simple", formula_convention = "act/365 continuous", value_gap_bps = 0.4 }
+
+[[fixtures]]
+name = "impact not computed"
+expect = "insufficient_context"
+facts = { quoted_convention = "act/360 simple", formula_convention = "act/365 continuous" }

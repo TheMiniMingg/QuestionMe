@@ -1,0 +1,76 @@
+id = "FIN-PS-014"
+title = "Constant volatility used while volatility clusters"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["time_series"]
+sources = ["engle-1982", "bollerslev-1986"]
+
+[applies_when]
+text = "A risk limit, stop distance, position size or VaR uses one long-run volatility number."
+target_tags = ["risk", "sizing", "position", "engine"]
+
+[[context_needed]]
+fact = "arch_lm_pvalue"
+type = "float"
+source = "tool"
+description = "Engle's ARCH LM test p-value on the return series."
+
+[[context_needed]]
+fact = "conditional_vol_used"
+type = "bool"
+source = "tool"
+description = "Whether the target updates volatility with recent data (EWMA, GARCH or a short window)."
+
+[[context_needed]]
+fact = "recent_to_longrun_vol"
+type = "float"
+source = "tool"
+description = "Recent 20-day realised volatility divided by the long-run figure the target uses."
+
+[investigate]
+steps = [
+  "Find the volatility input and how often it is updated.",
+  "Test the returns for ARCH effects.",
+  "Compare recent realised volatility with the figure in use.",
+]
+calcs = ["arch_lm_test", "garch_forecast", "realised_volatility"]
+
+[trigger]
+expr = "not conditional_vol_used and arch_lm_pvalue < 0.01 and (recent_to_longrun_vol > 1.5 or recent_to_longrun_vol < 0.67)"
+text = "Volatility clusters, the target holds it fixed, and current volatility is far from the fixed figure."
+
+[finding]
+pattern = "Volatility clusters in this series (ARCH test p = {arch_lm_pvalue}) and recent volatility is {recent_to_longrun_vol} times the fixed long-run figure the target uses."
+
+[question]
+pattern = "Should sizes and limits follow current volatility, or is the fixed long-run figure a deliberate choice?"
+why_it_matters = "Volatility comes in clusters; a fixed long-run figure under-sizes risk after a shock, when losses are largest, and over-restricts in calm periods."
+
+[resolving_evidence]
+text = "Sizing or limits that update with a conditional volatility estimate, or a recorded reason to keep them fixed."
+
+[[reopen]]
+fact = "recent_to_longrun_vol"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "fixed vol after a shock"
+expect = "triggered"
+facts = { conditional_vol_used = false, arch_lm_pvalue = 0.0001, recent_to_longrun_vol = 2.1 }
+
+[[fixtures]]
+name = "conditional vol already used"
+expect = "clear"
+facts = { conditional_vol_used = true, arch_lm_pvalue = 0.0001, recent_to_longrun_vol = 2.1 }
+
+[[fixtures]]
+name = "current vol near the fixed figure"
+expect = "clear"
+facts = { conditional_vol_used = false, arch_lm_pvalue = 0.0001, recent_to_longrun_vol = 1.1 }
+
+[[fixtures]]
+name = "ARCH test not run"
+expect = "insufficient_context"
+facts = { conditional_vol_used = false, recent_to_longrun_vol = 2.0 }
