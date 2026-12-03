@@ -81,7 +81,7 @@ scratch="$1"; setpriv="$2"; shift 2
 mount -n --bind "$scratch" "$scratch" || exit 97
 work="$scratch/.qm-hide"
 mkdir -p "$work" || exit 96
-n=0; cur_h=""; cur_t=""
+n=0; cur_h=""; cur_t=""; tab="$(printf '\t')"
 while IFS= read -r line; do
   case "$line" in
     H*) n=$((n+1)); cur_h="${line#H}"; cur_t="$work/$n"
@@ -90,6 +90,9 @@ while IFS= read -r line; do
     K*) k="${line#K}"; rel="${k#"$cur_h"}"
         mkdir -p "$cur_t$rel" || exit 94
         mount -n --bind "$k" "$cur_t$rel" || exit 94 ;;
+    L*) l="${line#L}"; lp="${l%%"$tab"*}"; lt="${l#*"$tab"}"; rel="${lp#"$cur_h"}"
+        mkdir -p "$(dirname "$cur_t$rel")" || exit 92
+        ln -s "$lt" "$cur_t$rel" || exit 92 ;;
     M) mount -n --move "$cur_t" "$cur_h" || exit 93 ;;
   esac
 done <<QMEOF
@@ -108,15 +111,42 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip("/") + "/")
 
 
-def linux_hide_plan(hide: Sequence[str], keep: Sequence[str]) -> str:
+def _symlinks_on_the_way(path: str) -> list[tuple[str, str]]:
+    """Every symlink met while resolving ``path``, as ``(link, its text)``, in the order
+    they are met. uv's virtual environments, for example, point at
+    ``.../uv/python/cpython-3.12-<platform>`` (a link to the exact version's folder)."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    todo = [path]
+    while todo:
+        cur = todo.pop()
+        parts = cur.split("/")
+        for i in range(2, len(parts) + 1):
+            prefix = "/".join(parts[:i])
+            if prefix in seen or not os.path.islink(prefix):
+                continue
+            seen.add(prefix)
+            target = os.readlink(prefix)
+            out.append((prefix, target))
+            resolved = os.path.join(os.path.dirname(prefix), target)
+            rest = "/".join(parts[i:])
+            todo.append(os.path.normpath(os.path.join(resolved, rest)) if rest else resolved)
+            break
+    return out
+
+
+def linux_hide_plan(hide: Sequence[str], keep: Sequence[str], links: Sequence[str] = ()) -> str:
     """The ``$QM_PLAN`` for :data:`LINUX_STRICT_SCRIPT`.
 
     Hidden folders that do not exist, cannot be entered, sit inside another hidden folder,
     or contain the root of a kept path above them are dropped; kept paths inside another
-    kept path are bound once with their parent.
+    kept path are bound once with their parent. Kept folders are bound by their real path,
+    so a symlink on the way to a kept path (or to one of ``links``, such as the Python
+    executable) that sits inside a hidden folder is recreated there; otherwise a virtual
+    environment whose ``python`` points through such a link could not start.
     """
-    for p in [*hide, *keep]:
-        if "\n" in p or not os.path.isabs(p):
+    for p in [*hide, *keep, *links]:
+        if "\n" in p or "\t" in p or not os.path.isabs(p):
             raise ValueError(f"sandbox: bad path for the Linux hide plan: {p!r}")
     hides = sorted(
         {os.path.realpath(h) for h in hide if os.path.isdir(h) and os.access(h, os.R_OK | os.X_OK)},
@@ -130,6 +160,13 @@ def linux_hide_plan(hide: Sequence[str], keep: Sequence[str]) -> str:
         if any(_under(k, h) is False and _under(h, k) for k in keeps):
             continue  # hiding it would hide a kept folder above it
         chosen.append(h)
+    symlinks: dict[str, str] = {}
+    for p in [*keep, *links]:
+        if os.path.lexists(p):
+            for link, target in _symlinks_on_the_way(p):
+                if "\n" in target or "\t" in target:
+                    continue
+                symlinks.setdefault(link, target)
     lines: list[str] = []
     for h in chosen:
         inside: list[str] = []
@@ -138,6 +175,10 @@ def linux_hide_plan(hide: Sequence[str], keep: Sequence[str]) -> str:
                 inside.append(k)
         lines.append("H" + h)
         lines += ["K" + k for k in inside]
+        for link, target in sorted(symlinks.items()):
+            # Only links that the hiding would remove and no bound folder already holds.
+            if _under(link, h) and link != h and not any(_under(link, k) for k in keeps):
+                lines.append(f"L{link}\t{target}")
         lines.append("M")
     return "\n".join(lines)
 

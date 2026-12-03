@@ -23,7 +23,7 @@ planted_flaw = true
 [[family]]
 id = "MR-EX-03"
 judgement = "Check whether a stock-bond hedge's correlation has been stable."
-setup = "Generated stock and bond return series whose correlation changes sign part-way."
+setup = "Generated stock and bond return series whose correlation changes part-way, often flipping sign."
 randomized = ["correlations by period", "volatilities", "window"]
 correct_answer = "Rolling correlations, their minimum and maximum, and the share of windows with positive correlation."
 answer_check = "calc:rolling_correlation"

@@ -251,7 +251,7 @@ class SubprocessSandbox:
             "MPLCONFIGDIR": scratch,
         }
         if strict is not None and self.isolation is Isolation.LINUX_NAMESPACES:
-            env["QM_PLAN"] = linux_hide_plan(strict.hide, strict.keep)
+            env["QM_PLAN"] = linux_hide_plan(strict.hide, strict.keep, links=(self.python,))
         if docker:
             env["PATH"] = os.environ.get("PATH", env["PATH"])
             env["HOME"] = os.environ.get("HOME", scratch)

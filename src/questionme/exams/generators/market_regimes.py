@@ -130,7 +130,8 @@ def rolling_corr(ctx: GenContext) -> ItemDraft:
     n = ctx.rng.choice([180, 240, 300])
     split = ctx.rng.randint(n // 3, 2 * n // 3)
     rho1 = round(ctx.rng.uniform(-0.6, -0.1), 2)
-    rho2 = round(ctx.rng.uniform(0.1, 0.6), 2)
+    # The second regime is sometimes still a (weaker) hedge, so the flag is not always true.
+    rho2 = round(ctx.rng.uniform(-0.6, 0.6), 2)
     vs, vb = ctx.rng.uniform(0.008, 0.015), ctx.rng.uniform(0.003, 0.007)
     stock, bond = [], []
     for k in range(n):

@@ -7,7 +7,7 @@ function, the function runs in an isolated worker, and the result comes back wit
 
 ## Tested functions
 
-`questionme.calc` registers 147 functions, named `area.function`. Each one has a Pydantic
+`questionme.calc` registers 258 functions in 34 areas, named `area.function`. Each one has a Pydantic
 input model and output model, a version, and at least one example that runs in the test
 suite. The ones with a published reference value (Hull's Black-Scholes example, statsmodels'
 HAC errors, Ledoit-Wolf's formula, and so on) are checked against it in
@@ -15,7 +15,7 @@ HAC errors, Ledoit-Wolf's formula, and so on) are checked against it in
 
 | Area | Count | What it covers |
 | --- | --- | --- |
-| `options` | 24 | Black-Scholes, Black-76, American trees, implied vol, Greeks by closed form and by bumping, put-call parity, no-arbitrage bounds, implied density (Breeden-Litzenberger), tree convergence, finite-difference stability, jump diffusion, event moves, scenario grids, Taylor vs full revaluation |
+| `options` | 25 | Black-Scholes, Black-76, American trees, implied vol, Greeks by closed form and by bumping, put-call parity, no-arbitrage bounds, implied density (Breeden-Litzenberger), tree convergence, finite-difference stability, jump diffusion, event moves, scenario grids, Taylor vs full revaluation |
 | `stats` | 35 | Wilson and bootstrap intervals, t and binomial tests, power analysis, multiple testing (Holm, BH), Newey-West, deflated Sharpe, Bayes updates and prior sensitivity, scoring rules and calibration, Simpson's-paradox checks, CLT error, Markov chains, tail dependence, gambler's ruin |
 | `linalg` | 8 | Covariance, Ledoit-Wolf shrinkage, Cholesky, PSD check, nearest correlation (Higham), eigen, SVD, solve |
 | `regression` | 7 | OLS with robust errors, residual diagnostics, logistic, MLE, factor regression, hedge ratios, cross-validation |
@@ -23,11 +23,23 @@ HAC errors, Ledoit-Wolf's formula, and so on) are checked against it in
 | `optimize` | 5 | Mean-variance, QP with shadow prices, resampled weights, Kelly and log growth |
 | `numerics` | 10 | Hessian classification, multi-start optimisation, KKT checks, solver audits, interpolation overshoot, extrapolation, density integrals, Decimal vs float, Monte Carlo error and variance reduction |
 | `montecarlo` | 4 | European options, hedged P&L, position outcomes, ruin probability |
-| `rates` | 4 | Bond price, duration, convexity and shocks, curve bootstrap, rate-convention conversion, time value of money |
+| `rates` | 8 | Bond price, duration, convexity and shocks, curve bootstrap, rate-convention conversion, time value of money, key-rate durations, callable bonds, carry and roll-down, constant-duration funds |
 | `risk` | 6 | VaR and ES, VaR backtests (Kupiec, Christoffersen, Basel zones), EVT peaks-over-threshold, drawdown, stress correlation and replay |
 | `backtest` | 9 | Look-ahead timing, cost sensitivity, PBO, purged splits, random-entry baselines, signal lag, survivorship (universe rebuild) |
 | `execution` | 14 | Spreads, markouts, implementation shortfall, book walks, fill-rule sensitivity, quote staleness |
 | `data` | 12 | Freshness, missing rates, duplicates, stale carried values, bad ticks, unit checks, vintage comparison, idempotence |
+
+Waves 2 and 3 added these areas (see the wave 2 and wave 3 pack docs for what each pack uses):
+
+| Area | Count | Area | Count | Area | Count |
+| --- | --- | --- | --- | --- | --- |
+| `account` | 5 | `behavior` | 4 | `betting` | 4 |
+| `credit` | 6 | `crypto` | 2 | `display` | 7 |
+| `events` | 3 | `flow` | 2 | `flows` | 6 |
+| `fundamentals` | 7 | `fx` | 7 | `game` | 1 |
+| `macro` | 8 | `ops` | 8 | `policy` | 5 |
+| `portfolio` | 4 | `process` | 3 | `regimes` | 6 |
+| `sector` | 6 | `tax` | 5 | `valuation` | 7 |
 
 ```python
 from questionme.calc import registry
@@ -45,7 +57,8 @@ Packs name **capabilities** (`calcs = ["wilson_interval"]`, `answer_check =
 "calc:universe_rebuild"`), not functions. `questionme.calc.capabilities.CAPABILITIES` maps
 each capability to one or more functions, preferred first; `functions_for(name)` looks one
 up. `tests/calc/test_registry.py` holds the 132 capabilities the wave 1 packs name and fails
-if one is missing or points at a function that is not registered.
+if one is missing or points at a function that is not registered; `tests/exams/test_pack_exams.py`
+does the same for every capability any pack names (the map holds 271 today).
 
 The review loop (W6) turns a result into facts by reading the **top-level keys** of its
 outputs and matching them to the `[[context_needed]]` facts a check declares. So outputs
