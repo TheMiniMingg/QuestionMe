@@ -110,6 +110,12 @@ class Review(Record):
     stop_reason: StopReason | None = None
     question_ids: list[RecordId] = Field(default_factory=list)
     finding_ids: list[RecordId] = Field(default_factory=list)
+    carried_question_ids: list[RecordId] = Field(default_factory=list)
+    """Questions from earlier reviews of this target that are still open (not asked again)."""
+    reopened_question_ids: list[RecordId] = Field(default_factory=list)
+    """Closed questions this review reopened because what they depend on changed."""
+    resumed_from: RecordId | None = None
+    """An interrupted review this one picks up from."""
 
     @model_validator(mode="after")
     def _stop_reason_when_done(self) -> Self:
