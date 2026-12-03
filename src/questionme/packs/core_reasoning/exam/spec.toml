@@ -1,0 +1,38 @@
+# Exam item families for core reasoning. A generator (built after the
+# foundation lands) creates fresh items from each family on every run.
+# Judgement is tested; any number is checked by calculation code.
+pass_threshold = 0.8
+items_per_run = 12
+
+[[family]]
+id = "CR-EX-01"
+judgement = "Find the linchpin assumption in a short argument."
+setup = "A generated argument of 4-6 premises leading to a market conclusion, where exactly one premise flips the conclusion if false."
+randomized = ["topic", "premise order", "which premise is the linchpin", "distractor premises"]
+correct_answer = "The premise whose negation flips the conclusion."
+answer_check = "rubric:linchpin_index"
+
+[[family]]
+id = "CR-EX-02"
+judgement = "Pick the boundary cases worth testing for a rule."
+setup = "A generated rule with numeric thresholds (for example 'exit if loss exceeds X% or days held reach N')."
+randomized = ["thresholds", "input types", "rule wording"]
+correct_answer = "The set of at-limit, just-past-limit and invalid inputs (zero, empty, missing, negative)."
+answer_check = "rubric:boundary_set_recall"
+
+[[family]]
+id = "CR-EX-03"
+judgement = "Spot a claim that its own cited table contradicts."
+setup = "A generated table of results plus three claims about it, one of which misreads direction, size or period."
+randomized = ["table values", "which claim is wrong", "kind of misreading"]
+correct_answer = "The misread claim and what the table actually shows."
+answer_check = "calc:table_recompute"
+planted_flaw = true
+
+[[family]]
+id = "CR-EX-04"
+judgement = "Say whether a call is falsifiable as written, and fix it if not."
+setup = "Generated trade theses, some with an invalidation level and date, some vague."
+randomized = ["ticker placeholder", "wording", "presence of level and date"]
+correct_answer = "Falsifiable or not, and a missing level or date named."
+answer_check = "rubric:falsifiable_label"

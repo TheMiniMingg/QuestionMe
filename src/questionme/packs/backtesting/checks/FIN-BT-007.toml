@@ -1,0 +1,69 @@
+id = "FIN-BT-007"
+title = "Price-level filters applied to back-adjusted prices"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["universe_and_survivorship"]
+sources = ["lopez-de-prado-2018"]
+
+[applies_when]
+text = "A backtest filters or sizes by price level (minimum price, price bands, strike selection by price) over a period with splits or dividends."
+target_tags = ["backtest", "universe", "options"]
+
+[[context_needed]]
+fact = "uses_price_level_rules"
+type = "bool"
+source = "tool"
+description = "Whether any rule depends on the price level rather than returns."
+
+[[context_needed]]
+fact = "prices_back_adjusted"
+type = "bool"
+source = "tool"
+description = "Whether the price series is back-adjusted for later splits or dividends."
+
+[investigate]
+steps = [
+  "Find rules that compare price levels with constants or pick strikes from price.",
+  "Check whether the series is adjusted, and for which corporate actions.",
+  "Rerun the filter on unadjusted prices and report which names or dates change.",
+]
+calcs = ["unadjusted_filter_rerun"]
+
+[trigger]
+expr = "uses_price_level_rules and prices_back_adjusted"
+text = "Price-level rules run on prices adjusted for corporate actions that had not happened yet."
+
+[finding]
+pattern = "Price-level rules run on back-adjusted prices; the names and dates that change on unadjusted prices are in the evidence."
+
+[question]
+pattern = "Should the level rules use the price as traded on each date, with returns still taken from the adjusted series?"
+why_it_matters = "A $5 filter on split-adjusted prices admits or excludes names using splits that happened later."
+
+[resolving_evidence]
+text = "Level rules computed on as-traded prices, results rerun."
+
+[[reopen]]
+fact = "prices_back_adjusted"
+change = "any"
+
+[[fixtures]]
+name = "min price on adjusted series"
+expect = "triggered"
+facts = { uses_price_level_rules = true, prices_back_adjusted = true }
+
+[[fixtures]]
+name = "as-traded prices"
+expect = "clear"
+facts = { uses_price_level_rules = true, prices_back_adjusted = false }
+
+[[fixtures]]
+name = "no level rules"
+expect = "clear"
+facts = { uses_price_level_rules = false, prices_back_adjusted = true }
+
+[[fixtures]]
+name = "adjustment unknown"
+expect = "insufficient_context"
+facts = { uses_price_level_rules = true }

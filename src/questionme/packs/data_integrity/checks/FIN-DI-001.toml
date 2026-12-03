@@ -1,0 +1,80 @@
+id = "FIN-DI-001"
+title = "A feed can fail without anyone noticing"
+version = "0.1.0"
+severity = "critical"
+kind = "data_quality"
+knowledge = ["monitoring_and_freshness"]
+sources = ["beyer-et-al-2016-sre", "polyzotis-et-al-2019", "sec-edgar-access"]
+
+[applies_when]
+text = "A system depends on a data feed, scraper, API or scheduled job whose output drives decisions or displays."
+target_tags = ["data", "system", "engine", "pipeline"]
+
+[[context_needed]]
+fact = "freshness_check_exists"
+type = "bool"
+source = "tool"
+description = "Whether something alerts when the feed's data stops changing or its newest timestamp gets too old (not only when the job errors)."
+
+[[context_needed]]
+fact = "data_age_minutes"
+type = "float"
+source = "tool"
+description = "Age of the newest record now, in minutes (measured during the review)."
+
+[[context_needed]]
+fact = "freshness_limit_minutes"
+type = "float"
+source = "tool"
+description = "Maximum acceptable age for this feed during market hours, from config or docs."
+
+[investigate]
+steps = [
+  "Find what alerts exist for the feed: errors only, or freshness and volume too.",
+  "Measure the newest record's age now and over recent runs from logs or snapshots.",
+  "Look for past gaps where the job succeeded but data did not change.",
+]
+calcs = ["freshness_history"]
+
+[trigger]
+expr = "not freshness_check_exists or data_age_minutes > freshness_limit_minutes"
+text = "No freshness check exists, or the data is already older than its limit."
+
+[finding]
+pattern = "Freshness check exists: {freshness_check_exists}. The newest record is {data_age_minutes} minutes old against a {freshness_limit_minutes}-minute limit; past silent gaps are listed in the evidence."
+
+[question]
+pattern = "How stale can this feed get before the decisions it drives become wrong, and who should be told when it crosses that line?"
+why_it_matters = "A job that succeeds while returning yesterday's data raises no error; only a freshness check catches it."
+
+[resolving_evidence]
+text = "A freshness alert with a stated limit, and a record of it firing on a test."
+
+[[reopen]]
+fact = "freshness_check_exists"
+change = "any"
+
+[[reopen]]
+fact = "data_age_minutes"
+change = "absolute"
+threshold = 60
+
+[[fixtures]]
+name = "error alerts only"
+expect = "triggered"
+facts = { freshness_check_exists = false, data_age_minutes = 5.0, freshness_limit_minutes = 30.0 }
+
+[[fixtures]]
+name = "check exists but data already stale"
+expect = "triggered"
+facts = { freshness_check_exists = true, data_age_minutes = 400.0, freshness_limit_minutes = 30.0 }
+
+[[fixtures]]
+name = "fresh and monitored"
+expect = "clear"
+facts = { freshness_check_exists = true, data_age_minutes = 4.0, freshness_limit_minutes = 30.0 }
+
+[[fixtures]]
+name = "monitored, age not measured"
+expect = "insufficient_context"
+facts = { freshness_check_exists = true, freshness_limit_minutes = 30.0 }

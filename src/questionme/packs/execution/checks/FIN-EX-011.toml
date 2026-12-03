@@ -1,0 +1,69 @@
+id = "FIN-EX-011"
+title = "Decisions and orders act on stale quotes"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["hft_latency_queue"]
+sources = ["budish-cramton-shim-2015", "hasbrouck-2007"]
+
+[applies_when]
+text = "An automated agent, schedule or person sends limit orders priced from quotes fetched earlier."
+target_tags = ["execution", "automation", "agent"]
+
+[[context_needed]]
+fact = "quote_to_order_seconds"
+type = "float"
+source = "tool"
+description = "Typical time between the quote used to price an order and the order reaching the broker (from logs)."
+
+[[context_needed]]
+fact = "requotes_before_send"
+type = "bool"
+source = "tool"
+description = "Whether the order is repriced or checked against a fresh quote just before sending."
+
+[investigate]
+steps = [
+  "Measure from logs the gap between the quote used and the order timestamp.",
+  "Compare the price used with the quote at send time for recent orders.",
+]
+calcs = ["quote_staleness"]
+
+[trigger]
+expr = "quote_to_order_seconds > 60 and not requotes_before_send"
+text = "Orders are priced from quotes over a minute old and not checked before sending."
+
+[finding]
+pattern = "Orders are priced from quotes about {quote_to_order_seconds} seconds old with no check before sending; the price drift between quote and send is in the evidence."
+
+[question]
+pattern = "Should stale orders be repriced from a fresh quote, or cancelled if the market has moved past a set amount?"
+why_it_matters = "Faster traders act on new information in milliseconds; a resting order at an old price fills mostly when that price has just become bad."
+
+[resolving_evidence]
+text = "A fresh-quote check before sending with a stated tolerance."
+
+[[reopen]]
+fact = "quote_to_order_seconds"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "picks priced at 11:00, sent at 11:20"
+expect = "triggered"
+facts = { quote_to_order_seconds = 1200.0, requotes_before_send = false }
+
+[[fixtures]]
+name = "re-quoted before send"
+expect = "clear"
+facts = { quote_to_order_seconds = 1200.0, requotes_before_send = true }
+
+[[fixtures]]
+name = "sent within seconds"
+expect = "clear"
+facts = { quote_to_order_seconds = 3.0, requotes_before_send = false }
+
+[[fixtures]]
+name = "timing not logged"
+expect = "insufficient_context"
+facts = { requotes_before_send = false }

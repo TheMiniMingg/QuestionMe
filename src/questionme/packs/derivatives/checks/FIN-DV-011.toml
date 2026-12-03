@@ -1,0 +1,75 @@
+id = "FIN-DV-011"
+title = "A packaged payoff not broken into its parts"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["hedging_and_replication"]
+sources = ["carr-madan-1998", "hull-2021", "stoll-1969"]
+
+[applies_when]
+text = "A position or product combines several pieces (covered calls, collars, ratio spreads, structured notes, income or buffer funds) and is judged as a whole."
+target_tags = ["options", "structured", "trade", "position"]
+
+[[context_needed]]
+fact = "legs_or_embedded_options"
+type = "int"
+source = "tool"
+description = "Number of option components in the payoff, counting embedded ones in a product."
+
+[[context_needed]]
+fact = "short_option_components"
+type = "int"
+source = "tool"
+description = "How many of those components are short options."
+
+[[context_needed]]
+fact = "decomposition_shown"
+type = "bool"
+source = "tool"
+description = "Whether the analysis lists each component and its risk (Greeks, worst case)."
+
+[investigate]
+steps = [
+  "Decompose the payoff into stock, bonds and plain options (static replication).",
+  "Price each part and list which are short, with their Greeks and worst case.",
+]
+calcs = ["payoff_decomposition", "greeks"]
+
+[trigger]
+expr = "legs_or_embedded_options > 1 and short_option_components > 0 and not decomposition_shown"
+text = "A payoff with short option parts is judged as a whole without listing what is sold."
+
+[finding]
+pattern = "This payoff contains {legs_or_embedded_options} option parts, {short_option_components} of them short; the decomposition with each part's risk is in the evidence."
+
+[question]
+pattern = "Seeing which options are sold, are those the risks you meant to take on, at the premium they bring in?"
+why_it_matters = "Packaged payoffs often hide sold options whose risk only shows when the parts are listed."
+
+[resolving_evidence]
+text = "The decomposition reviewed and the short components accepted or hedged."
+
+[[reopen]]
+fact = "short_option_components"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "buffer product with embedded short calls"
+expect = "triggered"
+facts = { legs_or_embedded_options = 3, short_option_components = 2, decomposition_shown = false }
+
+[[fixtures]]
+name = "long-only option combo"
+expect = "clear"
+facts = { legs_or_embedded_options = 2, short_option_components = 0, decomposition_shown = false }
+
+[[fixtures]]
+name = "decomposed"
+expect = "clear"
+facts = { legs_or_embedded_options = 3, short_option_components = 2, decomposition_shown = true }
+
+[[fixtures]]
+name = "components not counted"
+expect = "insufficient_context"
+facts = { decomposition_shown = false }

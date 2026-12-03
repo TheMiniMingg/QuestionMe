@@ -1,0 +1,65 @@
+id = "FIN-PS-011"
+title = "A total reverses inside its subgroups"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["data_analysis"]
+sources = ["simpson-1951", "bickel-hammel-oconnell-1975"]
+
+[applies_when]
+text = "A pooled comparison (engine A versus B, calls versus puts, this year versus last) is used to choose between options, and the data split into natural subgroups (regime, sector, holding period, size)."
+target_tags = ["track_record", "research", "report", "engine"]
+
+[[context_needed]]
+fact = "subgroups_checked"
+type = "int"
+source = "tool"
+description = "Number of natural subgroups the comparison was recomputed in."
+
+[[context_needed]]
+fact = "subgroups_reversed"
+type = "int"
+source = "tool"
+description = "Subgroups where the comparison points the other way from the pooled result."
+
+[investigate]
+steps = [
+  "Identify the natural subgroups (market regime, sector, holding period, position size, engine version).",
+  "Recompute the comparison within each subgroup and note the group sizes.",
+  "Flag reversals and whether group sizes differ between the two sides.",
+]
+calcs = ["stratified_comparison"]
+
+[trigger]
+expr = "subgroups_checked > 1 and subgroups_reversed * 2 > subgroups_checked"
+text = "The pooled comparison points one way while most subgroups point the other."
+
+[finding]
+pattern = "The pooled result points the other way from {subgroups_reversed} of {subgroups_checked} subgroups, because the two sides are spread differently across those groups (table in the evidence)."
+
+[question]
+pattern = "Which question is the decision really about: the pooled mix as it happened, or the comparison within like-for-like groups?"
+why_it_matters = "A total can favour one option only because that option was used more in easy conditions."
+
+[resolving_evidence]
+text = "The stratified comparison shown next to the pooled one, with the decision based on the one that matches the question."
+
+[[reopen]]
+fact = "subgroups_reversed"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "engine A wins overall, loses in 3 of 4 regimes"
+expect = "triggered"
+facts = { subgroups_checked = 4, subgroups_reversed = 3 }
+
+[[fixtures]]
+name = "one minor reversal"
+expect = "clear"
+facts = { subgroups_checked = 4, subgroups_reversed = 1 }
+
+[[fixtures]]
+name = "no subgroups examined yet"
+expect = "insufficient_context"
+facts = { subgroups_reversed = 3 }

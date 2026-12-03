@@ -1,0 +1,70 @@
+id = "FIN-MN-001"
+title = "A covariance or correlation matrix that is not positive semi-definite"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["linear_algebra"]
+sources = ["higham-2002-nearest-correlation", "golub-van-loan-2013"]
+
+[applies_when]
+text = "A covariance or correlation matrix feeds risk, an optimiser or a simulation, especially one assembled pairwise, from mixed windows, or edited by hand."
+target_tags = ["risk", "portfolio", "model", "simulation"]
+
+[[context_needed]]
+fact = "min_eigenvalue"
+type = "float"
+source = "tool"
+description = "Smallest eigenvalue of the matrix as used, on the correlation scale."
+
+[[context_needed]]
+fact = "repaired"
+type = "bool"
+source = "tool"
+description = "Whether the code projects the matrix to the nearest valid one, or stops with an error, before use."
+
+[investigate]
+steps = [
+  "Rebuild the matrix exactly as the target uses it.",
+  "Compute its eigenvalues.",
+  "If any is negative, compute the nearest correlation matrix and the largest entry change.",
+]
+calcs = ["eigen_decomposition", "nearest_correlation"]
+
+[trigger]
+expr = "min_eigenvalue < -1e-08 and not repaired"
+text = "The matrix has a negative eigenvalue and is used without repair."
+
+[finding]
+pattern = "The matrix has a negative eigenvalue ({min_eigenvalue}) and is used without repair, so some portfolio has negative variance under it."
+
+[question]
+pattern = "When the matrix is repaired, which correlations should give way: the pairwise or stale estimates, or the ones you set by hand?"
+why_it_matters = "A negative eigenvalue implies a portfolio with negative variance; optimisers exploit it, Cholesky fails, and simulations produce impossible draws."
+
+[resolving_evidence]
+text = "Correlations estimated on one common window, or a nearest-correlation repair with the size of the change reported."
+
+[[reopen]]
+fact = "min_eigenvalue"
+change = "absolute"
+threshold = 0.005
+
+[[fixtures]]
+name = "pairwise matrix with a negative eigenvalue"
+expect = "triggered"
+facts = { min_eigenvalue = -0.03, repaired = false }
+
+[[fixtures]]
+name = "valid matrix"
+expect = "clear"
+facts = { min_eigenvalue = 0.02, repaired = false }
+
+[[fixtures]]
+name = "repaired before use"
+expect = "clear"
+facts = { min_eigenvalue = -0.03, repaired = true }
+
+[[fixtures]]
+name = "eigenvalues not computed"
+expect = "insufficient_context"
+facts = { repaired = false }

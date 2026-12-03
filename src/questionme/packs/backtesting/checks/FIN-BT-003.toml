@@ -1,0 +1,70 @@
+id = "FIN-BT-003"
+title = "Fills at model prices where no historical quote exists"
+version = "0.1.0"
+severity = "critical"
+kind = "assumption"
+knowledge = ["costs_and_baselines"]
+sources = ["arnott-harvey-markowitz-2019", "lopez-de-prado-2018"]
+
+[applies_when]
+text = "A backtest trades instruments (often options) for which some or all historical bid and ask quotes are missing."
+target_tags = ["backtest", "options", "engine"]
+
+[[context_needed]]
+fact = "model_priced_fill_share"
+type = "float"
+source = "tool"
+description = "Share of simulated fills (0 to 1) priced by a model rather than a recorded quote."
+
+[[context_needed]]
+fact = "model_fills_reported_separately"
+type = "bool"
+source = "tool"
+description = "Whether results are reported with and without model-priced fills."
+
+[investigate]
+steps = [
+  "Trace each simulated fill to its price source: recorded quote or model.",
+  "Recompute results on quote-priced fills only.",
+  "Compare model prices with real quotes where both exist, and report the typical gap.",
+]
+calcs = ["fill_source_breakdown", "model_vs_quote_gap"]
+
+[trigger]
+expr = "model_priced_fill_share > 0 and not model_fills_reported_separately"
+text = "Some fills use model prices and the results mix them with real-quote fills."
+
+[finding]
+pattern = "{model_priced_fill_share} of simulated fills use model prices, mixed into the headline result; results on quote-priced fills only and the model-to-quote gap are in the evidence."
+
+[question]
+pattern = "Should the headline result be the quote-only one until model prices are shown to match real fills?"
+why_it_matters = "Filling at the model's price assumes the edge the backtest is meant to test."
+
+[resolving_evidence]
+text = "Results reported on quote-priced fills only, or a validated model-to-quote gap applied as a cost."
+
+[[reopen]]
+fact = "model_priced_fill_share"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "40% of option fills at model price"
+expect = "triggered"
+facts = { model_priced_fill_share = 0.4, model_fills_reported_separately = false }
+
+[[fixtures]]
+name = "all fills from recorded quotes"
+expect = "clear"
+facts = { model_priced_fill_share = 0.0, model_fills_reported_separately = false }
+
+[[fixtures]]
+name = "reported separately"
+expect = "clear"
+facts = { model_priced_fill_share = 0.4, model_fills_reported_separately = true }
+
+[[fixtures]]
+name = "fill sources not traced"
+expect = "insufficient_context"
+facts = { model_fills_reported_separately = false }

@@ -1,0 +1,69 @@
+id = "FIN-BT-005"
+title = "Costs missing or never checked against real fills"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["costs_and_baselines"]
+sources = ["novy-marx-velikov-2016"]
+
+[applies_when]
+text = "A backtest or projection reports returns for a strategy that trades."
+target_tags = ["backtest", "engine", "strategy"]
+
+[[context_needed]]
+fact = "costs_modelled"
+type = "bool"
+source = "tool"
+description = "Whether commissions, spreads and slippage are deducted."
+
+[[context_needed]]
+fact = "cost_model_checked_against_fills"
+type = "bool"
+source = "tool"
+description = "Whether the cost model was compared with real fills (when any exist)."
+
+[investigate]
+steps = [
+  "Find the cost model: fixed, spread-based, or none.",
+  "If real fills exist, compute realised cost per trade (fill versus decision-time mid) and compare.",
+  "Rerun results with the realised cost.",
+]
+calcs = ["realised_cost", "cost_sensitivity"]
+
+[trigger]
+expr = "not costs_modelled or not cost_model_checked_against_fills"
+text = "Costs are missing, or the assumed costs were never checked against real fills."
+
+[finding]
+pattern = "Costs modelled: {costs_modelled}. Checked against real fills: {cost_model_checked_against_fills}. Results under realised costs are in the evidence where fills exist."
+
+[question]
+pattern = "At the cost level shown in the evidence, is this strategy still worth running, and at what cost per trade would you stop?"
+why_it_matters = "Many published anomalies lose most of their profit after realistic trading costs, especially high-turnover ones."
+
+[resolving_evidence]
+text = "A cost model fitted to real fills and results rerun with it."
+
+[[reopen]]
+fact = "cost_model_checked_against_fills"
+change = "any"
+
+[[fixtures]]
+name = "no costs"
+expect = "triggered"
+facts = { costs_modelled = false }
+
+[[fixtures]]
+name = "flat assumed cost never checked"
+expect = "triggered"
+facts = { costs_modelled = true, cost_model_checked_against_fills = false }
+
+[[fixtures]]
+name = "fitted to real fills"
+expect = "clear"
+facts = { costs_modelled = true, cost_model_checked_against_fills = true }
+
+[[fixtures]]
+name = "cost model exists, check unknown"
+expect = "insufficient_context"
+facts = { costs_modelled = true }

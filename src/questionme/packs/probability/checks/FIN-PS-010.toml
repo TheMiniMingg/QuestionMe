@@ -1,0 +1,74 @@
+id = "FIN-PS-010"
+title = "A chart distorts the size or timing of the effect"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["data_analysis"]
+sources = ["tufte-2001"]
+
+[applies_when]
+text = "A chart or table drives a judgement (performance chart, equity curve, comparison bar chart, dashboard tile)."
+target_tags = ["dashboard", "report", "track_record", "chart"]
+
+[[context_needed]]
+fact = "lie_factor"
+type = "float"
+source = "tool"
+description = "Size of the effect as drawn divided by size of the effect in the data (1.0 is faithful), measured from the chart spec or rendered output."
+
+[[context_needed]]
+fact = "window_matches_full_history"
+type = "bool"
+source = "tool"
+description = "Whether the chart's window covers the full available history, or the same result holds over the full history."
+
+[investigate]
+steps = [
+  "Read the chart's spec or code: axis ranges, baseline, scale, window and any filters.",
+  "Compute the lie factor for the main comparison (truncated axis, area scaling).",
+  "Recompute the headline over the full available history and over a few other start dates.",
+]
+calcs = ["lie_factor", "window_sensitivity"]
+
+[trigger]
+expr = "lie_factor > 1.5 or lie_factor < 0.67 or not window_matches_full_history"
+text = "The chart exaggerates or shrinks the effect by more than half, or its window gives a different result than the full history."
+
+[finding]
+pattern = "The chart draws the effect at {lie_factor} times its size in the data. Same result over the full history: {window_matches_full_history}."
+
+[question]
+pattern = "Was this window or axis chosen for a reason, and would the decision it supports change if the chart showed the full history at true scale?"
+why_it_matters = "A truncated axis or a flattering start date changes the story without changing the data."
+
+[resolving_evidence]
+text = "The chart redrawn at true scale over the full history, or a stated reason for the window."
+
+[[reopen]]
+fact = "lie_factor"
+change = "relative"
+threshold = 0.2
+
+[[reopen]]
+fact = "window_matches_full_history"
+change = "any"
+
+[[fixtures]]
+name = "truncated axis triples the gap"
+expect = "triggered"
+facts = { lie_factor = 3.2, window_matches_full_history = true }
+
+[[fixtures]]
+name = "flattering start date"
+expect = "triggered"
+facts = { lie_factor = 1.0, window_matches_full_history = false }
+
+[[fixtures]]
+name = "faithful chart"
+expect = "clear"
+facts = { lie_factor = 1.05, window_matches_full_history = true }
+
+[[fixtures]]
+name = "chart spec not readable"
+expect = "insufficient_context"
+facts = { window_matches_full_history = true }

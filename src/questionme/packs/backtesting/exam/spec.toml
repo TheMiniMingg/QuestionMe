@@ -1,0 +1,46 @@
+# Backtesting exam families: find the planted flaw, pick the right test.
+pass_threshold = 0.8
+items_per_run = 16
+
+[[family]]
+id = "BT-EX-01"
+judgement = "Find the look-ahead in a backtest."
+setup = "A generated backtest spec and data timeline where one input is joined on period end or a revised vintage."
+randomized = ["inputs", "which input leaks", "lag sizes"]
+correct_answer = "The leaking input, its true availability time, and the rerun result after lagging it."
+answer_check = "calc:availability_timing_test"
+planted_flaw = true
+
+[[family]]
+id = "BT-EX-02"
+judgement = "Spot survivorship in a universe."
+setup = "A generated universe history with delistings, and a study that uses the final membership."
+randomized = ["membership changes", "delisting returns"]
+correct_answer = "Survivorship identified and the return difference on the point-in-time universe."
+answer_check = "calc:universe_rebuild"
+planted_flaw = true
+
+[[family]]
+id = "BT-EX-03"
+judgement = "Judge a tuned strategy with a holdout."
+setup = "Generated in-sample and out-of-sample results for a grid of parameters, with label horizon and split dates."
+randomized = ["grid size", "results", "embargo", "horizon"]
+correct_answer = "Whether the split leaks, the overfitting estimate, and whether the chosen setting holds up out of sample."
+answer_check = "calc:probability_of_backtest_overfitting"
+
+[[family]]
+id = "BT-EX-04"
+judgement = "Separate alpha from factor exposure."
+setup = "Generated strategy returns built from factor loadings plus noise (with or without a true intercept) and the factor series."
+randomized = ["loadings", "true intercept", "noise"]
+correct_answer = "The loadings, the intercept and whether it is significant."
+answer_check = "calc:factor_regression"
+
+[[family]]
+id = "BT-EX-05"
+judgement = "Recognise a risk premium in a calm sample."
+setup = "A generated short-option strategy record without a stress period and a stress window to replay."
+randomized = ["strikes", "premium", "stress path"]
+correct_answer = "Short-tail exposure identified and the replayed stress loss."
+answer_check = "calc:stress_replay"
+planted_flaw = true

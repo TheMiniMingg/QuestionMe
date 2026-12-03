@@ -1,0 +1,68 @@
+id = "FIN-EX-009"
+title = "Nobody knows who fills the order or how well"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["market_structure"]
+sources = ["bryzgalova-pavlova-sikorskaya-2023", "finra-rule-5310", "sec-2018-rule-606", "sec-2024-rule-605", "battalio-corwin-jennings-2016"]
+
+[applies_when]
+text = "Orders go through a retail broker (including commission-free and paper accounts used as a model for live trading)."
+target_tags = ["execution", "broker", "options"]
+
+[[context_needed]]
+fact = "routing_reviewed"
+type = "bool"
+source = "tool"
+description = "Whether the broker's public order-routing report (venues and payments for order flow) was read for this order type."
+
+[[context_needed]]
+fact = "execution_quality_compared"
+type = "bool"
+source = "tool"
+description = "Whether the user's fills or the public execution quality reports were compared with the quote at order time."
+
+[investigate]
+steps = [
+  "Read the broker's public routing report for options and stocks: venues, share of flow, payments received.",
+  "Compare the user's fills with the quote at order time (price improvement or disimprovement).",
+]
+calcs = ["price_improvement"]
+
+[trigger]
+expr = "not routing_reviewed or not execution_quality_compared"
+text = "Where orders go, or how well they fill against the quote, has not been checked."
+
+[finding]
+pattern = "Routing report read: {routing_reviewed}. Fills compared with quotes: {execution_quality_compared}. The routing venues, payments and measured price improvement are in the evidence."
+
+[question]
+pattern = "Given where your orders go and how they fill, is this broker right for the option sizes you plan to trade?"
+why_it_matters = "Most retail option orders are filled by a few wholesalers that pay for the flow; execution quality differs by broker and order type."
+
+[resolving_evidence]
+text = "Routing report reviewed and fills compared with quotes, repeated after any broker change."
+
+[[reopen]]
+fact = "execution_quality_compared"
+change = "any"
+
+[[fixtures]]
+name = "never looked"
+expect = "triggered"
+facts = { routing_reviewed = false, execution_quality_compared = false }
+
+[[fixtures]]
+name = "routing read, fills not compared"
+expect = "triggered"
+facts = { routing_reviewed = true, execution_quality_compared = false }
+
+[[fixtures]]
+name = "both done"
+expect = "clear"
+facts = { routing_reviewed = true, execution_quality_compared = true }
+
+[[fixtures]]
+name = "routing read, comparison unknown"
+expect = "insufficient_context"
+facts = { routing_reviewed = true }

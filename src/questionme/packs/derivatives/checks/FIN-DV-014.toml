@@ -1,0 +1,75 @@
+id = "FIN-DV-014"
+title = "Model assumptions treated as facts"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["stochastic_calculus", "pricing_models"]
+sources = ["black-scholes-1973", "merton-1976", "heston-1993", "shreve-2004"]
+
+[applies_when]
+text = "An engine or analysis uses a continuous-time model (geometric Brownian motion, Black-Scholes, a lognormal band, a simulated path) to price, size or forecast, and treats its outputs as exact."
+target_tags = ["options", "engine", "pricing", "risk", "simulation"]
+
+[[context_needed]]
+fact = "constant_vol_diffusion_assumed"
+type = "bool"
+source = "tool"
+description = "Whether the model assumes constant volatility and continuous paths (no jumps)."
+
+[[context_needed]]
+fact = "jumps_or_vol_clustering_found"
+type = "bool"
+source = "tool"
+description = "Whether the underlying's data show gaps (moves beyond 4 standard deviations, earnings gaps) or volatility clustering, tested in the sandbox."
+
+[[context_needed]]
+fact = "assumption_impact_tested"
+type = "bool"
+source = "tool"
+description = "Whether outputs were compared with a jump or stochastic-volatility model, or with empirical paths."
+
+[investigate]
+steps = [
+  "List the model's assumptions: constant volatility, no jumps, continuous hedging, lognormal prices.",
+  "Test the underlying's history for gaps and volatility clustering.",
+  "Recompute the key outputs under a jump-diffusion model or with empirical paths and report the difference.",
+]
+calcs = ["jump_test", "vol_clustering_test", "jump_diffusion_price"]
+
+[trigger]
+expr = "constant_vol_diffusion_assumed and jumps_or_vol_clustering_found and not assumption_impact_tested"
+text = "The model assumes smooth constant-volatility paths, the data show jumps or clustering, and nobody measured the difference it makes."
+
+[finding]
+pattern = "The model assumes constant volatility and no jumps, but the underlying shows gaps or volatility clustering; outputs under a jump-diffusion model or empirical paths are in the evidence."
+
+[question]
+pattern = "Do the decisions this model drives still hold under the alternative outputs shown, especially around earnings and gap days?"
+why_it_matters = "Black-Scholes is exact only under its assumptions; jumps and changing volatility make tails fatter and hedges imperfect, exactly when it matters."
+
+[resolving_evidence]
+text = "Outputs compared under a model with jumps or stochastic volatility, and decisions shown to hold or adjusted."
+
+[[reopen]]
+fact = "jumps_or_vol_clustering_found"
+change = "any"
+
+[[fixtures]]
+name = "lognormal bands on a stock that gaps on earnings"
+expect = "triggered"
+facts = { constant_vol_diffusion_assumed = true, jumps_or_vol_clustering_found = true, assumption_impact_tested = false }
+
+[[fixtures]]
+name = "data consistent with the model"
+expect = "clear"
+facts = { constant_vol_diffusion_assumed = true, jumps_or_vol_clustering_found = false, assumption_impact_tested = false }
+
+[[fixtures]]
+name = "impact tested"
+expect = "clear"
+facts = { constant_vol_diffusion_assumed = true, jumps_or_vol_clustering_found = true, assumption_impact_tested = true }
+
+[[fixtures]]
+name = "data not tested yet"
+expect = "insufficient_context"
+facts = { constant_vol_diffusion_assumed = true, assumption_impact_tested = false }

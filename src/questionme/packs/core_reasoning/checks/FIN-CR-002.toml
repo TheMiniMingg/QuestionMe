@@ -1,0 +1,64 @@
+id = "FIN-CR-002"
+title = "Boundary inputs are not tested"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["edge_cases"]
+sources = ["myers-2011-testing"]
+
+[applies_when]
+text = "The target is code or a rule that takes numeric, date or list inputs with limits (zero, empty, at the strike, at the close, crossing zero)."
+target_tags = ["engine", "code", "rule"]
+
+[[context_needed]]
+fact = "boundary_cases_identified"
+type = "int"
+source = "tool"
+description = "Boundary or invalid-input cases identified for the target's inputs (zero, negative, empty, missing, at a limit, just past a limit)."
+
+[[context_needed]]
+fact = "boundary_cases_tested"
+type = "int"
+source = "tool"
+description = "How many of those cases a test or a recorded run exercises."
+
+[investigate]
+steps = [
+  "Enumerate each input's valid range and its edges; add the invalid classes (empty, missing, negative, wrong type).",
+  "Search the tests and recorded runs for cases at each edge.",
+  "Where possible, run the untested edge in the sandbox against fake data and record the result.",
+]
+
+[trigger]
+expr = "boundary_cases_identified > boundary_cases_tested"
+text = "Some boundary or invalid-input cases have no test or recorded run."
+
+[finding]
+pattern = "{boundary_cases_tested} of {boundary_cases_identified} boundary cases are covered by a test or recorded run; sandbox results for the others are in the evidence."
+
+[question]
+pattern = "Is the behaviour shown at the untested edges what you intend, or should those inputs be rejected?"
+why_it_matters = "Errors cluster at the edges of input ranges; the middle of the range is rarely where things break."
+
+[resolving_evidence]
+text = "A test or recorded run for each boundary case, or a guard that rejects the input with a clear error."
+
+[[reopen]]
+fact = "boundary_cases_identified"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "zero and empty cases untested"
+expect = "triggered"
+facts = { boundary_cases_identified = 5, boundary_cases_tested = 3 }
+
+[[fixtures]]
+name = "all edges tested"
+expect = "clear"
+facts = { boundary_cases_identified = 4, boundary_cases_tested = 4 }
+
+[[fixtures]]
+name = "tests not inspected"
+expect = "insufficient_context"
+facts = { boundary_cases_identified = 4 }

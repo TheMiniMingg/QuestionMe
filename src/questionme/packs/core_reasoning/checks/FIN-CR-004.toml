@@ -1,0 +1,68 @@
+id = "FIN-CR-004"
+title = "No alternative or do-nothing comparison"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["assumptions"]
+sources = ["kahneman-lovallo-1993-timid", "heuer-1999-psychology"]
+
+[applies_when]
+text = "The target is a decision to act (enter a trade, ship a rule change, adopt a model) rather than a description."
+target_tags = ["decision", "trade", "plan", "rule"]
+
+[[context_needed]]
+fact = "alternatives_considered"
+type = "int"
+source = "tool"
+description = "Alternatives the decision was compared against, counting doing nothing and a simple benchmark."
+
+[[context_needed]]
+fact = "reference_class_checked"
+type = "bool"
+source = "tool"
+description = "Whether outcomes of similar past cases (an outside view) were looked at."
+
+[investigate]
+steps = [
+  "Look in the target and its history for a comparison with doing nothing, a benchmark or another way to express the same view.",
+  "Look for a base rate from similar past decisions (the user's own history first, then public data).",
+]
+
+[trigger]
+expr = "alternatives_considered == 0 or not reference_class_checked"
+text = "The decision was not compared with any alternative, or with how similar past cases turned out."
+
+[finding]
+pattern = "The decision is compared with {alternatives_considered} alternatives. Outside-view base rate checked: {reference_class_checked}."
+
+[question]
+pattern = "Was doing nothing, or a simpler way to express the same view, considered and rejected for a reason that is not written down?"
+why_it_matters = "Plans judged only on their own details are systematically optimistic; a reference class corrects much of that."
+
+[resolving_evidence]
+text = "A comparison with at least one alternative including doing nothing, and a base rate from similar cases."
+
+[[reopen]]
+fact = "alternatives_considered"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "no alternative at all"
+expect = "triggered"
+facts = { alternatives_considered = 0, reference_class_checked = true }
+
+[[fixtures]]
+name = "alternatives but no outside view"
+expect = "triggered"
+facts = { alternatives_considered = 2, reference_class_checked = false }
+
+[[fixtures]]
+name = "compared and base rate checked"
+expect = "clear"
+facts = { alternatives_considered = 2, reference_class_checked = true }
+
+[[fixtures]]
+name = "history not read yet"
+expect = "insufficient_context"
+facts = { alternatives_considered = 1 }

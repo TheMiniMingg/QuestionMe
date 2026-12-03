@@ -1,0 +1,76 @@
+id = "FIN-PS-017"
+title = "A prior carries the conclusion"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["inference_and_regression"]
+sources = ["gelman-et-al-2013"]
+
+[applies_when]
+text = "A Bayesian estimate, shrunk estimate or house view combines a prior belief with data to produce a probability or expected return."
+target_tags = ["model", "forecast", "decision", "research"]
+
+[[context_needed]]
+fact = "prior_share_of_posterior"
+type = "float"
+source = "tool"
+description = "Share of the posterior's precision (weight) that comes from the prior rather than the data."
+
+[[context_needed]]
+fact = "decision_flips_with_weak_prior"
+type = "bool"
+source = "tool"
+description = "Whether the decision changes when the prior is replaced with a weak, wide prior."
+
+[[context_needed]]
+fact = "prior_source_documented"
+type = "bool"
+source = "tool"
+description = "Whether the target records where the prior came from (data, a study, or judgement)."
+
+[investigate]
+steps = [
+  "Find the prior and the data each estimate combines.",
+  "Compute how much of the posterior weight the prior supplies.",
+  "Refit under a weak prior and see whether the decision changes.",
+]
+calcs = ["bayesian_update", "prior_sensitivity"]
+
+[trigger]
+expr = "prior_share_of_posterior > 0.5 and decision_flips_with_weak_prior and not prior_source_documented"
+text = "The prior outweighs the data, decides the outcome, and has no recorded origin."
+
+[finding]
+pattern = "The prior supplies {prior_share_of_posterior} of the posterior's weight, the decision reverses under a weak prior, and the prior's origin is not recorded."
+
+[question]
+pattern = "Where does this prior come from, and would you still act if it were half as confident?"
+why_it_matters = "When the prior outweighs the data and decides the outcome, the result restates the belief that went in; that belief needs its own justification."
+
+[resolving_evidence]
+text = "A recorded source for the prior and a sensitivity check across reasonable priors."
+
+[[reopen]]
+fact = "prior_share_of_posterior"
+change = "absolute"
+threshold = 0.15
+
+[[fixtures]]
+name = "undocumented prior decides it"
+expect = "triggered"
+facts = { prior_share_of_posterior = 0.75, decision_flips_with_weak_prior = true, prior_source_documented = false }
+
+[[fixtures]]
+name = "data dominates"
+expect = "clear"
+facts = { prior_share_of_posterior = 0.2, decision_flips_with_weak_prior = true, prior_source_documented = false }
+
+[[fixtures]]
+name = "prior documented"
+expect = "clear"
+facts = { prior_share_of_posterior = 0.75, decision_flips_with_weak_prior = true, prior_source_documented = true }
+
+[[fixtures]]
+name = "sensitivity not run"
+expect = "insufficient_context"
+facts = { prior_share_of_posterior = 0.75, prior_source_documented = false }

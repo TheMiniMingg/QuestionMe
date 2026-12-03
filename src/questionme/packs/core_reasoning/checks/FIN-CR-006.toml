@@ -1,0 +1,67 @@
+id = "FIN-CR-006"
+title = "No condition would show the plan is wrong"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["evidence_and_falsifiability", "assumptions"]
+sources = ["popper-1959-logic", "tetlock-2015-superforecasting", "klein-2007-premortem"]
+
+[applies_when]
+text = "The target is a forward-looking call: a trade thesis, a forecast, an engine signal, a research hypothesis."
+target_tags = ["trade", "forecast", "research", "decision"]
+
+[[context_needed]]
+fact = "has_invalidation_condition"
+type = "bool"
+source = "tool"
+description = "Whether the target states an observable outcome that would count against it (a price, a date, a metric)."
+
+[[context_needed]]
+fact = "has_time_frame"
+type = "bool"
+source = "tool"
+description = "Whether the call says by when it should be judged."
+
+[investigate]
+steps = [
+  "Look for an exit rule, stop, invalidation level or a stated outcome that would count as wrong.",
+  "Look for a date or horizon by which the call is to be judged.",
+]
+
+[trigger]
+expr = "not has_invalidation_condition or not has_time_frame"
+text = "The call has no observable outcome that would count against it, or no date to judge it by."
+
+[finding]
+pattern = "Written invalidation condition found: {has_invalidation_condition}. Time frame found: {has_time_frame}."
+
+[question]
+pattern = "What outcome, and by when, would tell you this call is wrong?"
+why_it_matters = "A call that fits every outcome cannot be learned from, and positions without an exit tend to be held too long."
+
+[resolving_evidence]
+text = "A stated invalidation condition and a time frame, recorded with the decision."
+
+[[reopen]]
+fact = "has_invalidation_condition"
+change = "any"
+
+[[fixtures]]
+name = "no exit and no date"
+expect = "triggered"
+facts = { has_invalidation_condition = false, has_time_frame = false }
+
+[[fixtures]]
+name = "stop level but no date"
+expect = "triggered"
+facts = { has_invalidation_condition = true, has_time_frame = false }
+
+[[fixtures]]
+name = "stop and expiry stated"
+expect = "clear"
+facts = { has_invalidation_condition = true, has_time_frame = true }
+
+[[fixtures]]
+name = "plan text not read"
+expect = "insufficient_context"
+facts = { has_time_frame = true }

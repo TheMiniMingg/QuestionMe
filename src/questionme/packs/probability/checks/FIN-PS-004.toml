@@ -1,0 +1,70 @@
+id = "FIN-PS-004"
+title = "Best of many backtests reported at face value"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["multiple_testing", "samples_and_dependence"]
+sources = ["bailey-lopez-de-prado-2014-dsr", "white-2000", "lo-2002"]
+
+[applies_when]
+text = "A Sharpe ratio or return figure is reported for a strategy chosen from several variants (parameters, filters, universes, horizons)."
+target_tags = ["backtest", "engine", "strategy"]
+
+[[context_needed]]
+fact = "variants_tried"
+type = "int"
+source = "tool"
+description = "Number of strategy variants tried before choosing the reported one."
+
+[[context_needed]]
+fact = "selection_adjusted"
+type = "bool"
+source = "tool"
+description = "Whether the reported figure is adjusted for selection (deflated Sharpe ratio, reality check, or a held-out period untouched by the search)."
+
+[investigate]
+steps = [
+  "Count the variants tried from configs, sweeps, notebooks and git history.",
+  "Compute the deflated Sharpe ratio in the sandbox from the number of trials, the variance of trial Sharpe ratios, sample length, skewness and kurtosis.",
+  "Check whether any held-out period was truly untouched by the search.",
+]
+calcs = ["deflated_sharpe_ratio", "sharpe_standard_error"]
+
+[trigger]
+expr = "variants_tried > 1 and not selection_adjusted"
+text = "The reported figure is the best of several and is not adjusted for that selection."
+
+[finding]
+pattern = "The reported figure is the best of {variants_tried} variants with no selection adjustment; the deflated Sharpe ratio is in the evidence."
+
+[question]
+pattern = "Is there a period the search never touched that you would trust as the test, and if not, would you still act on the deflated figure?"
+why_it_matters = "The best of many backtests overstates the edge; the expected maximum Sharpe of pure-noise strategies rises with the number tried."
+
+[resolving_evidence]
+text = "A deflated Sharpe ratio or reality-check p-value over all variants tried, or results on an untouched hold-out period."
+
+[[reopen]]
+fact = "variants_tried"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "best of 200 parameter sets"
+expect = "triggered"
+facts = { variants_tried = 200, selection_adjusted = false }
+
+[[fixtures]]
+name = "one fixed rule"
+expect = "clear"
+facts = { variants_tried = 1, selection_adjusted = false }
+
+[[fixtures]]
+name = "deflated Sharpe reported"
+expect = "clear"
+facts = { variants_tried = 200, selection_adjusted = true }
+
+[[fixtures]]
+name = "variant count unknown"
+expect = "insufficient_context"
+facts = { selection_adjusted = false }

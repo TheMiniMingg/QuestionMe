@@ -1,0 +1,69 @@
+id = "FIN-PS-006"
+title = "Stated probabilities never scored against outcomes"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["distributions_and_calibration"]
+sources = ["brier-1950"]
+
+[applies_when]
+text = "The target issues probabilities (probability of profit, odds, confidence scores) and some of those calls have resolved."
+target_tags = ["forecast", "engine", "track_record"]
+
+[[context_needed]]
+fact = "resolved_forecasts"
+type = "int"
+source = "tool"
+description = "Number of probability forecasts whose outcome is known."
+
+[[context_needed]]
+fact = "calibration_checked"
+type = "bool"
+source = "tool"
+description = "Whether resolved forecasts were scored (Brier score, calibration table by probability bucket)."
+
+[investigate]
+steps = [
+  "Collect resolved forecasts with the probability issued at the time (not a later revision).",
+  "Compute the Brier score and a calibration table by probability bucket in the sandbox.",
+]
+calcs = ["brier_score", "calibration_table"]
+
+[trigger]
+expr = "resolved_forecasts >= 20 and not calibration_checked"
+text = "Enough forecasts have resolved to check calibration, and nobody has."
+
+[finding]
+pattern = "{resolved_forecasts} probability calls have resolved and were never scored; a Brier score and calibration table are in the evidence."
+
+[question]
+pattern = "Should these probabilities keep driving ranking or sizing while their calibration is off by the amount shown?"
+why_it_matters = "Probabilities that are never scored cannot be shown to be calibrated, and sizing or ranking built on them inherits any bias."
+
+[resolving_evidence]
+text = "A Brier score and calibration table over resolved forecasts, rechecked on a schedule."
+
+[[reopen]]
+fact = "resolved_forecasts"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "80 resolved, never scored"
+expect = "triggered"
+facts = { resolved_forecasts = 80, calibration_checked = false }
+
+[[fixtures]]
+name = "too few resolved to score"
+expect = "clear"
+facts = { resolved_forecasts = 8, calibration_checked = false }
+
+[[fixtures]]
+name = "scored"
+expect = "clear"
+facts = { resolved_forecasts = 80, calibration_checked = true }
+
+[[fixtures]]
+name = "unknown how many resolved"
+expect = "insufficient_context"
+facts = { calibration_checked = false }

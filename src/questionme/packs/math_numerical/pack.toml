@@ -1,0 +1,18 @@
+id = "math_numerical"
+name = "Linear algebra, calculus, optimization and numerical methods"
+version = "0.1.0"
+domain = 30
+wave = 1
+check_prefix = "FIN-MN"
+depends_on = ["core_reasoning"]
+summary = """
+The math the engines run on. Linear algebra: covariance matrices that are not
+positive semi-definite or are inverted from too little data. Optimization:
+weights that swing on input noise and solver output used without convergence
+checks. Numerical methods: Monte Carlo noise that can flip a decision, trees
+and grids that have not converged, Greeks that depend on the bump, money in
+binary floats, solvers that answer impossible inputs, and curves used beyond
+their data. Calculus and rates: first-order approximations used for large
+moves, densities that do not add up, and rate conventions mixed between quote
+and formula.
+"""

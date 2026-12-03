@@ -1,0 +1,70 @@
+id = "FIN-BT-004"
+title = "Rules changed part-way through the test"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["overfitting_and_validation"]
+sources = ["arnott-harvey-markowitz-2019"]
+
+[applies_when]
+text = "A track record or backtest spans a period during which the rule, engine or settings changed."
+target_tags = ["backtest", "track_record", "engine"]
+
+[[context_needed]]
+fact = "rule_versions_in_period"
+type = "int"
+source = "tool"
+description = "Distinct rule or engine versions in force during the period (from git history, settings logs or changelogs)."
+
+[[context_needed]]
+fact = "results_by_version"
+type = "bool"
+source = "tool"
+description = "Whether results are split by version, or rerun with one version for the whole period."
+
+[investigate]
+steps = [
+  "Read git history, settings logs and changelogs for changes inside the period.",
+  "Tag each result row with the version in force when it was produced.",
+  "Split results by version in the sandbox.",
+]
+calcs = ["results_by_version"]
+
+[trigger]
+expr = "rule_versions_in_period > 1 and not results_by_version"
+text = "Several rule versions produced the results, and they are reported as one record."
+
+[finding]
+pattern = "{rule_versions_in_period} rule versions produced these results, reported as one record; the split by version is in the evidence."
+
+[question]
+pattern = "Which version is the one you are judging, and are you comfortable that its own record is long enough to judge?"
+why_it_matters = "A record from several rule versions describes no single rule; the current version may have little history of its own."
+
+[resolving_evidence]
+text = "Results split by version, or the current version rerun over the whole period."
+
+[[reopen]]
+fact = "rule_versions_in_period"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "three versions, one record"
+expect = "triggered"
+facts = { rule_versions_in_period = 3, results_by_version = false }
+
+[[fixtures]]
+name = "single version"
+expect = "clear"
+facts = { rule_versions_in_period = 1, results_by_version = false }
+
+[[fixtures]]
+name = "split by version"
+expect = "clear"
+facts = { rule_versions_in_period = 3, results_by_version = true }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { results_by_version = false }

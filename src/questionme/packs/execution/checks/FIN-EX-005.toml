@@ -1,0 +1,68 @@
+id = "FIN-EX-005"
+title = "Automation assumes trading never stops"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["halts_and_sessions"]
+sources = ["investor-gov-circuit-breakers", "investor-gov-order-types"]
+
+[applies_when]
+text = "Stops, automated exits or agents act on prices during the session."
+target_tags = ["execution", "automation", "risk"]
+
+[[context_needed]]
+fact = "automated_or_stop_orders"
+type = "bool"
+source = "tool"
+description = "Whether stops or automated orders are used."
+
+[[context_needed]]
+fact = "halt_handling_defined"
+type = "bool"
+source = "tool"
+description = "Whether the code or plan defines what happens during a single-stock pause or market-wide halt and at the reopen (gap past a stop, stale quotes)."
+
+[investigate]
+steps = [
+  "Find where automated orders and stops are generated.",
+  "Replay a limit-up-limit-down pause and a market-wide halt in the sandbox and record what the code does.",
+]
+calcs = ["halt_replay"]
+
+[trigger]
+expr = "automated_or_stop_orders and not halt_handling_defined"
+text = "Orders are automated or use stops, and nothing defines behaviour during halts or the reopening gap."
+
+[finding]
+pattern = "Stops or automated orders are used and nothing defines behaviour during a pause or halt; the replay of a five-minute pause and a market-wide halt is in the evidence."
+
+[question]
+pattern = "If a stock reopens well past your stop after a pause, should the system sell at any price, wait, or ask you?"
+why_it_matters = "During halts orders cannot execute, and the reopening price can gap well past stop levels."
+
+[resolving_evidence]
+text = "Defined halt and reopen behaviour with a replay test."
+
+[[reopen]]
+fact = "halt_handling_defined"
+change = "any"
+
+[[fixtures]]
+name = "stops with no halt logic"
+expect = "triggered"
+facts = { automated_or_stop_orders = true, halt_handling_defined = false }
+
+[[fixtures]]
+name = "manual orders only"
+expect = "clear"
+facts = { automated_or_stop_orders = false }
+
+[[fixtures]]
+name = "halt logic defined"
+expect = "clear"
+facts = { automated_or_stop_orders = true, halt_handling_defined = true }
+
+[[fixtures]]
+name = "halt logic not inspected"
+expect = "insufficient_context"
+facts = { automated_or_stop_orders = true }

@@ -1,0 +1,80 @@
+id = "FIN-EX-002"
+title = "Implementation shortfall not measured"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["costs_and_fills"]
+sources = ["perold-1988", "almgren-chriss-2001"]
+
+[applies_when]
+text = "Real orders are placed from signals or decisions, and results are judged."
+target_tags = ["execution", "track_record", "trade"]
+
+[[context_needed]]
+fact = "decision_price_recorded"
+type = "bool"
+source = "tool"
+description = "Whether the price at decision time is stored with each order."
+
+[[context_needed]]
+fact = "real_fills"
+type = "int"
+source = "tool"
+description = "Number of real fills available."
+
+[[context_needed]]
+fact = "shortfall_measured"
+type = "bool"
+source = "tool"
+description = "Whether the gap between decision price and fill (and missed fills) is computed and reported."
+
+[investigate]
+steps = [
+  "Check orders for a stored decision-time price and timestamp.",
+  "Compute shortfall per fill: spread paid, delay cost, and missed trades.",
+]
+calcs = ["implementation_shortfall"]
+
+[trigger]
+expr = "not decision_price_recorded or (real_fills > 0 and not shortfall_measured)"
+text = "Decision prices are not stored, or real fills exist and nobody measures the gap."
+
+[finding]
+pattern = "Decision prices stored: {decision_price_recorded}. {real_fills} real fills exist and shortfall measured: {shortfall_measured}. The computed shortfall per fill is in the evidence."
+
+[question]
+pattern = "At the shortfall shown, which part should be fixed first: the order type, the timing, or which contracts are chosen?"
+why_it_matters = "The gap between paper and real results is invisible unless the decision price is stored and compared."
+
+[resolving_evidence]
+text = "Decision prices stored and shortfall reported with the record."
+
+[[reopen]]
+fact = "real_fills"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "no decision price"
+expect = "triggered"
+facts = { decision_price_recorded = false }
+
+[[fixtures]]
+name = "fills but no shortfall"
+expect = "triggered"
+facts = { decision_price_recorded = true, real_fills = 12, shortfall_measured = false }
+
+[[fixtures]]
+name = "measured"
+expect = "clear"
+facts = { decision_price_recorded = true, real_fills = 12, shortfall_measured = true }
+
+[[fixtures]]
+name = "no real fills yet"
+expect = "clear"
+facts = { decision_price_recorded = true, real_fills = 0, shortfall_measured = false }
+
+[[fixtures]]
+name = "fill count unknown"
+expect = "insufficient_context"
+facts = { decision_price_recorded = true, shortfall_measured = false }

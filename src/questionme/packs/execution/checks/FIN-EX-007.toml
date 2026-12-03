@@ -1,0 +1,69 @@
+id = "FIN-EX-007"
+title = "Order size large against displayed liquidity"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["costs_and_fills"]
+sources = ["harris-2003", "almgren-chriss-2001"]
+
+[applies_when]
+text = "Orders are sized by a rule or an agent for instruments with thin books (most options, small stocks)."
+target_tags = ["execution", "sizing", "options"]
+
+[[context_needed]]
+fact = "size_vs_displayed"
+type = "float"
+source = "tool"
+description = "Order size divided by the size displayed at the best price at decision time."
+
+[[context_needed]]
+fact = "size_vs_open_interest"
+type = "float"
+source = "tool"
+description = "For options, order size divided by open interest (0 for stocks)."
+
+[investigate]
+steps = [
+  "Compare order sizes with displayed size at the touch and, for options, open interest.",
+  "Estimate the cost of walking the book from stored depth where available.",
+]
+calcs = ["book_walk_cost"]
+
+[trigger]
+expr = "size_vs_displayed > 1.0 or size_vs_open_interest > 0.1"
+text = "Orders exceed the size shown at the best price, or are a large share of open interest."
+
+[finding]
+pattern = "Orders are {size_vs_displayed} times the displayed size at the touch and {size_vs_open_interest} of open interest; the estimated book-walk cost is in the evidence."
+
+[question]
+pattern = "Should orders this size be split over time, or capped at what the book shows?"
+why_it_matters = "Orders larger than displayed liquidity walk the book or wait, and their cost grows with size."
+
+[resolving_evidence]
+text = "A size cap tied to displayed size and open interest, or a working-order plan."
+
+[[reopen]]
+fact = "size_vs_displayed"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "3x the touch"
+expect = "triggered"
+facts = { size_vs_displayed = 3.0, size_vs_open_interest = 0.02 }
+
+[[fixtures]]
+name = "15% of open interest"
+expect = "triggered"
+facts = { size_vs_displayed = 0.5, size_vs_open_interest = 0.15 }
+
+[[fixtures]]
+name = "small order"
+expect = "clear"
+facts = { size_vs_displayed = 0.4, size_vs_open_interest = 0.01 }
+
+[[fixtures]]
+name = "depth not recorded"
+expect = "insufficient_context"
+facts = { size_vs_open_interest = 0.01 }

@@ -1,0 +1,76 @@
+id = "FIN-DV-002"
+title = "Short option near the strike into expiry (pin risk)"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["exercise_and_expiry"]
+sources = ["oic-exercise-faq", "finra-2021-exercise-cutoff", "finra-2026-early-close-cutoff", "occ-odd"]
+
+[applies_when]
+text = "A short option (alone or as a spread leg) is held into its expiration day with the underlying trading near its strike."
+target_tags = ["options", "position", "expiry"]
+
+[[context_needed]]
+fact = "short_option_into_expiry"
+type = "bool"
+source = "tool"
+description = "Whether a short option is still open on its expiration day."
+
+[[context_needed]]
+fact = "distance_in_expected_moves"
+type = "float"
+source = "tool"
+description = "Distance from the underlying to the short strike, divided by the expected move to the close (from implied volatility, in the sandbox)."
+
+[[context_needed]]
+fact = "expiry_plan_stated"
+type = "bool"
+source = "user"
+description = "Whether the user has a stated plan for expiry (close by a set time, let it settle, hedge after hours). Only the user can say; ask only if not found written down."
+
+[investigate]
+steps = [
+  "Compute the expected move to the close from implied volatility and the distance to each short strike.",
+  "Check the exercise decision cut-off for that day (5:30 p.m. ET normally, earlier on early-close days).",
+  "Look for a written expiry plan in the journal, notes or order history before asking.",
+]
+calcs = ["expected_move", "distance_in_expected_moves"]
+
+[trigger]
+expr = "short_option_into_expiry and distance_in_expected_moves < 1.0 and not expiry_plan_stated"
+text = "A short option sits within one expected move of its strike on expiration day, with no plan for how it ends."
+
+[finding]
+pattern = "A short option is open on expiration day {distance_in_expected_moves} expected moves from its strike. Holders can decide to exercise until the cut-off after the close, so assignment cannot be known at the close."
+
+[question]
+pattern = "How do you want this to end: closed before the bell, or held with the chance of waking up with a stock position you did not plan for?"
+why_it_matters = "An after-hours move can lead to assignment of an option that closed out of the money, leaving an unhedged stock position over the weekend."
+
+[resolving_evidence]
+text = "The option closed before expiry, or a written plan accepted for the assignment case."
+
+[[reopen]]
+fact = "distance_in_expected_moves"
+change = "absolute"
+threshold = 0.5
+
+[[fixtures]]
+name = "short put a quarter move from strike, no plan"
+expect = "triggered"
+facts = { short_option_into_expiry = true, distance_in_expected_moves = 0.25, expiry_plan_stated = false }
+
+[[fixtures]]
+name = "far from strike"
+expect = "clear"
+facts = { short_option_into_expiry = true, distance_in_expected_moves = 2.4, expiry_plan_stated = false }
+
+[[fixtures]]
+name = "plan to close at 3:30"
+expect = "clear"
+facts = { short_option_into_expiry = true, distance_in_expected_moves = 0.25, expiry_plan_stated = true }
+
+[[fixtures]]
+name = "near strike, plan unknown"
+expect = "insufficient_context"
+facts = { short_option_into_expiry = true, distance_in_expected_moves = 0.25 }
