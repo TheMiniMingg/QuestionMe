@@ -17,6 +17,13 @@ Locators (series ids are case-insensitive; FRED's own ids are upper case):
 ``list_items("fred:search?text=unemployment")`` searches series; ``list_items("fred:GDP")``
 lists its vintages as ``fred:GDP@<date>`` locators.
 
+No key needed for current data. Without a key, ``fred:<SERIES>`` (with ``start``, ``end``
+and ``limit``) reads FRED's public CSV download (``fred.stlouisfed.org/graph/fredgraph.csv``,
+the file behind every graph's Download button). That gives the values only, today's vintage,
+with no title or units. A free API key adds metadata, ``units``/``frequency``/``aggregation``,
+search and everything ALFRED (vintages and revisions); without one those raise
+``AccessDeniedError`` saying a key is needed.
+
 The API key comes from the constructor or the secret store (``QUESTIONME_FRED_API_KEY``,
 ``FRED_API_KEY`` or the keychain). It travels only in the query string FRED requires, and
 never appears in a locator, a citation, an error or httpx's request log. FRED allows 120
@@ -25,7 +32,9 @@ requests a minute; the limiter keeps under that across every instance in the pro
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import re
 from dataclasses import dataclass
@@ -52,10 +61,14 @@ from questionme.connectors.free_data._http import (
     shared_limiter,
 )
 from questionme.connectors.untrusted import sanitize_text
-from questionme.schemas import SourceKind, SourceRef, TargetKind
+from questionme.schemas import SourceKind, SourceRef, TargetKind, utcnow
 
 FRED_HOST = "api.stlouisfed.org"
 FRED_BASE = f"https://{FRED_HOST}/fred"
+#: The keyless route: the CSV behind every FRED graph's Download button.
+GRAPH_HOST = "fred.stlouisfed.org"
+GRAPH_CSV = f"https://{GRAPH_HOST}/graph/fredgraph.csv"
+_KEYLESS_PARAMS = frozenset({"start", "end", "limit"})
 #: FRED's published limit is 120 requests per minute; stay a little under it.
 FRED_REQUESTS_PER_SECOND = 1.8
 MAX_PAGE = 100_000
@@ -210,7 +223,7 @@ class FredConnector:
             kw["sleep"] = retry_sleep
         self._http = HttpGetter(
             service="fred",
-            allowed_hosts=[FRED_HOST],
+            allowed_hosts=[FRED_HOST, GRAPH_HOST],
             user_agent="questionme (+https://github.com/TheMiniMingg/QuestionMe)",
             limiter=limiter or shared_limiter("fred", FRED_REQUESTS_PER_SECOND),
             transport=transport,
@@ -225,17 +238,18 @@ class FredConnector:
 
     @property
     def configured(self) -> bool:
+        """True when an API key is set (metadata, search and ALFRED need one)."""
         return bool(self._key)
 
     def info(self) -> ConnectorInfo:
         return ConnectorInfo(
             name=self.name,
             description=(
-                "FRED and ALFRED economic data from the St. Louis Fed: current series and "
-                "every past vintage, read-only."
+                "FRED and ALFRED economic data from the St. Louis Fed, read-only: current "
+                "values with no key; metadata, search and every past vintage with a free key."
             ),
             target_kinds=[TargetKind.DATASET],
-            sends_content_to=[FRED_HOST],
+            sends_content_to=[FRED_HOST] if self._key else [GRAPH_HOST],
         )
 
     def can_read(self, locator: str) -> bool:
@@ -256,11 +270,51 @@ class FredConnector:
 
     # -- requests -------------------------------------------------------------------------
 
-    def _require_key(self) -> None:
+    def _require_key(self, what: str = "this") -> None:
         if not self._key:
             raise AccessDeniedError(
-                "fred: no API key (set FRED_API_KEY or run `questionme setup`; the key is free)"
+                f"fred: {what} needs a FRED API key (free; set FRED_API_KEY or run "
+                "`questionme setup --more-keys`). Without one, fred:<SERIES> with start, end "
+                "and limit reads current values."
             )
+
+    async def _keyless(self, loc: FredLocator, canon: str) -> FetchedItem:
+        """Current values from the public graph CSV (no key, no metadata)."""
+        p = dict(loc.params)
+        extra = sorted(set(p) - _KEYLESS_PARAMS)
+        if extra:
+            self._require_key(f"{', '.join(extra)} on {canon}")
+        query = {"id": loc.series_id}
+        if "start" in p:
+            query["cosd"] = p["start"]
+        if "end" in p:
+            query["coed"] = p["end"]
+        resp, body, cut = await self._http.get(GRAPH_CSV, locator=canon, params=query)
+        if cut:
+            raise ConnectorError(f"fred: {canon}: response too large")
+        if resp.status_code == 404:
+            raise ConnectorError(f"fred: {canon}: series not found")
+        if resp.status_code != 200:
+            raise ConnectorError(scrub(f"fred: {canon}: HTTP {resp.status_code}"))
+        rows = parse_graph_csv(body, loc.series_id, canon)
+        if "start" in p:
+            rows = [r for r in rows if r["date"] >= p["start"]]
+        if "end" in p:
+            rows = [r for r in rows if r["date"] <= p["end"]]
+        total = len(rows)
+        want = min(int(p.get("limit", self.max_observations)), self.max_observations)
+        rows = rows[:want]
+        data = {
+            "series": {"id": loc.series_id},
+            "vintage": None,
+            "query": p,
+            "count": total,
+            "observations": rows,
+            "note": "Read from FRED's public CSV without a key: values only, current vintage.",
+        }
+        excerpt = ", ".join(f"{r['date']}={r['value']}" for r in rows[-5:])
+        # Current-vintage values with no last-updated time: as of this read.
+        return self._item(canon, loc.series_id, data, utcnow(), total > len(rows), excerpt)
 
     async def _get(self, endpoint: str, locator: str, **params: str) -> dict[str, Any]:
         self._require_key()
@@ -338,6 +392,10 @@ class FredConnector:
     async def fetch(self, locator: str) -> FetchedItem:
         loc = parse_locator(locator)
         canon = loc.canonical()
+        if not self._key:
+            if loc.view != "observations":
+                self._require_key(f"the {loc.view} view ({canon})")
+            return await self._keyless(loc, canon)
         if loc.view == "search":
             items = await self.list_items(locator)
             data: dict[str, Any] = {"results": [i.model_dump(mode="json") for i in items]}
@@ -405,6 +463,10 @@ class FredConnector:
     async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
         loc = parse_locator(locator)
         limit = max(1, min(limit, 1000))
+        if not self._key:
+            if loc.view == "search":
+                self._require_key("search")
+            return []  # vintage listings need ALFRED, which needs a key
         if loc.view == "search":
             data = await self._get(
                 "series/search",
@@ -460,6 +522,31 @@ class FredConnector:
         if self._key and self._key in item.model_dump_json():
             raise ConnectorError(f"fred: {locator}: the response echoed the API key; dropped")
         return item
+
+
+def parse_graph_csv(body: bytes, series_id: str, locator: str) -> list[dict[str, Any]]:
+    """Rows of FRED's graph CSV: a date column (``observation_date``, or ``DATE`` in older
+    files) then the series. Missing values are ``.`` or blank and become None."""
+    text = body.decode("utf-8-sig", errors="replace")
+    reader = csv.reader(io.StringIO(text))
+    header = next(reader, None)
+    if (
+        not header
+        or len(header) < 2
+        or header[0].strip().lower() not in ("observation_date", "date")
+        or header[1].strip().upper() != series_id
+    ):
+        # FRED answers an unknown id with an HTML page, not a CSV.
+        raise ConnectorError(f"fred: {locator}: series not found (no CSV for {series_id})")
+    rows: list[dict[str, Any]] = []
+    for rec in reader:
+        if len(rec) < 2:
+            continue
+        day = rec[0].strip()
+        if not _DATE.match(day):
+            continue
+        rows.append({"date": day, "value": _to_float(rec[1].strip())})
+    return rows
 
 
 def _day(value: str) -> datetime | None:

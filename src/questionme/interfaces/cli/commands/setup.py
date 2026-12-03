@@ -145,6 +145,16 @@ def setup(
         bool,
         typer.Option("--yes", "-y", help="Do not ask; use flags, detected values and defaults."),
     ] = False,
+    more_keys: Annotated[
+        bool,
+        typer.Option(
+            "--more-keys",
+            help=(
+                "Also ask for optional free-data keys (FRED, BLS, BEA, FINRA). Every source "
+                "works without them; keys add higher limits and a few extra datasets."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Set up QuestionMe: model provider and key, data sources, spend caps and backups."""
     import asyncio
@@ -317,9 +327,14 @@ def setup(
         raise typer.Exit(2)
     default_model = ModelChoice(provider=provider, model=suggested)
 
-    # -- free-data keys (all optional and free) --------------------------------------------
+    # -- free-data keys: optional, asked for only with --more-keys --------------------------
     for secret_name, label, ask in _FREE_DATA_KEYS:
-        _optional_key(secrets, secret_name, label, ask, interactive=interactive)
+        _optional_key(secrets, secret_name, label, ask, interactive=interactive and more_keys)
+    if not more_keys:
+        typer.echo(
+            "Free data works without sign-ups. Optional keys (FRED, BLS, BEA, FINRA) add "
+            "higher limits and a few extra datasets: `questionme setup --more-keys`."
+        )
 
     # -- SEC EDGAR contact -----------------------------------------------------------------
     sec = settings.sec_edgar
@@ -427,22 +442,26 @@ _FREE_DATA_KEYS: tuple[tuple[str, str, str], ...] = (
     (
         "fred_api_key",
         "FRED key",
-        "FRED API key (free from fred.stlouisfed.org; Enter to skip)",
+        "FRED API key (optional: adds metadata, search and past vintages; free from "
+        "fred.stlouisfed.org; Enter to skip)",
     ),
     (
         "bls_api_key",
         "BLS key",
-        "BLS API key (optional, free from data.bls.gov/registrationEngine; Enter to skip)",
+        "BLS API key (optional: higher daily limit; free from "
+        "data.bls.gov/registrationEngine; Enter to skip)",
     ),
     (
         "bea_api_key",
         "BEA UserID",
-        "BEA UserID (free from apps.bea.gov/API/signup; Enter to skip)",
+        "BEA UserID (optional: BEA's own tables; FRED mirrors the main ones without it; "
+        "free from apps.bea.gov/API/signup; Enter to skip)",
     ),
     (
         "finra_client_id",
         "FINRA client id",
-        "FINRA API client id (free public credential from the FINRA API Console; Enter to skip)",
+        "FINRA API client id (optional: FINRA's query API; the public short-volume and "
+        "short-interest files need none; Enter to skip)",
     ),
     (
         "finra_client_secret",
@@ -456,7 +475,6 @@ def _optional_key(
     secrets: SecretStore, secret: str, label: str, ask: str, *, interactive: bool
 ) -> None:
     from questionme.config.secrets import (
-        ENV_VARS,
         KeychainUnavailableError,
         SecretError,
         SecretName,
@@ -470,9 +488,7 @@ def _optional_key(
         typer.echo(f"{label}: using the one in your {found.where}.")
         return
     if not interactive:
-        env = ENV_VARS[name][-1]
-        typer.echo(f"{label}: not set (set {env} or run setup again to add it).")
-        return
+        return  # optional: say nothing about keys the user never asked for
     value = typer.prompt(ask, hide_input=True, default="", show_default=False)
     if not value:
         return

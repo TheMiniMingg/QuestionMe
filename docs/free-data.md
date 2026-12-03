@@ -9,22 +9,28 @@ items cited as untrusted `free_data` with an as-of time.
 FRED/ALFRED and SEC EDGAR are described in [calc.md](calc.md#free-data-fredalfred-and-sec-edgar).
 This page covers the six added in roadmap step 6.
 
+**No sign-ups needed.** Every source except BEA works without a key or account, and setup
+does not ask for any. FRED reads its public CSV, BLS uses its keyless API version, and FINRA
+reads its public short-volume and short-interest files. SEC EDGAR needs only a contact name
+and email, which setup fills in from git. Keys are optional and only raise limits or add
+datasets (FRED vintages and metadata, FINRA's query API, BEA's own tables).
+
 | Source | Locator prefix | Needs | Hosts contacted |
 | --- | --- | --- | --- |
 | US Treasury rates and Fiscal Data | `treasury:` | nothing | `home.treasury.gov`, `api.fiscaldata.treasury.gov` |
 | Bureau of Labor Statistics | `bls:` | nothing; a free key raises the daily limit from 25 to 500 | `api.bls.gov` |
-| Bureau of Economic Analysis | `bea:` | free UserID | `apps.bea.gov` |
+| Bureau of Economic Analysis | `bea:` | free UserID (optional: FRED mirrors the main BEA series without one) | `apps.bea.gov` |
 | CFTC Commitments of Traders | `cftc:` | nothing | `publicreporting.cftc.gov` |
-| FINRA equity data | `finra:` | free FINRA API "public" credential | `api.finra.org`, `ews.fip.finra.org` |
+| FINRA equity data | `finra:` | nothing for the public files; a free credential adds the query API | `cdn.finra.org` (and `api.finra.org`, `ews.fip.finra.org` with a credential) |
 | Federal Register | `fedreg:` | nothing | `www.federalregister.gov` |
 
-Keys go in the keychain through `questionme setup` (every one is optional; press Enter to
-skip) or in environment variables: `BLS_API_KEY`, `BEA_API_KEY`, `FINRA_API_CLIENT_ID` and
+Optional keys go in the keychain through `questionme setup --more-keys` (press Enter to
+skip any) or in environment variables: `FRED_API_KEY`, `BLS_API_KEY`, `BEA_API_KEY`, `FINRA_API_CLIENT_ID` and
 `FINRA_API_CLIENT_SECRET` (or the same names with a `QUESTIONME_` prefix). They are never
 written to settings, a locator, a citation, an error or a log line.
 
-Sources that need a key join reviews once it is set. The keyless ones are on by default;
-switch any source off in the settings file:
+Every source is on by default except BEA, which joins once its UserID is set. Switch any
+source off in the settings file:
 
 ```json
 {"free_data": {"disabled": ["cftc", "fedreg"]}}
@@ -74,6 +80,11 @@ response is dropped before anything is kept. BEA locks out clients that pass 100
 100 MB or 30 errors a minute; the connector stays at one request a second and waits out a
 throttle once.
 
+Without a UserID, use FRED, which republishes the main BEA series keylessly: for example
+`fred:GDP` (nominal GDP), `fred:GDPC1` (real GDP), `fred:A191RL1Q225SBEA` (real GDP growth,
+annualized), `fred:PCE` and `fred:PCEPI` (personal consumption and its price index),
+`fred:PCEPILFE` (core PCE prices) and `fred:DSPIC96` (real disposable income).
+
 ## CFTC Commitments of Traders
 
 Reports: `legacy_futures`, `legacy_combined`, `disaggregated_futures`,
@@ -92,12 +103,27 @@ see whether a model traded on a report before it was public.
 
 ## FINRA
 
-FINRA requires a credential for every dataset, public ones included. Create a free "public"
-credential in the FINRA API Console and give QuestionMe its client id and secret. The
-connector trades them for a short-lived token and sends the token only to `api.finra.org`.
-FINRA's query API takes filters in a POST body; that POST reads rows and changes nothing.
+No credential needed for FINRA's public files on `cdn.finra.org`:
 
 | Locator | Returns |
+| --- | --- |
+| `finra:regsho/daily/2024-01-02?symbol=XYZ` | That day's short-sale volume (all symbols without `symbol`) |
+| `finra:regsho/daily?symbol=XYZ&start=2024-01-01&end=2024-03-31` | One symbol across days (92 at most; weekends and holidays skipped) |
+| `...&market=FNQC` | Another file: `CNMS` (consolidated, the default, from 2018-08-01), `FNQC`, `FNRA`, `FNSQ`, `FNYX`, `FORF` |
+| `finra:shortinterest/2024-01-12?symbol=XYZ` | Short interest for that settlement date (columns as the file names them) |
+
+Short-sale volume is the volume of short sales reported that day, not short interest (open
+short positions). The daily files appear by 6 pm ET on the trade date and their items are
+as of the end of that day. Short-interest files exist only for settlement dates (about two a
+month), appear about a week later and can be revised, so their items are as of the read.
+
+FINRA's query API needs a credential for every dataset, public ones included. To use it,
+create a free "public" credential in the FINRA API Console and give QuestionMe its client id
+and secret. The connector trades them for a short-lived token and sends the token only to
+`api.finra.org`. The query API takes filters in a POST body; that POST reads rows and changes
+nothing.
+
+| Locator (credential needed) | Returns |
 | --- | --- |
 | `finra:otcMarket/consolidatedShortInterest?symbol=XYZ&start=2024-01-01` | Short interest by settlement date |
 | `finra:otcMarket/regShoDaily?symbol=XYZ&start=...&end=...` | Daily short-sale volume |
@@ -132,5 +158,7 @@ write-like method.
 The request and response shapes follow each source's published documentation. They have not
 yet been run against the live APIs, because the cloud sessions that built them have no
 network access to these hosts; the first real run on your machine confirms them. The least
-certain are FINRA's filter body (`dateRangeFilters`) and the CFTC column names, which come
-from FINRA's and the CFTC's documentation and widely used client code rather than a live call.
+certain are FINRA's filter body (`dateRangeFilters`), the CFTC column names, the column
+names in FINRA's short-interest file (read from its header, so a change there does not break
+the read) and the header of FRED's CSV (`observation_date`, or `DATE` in older files; both
+are accepted). `tests/connectors/free_data/test_keyless.py` covers the keyless routes.

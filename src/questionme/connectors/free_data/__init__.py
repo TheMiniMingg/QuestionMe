@@ -38,13 +38,13 @@ __all__ = [
 
 #: Every free-data source by connector name, with what it needs before it can run.
 FREE_DATA_SOURCES: dict[str, str] = {
-    "fred": "FRED API key (free)",
-    "edgar": "SEC contact name and email",
+    "fred": "nothing (a free key adds metadata, search and past vintages)",
+    "edgar": "SEC contact name and email (setup fills them from git)",
     "treasury": "nothing",
     "bls": "nothing (a free key raises the daily limit)",
-    "bea": "BEA UserID (free)",
+    "bea": "BEA UserID (free; FRED mirrors the main BEA series without one)",
     "cftc": "nothing",
-    "finra": "FINRA API public credential (free)",
+    "finra": "nothing (a free credential adds FINRA's query API)",
     "fedreg": "nothing",
 }
 
@@ -54,18 +54,16 @@ def free_data_connectors(
 ) -> list[Connector]:
     """The free-data connectors this user has set up and not switched off.
 
-    Sources that need a key or contact (FRED, EDGAR, BEA, FINRA) join only once it is set;
-    the keyless ones (Treasury, BLS, CFTC, Federal Register) join unless
-    ``settings.free_data.disabled`` names them. Each one only contacts its own hosts, listed
-    in the transparency log.
+    Every source works without a sign-up and joins unless ``settings.free_data.disabled``
+    names it, except EDGAR (which needs a contact name and email, SEC's rule) and BEA (whose
+    API has no keyless route). Keys, where set, only add limits and datasets. Each one only
+    contacts its own hosts, listed in the transparency log.
     """
     off = set(settings.free_data.disabled)
     store = secrets if secrets is not None else SecretStore()
     out: list[Connector] = []
     if "fred" not in off:
-        fred = FredConnector(secrets=store, **kw)
-        if fred.configured:
-            out.append(fred)
+        out.append(FredConnector(secrets=store, **kw))
     if "edgar" not in off:
         with contextlib.suppress(AccessDeniedError):
             out.append(EdgarConnector.from_settings(settings, **kw))
@@ -80,9 +78,7 @@ def free_data_connectors(
     if "cftc" not in off:
         out.append(CftcConnector(**kw))
     if "finra" not in off:
-        finra = FinraConnector(secrets=store, **kw)
-        if finra.configured:
-            out.append(finra)
+        out.append(FinraConnector(secrets=store, **kw))
     if "fedreg" not in off:
         out.append(FederalRegisterConnector(**kw))
     return out

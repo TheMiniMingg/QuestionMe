@@ -35,8 +35,8 @@ from questionme.connectors.free_data._http import RateLimiter
 from questionme.connectors.free_data.bls import period_date
 from questionme.connectors.free_data.cftc import parse_locator as cftc_locator
 from questionme.connectors.free_data.cftc import release_estimate, where_clause
+from questionme.connectors.free_data.finra import FinraLocator, query_body
 from questionme.connectors.free_data.finra import parse_locator as finra_locator
-from questionme.connectors.free_data.finra import query_body
 from questionme.connectors.free_data.treasury import parse_rates_xml
 from questionme.schemas import SourceKind
 
@@ -771,7 +771,7 @@ def test_finra_gets_a_token_and_posts_a_query(caplog: pytest.LogCaptureFixture) 
 
 
 def test_finra_needs_credentials_and_reports_refusal() -> None:
-    with pytest.raises(AccessDeniedError, match="no API credential"):
+    with pytest.raises(AccessDeniedError, match="needs a credential"):
         run(
             FinraConnector(secrets=no_secrets(), limiter=no_wait()).fetch(
                 "finra:otcMarket/regShoDaily?symbol=DEMO"
@@ -788,6 +788,7 @@ def test_finra_needs_credentials_and_reports_refusal() -> None:
 
 def test_finra_query_body_for_generic_filters() -> None:
     loc = finra_locator("finra:otcMarket/thresholdList?eq.tradeDate=2024-01-02&fields=a,b&limit=5")
+    assert isinstance(loc, FinraLocator)
     assert query_body(loc, limit=5, offset=0) == {
         "limit": 5,
         "offset": 0,
@@ -993,7 +994,7 @@ def test_every_new_source_is_read_only_and_names_its_hosts() -> None:
 def test_free_data_connectors_respects_keys_and_switches(monkeypatch: pytest.MonkeyPatch) -> None:
     store = no_secrets()
     names = [c.name for c in free_data_connectors(Settings(), secrets=store)]
-    assert names == ["treasury", "bls", "cftc", "fedreg"]  # keyless ones only
+    assert names == ["fred", "treasury", "bls", "cftc", "finra", "fedreg"]  # no sign-ups
 
     keyed = SecretStore(
         environ={
