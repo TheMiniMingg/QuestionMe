@@ -1,0 +1,551 @@
+"""The scheduler tick: run what is due, catch up after sleep, deliver, start reviews.
+
+launchd (or a systemd user timer) runs ``questionme schedule tick`` every 5 minutes and when
+the computer wakes or logs in. Each tick:
+
+1. takes a lock, so two ticks never overlap;
+2. for each enabled job, works out the slots between its last look and now. A slot missed
+   by less than the job's catch-up window runs late (marked ``catch_up``); older ones are
+   recorded as ``missed`` with a notice; when several are due, only the newest runs and the
+   others are recorded as covered by it. A slot is claimed by inserting its run record,
+   whose ID is stable, so no slot ever runs twice;
+3. retries runs that were ``waiting`` for a source, until the job's deadline;
+4. fails runs left ``running`` by a tick that died;
+5. sends deliveries whose reviews finished, and pushes new critical questions at once;
+6. starts a background worker for queued scheduled reviews, up to the concurrency limit.
+
+Nothing here talks to a model directly; reviews run in ``questionme.jobs.worker`` processes.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import fcntl
+import logging
+import os
+import subprocess
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from questionme.config.paths import data_dir
+from questionme.schedule.calendar import MarketCalendar
+from questionme.schedule.delivery import (
+    Notifier,
+    default_notifier,
+    flush_pending,
+    push_critical,
+    queue_notice,
+)
+from questionme.schedule.health import SCHEDULER_STATE, local
+from questionme.schedule.jobs import (
+    Fetch,
+    Job,
+    JobContext,
+    JobError,
+    JobResult,
+    all_jobs,
+    state_get,
+    state_set,
+)
+from questionme.schedule.settings import ScheduleSettings, load_schedule_settings
+from questionme.schemas import (
+    FINAL_RUN_STATUSES,
+    ActorKind,
+    JobRun,
+    JobRunStatus,
+    ReviewStatus,
+    utcnow,
+)
+from questionme.store import DuplicateRecordError, Store, VersionConflictError
+
+log = logging.getLogger(__name__)
+
+LOCK_FILENAME = "scheduler.lock"
+#: The furthest back a tick looks for missed slots (a long trip away).
+MAX_LOOKBACK = timedelta(days=14)
+#: A run still ``running`` after this long belonged to a tick that died.
+STALE_RUN = timedelta(minutes=30)
+#: A run that starts this long after its slot is marked as a catch-up.
+LATE = timedelta(minutes=10)
+
+Launcher = Callable[[str], None]
+"""Starts a queued review in the background, given its id."""
+
+
+@dataclass
+class TickReport:
+    ran: list[str] = field(default_factory=list)
+    missed: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
+    sent: list[str] = field(default_factory=list)
+    started_reviews: list[str] = field(default_factory=list)
+    locked: bool = False
+    """Another tick was running, so this one did nothing."""
+
+    def summary(self) -> str:
+        if self.locked:
+            return "another scheduler tick is running"
+        parts = []
+        for name in ("ran", "missed", "skipped", "failed", "waiting", "sent", "started_reviews"):
+            items = getattr(self, name)
+            if items:
+                parts.append(f"{name.replace('_', ' ')}: {', '.join(items)}")
+        return "; ".join(parts) or "nothing due"
+
+
+# --------------------------------------------------------------------------------------
+# Lock
+# --------------------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def tick_lock(base: Path | None = None) -> Iterator[bool]:
+    path = (base or data_dir()) / LOCK_FILENAME
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+# --------------------------------------------------------------------------------------
+# Reviews in the background
+# --------------------------------------------------------------------------------------
+
+
+def spawn_worker(review_id: str) -> None:
+    """Run one queued review in a detached process (survives this tick ending)."""
+    subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-m", "questionme.jobs.worker", review_id],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+
+def pump_reviews(store: Store, launcher: Launcher, *, max_running: int) -> list[str]:
+    """Start queued scheduled reviews while fewer than ``max_running`` are running."""
+    from questionme.jobs.runner import recover_interrupted
+
+    recover_interrupted(store)
+    running = store.reviews.count(status=ReviewStatus.RUNNING.value)
+    started: list[str] = []
+    queued = store.reviews.find(status=ReviewStatus.QUEUED.value, order_by="created_at")
+    launched: dict[str, str] = state_get(store, SCHEDULER_STATE, "launched", {}) or {}
+    now = utcnow()
+    for review in queued:
+        if running + len(started) >= max_running:
+            break
+        if review.requested_by.kind is not ActorKind.SCHEDULER:
+            continue
+        last = launched.get(review.id)
+        if last and now - datetime.fromisoformat(last) < timedelta(minutes=10):
+            continue  # a worker was started recently and may still be claiming it
+        try:
+            launcher(review.id)
+        except OSError as exc:
+            log.warning("could not start a worker for %s: %s", review.id, exc)
+            continue
+        launched[review.id] = now.isoformat()
+        started.append(review.id)
+    live = {r.id for r in queued}
+    launched = {k: v for k, v in launched.items() if k in live}
+    state_set(store, SCHEDULER_STATE, "launched", launched)
+    return started
+
+
+# --------------------------------------------------------------------------------------
+# Running one job
+# --------------------------------------------------------------------------------------
+
+
+def _finish(store: Store, run: JobRun, **update: Any) -> JobRun:
+    now = utcnow()
+    for _ in range(3):
+        try:
+            return store.job_runs.update(run.model_copy(update={**update, "updated_at": now}))
+        except VersionConflictError:
+            latest = store.job_runs.get(run.id)
+            if latest is None or latest.status in FINAL_RUN_STATUSES:
+                return latest or run
+            run = latest
+    raise VersionConflictError(f"run {run.id} kept changing")
+
+
+def _record(
+    store: Store, job: Job, slot: datetime, status: JobRunStatus, summary: str, now: datetime
+) -> JobRun | None:
+    try:
+        return store.job_runs.add(
+            JobRun.for_slot(job.name, slot, status=status, finished_at=now, summary=summary)
+        )
+    except DuplicateRecordError:
+        return None
+
+
+@dataclass
+class Runtime:
+    store: Store
+    settings: ScheduleSettings
+    calendar: MarketCalendar
+    notifier: Notifier
+    fetcher: Fetch | None
+    base: Path | None
+    now: datetime
+
+
+async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
+    """Run ``job`` for a claimed ``run`` and store the outcome."""
+    from questionme.review.service import EngineUnavailableError
+
+    ctx = JobContext(
+        store=rt.store,
+        job=job,
+        run=run,
+        now=rt.now,
+        settings=rt.settings,
+        calendar=rt.calendar,
+        fetcher=rt.fetcher,
+        notifier=rt.notifier,
+        base=rt.base,
+    )
+    error: str | None = None
+    result: JobResult | None = None
+    try:
+        if job.needs_reviews:
+            from questionme.review.service import get_engine_factory
+
+            get_engine_factory()  # fail before the job records anything it cannot review
+        result = await asyncio.wait_for(job.run(ctx), timeout=job.timeout.total_seconds())
+    except TimeoutError:
+        error = f"timed out after {job.timeout}"
+    except EngineUnavailableError as exc:
+        error = str(exc)
+    except JobError as exc:
+        error = str(exc)
+    except Exception as exc:
+        log.exception("scheduled job %s failed", job.name)
+        error = f"{type(exc).__name__}: {exc}"
+    links = {
+        "review_ids": [*run.review_ids, *ctx.queued],
+        "decision_ids": [*run.decision_ids, *ctx.decision_ids],
+        "problem_ids": [*run.problem_ids, *ctx.problem_ids],
+        "delivery_ids": [*run.delivery_ids, *ctx.deliveries],
+        "attempts": run.attempts,
+    }
+    if error is not None:
+        failed = _finish(
+            rt.store,
+            run,
+            status=JobRunStatus.FAILED,
+            finished_at=utcnow(),
+            error=error[:4000],
+            **links,
+        )
+        _tell(rt, job, f"{job.name} for {local(run.slot)} failed: {error}")
+        return failed
+    assert result is not None
+    details = {**run.details, **result.details}
+    if ctx.notes:
+        details["notes"] = ctx.notes[-20:]
+    if result.status is JobRunStatus.WAITING:
+        return _finish(
+            rt.store,
+            run,
+            status=JobRunStatus.WAITING,
+            summary=result.summary,
+            details=details,
+            **links,
+        )
+    return _finish(
+        rt.store,
+        run,
+        status=result.status,
+        finished_at=utcnow(),
+        summary=result.summary,
+        details=details,
+        **links,
+    )
+
+
+def _tell(rt: Runtime, job: Job, text: str) -> None:
+    queue_notice(rt.store, text, urgent=job.notify_on_failure)
+
+
+def due_slots(job: Job, rt: Runtime) -> list[datetime]:
+    last_seen = state_get(rt.store, job.name, "_last_seen")
+    floor = rt.now - MAX_LOOKBACK
+    # On the first look, a slot that just passed still runs.
+    start = max(datetime.fromisoformat(last_seen), floor) if last_seen else rt.now - job.catch_up
+    cadence = job.cadence_for(rt.settings)
+    return list(cadence.slots(start, rt.now, rt.calendar))
+
+
+async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
+    store = rt.store
+    slots = [
+        s
+        for s in due_slots(job, rt)
+        if store.job_runs.get(JobRun.stable_id_for(job.name, s)) is None
+    ]
+    in_window = [s for s in slots if rt.now - s <= job.catch_up]
+    to_run = in_window[-1:] if job.coalesce else in_window
+    missed: list[datetime] = []
+    for slot in slots:
+        if slot in to_run:
+            continue
+        if slot not in in_window:
+            if job.record_missed:
+                rec = _record(
+                    store,
+                    job,
+                    slot,
+                    JobRunStatus.MISSED,
+                    "the computer was asleep or off, or the scheduler was not "
+                    "running, past this job's catch-up window",
+                    rt.now,
+                )
+                if rec is not None:
+                    report.missed.append(f"{job.name}@{local(slot)}")
+                    missed.append(slot)
+        else:
+            later = to_run[-1] if to_run else None
+            rec = _record(
+                store,
+                job,
+                slot,
+                JobRunStatus.SKIPPED,
+                f"covered by the run for {local(later)}" if later else "covered",
+                rt.now,
+            )
+            if rec is not None:
+                report.skipped.append(f"{job.name}@{local(slot)}")
+    if missed:  # one notice per job, however long the computer was off
+        when = (
+            f"for {local(missed[0])}"
+            if len(missed) == 1
+            else f"{len(missed)} times, from {local(missed[0])} to {local(missed[-1])}"
+        )
+        _tell(
+            rt,
+            job,
+            f"{job.name} was missed {when} (the computer was asleep or off, or the "
+            "scheduler was not running).",
+        )
+    just_ran: set[str] = set()
+    for slot in to_run:
+        try:
+            run = store.job_runs.add(
+                JobRun.for_slot(
+                    job.name,
+                    slot,
+                    status=JobRunStatus.RUNNING,
+                    started_at=rt.now,
+                    catch_up=rt.now - slot > LATE,
+                    attempts=1,
+                )
+            )
+        except DuplicateRecordError:
+            continue  # another tick claimed it
+        done = await execute(rt, job, run)
+        just_ran.add(done.id)
+        _file(report, job, done)
+    state_set(store, job.name, "_last_seen", rt.now.isoformat())
+    # Runs waiting for a source, and runs a dead tick left running.
+    for run in store.job_runs.find(
+        job=job.name, status=[JobRunStatus.WAITING.value, JobRunStatus.RUNNING.value]
+    ):
+        if run.status is JobRunStatus.RUNNING:
+            started = run.started_at or run.created_at
+            if rt.now - started > STALE_RUN:
+                failed = _finish(
+                    store,
+                    run,
+                    status=JobRunStatus.FAILED,
+                    finished_at=rt.now,
+                    error="interrupted: the scheduler stopped while it ran",
+                )
+                _file(report, job, failed)
+                _tell(rt, job, f"{job.name} for {local(run.slot)} was interrupted.")
+            continue
+        if rt.now > run.slot + job.retry_until:
+            failed = _finish(
+                store,
+                run,
+                status=JobRunStatus.FAILED,
+                finished_at=rt.now,
+                error=f"gave up waiting: {run.summary or 'source not ready'}",
+            )
+            _file(report, job, failed)
+            _tell(
+                rt,
+                job,
+                f"{job.name} for {local(run.slot)} gave up: {run.summary or 'source not ready'}",
+            )
+            continue
+        if run.id in just_ran:
+            continue
+        try:
+            claimed = store.job_runs.update(
+                run.model_copy(
+                    update={
+                        "status": JobRunStatus.RUNNING,
+                        "attempts": run.attempts + 1,
+                        "updated_at": rt.now,
+                    }
+                )
+            )
+        except VersionConflictError:
+            continue
+        _file(report, job, await execute(rt, job, claimed))
+
+
+def _file(report: TickReport, job: Job, run: JobRun) -> None:
+    label = f"{job.name}@{local(run.slot)}"
+    {
+        JobRunStatus.DONE: report.ran,
+        JobRunStatus.SKIPPED: report.skipped,
+        JobRunStatus.FAILED: report.failed,
+        JobRunStatus.WAITING: report.waiting,
+        JobRunStatus.MISSED: report.missed,
+    }.get(run.status, report.ran).append(label)
+
+
+# --------------------------------------------------------------------------------------
+# Tick
+# --------------------------------------------------------------------------------------
+
+
+def default_fetcher() -> Fetch | None:
+    """Reads through the connectors the user's settings allow, or ``None`` if none are set."""
+    try:
+        from questionme.config.settings import load_settings
+        from questionme.connectors import ConnectorSettings, build_registry
+
+        settings = load_settings()
+        conn = getattr(settings, "connectors", None)
+        if not isinstance(conn, ConnectorSettings):
+            return None
+        registry = build_registry(conn)
+    except Exception:
+        log.exception("could not build the connector registry")
+        return None
+    if not registry.connectors:
+        return None
+    return registry.fetch
+
+
+async def tick_async(
+    store: Store,
+    *,
+    now: datetime | None = None,
+    settings: ScheduleSettings | None = None,
+    jobs: Sequence[Job] | None = None,
+    fetcher: Fetch | None = None,
+    notifier: Notifier | None = None,
+    launcher: Launcher | None = None,
+    base: Path | None = None,
+    only: str | None = None,
+) -> TickReport:
+    settings = settings or load_schedule_settings(base)
+    now = now or utcnow()
+    rt = Runtime(
+        store=store,
+        settings=settings,
+        calendar=MarketCalendar(settings.extra_closures),
+        notifier=notifier or default_notifier(settings.notifications),
+        fetcher=fetcher if fetcher is not None else default_fetcher(),
+        base=base,
+        now=now,
+    )
+    report = TickReport()
+    with tick_lock(base) as got:
+        if not got:
+            report.locked = True
+            return report
+        previous_tick = state_get(store, SCHEDULER_STATE, "last_tick")
+        for job in jobs if jobs is not None else all_jobs():
+            if only is not None and job.name != only:
+                continue
+            if not job.enabled(settings):
+                continue
+            try:
+                await run_job(rt, job, report)
+            except Exception as exc:  # one broken job never stops the others
+                log.exception("scheduling %s failed", job.name)
+                report.failed.append(f"{job.name}: {exc}")
+        flushed = flush_pending(store, rt.notifier, settings, now=now, base=base)
+        report.sent.extend(flushed.sent)
+        since = datetime.fromisoformat(previous_tick) if previous_tick else now - timedelta(hours=1)
+        pushed = push_critical(store, rt.notifier, settings, since=since, now=now, base=base)
+        if pushed is not None:
+            report.sent.append(pushed.id)
+        report.started_reviews = pump_reviews(
+            store, launcher or spawn_worker, max_running=settings.max_running_reviews
+        )
+        state_set(store, SCHEDULER_STATE, "last_tick", now.isoformat())
+    return report
+
+
+def tick(store: Store, **kwargs: Any) -> TickReport:
+    return asyncio.run(tick_async(store, **kwargs))
+
+
+def run_now(store: Store, job_name: str, **kwargs: Any) -> JobRun:
+    """Run one job now, outside its schedule (``questionme schedule run``)."""
+    return asyncio.run(_run_now(store, job_name, **kwargs))
+
+
+async def _run_now(
+    store: Store,
+    job_name: str,
+    *,
+    now: datetime | None = None,
+    settings: ScheduleSettings | None = None,
+    jobs: Sequence[Job] | None = None,
+    fetcher: Fetch | None = None,
+    notifier: Notifier | None = None,
+    base: Path | None = None,
+) -> JobRun:
+    job = next((j for j in (jobs or all_jobs()) if j.name == job_name), None)
+    if job is None:
+        raise JobError(f"no job named {job_name!r}")
+    settings = settings or load_schedule_settings(base)
+    now = now or utcnow()
+    rt = Runtime(
+        store,
+        settings,
+        MarketCalendar(settings.extra_closures),
+        notifier or default_notifier(settings.notifications),
+        fetcher if fetcher is not None else default_fetcher(),
+        base,
+        now,
+    )
+    run = store.job_runs.add(
+        JobRun.for_slot(
+            job.name,
+            now.replace(microsecond=0),
+            status=JobRunStatus.RUNNING,
+            started_at=now,
+            attempts=1,
+            details={"manual": True},
+        )
+    )
+    return await execute(rt, job, run)

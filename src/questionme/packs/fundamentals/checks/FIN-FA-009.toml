@@ -1,0 +1,74 @@
+id = "FIN-FA-009"
+title = "Cash runway shorter than the plan"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["growth_and_runway"]
+sources = ["fasb-asc-205-40"]
+
+[applies_when]
+text = "A position in a company that is burning cash."
+target_tags = ["position", "stock", "risk"]
+
+[[context_needed]]
+fact = "months_of_runway"
+type = "float"
+source = "tool"
+description = "Usable cash over the recent average monthly burn."
+
+[[context_needed]]
+fact = "holding_horizon_months"
+type = "float"
+source = "user"
+description = "How long you intend to hold the position, in months."
+
+[investigate]
+steps = [
+  "Read cash, undrawn credit and minimum cash needs from the latest filing.",
+  "Compute months of runway at the recent burn rate and its trend.",
+]
+calcs = ["cash_runway"]
+
+[trigger]
+expr = "months_of_runway < 12 or months_of_runway < holding_horizon_months"
+text = "Less than a year of cash, or less cash runway than the intended holding period."
+
+[finding]
+pattern = "Months of runway at the recent burn: {months_of_runway}. Intended holding period: {holding_horizon_months} months."
+
+[question]
+pattern = "What is the plan if the company has to raise money, at a lower price, before your thesis plays out?"
+why_it_matters = "A company that must raise cash usually does so by issuing shares at a discount, diluting holders before the thesis can pay."
+
+[resolving_evidence]
+text = "Financing already arranged, a credible path to positive cash flow inside the runway, or a holding plan that ends before it runs out."
+
+[[reopen]]
+fact = "months_of_runway"
+change = "relative"
+threshold = 0.2
+
+[[reopen]]
+fact = "holding_horizon_months"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "eight months of cash"
+expect = "triggered"
+facts = { months_of_runway = 8.0 }
+
+[[fixtures]]
+name = "runway shorter than the hold"
+expect = "triggered"
+facts = { months_of_runway = 18.0, holding_horizon_months = 24.0 }
+
+[[fixtures]]
+name = "plenty of cash"
+expect = "clear"
+facts = { months_of_runway = 40.0, holding_horizon_months = 12.0 }
+
+[[fixtures]]
+name = "hold period unknown"
+expect = "insufficient_context"
+facts = { months_of_runway = 18.0 }

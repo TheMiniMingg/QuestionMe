@@ -88,6 +88,12 @@ def _print_question(q: dict[str, Any]) -> None:
         typer.echo("    already checked: " + "; ".join(c["what"] for c in checked[:3]))
     if q.get("why_tools_cannot_answer"):
         typer.echo(f"    why it asks you: {q['why_tools_cannot_answer']}")
+    shown = q.get("presentation")
+    if shown:
+        typer.echo(f"    shown as a {shown['format'].replace('_', ' ')}:")
+        for line in shown["text"].splitlines()[1:]:
+            typer.echo(f"      {line}")
+        typer.echo(f"    picture: questionme show {q['id']} --open")
 
 
 def review(

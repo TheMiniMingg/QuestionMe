@@ -1,0 +1,73 @@
+id = "FIN-IC-009"
+title = "A dividend yield quoted before withholding tax"
+version = "0.1.0"
+severity = "low"
+kind = "missing_context"
+knowledge = ["pegs_and_tax"]
+sources = ["irs-pub-514"]
+
+[applies_when]
+text = "An income position in a foreign stock or receipt."
+target_tags = ["position", "account", "research"]
+
+[[context_needed]]
+fact = "yield_quoted_gross"
+type = "bool"
+source = "tool"
+description = "Whether the plan quotes the gross dividend yield."
+
+[[context_needed]]
+fact = "share_of_yield_lost"
+type = "float"
+source = "tool"
+description = "Share of the gross yield lost to withholding and depositary fees."
+
+[investigate]
+steps = [
+  "Read the paying country's withholding rate and any treaty rate.",
+  "Compute the net yield after fees and note whether a credit is usable in the account.",
+]
+calcs = ["dividend_withholding"]
+
+[trigger]
+expr = "yield_quoted_gross and share_of_yield_lost > 0.1"
+text = "The plan quotes the gross yield and more than a tenth of it is lost to withholding and fees."
+
+[finding]
+pattern = "Gross yield quoted: {yield_quoted_gross}. Share of the yield lost: {share_of_yield_lost}."
+
+[question]
+pattern = "Does the income case still work on the yield you will actually receive in this account?"
+why_it_matters = "Withholding comes off before the dividend arrives, and in a tax-advantaged account it usually cannot be credited back."
+
+[resolving_evidence]
+text = "The net yield in the plan, or the reclaim filed."
+
+[[reopen]]
+fact = "share_of_yield_lost"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "yield_quoted_gross"
+change = "any"
+
+[[fixtures]]
+name = "35% withheld"
+expect = "triggered"
+facts = { yield_quoted_gross = true, share_of_yield_lost = 0.35 }
+
+[[fixtures]]
+name = "net quoted"
+expect = "clear"
+facts = { yield_quoted_gross = false, share_of_yield_lost = 0.35 }
+
+[[fixtures]]
+name = "no withholding"
+expect = "clear"
+facts = { yield_quoted_gross = true, share_of_yield_lost = 0.02 }
+
+[[fixtures]]
+name = "rate unknown"
+expect = "insufficient_context"
+facts = { yield_quoted_gross = true }

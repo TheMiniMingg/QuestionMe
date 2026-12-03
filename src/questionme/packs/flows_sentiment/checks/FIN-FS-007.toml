@@ -1,0 +1,89 @@
+id = "FIN-FS-007"
+title = "A sentiment extreme used as a signal without a tested base rate"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["positioning_data"]
+sources = ["baker-wurgler-2006"]
+
+[applies_when]
+text = "A trade or rule acts on a sentiment or positioning extreme (surveys, put-call ratios, fund flows)."
+target_tags = ["signal", "trade", "research"]
+
+[[context_needed]]
+fact = "uses_sentiment_signal"
+type = "bool"
+source = "tool"
+description = "Whether the decision rests on a sentiment extreme."
+
+[[context_needed]]
+fact = "past_extremes_tested"
+type = "int"
+source = "tool"
+description = "Past extremes of the same measure in the test."
+
+[[context_needed]]
+fact = "hit_rate_lower_bound"
+type = "float"
+source = "tool"
+description = "Lower 95% bound of the hit rate after past extremes."
+
+[investigate]
+steps = [
+  "Find past occasions the measure reached the same extreme.",
+  "Compute the hit rate after them with an interval, against the unconditional base rate.",
+]
+calcs = ["conditional_vs_base_rate", "wilson_interval"]
+
+[trigger]
+expr = "uses_sentiment_signal and (past_extremes_tested < 20 or hit_rate_lower_bound < 0.5)"
+text = "Fewer than 20 past extremes, or a hit rate whose lower bound is below a coin flip."
+
+[finding]
+pattern = "Past extremes tested: {past_extremes_tested}. Hit rate lower bound: {hit_rate_lower_bound}."
+
+[question]
+pattern = "What makes you expect this extreme to resolve like the few past ones, rather than run further?"
+why_it_matters = "Extremes are rare, so their record is short and noisy, and sentiment can stay extreme for long stretches."
+
+[resolving_evidence]
+text = "A tested record with enough extremes and an interval clear of the base rate, or a smaller position."
+
+[[reopen]]
+fact = "past_extremes_tested"
+change = "absolute"
+threshold = 5
+
+[[reopen]]
+fact = "hit_rate_lower_bound"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "uses_sentiment_signal"
+change = "any"
+
+[[fixtures]]
+name = "eight past extremes"
+expect = "triggered"
+facts = { uses_sentiment_signal = true, past_extremes_tested = 8, hit_rate_lower_bound = 0.55 }
+
+[[fixtures]]
+name = "weak record"
+expect = "triggered"
+facts = { uses_sentiment_signal = true, past_extremes_tested = 40, hit_rate_lower_bound = 0.42 }
+
+[[fixtures]]
+name = "solid record"
+expect = "clear"
+facts = { uses_sentiment_signal = true, past_extremes_tested = 60, hit_rate_lower_bound = 0.56 }
+
+[[fixtures]]
+name = "no sentiment signal"
+expect = "clear"
+facts = { uses_sentiment_signal = false, past_extremes_tested = 3, hit_rate_lower_bound = 0.2 }
+
+[[fixtures]]
+name = "record not tested"
+expect = "insufficient_context"
+facts = { uses_sentiment_signal = true, past_extremes_tested = 40 }

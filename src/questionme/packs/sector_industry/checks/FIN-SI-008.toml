@@ -1,0 +1,74 @@
+id = "FIN-SI-008"
+title = "Stock building up ahead of demand"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["operating_leverage_and_cycles"]
+sources = ["fama-french-2000"]
+
+[applies_when]
+text = "A company that holds inventory, or sells through distributors."
+target_tags = ["research", "stock", "signal"]
+
+[[context_needed]]
+fact = "inventory_minus_cogs_growth"
+type = "float"
+source = "tool"
+description = "Inventory growth minus cost-of-sales growth over the last year."
+
+[[context_needed]]
+fact = "industry_inventory_days_change"
+type = "float"
+source = "tool"
+description = "Change in the industry's inventory days over the last year."
+
+[investigate]
+steps = [
+  "Compute inventory days for the company and its main peers.",
+  "Compare inventory growth with the growth of cost of sales.",
+]
+calcs = ["working_capital_trends"]
+
+[trigger]
+expr = "inventory_minus_cogs_growth > 0.15 or industry_inventory_days_change > 15"
+text = "Inventory grew 15 points faster than cost of sales, or the industry's inventory days rose by more than 15."
+
+[finding]
+pattern = "Inventory growth minus cost-of-sales growth: {inventory_minus_cogs_growth}. Change in industry inventory days: {industry_inventory_days_change}."
+
+[question]
+pattern = "Is the stock build planned for demand you can see, or is the channel filling ahead of a slowdown?"
+why_it_matters = "An inventory build often precedes discounting, write-downs and production cuts."
+
+[resolving_evidence]
+text = "Order books or sell-through data that match the build."
+
+[[reopen]]
+fact = "inventory_minus_cogs_growth"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "industry_inventory_days_change"
+change = "absolute"
+threshold = 5
+
+[[fixtures]]
+name = "company builds"
+expect = "triggered"
+facts = { inventory_minus_cogs_growth = 0.25, industry_inventory_days_change = 2.0 }
+
+[[fixtures]]
+name = "industry builds"
+expect = "triggered"
+facts = { inventory_minus_cogs_growth = 0.0, industry_inventory_days_change = 22.0 }
+
+[[fixtures]]
+name = "lean"
+expect = "clear"
+facts = { inventory_minus_cogs_growth = -0.05, industry_inventory_days_change = -3.0 }
+
+[[fixtures]]
+name = "industry not read"
+expect = "insufficient_context"
+facts = { inventory_minus_cogs_growth = 0.05 }

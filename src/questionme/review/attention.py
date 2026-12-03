@@ -41,10 +41,23 @@ def _rank(q: Question) -> tuple[int, int, int]:
     return (clarifying_first, SEVERITY_RANK[q.severity], has_evidence)
 
 
+def _learning_overrides(ordered: list[Question]) -> tuple[list[Question], list[Question]]:
+    """Apply approved learning-report overrides (weights, switched-off checks), if any.
+
+    A critical, evidence-backed question is never held back or pushed down by them.
+    """
+    try:
+        from questionme.schedule.overrides import apply, load_overrides
+
+        return apply(ordered, load_overrides())
+    except Exception:  # overrides are optional; never break a review over them
+        return ordered, []
+
+
 def select(review: Review, candidates: Sequence[Question]) -> tuple[list[Question], list[Question]]:
     """Split screened candidates into (shown, held back) within the attention budget."""
     limit = question_limit(review)
-    ordered = sorted(candidates, key=_rank)
+    ordered, switched_off = _learning_overrides(sorted(candidates, key=_rank))
     always = [
         q
         for q in ordered
@@ -62,7 +75,7 @@ def select(review: Review, candidates: Sequence[Question]) -> tuple[list[Questio
         extra = [q for q in defects if q not in shown]
         shown += extra[: limit - len(shown)]
     shown_ids = {q.id for q in shown}
-    held = [q for q in ordered if q.id not in shown_ids]
+    held = [q for q in ordered if q.id not in shown_ids] + switched_off
     shown.sort(key=_rank)
     if review.depth is ReviewDepth.DEEP:
         shown.sort(key=lambda q: (q.domains[0] if q.domains else "", _rank(q)))

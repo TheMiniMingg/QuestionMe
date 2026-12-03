@@ -1,0 +1,74 @@
+id = "FIN-FA-005"
+title = "Profit running ahead of cash"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["accruals_and_cash"]
+sources = ["sloan-1996", "richardson-et-al-2005"]
+
+[applies_when]
+text = "A thesis relies on reported earnings or their growth."
+target_tags = ["research", "valuation", "signal"]
+
+[[context_needed]]
+fact = "accruals_ratio"
+type = "float"
+source = "tool"
+description = "(net income - operating cash flow) / average total assets, latest year."
+
+[[context_needed]]
+fact = "cash_conversion"
+type = "float"
+source = "tool"
+description = "Operating cash flow / net income, latest year (absent when net income is not positive)."
+
+[investigate]
+steps = [
+  "Recompute accruals from net income and operating cash flow for the latest years.",
+  "Compare cash conversion with the company's own history.",
+]
+calcs = ["accruals_ratio"]
+
+[trigger]
+expr = "accruals_ratio > 0.08 or cash_conversion < 0.6"
+text = "Accruals above 8% of assets, or operating cash flow below 60% of net income."
+
+[finding]
+pattern = "Accruals ratio: {accruals_ratio}. Cash conversion: {cash_conversion}."
+
+[question]
+pattern = "What explains profit running ahead of cash, and when should the cash catch up?"
+why_it_matters = "Earnings made of accruals persist less than cash earnings, and high accruals have preceded lower returns and restatements."
+
+[resolving_evidence]
+text = "A timing reason (a large contract billed after year end) confirmed by later cash flow, or the model rerun on cash earnings."
+
+[[reopen]]
+fact = "accruals_ratio"
+change = "absolute"
+threshold = 0.03
+
+[[reopen]]
+fact = "cash_conversion"
+change = "absolute"
+threshold = 0.15
+
+[[fixtures]]
+name = "high accruals"
+expect = "triggered"
+facts = { accruals_ratio = 0.12, cash_conversion = 0.8 }
+
+[[fixtures]]
+name = "poor cash conversion"
+expect = "triggered"
+facts = { accruals_ratio = 0.03, cash_conversion = 0.4 }
+
+[[fixtures]]
+name = "cash backs earnings"
+expect = "clear"
+facts = { accruals_ratio = -0.02, cash_conversion = 1.2 }
+
+[[fixtures]]
+name = "cash flow not read yet"
+expect = "insufficient_context"
+facts = { accruals_ratio = 0.03 }

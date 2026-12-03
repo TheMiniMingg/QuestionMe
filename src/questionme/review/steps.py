@@ -11,13 +11,20 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable, Sequence
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationError, field_validator
 
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
+from questionme.present import (
+    DataSources,
+    PresentationError,
+    PresentationOut,
+    build_presentation,
+    formats_prompt,
+)
 from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.gate import GateAssessment
@@ -699,6 +706,19 @@ class QuestionOut(StepOutput):
     figures: list[FigureOut] = Field(default_factory=list)
     answerable: bool = True
     unanswerable_reason: str | None = None
+    presentation: PresentationOut | None = None
+    """Optional: a chart, table, comparison, timeline, diagram, worked example or code
+    excerpt that shows the question better than words (refs and paths only)."""
+
+    @field_validator("presentation", mode="wrap")
+    @classmethod
+    def _presentation_never_fails_the_question(cls, v: Any, handler: Any) -> Any:
+        # A malformed presentation is dropped here; the question still comes back.
+        try:
+            return handler(v)
+        except ValidationError:
+            log.info("presentation dropped: not an object of the expected shape")
+            return None
 
 
 class QuestionsOut(StepOutput):
@@ -740,6 +760,18 @@ class ModelAsker:
         self.toolbox = toolbox
         self.question_hint = question_hint
         self.unanswerable: dict[str, str] = {}
+        self.presentations_dropped: dict[str, str] = {}
+        """Hypothesis id -> why its question's presentation was refused (shown as text)."""
+
+    def data_sources(self, ctx: ReviewContext) -> DataSources:
+        """Everything this review computed or fetched, which a presentation may show."""
+        if self.toolbox is None:
+            return DataSources(evidence=ctx.evidence)
+        return DataSources(
+            calcs=self.toolbox.calc_results,
+            fetched=self.toolbox.fetched,
+            evidence=ctx.evidence,
+        )
 
     async def ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
         if not hypotheses:
@@ -772,12 +804,26 @@ class ModelAsker:
             }
             for ref, r in results.items()
         ]
+        data = self.data_sources(ctx)
+        cited = [
+            e.verification.check_ref
+            for h in hypotheses
+            for e in ctx.evidence
+            if e.id in h.evidence_ids and e.verification is not None
+        ]
+        others = [r for r in [*data.calcs, *data.fetched] if r not in cited]
+        showable = data.catalog([*dict.fromkeys(cited), *others])
         prompt = "\n\n".join(
             p
             for p in [
                 target_header(ctx.review, ctx.target),
                 "Unresolved hypotheses:\n\n" + "\n\n".join(blocks),
                 "Calculation results available for figures:\n" + json.dumps(calcs) if calcs else "",
+                formats_prompt() if (showable or ctx.evidence) else "",
+                "Data you can show (refs and the shape of their data; values are not listed):\n"
+                + quote_json(showable, source="shapes of fetched and computed data")
+                if showable
+                else "",
             ]
             if p
         )
@@ -809,6 +855,13 @@ class ModelAsker:
                 )
             pack_refs = list(h.provenance.pack_refs) if h.provenance else []
             check_id = h.provenance.check_id if h.provenance else None
+            presentation = None
+            if q.presentation is not None and q.presentation.format not in ("", "text"):
+                try:
+                    presentation = build_presentation(q.presentation, data)
+                except PresentationError as exc:
+                    self.presentations_dropped[h.id] = clean(str(exc), 500)
+                    log.info("presentation for %s dropped: %s", h.id, exc)
             questions.append(
                 Question(
                     id=Question.make_id(),
@@ -834,6 +887,7 @@ class ModelAsker:
                     provenance=self.client.provenance(
                         "ask", prompts.ASK, pack_refs=pack_refs, check_id=check_id
                     ),
+                    presentation=presentation,
                 )
             )
         return questions

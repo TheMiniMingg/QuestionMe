@@ -1,0 +1,58 @@
+id = "FIN-FA-008"
+title = "Manipulation red flags left unscreened"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["red_flags"]
+sources = ["beneish-1999", "dechow-sloan-sweeney-1996"]
+
+[applies_when]
+text = "A position or thesis relies on a company's reported financial statements."
+target_tags = ["research", "stock", "position"]
+
+[[context_needed]]
+fact = "m_score"
+type = "float"
+source = "tool"
+description = "Beneish eight-variable M-score from the last two annual reports."
+
+[investigate]
+steps = [
+  "Pull the two latest annual balance sheets, income statements and cash flow statements.",
+  "Compute the Beneish indices and the M-score, and note which index drives it.",
+]
+calcs = ["beneish_m_score"]
+
+[trigger]
+expr = "m_score > -1.78"
+text = "The M-score is above -1.78, the cut-off in Beneish (1999)."
+
+[finding]
+pattern = "Beneish M-score: {m_score} (cut-off -1.78)."
+
+[question]
+pattern = "Which of the flagged ratios has an innocent explanation, and which would you want explained before relying on the reported numbers?"
+why_it_matters = "The score flagged most known manipulators in its original sample; it also flags fast growers, so it calls for an explanation, not a verdict."
+
+[resolving_evidence]
+text = "An explanation of the index that drives the score (an acquisition, a change in terms) consistent with the filings."
+
+[[reopen]]
+fact = "m_score"
+change = "absolute"
+threshold = 0.3
+
+[[fixtures]]
+name = "high score"
+expect = "triggered"
+facts = { m_score = -1.2 }
+
+[[fixtures]]
+name = "normal score"
+expect = "clear"
+facts = { m_score = -2.6 }
+
+[[fixtures]]
+name = "statements not read"
+expect = "insufficient_context"
+facts = {  }

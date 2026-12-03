@@ -1,0 +1,84 @@
+id = "FIN-FA-002"
+title = "Buybacks counted as returning cash while they only absorb dilution"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["stock_pay_and_dilution"]
+sources = ["penman-2013"]
+
+[applies_when]
+text = "A thesis counts buybacks as shareholder yield or support."
+target_tags = ["research", "valuation", "stock"]
+
+[[context_needed]]
+fact = "counts_buybacks_as_return"
+type = "bool"
+source = "tool"
+description = "Whether the thesis counts buyback spending as cash returned to holders."
+
+[[context_needed]]
+fact = "buyback_share_of_fcf"
+type = "float"
+source = "tool"
+description = "Buyback spending over free cash flow across the window."
+
+[[context_needed]]
+fact = "share_count_change"
+type = "float"
+source = "tool"
+description = "Change in diluted shares over the same window (negative = shrinking)."
+
+[investigate]
+steps = [
+  "Add up buyback spending and free cash flow over the window.",
+  "Compare with the change in diluted shares over the same window.",
+]
+calcs = ["sbc_dilution"]
+
+[trigger]
+expr = "counts_buybacks_as_return and buyback_share_of_fcf > 0.2 and share_count_change >= 0"
+text = "Buybacks used over 20% of free cash flow and the share count still did not fall."
+
+[finding]
+pattern = "Buybacks / free cash flow: {buyback_share_of_fcf}. Change in diluted shares over the window: {share_count_change}."
+
+[question]
+pattern = "How much of the buyback yield you count actually shrinks the share count, rather than absorbing shares issued as pay?"
+why_it_matters = "Buybacks that only offset grants are the cash cost of pay, not a return to holders."
+
+[resolving_evidence]
+text = "Net shareholder yield computed from the change in share count, or a buyback that shrinks it."
+
+[[reopen]]
+fact = "share_count_change"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "buyback_share_of_fcf"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
+fact = "counts_buybacks_as_return"
+change = "any"
+
+[[fixtures]]
+name = "big buyback, flat share count"
+expect = "triggered"
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = 0.01 }
+
+[[fixtures]]
+name = "share count falls"
+expect = "clear"
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = -0.04 }
+
+[[fixtures]]
+name = "thesis ignores buybacks"
+expect = "clear"
+facts = { counts_buybacks_as_return = false, buyback_share_of_fcf = 0.6, share_count_change = 0.01 }
+
+[[fixtures]]
+name = "share count unknown"
+expect = "insufficient_context"
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6 }

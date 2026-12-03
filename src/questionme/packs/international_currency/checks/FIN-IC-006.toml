@@ -1,0 +1,73 @@
+id = "FIN-IC-006"
+title = "Control without a matching economic stake"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["ownership_and_control"]
+sources = ["gompers-ishii-metrick-2010", "la-porta-et-al-1999"]
+
+[applies_when]
+text = "A company with several share classes or a controlling holder."
+target_tags = ["research", "stock"]
+
+[[context_needed]]
+fact = "insiders_control"
+type = "bool"
+source = "tool"
+description = "Whether insiders hold a majority of votes."
+
+[[context_needed]]
+fact = "control_wedge"
+type = "float"
+source = "tool"
+description = "Insiders' voting share minus their economic share."
+
+[investigate]
+steps = [
+  "Read the share classes, votes per share and insider holdings.",
+  "Compute insiders' voting and economic shares.",
+]
+calcs = ["ownership_structure"]
+
+[trigger]
+expr = "insiders_control and control_wedge > 0.2"
+text = "Insiders control the vote with at least 20 points more votes than economic ownership."
+
+[finding]
+pattern = "Insiders control: {insiders_control}. Voting minus economic share: {control_wedge}."
+
+[question]
+pattern = "Where could the controlling holders' interests differ from yours, and what in the thesis depends on them acting for all holders?"
+why_it_matters = "Controllers who bear a small part of the cost of their decisions can favour themselves; outside holders cannot outvote them."
+
+[resolving_evidence]
+text = "A thesis that does not depend on the controllers' choices, or a record of treating minority holders fairly."
+
+[[reopen]]
+fact = "control_wedge"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "insiders_control"
+change = "any"
+
+[[fixtures]]
+name = "founder control"
+expect = "triggered"
+facts = { insiders_control = true, control_wedge = 0.5 }
+
+[[fixtures]]
+name = "one share one vote"
+expect = "clear"
+facts = { insiders_control = true, control_wedge = 0.0 }
+
+[[fixtures]]
+name = "no control"
+expect = "clear"
+facts = { insiders_control = false, control_wedge = 0.3 }
+
+[[fixtures]]
+name = "wedge unknown"
+expect = "insufficient_context"
+facts = { insiders_control = true }

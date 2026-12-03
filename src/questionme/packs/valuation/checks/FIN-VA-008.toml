@@ -1,0 +1,72 @@
+id = "FIN-VA-008"
+title = "Peers compared on raw multiples despite different growth and returns"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["expectations_and_multiples"]
+sources = ["damodaran-2012"]
+
+[applies_when]
+text = "A stock is called cheap or dear against peers' multiples."
+target_tags = ["valuation", "research"]
+
+[[context_needed]]
+fact = "compares_raw_multiples"
+type = "bool"
+source = "tool"
+description = "Whether the comparison uses unadjusted multiples."
+
+[[context_needed]]
+fact = "cheapest_changes_after_adjusting"
+type = "bool"
+source = "tool"
+description = "Whether the cheapest peer changes once multiples are set against what growth and returns justify."
+
+[investigate]
+steps = [
+  "Compute each peer's justified P/E from its growth, return on equity and the cost of equity.",
+  "Rank peers on observed over justified multiple.",
+]
+calcs = ["justified_multiple"]
+
+[trigger]
+expr = "compares_raw_multiples and cheapest_changes_after_adjusting"
+text = "Raw multiples pick a different cheapest stock than multiples adjusted for growth and returns."
+
+[finding]
+pattern = "Comparison uses raw multiples: {compares_raw_multiples}. Cheapest peer changes after adjusting: {cheapest_changes_after_adjusting}."
+
+[question]
+pattern = "Is the stock cheap, or does it simply grow more slowly or earn less on its capital than its peers?"
+why_it_matters = "Lower growth or returns justify a lower multiple; a raw comparison mistakes that for a discount."
+
+[resolving_evidence]
+text = "The comparison redone on justified multiples, or a reason the fundamentals will converge."
+
+[[reopen]]
+fact = "cheapest_changes_after_adjusting"
+change = "any"
+
+[[reopen]]
+fact = "compares_raw_multiples"
+change = "any"
+
+[[fixtures]]
+name = "ranking flips"
+expect = "triggered"
+facts = { compares_raw_multiples = true, cheapest_changes_after_adjusting = true }
+
+[[fixtures]]
+name = "ranking holds"
+expect = "clear"
+facts = { compares_raw_multiples = true, cheapest_changes_after_adjusting = false }
+
+[[fixtures]]
+name = "adjusted already"
+expect = "clear"
+facts = { compares_raw_multiples = false, cheapest_changes_after_adjusting = true }
+
+[[fixtures]]
+name = "not adjusted yet"
+expect = "insufficient_context"
+facts = { compares_raw_multiples = true }

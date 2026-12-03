@@ -1,0 +1,74 @@
+id = "FIN-SI-006"
+title = "A peer group that does not share the business mix"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["peers_and_industry_returns"]
+sources = ["bhojraj-lee-oler-2003", "hoberg-phillips-2016"]
+
+[applies_when]
+text = "A valuation or performance comparison against a peer group."
+target_tags = ["valuation", "research"]
+
+[[context_needed]]
+fact = "mean_peer_overlap"
+type = "float"
+source = "tool"
+description = "Average share of the company's revenue mix each peer shares."
+
+[[context_needed]]
+fact = "peers_below_half"
+type = "int"
+source = "tool"
+description = "Peers sharing less than half of the mix."
+
+[investigate]
+steps = [
+  "Pull segment revenue for the company and each peer.",
+  "Compute the overlap of their revenue mixes.",
+]
+calcs = ["segment_overlap"]
+
+[trigger]
+expr = "mean_peer_overlap < 0.5 or peers_below_half >= 2"
+text = "Peers share less than half the mix on average, or two or more share less than half."
+
+[finding]
+pattern = "Average revenue-mix overlap with peers: {mean_peer_overlap}. Peers sharing less than half: {peers_below_half}."
+
+[question]
+pattern = "Would the comparison change with peers whose businesses actually match this one?"
+why_it_matters = "Peers in a different business mix trade on different growth and risk, so their multiples say little about this company."
+
+[resolving_evidence]
+text = "Peers chosen by overlapping products or segments, or a sum-of-the-parts comparison."
+
+[[reopen]]
+fact = "mean_peer_overlap"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "peers_below_half"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "loose peers"
+expect = "triggered"
+facts = { mean_peer_overlap = 0.35, peers_below_half = 3 }
+
+[[fixtures]]
+name = "two poor fits"
+expect = "triggered"
+facts = { mean_peer_overlap = 0.6, peers_below_half = 2 }
+
+[[fixtures]]
+name = "close peers"
+expect = "clear"
+facts = { mean_peer_overlap = 0.75, peers_below_half = 0 }
+
+[[fixtures]]
+name = "mix not pulled"
+expect = "insufficient_context"
+facts = { peers_below_half = 1 }
