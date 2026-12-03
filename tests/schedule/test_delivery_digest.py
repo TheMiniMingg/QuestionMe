@@ -203,7 +203,7 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
         "t", "m", open_path=Path("/tmp/x.md")
     )
     assert calls[0][0].endswith("terminal-notifier")
-    assert "file:///tmp/x.md" in calls[0]
+    assert Path("/tmp/x.md").resolve().as_uri() in calls[0]  # /private/tmp on macOS
 
 
 def test_a_failing_desktop_is_recorded_and_the_file_still_written(monkeypatch) -> None:
