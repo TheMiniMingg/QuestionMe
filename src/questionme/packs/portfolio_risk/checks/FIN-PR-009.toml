@@ -1,0 +1,59 @@
+id = "FIN-PR-009"
+title = "Positions too large to exit quickly"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["liquidity_and_leverage"]
+sources = ["almgren-chriss-2001", "brunnermeier-pedersen-2009"]
+
+[applies_when]
+text = "Positions are large relative to the daily volume of what they trade (thin stocks or options)."
+target_tags = ["portfolio", "liquidity", "options", "trade"]
+
+[[context_needed]]
+fact = "max_days_to_exit"
+type = "float"
+source = "tool"
+description = "Days to exit the least liquid position trading at 10% of average daily volume."
+
+[investigate]
+steps = [
+  "Get average daily volume for each holding (options: the contract's own volume).",
+  "Compute days to exit at 10% participation.",
+  "List positions needing more than a day.",
+]
+calcs = ["liquidation_horizon", "book_walk_cost"]
+
+[trigger]
+expr = "max_days_to_exit > 1"
+text = "At least one position needs more than a day to exit at 10% of daily volume."
+
+[finding]
+pattern = "Least liquid position: {max_days_to_exit} days to exit at 10% of average daily volume."
+
+[question]
+pattern = "Do the stop and exit rules assume these positions can be closed at once, and if so should their size be capped by daily volume?"
+why_it_matters = "A stop on an illiquid position fills far below its level, and the planned maximum loss is not the real one."
+
+[resolving_evidence]
+text = "Size caps by daily volume, or exit plans that budget the extra days and impact cost."
+
+[[reopen]]
+fact = "max_days_to_exit"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "option position is 3 days of volume"
+expect = "triggered"
+facts = { max_days_to_exit = 3.2 }
+
+[[fixtures]]
+name = "all liquid"
+expect = "clear"
+facts = { max_days_to_exit = 0.05 }
+
+[[fixtures]]
+name = "volume not fetched"
+expect = "insufficient_context"
+facts = {  }

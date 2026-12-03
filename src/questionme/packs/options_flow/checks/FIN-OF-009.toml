@@ -1,0 +1,65 @@
+id = "FIN-OF-009"
+title = "A flow signal traded without a test"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["volume_and_information"]
+sources = ["pan-poteshman-2006", "johnson-so-2012", "ge-lin-pearson-2016"]
+
+[applies_when]
+text = "A strategy or engine trades on option flow alerts."
+target_tags = ["options", "flow", "signal", "engine", "backtest"]
+
+[[context_needed]]
+fact = "flow_signal_used"
+type = "bool"
+source = "tool"
+description = "Whether an engine or rule acts on flow alerts."
+
+[[context_needed]]
+fact = "tested_events"
+type = "int"
+source = "tool"
+description = "Past alerts of the same kind with a recorded outcome, measured after costs."
+
+[investigate]
+steps = [
+  "Collect past alerts of the same kind with the price path after each.",
+  "Compare their hit rate and return with random entries on the same names and dates.",
+  "Put an interval on the hit rate.",
+]
+calcs = ["random_entry_baseline", "wilson_interval", "multiple_testing_correction"]
+
+[trigger]
+expr = "flow_signal_used and tested_events < 30"
+text = "The flow signal has fewer than 30 past alerts with recorded outcomes."
+
+[finding]
+pattern = "Past alerts with outcomes: {tested_events}."
+
+[question]
+pattern = "How have past alerts of this kind done after costs against random entries on the same names and days?"
+why_it_matters = "Most public flow carries little information, and a handful of remembered wins says nothing about the rate."
+
+[resolving_evidence]
+text = "A record of at least 30 past alerts with outcomes after costs, compared with a random-entry baseline."
+
+[[reopen]]
+fact = "tested_events"
+change = "absolute"
+threshold = 30
+
+[[fixtures]]
+name = "no record"
+expect = "triggered"
+facts = { flow_signal_used = true, tested_events = 4 }
+
+[[fixtures]]
+name = "long record"
+expect = "clear"
+facts = { flow_signal_used = true, tested_events = 180 }
+
+[[fixtures]]
+name = "record not looked up"
+expect = "insufficient_context"
+facts = { flow_signal_used = true }

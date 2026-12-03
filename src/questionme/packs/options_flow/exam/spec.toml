@@ -1,0 +1,45 @@
+# Options flow exam families: sign the trades, separate opens from closes, rebuild dealer gamma, weigh flow by delta, test the signal.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "OF-EX-01"
+judgement = "Sign a block of option prints before calling it buying."
+setup = "Generated option prints with the bid and ask at each trade, many near the midpoint, cited as bullish buying."
+randomized = ["prices", "sizes", "quotes", "share at the midpoint"]
+correct_answer = "The net buy share, the share of volume at the midpoint, and whether the side is clear."
+answer_check = "calc:trade_side_classification"
+planted_flaw = true
+
+[[family]]
+id = "OF-EX-02"
+judgement = "Tell what an open interest change says about opening and closing."
+setup = "A generated session's volume in one series with open interest before and after."
+randomized = ["volume", "open interest before", "open interest after"]
+correct_answer = "The least volume that opened positions and whether all of it could have been closing."
+answer_check = "calc:trade_side_classification"
+
+[[family]]
+id = "OF-EX-03"
+judgement = "Rebuild dealer gamma and test its sign against the holder assumption."
+setup = "A generated open interest ladder with implied volatilities around spot."
+randomized = ["spot", "strikes", "open interest", "implied volatilities", "expiry"]
+correct_answer = "Gamma exposure under the stated assumption, the strike that contributes most, and whether dealers are long gamma under it."
+answer_check = "calc:dealer_gamma_exposure"
+planted_flaw = true
+
+[[family]]
+id = "OF-EX-04"
+judgement = "Compare two flows by delta rather than premium."
+setup = "Two generated option trades with different moneyness, size and premium."
+randomized = ["strikes", "sizes", "volatility", "expiry"]
+correct_answer = "The share-equivalent delta of each trade and which carries more directional exposure."
+answer_check = "calc:greeks"
+
+[[family]]
+id = "OF-EX-05"
+judgement = "Put an interval on a flow signal's hit rate."
+setup = "A generated record of past flow alerts and how many worked, with a break-even hit rate."
+randomized = ["alerts", "hits", "break-even rate"]
+correct_answer = "The 95% Wilson interval and whether the lower bound clears break-even."
+answer_check = "calc:wilson_interval"

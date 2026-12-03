@@ -1,0 +1,103 @@
+[[source]]
+key = "baron-hershey-1988"
+kind = "paper"
+authors = ["Jonathan Baron", "John C. Hershey"]
+year = 1988
+title = "Outcome bias in decision evaluation"
+venue = "Journal of Personality and Social Psychology 54(4): 569-579"
+
+[[source]]
+key = "fischhoff-1975"
+kind = "paper"
+authors = ["Baruch Fischhoff"]
+year = 1975
+title = "Hindsight is not equal to foresight: The effect of outcome knowledge on judgment under uncertainty"
+venue = "Journal of Experimental Psychology: Human Perception and Performance 1(3): 288-299"
+
+[[source]]
+key = "duke-2018"
+kind = "book"
+authors = ["Annie Duke"]
+year = 2018
+title = "Thinking in Bets: Making Smarter Decisions When You Don't Have All the Facts"
+venue = "Portfolio"
+
+[[source]]
+key = "kahneman-sibony-sunstein-2021"
+kind = "book"
+authors = ["Daniel Kahneman", "Olivier Sibony", "Cass R. Sunstein"]
+year = 2021
+title = "Noise: A Flaw in Human Judgment"
+venue = "Little, Brown Spark"
+
+[[source]]
+key = "meehl-1954"
+kind = "book"
+authors = ["Paul E. Meehl"]
+year = 1954
+title = "Clinical versus Statistical Prediction: A Theoretical Analysis and a Review of the Evidence"
+venue = "University of Minnesota Press"
+
+[[source]]
+key = "grove-et-al-2000"
+kind = "paper"
+authors = ["William M. Grove", "David H. Zald", "Boyd S. Lebow", "Beth E. Snitz", "Chad Nelson"]
+year = 2000
+title = "Clinical versus mechanical prediction: A meta-analysis"
+venue = "Psychological Assessment 12(1): 19-30"
+
+[[source]]
+key = "dawes-1979"
+kind = "paper"
+authors = ["Robyn M. Dawes"]
+year = 1979
+title = "The robust beauty of improper linear models in decision making"
+venue = "American Psychologist 34(7): 571-582"
+
+[[source]]
+key = "dietvorst-simmons-massey-2015"
+kind = "paper"
+authors = ["Berkeley J. Dietvorst", "Joseph P. Simmons", "Cade Massey"]
+year = 2015
+title = "Algorithm aversion: People erroneously avoid algorithms after seeing them err"
+venue = "Journal of Experimental Psychology: General 144(1): 114-126"
+
+[[source]]
+key = "barber-odean-2000"
+kind = "paper"
+authors = ["Brad M. Barber", "Terrance Odean"]
+year = 2000
+title = "Trading is hazardous to your wealth: The common stock investment performance of individual investors"
+venue = "Journal of Finance 55(2): 773-806"
+
+[[source]]
+key = "odean-1999"
+kind = "paper"
+authors = ["Terrance Odean"]
+year = 1999
+title = "Do investors trade too much?"
+venue = "American Economic Review 89(5): 1279-1298"
+
+[[source]]
+key = "lichtenstein-fischhoff-phillips-1982"
+kind = "paper"
+authors = ["Sarah Lichtenstein", "Baruch Fischhoff", "Lawrence D. Phillips"]
+year = 1982
+title = "Calibration of probabilities: The state of the art to 1980"
+venue = "In Judgment under Uncertainty: Heuristics and Biases, Cambridge University Press, 306-334"
+
+[[source]]
+key = "gawande-2009"
+kind = "book"
+authors = ["Atul Gawande"]
+year = 2009
+title = "The Checklist Manifesto: How to Get Things Right"
+venue = "Metropolitan Books"
+
+[[source]]
+key = "gollwitzer-1999"
+kind = "paper"
+authors = ["Peter M. Gollwitzer"]
+year = 1999
+title = "Implementation intentions: Strong effects of simple plans"
+venue = "American Psychologist 54(7): 493-503"

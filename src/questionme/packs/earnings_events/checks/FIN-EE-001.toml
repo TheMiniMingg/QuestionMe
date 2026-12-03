@@ -1,0 +1,65 @@
+id = "FIN-EE-001"
+title = "An event inside the holding period that the plan never mentions"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["earnings_moves_and_options", "index_lockup_and_supply", "dividends_and_expiry"]
+sources = ["savor-wilson-2016", "field-hanka-2001", "shleifer-1986"]
+
+[applies_when]
+text = "A position or plan holds a stock or option through a period that may include scheduled events."
+target_tags = ["trade", "options", "events", "engine"]
+
+[[context_needed]]
+fact = "events_before_exit"
+type = "int"
+source = "tool"
+description = "Scheduled events (earnings, ex-dividend, index change, lockup expiry, option expiry) between now and the position's expiry or planned exit."
+
+[[context_needed]]
+fact = "unacknowledged_events"
+type = "int"
+source = "tool"
+description = "Of those, events the position's plan or notes do not mention."
+
+[investigate]
+steps = [
+  "Build the event calendar for each position's underlying from filings, company announcements and exchange calendars.",
+  "Keep events between now and each position's exit or expiry.",
+  "Check each position's plan for a mention of each event.",
+]
+calcs = ["event_overlap"]
+
+[trigger]
+expr = "events_before_exit > 0 and unacknowledged_events > 0"
+text = "At least one scheduled event falls inside a holding period and the plan does not mention it."
+
+[finding]
+pattern = "Scheduled events before exit: {events_before_exit}; not mentioned in the plan: {unacknowledged_events}."
+
+[question]
+pattern = "Is holding through these events part of the plan, and if so what should the position do around each one?"
+why_it_matters = "An unplanned event can move the price several times its normal daily range, or reprice the options, in one session."
+
+[resolving_evidence]
+text = "Each event named in the plan with an action (hold, cut, hedge), or the position closed before it."
+
+[[reopen]]
+fact = "unacknowledged_events"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "earnings before expiry, not in plan"
+expect = "triggered"
+facts = { events_before_exit = 2, unacknowledged_events = 1 }
+
+[[fixtures]]
+name = "all events planned"
+expect = "clear"
+facts = { events_before_exit = 3, unacknowledged_events = 0 }
+
+[[fixtures]]
+name = "calendar not built"
+expect = "insufficient_context"
+facts = { events_before_exit = 2 }

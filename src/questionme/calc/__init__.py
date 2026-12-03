@@ -22,6 +22,7 @@ from questionme.calc import (  # noqa: F401 - importing registers the functions
     data_quality,
     execution,
     linalg,
+    markets,  # wave 2: markets and decisions (W12)
     montecarlo,
     numerics,
     optimize,

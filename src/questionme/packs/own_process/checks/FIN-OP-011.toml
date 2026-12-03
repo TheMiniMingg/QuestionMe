@@ -1,0 +1,80 @@
+id = "FIN-OP-011"
+title = "Stated odds run hotter than results"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["calibration_and_overconfidence"]
+sources = ["lichtenstein-fischhoff-phillips-1982", "brier-1950"]
+
+[applies_when]
+text = "Calls carry a stated probability or confidence that can be checked against outcomes."
+target_tags = ["process", "journal", "forecast"]
+
+[[context_needed]]
+fact = "calls_scored"
+type = "int"
+source = "tool"
+description = "Resolved calls with a stated probability."
+
+[[context_needed]]
+fact = "mean_stated_probability"
+type = "float"
+source = "tool"
+description = "Average stated probability that the call is right."
+
+[[context_needed]]
+fact = "hit_rate"
+type = "float"
+source = "tool"
+description = "Share of those calls that were right."
+
+[investigate]
+steps = [
+  "Collect resolved calls with stated probabilities.",
+  "Compare the average stated probability with the hit rate, and build a calibration table.",
+]
+calcs = ["calibration_table", "brier_score", "wilson_interval"]
+
+[trigger]
+expr = "calls_scored >= 20 and mean_stated_probability - hit_rate > 0.1"
+text = "Over twenty or more calls, stated confidence is more than ten points above the hit rate."
+
+[finding]
+pattern = "Scored calls: {calls_scored}; average stated probability: {mean_stated_probability}; hit rate: {hit_rate}."
+
+[question]
+pattern = "Should stated probabilities be shaded toward your measured hit rate before they drive sizing or ranking?"
+why_it_matters = "Overconfident odds oversize positions and overstate expected value."
+
+[resolving_evidence]
+text = "Calibration within a few points over a new set of calls, or probabilities adjusted by the measured calibration."
+
+[[reopen]]
+fact = "hit_rate"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "mean_stated_probability"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "80% stated, 58% right"
+expect = "triggered"
+facts = { calls_scored = 60, mean_stated_probability = 0.8, hit_rate = 0.58 }
+
+[[fixtures]]
+name = "well calibrated"
+expect = "clear"
+facts = { calls_scored = 60, mean_stated_probability = 0.65, hit_rate = 0.62 }
+
+[[fixtures]]
+name = "too few calls"
+expect = "clear"
+facts = { calls_scored = 8, mean_stated_probability = 0.9, hit_rate = 0.5 }
+
+[[fixtures]]
+name = "outcomes not resolved"
+expect = "insufficient_context"
+facts = { calls_scored = 40, mean_stated_probability = 0.7 }

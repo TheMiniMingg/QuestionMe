@@ -1,0 +1,69 @@
+id = "FIN-OP-003"
+title = "Overrides lose to the rule they replaced"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["rules_and_discretion"]
+sources = ["grove-et-al-2000", "dietvorst-simmons-massey-2015"]
+
+[applies_when]
+text = "Overrides have counterfactual results recorded."
+target_tags = ["process", "journal", "trades"]
+
+[[context_needed]]
+fact = "overrides_with_counterfactual"
+type = "int"
+source = "tool"
+description = "Overrides with the rule's result recorded."
+
+[[context_needed]]
+fact = "value_added_upper"
+type = "float"
+source = "tool"
+description = "Upper end of the 95% interval for mean (override result - rule result) per override."
+
+[investigate]
+steps = [
+  "Compute override result minus rule result for each scored override.",
+  "Estimate the mean and its 95% interval.",
+]
+calcs = ["override_analysis", "edge_interval"]
+
+[trigger]
+expr = "overrides_with_counterfactual >= 10 and value_added_upper < 0"
+text = "With ten or more scored overrides, even the upper end of the interval for override value is negative."
+
+[finding]
+pattern = "Scored overrides: {overrides_with_counterfactual}; upper 95% bound on value added per override: {value_added_upper}."
+
+[question]
+pattern = "Given that overrides have cost money against the rule, should discretion be limited to cases the rule cannot see, such as news it has no input for?"
+why_it_matters = "Repeated overrides that lose to the rule are a direct, measurable cost of discretion."
+
+[resolving_evidence]
+text = "Override rules narrowed to defined cases, and the value added re-measured on new overrides."
+
+[[reopen]]
+fact = "value_added_upper"
+change = "absolute"
+threshold = 10.0
+
+[[fixtures]]
+name = "overrides cost money"
+expect = "triggered"
+facts = { overrides_with_counterfactual = 25, value_added_upper = -12.5 }
+
+[[fixtures]]
+name = "unclear"
+expect = "clear"
+facts = { overrides_with_counterfactual = 25, value_added_upper = 30.0 }
+
+[[fixtures]]
+name = "too few"
+expect = "clear"
+facts = { overrides_with_counterfactual = 4, value_added_upper = -50.0 }
+
+[[fixtures]]
+name = "interval not computed"
+expect = "insufficient_context"
+facts = { overrides_with_counterfactual = 20 }
