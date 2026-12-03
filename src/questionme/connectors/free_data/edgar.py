@@ -46,6 +46,7 @@ from questionme.connectors.base import (
     ItemRef,
 )
 from questionme.connectors.free_data._http import HttpGetter, RateLimiter, shared_limiter
+from questionme.connectors.untrusted import sanitize_text
 from questionme.schemas import SourceKind, SourceRef, TargetKind
 
 WWW = "www.sec.gov"
@@ -505,7 +506,9 @@ class EdgarConnector:
         raw = body.decode(resp.encoding or "utf-8", "replace")
         name = doc[0].lower()
         is_html = "html" in ctype or name.endswith((".htm", ".html"))
-        text = html_to_text(raw) if is_html else raw
+        # Hidden, bidirectional and control characters are a classic way to plant
+        # instructions a reader can't see; drop them as the other connectors do.
+        text = sanitize_text(html_to_text(raw) if is_html else raw).text
         if len(text) > self.max_text_chars:
             text, truncated = text[: self.max_text_chars], True
         return FetchedItem(
@@ -580,7 +583,7 @@ class EdgarConnector:
             source=SourceRef(
                 kind=SourceKind.FREE_DATA,
                 locator=locator[:2000],
-                title=title[:500],
+                title=sanitize_text(title).text[:500],
                 excerpt=excerpt[:4000] if excerpt else None,
                 content_hash=_hash(data),
                 as_of=as_of,

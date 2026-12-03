@@ -51,6 +51,7 @@ from questionme.connectors.free_data._http import (
     scrub,
     shared_limiter,
 )
+from questionme.connectors.untrusted import sanitize_text
 from questionme.schemas import SourceKind, SourceRef, TargetKind
 
 FRED_HOST = "api.stlouisfed.org"
@@ -359,8 +360,8 @@ class FredConnector:
         }
         notes = info.get("notes")
         if isinstance(notes, str):
-            meta["notes"] = notes[:2000]
-        title = str(info.get("title") or loc.series_id)[:400]
+            meta["notes"] = sanitize_text(notes).text[:2000]
+        title = sanitize_text(str(info.get("title") or loc.series_id)).text[:400]
         last_updated = _parse_fred_time(info.get("last_updated"))
         if loc.view == "info":
             return self._item(canon, title, {"series": meta}, last_updated, False, None)
