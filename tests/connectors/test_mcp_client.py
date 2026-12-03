@@ -283,13 +283,14 @@ def test_stdio_server_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     """A real subprocess over stdio; only allowlisted environment variables reach it."""
     tests_dir = str(Path(__file__).resolve().parents[1])
     monkeypatch.setenv("PYTHONPATH", tests_dir)
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     monkeypatch.setenv("QM_TEST_NOT_PASSED", "should-not-arrive")
     cfg = McpServerConfig(
         name="stdio",
         transport="stdio",
         command=sys.executable,
         args=[str(FIXTURES / "mcp_stdio_server.py")],
-        env_passthrough=["PYTHONPATH"],
+        env_passthrough=["PYTHONPATH", "PYTHONDONTWRITEBYTECODE"],
         allowed_tools=["get_feature", "get_env_names"],
         timeout_seconds=60,
     )
