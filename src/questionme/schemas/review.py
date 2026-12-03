@@ -1,0 +1,190 @@
+"""Reviews, exam results and cost records."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from enum import StrEnum
+from typing import ClassVar, Self
+
+from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+
+from questionme.schemas.common import Actor, Domain, QMModel, Record, RecordId, utcnow
+
+
+class ReviewStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class StopReason(StrEnum):
+    """Why the review loop stopped iterating."""
+
+    BUDGET = "budget"
+    """A tool-call, time or spend limit was reached."""
+    NO_MATERIAL_CHANGE = "no_material_change"
+    """An iteration changed nothing material."""
+    USER_CANCELLED = "user_cancelled"
+
+
+class ReviewDepth(StrEnum):
+    QUICK = "quick"
+    """3 to 5 questions."""
+    STANDARD = "standard"
+    """5 to 8 questions (the default)."""
+    DEEP = "deep"
+    """Batched by topic."""
+
+
+#: Default number of questions shown per depth (min, max), from Roadmap v3.
+DEPTH_QUESTION_RANGE: dict[ReviewDepth, tuple[int, int]] = {
+    ReviewDepth.QUICK: (3, 5),
+    ReviewDepth.STANDARD: (5, 8),
+    ReviewDepth.DEEP: (8, 30),
+}
+
+
+class ReviewBudget(QMModel):
+    """Hard limits enforced by code, not by instructions to the model."""
+
+    max_tool_calls: int = Field(default=200, ge=0)
+    max_seconds: int = Field(default=900, ge=1)
+    max_cost_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
+
+
+class BudgetUsage(QMModel):
+    """What has been spent so far, compared against a :class:`ReviewBudget`."""
+
+    tool_calls: int = Field(default=0, ge=0)
+    seconds: float = Field(default=0, ge=0)
+    cost_usd: Decimal = Field(default=Decimal(0), ge=0)
+
+    def exceeds(self, budget: ReviewBudget) -> bool:
+        return (
+            self.tool_calls >= budget.max_tool_calls
+            or self.seconds >= budget.max_seconds
+            or self.cost_usd >= budget.max_cost_usd
+        )
+
+    def __add__(self, other: BudgetUsage) -> BudgetUsage:
+        return BudgetUsage(
+            tool_calls=self.tool_calls + other.tool_calls,
+            seconds=self.seconds + other.seconds,
+            cost_usd=self.cost_usd + other.cost_usd,
+        )
+
+
+class Coverage(QMModel):
+    """The line every review ends with."""
+
+    questioned: list[Domain] = Field(default_factory=list)
+    checked_clear: list[Domain] = Field(default_factory=list)
+    """Checked with nothing material found."""
+    not_inspected: list[Domain] = Field(default_factory=list)
+    """Relevant but skipped, for example because the model has not passed that exam."""
+
+
+class Review(Record):
+    kind_name: ClassVar[str] = "review"
+
+    target_id: RecordId
+    snapshot_id: RecordId | None = None
+    requested_by: Actor
+    status: ReviewStatus = ReviewStatus.QUEUED
+    depth: ReviewDepth = ReviewDepth.STANDARD
+    angle: str | None = Field(default=None, max_length=2000)
+    """Optional "why" from intake, verbatim."""
+    max_questions: int | None = Field(default=None, ge=1, le=100)
+    budget: ReviewBudget = Field(default_factory=ReviewBudget)
+    started_at: AwareDatetime | None = None
+    finished_at: AwareDatetime | None = None
+    error: str | None = Field(default=None, max_length=4000)
+    coverage: Coverage | None = None
+    iterations: int = Field(default=0, ge=0)
+    budget_used: BudgetUsage = Field(default_factory=BudgetUsage)
+    stop_reason: StopReason | None = None
+    question_ids: list[RecordId] = Field(default_factory=list)
+    finding_ids: list[RecordId] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _stop_reason_when_done(self) -> Self:
+        if self.status is ReviewStatus.DONE and self.stop_reason is None:
+            raise ValueError("a finished review records why the loop stopped")
+        return self
+
+
+class ReviewIteration(Record):
+    """One pass of the review loop: hypothesize, investigate, test and revise."""
+
+    kind_name: ClassVar[str] = "review_iteration"
+
+    review_id: RecordId
+    number: int = Field(ge=1)
+    started_at: AwareDatetime = Field(default_factory=utcnow)
+    finished_at: AwareDatetime | None = None
+    budget_used: BudgetUsage = Field(default_factory=BudgetUsage)
+    """Spent during this iteration only."""
+    hypotheses_added: list[RecordId] = Field(default_factory=list)
+    hypotheses_changed: list[RecordId] = Field(default_factory=list)
+    """Hypotheses whose status changed (settled, refuted, left unresolved)."""
+    material_change: bool
+    """False means this iteration changed nothing material; the loop then stops."""
+    summary: str | None = Field(default=None, max_length=4000)
+    """What changed, in plain words."""
+
+
+class ExamResult(Record):
+    """One exam run for one domain on one exact model version. Append-only."""
+
+    kind_name: ClassVar[str] = "exam_result"
+    model_config = ConfigDict(frozen=True)
+
+    domain: Domain
+    pack_ref: str = Field(pattern=r"^[a-z0-9_\-]+@\d+\.\d+\.\d+([\-+][0-9A-Za-z.\-]+)?$")
+    provider: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=200)
+    """Exact model version; a provider changing the model behind a name triggers a re-exam."""
+    seed: int
+    items_total: int = Field(ge=0)
+    items_correct: int = Field(ge=0)
+    pass_threshold: float = Field(ge=0, le=1)
+    passed: bool
+    held_out: bool = False
+    """True when run on held-out items from the private repo."""
+    cost_record_ids: list[RecordId] = Field(default_factory=list)
+    notes: str | None = Field(default=None, max_length=4000)
+
+    @property
+    def score(self) -> float:
+        return self.items_correct / self.items_total if self.items_total else 0.0
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.items_correct > self.items_total:
+            raise ValueError("items_correct cannot exceed items_total")
+        if self.passed != (self.items_total > 0 and self.score >= self.pass_threshold):
+            raise ValueError("passed must equal score >= pass_threshold")
+        return self
+
+
+class CostRecord(Record):
+    """Tokens and dollars for one model call. Every model call writes exactly one."""
+
+    kind_name: ClassVar[str] = "cost_record"
+    model_config = ConfigDict(frozen=True)
+
+    provider: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=200)
+    """Exact model version as returned by the provider."""
+    purpose: str = Field(min_length=1, max_length=100)
+    """Pipeline step or job, such as ``map``, ``generate``, ``exam:derivatives``."""
+    review_id: RecordId | None = None
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    cached_input_tokens: int = Field(default=0, ge=0)
+    cost_usd: Decimal = Field(ge=0)
+    cost_is_estimate: bool = False
+    """True when the price table had no exact entry for this model."""
+    latency_ms: int | None = Field(default=None, ge=0)

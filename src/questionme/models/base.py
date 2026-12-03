@@ -1,0 +1,131 @@
+"""Model layer contract: one interface over every provider (Anthropic, OpenAI, local, mock).
+
+Workstream W2 implements the providers. The rules every provider follows:
+
+* ``complete`` returns the **exact** model version the provider reports, not the alias asked
+  for, so exams and questions are pinned to what actually answered.
+* Every call produces exactly one :class:`~questionme.schemas.CostRecord`, built with
+  :func:`cost_record_for` and stored by the caller (``store.cost_records.add``). A call
+  whose price is unknown is still recorded, with ``cost_is_estimate=True``.
+* Keys come from the keychain or environment (``config/secrets.py``), never from arguments
+  that might be logged, and never from files inside a repository.
+* Tests and cloud sessions use the deterministic mock provider; no real keys.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Literal, Protocol, runtime_checkable
+
+from pydantic import Field
+
+from questionme.schemas import CostRecord, JSONValue, QMModel, RecordId
+
+_MTOK = Decimal(1_000_000)
+
+
+class Message(QMModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ModelRequest(QMModel):
+    """One call to a model. ``purpose`` names the pipeline step and lands in the cost log."""
+
+    model: str = Field(min_length=1, max_length=200)
+    """Model name or alias as configured; the response carries the exact version."""
+    purpose: str = Field(min_length=1, max_length=100)
+    messages: list[Message] = Field(min_length=1)
+    system: str | None = None
+    max_tokens: int = Field(default=4096, ge=1)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    response_schema: dict[str, JSONValue] | None = None
+    """JSON Schema the output must follow, for structured output where supported."""
+    review_id: RecordId | None = None
+    timeout_s: float = Field(default=120, gt=0)
+
+
+class Usage(QMModel):
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    cached_input_tokens: int = Field(default=0, ge=0)
+
+
+class ModelResponse(QMModel):
+    provider: str
+    model: str
+    """Exact model version that produced this output."""
+    text: str
+    parsed: dict[str, JSONValue] | None = None
+    """Parsed JSON when ``response_schema`` was given and the output validated."""
+    usage: Usage
+    stop_reason: str | None = None
+    latency_ms: int | None = Field(default=None, ge=0)
+
+
+class Pricing(QMModel):
+    """US dollars per million tokens."""
+
+    input_per_mtok: Decimal = Field(ge=0)
+    output_per_mtok: Decimal = Field(ge=0)
+    cached_input_per_mtok: Decimal | None = Field(default=None, ge=0)
+
+    def cost(self, usage: Usage) -> Decimal:
+        cached_rate = (
+            self.cached_input_per_mtok
+            if self.cached_input_per_mtok is not None
+            else self.input_per_mtok
+        )
+        uncached = max(usage.input_tokens - usage.cached_input_tokens, 0)
+        total = (
+            Decimal(uncached) * self.input_per_mtok
+            + Decimal(usage.cached_input_tokens) * cached_rate
+            + Decimal(usage.output_tokens) * self.output_per_mtok
+        ) / _MTOK
+        return total.quantize(Decimal("0.000001"))
+
+
+class ModelError(RuntimeError):
+    """A provider failed. ``retryable`` tells the caller whether trying again may help."""
+
+    def __init__(self, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
+@runtime_checkable
+class ModelProvider(Protocol):
+    """A model provider adapter."""
+
+    @property
+    def name(self) -> str:
+        """Provider id, such as ``anthropic``, ``openai``, ``openai_compatible``, ``mock``."""
+        ...
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        """Run one request. Raises :class:`ModelError` on failure."""
+        ...
+
+    def pricing(self, model: str) -> Pricing | None:
+        """Price for an exact model version, or ``None`` if unknown."""
+        ...
+
+
+def cost_record_for(
+    provider: ModelProvider, request: ModelRequest, response: ModelResponse
+) -> CostRecord:
+    """Build the cost record for one call. Unknown prices are recorded as a $0 estimate."""
+    price = provider.pricing(response.model)
+    return CostRecord(
+        id=CostRecord.make_id(),
+        provider=response.provider,
+        model=response.model,
+        purpose=request.purpose,
+        review_id=request.review_id,
+        input_tokens=response.usage.input_tokens,
+        output_tokens=response.usage.output_tokens,
+        cached_input_tokens=response.usage.cached_input_tokens,
+        cost_usd=price.cost(response.usage) if price else Decimal(0),
+        cost_is_estimate=price is None,
+        latency_ms=response.latency_ms,
+    )

@@ -1,0 +1,281 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from questionme.schemas import (
+    DOMAIN_BY_NUMBER,
+    DOMAIN_NUMBER,
+    DOMAIN_WAVE,
+    RECORD_TYPES,
+    Actor,
+    ActorKind,
+    BudgetUsage,
+    Claim,
+    ClaimKind,
+    ClaimProvenance,
+    Domain,
+    Evidence,
+    EvidenceStatus,
+    ExamResult,
+    Figure,
+    Finding,
+    Hypothesis,
+    HypothesisStatus,
+    QualitySignal,
+    Question,
+    QuestionKind,
+    QuestionProvenance,
+    QuestionStatus,
+    Response,
+    ResponseKind,
+    Review,
+    ReviewBudget,
+    ReviewStatus,
+    SourceKind,
+    SourceRef,
+    StopReason,
+    Target,
+    TargetKind,
+    Verification,
+    VerificationMethod,
+    apply_response,
+)
+
+from factories import evidence, finding, hypothesis, one_of_each, question, response, review, target
+
+
+def test_every_record_type_has_a_factory_and_round_trips_through_json() -> None:
+    records = one_of_each()
+    assert {type(r) for r in records} == set(RECORD_TYPES)
+    for record in records:
+        again = type(record).model_validate_json(record.model_dump_json())
+        assert again == record
+
+
+def test_ids_carry_their_type_prefix() -> None:
+    t = target()
+    assert t.id.startswith("tgt_")
+    with pytest.raises(ValidationError, match="must start with 'qst_'"):
+        Question.model_validate({**question(t).model_dump(), "id": t.id})
+
+
+def test_target_ids_are_stable_for_the_same_thing() -> None:
+    a = Target.create(TargetKind.REPO, "/work/engine/")
+    b = Target.create(TargetKind.REPO, "/work/engine")
+    c = Target.create(TargetKind.DOCUMENT, "/work/engine")
+    assert a.id == b.id
+    assert a.id != c.id
+
+
+def test_unknown_fields_are_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Target.model_validate({**target().model_dump(), "surprise": 1})
+
+
+def test_sources_are_untrusted_by_default_and_model_text_never_trusted() -> None:
+    assert SourceRef(kind=SourceKind.URL, locator="https://example.com").untrusted
+    with pytest.raises(ValidationError, match="never be marked trusted"):
+        SourceRef(kind=SourceKind.MODEL, locator="generate", untrusted=False)
+
+
+def test_sourced_claim_needs_a_source() -> None:
+    with pytest.raises(ValidationError, match="at least one source"):
+        Claim(
+            id=Claim.make_id(),
+            target_id=target().id,
+            statement="x",
+            kind=ClaimKind.FACT,
+            provenance=ClaimProvenance.SOURCED,
+        )
+
+
+@pytest.mark.parametrize("kind", [ActorKind.ASSISTANT, ActorKind.SYSTEM])
+def test_only_the_user_confirms_claims(kind: ActorKind) -> None:
+    with pytest.raises(ValidationError, match="only the user"):
+        Claim(
+            id=Claim.make_id(),
+            target_id=target().id,
+            statement="x",
+            kind=ClaimKind.FACT,
+            provenance=ClaimProvenance.CONFIRMED,
+            confirmed_by=Actor(kind=kind),
+        )
+
+
+def test_evidence_cannot_be_supported_without_a_verification() -> None:
+    with pytest.raises(ValidationError, match="with a verification"):
+        Evidence(
+            id=Evidence.make_id(),
+            target_id=target().id,
+            summary="x",
+            status=EvidenceStatus.SUPPORTED,
+        )
+
+
+@pytest.mark.parametrize("kind", [ActorKind.USER, ActorKind.ASSISTANT])
+def test_no_tap_is_a_verification(kind: ActorKind) -> None:
+    with pytest.raises(ValidationError, match="never by a tap"):
+        Verification(
+            method=VerificationMethod.TOOL,
+            check_ref="x",
+            scope="y",
+            performed_by=Actor(kind=kind),
+        )
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (
+            {"hypothetical_premise": None, "evidence_ids": []},
+            "evidence or an explicit hypothetical",
+        ),
+        ({"hypothesis_id": None}, "link to an unresolved hypothesis"),
+        ({"checked": []}, "list what QuestionMe checked"),
+    ],
+)
+def test_substantive_questions_must_be_grounded(change: dict[str, object], message: str) -> None:
+    base = question(target()).model_dump()
+    base.update(change)
+    with pytest.raises(ValidationError, match=message):
+        Question.model_validate(base)
+    base["kind"] = QuestionKind.CLARIFYING
+    assert Question.model_validate(base).kind is QuestionKind.CLARIFYING
+
+
+def test_every_question_says_why_its_tools_could_not_answer() -> None:
+    base = question(target()).model_dump()
+    base["why_tools_cannot_answer"] = ""
+    with pytest.raises(ValidationError):
+        Question.model_validate(base)
+
+
+def test_settled_hypotheses_need_evidence_and_unresolved_ones_a_reason() -> None:
+    t = target()
+    with pytest.raises(ValidationError, match="must link the evidence"):
+        hypothesis(t, HypothesisStatus.SUPPORTED)
+    with pytest.raises(ValidationError, match="why the tools could not"):
+        Hypothesis.model_validate({**hypothesis(t).model_dump(), "resolution_note": None})
+    assert hypothesis(t, HypothesisStatus.OPEN).status is HypothesisStatus.OPEN
+
+
+def test_findings_are_settled_hypotheses_with_evidence() -> None:
+    t = target()
+    h = hypothesis(t, HypothesisStatus.REFUTED, ["evd_0123456789abcdef"])
+    f = finding(t, h, "evd_0123456789abcdef")
+    with pytest.raises(ValidationError, match="supported or refuted"):
+        Finding.model_validate({**f.model_dump(), "outcome": HypothesisStatus.UNRESOLVED})
+    with pytest.raises(ValidationError):
+        Finding.model_validate({**f.model_dump(), "evidence_ids": []})
+
+
+def test_finished_reviews_record_why_the_loop_stopped() -> None:
+    r = review(target())
+    with pytest.raises(ValidationError, match="why the loop stopped"):
+        Review.model_validate({**r.model_dump(), "status": ReviewStatus.DONE})
+    done = Review.model_validate(
+        {**r.model_dump(), "status": ReviewStatus.DONE, "stop_reason": StopReason.BUDGET}
+    )
+    assert done.stop_reason is StopReason.BUDGET
+
+
+def test_budget_usage_adds_and_compares() -> None:
+    budget = ReviewBudget(max_tool_calls=10, max_seconds=60, max_cost_usd=Decimal("1"))
+    a = BudgetUsage(tool_calls=4, seconds=10, cost_usd=Decimal("0.4"))
+    assert not a.exceeds(budget)
+    assert (a + a + a).exceeds(budget)
+    assert BudgetUsage(cost_usd=Decimal("1.00")).exceeds(budget)
+
+
+def test_figures_must_cite_a_calculation() -> None:
+    with pytest.raises(ValidationError):
+        Figure(label="delta", value="0.42", calc_ref="model said so")
+
+
+def test_pack_refs_must_be_versioned() -> None:
+    with pytest.raises(ValidationError, match="pack_id@"):
+        QuestionProvenance(provider="mock", model="m", pack_refs=["derivatives"])
+
+
+def test_user_taps_change_status_and_assistant_taps_only_propose() -> None:
+    t = target()
+    q = question(t, [evidence(t).id])
+    proposal = response(q, ResponseKind.THUMBS_DOWN, user=False)
+    assert proposal.is_proposal
+    assert apply_response(q, proposal) == q
+
+    down = apply_response(q, response(q, ResponseKind.THUMBS_DOWN))
+    assert down.status is QuestionStatus.ADDRESSED_NEEDS_WORK
+    up = apply_response(q, response(q, ResponseKind.THUMBS_UP))
+    assert up.status is QuestionStatus.ADDRESSED_NO_ACTION
+    good = apply_response(q, response(q, ResponseKind.GOOD_QUESTION))
+    assert good.quality is QualitySignal.GOOD
+    assert good.status is QuestionStatus.OPEN
+    dismissed = apply_response(q, response(q, ResponseKind.DISMISS))
+    assert dismissed.status is QuestionStatus.DISMISSED
+
+
+def test_apply_response_rejects_a_response_for_another_question() -> None:
+    t = target()
+    q1, q2 = question(t), question(t)
+    with pytest.raises(ValueError, match="different question"):
+        apply_response(q1, response(q2))
+
+
+def test_responses_are_immutable_and_shaped() -> None:
+    q = question(target())
+    r = response(q)
+    with pytest.raises(ValidationError):
+        r.note = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+    with pytest.raises(ValidationError, match="only for dismiss"):
+        Response(
+            id=Response.make_id(),
+            question_id=q.id,
+            kind=ResponseKind.THUMBS_UP,
+            responder=Actor.user(),
+            reason="nope",
+        )
+    with pytest.raises(ValidationError, match="needs a note"):
+        Response(
+            id=Response.make_id(),
+            question_id=q.id,
+            kind=ResponseKind.ANSWER,
+            responder=Actor.user(),
+        )
+
+
+def test_exam_result_pass_flag_must_match_score() -> None:
+    with pytest.raises(ValidationError, match="passed must equal"):
+        ExamResult(
+            id=ExamResult.make_id(),
+            domain=Domain.DERIVATIVES,
+            pack_ref="derivatives@0.1.0",
+            provider="mock",
+            model="mock-1",
+            seed=1,
+            items_total=10,
+            items_correct=5,
+            pass_threshold=0.8,
+            passed=True,
+        )
+
+
+def test_domain_map_matches_the_roadmap() -> None:
+    market = [d for d in Domain if d is not Domain.CORE_REASONING]
+    assert len(market) == 20
+    assert sorted(DOMAIN_NUMBER[d] for d in market) == list(range(1, 21))
+    assert DOMAIN_BY_NUMBER[17] is Domain.MICROSTRUCTURE_EXECUTION
+    assert DOMAIN_BY_NUMBER[0] is Domain.CORE_REASONING
+    wave1 = {d for d, w in DOMAIN_WAVE.items() if w == 1}
+    assert wave1 == {
+        Domain.CORE_REASONING,
+        Domain.PROBABILITY_STATISTICS,
+        Domain.DERIVATIVES,
+        Domain.QUANT_BACKTESTING,
+        Domain.DATA_SYSTEMS_INTEGRITY,
+        Domain.MICROSTRUCTURE_EXECUTION,
+    }
+    assert set(DOMAIN_WAVE) == set(Domain)
