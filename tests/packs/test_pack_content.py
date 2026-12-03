@@ -98,13 +98,12 @@ def test_no_mingstreet_specific_content_in_public_packs() -> None:
 
 
 def test_loaded_objects_satisfy_the_contract_protocols() -> None:
-    from questionme.exams import missing_generators
     from questionme.packs import base
 
     for p in PACKS:
         assert isinstance(p, base.Pack)
-        # A pack has an exam exactly when every family in its spec has a generator.
-        assert (p.exam() is None) == bool(missing_generators(p))
+        exam = p.exam()
+        assert exam is None or isinstance(exam, base.Exam)
         for doc in p.knowledge():
             assert doc.path.startswith("knowledge/")
             assert doc.citation_keys

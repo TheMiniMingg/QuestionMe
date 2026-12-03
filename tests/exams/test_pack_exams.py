@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from questionme.calc.capabilities import CAPABILITIES
 from questionme.exams import build_exam, grade_answer, missing_generators
 from questionme.exams.framework import registered_generators
 from questionme.packs.loader import Pack, builtin_pack_dirs, load_packs
@@ -23,6 +24,17 @@ def test_every_generator_belongs_to_a_shipped_family() -> None:
         fid for fid in registered_generators() if fid not in FAMILIES and not fid.startswith("ZZ-")
     )
     assert orphans == []
+
+
+@pytest.mark.parametrize("pack", PACKS, ids=lambda p: p.id)
+def test_every_named_capability_has_a_calculation(pack: Pack) -> None:
+    named = {c for check in pack.checks() for c in check.calcs}
+    named |= {
+        f.answer_check.removeprefix("calc:")
+        for f in pack.exam_spec.families
+        if f.answer_check.startswith("calc:")
+    }
+    assert sorted(named - set(CAPABILITIES)) == []
 
 
 @pytest.mark.parametrize("pack", [p for p in PACKS if p.wave >= 2], ids=lambda p: p.id)
