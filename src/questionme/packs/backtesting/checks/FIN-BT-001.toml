@@ -1,0 +1,81 @@
+id = "FIN-BT-001"
+title = "Inputs used before they were available (look-ahead)"
+version = "0.1.0"
+severity = "critical"
+kind = "logic_flaw"
+knowledge = ["lookahead_and_timing"]
+sources = ["lopez-de-prado-2018", "sec-form-10k", "croushore-stark-2001", "alfred"]
+
+[applies_when]
+text = "A backtest or replay simulates decisions using time-varying inputs (prices, fundamentals, economic data, signals, news)."
+target_tags = ["backtest", "replay", "engine", "research"]
+
+[[context_needed]]
+fact = "inputs_checked"
+type = "int"
+source = "tool"
+description = "Inputs whose availability timing was checked against the simulated decision time."
+
+[[context_needed]]
+fact = "inputs_without_availability_time"
+type = "int"
+source = "tool"
+description = "Inputs with no availability timestamp (publication, filing acceptance or vintage time), only a period or as-of date."
+
+[[context_needed]]
+fact = "inputs_available_after_decision"
+type = "int"
+source = "tool"
+description = "Inputs whose availability time is later than the simulated decision that used them."
+
+[investigate]
+steps = [
+  "List every input to the simulated decision and the timestamp the code joins on.",
+  "For each input find when it actually became public: filing acceptance time for fundamentals, vintage date for economic series (ALFRED), publish time for news, bar close for prices.",
+  "Run a timing test in the sandbox: shift each input to its availability time and rerun; report the change in results.",
+]
+calcs = ["availability_timing_test"]
+
+[trigger]
+expr = "inputs_checked > 0 and (inputs_without_availability_time > 0 or inputs_available_after_decision > 0)"
+text = "Some inputs have no availability timestamp, or became available after the decision that used them."
+
+[finding]
+pattern = "Of {inputs_checked} inputs, {inputs_available_after_decision} became available after the decisions that used them and {inputs_without_availability_time} have no availability time; the rerun with availability-shifted inputs is in the evidence."
+
+[question]
+pattern = "For the inputs the tools could not time, do you know when each one was actually available to you, and if not, should the backtest lag them until it can be shown?"
+why_it_matters = "Look-ahead makes a backtest look better than anything that could have been traded; it is the most common reason live results fall short."
+
+[resolving_evidence]
+text = "A reproducible timing test showing every input available before its decision, with results rerun on availability-shifted data."
+
+[[reopen]]
+fact = "inputs_available_after_decision"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "inputs_without_availability_time"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "fundamentals joined on quarter end"
+expect = "triggered"
+facts = { inputs_checked = 6, inputs_without_availability_time = 0, inputs_available_after_decision = 2 }
+
+[[fixtures]]
+name = "macro series with no vintage date"
+expect = "triggered"
+facts = { inputs_checked = 3, inputs_without_availability_time = 1, inputs_available_after_decision = 0 }
+
+[[fixtures]]
+name = "all inputs timed and available"
+expect = "clear"
+facts = { inputs_checked = 5, inputs_without_availability_time = 0, inputs_available_after_decision = 0 }
+
+[[fixtures]]
+name = "timing not yet checked"
+expect = "insufficient_context"
+facts = { inputs_without_availability_time = 0 }

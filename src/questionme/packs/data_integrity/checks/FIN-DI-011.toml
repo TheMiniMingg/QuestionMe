@@ -1,0 +1,69 @@
+id = "FIN-DI-011"
+title = "Units or scale mixed between components"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["missing_and_invalid_values"]
+sources = ["nasa-mco-1999", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "Values pass between components or providers that may use different units (percent or fraction, cents or dollars, per share or per contract, daily or annualised)."
+target_tags = ["data", "code", "engine", "options"]
+
+[[context_needed]]
+fact = "unit_mismatches_found"
+type = "int"
+source = "tool"
+description = "Interfaces where producer and consumer use different units or scales (from code, docs and value ranges)."
+
+[[context_needed]]
+fact = "units_declared"
+type = "bool"
+source = "tool"
+description = "Whether field names, types or schema declare units for the values passed."
+
+[investigate]
+steps = [
+  "List numeric fields crossing component boundaries and their units on each side.",
+  "Check value ranges for scale hints (volatility of 25 versus 0.25, option prices 100 times too large).",
+]
+calcs = ["unit_range_scan"]
+
+[trigger]
+expr = "unit_mismatches_found > 0 or not units_declared"
+text = "A unit mismatch exists, or units are not declared where values cross boundaries."
+
+[finding]
+pattern = "{unit_mismatches_found} interfaces pass values in different units, and units declared: {units_declared}; each mismatch is listed with sample values."
+
+[question]
+pattern = "For each mismatch, which unit is the intended one?"
+why_it_matters = "Unit mismatches pass every internal check while every downstream number is off by a factor."
+
+[resolving_evidence]
+text = "Units declared at each boundary and the mismatches fixed, with a test."
+
+[[reopen]]
+fact = "unit_mismatches_found"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "volatility in percent meets fraction"
+expect = "triggered"
+facts = { unit_mismatches_found = 1, units_declared = true }
+
+[[fixtures]]
+name = "no declared units"
+expect = "triggered"
+facts = { unit_mismatches_found = 0, units_declared = false }
+
+[[fixtures]]
+name = "declared and consistent"
+expect = "clear"
+facts = { unit_mismatches_found = 0, units_declared = true }
+
+[[fixtures]]
+name = "interfaces not scanned"
+expect = "insufficient_context"
+facts = { units_declared = true }

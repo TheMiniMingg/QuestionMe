@@ -1,0 +1,255 @@
+# Sources cited by the math and numerical methods pack.
+
+[[source]]
+key = "golub-van-loan-2013"
+kind = "book"
+authors = ["Gene H. Golub", "Charles F. Van Loan"]
+year = 2013
+title = "Matrix Computations (4th edition)"
+venue = "Johns Hopkins University Press"
+
+[[source]]
+key = "trefethen-bau-1997"
+kind = "book"
+authors = ["Lloyd N. Trefethen", "David Bau III"]
+year = 1997
+title = "Numerical Linear Algebra"
+venue = "SIAM"
+
+[[source]]
+key = "higham-2002-nearest-correlation"
+kind = "paper"
+authors = ["Nicholas J. Higham"]
+year = 2002
+title = "Computing the nearest correlation matrix: a problem from finance"
+venue = "IMA Journal of Numerical Analysis 22(3): 329-343"
+
+[[source]]
+key = "higham-2002-accuracy"
+kind = "book"
+authors = ["Nicholas J. Higham"]
+year = 2002
+title = "Accuracy and Stability of Numerical Algorithms (2nd edition)"
+venue = "SIAM"
+
+[[source]]
+key = "ledoit-wolf-2004"
+kind = "paper"
+authors = ["Olivier Ledoit", "Michael Wolf"]
+year = 2004
+title = "Honey, I shrunk the sample covariance matrix"
+venue = "Journal of Portfolio Management 30(4): 110-119"
+
+[[source]]
+key = "glasserman-2003"
+kind = "book"
+authors = ["Paul Glasserman"]
+year = 2003
+title = "Monte Carlo Methods in Financial Engineering"
+venue = "Springer"
+
+[[source]]
+key = "apostol-1969"
+kind = "book"
+authors = ["Tom M. Apostol"]
+year = 1969
+title = "Calculus, Volume II (2nd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "nocedal-wright-2006"
+kind = "book"
+authors = ["Jorge Nocedal", "Stephen J. Wright"]
+year = 2006
+title = "Numerical Optimization (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "boyd-vandenberghe-2004"
+kind = "book"
+authors = ["Stephen Boyd", "Lieven Vandenberghe"]
+year = 2004
+title = "Convex Optimization"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "hull-2021"
+kind = "book"
+authors = ["John C. Hull"]
+year = 2021
+title = "Options, Futures, and Other Derivatives (11th edition)"
+venue = "Pearson"
+
+[[source]]
+key = "press-et-al-2007"
+kind = "book"
+authors = ["William H. Press", "Saul A. Teukolsky", "William T. Vetterling", "Brian P. Flannery"]
+year = 2007
+title = "Numerical Recipes: The Art of Scientific Computing (3rd edition)"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "breeden-litzenberger-1978"
+kind = "paper"
+authors = ["Douglas T. Breeden", "Robert H. Litzenberger"]
+year = 1978
+title = "Prices of state-contingent claims implicit in option prices"
+venue = "Journal of Business 51(4): 621-651"
+
+[[source]]
+key = "markowitz-1952"
+kind = "paper"
+authors = ["Harry Markowitz"]
+year = 1952
+title = "Portfolio selection"
+venue = "Journal of Finance 7(1): 77-91"
+
+[[source]]
+key = "merton-1972"
+kind = "paper"
+authors = ["Robert C. Merton"]
+year = 1972
+title = "An analytic derivation of the efficient portfolio frontier"
+venue = "Journal of Financial and Quantitative Analysis 7(4): 1851-1872"
+
+[[source]]
+key = "michaud-1989"
+kind = "paper"
+authors = ["Richard O. Michaud"]
+year = 1989
+title = "The Markowitz optimization enigma: Is 'optimized' optimal?"
+venue = "Financial Analysts Journal 45(1): 31-42"
+
+[[source]]
+key = "best-grauer-1991"
+kind = "paper"
+authors = ["Michael J. Best", "Robert R. Grauer"]
+year = 1991
+title = "On the sensitivity of mean-variance-efficient portfolios to changes in asset means: Some analytical and computational results"
+venue = "Review of Financial Studies 4(2): 315-342"
+
+[[source]]
+key = "jagannathan-ma-2003"
+kind = "paper"
+authors = ["Ravi Jagannathan", "Tongshu Ma"]
+year = 2003
+title = "Risk reduction in large portfolios: Why imposing the wrong constraints helps"
+venue = "Journal of Finance 58(4): 1651-1683"
+
+[[source]]
+key = "boyle-1977"
+kind = "paper"
+authors = ["Phelim P. Boyle"]
+year = 1977
+title = "Options: A Monte Carlo approach"
+venue = "Journal of Financial Economics 4(3): 323-338"
+
+[[source]]
+key = "cox-ross-rubinstein-1979"
+kind = "paper"
+authors = ["John C. Cox", "Stephen A. Ross", "Mark Rubinstein"]
+year = 1979
+title = "Option pricing: A simplified approach"
+venue = "Journal of Financial Economics 7(3): 229-263"
+
+[[source]]
+key = "leisen-reimer-1996"
+kind = "paper"
+authors = ["Dietmar P. J. Leisen", "Matthias Reimer"]
+year = 1996
+title = "Binomial models for option valuation: Examining and improving convergence"
+venue = "Applied Mathematical Finance 3(4): 319-346"
+
+[[source]]
+key = "wilmott-howison-dewynne-1995"
+kind = "book"
+authors = ["Paul Wilmott", "Sam Howison", "Jeff Dewynne"]
+year = 1995
+title = "The Mathematics of Financial Derivatives: A Student Introduction"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "courant-friedrichs-lewy-1928"
+kind = "paper"
+authors = ["Richard Courant", "Kurt Friedrichs", "Hans Lewy"]
+year = 1928
+title = "Über die partiellen Differenzengleichungen der mathematischen Physik"
+venue = "Mathematische Annalen 100: 32-74"
+
+[[source]]
+key = "brent-1973"
+kind = "book"
+authors = ["Richard P. Brent"]
+year = 1973
+title = "Algorithms for Minimization without Derivatives"
+venue = "Prentice-Hall"
+
+[[source]]
+key = "jaeckel-2015"
+kind = "paper"
+authors = ["Peter Jäckel"]
+year = 2015
+title = "Let's be rational"
+venue = "Wilmott 2015(75): 40-53"
+
+[[source]]
+key = "runge-1901"
+kind = "paper"
+authors = ["Carl Runge"]
+year = 1901
+title = "Über empirische Funktionen und die Interpolation zwischen äquidistanten Ordinaten"
+venue = "Zeitschrift für Mathematik und Physik 46: 224-243"
+
+[[source]]
+key = "hagan-west-2006"
+kind = "paper"
+authors = ["Patrick S. Hagan", "Graeme West"]
+year = 2006
+title = "Interpolation methods for curve construction"
+venue = "Applied Mathematical Finance 13(2): 89-129"
+
+[[source]]
+key = "goldberg-1991"
+kind = "paper"
+authors = ["David Goldberg"]
+year = 1991
+title = "What every computer scientist should know about floating-point arithmetic"
+venue = "ACM Computing Surveys 23(1): 5-48"
+
+[[source]]
+key = "ieee-754-2019"
+kind = "guide"
+year = 2019
+title = "IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)"
+venue = "IEEE"
+
+[[source]]
+key = "kahan-1965"
+kind = "paper"
+authors = ["William Kahan"]
+year = 1965
+title = "Further remarks on reducing truncation errors"
+venue = "Communications of the ACM 8(1): 40"
+
+[[source]]
+key = "python-decimal"
+kind = "docs"
+year = 2026
+title = "decimal: Decimal fixed-point and floating-point arithmetic"
+venue = "Python documentation"
+url = "https://docs.python.org/3/library/decimal.html"
+
+[[source]]
+key = "isda-2006-definitions"
+kind = "guide"
+year = 2006
+title = "2006 ISDA Definitions"
+venue = "International Swaps and Derivatives Association"
+
+[[source]]
+key = "brealey-myers-allen-2020"
+kind = "book"
+authors = ["Richard A. Brealey", "Stewart C. Myers", "Franklin Allen"]
+year = 2020
+title = "Principles of Corporate Finance (13th edition)"
+venue = "McGraw-Hill"

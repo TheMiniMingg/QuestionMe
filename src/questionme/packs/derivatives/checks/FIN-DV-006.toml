@@ -1,0 +1,69 @@
+id = "FIN-DV-006"
+title = "Risk-neutral odds presented as a forecast"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["events_and_probabilities"]
+sources = ["breeden-litzenberger-1978", "bliss-panigirtzoglou-2004", "hull-2021"]
+
+[applies_when]
+text = "A probability of profit, probability of finishing in the money, or odds figure is shown for an option trade."
+target_tags = ["options", "dashboard", "engine", "trade"]
+
+[[context_needed]]
+fact = "probability_from_option_prices"
+type = "bool"
+source = "tool"
+description = "Whether the probability comes from implied volatility or option prices (for example N(d2) or a risk-neutral density)."
+
+[[context_needed]]
+fact = "presented_as_real_world"
+type = "bool"
+source = "tool"
+description = "Whether the target presents or uses it as the real-world chance of the outcome (labels, sizing or ranking logic)."
+
+[investigate]
+steps = [
+  "Trace the probability to its formula and inputs.",
+  "Check labels and downstream use (ranking, sizing, expected value).",
+  "Where outcomes exist, compare stated probabilities with realised frequencies (see FIN-PS-006).",
+]
+calcs = ["risk_neutral_probability", "calibration_table"]
+
+[trigger]
+expr = "probability_from_option_prices and presented_as_real_world"
+text = "A risk-neutral probability is labelled or used as a real-world forecast."
+
+[finding]
+pattern = "The probability shown comes from option prices (a risk-neutral measure) and is used as a real-world forecast."
+
+[question]
+pattern = "Should this figure be relabelled as the market-implied chance, or replaced in ranking and sizing by a probability calibrated on real outcomes?"
+why_it_matters = "Option-implied odds include the market's price of risk, so they systematically differ from real-world frequencies."
+
+[resolving_evidence]
+text = "The figure relabelled as market-implied, or a calibrated real-world estimate used in its place."
+
+[[reopen]]
+fact = "presented_as_real_world"
+change = "any"
+
+[[fixtures]]
+name = "N(d2) shown as chance of profit and used in ranking"
+expect = "triggered"
+facts = { probability_from_option_prices = true, presented_as_real_world = true }
+
+[[fixtures]]
+name = "labelled market-implied"
+expect = "clear"
+facts = { probability_from_option_prices = true, presented_as_real_world = false }
+
+[[fixtures]]
+name = "from a calibrated model"
+expect = "clear"
+facts = { probability_from_option_prices = false, presented_as_real_world = true }
+
+[[fixtures]]
+name = "source of probability not traced"
+expect = "insufficient_context"
+facts = { presented_as_real_world = true }

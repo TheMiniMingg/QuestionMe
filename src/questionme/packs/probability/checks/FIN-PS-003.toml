@@ -1,0 +1,79 @@
+id = "FIN-PS-003"
+title = "Overlapping windows treated as independent"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["samples_and_dependence"]
+sources = ["hansen-hodrick-1980", "newey-west-1987", "politis-romano-1994", "lo-2002"]
+
+[applies_when]
+text = "Returns or outcomes are measured over a horizon longer than the step between observations, for example 20-day forward returns sampled every day."
+target_tags = ["backtest", "research", "signal"]
+
+[[context_needed]]
+fact = "horizon_bars"
+type = "int"
+source = "tool"
+description = "Length of each outcome window, in bars."
+
+[[context_needed]]
+fact = "step_bars"
+type = "int"
+source = "tool"
+description = "Spacing between successive observations, in bars."
+
+[[context_needed]]
+fact = "dependence_adjusted"
+type = "bool"
+source = "tool"
+description = "Whether standard errors or tests account for the overlap (HAC/Newey-West with enough lags, Hansen-Hodrick, block bootstrap, or non-overlapping subsamples)."
+
+[investigate]
+steps = [
+  "Read the code that builds the outcome series: find the window length and the step.",
+  "If they overlap, recompute the test statistic with Newey-West errors (lags at least the overlap) or a block bootstrap.",
+  "Report the effective number of independent observations, roughly the sample length divided by the horizon.",
+]
+calcs = ["newey_west_tstat", "block_bootstrap", "effective_sample_size"]
+
+[trigger]
+expr = "step_bars < horizon_bars and not dependence_adjusted"
+text = "Windows overlap and the statistics treat them as independent."
+
+[finding]
+pattern = "Outcomes span {horizon_bars} bars but are sampled every {step_bars}, and the statistics treat them as independent; Newey-West and block-bootstrap results are in the evidence."
+
+[question]
+pattern = "Given the adjusted result, does the evidence still support the decision it was used for?"
+why_it_matters = "Overlap makes naive t-statistics far too large; a 20-day horizon sampled daily has about one twentieth as many independent observations as rows."
+
+[resolving_evidence]
+text = "The statistic recomputed with dependence-robust errors, or a non-overlapping version of the test."
+
+[[reopen]]
+fact = "horizon_bars"
+change = "any"
+
+[[reopen]]
+fact = "step_bars"
+change = "any"
+
+[[fixtures]]
+name = "20-day returns sampled daily, naive t-stat"
+expect = "triggered"
+facts = { horizon_bars = 20, step_bars = 1, dependence_adjusted = false }
+
+[[fixtures]]
+name = "non-overlapping monthly windows"
+expect = "clear"
+facts = { horizon_bars = 20, step_bars = 20, dependence_adjusted = false }
+
+[[fixtures]]
+name = "overlapping but Newey-West applied"
+expect = "clear"
+facts = { horizon_bars = 20, step_bars = 1, dependence_adjusted = true }
+
+[[fixtures]]
+name = "step unknown"
+expect = "insufficient_context"
+facts = { horizon_bars = 20, dependence_adjusted = false }

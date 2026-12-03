@@ -1,0 +1,85 @@
+id = "FIN-DV-005"
+title = "European formula used for an American option where it matters"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["pricing_models"]
+sources = ["merton-1973", "cox-ross-rubinstein-1979", "hull-2021", "black-1976"]
+
+[applies_when]
+text = "An engine prices, values or computes Greeks for American-style options (US single-stock and most ETF options)."
+target_tags = ["options", "engine", "pricing"]
+
+[[context_needed]]
+fact = "option_style"
+type = "str"
+source = "tool"
+description = "Exercise style of the contract: american or european."
+
+[[context_needed]]
+fact = "model_used"
+type = "str"
+source = "tool"
+description = "Pricing model in the code: black_scholes, black_76, binomial, other."
+
+[[context_needed]]
+fact = "dividend_before_expiry"
+type = "bool"
+source = "tool"
+description = "Whether a dividend goes ex before expiry."
+
+[[context_needed]]
+fact = "is_put"
+type = "bool"
+source = "tool"
+description = "Whether the contract is a put."
+
+[investigate]
+steps = [
+  "Find the pricing function and the contract style it is used for.",
+  "Reprice affected contracts with a binomial American model in the sandbox and report the gap to the European price.",
+]
+calcs = ["black_scholes", "binomial_american"]
+
+[trigger]
+expr = "option_style == 'american' and model_used in ['black_scholes', 'black_76'] and (dividend_before_expiry or is_put)"
+text = "A European formula prices an American put, or an American call with a dividend before expiry, where early exercise has value."
+
+[finding]
+pattern = "A European formula ({model_used}) prices an American contract where early exercise has value; the binomial American price and the gap are in the evidence."
+
+[question]
+pattern = "Is the gap shown large enough to change any decision this engine makes, such as rankings, entry prices or exits?"
+why_it_matters = "European formulas underprice American puts and dividend-paying calls, which skews implied volatility, Greeks and expected value."
+
+[resolving_evidence]
+text = "An American pricer for these contracts, or a measured gap small enough not to matter, documented."
+
+[[reopen]]
+fact = "model_used"
+change = "any"
+
+[[fixtures]]
+name = "Black-Scholes on American put"
+expect = "triggered"
+facts = { option_style = "american", model_used = "black_scholes", dividend_before_expiry = false, is_put = true }
+
+[[fixtures]]
+name = "Black-Scholes on American call with dividend"
+expect = "triggered"
+facts = { option_style = "american", model_used = "black_scholes", dividend_before_expiry = true, is_put = false }
+
+[[fixtures]]
+name = "American call, no dividend (no early exercise)"
+expect = "clear"
+facts = { option_style = "american", model_used = "black_scholes", dividend_before_expiry = false, is_put = false }
+
+[[fixtures]]
+name = "binomial model"
+expect = "clear"
+facts = { option_style = "american", model_used = "binomial", is_put = true }
+
+[[fixtures]]
+name = "call, dividend schedule unknown"
+expect = "insufficient_context"
+facts = { option_style = "american", model_used = "black_scholes", is_put = false }

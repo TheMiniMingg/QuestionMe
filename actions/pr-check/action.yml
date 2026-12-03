@@ -1,0 +1,99 @@
+# QuestionMe PR check: a stateless review of one pull request.
+#
+# It reads only the pull request's description and diff plus the pack knowledge in your
+# private repo, never your answers or local memory. It posts one short comment (updated in
+# place on later pushes) and only on private repositories unless your config allows public
+# ones. Setup, permissions and the caller workflow: docs/pr-check.md.
+name: QuestionMe PR check
+description: >-
+  Asks the questions a pull request has not considered, from its diff and your private pack
+  knowledge only. Comments only on private repositories unless you allow otherwise.
+author: QuestionMe contributors
+
+inputs:
+  config:
+    description: Path to questionme-pr-check.toml, usually in a checkout of your private repo.
+    required: true
+  anthropic-api-key:
+    description: Model key from a GitHub secret, when the config's provider is anthropic.
+    required: false
+    default: ""
+  openai-api-key:
+    description: Model key from a GitHub secret, when the config's provider is openai.
+    required: false
+    default: ""
+  openai-compatible-api-key:
+    description: Key for an OpenAI-compatible server, when the provider is openai_compatible.
+    required: false
+    default: ""
+  github-token:
+    description: Token that reads the pull request and posts the comment.
+    required: false
+    default: ${{ github.token }}
+  comment-author:
+    description: Login the comment is posted as, so later runs update it instead of adding one.
+    required: false
+    default: github-actions[bot]
+  dry-run:
+    description: Write the comment to a file and do not post it.
+    required: false
+    default: "false"
+  diff-file:
+    description: Read the diff from this file instead of the GitHub API (testing).
+    required: false
+    default: ""
+  event-file:
+    description: Use this event JSON instead of the triggering event (testing).
+    required: false
+    default: ""
+
+outputs:
+  status:
+    description: posted, dry_run, skipped or failed.
+    value: ${{ steps.check.outputs.status }}
+  questions:
+    description: Number of questions in the comment.
+    value: ${{ steps.check.outputs.questions }}
+  comment-file:
+    description: Path of the comment as written on the runner.
+    value: ${{ steps.check.outputs.comment-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6
+
+    - name: Install QuestionMe (locked dependencies)
+      shell: bash
+      env:
+        ACTION_ROOT: ${{ github.action_path }}/../..
+        UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/questionme-venv
+        PYTHONDONTWRITEBYTECODE: "1"
+      # Non-editable, so nothing runs from (or writes into) the action's own folder.
+      run: uv sync --locked --no-dev --no-editable --python 3.12 --project "$ACTION_ROOT" --quiet
+
+    - name: Review the pull request
+      id: check
+      shell: bash
+      env:
+        QM_BIN: ${{ runner.temp }}/questionme-venv/bin/questionme
+        QUESTIONME_PR_CHECK_TOKEN: ${{ inputs.github-token }}
+        QUESTIONME_ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        QUESTIONME_OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        QUESTIONME_OPENAI_COMPATIBLE_API_KEY: ${{ inputs.openai-compatible-api-key }}
+        QUESTIONME_NO_KEYRING: "1"
+        PYTHONDONTWRITEBYTECODE: "1"
+        QUESTIONME_DATA_DIR: ${{ runner.temp }}/questionme-data
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_COMMENT_AUTHOR: ${{ inputs.comment-author }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_DIFF_FILE: ${{ inputs.diff-file }}
+        INPUT_EVENT_FILE: ${{ inputs.event-file }}
+      run: |
+        args=(--config "$INPUT_CONFIG" --out-dir "$RUNNER_TEMP/questionme-pr-check"
+              --comment-author "$INPUT_COMMENT_AUTHOR")
+        if [ "$INPUT_DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+        if [ -n "$INPUT_DIFF_FILE" ]; then args+=(--diff-file "$INPUT_DIFF_FILE"); fi
+        if [ -n "$INPUT_EVENT_FILE" ]; then args+=(--event "$INPUT_EVENT_FILE"); fi
+        "$QM_BIN" pr-check action "${args[@]}"

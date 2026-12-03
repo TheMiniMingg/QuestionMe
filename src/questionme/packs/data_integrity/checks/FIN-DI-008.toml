@@ -1,0 +1,64 @@
+id = "FIN-DI-008"
+title = "A self-check shares the failure it checks for"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["monitoring_and_freshness"]
+sources = ["breck-et-al-2017", "sculley-et-al-2015"]
+
+[applies_when]
+text = "A system has built-in health checks, audits or validation of its own outputs."
+target_tags = ["system", "monitoring", "engine", "data"]
+
+[[context_needed]]
+fact = "checks_reviewed"
+type = "int"
+source = "tool"
+description = "Health checks or audits whose inputs were traced."
+
+[[context_needed]]
+fact = "checks_sharing_source"
+type = "int"
+source = "tool"
+description = "Of those, checks that read the same source, cache or code path as the output they check."
+
+[investigate]
+steps = [
+  "Trace each check's inputs back to their source.",
+  "Mark checks whose inputs come from the same cache, job or function as the checked output.",
+  "Where possible, find an independent source for each such check.",
+]
+
+[trigger]
+expr = "checks_reviewed > 0 and checks_sharing_source > 0"
+text = "Some checks read the same source as what they check, so both can be wrong together."
+
+[finding]
+pattern = "{checks_sharing_source} of {checks_reviewed} checks read the same source or code path as the output they check; each is listed with an independent source where one exists."
+
+[question]
+pattern = "Which of these checks do you rely on most, so that it gets an independent source first?"
+why_it_matters = "A check that shares its target's failure passes while both are wrong."
+
+[resolving_evidence]
+text = "Each critical check reading an independent source or path."
+
+[[reopen]]
+fact = "checks_sharing_source"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "health check reads the same cache"
+expect = "triggered"
+facts = { checks_reviewed = 5, checks_sharing_source = 2 }
+
+[[fixtures]]
+name = "all independent"
+expect = "clear"
+facts = { checks_reviewed = 5, checks_sharing_source = 0 }
+
+[[fixtures]]
+name = "sharing count unknown"
+expect = "insufficient_context"
+facts = { checks_reviewed = 5 }

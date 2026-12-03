@@ -1,0 +1,80 @@
+id = "FIN-DV-012"
+title = "Hedge on a different underlying than the risk"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["hedging_and_replication"]
+sources = ["hull-2021"]
+
+[applies_when]
+text = "A position is hedged with another instrument (index or sector fund, futures, a related stock) rather than the underlying itself."
+target_tags = ["hedging", "position", "risk"]
+
+[[context_needed]]
+fact = "proxy_hedge"
+type = "bool"
+source = "tool"
+description = "Whether the hedge instrument differs from the exposure's underlying."
+
+[[context_needed]]
+fact = "return_correlation"
+type = "float"
+source = "tool"
+description = "Correlation of returns between the exposure and the hedge over the hedge horizon, computed in the sandbox."
+
+[[context_needed]]
+fact = "hedge_ratio_from_data"
+type = "bool"
+source = "tool"
+description = "Whether the hedge ratio is estimated (correlation times volatility ratio, or regression) rather than one-for-one by dollar value."
+
+[investigate]
+steps = [
+  "Compute return correlation and volatility ratio between exposure and hedge over the horizon, including a stress window.",
+  "Compute the minimum-variance hedge ratio and the share of variance it removes.",
+]
+calcs = ["correlation", "min_variance_hedge_ratio"]
+
+[trigger]
+expr = "proxy_hedge and (return_correlation < 0.8 or not hedge_ratio_from_data)"
+text = "A proxy hedge with weak correlation, or sized one-for-one without estimating the ratio."
+
+[finding]
+pattern = "The hedge uses another instrument with return correlation {return_correlation} to the exposure; the minimum-variance ratio and the variance it removes are in the evidence."
+
+[question]
+pattern = "With the residual risk shown, is this hedge doing the job you want, or would a hedge on the underlying itself be worth its cost?"
+why_it_matters = "A proxy hedge leaves basis risk; at a correlation of 0.6 the best hedge removes only about a third of the variance."
+
+[resolving_evidence]
+text = "An estimated hedge ratio with the residual risk accepted, or a direct hedge."
+
+[[reopen]]
+fact = "return_correlation"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "single stock hedged with index, rho 0.55"
+expect = "triggered"
+facts = { proxy_hedge = true, return_correlation = 0.55, hedge_ratio_from_data = true }
+
+[[fixtures]]
+name = "high correlation but dollar-for-dollar"
+expect = "triggered"
+facts = { proxy_hedge = true, return_correlation = 0.9, hedge_ratio_from_data = false }
+
+[[fixtures]]
+name = "good proxy, estimated ratio"
+expect = "clear"
+facts = { proxy_hedge = true, return_correlation = 0.92, hedge_ratio_from_data = true }
+
+[[fixtures]]
+name = "direct hedge"
+expect = "clear"
+facts = { proxy_hedge = false }
+
+[[fixtures]]
+name = "correlation not computed, ratio estimated"
+expect = "insufficient_context"
+facts = { proxy_hedge = true, hedge_ratio_from_data = true }

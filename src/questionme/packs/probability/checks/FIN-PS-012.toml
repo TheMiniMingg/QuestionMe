@@ -1,0 +1,76 @@
+id = "FIN-PS-012"
+title = "A regression between trending series (spurious regression)"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["time_series"]
+sources = ["granger-newbold-1974", "engle-granger-1987", "dickey-fuller-1979"]
+
+[applies_when]
+text = "A relationship, hedge ratio or signal is estimated by regressing one price level, index level or other trending series on another."
+target_tags = ["research", "signal", "hedging", "model"]
+
+[[context_needed]]
+fact = "levels_regressed"
+type = "bool"
+source = "tool"
+description = "Whether the regression uses levels rather than returns or differences."
+
+[[context_needed]]
+fact = "residual_adf_pvalue"
+type = "float"
+source = "tool"
+description = "Unit-root test p-value on the regression residuals, using Engle-Granger critical values."
+
+[[context_needed]]
+fact = "r_squared"
+type = "float"
+source = "tool"
+description = "R-squared of the levels regression."
+
+[investigate]
+steps = [
+  "Read which series are regressed and whether they are levels or changes.",
+  "Run a unit-root test on each series and an Engle-Granger test on the residuals.",
+  "Re-estimate the relationship in returns or differences and compare.",
+]
+calcs = ["adf_test", "engle_granger_test", "ols_regression"]
+
+[trigger]
+expr = "levels_regressed and residual_adf_pvalue > 0.10 and r_squared > 0.2"
+text = "Levels are regressed on levels with a sizeable fit, and the residuals look non-stationary."
+
+[finding]
+pattern = "The regression is in levels with R-squared {r_squared}, but its residuals fail a cointegration test (p = {residual_adf_pvalue}), so nothing shows the series are tied together."
+
+[question]
+pattern = "Is there an economic reason these two series should stay together in the long run, or was the link found only in this sample?"
+why_it_matters = "Two unrelated trending series regularly produce a high R-squared and large t-statistics; a hedge ratio or signal built on that fit has nothing holding it in place."
+
+[resolving_evidence]
+text = "Residuals that pass a cointegration test with the right critical values, or the relationship re-estimated in returns, plus a stated reason for a long-run link."
+
+[[reopen]]
+fact = "residual_adf_pvalue"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "two random walks, high fit"
+expect = "triggered"
+facts = { levels_regressed = true, residual_adf_pvalue = 0.45, r_squared = 0.85 }
+
+[[fixtures]]
+name = "cointegrated levels"
+expect = "clear"
+facts = { levels_regressed = true, residual_adf_pvalue = 0.01, r_squared = 0.85 }
+
+[[fixtures]]
+name = "returns regression"
+expect = "clear"
+facts = { levels_regressed = false, residual_adf_pvalue = 0.45, r_squared = 0.3 }
+
+[[fixtures]]
+name = "residual test not run"
+expect = "insufficient_context"
+facts = { levels_regressed = true, r_squared = 0.85 }

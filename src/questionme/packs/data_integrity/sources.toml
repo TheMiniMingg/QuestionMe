@@ -1,0 +1,111 @@
+[[source]]
+key = "beyer-et-al-2016-sre"
+kind = "book"
+authors = ["Betsy Beyer", "Chris Jones", "Jennifer Petoff", "Niall Richard Murphy"]
+year = 2016
+title = "Site Reliability Engineering: How Google Runs Production Systems (chapter 6, Monitoring Distributed Systems)"
+venue = "O'Reilly Media"
+url = "https://sre.google/sre-book/monitoring-distributed-systems/"
+
+[[source]]
+key = "sculley-et-al-2015"
+kind = "paper"
+authors = ["D. Sculley", "Gary Holt", "Daniel Golovin", "Eugene Davydov", "Todd Phillips", "Dietmar Ebner", "Vinay Chaudhary", "Michael Young", "Jean-Francois Crespo", "Dan Dennison"]
+year = 2015
+title = "Hidden technical debt in machine learning systems"
+venue = "Advances in Neural Information Processing Systems 28 (NeurIPS 2015)"
+
+[[source]]
+key = "breck-et-al-2017"
+kind = "paper"
+authors = ["Eric Breck", "Shanqing Cai", "Eric Nielsen", "Michael Salib", "D. Sculley"]
+year = 2017
+title = "The ML test score: A rubric for ML production readiness and technical debt reduction"
+venue = "2017 IEEE International Conference on Big Data: 1123-1132"
+
+[[source]]
+key = "polyzotis-et-al-2019"
+kind = "paper"
+authors = ["Neoklis Polyzotis", "Martin Zinkevich", "Sudip Roy", "Eric Breck", "Steven Whang"]
+year = 2019
+title = "Data validation for machine learning"
+venue = "Proceedings of Machine Learning and Systems (MLSys) 1"
+
+[[source]]
+key = "wang-strong-1996"
+kind = "paper"
+authors = ["Richard Y. Wang", "Diane M. Strong"]
+year = 1996
+title = "Beyond accuracy: What data quality means to data consumers"
+venue = "Journal of Management Information Systems 12(4): 5-33"
+
+[[source]]
+key = "brownlees-gallo-2006"
+kind = "paper"
+authors = ["Christian T. Brownlees", "Giampiero M. Gallo"]
+year = 2006
+title = "Financial econometric analysis at ultra-high frequency: Data handling concerns"
+venue = "Computational Statistics and Data Analysis 51(4): 2232-2245"
+
+[[source]]
+key = "nasa-mco-1999"
+kind = "regulator"
+year = 1999
+title = "Mars Climate Orbiter Mishap Investigation Board Phase I Report"
+venue = "National Aeronautics and Space Administration, 10 November 1999"
+
+[[source]]
+key = "pandas-series-sum"
+kind = "docs"
+year = 2026
+title = "pandas.Series.sum (min_count parameter)"
+venue = "pandas documentation"
+url = "https://pandas.pydata.org/docs/reference/api/pandas.Series.sum.html"
+
+[[source]]
+key = "python-zoneinfo"
+kind = "docs"
+year = 2026
+title = "zoneinfo: IANA time zone support"
+venue = "Python standard library documentation"
+url = "https://docs.python.org/3/library/zoneinfo.html"
+
+[[source]]
+key = "nyse-hours-calendars"
+kind = "exchange"
+year = 2026
+title = "NYSE holidays and trading hours"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "kleppmann-2017"
+kind = "book"
+authors = ["Martin Kleppmann"]
+year = 2017
+title = "Designing Data-Intensive Applications"
+venue = "O'Reilly Media"
+
+[[source]]
+key = "sec-edgar-access"
+kind = "regulator"
+year = 2026
+title = "Accessing EDGAR data (fair access: request rate and User-Agent)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/os/accessing-edgar-data"
+
+[[source]]
+key = "alfred"
+kind = "docs"
+year = 2026
+title = "ALFRED: Archival Federal Reserve Economic Data (vintage data)"
+venue = "Federal Reserve Bank of St. Louis"
+url = "https://alfred.stlouisfed.org/"
+
+[[source]]
+key = "croushore-stark-2001"
+kind = "paper"
+authors = ["Dean Croushore", "Tom Stark"]
+year = 2001
+title = "A real-time data set for macroeconomists"
+venue = "Journal of Econometrics 105(1): 111-130"

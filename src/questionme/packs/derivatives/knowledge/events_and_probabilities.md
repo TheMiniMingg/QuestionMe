@@ -1,0 +1,11 @@
+# Events, volatility crush and what option prices imply
+
+Paraphrased notes. Each bullet cites its source.
+
+- Implied volatility of options spanning a scheduled earnings release rises ahead of the announcement and falls sharply after it, as the event's uncertainty resolves. [@patell-wolfson-1979]
+- Option prices embed a separate jump risk for earnings dates; that event volatility can be estimated from the term structure of implied volatility and is large compared with ordinary daily volatility. [@dubinsky-et-al-2019]
+- A long option bought before an event can lose money even when the stock moves in the expected direction, if the move is smaller than the one priced in and implied volatility falls back after the event. [@patell-wolfson-1979] [@hull-2021]
+- The risk-neutral probability distribution of the underlying can be read from the second derivative of call prices with respect to strike. [@breeden-litzenberger-1978]
+- Risk-neutral probabilities differ from real-world probabilities because they include the market's price of risk; estimated real-world densities differ from option-implied ones in a way consistent with risk aversion. [@bliss-panigirtzoglou-2004]
+- N(d2) in the Black-Scholes formula is the risk-neutral probability that a call finishes in the money; it is not a forecast of the real-world probability. [@hull-2021] [@bliss-panigirtzoglou-2004]
+- Gamma of an at-the-money option grows as expiry approaches, so delta and profit and loss change faster for the same move in the underlying in the final days. [@hull-2021]

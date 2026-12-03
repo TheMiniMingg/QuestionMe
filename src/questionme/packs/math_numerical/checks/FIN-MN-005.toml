@@ -1,0 +1,71 @@
+id = "FIN-MN-005"
+title = "A Monte Carlo result whose noise could flip the decision"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["numerical_methods"]
+sources = ["glasserman-2003", "boyle-1977"]
+
+[applies_when]
+text = "A simulated price, probability or risk figure is compared with a threshold to make a decision."
+target_tags = ["simulation", "model", "pricing", "risk", "decision"]
+
+[[context_needed]]
+fact = "mc_estimate"
+type = "float"
+source = "tool"
+description = "The simulated value as used."
+
+[[context_needed]]
+fact = "mc_standard_error"
+type = "float"
+source = "tool"
+description = "Standard error of the estimate from the path results, or across seeds."
+
+[[context_needed]]
+fact = "decision_threshold"
+type = "float"
+source = "tool"
+description = "The value the estimate is compared with to decide."
+
+[investigate]
+steps = [
+  "Recompute the estimate and its standard error from the paths.",
+  "Re-run with other seeds.",
+  "Compare the distance to the threshold with the noise band.",
+]
+calcs = ["monte_carlo_error"]
+
+[trigger]
+expr = "2 * mc_standard_error > abs(mc_estimate - decision_threshold)"
+text = "The decision threshold lies inside the estimate's 95% noise band."
+
+[finding]
+pattern = "The simulated value {mc_estimate} has a standard error of {mc_standard_error}, so the threshold {decision_threshold} lies inside its 95% band."
+
+[question]
+pattern = "Should the engine require an estimate to clear its threshold by the noise band before acting on it?"
+why_it_matters = "Monte Carlo error falls only with the square root of the number of paths; an estimate within its own noise of the threshold is a coin flip, and a different seed can reverse the decision."
+
+[resolving_evidence]
+text = "A standard error reported with every simulated figure, and decisions that require clearing the threshold by it."
+
+[[reopen]]
+fact = "mc_standard_error"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "threshold inside the noise"
+expect = "triggered"
+facts = { mc_estimate = 0.52, mc_standard_error = 0.015, decision_threshold = 0.5 }
+
+[[fixtures]]
+name = "clears the threshold"
+expect = "clear"
+facts = { mc_estimate = 0.62, mc_standard_error = 0.015, decision_threshold = 0.5 }
+
+[[fixtures]]
+name = "no standard error"
+expect = "insufficient_context"
+facts = { mc_estimate = 0.52, decision_threshold = 0.5 }

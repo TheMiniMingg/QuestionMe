@@ -1,0 +1,70 @@
+id = "FIN-PS-019"
+title = "Regime probabilities from a handful of switches"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["stochastic_processes"]
+sources = ["hamilton-1989", "norris-1997"]
+
+[applies_when]
+text = "A regime model, state machine or Markov chain drives decisions (risk-on or risk-off, trend or chop) with transition probabilities estimated from history."
+target_tags = ["model", "engine", "signal", "forecast"]
+
+[[context_needed]]
+fact = "min_transitions_observed"
+type = "int"
+source = "tool"
+description = "Fewest observed exits from any state in the fitting data."
+
+[[context_needed]]
+fact = "transition_ci_width"
+type = "float"
+source = "tool"
+description = "Width of the widest 95% interval on an estimated transition probability."
+
+[investigate]
+steps = [
+  "Count transitions out of each state in the fitting data.",
+  "Put intervals on each transition probability.",
+  "Recompute expected regime durations at the ends of those intervals.",
+]
+calcs = ["markov_chain_stats"]
+
+[trigger]
+expr = "min_transitions_observed < 10 or transition_ci_width > 0.3"
+text = "Some state was left fewer than ten times, or a transition probability is very uncertain."
+
+[finding]
+pattern = "Fewest exits from any state in the data: {min_transitions_observed}. Widest 95% interval on a transition probability: {transition_ci_width}."
+
+[question]
+pattern = "With this little history, should the regime label switch the engine or only inform it?"
+why_it_matters = "Transition probabilities estimated from a few switches are very uncertain, and expected regime durations built on them can be off by multiples."
+
+[resolving_evidence]
+text = "Intervals on the transition matrix, and a decision rule checked at the low and high ends."
+
+[[reopen]]
+fact = "min_transitions_observed"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "four exits from the crisis state"
+expect = "triggered"
+facts = { min_transitions_observed = 4, transition_ci_width = 0.5 }
+
+[[fixtures]]
+name = "enough switches but wide interval"
+expect = "triggered"
+facts = { min_transitions_observed = 15, transition_ci_width = 0.35 }
+
+[[fixtures]]
+name = "well estimated"
+expect = "clear"
+facts = { min_transitions_observed = 40, transition_ci_width = 0.12 }
+
+[[fixtures]]
+name = "intervals not computed"
+expect = "insufficient_context"
+facts = { min_transitions_observed = 15 }

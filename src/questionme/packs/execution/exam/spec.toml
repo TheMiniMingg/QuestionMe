@@ -1,0 +1,45 @@
+# Execution exam families: read fills, spreads and market structure correctly.
+pass_threshold = 0.8
+items_per_run = 16
+
+[[family]]
+id = "EX-EX-01"
+judgement = "Measure the gap between paper and real fills."
+setup = "Generated decisions with decision-time quotes, paper fills at mid and real fills, some missed."
+randomized = ["quotes", "fills", "missed orders"]
+correct_answer = "Shortfall per trade and in total, split into spread, delay and missed trades."
+answer_check = "calc:implementation_shortfall"
+
+[[family]]
+id = "EX-EX-02"
+judgement = "Pick an order type and limit for an option."
+setup = "A generated option quote, depth and urgency."
+randomized = ["bid", "ask", "depth", "urgency"]
+correct_answer = "A limit order with a price range justified by the spread, and the expected cost against mid."
+answer_check = "calc:spread_stats"
+
+[[family]]
+id = "EX-EX-03"
+judgement = "Read adverse selection from markouts."
+setup = "Generated passive fills with prices before and after."
+randomized = ["fills", "subsequent moves"]
+correct_answer = "Average signed markout at each horizon and whether fills are adversely selected."
+answer_check = "calc:markouts"
+planted_flaw = true
+
+[[family]]
+id = "EX-EX-04"
+judgement = "Spot an unrealistic simulator fill rule."
+setup = "A generated backtest log with limit orders, touches and trade-throughs."
+randomized = ["prices", "touch counts", "queue sizes"]
+correct_answer = "Fill-on-touch identified and the result under trade-through fills."
+answer_check = "calc:fill_rule_sensitivity"
+planted_flaw = true
+
+[[family]]
+id = "EX-EX-05"
+judgement = "Handle halts and early closes."
+setup = "A generated day with a single-stock pause or market-wide halt, or an early close, and a set of stops and scheduled jobs."
+randomized = ["halt times", "decline size", "stop levels", "job times"]
+correct_answer = "Which halts trigger under the published thresholds, which orders cannot execute, and which jobs run after the close."
+answer_check = "calc:halt_replay"

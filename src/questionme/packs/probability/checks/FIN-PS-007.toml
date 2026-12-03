@@ -1,0 +1,69 @@
+id = "FIN-PS-007"
+title = "Conditional claim made without its base rate"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["distributions_and_calibration"]
+sources = ["tversky-kahneman-1974"]
+
+[applies_when]
+text = "A claim of the form 'when X happens, Y follows' or 'Y is likely given X' is used to justify a decision."
+target_tags = ["signal", "research", "trade", "forecast"]
+
+[[context_needed]]
+fact = "conditional_claim"
+type = "bool"
+source = "tool"
+description = "Whether the target relies on a conditional probability claim."
+
+[[context_needed]]
+fact = "base_rate_stated"
+type = "bool"
+source = "tool"
+description = "Whether the unconditional frequency of Y over the same period and universe is stated next to the conditional one."
+
+[investigate]
+steps = [
+  "Identify the condition X and the outcome Y.",
+  "Compute the unconditional frequency of Y over the same period and universe, and the frequency of Y given X.",
+  "Check the claim is not P(X given Y) presented as P(Y given X).",
+]
+calcs = ["conditional_vs_base_rate"]
+
+[trigger]
+expr = "conditional_claim and not base_rate_stated"
+text = "A conditional claim is made without the base rate it should be compared to."
+
+[finding]
+pattern = "The claim is conditional and states no base rate; the base rate and the lift from the same data are in the evidence."
+
+[question]
+pattern = "With the lift shown, is the signal still worth the decision it drives?"
+why_it_matters = "A signal followed by a rise 60% of the time adds nothing if prices rose 60% of the time anyway."
+
+[resolving_evidence]
+text = "The conditional and unconditional frequencies side by side, from the same data."
+
+[[reopen]]
+fact = "base_rate_stated"
+change = "any"
+
+[[fixtures]]
+name = "signal hit rate with no base rate"
+expect = "triggered"
+facts = { conditional_claim = true, base_rate_stated = false }
+
+[[fixtures]]
+name = "base rate shown"
+expect = "clear"
+facts = { conditional_claim = true, base_rate_stated = true }
+
+[[fixtures]]
+name = "no conditional claim"
+expect = "clear"
+facts = { conditional_claim = false }
+
+[[fixtures]]
+name = "claim found, base rate not yet checked"
+expect = "insufficient_context"
+facts = { conditional_claim = true }

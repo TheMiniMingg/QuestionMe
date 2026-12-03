@@ -1,0 +1,69 @@
+id = "FIN-DI-009"
+title = "Carried or stale data shown as fresh"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["monitoring_and_freshness"]
+sources = ["wang-strong-1996", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "A display, report or downstream job shows values that may be carried forward from an earlier fetch or a cache."
+target_tags = ["dashboard", "data", "report", "pipeline"]
+
+[[context_needed]]
+fact = "carried_value_share"
+type = "float"
+source = "tool"
+description = "Share of displayed values (0 to 1) that are carried forward or cached rather than updated in the latest run."
+
+[[context_needed]]
+fact = "as_of_per_value"
+type = "bool"
+source = "tool"
+description = "Whether each value shows its own as-of time (not only a page-wide fetch time)."
+
+[investigate]
+steps = [
+  "Compare each displayed value's source timestamp with the page or run timestamp.",
+  "Find forward-fill and cache paths that keep old values.",
+]
+calcs = ["carried_value_scan"]
+
+[trigger]
+expr = "carried_value_share > 0 and not as_of_per_value"
+text = "Some values are carried forward and the display shows only the latest fetch time."
+
+[finding]
+pattern = "{carried_value_share} of displayed values are carried from earlier runs while the page shows only the latest fetch time; each stale value and its real as-of time are in the evidence."
+
+[question]
+pattern = "How old may a value be before it should be greyed out or hidden for the decisions this page supports?"
+why_it_matters = "Carried values look current, so decisions are made on prices or scores that are hours or days old."
+
+[resolving_evidence]
+text = "Per-value as-of times shown, with stale values marked past a stated age."
+
+[[reopen]]
+fact = "carried_value_share"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "quarter of quotes carried, page time only"
+expect = "triggered"
+facts = { carried_value_share = 0.25, as_of_per_value = false }
+
+[[fixtures]]
+name = "nothing carried"
+expect = "clear"
+facts = { carried_value_share = 0.0, as_of_per_value = false }
+
+[[fixtures]]
+name = "per-value as-of shown"
+expect = "clear"
+facts = { carried_value_share = 0.25, as_of_per_value = true }
+
+[[fixtures]]
+name = "carried share not measured"
+expect = "insufficient_context"
+facts = { as_of_per_value = false }

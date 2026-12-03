@@ -1,0 +1,150 @@
+[[source]]
+key = "perold-1988"
+kind = "paper"
+authors = ["Andre F. Perold"]
+year = 1988
+title = "The implementation shortfall: Paper versus reality"
+venue = "Journal of Portfolio Management 14(3): 4-9"
+
+[[source]]
+key = "almgren-chriss-2001"
+kind = "paper"
+authors = ["Robert Almgren", "Neil Chriss"]
+year = 2001
+title = "Optimal execution of portfolio transactions"
+venue = "Journal of Risk 3(2): 5-39"
+
+[[source]]
+key = "muravyev-pearson-2020"
+kind = "paper"
+authors = ["Dmitriy Muravyev", "Neil D. Pearson"]
+year = 2020
+title = "Options trading costs are lower than you think"
+venue = "Review of Financial Studies 33(11): 4973-5014"
+
+[[source]]
+key = "harris-2003"
+kind = "book"
+authors = ["Larry Harris"]
+year = 2003
+title = "Trading and Exchanges: Market Microstructure for Practitioners"
+venue = "Oxford University Press"
+
+[[source]]
+key = "hasbrouck-2007"
+kind = "book"
+authors = ["Joel Hasbrouck"]
+year = 2007
+title = "Empirical Market Microstructure"
+venue = "Oxford University Press"
+
+[[source]]
+key = "glosten-milgrom-1985"
+kind = "paper"
+authors = ["Lawrence R. Glosten", "Paul R. Milgrom"]
+year = 1985
+title = "Bid, ask and transaction prices in a specialist market with heterogeneously informed traders"
+venue = "Journal of Financial Economics 14(1): 71-100"
+
+[[source]]
+key = "kyle-1985"
+kind = "paper"
+authors = ["Albert S. Kyle"]
+year = 1985
+title = "Continuous auctions and insider trading"
+venue = "Econometrica 53(6): 1315-1335"
+
+[[source]]
+key = "mcinish-wood-1992"
+kind = "paper"
+authors = ["Thomas H. McInish", "Robert A. Wood"]
+year = 1992
+title = "An analysis of intraday patterns in bid/ask spreads for NYSE stocks"
+venue = "Journal of Finance 47(2): 753-764"
+
+[[source]]
+key = "sec-2024-rule-605"
+kind = "regulator"
+year = 2024
+title = "SEC adopts amendments to enhance disclosure of order execution information (Rule 605), press release 2024-32"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/news/press-release/2024-32"
+
+[[source]]
+key = "sec-2018-rule-606"
+kind = "regulator"
+year = 2018
+title = "Disclosure of Order Handling Information (Rule 606 amendments), Release No. 34-84528"
+venue = "U.S. Securities and Exchange Commission"
+
+[[source]]
+key = "finra-rule-5310"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 5310: Best Execution and Interpositioning"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/5310"
+
+[[source]]
+key = "investor-gov-order-types"
+kind = "regulator"
+year = 2026
+title = "Types of orders"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/investing-basics/how-stock-markets-work/types-orders"
+
+[[source]]
+key = "investor-gov-circuit-breakers"
+kind = "regulator"
+year = 2026
+title = "Stock market circuit breakers (market-wide and Limit Up-Limit Down)"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-market-circuit-breakers"
+
+[[source]]
+key = "bryzgalova-pavlova-sikorskaya-2023"
+kind = "paper"
+authors = ["Svetlana Bryzgalova", "Anna Pavlova", "Taisiya Sikorskaya"]
+year = 2023
+title = "Retail trading in options and the rise of the big three wholesalers"
+venue = "Journal of Finance 78(6): 3465-3514"
+
+[[source]]
+key = "battalio-corwin-jennings-2016"
+kind = "paper"
+authors = ["Robert Battalio", "Shane A. Corwin", "Robert Jennings"]
+year = 2016
+title = "Can brokers have it all? On the relation between make-take fees and limit order execution quality"
+venue = "Journal of Finance 71(5): 2193-2238"
+
+[[source]]
+key = "menkveld-2013"
+kind = "paper"
+authors = ["Albert J. Menkveld"]
+year = 2013
+title = "High frequency trading and the new market makers"
+venue = "Journal of Financial Markets 16(4): 712-740"
+
+[[source]]
+key = "brogaard-hendershott-riordan-2014"
+kind = "paper"
+authors = ["Jonathan Brogaard", "Terrence Hendershott", "Ryan Riordan"]
+year = 2014
+title = "High-frequency trading and price discovery"
+venue = "Review of Financial Studies 27(8): 2267-2306"
+
+[[source]]
+key = "budish-cramton-shim-2015"
+kind = "paper"
+authors = ["Eric Budish", "Peter Cramton", "John Shim"]
+year = 2015
+title = "The high-frequency trading arms race: Frequent batch auctions as a market design response"
+venue = "Quarterly Journal of Economics 130(4): 1547-1621"
+
+[[source]]
+key = "nyse-hours-calendars"
+kind = "exchange"
+year = 2026
+title = "NYSE holidays and trading hours"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/markets/hours-calendars"

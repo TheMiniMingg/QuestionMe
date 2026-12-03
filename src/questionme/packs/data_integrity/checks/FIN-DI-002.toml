@@ -1,0 +1,70 @@
+id = "FIN-DI-002"
+title = "Missing inputs treated as zero"
+version = "0.1.0"
+severity = "critical"
+kind = "data_quality"
+knowledge = ["missing_and_invalid_values"]
+sources = ["pandas-series-sum", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "Code aggregates, scores or ranks inputs where some values can be missing."
+target_tags = ["data", "engine", "code", "pipeline"]
+
+[[context_needed]]
+fact = "missing_becomes_zero"
+type = "bool"
+source = "tool"
+description = "Whether any path turns a missing value into 0 (fillna(0), sum or count over empty with default min_count, default arguments, JSON null to 0)."
+
+[[context_needed]]
+fact = "missing_rate"
+type = "float"
+source = "tool"
+description = "Share of inputs missing in recent data (0 to 1)."
+
+[investigate]
+steps = [
+  "Search the code for fillna(0), default zeros, sums without min_count and null coalescing.",
+  "Measure the missing rate per input in recent data.",
+  "Rerun the score with missing kept as missing and list outputs that change.",
+]
+calcs = ["missing_rate", "rerun_with_missing_preserved"]
+
+[trigger]
+expr = "missing_becomes_zero and missing_rate > 0"
+text = "Missing inputs occur and the code turns them into zeros."
+
+[finding]
+pattern = "The code turns missing values into zero, and {missing_rate} of recent inputs are missing; the outputs that change when missing is kept as missing are in the evidence."
+
+[question]
+pattern = "When an input is missing, what should happen: skip the item, lower its confidence, or block the run?"
+why_it_matters = "A zero looks like a real reading, so a broken input quietly changes scores and rankings."
+
+[resolving_evidence]
+text = "Missing values kept distinct from zero, with an explicit policy for each input."
+
+[[reopen]]
+fact = "missing_rate"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "fillna(0) with 8% missing"
+expect = "triggered"
+facts = { missing_becomes_zero = true, missing_rate = 0.08 }
+
+[[fixtures]]
+name = "fills zero but nothing missing yet"
+expect = "clear"
+facts = { missing_becomes_zero = true, missing_rate = 0.0 }
+
+[[fixtures]]
+name = "missing preserved"
+expect = "clear"
+facts = { missing_becomes_zero = false, missing_rate = 0.08 }
+
+[[fixtures]]
+name = "missing rate not measured"
+expect = "insufficient_context"
+facts = { missing_becomes_zero = true }

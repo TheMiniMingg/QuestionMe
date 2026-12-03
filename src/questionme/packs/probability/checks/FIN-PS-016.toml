@@ -1,0 +1,76 @@
+id = "FIN-PS-016"
+title = "A classifier fitted with too few events per predictor"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["inference_and_regression"]
+sources = ["peduzzi-et-al-1996", "harrell-2015"]
+
+[applies_when]
+text = "A logistic regression or similar classifier predicts a rare outcome (a gap, a big move, a fill, a default) from several predictors."
+target_tags = ["model", "signal", "forecast", "research"]
+
+[[context_needed]]
+fact = "events"
+type = "int"
+source = "tool"
+description = "Count of the rarer outcome class in the fitting data."
+
+[[context_needed]]
+fact = "predictors"
+type = "int"
+source = "tool"
+description = "Number of predictor parameters fitted, counting dummies and interactions."
+
+[[context_needed]]
+fact = "validated_out_of_sample"
+type = "bool"
+source = "tool"
+description = "Whether accuracy is reported on data not used to fit the model."
+
+[investigate]
+steps = [
+  "Count the rarer outcome and the fitted parameters.",
+  "Check whether accuracy comes from held-out data.",
+  "Refit with fewer predictors or a penalty and compare held-out accuracy.",
+]
+calcs = ["logistic_fit", "cross_validation"]
+
+[trigger]
+expr = "events / predictors < 10 and not validated_out_of_sample"
+text = "Fewer than ten events per fitted parameter, and accuracy measured only on the fitting data."
+
+[finding]
+pattern = "The model fits {predictors} parameters on {events} events, under ten events per parameter, and its accuracy is reported only on the fitting data."
+
+[question]
+pattern = "Which few predictors do you have a reason to believe matter, so the model can be cut to what the data can support?"
+why_it_matters = "With few events per predictor, logistic coefficients are biased, their intervals are wrong and in-sample accuracy is optimistic; the model looks better than it predicts."
+
+[resolving_evidence]
+text = "Fewer predictors or a penalised fit, with accuracy measured on held-out data."
+
+[[reopen]]
+fact = "events"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "40 events, 8 predictors, in-sample only"
+expect = "triggered"
+facts = { events = 40, predictors = 8, validated_out_of_sample = false }
+
+[[fixtures]]
+name = "plenty of events"
+expect = "clear"
+facts = { events = 400, predictors = 8, validated_out_of_sample = false }
+
+[[fixtures]]
+name = "validated on held-out data"
+expect = "clear"
+facts = { events = 40, predictors = 8, validated_out_of_sample = true }
+
+[[fixtures]]
+name = "parameter count unknown"
+expect = "insufficient_context"
+facts = { events = 40, validated_out_of_sample = false }

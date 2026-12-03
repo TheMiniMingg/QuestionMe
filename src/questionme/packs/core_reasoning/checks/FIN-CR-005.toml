@@ -1,0 +1,65 @@
+id = "FIN-CR-005"
+title = "Declared intent differs from observed behaviour"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+hypothesis_kind = "contradiction"
+knowledge = ["evidence_and_falsifiability"]
+sources = ["heuer-1999-psychology"]
+
+[applies_when]
+text = "The target has a stated purpose or documented rule (docs, settings text, a page description) and observable behaviour (code, outputs, logs)."
+target_tags = ["engine", "code", "rule", "system"]
+
+[[context_needed]]
+fact = "intent_statements_compared"
+type = "int"
+source = "tool"
+description = "Declared or documented statements compared with code, outputs or logs."
+
+[[context_needed]]
+fact = "intent_mismatches"
+type = "int"
+source = "tool"
+description = "Of those, statements the observed behaviour does not match."
+
+[investigate]
+steps = [
+  "Record declared, documented, inferred and observed intent as separate claims, each with its source.",
+  "Compare each documented rule with the code path and with recent outputs.",
+  "Keep a mismatch as a mismatch; do not decide which side is right without evidence.",
+]
+
+[trigger]
+expr = "intent_statements_compared > 0 and intent_mismatches > 0"
+text = "What the target says it does and what it is seen doing disagree."
+
+[finding]
+pattern = "{intent_mismatches} of {intent_statements_compared} documented behaviours do not match what the target is observed doing (each listed with both sides)."
+
+[question]
+pattern = "For each mismatch, which side is the behaviour you intend?"
+why_it_matters = "Decisions are made on the documented behaviour; results come from the actual one."
+
+[resolving_evidence]
+text = "The docs or the code changed so they agree, with the affected outputs identified."
+
+[[reopen]]
+fact = "intent_mismatches"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "doc says 11:00, schedule runs 10:30"
+expect = "triggered"
+facts = { intent_statements_compared = 6, intent_mismatches = 1 }
+
+[[fixtures]]
+name = "everything matches"
+expect = "clear"
+facts = { intent_statements_compared = 6, intent_mismatches = 0 }
+
+[[fixtures]]
+name = "mismatches reported but comparison count missing"
+expect = "insufficient_context"
+facts = { intent_mismatches = 2 }

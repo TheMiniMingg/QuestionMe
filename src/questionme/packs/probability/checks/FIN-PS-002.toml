@@ -1,0 +1,74 @@
+id = "FIN-PS-002"
+title = "Win rate or edge claimed from a tiny sample"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["samples_and_dependence"]
+sources = ["wilson-1927", "brown-cai-dasgupta-2001"]
+
+[applies_when]
+text = "A win rate, hit rate or success rate is used to justify a decision or a rule."
+target_tags = ["track_record", "engine", "signal", "research"]
+
+[[context_needed]]
+fact = "n_outcomes"
+type = "int"
+source = "tool"
+description = "Number of resolved outcomes behind the rate."
+
+[[context_needed]]
+fact = "interval_includes_breakeven"
+type = "bool"
+source = "tool"
+description = "Whether the 95% Wilson interval of the rate (computed in the sandbox) includes the breakeven rate implied by average win and loss sizes."
+
+[investigate]
+steps = [
+  "Count the resolved outcomes; exclude open positions and unfilled signals.",
+  "Compute the 95% Wilson interval for the rate in the sandbox.",
+  "Compute the breakeven rate from average win and average loss, and check whether the interval includes it.",
+]
+calcs = ["wilson_interval", "breakeven_win_rate"]
+
+[trigger]
+expr = "n_outcomes < 30 or interval_includes_breakeven"
+text = "The sample is under 30 outcomes, or the rate's confidence interval still includes breakeven."
+
+[finding]
+pattern = "The rate rests on {n_outcomes} resolved outcomes. Its 95% Wilson interval includes breakeven: {interval_includes_breakeven}."
+
+[question]
+pattern = "Would you keep this rule and its size the same if the true rate sat at the bottom of that interval?"
+why_it_matters = "With 12 trades and 4 wins the 95% interval runs from about 14% to 61%; a sample that small cannot tell skill from luck."
+
+[resolving_evidence]
+text = "Enough outcomes that the interval excludes breakeven, or a decision explicitly sized for the low end of the interval."
+
+[[reopen]]
+fact = "n_outcomes"
+change = "relative"
+threshold = 0.5
+
+[[reopen]]
+fact = "interval_includes_breakeven"
+change = "any"
+
+[[fixtures]]
+name = "12 trades, interval unknown"
+expect = "triggered"
+facts = { n_outcomes = 12 }
+
+[[fixtures]]
+name = "200 trades but interval still spans breakeven"
+expect = "triggered"
+facts = { n_outcomes = 200, interval_includes_breakeven = true }
+
+[[fixtures]]
+name = "300 trades and interval clear of breakeven"
+expect = "clear"
+facts = { n_outcomes = 300, interval_includes_breakeven = false }
+
+[[fixtures]]
+name = "sample size unknown, interval clear"
+expect = "insufficient_context"
+facts = { interval_includes_breakeven = false }

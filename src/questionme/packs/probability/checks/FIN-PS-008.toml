@@ -1,0 +1,70 @@
+id = "FIN-PS-008"
+title = "Size set from a point estimate of edge"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["distributions_and_calibration", "samples_and_dependence"]
+sources = ["kelly-1956", "thorp-2006"]
+
+[applies_when]
+text = "Position size is derived from an estimated edge or win probability (Kelly-style sizing, confidence-weighted sizing)."
+target_tags = ["sizing", "risk", "engine", "trade"]
+
+[[context_needed]]
+fact = "sized_from_point_estimate"
+type = "bool"
+source = "tool"
+description = "Whether size uses the point estimate of edge without shrinkage or a fractional multiplier."
+
+[[context_needed]]
+fact = "edge_lower_bound"
+type = "float"
+source = "tool"
+description = "Lower end of the 95% interval for the per-trade edge, computed in the sandbox."
+
+[investigate]
+steps = [
+  "Find the sizing rule and the edge estimate it uses.",
+  "Compute a confidence interval for the edge from the underlying sample (bootstrap if needed).",
+  "Compute what size the lower bound would imply.",
+]
+calcs = ["edge_interval", "kelly_fraction"]
+
+[trigger]
+expr = "sized_from_point_estimate and edge_lower_bound <= 0"
+text = "Size comes from the point estimate while the edge could plausibly be zero or negative."
+
+[finding]
+pattern = "Size comes from the point estimate of edge, while the edge's 95% interval reaches {edge_lower_bound}."
+
+[question]
+pattern = "What size would you accept if the edge were at that lower end?"
+why_it_matters = "Overestimating edge leads to over-betting; at about twice the Kelly fraction, long-run growth falls to roughly zero."
+
+[resolving_evidence]
+text = "A fractional or shrunk sizing rule, or an edge interval that stays above zero."
+
+[[reopen]]
+fact = "edge_lower_bound"
+change = "absolute"
+threshold = 0.01
+
+[[fixtures]]
+name = "full Kelly on noisy edge"
+expect = "triggered"
+facts = { sized_from_point_estimate = true, edge_lower_bound = -0.02 }
+
+[[fixtures]]
+name = "edge clearly positive"
+expect = "clear"
+facts = { sized_from_point_estimate = true, edge_lower_bound = 0.015 }
+
+[[fixtures]]
+name = "fractional sizing"
+expect = "clear"
+facts = { sized_from_point_estimate = false }
+
+[[fixtures]]
+name = "interval not computed"
+expect = "insufficient_context"
+facts = { sized_from_point_estimate = true }

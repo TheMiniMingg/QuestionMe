@@ -1,0 +1,68 @@
+# Self-test of the PR-check Action (actions/pr-check), offline: the mock provider, a fake
+# diff and fake events, dry-run only. Proves the composite action installs and runs, that a
+# private event produces a comment file, and that a public event is skipped.
+name: pr-check-action
+
+on:
+  pull_request:
+    paths:
+      - "actions/pr-check/**"
+      - "src/questionme/prcheck/**"
+      - "src/questionme/interfaces/cli/commands/pr_check.py"
+      - "tests/fixtures/fake/prcheck/**"
+      - "uv.lock"
+      - ".github/workflows/pr-check-action.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    name: action self-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Private event (dry run)
+        id: private
+        uses: ./actions/pr-check
+        with:
+          config: tests/fixtures/fake/prcheck/private/questionme-pr-check.toml
+          diff-file: tests/fixtures/fake/prcheck/fake_pr.diff
+          event-file: tests/fixtures/fake/prcheck/event_private.json
+          dry-run: "true"
+          github-token: ""
+
+      - name: Public event (must be skipped)
+        id: public
+        uses: ./actions/pr-check
+        with:
+          config: tests/fixtures/fake/prcheck/private/questionme-pr-check.toml
+          diff-file: tests/fixtures/fake/prcheck/fake_pr.diff
+          event-file: tests/fixtures/fake/prcheck/event_public.json
+          dry-run: "true"
+          github-token: ""
+
+      - name: Check the outcomes
+        env:
+          PRIVATE_STATUS: ${{ steps.private.outputs.status }}
+          PRIVATE_FILE: ${{ steps.private.outputs.comment-file }}
+          PUBLIC_STATUS: ${{ steps.public.outputs.status }}
+        run: |
+          test "$PRIVATE_STATUS" = "dry_run"
+          head -1 "$PRIVATE_FILE" | grep -qx '<!-- questionme:pr-check -->'
+          grep -q 'questionme:pr-check:payload' "$PRIVATE_FILE"
+          test "$PUBLIC_STATUS" = "skipped"
+          if git status --porcelain | grep .; then echo "the Action wrote inside the checkout"; exit 1; fi
