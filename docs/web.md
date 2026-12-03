@@ -1,0 +1,30 @@
+# Local web page (optional)
+
+```sh
+questionme web            # prints a link and opens it in your browser
+questionme web --no-open --port 8765
+```
+
+A page on your own computer for reading your questions and responding to them. It shows:
+
+- **Open questions**, most severe first, with what was already checked and why the
+  question needs you;
+- **Reviews**, each with the findings it settled itself and the questions it asked;
+- the question formats from [question-formats.md](question-formats.md): charts and
+  diagrams as embedded pictures, tables and code excerpts with the problem marked.
+
+Every question has the same responses as `questionme respond`: addressed (no action),
+addressed (needs work), good question, later, dismiss (with an optional reason), and a
+written answer. Where Claude proposed a response through the MCP server, you can accept it
+as your own. Responses from the page are your own taps.
+
+## Safety
+
+- It listens on `127.0.0.1` only and refuses to start on any other address.
+- The printed link carries a random session token. Without it, nothing loads. Do not
+  share the link; stop the page with Ctrl+C and the token is gone.
+- Every form carries a second random token, and requests must name the local host, so
+  another website cannot submit responses or reach the page through DNS tricks.
+- The page runs no scripts and loads nothing from the network. Its Content Security
+  Policy forbids both, and every value is escaped. Pictures are `data:` images.
+- Nothing about your questions is written to the terminal.
