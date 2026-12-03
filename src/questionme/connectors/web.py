@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+from typing import ClassVar
 
 import httpx
 
@@ -207,46 +208,103 @@ class _TextExtractor(HTMLParser):
          "track", "wbr"}
     )  # fmt: skip
 
+    #: Elements whose end tag may be left out, and the start tags that close them (as a
+    #: browser does), so ``<p hidden>x<p>Real`` hides only ``x``.
+    _P_CLOSERS = frozenset(
+        {"address", "article", "aside", "blockquote", "details", "dialog", "div", "dl",
+         "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5",
+         "h6", "header", "hgroup", "hr", "main", "menu", "nav", "ol", "p", "pre", "section",
+         "table", "ul"}
+    )  # fmt: skip
+    _IMPLIED_CLOSE: ClassVar[dict[str, frozenset[str]]] = {
+        "p": _P_CLOSERS,
+        "li": frozenset({"li"}),
+        "dt": frozenset({"dt", "dd"}),
+        "dd": frozenset({"dt", "dd"}),
+        "tr": frozenset({"tr", "tbody", "thead", "tfoot"}),
+        "td": frozenset({"td", "th", "tr", "tbody", "thead", "tfoot"}),
+        "th": frozenset({"td", "th", "tr", "tbody", "thead", "tfoot"}),
+        "thead": frozenset({"tbody", "tfoot"}),
+        "tbody": frozenset({"tbody", "tfoot"}),
+        "option": frozenset({"option", "optgroup"}),
+        "optgroup": frozenset({"optgroup"}),
+        "rt": frozenset({"rt", "rp"}),
+        "rp": frozenset({"rt", "rp"}),
+    }
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self._parts: list[str] = []
-        self._skip_tag: str | None = None
-        self._skip_depth = 0
+        self._open: list[str] = []
+        """Elements open outside any skipped one."""
+        self._skip: list[str] | None = None
+        """Elements open inside the skipped (hidden) element, that element first."""
         self._in_title = False
         self.title: str | None = None
+
+    #: Inline elements a browser looks past when a start tag implicitly closes, say, a ``p``.
+    _INLINE = frozenset(
+        {"a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "dfn", "em", "font",
+         "i", "kbd", "label", "mark", "nobr", "q", "s", "samp", "small", "span", "strike",
+         "strong", "sub", "sup", "time", "tt", "u", "var"}
+    )  # fmt: skip
+
+    def _close_implied(self, stack: list[str], tag: str) -> None:
+        """Pop what ``tag`` implicitly closes, looking past open inline elements."""
+        while stack:
+            for i in range(len(stack) - 1, -1, -1):
+                if tag in self._IMPLIED_CLOSE.get(stack[i], ()):
+                    del stack[i:]
+                    break
+                if stack[i] not in self._INLINE:
+                    return
+            else:
+                return
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "title":
             self._in_title = True
-        if self._skip_tag is not None:
-            if tag == self._skip_tag:
-                self._skip_depth += 1
-            return
         if tag in self._VOID:
-            if tag == "br":
+            if tag == "br" and self._skip is None:
                 self._parts.append("\n")
             return
+        if self._skip is not None:
+            self._close_implied(self._skip, tag)
+            if self._skip:
+                self._skip.append(tag)
+                return
+            self._skip = None  # the hidden element ended here; this tag is visible
+        self._close_implied(self._open, tag)
         if tag in self._SKIP or _hidden(attrs):
-            self._skip_tag, self._skip_depth = tag, 1
-        elif tag in self._BLOCK:
+            self._skip = [tag]
+            return
+        self._open.append(tag)
+        if tag in self._BLOCK:
             self._parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self._in_title = False
-        if self._skip_tag is not None:
-            if tag == self._skip_tag:
-                self._skip_depth -= 1
-                if self._skip_depth == 0:
-                    self._skip_tag = None
-            return
+        if self._skip is not None:
+            if tag in self._skip:
+                while self._skip.pop() != tag:
+                    pass
+                if not self._skip:
+                    self._skip = None
+                return
+            if tag not in self._open:
+                return  # a stray end tag inside the hidden element
+            self._skip = None  # a parent closed, so the hidden element ended too
+        if tag in self._open:
+            while self._open.pop() != tag:
+                pass
         if tag in self._BLOCK:
             self._parts.append("\n")
 
     def handle_data(self, data: str) -> None:
         if self._in_title and self.title is None:
             self.title = data.strip()[:300] or None
-        if self._skip_tag is None:
+        if self._skip is None:
             self._parts.append(data)
 
     def text(self) -> str:

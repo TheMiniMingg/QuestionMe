@@ -13,6 +13,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
+from questionme.connectors.locators import to_locator
 from questionme.connectors.registry import (
     ConnectorRegistry,
     ConnectorSettings,
@@ -31,4 +32,5 @@ __all__ = [
     "FetchedItem",
     "ItemRef",
     "build_registry",
+    "to_locator",
 ]

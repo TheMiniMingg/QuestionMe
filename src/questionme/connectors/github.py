@@ -52,7 +52,25 @@ _REPO = re.compile(rf"^({_NAME})/({_NAME})")
 _REF = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./+-]{0,199}$")
 
 #: Classic-token scopes that allow writing somewhere. Seeing any of them refuses the token.
-WRITE_SCOPES = ("repo", "public_repo", "workflow", "delete_repo", "write:", "admin:", "gist")
+#: Classic token scopes that only read. Any other scope (``repo``, ``user``, ``project``,
+#: ``gist``, ``write:*``, ``admin:*``, ``codespace``, ``notifications``, scopes GitHub adds
+#: later...) is treated as able to write, so an unknown scope is refused rather than trusted.
+READ_ONLY_SCOPES = frozenset(
+    {
+        "read:org",
+        "read:user",
+        "user:email",
+        "read:public_key",
+        "read:gpg_key",
+        "read:ssh_signing_key",
+        "read:repo_hook",
+        "read:packages",
+        "read:discussion",
+        "read:project",
+        "read:audit_log",
+        "read:enterprise",
+    }
+)
 
 TokenProvider = Callable[[], str | None]
 
@@ -189,7 +207,7 @@ class GitHubConnector:
         if scopes is None or self._allow_write_scoped:
             return
         found = [s.strip() for s in scopes.split(",") if s.strip()]
-        risky = [s for s in found if any(s == w or s.startswith(w) for w in WRITE_SCOPES)]
+        risky = [s for s in found if s not in READ_ONLY_SCOPES]
         if risky:
             raise AccessDeniedError(
                 "the GitHub token can write (scopes: "

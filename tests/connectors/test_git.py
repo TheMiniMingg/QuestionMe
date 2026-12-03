@@ -228,15 +228,34 @@ def test_secret_folders_are_refused_and_kept_out_of_diffs(repo: Path) -> None:
     assert ".gnupg/secring.gpg" in text  # named in the note only
 
 
-def test_allowed_subfolder_of_a_repo_diffs_the_whole_commit(repo: Path) -> None:
+def test_allowed_subfolder_does_not_open_the_rest_of_the_repo(repo: Path) -> None:
     sub = repo / "docs"
-    (sub / "rules.md").write_text("Entry bar is 9.\n")
+    (sub / "rules.md").write_text("Entry bar is 12.\n")
+    (repo / ".config").mkdir()
+    (repo / ".config" / "hosts.yml").write_text("outside the allowed folder\n")
     (repo / "engine.py").write_text("THRESHOLD = 12\n")
-    git(repo, "commit", "-q", "-am", "both", date="2026-01-08T10:00:00+00:00")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "both", date="2026-01-08T10:00:00+00:00")
     conn = LocalGitConnector([sub])
+    # Paths are repository-relative; only those inside the allowed folder are read.
+    item = asyncio.run(conn.fetch(git_locator(sub, "HEAD", "docs/rules.md")))
+    assert item.text == "Entry bar is 12.\n"
+    for path in (".config/hosts.yml", "engine.py", "docsx/rules.md"):
+        with pytest.raises(AccessDeniedError, match="outside the allowed folder"):
+            asyncio.run(conn.fetch(git_locator(sub, "HEAD", path)))
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(conn.list_items(git_locator(sub, "HEAD", ".config")))
+    titles = {r.title for r in asyncio.run(conn.list_items(git_locator(sub)))}
+    assert titles == {"docs/rules.md"}
     text = asyncio.run(conn.fetch(f"git:{sub}@HEAD~1..HEAD")).text or ""
-    assert "+Entry bar is 9." in text
-    assert "+THRESHOLD = 12" in text  # outside the subfolder, same commit range
+    assert "+Entry bar is 12." in text
+    assert "THRESHOLD" not in text
+    assert "outside the allowed folder" not in text
+    commit = asyncio.run(conn.fetch(git_locator(sub, "HEAD"))).text or ""
+    assert "docs/rules.md" in commit
+    assert "engine.py" not in commit
+    overview = asyncio.run(conn.fetch(git_locator(sub))).text or ""
+    assert "raise the bar" not in overview  # that commit did not touch docs/
 
 
 def test_diff_hash_covers_the_text_shown_including_the_note(repo: Path) -> None:

@@ -180,8 +180,13 @@ def test_write_scoped_classic_tokens_are_refused() -> None:
     conn = connector(FakeGitHub(scopes="repo, read:org"), token=lambda: "placeholder")
     with pytest.raises(AccessDeniedError, match="can write"):
         asyncio.run(conn.fetch("github:fake-owner/fake-repo"))
-    ok = connector(FakeGitHub(scopes="read:org"), token=lambda: "placeholder")
-    asyncio.run(ok.fetch("github:fake-owner/fake-repo"))
+    for scopes in ("user, project, read:org", "codespace", "notifications", "gist", "new:scope"):
+        risky = connector(FakeGitHub(scopes=scopes), token=lambda: "placeholder")
+        with pytest.raises(AccessDeniedError, match="can write"):
+            asyncio.run(risky.fetch("github:fake-owner/fake-repo"))
+    for scopes in ("read:org", "", "read:user, user:email"):
+        ok = connector(FakeGitHub(scopes=scopes), token=lambda: "placeholder")
+        asyncio.run(ok.fetch("github:fake-owner/fake-repo"))
     allowed = connector(
         FakeGitHub(scopes="repo"), token=lambda: "placeholder", allow_write_scoped_token=True
     )

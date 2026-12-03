@@ -8,6 +8,7 @@ unchanged source share one blob. Both live outside every git working tree.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -27,28 +28,35 @@ _HASH = re.compile(r"^(sha256):([0-9a-f]{64})$")
 
 
 class BlobStore:
-    """Content-addressed copies of fetched items, keyed by their ``content_hash``."""
+    """Copies of fetched items, keyed by ``content_hash`` and locator.
+
+    The key includes the locator because the same bytes read from two places are two
+    different items (a different citation, and a connector may clean or cut them
+    differently), so one must never be replayed as the other. An unchanged source read
+    again shares its blob with the earlier snapshot.
+    """
 
     def __init__(self, root: Path | None = None) -> None:
         base = root if root is not None else data_dir() / BLOB_DIRNAME
         self.root = ensure_outside_git(base, purpose="snapshot blob folder")
 
-    def _path(self, digest: str) -> Path:
+    def _path(self, digest: str, locator: str) -> Path:
         match = _HASH.fullmatch(digest)
         if not match:
             raise ValueError(f"not a content hash: {digest!r}")
         algo, hexdigest = match.groups()
-        return self.root / algo / hexdigest[:2] / hexdigest
+        name = hashlib.sha256(locator.encode("utf-8")).hexdigest()
+        return self.root / algo / hexdigest[:2] / hexdigest / name
 
-    def has(self, digest: str) -> bool:
-        return self._path(digest).exists()
+    def has(self, digest: str, locator: str) -> bool:
+        return self._path(digest, locator).exists()
 
     def put(self, item: FetchedItem) -> str:
         """Store ``item`` (text, data and citation) under its hash; returns the hash."""
         digest = item.source.content_hash
         if digest is None:
             raise ValueError("item has no content hash")
-        path = self._path(digest)
+        path = self._path(digest, item.source.locator)
         if path.exists():
             return digest
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -64,11 +72,16 @@ class BlobStore:
             raise
         return digest
 
-    def get(self, digest: str) -> FetchedItem | None:
-        path = self._path(digest)
+    def get(self, entry: SnapshotItem) -> FetchedItem | None:
+        """The content a snapshot entry saw, cited as that snapshot cited it."""
+        path = self._path(entry.content_hash, entry.locator)
         if not path.exists():
             return None
-        return FetchedItem.model_validate_json(path.read_bytes())
+        item = FetchedItem.model_validate_json(path.read_bytes())
+        if entry.source is not None:
+            # Same bytes, but this snapshot's own citation (its retrieval time, for one).
+            item = item.model_copy(update={"source": entry.source})
+        return item
 
 
 @dataclass

@@ -196,3 +196,24 @@ def test_body_exactly_at_the_ceiling_is_not_cut(monkeypatch: pytest.MonkeyPatch)
     item = asyncio.run(conn.fetch("https://docs.example.com/exact"))
     assert not item.truncated
     assert item.source.content_hash == content_hash(body)
+
+
+@pytest.mark.parametrize(
+    ("html", "shown", "hidden"),
+    [
+        ("<p hidden>secret<p>Real text", "Real text", "secret"),
+        ("<div><p hidden>secret</div>Real text", "Real text", "secret"),
+        ("<ul><li hidden>secret<li>Real item</ul>", "Real item", "secret"),
+        ("<div hidden><p>secret<p>still secret</div>Real text", "Real text", "secret"),
+        ("<p hidden>secret <b>bold secret<p>Real text", "Real text", "secret"),
+        ("<ul><li hidden><ul><li>secret</ul><li>Real item</ul>", "Real item", "secret"),
+    ],
+)
+def test_hidden_elements_end_where_a_browser_ends_them(html: str, shown: str, hidden: str) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+    conn = WebConnector(["docs.example.com"], transport=httpx.MockTransport(handle))
+    text = asyncio.run(conn.fetch("https://docs.example.com/x")).text or ""
+    assert shown in text
+    assert hidden not in text

@@ -33,7 +33,7 @@ from questionme.connectors.snapshots import (
     snapshot_target,
 )
 from questionme.connectors.untrusted import scan_for_instructions
-from questionme.schemas import Target, TargetKind
+from questionme.schemas import SnapshotItem, Target, TargetKind
 from questionme.store import Store
 
 from fake_mingstreet import FakeMingstreet
@@ -150,9 +150,9 @@ def test_snapshot_records_every_source_dated_and_chains_to_the_last_one(tmp_path
     assert second.changed == set()  # generated_at changed, data did not
     blobs = BlobStore()
     for item in snap.items:
-        stored = blobs.get(item.content_hash)
+        stored = blobs.get(item)
         assert stored is not None
-        assert stored.source.locator == item.locator
+        assert stored.source == item.source
     assert '"items"' in snapshot_manifest(snap)
 
 
@@ -203,7 +203,30 @@ def test_blob_store_files_are_private(isolated_data_dir: Path) -> None:
     assert path.stat().st_mode & 0o077 == 0
     assert isolated_data_dir in path.parents
     with pytest.raises(ValueError, match="content hash"):
-        store.get("md5:abc")
+        store.has("md5:abc", "file:/x")
+
+
+def test_same_bytes_at_two_locators_keep_their_own_citations(
+    isolated_data_dir: Path, tmp_path: Path
+) -> None:
+    one, two = tmp_path / "one.md", tmp_path / "two.md"
+    one.write_text("identical fake text\n")
+    two.write_text("identical fake text\n")
+    conn = FilesConnector([tmp_path])
+    first = asyncio.run(conn.fetch(file_locator(one)))
+    second = asyncio.run(conn.fetch(file_locator(two)))
+    assert first.source.content_hash == second.source.content_hash
+    store = BlobStore()
+    store.put(first)
+    store.put(second)
+    for item in (first, second):
+        entry = SnapshotItem(
+            locator=item.source.locator, content_hash=item.source.content_hash or "",
+            source=item.source,
+        )  # fmt: skip
+        replayed = store.get(entry)
+        assert replayed is not None
+        assert replayed.source.locator == item.source.locator
 
 
 # -- Mingstreet preset and exit targets --------------------------------------------------

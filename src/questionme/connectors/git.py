@@ -143,6 +143,7 @@ class LocalGitConnector:
         self._repos = tuple(Path(r).expanduser().resolve(strict=False) for r in repos)
         self._max_bytes = max_bytes
         self._git = git_binary
+        self._prefixes: dict[Path, str] = {}
 
     def info(self) -> ConnectorInfo:
         return ConnectorInfo(
@@ -224,6 +225,27 @@ class LocalGitConnector:
             raise ConnectorError(f"git {args[0]} failed in {repo}: {detail[:300]}")
         return out
 
+    async def _prefix(self, repo: Path) -> str:
+        """Where the allowed folder sits in its repository ("" for the root, else "a/b/").
+
+        Git works from the repository root, so an allowed subfolder must not open the rest
+        of the repository: every read below is confined to this prefix.
+        """
+        if repo not in self._prefixes:
+            out = await self._run(repo, "rev-parse", "--show-prefix")
+            self._prefixes[repo] = out.decode("utf-8", "replace").strip()
+        return self._prefixes[repo]
+
+    async def _scope(self, repo: Path) -> tuple[str, ...]:
+        """Pathspecs limiting a log or diff to the allowed folder."""
+        prefix = await self._prefix(repo)
+        return (f":(top,literal){prefix}",) if prefix else (":(top)",)
+
+    async def _confine(self, repo: Path, path: str) -> None:
+        prefix = await self._prefix(repo)
+        if prefix and not (path + "/").startswith(prefix):
+            raise AccessDeniedError(f"{path} is outside the allowed folder {prefix.rstrip('/')}")
+
     async def _commit(self, repo: Path, rev: str) -> tuple[str, datetime | None]:
         out = await self._run(
             repo, "log", "-1", "--no-show-signature", "--format=%H%x00%cI", "--end-of-options",
@@ -245,8 +267,12 @@ class LocalGitConnector:
         rev = loc.rev or "HEAD"
         sha, _ = await self._commit(loc.repo, rev)
         args = ["ls-tree", "-r", "-l", "-z", "--full-tree", sha]
+        prefix = await self._prefix(loc.repo)
         if loc.path:
+            await self._confine(loc.repo, loc.path)
             args += ["--", loc.path]
+        elif prefix:
+            args += ["--", prefix]
         out = await self._run(loc.repo, *args)
         refs: list[ItemRef] = []
         # -z: NUL-terminated records and raw (unquoted) paths, so any file name survives.
@@ -256,7 +282,7 @@ class LocalGitConnector:
             fields = meta.decode("ascii", "replace").split()
             if len(fields) < 4 or fields[1] != "blob":
                 continue
-            if is_secret_path(path):
+            if is_secret_path(path) or not path.startswith(prefix):
                 continue
             size = int(fields[3]) if fields[3].isdigit() else None
             refs.append(
@@ -285,7 +311,7 @@ class LocalGitConnector:
         branch = await self._run(loc.repo, "rev-parse", "--abbrev-ref", "HEAD")
         log = await self._run(
             loc.repo, "log", f"-{LOG_LIMIT}", "--no-show-signature",
-            "--format=%H %cI %an%x09%s", sha, "--",
+            "--format=%H %cI %an%x09%s", sha, "--", *await self._scope(loc.repo),
         )  # fmt: skip
         text = (
             f"repository: {loc.repo}\nbranch: {branch.decode().strip()}\nhead: {sha}\n\n"
@@ -306,6 +332,7 @@ class LocalGitConnector:
         full = await self._run(
             loc.repo, "log", "-1", "--no-show-signature", "--stat", "--no-color",
             "--format=commit %H%nauthor: %an%ndate: %cI%n%n%B", sha, "--",
+            *await self._scope(loc.repo),
         )  # fmt: skip
         out, truncated, digest = self._cap(full)
         return make_item(
@@ -321,6 +348,7 @@ class LocalGitConnector:
     async def _file(self, loc: GitLocator) -> FetchedItem:
         assert loc.rev is not None
         assert loc.path is not None
+        await self._confine(loc.repo, loc.path)
         sha, when = await self._commit(loc.repo, loc.rev)
         kind = await self._run(loc.repo, "cat-file", "-t", f"{sha}:{loc.path}")
         if kind.strip() == b"tree":
@@ -352,13 +380,14 @@ class LocalGitConnector:
         assert loc.rev_to is not None
         base, _ = await self._commit(loc.repo, loc.rev)
         head, when = await self._commit(loc.repo, loc.rev_to)
+        scope = await self._scope(loc.repo)
         patch = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat",
-            "--patch", base, head, "--", ":(top)", *SECRET_PATHSPECS,
+            "--patch", base, head, "--", *scope, *SECRET_PATHSPECS,
         )  # fmt: skip
         names = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, head,
-            "--", ":(top)",
+            "--", *scope,
         )  # fmt: skip
         hidden = sorted(
             p
