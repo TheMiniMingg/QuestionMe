@@ -164,6 +164,21 @@ def test_quality_gates_drop_a_bad_presentation_but_keep_the_question() -> None:
     reasons = " ".join(s["reason"] for s in gates)
     assert "instruction-like" in reasons
     assert "numbers its data does not" in reasons
+    # The report counts the gate's drops too, not only the ones refused while building.
+    assert len(log["presentations_dropped"]) == 2
+
+
+def test_a_malformed_presentation_never_loses_the_questions() -> None:
+    def make(i: str, fills: str | None, stale: str | None) -> Any:
+        return [
+            {"format": "chart", "title": "x" * 900, "request": ["not", "an", "object"]},
+            "a chart please",
+        ][int(i) % 2]
+
+    questions, _review, log, _ = run(make)
+    assert len(questions) == 2
+    assert all(q.presentation is None for q in questions)
+    assert any("malformed" in r for r in log["presentations_dropped"].values())
 
 
 def test_injected_text_inside_the_shown_data_drops_the_presentation() -> None:

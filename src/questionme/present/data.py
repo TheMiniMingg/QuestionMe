@@ -85,6 +85,27 @@ def _walk(value: Any, steps: Sequence[_Step], path: str) -> Any:
     return value
 
 
+def rows_around(n: int, marked: set[int], limit: int, context: int = 2) -> list[int]:
+    """Positions to show from ``n`` items: every marked one, then neighbours, nearest first.
+
+    Raises :class:`PresentationError` when the marked items alone do not fit, so a picture
+    never silently leaves out what the question is about.
+    """
+    if n <= limit:
+        return list(range(n))
+    if len(marked) > limit:
+        raise PresentationError(f"{len(marked)} marked items cannot all be shown (limit {limit})")
+    keep = set(marked)
+    for d in range(1, context + 1):
+        for i in sorted(marked):
+            for j in (i - d, i + d):
+                if 0 <= j < n and len(keep) < limit:
+                    keep.add(j)
+    if len(keep) < limit:
+        keep.add(0)
+    return sorted(keep)
+
+
 @dataclass
 class DataSources:
     """The data one review produced, which presentations may show."""

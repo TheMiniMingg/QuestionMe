@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import Field
 
 from questionme.present import style
-from questionme.present.data import DataSources, PresentationError, same_value
+from questionme.present.data import DataSources, PresentationError, rows_around, same_value
 from questionme.present.formats.base import (
     FormatHandler,
     RequestModel,
@@ -49,6 +49,8 @@ def _when(value: str) -> datetime:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         raise PresentationError(f"{value[:40]!r} is not an ISO date or time") from None
+    if parsed.tzinfo is not None:  # compare instants, not wall-clock times
+        parsed = parsed.astimezone(UTC)
     return parsed.replace(tzinfo=None)
 
 
@@ -97,10 +99,8 @@ class TimelineHandler(FormatHandler):
         ordered = [e for _, e in events]
         if len(ordered) > MAX_EVENTS:
             marked = {i for i, e in enumerate(ordered) if e.marked}
-            keep: set[int] = set()
-            for i in marked:
-                keep |= {i - 2, i - 1, i, i + 1, i + 2}
-            ordered = [e for i, e in enumerate(ordered) if i in keep][:MAX_EVENTS]
+            keep = rows_around(len(ordered), marked, MAX_EVENTS)
+            ordered = [ordered[i] for i in keep]
         spec = TimelineSpec(events=ordered, total_events=len(events))
         return Resolved(spec=spec, refs=[data.canonical(req.ref)])
 

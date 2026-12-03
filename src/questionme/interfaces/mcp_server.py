@@ -349,6 +349,7 @@ def create_server(
         import base64
         import json
 
+        from questionme.config.paths import UnsafeLocationError
         from questionme.present import files, render
 
         store = state.ready()
@@ -360,10 +361,14 @@ def create_server(
         if q.presentation is not None:
             try:
                 written = files.write_visuals(q, store.path.parent)
-            except OSError as exc:  # a full disk must not hide the question
+            except (OSError, UnsafeLocationError) as exc:  # must not hide the question
                 written = None
                 payload["picture_error"] = f"could not write the picture: {type(exc).__name__}"
-            png = render.png(q.presentation)
+            png = (
+                written.png.read_bytes()
+                if written is not None and written.png is not None
+                else render.png(q.presentation)
+            )
             if written is not None:
                 payload["page"] = str(written.html)
                 payload["open_with"] = f"questionme show {q.id} --open"

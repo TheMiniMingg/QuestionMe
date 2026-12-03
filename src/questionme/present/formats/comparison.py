@@ -107,7 +107,6 @@ class ComparisonHandler(FormatHandler):
         missing = [k for k in keys if k not in left and k not in right]
         if missing:
             raise PresentationError(f"neither side has {missing[0]!r}")
-        keys = keys[:MAX_ROWS]
         rows: list[ComparisonRow] = []
         for k in keys:
             lv, rv = as_scalar(left.get(k)), as_scalar(right.get(k))
@@ -130,6 +129,17 @@ class ComparisonHandler(FormatHandler):
             raise PresentationError("the two sides agree on every key; nothing to mark")
         for r in rows:
             r.marked = r.key in want
+        if len(rows) > MAX_ROWS:  # keep every marked key, then the others in order
+            keep = {i for i, r in enumerate(rows) if r.marked}
+            if len(keep) > MAX_ROWS:
+                raise PresentationError(
+                    f"{len(keep)} marked keys cannot all be shown (limit {MAX_ROWS})"
+                )
+            for i in range(len(rows)):
+                if len(keep) >= MAX_ROWS:
+                    break
+                keep.add(i)
+            rows = [r for i, r in enumerate(rows) if i in keep]
         spec = ComparisonSpec(left_label=req.left.label, right_label=req.right.label, rows=rows)
         refs = [data.canonical(req.left.ref), data.canonical(req.right.ref)]
         return Resolved(spec=spec, refs=list(dict.fromkeys(refs)))

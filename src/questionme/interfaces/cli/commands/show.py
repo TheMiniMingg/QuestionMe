@@ -36,6 +36,7 @@ def show(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Show a question's picture (chart, table, timeline...) or a review's page."""
+    from questionme.config.paths import UnsafeLocationError
     from questionme.present import files
     from questionme.present.render import describe
     from questionme.store import Store
@@ -48,7 +49,11 @@ def show(
             review = store.reviews.get(review_id)
             if review is None:
                 raise typer.BadParameter(f"no review {review_id}")
-            page = files.write_review_page(store, review, base)
+            try:
+                page = files.write_review_page(store, review, base)
+            except (OSError, UnsafeLocationError) as exc:
+                typer.echo(f"could not write the page: {exc}", err=True)
+                raise typer.Exit(1) from None
             if as_json:
                 typer.echo(json.dumps({"review_id": review_id, "html": str(page)}))
             else:
@@ -66,7 +71,12 @@ def show(
         else:
             typer.echo("This question is plain text; it has no picture.")
         return
-    written = files.write_visuals(q, base)
+    try:
+        written = files.write_visuals(q, base)
+    except (OSError, UnsafeLocationError) as exc:
+        typer.echo(describe(q.presentation))
+        typer.echo(f"could not write the picture: {exc}", err=True)
+        raise typer.Exit(1) from None
     assert written is not None
     if as_json:
         typer.echo(

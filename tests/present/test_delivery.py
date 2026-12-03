@@ -66,6 +66,20 @@ def test_visual_files_live_in_the_data_folder_private_and_reused(isolated_data_d
     assert written.html_url.startswith("file://")
 
 
+def test_pages_show_the_current_status(isolated_data_dir: Path) -> None:
+    from questionme.schemas import QuestionStatus
+
+    with Store.open() as store:
+        q, _ = _stored(store)
+    first = files.write_visuals(q)
+    assert first is not None
+    assert "status open" in first.html.read_text()
+    addressed = q.model_copy(update={"status": QuestionStatus.ADDRESSED_NO_ACTION})
+    again = files.write_visuals(addressed)
+    assert again is not None
+    assert "status addressed_no_action" in again.html.read_text()
+
+
 def test_plain_text_questions_write_nothing() -> None:
     t = target()
     assert files.write_visuals(question(t)) is None

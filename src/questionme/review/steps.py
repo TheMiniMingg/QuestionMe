@@ -11,9 +11,9 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable, Sequence
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationError, field_validator
 
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
@@ -704,6 +704,16 @@ class QuestionOut(StepOutput):
     presentation: PresentationOut | None = None
     """Optional: a chart, table, comparison, timeline, diagram, worked example or code
     excerpt that shows the question better than words (refs and paths only)."""
+
+    @field_validator("presentation", mode="wrap")
+    @classmethod
+    def _presentation_never_fails_the_question(cls, v: Any, handler: Any) -> Any:
+        # A malformed presentation is dropped here; the question still comes back.
+        try:
+            return handler(v)
+        except ValidationError:
+            log.info("presentation dropped: not an object of the expected shape")
+            return None
 
 
 class QuestionsOut(StepOutput):

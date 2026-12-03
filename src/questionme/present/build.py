@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats import get_handler, handlers
@@ -24,16 +24,38 @@ class PresentationOut(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    format: str
-    title: str = Field(default="", max_length=200)
-    mark_note: str = Field(default="", max_length=500)
+    format: str = "text"
+    title: str = ""
+    mark_note: str = ""
     """What the marker points at, in a few words."""
-    request: dict[str, JSONValue] = Field(default_factory=dict)
+    request: JSONValue = Field(default_factory=dict)
+    """Checked by the format's handler, so a malformed request drops only this presentation."""
+
+    @field_validator("format", "title", "mark_note", mode="before")
+    @classmethod
+    def _text(cls, v: Any) -> str:
+        # Lenient on purpose: a bad presentation must never fail the whole ask step.
+        return "" if v is None else str(v)[:2000]
 
 
 def build_presentation(out: PresentationOut, data: DataSources) -> Presentation:
-    """Resolve ``out`` against the review's data; raises :class:`PresentationError`."""
-    if out.format == "text":
+    """Resolve ``out`` against the review's data; raises :class:`PresentationError`.
+
+    Every failure becomes a :class:`PresentationError`, so a caller can always fall back to
+    the plain-text question.
+    """
+    try:
+        return _build(out, data)
+    except PresentationError:
+        raise
+    except (ValueError, TypeError, KeyError, IndexError, ArithmeticError) as exc:
+        raise PresentationError(
+            f"{out.format} could not be built: {type(exc).__name__}: {exc}"
+        ) from None
+
+
+def _build(out: PresentationOut, data: DataSources) -> Presentation:
+    if out.format in ("", "text"):
         raise PresentationError("plain text needs no presentation")
     handler = get_handler(out.format)
     if handler is None:

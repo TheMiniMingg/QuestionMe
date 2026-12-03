@@ -49,7 +49,13 @@ from questionme.review.base import (
 from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.review.gate import GateAssessment, assess
 from questionme.review.llm import StepError
-from questionme.review.quality import QualityGates, Screening, SelfAnswerCheck, normalize_text
+from questionme.review.quality import (
+    QualityGate,
+    QualityGates,
+    Screening,
+    SelfAnswerCheck,
+    normalize_text,
+)
 from questionme.review.tools import ToolBox
 from questionme.schemas import (
     SETTLED_STATUSES,
@@ -601,6 +607,9 @@ class ReviewLoop:
         dropped = getattr(engine.asker, "presentations_dropped", None)
         if isinstance(dropped, dict):
             self.report.presentations_dropped = {str(k): str(v) for k, v in dropped.items()}
+        for entry in self.report.screening:  # and the ones the quality gate took off
+            if entry.gate is QualityGate.PRESENTATION and entry.hypothesis_id:
+                self.report.presentations_dropped[entry.hypothesis_id] = entry.reason[:500]
         unanswerable = getattr(engine.asker, "unanswerable", None)
         if isinstance(unanswerable, dict):
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}

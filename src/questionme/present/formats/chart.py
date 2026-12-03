@@ -248,7 +248,9 @@ class ChartHandler(FormatHandler):
         lines = []
         for ser in s.series:
             vals = [v for v in ser.y if v is not None]
-            if s.chart == "histogram":
+            if not vals:
+                lines.append(f"{kind} of {ser.name}: no values to show.")
+            elif s.chart == "histogram":
                 lines.append(
                     f"{kind} of {ser.name}: {len(vals)} values from {_fmt(min(vals))} "
                     f"to {_fmt(max(vals))}."
@@ -285,7 +287,17 @@ class ChartHandler(FormatHandler):
         def xv(values: list[Scalar]) -> list[Any]:
             return [_parse_date(v) for v in values] if s.x_is_date else list(values)
 
-        categorical = not s.x_is_date and any(isinstance(v, str) for ser in s.series for v in ser.x)
+        # Text x values, and every bar chart without dates, share one list of categories
+        # across all series, so each value and mark sits under its own label.
+        categorical = s.chart != "histogram" and (
+            (s.chart == "bar" and not s.x_is_date)
+            or (not s.x_is_date and any(isinstance(v, str) for ser in s.series for v in ser.x))
+        )
+        cats: dict[Any, int] = {}
+        if categorical:
+            for ser in s.series:
+                for v in ser.x:
+                    cats.setdefault(v, len(cats))
         if s.chart == "histogram":
             for i, ser in enumerate(s.series):
                 vals = [v for v in ser.y if v is not None]
@@ -303,14 +315,14 @@ class ChartHandler(FormatHandler):
             width = 0.8 / n
             for i, ser in enumerate(s.series):
                 color = style.SERIES[i]
-                xs = list(range(len(ser.x))) if categorical else xv(ser.x)
+                xs = [cats[v] for v in ser.x] if categorical else xv(ser.x)
                 if s.chart == "line":
                     ax.plot(xs, ser.y, color=color, linewidth=2, label=ser.name)
                 elif s.chart == "scatter":
                     ax.scatter(xs, ser.y, color=color, s=18, label=ser.name, zorder=3)
                 else:
-                    if categorical or not s.x_is_date:
-                        pos = [p + (i - (n - 1) / 2) * width for p in range(len(ser.x))]
+                    if categorical:
+                        pos = [p + (i - (n - 1) / 2) * width for p in xs]
                         ax.bar(
                             pos,
                             [v or 0 for v in ser.y],
@@ -321,7 +333,7 @@ class ChartHandler(FormatHandler):
                     else:
                         ax.bar(xs, [v or 0 for v in ser.y], color=color, label=ser.name)
             if categorical:
-                labels = [style.short(str(v), 14) for v in s.series[0].x]
+                labels = [style.short(str(v), 14) for v in cats]
                 ax.set_xticks(range(len(labels)), labels, rotation=30 if len(labels) > 6 else 0)
 
         for m in s.marks:
@@ -352,9 +364,8 @@ class ChartHandler(FormatHandler):
                         fontweight="bold",
                     )
                 continue
-            ser = next((x for x in s.series if x.name == m.series), s.series[0])
             if m.kind == "point" and m.x is not None:
-                px: Any = ser.x.index(m.x) if categorical else xv([m.x])[0]
+                px: Any = cats[m.x] if categorical else xv([m.x])[0]
                 ax.scatter(
                     [px],
                     [m.y],
@@ -379,7 +390,7 @@ class ChartHandler(FormatHandler):
                 )
             elif m.kind == "range" and m.x is not None and m.x_end is not None:
                 if categorical:
-                    x0, x1 = ser.x.index(m.x) - 0.5, ser.x.index(m.x_end) + 0.5
+                    x0, x1 = cats[m.x] - 0.5, cats[m.x_end] + 0.5
                 else:
                     x0, x1 = xv([m.x])[0], xv([m.x_end])[0]
                 ax.axvspan(x0, x1, color=style.MARK_FILL, zorder=0)

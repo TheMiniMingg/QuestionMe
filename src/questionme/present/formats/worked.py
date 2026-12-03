@@ -92,9 +92,16 @@ def _items(record: Any, keys: list[str] | None, marks: set[str]) -> list[Item]:
     if not isinstance(record, dict):
         return []
     if keys is None:
-        keys = [k for k, v in record.items() if not isinstance(v, dict | list)][:MAX_ITEMS]
+        keys = [k for k, v in record.items() if not isinstance(v, dict | list)]
+    if len(keys) > MAX_ITEMS:  # keep every marked key, then the others in order
+        marked = [k for k in keys if k in marks]
+        if len(marked) > MAX_ITEMS:
+            raise PresentationError(f"too many marked keys to show (limit {MAX_ITEMS})")
+        room = MAX_ITEMS - len(marked)
+        others = [k for k in keys if k not in marks][:room]
+        keys = [k for k in keys if k in marked or k in others]
     out: list[Item] = []
-    for k in keys[:MAX_ITEMS]:
+    for k in keys:
         if k not in record:
             raise PresentationError(f"no key {k!r} in the result")
         out.append(Item(key=k, value=as_scalar(record[k], limit=60), marked=k in marks))

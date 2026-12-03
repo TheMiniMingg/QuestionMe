@@ -1,14 +1,17 @@
 """Visual files in the data folder (never inside a git repo), for links from any channel.
 
 Files are named by question id and a hash of the presentation, so re-rendering the same
-question reuses its files and a changed presentation gets new ones. They are written
+question reuses its picture and a changed presentation gets new files. Pages are rewritten
+when what they show (such as the question's status) changes. They are written
 readable only by the current user, like the rest of the data folder.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,11 +44,17 @@ def visuals_dir(base: Path | None = None) -> Path:
 def _write(path: Path, data: bytes) -> None:
     if path.exists() and path.read_bytes() == data:
         return
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(data)
-    os.replace(tmp, path)
+    # A unique temp name per write, so two writers of the same file never collide.
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
 
 
 def _stem(question: Question) -> str:
@@ -71,8 +80,9 @@ def write_visuals(question: Question, base: Path | None = None) -> VisualFiles |
         else:
             _write(png_path, data)
     html_path = folder / f"{stem}.html"
-    if not html_path.exists():
-        _write(html_path, html.question_page(question).encode("utf-8"))
+    # Always rendered: the page shows the question's current status, which changes after a
+    # response. ``_write`` leaves the file alone when nothing changed.
+    _write(html_path, html.question_page(question).encode("utf-8"))
     return VisualFiles(html=html_path, png=png_path)
 
 

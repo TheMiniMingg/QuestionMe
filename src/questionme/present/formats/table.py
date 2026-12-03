@@ -9,7 +9,13 @@ from typing import Any
 from pydantic import Field
 
 from questionme.present import style
-from questionme.present.data import DataSources, PresentationError, as_scalar, same_value
+from questionme.present.data import (
+    DataSources,
+    PresentationError,
+    as_scalar,
+    rows_around,
+    same_value,
+)
 from questionme.present.formats.base import (
     FormatHandler,
     RequestModel,
@@ -60,6 +66,8 @@ class TableSpec(SpecModel):
     rows: list[TableRow]
     highlights: list[TableHighlight]
     total_rows: int
+    columns_named_by_model: bool = False
+    """True when the rows had no names and the model named the columns (checked as labels)."""
 
 
 def _fmt(value: Cell) -> str:
@@ -91,6 +99,7 @@ class TableHandler(FormatHandler):
         rows_raw = data.select(req.ref, req.path)
         if not isinstance(rows_raw, list) or not rows_raw:
             raise PresentationError(f"{req.path!r} is not a non-empty list of rows")
+        named_by_model = False
         if all(isinstance(r, Mapping) for r in rows_raw):
             keys: list[str] = list(req.columns or [])
             if not keys:
@@ -105,6 +114,7 @@ class TableHandler(FormatHandler):
             matrix = [[as_scalar(r.get(k)) for k in keys] for r in rows_raw]
         elif all(isinstance(r, list) for r in rows_raw):
             width = max(len(r) for r in rows_raw)
+            named_by_model = bool(req.columns)
             keys = list(req.columns or [f"col {i + 1}" for i in range(width)])[:MAX_COLS]
             if len(keys) < min(width, MAX_COLS):
                 raise PresentationError("columns must name every column of the rows")
@@ -139,31 +149,23 @@ class TableHandler(FormatHandler):
                     raise PresentationError("no row matches the highlight")
             else:
                 raise PresentationError("a highlight needs a row or a where")
-            highlights.extend(TableHighlight(row=i, column=col) for i in hits[:20])
+            highlights.extend(TableHighlight(row=i, column=col) for i in hits)
         if not highlights:
             raise PresentationError("nothing to highlight")
 
-        shown = self._rows_to_show(len(matrix), {h.row for h in highlights})
+        shown = rows_around(len(matrix), {h.row for h in highlights}, MAX_ROWS, CONTEXT)
         spec = TableSpec(
             columns=keys,
             rows=[TableRow(index=i, cells=matrix[i]) for i in shown],
             highlights=highlights,
             total_rows=len(matrix),
+            columns_named_by_model=named_by_model,
         )
         return Resolved(spec=spec, refs=[data.canonical(req.ref)])
 
-    @staticmethod
-    def _rows_to_show(n: int, marked: set[int]) -> list[int]:
-        if n <= MAX_ROWS:
-            return list(range(n))
-        keep: set[int] = set()
-        for i in sorted(marked):
-            keep |= set(range(max(0, i - CONTEXT), min(n, i + CONTEXT + 1)))
-        keep |= {0}
-        out = sorted(keep)
-        if len(out) > MAX_ROWS:
-            out = sorted(marked)[:MAX_ROWS]
-        return out
+    def model_texts(self, spec: Any) -> list[str]:
+        s: TableSpec = spec
+        return list(s.columns) if s.columns_named_by_model else []
 
     def describe(self, spec: Any) -> str:
         s: TableSpec = spec
