@@ -15,8 +15,10 @@ Setup asks only for what it cannot find out itself:
   in the keychain, is used without asking. A local model server that is running (Ollama on
   port 11434, LM Studio on 1234) is offered. Otherwise it asks once and stores the key in
   the system keychain (the macOS Keychain on a Mac).
-- **FRED key** (free) and the **SEC EDGAR contact** name and email, which EDGAR asks every
-  automated client to send. The contact defaults to your git `user.name` and `user.email`.
+- **SEC EDGAR contact** name and email, which EDGAR asks every automated client to send.
+  The contact defaults to your git `user.name` and `user.email`. No other data source needs
+  a sign-up (see [free-data.md](free-data.md)); `questionme setup --more-keys` also asks for
+  the optional FRED, BLS, BEA and FINRA keys, which only add limits and datasets.
 - **Backup folder.** Refused if it is inside any git working tree or inside the data folder.
 - **Test call.** One short call that shows its exact model version and cost.
 
@@ -34,7 +36,7 @@ piped with `--key-stdin` replaces the stored one.
 
 | What | Where | In exports, backups, bundles? |
 | --- | --- | --- |
-| Model keys, FRED key, tokens | Keychain (service `questionme`) or environment variables | Never |
+| Model keys, optional data keys, tokens | Keychain (service `questionme`) or environment variables | Never |
 | Settings (no secrets) | `settings.json` in the data folder | Exports and backups; bundles get only its shape |
 | Records, cost log | `questionme.db` in the data folder | Exports and backups; bundles get counts and structure |
 

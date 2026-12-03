@@ -1,0 +1,65 @@
+id = "FIN-ML-004"
+title = "Live features have drifted from training"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["drift_and_feedback"]
+sources = ["gama-et-al-2014"]
+
+[applies_when]
+text = "A trained model is running on live data."
+target_tags = ["model", "signal", "engine", "research", "forecast"]
+
+[[context_needed]]
+fact = "features_monitored"
+type = "int"
+source = "tool"
+description = "Features whose live distribution was compared with the training distribution."
+
+[[context_needed]]
+fact = "features_drifted"
+type = "int"
+source = "tool"
+description = "Features whose live distribution differs materially from training (for example a stability index above 0.25, or a two-sample test rejecting after correction)."
+
+[investigate]
+steps = [
+  "Compare each feature's recent live distribution with its training distribution.",
+  "Correct for the number of features tested.",
+  "Check whether the model's live error moved with the drift.",
+]
+calcs = ["multiple_testing_correction"]
+
+[trigger]
+expr = "features_monitored > 0 and features_drifted > 0"
+text = "Some inputs no longer look like the data the model learned from."
+
+[finding]
+pattern = "Features compared: {features_monitored}. Drifted materially: {features_drifted}, each with its shift and the change in live error."
+
+[question]
+pattern = "Should the model be retrained now, or keep running while the drift is watched?"
+why_it_matters = "A model is only tested on data like its training data; on drifted inputs its accuracy is unknown."
+
+[resolving_evidence]
+text = "Scheduled drift monitoring with a retraining rule, and no drifted features above the threshold."
+
+[[reopen]]
+fact = "features_drifted"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "volatility feature shifted"
+expect = "triggered"
+facts = { features_monitored = 15, features_drifted = 2 }
+
+[[fixtures]]
+name = "stable"
+expect = "clear"
+facts = { features_monitored = 15, features_drifted = 0 }
+
+[[fixtures]]
+name = "not monitored"
+expect = "insufficient_context"
+facts = { features_drifted = 1 }

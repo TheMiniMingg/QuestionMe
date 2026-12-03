@@ -5,7 +5,8 @@ are read in this order, and the first match wins:
 
 1. ``QUESTIONME_<NAME>`` environment variable (for example ``QUESTIONME_ANTHROPIC_API_KEY``).
 2. The provider's usual variable where there is one (``ANTHROPIC_API_KEY``,
-   ``OPENAI_API_KEY``, ``FRED_API_KEY``, ``GITHUB_TOKEN``).
+   ``OPENAI_API_KEY``, ``FRED_API_KEY``, ``BLS_API_KEY``, ``BEA_API_KEY``,
+   ``FINRA_API_CLIENT_ID``, ``FINRA_API_CLIENT_SECRET``, ``GITHUB_TOKEN``).
 3. The system keychain through :mod:`keyring` (the macOS Keychain on a Mac), service
    ``questionme``, account = the secret's name.
 
@@ -38,6 +39,13 @@ class SecretName(StrEnum):
     OPENAI_COMPATIBLE_API_KEY = "openai_compatible_api_key"
     """Key for an OpenAI-compatible server; most local servers need none."""
     FRED_API_KEY = "fred_api_key"
+    BLS_API_KEY = "bls_api_key"
+    """Optional BLS registration key: raises the daily limit from 25 to 500 queries."""
+    BEA_API_KEY = "bea_api_key"
+    """BEA's 36-character UserID, free from apps.bea.gov/API/signup."""
+    FINRA_CLIENT_ID = "finra_client_id"
+    """Client id of a FINRA API (public) credential; needed for every FINRA dataset."""
+    FINRA_CLIENT_SECRET = "finra_client_secret"  # noqa: S105 - the secret's name
     GITHUB_TOKEN = "github_token"  # noqa: S105 - the secret's name, not its value
     """Read-only token for the GitHub connector."""
     MINGSTREET_TOKEN = "mingstreet_token"  # noqa: S105 - name, not value
@@ -49,6 +57,13 @@ ENV_VARS: dict[SecretName, tuple[str, ...]] = {
     SecretName.OPENAI_API_KEY: ("QUESTIONME_OPENAI_API_KEY", "OPENAI_API_KEY"),
     SecretName.OPENAI_COMPATIBLE_API_KEY: ("QUESTIONME_OPENAI_COMPATIBLE_API_KEY",),
     SecretName.FRED_API_KEY: ("QUESTIONME_FRED_API_KEY", "FRED_API_KEY"),
+    SecretName.BLS_API_KEY: ("QUESTIONME_BLS_API_KEY", "BLS_API_KEY"),
+    SecretName.BEA_API_KEY: ("QUESTIONME_BEA_API_KEY", "BEA_API_KEY"),
+    SecretName.FINRA_CLIENT_ID: ("QUESTIONME_FINRA_CLIENT_ID", "FINRA_API_CLIENT_ID"),
+    SecretName.FINRA_CLIENT_SECRET: (
+        "QUESTIONME_FINRA_CLIENT_SECRET",
+        "FINRA_API_CLIENT_SECRET",
+    ),
     SecretName.GITHUB_TOKEN: ("QUESTIONME_GITHUB_TOKEN", "GITHUB_TOKEN"),
     SecretName.MINGSTREET_TOKEN: ("QUESTIONME_MINGSTREET_TOKEN",),
 }

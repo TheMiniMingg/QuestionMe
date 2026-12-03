@@ -1,0 +1,65 @@
+id = "FIN-MO-008"
+title = "Parameters change between fits by more than their error"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["stability_and_reproducibility"]
+sources = ["andrews-1993", "hansen-2001-structural-break"]
+
+[applies_when]
+text = "A model is re-fitted on new data and its parameters are used directly."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "strategy"]
+
+[[context_needed]]
+fact = "refits_compared"
+type = "int"
+source = "tool"
+description = "Consecutive fits compared."
+
+[[context_needed]]
+fact = "unstable_parameters"
+type = "int"
+source = "tool"
+description = "Parameters that move between fits by more than twice their standard error, or fail a stability test."
+
+[investigate]
+steps = [
+  "Compare parameters across consecutive fits with their standard errors.",
+  "Run a parameter stability test with an unknown break date.",
+  "Check whether decisions change because of the parameter moves.",
+]
+calcs = ["window_sensitivity", "results_by_version"]
+
+[trigger]
+expr = "refits_compared > 0 and unstable_parameters > 0"
+text = "Some parameters jump between fits by more than their own estimation error."
+
+[finding]
+pattern = "Fits compared: {refits_compared}. Parameters moving more than twice their standard error, or failing a stability test: {unstable_parameters}."
+
+[question]
+pattern = "Do you believe these parameters really changed, or should they be smoothed or held fixed between fits?"
+why_it_matters = "Parameters that jump between fits either mean the world changed (a break) or the model is chasing noise; either way the latest fit should not be trusted blindly."
+
+[resolving_evidence]
+text = "Stable parameters, a tested and dated break, or smoothing with the noise level stated."
+
+[[reopen]]
+fact = "unstable_parameters"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "weights swing monthly"
+expect = "triggered"
+facts = { refits_compared = 12, unstable_parameters = 3 }
+
+[[fixtures]]
+name = "stable"
+expect = "clear"
+facts = { refits_compared = 12, unstable_parameters = 0 }
+
+[[fixtures]]
+name = "errors not computed"
+expect = "insufficient_context"
+facts = { refits_compared = 12 }

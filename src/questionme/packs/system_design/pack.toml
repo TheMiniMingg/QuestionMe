@@ -1,0 +1,16 @@
+id = "system_design"
+name = "System design and architecture"
+version = "0.1.0"
+domain = 21
+wave = 2
+check_prefix = "FIN-SD"
+depends_on = ["core_reasoning", "data_integrity"]
+summary = """
+How the parts of a system fit and fail together: single points of failure,
+engines that share a dependency nobody declared, decisions with no feedback
+from outcomes and feedback loops with no limit, one stage silently changing
+another's inputs, retries that repeat unsafe actions, calls with no timeout,
+half-written updates, events ordered by clocks closer than their skew, no
+chosen behaviour when an upstream is down, and fan-out that makes rare slow
+calls common.
+"""

@@ -1,0 +1,74 @@
+id = "FIN-ML-006"
+title = "Accuracy reported on a rare-event problem"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["evaluation_and_calibration"]
+sources = ["saito-rehmsmeier-2015"]
+
+[applies_when]
+text = "A classifier predicts an event that is rare in the data (big moves, defaults, breakouts)."
+target_tags = ["model", "signal", "engine", "research", "forecast"]
+
+[[context_needed]]
+fact = "positive_rate"
+type = "float"
+source = "tool"
+description = "Share of rows where the event happened."
+
+[[context_needed]]
+fact = "headline_metric"
+type = "str"
+source = "tool"
+description = "The metric used to judge or report the model, lower case (for example accuracy, roc_auc, pr_auc, brier)."
+
+[investigate]
+steps = [
+  "Compute the positive rate.",
+  "Find the metric used to select and report the model.",
+  "Recompute precision, recall and a precision-recall curve, and the score of always predicting the majority class.",
+]
+calcs = ["conditional_vs_base_rate"]
+
+[trigger]
+expr = "positive_rate < 0.1 and headline_metric in ['accuracy', 'roc_auc']"
+text = "The event is rare and the headline metric hides how the model does on it."
+
+[finding]
+pattern = "Event rate: {positive_rate}. Headline metric: {headline_metric}; precision, recall and the majority-class baseline are listed beside it."
+
+[question]
+pattern = "On these events, which mistake costs you more: a missed event or a false alarm?"
+why_it_matters = "With rare events, predicting 'never' scores high accuracy, and ROC can look good while most alarms are false."
+
+[resolving_evidence]
+text = "Precision and recall at the operating threshold, a precision-recall curve, and the majority-class baseline."
+
+[[reopen]]
+fact = "positive_rate"
+change = "relative"
+threshold = 0.5
+
+[[reopen]]
+fact = "headline_metric"
+change = "any"
+
+[[fixtures]]
+name = "3% events judged by accuracy"
+expect = "triggered"
+facts = { positive_rate = 0.03, headline_metric = "accuracy" }
+
+[[fixtures]]
+name = "judged by PR AUC"
+expect = "clear"
+facts = { positive_rate = 0.03, headline_metric = "pr_auc" }
+
+[[fixtures]]
+name = "balanced classes"
+expect = "clear"
+facts = { positive_rate = 0.45, headline_metric = "accuracy" }
+
+[[fixtures]]
+name = "metric unknown"
+expect = "insufficient_context"
+facts = { positive_rate = 0.03 }

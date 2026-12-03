@@ -1,0 +1,65 @@
+id = "FIN-SD-005"
+title = "One stage silently changes another stage's inputs"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["coupling_and_interfaces"]
+sources = ["kleppmann-2017", "hohpe-woolf-2003", "parnas-1972"]
+
+[applies_when]
+text = "Data passes between stages, layers or services (fetch, clean, score, rank, display)."
+target_tags = ["pipeline", "system", "engine", "data", "code"]
+
+[[context_needed]]
+fact = "interfaces_reviewed"
+type = "int"
+source = "tool"
+description = "Stage-to-stage interfaces whose producer and consumer code were both read."
+
+[[context_needed]]
+fact = "silent_transformations"
+type = "int"
+source = "tool"
+description = "Interfaces where the producer filters, rescales, renames, fills or reorders data in a way the consumer does not expect or check."
+
+[investigate]
+steps = [
+  "For each interface, list what the producer writes and what the consumer assumes (fields, units, ranges, order, missing values).",
+  "Diff the two and replay a recorded input through both sides.",
+  "Check the history for producer changes that were not followed by consumer changes.",
+]
+calcs = ["table_recompute", "unit_range_scan"]
+
+[trigger]
+expr = "interfaces_reviewed > 0 and silent_transformations > 0"
+text = "A stage changes data in a way the next stage does not expect."
+
+[finding]
+pattern = "Interfaces reviewed: {interfaces_reviewed}. Silent changes found: {silent_transformations}, each with the producer change and the consumer assumption it breaks."
+
+[question]
+pattern = "Which side should own each of these rules: the producer, the consumer, or a written contract both check?"
+why_it_matters = "A layer that quietly filters, rescales or fills data changes the next layer's decisions without any error, so the result is wrong but looks normal."
+
+[resolving_evidence]
+text = "A written contract per interface (fields, units, ranges, version) checked on both sides."
+
+[[reopen]]
+fact = "silent_transformations"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "filter drops rows the ranker counts"
+expect = "triggered"
+facts = { interfaces_reviewed = 5, silent_transformations = 1 }
+
+[[fixtures]]
+name = "contracts match"
+expect = "clear"
+facts = { interfaces_reviewed = 5, silent_transformations = 0 }
+
+[[fixtures]]
+name = "consumers not read"
+expect = "insufficient_context"
+facts = { interfaces_reviewed = 5 }

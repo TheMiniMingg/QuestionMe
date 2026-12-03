@@ -1,0 +1,69 @@
+id = "FIN-SW-012"
+title = "Critical functions have no test with a known answer"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["testing_that_tests"]
+sources = ["inozemtseva-holmes-2014", "yuan-et-al-2014"]
+
+[applies_when]
+text = "The target has functions that produce numbers or decisions someone acts on."
+target_tags = ["code", "engine", "pricing", "sizing", "signal"]
+
+[[context_needed]]
+fact = "critical_functions"
+type = "int"
+source = "tool"
+description = "Functions whose output feeds a decision, price, size or published number."
+
+[[context_needed]]
+fact = "critical_functions_with_known_answer_tests"
+type = "int"
+source = "tool"
+description = "Of those, functions with at least one test comparing against an independently known answer."
+
+[investigate]
+steps = [
+  "List functions on the path to decisions and published numbers.",
+  "Find tests for each and whether they check a known value (a textbook case, a hand calculation, a reference library).",
+  "Note functions only exercised indirectly.",
+]
+
+[trigger]
+expr = "critical_functions > critical_functions_with_known_answer_tests"
+text = "Some functions that drive decisions are never checked against a known answer."
+
+[finding]
+pattern = "Critical functions: {critical_functions}. With a known-answer test: {critical_functions_with_known_answer_tests}."
+
+[question]
+pattern = "Which of the untested functions would you most want checked first?"
+why_it_matters = "A function only exercised indirectly can be wrong in a way every test tolerates."
+
+[resolving_evidence]
+text = "A known-answer test for each critical function."
+
+[[reopen]]
+fact = "critical_functions_with_known_answer_tests"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "critical_functions"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "sizing untested"
+expect = "triggered"
+facts = { critical_functions = 12, critical_functions_with_known_answer_tests = 8 }
+
+[[fixtures]]
+name = "all covered"
+expect = "clear"
+facts = { critical_functions = 12, critical_functions_with_known_answer_tests = 12 }
+
+[[fixtures]]
+name = "tests not read"
+expect = "insufficient_context"
+facts = { critical_functions = 12 }

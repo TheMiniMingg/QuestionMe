@@ -1,0 +1,86 @@
+[[source]]
+key = "sr-11-7"
+kind = "regulator"
+year = 2011
+title = "Supervisory Guidance on Model Risk Management (SR 11-7)"
+venue = "Board of Governors of the Federal Reserve System and Office of the Comptroller of the Currency"
+url = "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm"
+
+[[source]]
+key = "pra-ss1-23"
+kind = "regulator"
+year = 2023
+title = "Model risk management principles for banks (Supervisory Statement SS1/23)"
+venue = "Bank of England, Prudential Regulation Authority"
+
+[[source]]
+key = "derman-1996"
+kind = "paper"
+authors = ["Emanuel Derman"]
+year = 1996
+title = "Model risk"
+venue = "Goldman Sachs Quantitative Strategies Research Notes"
+
+[[source]]
+key = "box-1976"
+kind = "paper"
+authors = ["George E. P. Box"]
+year = 1976
+title = "Science and statistics"
+venue = "Journal of the American Statistical Association 71(356): 791-799"
+
+[[source]]
+key = "cont-2006"
+kind = "paper"
+authors = ["Rama Cont"]
+year = 2006
+title = "Model uncertainty and its impact on the pricing of derivative instruments"
+venue = "Mathematical Finance 16(3): 519-547"
+
+[[source]]
+key = "saltelli-et-al-2008"
+kind = "book"
+authors = ["Andrea Saltelli", "Marco Ratto", "Terry Andres", "Francesca Campolongo", "Jessica Cariboni", "Debora Gatelli", "Michaela Saisana", "Stefano Tarantola"]
+year = 2008
+title = "Global Sensitivity Analysis: The Primer"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "saltelli-et-al-2020"
+kind = "paper"
+authors = ["Andrea Saltelli", "Gabriele Bammer", "Isabelle Bruno", "Erica Charters", "Monica Di Fiore", "Emmanuel Didier", "Wendy Nelson Espeland", "John Kay", "Samuele Lo Piano", "Deborah Mayo", "Roger Pielke Jr", "Tommaso Portaluri", "Theodore M. Porter", "Arnald Puy", "Ismael Rafols", "Jerome R. Ravetz", "Erik Reinert", "Daniel Sarewitz", "Philip B. Stark", "Andrew Stirling", "Jeroen van der Sluijs", "Paolo Vineis"]
+year = 2020
+title = "Five ways to ensure that models serve society: a manifesto"
+venue = "Nature 582: 482-484"
+
+[[source]]
+key = "sandve-et-al-2013"
+kind = "paper"
+authors = ["Geir Kjetil Sandve", "Anton Nekrutenko", "James Taylor", "Eivind Hovig"]
+year = 2013
+title = "Ten simple rules for reproducible computational research"
+venue = "PLoS Computational Biology 9(10): e1003285"
+
+[[source]]
+key = "hansen-2001-structural-break"
+kind = "paper"
+authors = ["Bruce E. Hansen"]
+year = 2001
+title = "The new econometrics of structural change: Dating breaks in U.S. labor productivity"
+venue = "Journal of Economic Perspectives 15(4): 117-128"
+
+[[source]]
+key = "andrews-1993"
+kind = "paper"
+authors = ["Donald W. K. Andrews"]
+year = 1993
+title = "Tests for parameter instability and structural change with unknown change point"
+venue = "Econometrica 61(4): 821-856"
+
+[[source]]
+key = "dietvorst-simmons-massey-2015"
+kind = "paper"
+authors = ["Berkeley J. Dietvorst", "Joseph P. Simmons", "Cade Massey"]
+year = 2015
+title = "Algorithm aversion: People erroneously avoid algorithms after seeing them err"
+venue = "Journal of Experimental Psychology: General 144(1): 114-126"

@@ -1,0 +1,75 @@
+id = "FIN-AI-004"
+title = "A model or prompt can change without anyone knowing"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["versions_and_variability"]
+sources = ["chen-zaharia-zou-2024", "anthropic-models-overview"]
+
+[applies_when]
+text = "The target calls a hosted model, or relies on prompts that change over time."
+target_tags = ["agent", "model", "engine", "code", "pipeline"]
+
+[[context_needed]]
+fact = "model_references"
+type = "int"
+source = "tool"
+description = "Places that name a model in code or config."
+
+[[context_needed]]
+fact = "unpinned_model_references"
+type = "int"
+source = "tool"
+description = "References using an alias that can move (for example 'latest') rather than a dated snapshot."
+
+[[context_needed]]
+fact = "unversioned_prompt_changes"
+type = "int"
+source = "tool"
+description = "Prompt changes in history with no version recorded on the outputs they produced."
+
+[investigate]
+steps = [
+  "List model names in code and config, and resolve each to alias or snapshot.",
+  "Check whether each output records the exact model version and prompt version.",
+  "Diff prompt history against output records.",
+]
+
+[trigger]
+expr = "model_references > 0 and unpinned_model_references + unversioned_prompt_changes > 0"
+text = "Outputs can change because the model or prompt changed, with no record of which."
+
+[finding]
+pattern = "Model references: {model_references}. Using a moving alias: {unpinned_model_references}. Prompt changes not recorded on outputs: {unversioned_prompt_changes}."
+
+[question]
+pattern = "When a provider moves an alias to a new model, do you want to switch automatically or only after re-running your checks?"
+why_it_matters = "Behaviour behind the same model name can change within months; without version records, a change in results cannot be traced to its cause."
+
+[resolving_evidence]
+text = "Pinned snapshots, and the exact model and prompt version stored with every output."
+
+[[reopen]]
+fact = "unpinned_model_references"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "unversioned_prompt_changes"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "latest alias in config"
+expect = "triggered"
+facts = { model_references = 3, unpinned_model_references = 1, unversioned_prompt_changes = 0 }
+
+[[fixtures]]
+name = "pinned and versioned"
+expect = "clear"
+facts = { model_references = 3, unpinned_model_references = 0, unversioned_prompt_changes = 0 }
+
+[[fixtures]]
+name = "prompt history not read"
+expect = "insufficient_context"
+facts = { model_references = 3, unpinned_model_references = 0 }

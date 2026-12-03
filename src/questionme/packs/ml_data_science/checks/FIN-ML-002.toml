@@ -1,0 +1,65 @@
+id = "FIN-ML-002"
+title = "Shuffled cross-validation on a time series"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["leakage_and_splits"]
+sources = ["sklearn-timeseriessplit", "lopez-de-prado-2018"]
+
+[applies_when]
+text = "Cross-validation is used to tune or score a model on time-ordered data."
+target_tags = ["model", "signal", "engine", "research", "forecast", "backtest"]
+
+[[context_needed]]
+fact = "time_series_models"
+type = "int"
+source = "tool"
+description = "Models fitted on time-ordered data."
+
+[[context_needed]]
+fact = "models_scored_with_shuffled_cv"
+type = "int"
+source = "tool"
+description = "Of those, models tuned or scored with shuffled or plain k-fold cross-validation."
+
+[investigate]
+steps = [
+  "Find the cross-validation splitter each model uses.",
+  "Check whether folds keep time order.",
+  "Re-score with a time-ordered splitter and compare.",
+]
+calcs = ["cross_validation", "purged_split_check"]
+
+[trigger]
+expr = "time_series_models > 0 and models_scored_with_shuffled_cv > 0"
+text = "A time-series model is scored with shuffled folds."
+
+[finding]
+pattern = "Time-series models: {time_series_models}. Scored with shuffled k-fold: {models_scored_with_shuffled_cv}; time-ordered scores are listed beside them."
+
+[question]
+pattern = "Should the tuning for these models be redone with time-ordered folds before they are used again?"
+why_it_matters = "Shuffled folds let the model learn from neighbours of each test point, so the score reflects interpolation, not forecasting."
+
+[resolving_evidence]
+text = "Time-ordered cross-validation for every time-series model."
+
+[[reopen]]
+fact = "models_scored_with_shuffled_cv"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "KFold(shuffle=True)"
+expect = "triggered"
+facts = { time_series_models = 3, models_scored_with_shuffled_cv = 2 }
+
+[[fixtures]]
+name = "TimeSeriesSplit"
+expect = "clear"
+facts = { time_series_models = 3, models_scored_with_shuffled_cv = 0 }
+
+[[fixtures]]
+name = "splitter not read"
+expect = "insufficient_context"
+facts = { time_series_models = 3 }

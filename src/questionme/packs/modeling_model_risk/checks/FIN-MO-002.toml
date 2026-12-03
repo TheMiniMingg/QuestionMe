@@ -1,0 +1,70 @@
+id = "FIN-MO-002"
+title = "A model in use has no outcomes analysis"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["model_risk_management"]
+sources = ["sr-11-7"]
+
+[applies_when]
+text = "Models produce forecasts, prices, scores or probabilities that are used repeatedly."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "track_record"]
+
+[[context_needed]]
+fact = "models_in_use"
+type = "int"
+source = "tool"
+description = "Models whose outputs are used in decisions."
+
+[[context_needed]]
+fact = "models_with_outcomes_analysis"
+type = "int"
+source = "tool"
+description = "Of those, models whose past outputs are compared with what happened, out of sample, on a schedule."
+
+[investigate]
+steps = [
+  "List models in use.",
+  "Find stored past outputs and matching outcomes for each.",
+  "Check for a scheduled comparison and when it last ran.",
+]
+calcs = ["calibration_table", "var_backtest"]
+
+[trigger]
+expr = "models_in_use > models_with_outcomes_analysis"
+text = "Some models in use are never compared with what actually happened."
+
+[finding]
+pattern = "Models in use: {models_in_use}. With scheduled outcomes analysis: {models_with_outcomes_analysis}."
+
+[question]
+pattern = "For the unscored models, what level of error would make you stop using them?"
+why_it_matters = "A model never compared with outcomes can degrade or be wrong from the start without anyone knowing."
+
+[resolving_evidence]
+text = "Stored outputs and outcomes for every model, compared out of sample on a schedule."
+
+[[reopen]]
+fact = "models_with_outcomes_analysis"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "models_in_use"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "pricing model never scored"
+expect = "triggered"
+facts = { models_in_use = 5, models_with_outcomes_analysis = 3 }
+
+[[fixtures]]
+name = "all scored"
+expect = "clear"
+facts = { models_in_use = 5, models_with_outcomes_analysis = 5 }
+
+[[fixtures]]
+name = "analysis not found"
+expect = "insufficient_context"
+facts = { models_in_use = 5 }

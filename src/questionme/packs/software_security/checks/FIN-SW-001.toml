@@ -1,0 +1,64 @@
+id = "FIN-SW-001"
+title = "Tests pass without checking the result"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["testing_that_tests"]
+sources = ["inozemtseva-holmes-2014", "jia-harman-2011"]
+
+[applies_when]
+text = "The target has automated tests that are relied on to show the code is correct."
+target_tags = ["code", "engine", "system", "pipeline", "backtest"]
+
+[[context_needed]]
+fact = "tests_reviewed"
+type = "int"
+source = "tool"
+description = "Tests read."
+
+[[context_needed]]
+fact = "tests_without_meaningful_assertion"
+type = "int"
+source = "tool"
+description = "Tests with no assertion, or that only assert no exception, a mock's own return value, or a type."
+
+[investigate]
+steps = [
+  "Read each test and list what it asserts.",
+  "Mark tests whose assertions could not fail if the computed value were wrong.",
+  "Break the function under test on purpose and see which tests still pass.",
+]
+
+[trigger]
+expr = "tests_reviewed > 0 and tests_without_meaningful_assertion > 0"
+text = "Some tests would pass even if the result were wrong."
+
+[finding]
+pattern = "Tests reviewed: {tests_reviewed}. Tests that cannot fail on a wrong result: {tests_without_meaningful_assertion}, each listed with the code it claims to cover."
+
+[question]
+pattern = "Which of these covered functions matter enough to you that they need a test checking a known answer?"
+why_it_matters = "A test that checks nothing gives the confidence of a passing suite with none of the protection."
+
+[resolving_evidence]
+text = "Each such test asserts a known value or property and fails when the code is broken on purpose."
+
+[[reopen]]
+fact = "tests_without_meaningful_assertion"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "smoke tests only"
+expect = "triggered"
+facts = { tests_reviewed = 40, tests_without_meaningful_assertion = 6 }
+
+[[fixtures]]
+name = "all assert values"
+expect = "clear"
+facts = { tests_reviewed = 40, tests_without_meaningful_assertion = 0 }
+
+[[fixtures]]
+name = "not yet read"
+expect = "insufficient_context"
+facts = { tests_reviewed = 40 }

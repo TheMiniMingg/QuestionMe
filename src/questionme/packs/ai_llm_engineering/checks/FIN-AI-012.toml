@@ -1,0 +1,81 @@
+id = "FIN-AI-012"
+title = "A model's stated confidence read as a probability"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["versions_and_variability"]
+sources = ["xiong-et-al-2024"]
+
+[applies_when]
+text = "A model's stated confidence (a percentage or a label) is used to weight, rank or size."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "sizing", "signal", "forecast"]
+
+[[context_needed]]
+fact = "stated_confidences_used"
+type = "int"
+source = "tool"
+description = "Decision points that use a model's stated confidence."
+
+[[context_needed]]
+fact = "scored_outcomes"
+type = "int"
+source = "tool"
+description = "Outcomes available to compare stated confidence with."
+
+[[context_needed]]
+fact = "calibration_error"
+type = "float"
+source = "tool"
+description = "Expected calibration error of stated confidence against those outcomes."
+
+[investigate]
+steps = [
+  "Find where stated confidence is used.",
+  "Collect outcomes for past stated confidences.",
+  "Compute a calibration table and its expected calibration error.",
+]
+calcs = ["calibration_table", "brier_score"]
+
+[trigger]
+expr = "stated_confidences_used > 0 and (scored_outcomes < 50 or calibration_error > 0.1)"
+text = "Stated confidence is used without enough outcomes, or is poorly calibrated."
+
+[finding]
+pattern = "Decision points using stated confidence: {stated_confidences_used}. Outcomes scored: {scored_outcomes}. Calibration error: {calibration_error}."
+
+[question]
+pattern = "Until it is calibrated, should stated confidence only rank items rather than size them?"
+why_it_matters = "Confidence a model states in words is usually overconfident; reading 90% as a probability overstates the edge."
+
+[resolving_evidence]
+text = "At least 50 scored outcomes and a calibration error under 0.1, or a fitted mapping from stated to observed rates."
+
+[[reopen]]
+fact = "calibration_error"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "scored_outcomes"
+change = "absolute"
+threshold = 25
+
+[[fixtures]]
+name = "too few outcomes"
+expect = "triggered"
+facts = { stated_confidences_used = 1, scored_outcomes = 12 }
+
+[[fixtures]]
+name = "overconfident"
+expect = "triggered"
+facts = { stated_confidences_used = 1, scored_outcomes = 200, calibration_error = 0.18 }
+
+[[fixtures]]
+name = "calibrated"
+expect = "clear"
+facts = { stated_confidences_used = 1, scored_outcomes = 200, calibration_error = 0.04 }
+
+[[fixtures]]
+name = "error not computed"
+expect = "insufficient_context"
+facts = { stated_confidences_used = 1, scored_outcomes = 200 }

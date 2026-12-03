@@ -1,0 +1,127 @@
+[[source]]
+key = "bergmeir-benitez-2012"
+kind = "paper"
+authors = ["Christoph Bergmeir", "Jose M. Benitez"]
+year = 2012
+title = "On the use of cross-validation for time series predictor evaluation"
+venue = "Information Sciences 191: 192-213"
+
+[[source]]
+key = "kaufman-et-al-2012-leakage"
+kind = "paper"
+authors = ["Shachar Kaufman", "Saharon Rosset", "Claudia Perlich", "Ori Stitelman"]
+year = 2012
+title = "Leakage in data mining: Formulation, detection, and avoidance"
+venue = "ACM Transactions on Knowledge Discovery from Data 6(4): 15:1-15:21"
+
+[[source]]
+key = "cawley-talbot-2010"
+kind = "paper"
+authors = ["Gavin C. Cawley", "Nicola L. C. Talbot"]
+year = 2010
+title = "On over-fitting in model selection and subsequent selection bias in performance evaluation"
+venue = "Journal of Machine Learning Research 11: 2079-2107"
+
+[[source]]
+key = "niculescu-mizil-caruana-2005"
+kind = "paper"
+authors = ["Alexandru Niculescu-Mizil", "Rich Caruana"]
+year = 2005
+title = "Predicting good probabilities with supervised learning"
+venue = "Proceedings of the 22nd International Conference on Machine Learning (ICML 2005): 625-632"
+
+[[source]]
+key = "guo-et-al-2017"
+kind = "paper"
+authors = ["Chuan Guo", "Geoff Pleiss", "Yu Sun", "Kilian Q. Weinberger"]
+year = 2017
+title = "On calibration of modern neural networks"
+venue = "Proceedings of the 34th International Conference on Machine Learning (ICML 2017), PMLR 70: 1321-1330"
+
+[[source]]
+key = "saito-rehmsmeier-2015"
+kind = "paper"
+authors = ["Takaya Saito", "Marc Rehmsmeier"]
+year = 2015
+title = "The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets"
+venue = "PLoS ONE 10(3): e0118432"
+
+[[source]]
+key = "gama-et-al-2014"
+kind = "paper"
+authors = ["Joao Gama", "Indre Zliobaite", "Albert Bifet", "Mykola Pechenizkiy", "Abdelhamid Bouchachia"]
+year = 2014
+title = "A survey on concept drift adaptation"
+venue = "ACM Computing Surveys 46(4): 44:1-44:37"
+
+[[source]]
+key = "bottou-et-al-2013"
+kind = "paper"
+authors = ["Leon Bottou", "Jonas Peters", "Joaquin Quinonero-Candela", "Denis X. Charles", "D. Max Chickering", "Elon Portugaly", "Dipankar Ray", "Patrice Simard", "Ed Snelson"]
+year = 2013
+title = "Counterfactual reasoning and learning systems: The example of computational advertising"
+venue = "Journal of Machine Learning Research 14: 3207-3260"
+
+[[source]]
+key = "perdomo-et-al-2020"
+kind = "paper"
+authors = ["Juan C. Perdomo", "Tijana Zrnic", "Celestine Mendler-Dunner", "Moritz Hardt"]
+year = 2020
+title = "Performative prediction"
+venue = "Proceedings of the 37th International Conference on Machine Learning (ICML 2020), PMLR 119: 7599-7609"
+
+[[source]]
+key = "makridakis-et-al-2018"
+kind = "paper"
+authors = ["Spyros Makridakis", "Evangelos Spiliotis", "Vassilios Assimakopoulos"]
+year = 2018
+title = "Statistical and machine learning forecasting methods: Concerns and ways forward"
+venue = "PLoS ONE 13(3): e0194889"
+
+[[source]]
+key = "lipton-2018"
+kind = "paper"
+authors = ["Zachary C. Lipton"]
+year = 2018
+title = "The mythos of model interpretability"
+venue = "Communications of the ACM 61(10): 36-43"
+
+[[source]]
+key = "strobl-et-al-2007"
+kind = "paper"
+authors = ["Carolin Strobl", "Anne-Laure Boulesteix", "Achim Zeileis", "Torsten Hothorn"]
+year = 2007
+title = "Bias in random forest variable importance measures: Illustrations, sources and a solution"
+venue = "BMC Bioinformatics 8: 25"
+
+[[source]]
+key = "gu-kelly-xiu-2020"
+kind = "paper"
+authors = ["Shihao Gu", "Bryan Kelly", "Dacheng Xiu"]
+year = 2020
+title = "Empirical asset pricing via machine learning"
+venue = "The Review of Financial Studies 33(5): 2223-2273"
+
+[[source]]
+key = "hastie-tibshirani-friedman-2009"
+kind = "book"
+authors = ["Trevor Hastie", "Robert Tibshirani", "Jerome Friedman"]
+year = 2009
+title = "The Elements of Statistical Learning: Data Mining, Inference, and Prediction (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "sklearn-common-pitfalls"
+kind = "docs"
+year = 2025
+title = "Common pitfalls and recommended practices (data leakage)"
+venue = "scikit-learn user guide"
+url = "https://scikit-learn.org/stable/common_pitfalls.html"
+
+[[source]]
+key = "sklearn-timeseriessplit"
+kind = "docs"
+year = 2025
+title = "sklearn.model_selection.TimeSeriesSplit"
+venue = "scikit-learn documentation"
+url = "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html"

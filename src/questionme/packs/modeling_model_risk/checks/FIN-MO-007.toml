@@ -1,0 +1,69 @@
+id = "FIN-MO-007"
+title = "Models drive decisions with no written purpose or limits"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["model_risk_management"]
+sources = ["sr-11-7", "pra-ss1-23"]
+
+[applies_when]
+text = "Decisions depend on several models, rules or calculators."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "code"]
+
+[[context_needed]]
+fact = "models_found"
+type = "int"
+source = "tool"
+description = "Models, rules and calculators found on decision paths."
+
+[[context_needed]]
+fact = "models_documented"
+type = "int"
+source = "tool"
+description = "Of those, models with a written purpose, inputs, key assumptions and known limits."
+
+[investigate]
+steps = [
+  "List the models on decision paths from the code.",
+  "Find documentation for each.",
+  "Draft the missing entries from the code for confirmation.",
+]
+
+[trigger]
+expr = "models_found > models_documented"
+text = "Some models on decision paths have no written purpose or limits."
+
+[finding]
+pattern = "Models on decision paths: {models_found}. Documented with purpose, inputs, assumptions and limits: {models_documented}. Drafts for the rest are attached."
+
+[question]
+pattern = "Are the drafted purposes and limits right, especially the limits?"
+why_it_matters = "An undocumented model cannot be validated, because nobody has said what it is supposed to do or where it stops working."
+
+[resolving_evidence]
+text = "An inventory entry for each model, with purpose, inputs, assumptions and limits."
+
+[[reopen]]
+fact = "models_documented"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "models_found"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "half undocumented"
+expect = "triggered"
+facts = { models_found = 8, models_documented = 4 }
+
+[[fixtures]]
+name = "inventory complete"
+expect = "clear"
+facts = { models_found = 8, models_documented = 8 }
+
+[[fixtures]]
+name = "docs not searched"
+expect = "insufficient_context"
+facts = { models_found = 8 }

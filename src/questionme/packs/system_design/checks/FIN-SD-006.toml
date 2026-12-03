@@ -1,0 +1,65 @@
+id = "FIN-SD-006"
+title = "A retried action is not safe to repeat"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["distributed_state"]
+sources = ["hohpe-woolf-2003", "kleppmann-2017"]
+
+[applies_when]
+text = "Jobs, calls or messages can be retried or re-run (schedulers, queues, webhooks, catch-up after sleep)."
+target_tags = ["system", "pipeline", "scheduler", "automation", "code"]
+
+[[context_needed]]
+fact = "retried_actions"
+type = "int"
+source = "tool"
+description = "Actions that a retry, re-run or duplicate message can repeat."
+
+[[context_needed]]
+fact = "non_idempotent_retried_actions"
+type = "int"
+source = "tool"
+description = "Of those, actions whose second run changes the result (double insert, duplicate alert, second order) and have no de-duplication key."
+
+[investigate]
+steps = [
+  "List every retry, re-run and catch-up path.",
+  "For each repeated action, run it twice on a copy and compare the state.",
+  "Look for de-duplication keys or idempotency tokens.",
+]
+calcs = ["idempotence_test", "duplicate_scan"]
+
+[trigger]
+expr = "retried_actions > 0 and non_idempotent_retried_actions > 0"
+text = "Something that can be retried changes the result when it runs twice."
+
+[finding]
+pattern = "Actions that can repeat: {retried_actions}. Actions not safe to repeat: {non_idempotent_retried_actions}, each with what doubles."
+
+[question]
+pattern = "For each of these, is a duplicate harmless, annoying, or costly enough to need a de-duplication key?"
+why_it_matters = "Delivery is at least once in practice; an action that is not safe to repeat will sooner or later run twice, and a duplicate order or record is hard to spot afterwards."
+
+[resolving_evidence]
+text = "Each repeatable action is idempotent or keyed, shown by running it twice in a test."
+
+[[reopen]]
+fact = "non_idempotent_retried_actions"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "catch-up re-sends alerts"
+expect = "triggered"
+facts = { retried_actions = 4, non_idempotent_retried_actions = 1 }
+
+[[fixtures]]
+name = "all keyed"
+expect = "clear"
+facts = { retried_actions = 4, non_idempotent_retried_actions = 0 }
+
+[[fixtures]]
+name = "not yet tested"
+expect = "insufficient_context"
+facts = { retried_actions = 4 }
