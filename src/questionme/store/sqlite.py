@@ -36,6 +36,7 @@ from questionme.schemas import (
     ExamResult,
     Finding,
     Hypothesis,
+    Problem,
     Question,
     Record,
     Response,
@@ -198,6 +199,7 @@ SPECS: tuple[TableSpec[Any], ...] = (
             "severity": lambda r: r.severity,
             "follow_up_of": lambda r: r.follow_up_of,
             "updated_at": lambda r: r.updated_at,
+            "fingerprint": lambda r: r.fingerprint,
         },
     ),
     TableSpec[Response](
@@ -210,6 +212,17 @@ SPECS: tuple[TableSpec[Any], ...] = (
             "revision_of": lambda r: r.revision_of,
         },
         append_only=True,
+    ),
+    TableSpec[Problem](
+        Problem,
+        "problems",
+        {
+            "target_id": lambda r: r.target_id,
+            "earlier_question_id": lambda r: r.earlier_question_id,
+            "occurred_at": lambda r: r.occurred_at,
+            "severity": lambda r: r.severity,
+            "updated_at": lambda r: r.updated_at,
+        },
     ),
     TableSpec[ExamResult](
         ExamResult,
@@ -324,6 +337,7 @@ class Store:
         self.findings = Repository[Finding](self, SPEC_BY_MODEL[Finding])
         self.questions = Repository[Question](self, SPEC_BY_MODEL[Question])
         self.responses = Repository[Response](self, SPEC_BY_MODEL[Response])
+        self.problems = Repository[Problem](self, SPEC_BY_MODEL[Problem])
         self.exam_results = Repository[ExamResult](self, SPEC_BY_MODEL[ExamResult])
         self.cost_records = Repository[CostRecord](self, SPEC_BY_MODEL[CostRecord])
 
@@ -431,6 +445,7 @@ class Store:
             self.findings,
             self.questions,
             self.responses,
+            self.problems,
             self.exam_results,
             self.cost_records,
         )

@@ -1,0 +1,104 @@
+"""CLI review commands, with the scripted mock provider installed as the engine factory."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from questionme.interfaces.cli.app import build_app
+from questionme.review import service
+from questionme.schemas import Actor, ActorKind, QuestionStatus, ResponseKind
+from questionme.store import Store
+from review_fakes import TRACKER, ScriptedProvider, ready_store, tracker_factory, tracker_handlers
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def factory():
+    f = tracker_factory(ScriptedProvider(tracker_handlers()))
+    service.set_engine_factory(f)
+    yield f
+    service.set_engine_factory(None)
+
+
+def cli(*args: str):
+    return runner.invoke(build_app(plugins=False), list(args))
+
+
+def test_review_prints_findings_questions_and_coverage(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--tag", "backtest", "--tag", "engine")
+    assert result.exit_code == 0, result.output
+    assert "Findings (1)" in result.output
+    assert "Questions (2)" in result.output
+    assert "Questioned or found:" in result.output
+    assert "Not inspected:" in result.output
+
+
+def test_review_json_then_questions_and_user_respond(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--tag", "engine", "--json")
+    assert result.exit_code == 0, result.output
+    view = json.loads(result.output[result.output.index("{") :])
+    qid = view["questions"][0]["id"]
+
+    listed = cli("questions", "--json")
+    assert qid in listed.output
+
+    out = cli("respond", qid, "down", "--note", "will fix")
+    assert out.exit_code == 0, out.output
+    with Store.open() as store:
+        assert store.questions.require(qid).status is QuestionStatus.ADDRESSED_NEEDS_WORK
+        (resp,) = store.responses.find(question_id=qid)
+        assert resp.responder.kind is ActorKind.USER
+
+
+def test_accepting_an_assistant_proposal(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--json")
+    view = json.loads(result.output[result.output.index("{") :])
+    qid = view["questions"][0]["id"]
+    with Store.open() as store:
+        proposal = service.respond(
+            store,
+            qid,
+            ResponseKind.GOOD_QUESTION,
+            responder=Actor(kind=ActorKind.ASSISTANT, name="claude"),
+        )
+    listed = cli("questions")
+    assert proposal.response.id in listed.output
+    out = cli("respond", "--accept", proposal.response.id)
+    assert out.exit_code == 0, out.output
+    with Store.open() as store:
+        assert store.questions.require(qid).quality.value == "good"
+
+
+def test_review_without_provider_exits_with_guidance(monkeypatch) -> None:
+    service.set_engine_factory(None)
+    monkeypatch.delenv(service.ENGINE_FACTORY_ENV, raising=False)
+    result = cli("review", TRACKER)
+    assert result.exit_code == 2
+    assert "questionme setup" in result.output
+
+
+def test_bad_inputs_are_rejected(factory) -> None:
+    assert cli("review", TRACKER, "--depth", "huge").exit_code != 0
+    assert cli("respond", "qst_0123456789abcdef", "maybe").exit_code != 0
+    assert cli("respond").exit_code != 0
+
+
+def test_reviews_lists_and_shows(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    cli("review", TRACKER, "--kind", "engine")
+    listed = cli("reviews")
+    assert "done" in listed.output
+    review_id = listed.output.split()[0]
+    shown = cli("reviews", review_id)
+    assert "Questions (" in shown.output

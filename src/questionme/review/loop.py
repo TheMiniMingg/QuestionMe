@@ -1,0 +1,785 @@
+"""The review loop driver: frame, then hypothesize, investigate, test and revise until the
+loop stops, then ask only about what the tools could not settle.
+
+This is the one place that writes a review's records to the store. Components (framer,
+generators, investigator, evaluator, asker) only read and propose; the driver enforces the
+rules that make the loop trustworthy:
+
+* **Settled only by tools.** A hypothesis becomes ``supported`` or ``refuted`` only when the
+  evaluator cites evidence that a tool call or tested calculation produced (it carries a
+  :class:`~questionme.schemas.Verification`). A conclusion without such evidence is not a
+  finding; the hypothesis is investigated again or left unresolved.
+* **Findings, not questions.** Anything settled becomes a Finding and is never asked.
+* **Never ask what the tools can answer.** Before a question is shown, the quality gates
+  check whether the tools could settle it; if so the hypothesis goes back to investigation.
+* **Most consequential first.** Open hypotheses are investigated in stake order, so a budget
+  that runs out leaves only the least important ones uninvestigated.
+* **Budget in code.** Tool calls, seconds and dollars are metered; the loop stops when they
+  are spent, when an iteration changes nothing material, or at an iteration cap.
+* **The understanding gate.** When intent or a key fact is missing and no tool found it, the
+  loop does not guess: it asks one clarifying question and stops (``needs_context``).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol, runtime_checkable
+
+from pydantic import Field
+
+from questionme.review.attention import coverage, select
+from questionme.review.base import (
+    Asker,
+    DefaultStopRule,
+    Evaluator,
+    Framer,
+    HypothesisGenerator,
+    Investigator,
+    ReviewContext,
+    StopRule,
+    Verdict,
+)
+from questionme.review.budget import BudgetExhaustedError, BudgetMeter
+from questionme.review.gate import GateAssessment, assess
+from questionme.review.llm import StepError
+from questionme.review.quality import QualityGates, Screening, SelfAnswerCheck, normalize_text
+from questionme.review.tools import ToolBox
+from questionme.schemas import (
+    SETTLED_STATUSES,
+    CheckedItem,
+    Domain,
+    Evidence,
+    EvidenceStatus,
+    Finding,
+    Hypothesis,
+    HypothesisStatus,
+    QMModel,
+    Question,
+    QuestionCategory,
+    QuestionKind,
+    QuestionProvenance,
+    Review,
+    ReviewIteration,
+    ReviewStatus,
+    Severity,
+    StopReason,
+    utcnow,
+)
+from questionme.store import Store, VersionConflictError
+
+log = logging.getLogger(__name__)
+
+
+class ReviewCancelledError(RuntimeError):
+    pass
+
+
+class ReviewStateError(RuntimeError):
+    """The review is not in a state that can be run."""
+
+
+@runtime_checkable
+class Clarifier(Protocol):
+    """Writes the one clarifying question asked when the understanding gate holds."""
+
+    async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question: ...
+
+
+class DefaultClarifier:
+    """A plain clarifying question built from what the gate says is missing."""
+
+    async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:
+        missing = gate.missing or ["what this target is for"]
+        text = f"Before reviewing {ctx.target.name}: {missing[0]}?"
+        return Question(
+            id=Question.make_id(),
+            target_id=ctx.target.id,
+            review_id=ctx.review.id,
+            kind=QuestionKind.CLARIFYING,
+            text=text[:1000],
+            why_it_matters=(
+                "QuestionMe asks substantive questions only about what it understands; without "
+                "this it would be guessing."
+            ),
+            what_would_resolve="A short answer, or a pointer to where QuestionMe can read it.",
+            categories=[QuestionCategory.MISSING_CONTEXT],
+            severity=Severity.MEDIUM,
+            checked=[CheckedItem(what=r) for r in gate.reasons[:5]],
+            why_tools_cannot_answer=(
+                "Its read-only tools found no source for this: " + "; ".join(gate.reasons)
+            )[:2000],
+            provenance=QuestionProvenance(provider="questionme", model="deterministic"),
+        )
+
+
+class ExamPolicy:
+    """Switches on only the domains whose exam the reasoning model has passed.
+
+    Exam results are stored per exact model version. ``model`` may be the configured name;
+    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD`` or
+    ``<model>@YYYYMMDD``) also counts, but a different model whose name merely starts with
+    it does not. Passes on the public items and on the private held-out items both count.
+    """
+
+    def __init__(self, store: Store, provider: str, model: str, *, required: bool = True) -> None:
+        self.store = store
+        self.provider = provider
+        self.model = model
+        self.required = required
+
+    def passed(self, domain: Domain) -> bool:
+        for result in self.store.exam_results.find(
+            provider=self.provider, domain=domain, passed=True
+        ):
+            if is_version_of(result.model, self.model):
+                return True
+        return False
+
+    def split(self, domains: Sequence[Domain]) -> tuple[list[Domain], list[Domain]]:
+        if not self.required:
+            return list(domains), []
+        on: list[Domain] = []
+        off: list[Domain] = []
+        for d in domains:
+            (on if self.passed(d) else off).append(d)
+        return on, off
+
+
+@dataclass
+class LoopSettings:
+    max_iterations: int = 6
+    """Safety cap on iterations; reaching it stops the loop as a budget stop."""
+    max_attempts_per_hypothesis: int = 2
+    max_new_hypotheses_per_iteration: int = 8
+    max_reinvestigations: int = 1
+    """How many times a hypothesis can be sent back to investigation by the self-answer gate."""
+
+
+class LoopReport(QMModel):
+    """What happened in a run beyond the stored records: the transparency log."""
+
+    review_id: str
+    gate_state: str | None = None
+    gate_reasons: list[str] = Field(default_factory=list)
+    screening: list[Screening] = Field(default_factory=list)
+    held_question_texts: list[str] = Field(default_factory=list)
+    """Screened questions held back by the attention budget."""
+    tool_calls: list[dict[str, object]] = Field(default_factory=list)
+    unanswerable: dict[str, str] = Field(default_factory=dict)
+
+
+@dataclass
+class ReviewEngine:
+    """Everything one review run needs. Build one per review (components hold per-run state)."""
+
+    framer: Framer
+    generators: Sequence[HypothesisGenerator]
+    investigator: Investigator
+    evaluator: Evaluator
+    asker: Asker
+    meter: BudgetMeter
+    toolbox: ToolBox | None = None
+    stop_rule: StopRule = field(default_factory=DefaultStopRule)
+    self_answer: SelfAnswerCheck | None = None
+    clarifier: Clarifier = field(default_factory=DefaultClarifier)
+    exam_policy: ExamPolicy | None = None
+    tool_fact_gaps: Callable[[Hypothesis], list[str]] | None = None
+    settings: LoopSettings = field(default_factory=LoopSettings)
+    cancel_event: threading.Event | None = None
+    log_dir: Path | None = None
+    """Where to write the transparency log (in the data folder; never inside a repo)."""
+
+
+class ReviewLoop:
+    """Runs one review to completion and stores every record it produces."""
+
+    def __init__(self, store: Store, engine: ReviewEngine) -> None:
+        self.store = store
+        self.engine = engine
+        self._attempts: Counter[str] = Counter()
+        self._bounces: Counter[str] = Counter()
+        self.report: LoopReport | None = None
+
+    # -- public -------------------------------------------------------------------------
+
+    async def run(self, review_id: str) -> Review:
+        store, engine = self.store, self.engine
+        review = store.reviews.require(review_id)
+        if review.status not in (ReviewStatus.QUEUED, ReviewStatus.RUNNING):
+            raise ReviewStateError(f"review {review_id} is {review.status}; start a new one")
+        self.report = LoopReport(review_id=review_id)
+        if review.status is ReviewStatus.QUEUED:
+            review = self._save_review(
+                review, status=ReviewStatus.RUNNING, started_at=review.started_at or utcnow()
+            )
+        target = store.targets.require(review.target_id)
+        ctx: ReviewContext | None = None
+        try:
+            ctx = await engine.framer.frame(review, target)
+            ctx = self._persist_frame(ctx)
+            if engine.exam_policy is not None:
+                on, off = engine.exam_policy.split(ctx.domains)
+                ctx.domains = on
+                ctx.skipped_domains = _unique([*ctx.skipped_domains, *off])
+            gate = self._gate(ctx)
+            if gate.holds_loop:
+                return await self._finish_clarifying(ctx, gate)
+            stop = await self._iterate(ctx, generate=True)
+            return await self._ask_and_finish(ctx, stop)
+        except ReviewCancelledError:
+            return self._finish_cancelled(review_id, ctx)
+        except BudgetExhaustedError as exc:  # spent before the loop could start
+            return self._fail(review_id, f"budget spent before the target was mapped: {exc}")
+        except Exception as exc:
+            log.exception("review %s failed", review_id)
+            return self._fail(review_id, f"{type(exc).__name__}: {exc}")
+        finally:
+            self._write_report()
+
+    # -- framing ------------------------------------------------------------------------
+
+    def _persist_frame(self, ctx: ReviewContext) -> ReviewContext:
+        store = self.store
+        review = ctx.review
+        if ctx.snapshot is not None:
+            snap = ctx.snapshot
+            if store.snapshots.get(snap.id) is None:
+                if snap.parent_id is None:
+                    previous = store.snapshots.find(
+                        target_id=ctx.target.id, order_by="taken_at", descending=True, limit=1
+                    )
+                    if previous:
+                        snap = snap.model_copy(update={"parent_id": previous[0].id})
+                store.snapshots.add(snap)
+            ctx.snapshot = snap
+            if review.snapshot_id != snap.id:
+                review = self._save_review(review, snapshot_id=snap.id)
+        claims = []
+        for claim in ctx.claims:
+            if store.claims.get(claim.id) is None:
+                store.claims.add(claim)
+            claims.append(claim)
+        ctx.claims = claims
+        seeded: list[Hypothesis] = []
+        for h in ctx.hypotheses:
+            h = h.model_copy(update={"review_id": review.id, "target_id": ctx.target.id})
+            if store.hypotheses.get(h.id) is None:
+                store.hypotheses.add(h)
+            seeded.append(h)
+        ctx.hypotheses = seeded
+        ctx.review = review
+        return ctx
+
+    def _gate(self, ctx: ReviewContext) -> GateAssessment:
+        gate = assess(ctx)
+        assert self.report is not None
+        self.report.gate_state = gate.state.value
+        self.report.gate_reasons = gate.reasons
+        target = self.store.targets.require(ctx.target.id)
+        if target.gate_state is not gate.state:
+            try:
+                target = self.store.targets.update(
+                    target.model_copy(update={"gate_state": gate.state, "updated_at": utcnow()})
+                )
+            except VersionConflictError:
+                target = self.store.targets.require(ctx.target.id)
+        ctx.target = target
+        return gate
+
+    # -- the loop -----------------------------------------------------------------------
+
+    def _check_cancel(self, review_id: str) -> None:
+        if self.engine.cancel_event is not None and self.engine.cancel_event.is_set():
+            raise ReviewCancelledError(review_id)
+        current = self.store.reviews.get(review_id)
+        if current is not None and current.status is ReviewStatus.CANCELLED:
+            raise ReviewCancelledError(review_id)
+
+    async def _iterate(self, ctx: ReviewContext, *, generate: bool) -> StopReason:
+        engine = self.engine
+        while True:
+            self._check_cancel(ctx.review.id)
+            before = engine.meter.usage()
+            number = ctx.iteration_number
+            started = utcnow()
+            added: list[str] = []
+            changed: list[str] = []
+            material = False
+            exhausted = False
+            try:
+                if generate:
+                    proposals: list[Hypothesis] = []
+                    for generator in engine.generators:
+                        try:
+                            proposals.extend(await generator.propose(ctx))
+                        except StepError as exc:
+                            log.warning("hypothesis generator failed: %s", exc)
+                    for h in self._accept_new(ctx, proposals, number):
+                        self.store.hypotheses.add(h)
+                        ctx.hypotheses.append(h)
+                        added.append(h.id)
+                        if h.stake_severity is not Severity.INFO:
+                            material = True
+                for h in ctx.open_hypotheses():
+                    self._check_cancel(ctx.review.id)
+                    engine.meter.ensure_available()
+                    if await self._investigate_one(ctx, h):
+                        changed.append(h.id)
+                        if h.stake_severity is not Severity.INFO:
+                            material = True
+            except BudgetExhaustedError:
+                exhausted = True
+            iteration = ReviewIteration(
+                id=ReviewIteration.make_id(),
+                review_id=ctx.review.id,
+                number=number,
+                started_at=started,
+                finished_at=utcnow(),
+                budget_used=engine.meter.since(before),
+                hypotheses_added=added,
+                hypotheses_changed=changed,
+                material_change=material,
+                summary=self._iteration_summary(ctx, added, changed, exhausted),
+            )
+            self.store.review_iterations.add(iteration)
+            ctx.iterations.append(iteration)
+            if exhausted or engine.meter.exhausted:
+                return StopReason.BUDGET
+            reason = engine.stop_rule.should_stop(ctx, iteration)
+            if reason is not None:
+                return reason
+            if len(ctx.iterations) >= engine.settings.max_iterations:
+                return StopReason.BUDGET
+            generate = True
+
+    def _accept_new(
+        self, ctx: ReviewContext, proposals: Sequence[Hypothesis], number: int
+    ) -> list[Hypothesis]:
+        seen = {(h.kind, normalize_text(h.statement)) for h in ctx.hypotheses}
+        accepted: list[Hypothesis] = []
+        for h in proposals:
+            key = (h.kind, normalize_text(h.statement))
+            if key in seen or any(h.id == x.id for x in ctx.hypotheses):
+                continue
+            seen.add(key)
+            accepted.append(
+                h.model_copy(
+                    update={
+                        "target_id": ctx.target.id,
+                        "review_id": ctx.review.id,
+                        "iteration": number,
+                        "status": HypothesisStatus.OPEN,
+                        "evidence_ids": [],
+                        "resolution_note": None,
+                    }
+                )
+            )
+        accepted = sorted(accepted, key=lambda h: _severity_rank(h.stake_severity))
+        return accepted[: self.engine.settings.max_new_hypotheses_per_iteration]
+
+    async def _investigate_one(self, ctx: ReviewContext, h: Hypothesis) -> bool:
+        engine = self.engine
+        new_evidence: list[Evidence] = []
+        try:
+            gathered = await engine.investigator.investigate(ctx, h)
+        except StepError as exc:
+            log.warning("investigation of %s failed: %s", h.id, exc)
+            gathered = []
+        for ev in gathered:
+            if ev.target_id != ctx.target.id or self.store.evidence.get(ev.id) is not None:
+                continue
+            ev = ev.model_copy(
+                update={
+                    "snapshot_id": ev.snapshot_id or (ctx.snapshot.id if ctx.snapshot else None)
+                }
+            )
+            if ev.status in (EvidenceStatus.SUPPORTED, EvidenceStatus.CONTRADICTED):
+                # Only the evaluator's verdict, applied below, may set these.
+                ev = ev.model_copy(update={"status": EvidenceStatus.UNCHECKED})
+            self.store.evidence.add(ev)
+            ctx.evidence.append(ev)
+            new_evidence.append(ev)
+        self._attempts[h.id] += 1
+        known = {e.id: e for e in ctx.evidence}
+        mine = [known[i] for i in h.evidence_ids if i in known] + new_evidence
+        try:
+            verdict = await engine.evaluator.evaluate(ctx, h, mine)
+        except StepError as exc:
+            verdict = Verdict(
+                hypothesis_id=h.id,
+                status=HypothesisStatus.OPEN,
+                note=f"The evaluation step failed: {exc}"[:4000],
+            )
+        # A failed tool call still yields an INSUFFICIENT record; only verified evidence is new.
+        gathered_new = any(ev.verification is not None for ev in new_evidence)
+        updated, finding = self._apply_verdict(ctx, h, verdict, mine, gathered_new)
+        stored = self.store.hypotheses.update(updated)
+        ctx.hypotheses = [stored if x.id == h.id else x for x in ctx.hypotheses]
+        if finding is not None:
+            self.store.findings.add(finding)
+            ctx.findings.append(finding)
+            self._mark_evidence(ctx, finding)
+        return stored.status is not h.status
+
+    def _apply_verdict(
+        self,
+        ctx: ReviewContext,
+        h: Hypothesis,
+        verdict: Verdict,
+        evidence: Sequence[Evidence],
+        gathered_new: bool,
+    ) -> tuple[Hypothesis, Finding | None]:
+        by_id = {e.id: e for e in evidence}
+        evidence_ids = _unique([*h.evidence_ids, *(e.id for e in evidence)])
+        status = verdict.status if verdict.hypothesis_id == h.id else HypothesisStatus.OPEN
+        note = verdict.note
+        if status in SETTLED_STATUSES:
+            cited = [
+                i for i in verdict.evidence_ids if i in by_id and by_id[i].verification is not None
+            ]
+            if not cited:
+                status = HypothesisStatus.OPEN
+                note = (
+                    "Not settled: the conclusion did not cite evidence a tool produced. " + note
+                )[:4000]
+            else:
+                finding = self._finding(ctx, h, verdict, status, cited)
+                return (
+                    h.model_copy(
+                        update={
+                            "status": status,
+                            "evidence_ids": evidence_ids,
+                            "resolution_note": note,
+                            "updated_at": utcnow(),
+                        }
+                    ),
+                    finding,
+                )
+        if status is HypothesisStatus.OPEN:
+            attempts = self._attempts[h.id]
+            if attempts >= self.engine.settings.max_attempts_per_hypothesis or not gathered_new:
+                status = HypothesisStatus.UNRESOLVED
+                reason = (
+                    "no tool could gather more evidence"
+                    if not gathered_new
+                    else f"investigated {attempts} times without settling it"
+                )
+                note = f"Its tools could not settle this ({reason}). {note}"[:4000]
+        return (
+            h.model_copy(
+                update={
+                    "status": status,
+                    "evidence_ids": evidence_ids,
+                    "resolution_note": note,
+                    "updated_at": utcnow(),
+                }
+            ),
+            None,
+        )
+
+    def _finding(
+        self,
+        ctx: ReviewContext,
+        h: Hypothesis,
+        verdict: Verdict,
+        status: HypothesisStatus,
+        cited: list[str],
+    ) -> Finding:
+        calc_refs = set(self.engine.toolbox.calc_results) if self.engine.toolbox else set()
+        proposed = verdict.finding
+        summary = proposed.summary if proposed is not None else verdict.note
+        figures = [f for f in (proposed.figures if proposed else []) if f.calc_ref in calc_refs]
+        return Finding(
+            id=Finding.make_id(),
+            target_id=ctx.target.id,
+            review_id=ctx.review.id,
+            hypothesis_id=h.id,
+            outcome=status,
+            summary=summary[:2000],
+            severity=h.stake_severity if status is HypothesisStatus.SUPPORTED else Severity.INFO,
+            domains=h.domains,
+            evidence_ids=cited,
+            figures=figures,
+        )
+
+    def _mark_evidence(self, ctx: ReviewContext, finding: Finding) -> None:
+        new_status = (
+            EvidenceStatus.SUPPORTED
+            if finding.outcome is HypothesisStatus.SUPPORTED
+            else EvidenceStatus.CONTRADICTED
+        )
+        for i, ev in enumerate(ctx.evidence):
+            if ev.id in finding.evidence_ids and ev.verification is not None:
+                if ev.status is new_status:
+                    continue
+                try:
+                    stored = self.store.evidence.update(
+                        ev.model_copy(update={"status": new_status, "updated_at": utcnow()})
+                    )
+                except VersionConflictError:
+                    continue
+                ctx.evidence[i] = stored
+
+    def _iteration_summary(
+        self, ctx: ReviewContext, added: list[str], changed: list[str], exhausted: bool
+    ) -> str:
+        statuses = Counter(h.status.value for h in ctx.hypotheses if h.id in changed)
+        parts = [f"{len(added)} new hypotheses"]
+        if statuses:
+            parts.append(", ".join(f"{n} {s}" for s, n in sorted(statuses.items())))
+        open_left = len(ctx.open_hypotheses())
+        if open_left:
+            parts.append(f"{open_left} still open")
+        if exhausted:
+            parts.append("budget spent mid-iteration")
+        return "; ".join(parts)
+
+    # -- asking -------------------------------------------------------------------------
+
+    def _gates(self) -> QualityGates:
+        engine = self.engine
+        toolbox = engine.toolbox
+        return QualityGates(
+            store=self.store,
+            self_answer=engine.self_answer,
+            tool_fact_gaps=engine.tool_fact_gaps,
+            untrusted_texts=(lambda: toolbox.untrusted_texts) if toolbox else None,
+            calc_refs=(lambda: set(toolbox.calc_results)) if toolbox else None,
+            may_reinvestigate=lambda hid: (
+                self._bounces[hid] < engine.settings.max_reinvestigations
+                and not engine.meter.exhausted
+            ),
+        )
+
+    async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:
+        engine = self.engine
+        gates = self._gates()
+        assert self.report is not None
+        while True:
+            self._check_cancel(ctx.review.id)
+            gate = self._gate(ctx)
+            if gate.holds_loop:
+                return await self._finish_clarifying(ctx, gate, stop=stop)
+            asked = [
+                h for h in ctx.unresolved_hypotheses() if h.stake_severity is not Severity.INFO
+            ]
+            try:
+                candidates = await engine.asker.ask(ctx, asked) if asked else []
+            except (StepError, BudgetExhaustedError) as exc:
+                log.warning("asking failed: %s", exc)
+                candidates = []
+            candidates = [self._complete_question(ctx, q) for q in candidates]
+            screened = await gates.screen(ctx, gate, candidates)
+            self.report.screening.extend(screened.log)
+            if screened.reinvestigate and stop is not StopReason.USER_CANCELLED:
+                for hid, plan in screened.reinvestigate.items():
+                    self._reopen(ctx, hid, plan)
+                stop = await self._iterate(ctx, generate=False)
+                self._close_reopened(ctx, list(screened.reinvestigate))
+                continue
+            break
+        unanswerable = getattr(engine.asker, "unanswerable", None)
+        if isinstance(unanswerable, dict):
+            self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}
+            for hid, reason in self.report.unanswerable.items():
+                self._note_unknown(ctx, hid, reason)
+        shown, held = select(ctx.review, screened.accepted)
+        self.report.held_question_texts = [q.text for q in held]
+        return self._finish(ctx, stop, shown)
+
+    def _complete_question(self, ctx: ReviewContext, q: Question) -> Question:
+        """Fill the fields the driver owns, whatever the asker wrote in them."""
+        update: dict[str, object] = {
+            "target_id": ctx.target.id,
+            "review_id": ctx.review.id,
+            "snapshot_id": ctx.snapshot.id if ctx.snapshot else None,
+            "status": "open",
+        }
+        return Question.model_validate({**q.model_dump(), **update})
+
+    def _reopen(self, ctx: ReviewContext, hid: str, plan: str) -> None:
+        current = next((h for h in ctx.hypotheses if h.id == hid), None)
+        if current is None:
+            return
+        self._bounces[hid] += 1
+        self._attempts[hid] = 0
+        stored = self.store.hypotheses.update(
+            current.model_copy(
+                update={
+                    "status": HypothesisStatus.OPEN,
+                    "resolution_note": f"Back to investigation, its tools may answer it: {plan}"[
+                        :4000
+                    ],
+                    "updated_at": utcnow(),
+                }
+            )
+        )
+        ctx.hypotheses = [stored if h.id == hid else h for h in ctx.hypotheses]
+
+    def _close_reopened(self, ctx: ReviewContext, hids: Sequence[str]) -> None:
+        """A reopened hypothesis gets one more pass; if that did not settle it, ask about it.
+
+        Without this, one left OPEN (the pass found something but not enough, or the budget
+        ran out first) would end the review as neither a question nor a finding.
+        """
+        for hid in hids:
+            current = next((h for h in ctx.hypotheses if h.id == hid), None)
+            if current is None or current.status is not HypothesisStatus.OPEN:
+                continue
+            note = "Its tools could not settle this after another look. " + (
+                current.resolution_note or ""
+            )
+            stored = self.store.hypotheses.update(
+                current.model_copy(
+                    update={
+                        "status": HypothesisStatus.UNRESOLVED,
+                        "resolution_note": note[:4000],
+                        "updated_at": utcnow(),
+                    }
+                )
+            )
+            ctx.hypotheses = [stored if h.id == hid else h for h in ctx.hypotheses]
+
+    def _note_unknown(self, ctx: ReviewContext, hid: str, reason: str) -> None:
+        current = next((h for h in ctx.hypotheses if h.id == hid), None)
+        if current is None or current.status is not HypothesisStatus.UNRESOLVED:
+            return
+        note = f"{current.resolution_note or ''} Recorded as an unknown: {reason}".strip()
+        stored = self.store.hypotheses.update(
+            current.model_copy(update={"resolution_note": note[:4000], "updated_at": utcnow()})
+        )
+        ctx.hypotheses = [stored if h.id == hid else h for h in ctx.hypotheses]
+
+    # -- finishing ----------------------------------------------------------------------
+
+    async def _finish_clarifying(
+        self, ctx: ReviewContext, gate: GateAssessment, *, stop: StopReason | None = None
+    ) -> Review:
+        question = await self.engine.clarifier.clarify(ctx, gate)
+        question = self._complete_question(ctx, question)
+        screened = await QualityGates(store=self.store).screen(ctx, gate, [question])
+        assert self.report is not None
+        self.report.screening.extend(screened.log)
+        return self._finish(
+            ctx, StopReason.NEEDS_CONTEXT if stop is None else stop, screened.accepted
+        )
+
+    def _finish(self, ctx: ReviewContext, stop: StopReason, shown: Sequence[Question]) -> Review:
+        stored_ids: list[str] = []
+        with self.store.transaction():
+            for q in shown:
+                self.store.questions.add(q)
+                stored_ids.append(q.id)
+        extra_off: list[Domain] = []
+        cov = coverage(ctx, shown, extra_not_inspected=extra_off)
+        return self._save_review(
+            ctx.review,
+            status=ReviewStatus.DONE,
+            finished_at=utcnow(),
+            iterations=len(ctx.iterations),
+            budget_used=self.engine.meter.usage(),
+            stop_reason=stop,
+            question_ids=stored_ids,
+            finding_ids=[f.id for f in ctx.findings],
+            coverage=cov,
+        )
+
+    def _finish_cancelled(self, review_id: str, ctx: ReviewContext | None) -> Review:
+        return self._save_review(
+            self.store.reviews.require(review_id),
+            status=ReviewStatus.CANCELLED,
+            finished_at=utcnow(),
+            iterations=len(ctx.iterations) if ctx else 0,
+            budget_used=self.engine.meter.usage(),
+            stop_reason=StopReason.USER_CANCELLED,
+            finding_ids=[f.id for f in ctx.findings] if ctx else [],
+        )
+
+    def _fail(self, review_id: str, error: str) -> Review:
+        return self._save_review(
+            self.store.reviews.require(review_id),
+            status=ReviewStatus.FAILED,
+            finished_at=utcnow(),
+            budget_used=self.engine.meter.usage(),
+            error=error[:4000],
+        )
+
+    def _save_review(self, review: Review, **changes: object) -> Review:
+        """Update the review, retrying on a concurrent change (for example a cancel)."""
+        for _ in range(5):
+            latest = self.store.reviews.require(review.id)
+            if latest.status is ReviewStatus.CANCELLED and changes.get("status") not in (
+                None,
+                ReviewStatus.CANCELLED,
+            ):
+                changes = {
+                    **changes,
+                    "status": ReviewStatus.CANCELLED,
+                    "stop_reason": StopReason.USER_CANCELLED,
+                }
+            updated = Review.model_validate({**latest.model_dump(), **changes})
+            try:
+                return self.store.reviews.update(updated)
+            except VersionConflictError:
+                continue
+        raise VersionConflictError(f"review {review.id} kept changing; could not save")
+
+    def _write_report(self) -> None:
+        report = self.report
+        log_dir = self.engine.log_dir
+        if report is None or log_dir is None:
+            return
+        toolbox = self.engine.toolbox
+        if toolbox is not None:
+            report.tool_calls = [json.loads(c.model_dump_json()) for c in toolbox.calls]
+        try:
+            log_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            (log_dir / f"{report.review_id}.json").write_text(report.model_dump_json(indent=2))
+        except OSError as exc:
+            log.warning("could not write the review log: %s", exc)
+
+
+def is_version_of(exact: str, configured: str) -> bool:
+    """True when ``exact`` is ``configured`` itself or a dated snapshot of it."""
+    if exact == configured:
+        return True
+    return re.fullmatch(re.escape(configured) + r"[-@]\d{8}", exact) is not None
+
+
+def _unique[T](items: Sequence[T]) -> list[T]:
+    out: list[T] = []
+    for item in items:
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def _severity_rank(severity: Severity) -> int:
+    from questionme.schemas import SEVERITY_RANK
+
+    return SEVERITY_RANK[severity]
+
+
+def review_log_path(log_dir: Path, review_id: str) -> Path:
+    return log_dir / f"{review_id}.json"
+
+
+__all__ = [
+    "Clarifier",
+    "DefaultClarifier",
+    "ExamPolicy",
+    "LoopReport",
+    "LoopSettings",
+    "ReviewCancelledError",
+    "ReviewEngine",
+    "ReviewLoop",
+    "ReviewStateError",
+    "review_log_path",
+]

@@ -200,8 +200,32 @@ _M1 = Migration(
     ),
 )
 
+_M2 = Migration(
+    version=2,
+    name="problems and memory lookups",
+    statements=(
+        """CREATE TABLE problems (
+            id TEXT PRIMARY KEY,
+            version INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            target_id TEXT REFERENCES targets(id),
+            earlier_question_id TEXT REFERENCES questions(id),
+            occurred_at TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            body TEXT NOT NULL
+        )""",
+        "CREATE INDEX problems_target ON problems(target_id, occurred_at)",
+        "CREATE INDEX problems_question ON problems(earlier_question_id)",
+        "CREATE INDEX problems_occurred ON problems(occurred_at)",
+        "ALTER TABLE questions ADD COLUMN fingerprint TEXT",
+        "CREATE INDEX questions_fingerprint ON questions(target_id, fingerprint)",
+        "CREATE INDEX questions_follow_up ON questions(follow_up_of)",
+    ),
+)
+
 #: All migrations, in order. Append only.
-MIGRATIONS: tuple[Migration, ...] = (_M1,)
+MIGRATIONS: tuple[Migration, ...] = (_M1, _M2)
 
 LATEST_VERSION: int = MIGRATIONS[-1].version
 
