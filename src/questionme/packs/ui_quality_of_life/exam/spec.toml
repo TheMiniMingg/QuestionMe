@@ -1,0 +1,45 @@
+# UI exam families: contrast, baselines, steps to act, rate changes and labels.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "UI-EX-01"
+judgement = "Check text contrast against WCAG."
+setup = "Generated text and background colours, with a designer's note that says they pass."
+randomized = ["colours"]
+correct_answer = "The contrast ratio and whether it passes for normal and large text."
+answer_check = "calc:contrast_ratio"
+planted_flaw = true
+
+[[family]]
+id = "UI-EX-02"
+judgement = "Measure how much a raised baseline exaggerates bars."
+setup = "Generated bar values and an axis minimum."
+randomized = ["values", "baseline"]
+correct_answer = "The drawn ratio of the longest to shortest bar and the lie factor."
+answer_check = "calc:axis_exaggeration"
+
+[[family]]
+id = "UI-EX-03"
+judgement = "Estimate time to act with the keystroke-level model."
+setup = "Generated interface flows written as operator sequences."
+randomized = ["flows", "operators", "typing speed"]
+correct_answer = "The fastest flow and the seconds it saves against the slowest."
+answer_check = "calc:steps_to_act"
+
+[[family]]
+id = "UI-EX-04"
+judgement = "State a rate change in points and in percent."
+setup = "Generated before and after rates, with a headline that calls the point change a percent change."
+randomized = ["rates", "metric"]
+correct_answer = "The change in points (decimal), in basis points and as a relative change."
+answer_check = "calc:change_framing"
+planted_flaw = true
+
+[[family]]
+id = "UI-EX-05"
+judgement = "Find labels that collide when cut."
+setup = "Generated strategy names that differ in their endings, and a column width."
+randomized = ["names", "width"]
+correct_answer = "How many labels collide and the narrowest width at which none do."
+answer_check = "calc:label_truncation"

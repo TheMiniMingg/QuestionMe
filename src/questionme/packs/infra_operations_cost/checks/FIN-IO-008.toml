@@ -1,0 +1,64 @@
+id = "FIN-IO-008"
+title = "Availability promised above what the dependencies allow"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["reliability"]
+sources = ["treynor-et-al-2017", "beyer-2016"]
+
+[applies_when]
+text = "A system with an uptime target that depends on several services."
+target_tags = ["system", "engine", "pipeline"]
+
+[[context_needed]]
+fact = "computed_availability"
+type = "float"
+source = "tool"
+description = "Availability of the chain of required components, with any redundancy."
+
+[[context_needed]]
+fact = "target_availability"
+type = "float"
+source = "tool"
+description = "The availability the system promises or assumes."
+
+[investigate]
+steps = [
+  "List the components every run needs and their measured or stated availability.",
+  "Combine them in series, allowing for redundant copies.",
+]
+calcs = ["service_availability"]
+
+[trigger]
+expr = "computed_availability < target_availability"
+text = "The dependencies together are less available than the target."
+
+[finding]
+pattern = "Availability of the chain: {computed_availability}. Target: {target_availability}."
+
+[question]
+pattern = "Which dependency breaks the target, and is there a fallback when it is down?"
+why_it_matters = "Each required dependency's downtime adds up; the target cannot be met without redundancy or a fallback."
+
+[resolving_evidence]
+text = "A fallback or second source for the weakest link, or a target the chain can meet."
+
+[[reopen]]
+fact = "computed_availability"
+change = "absolute"
+threshold = 0.001
+
+[[fixtures]]
+name = "chain below target"
+expect = "triggered"
+facts = { computed_availability = 0.994, target_availability = 0.999 }
+
+[[fixtures]]
+name = "meets it"
+expect = "clear"
+facts = { computed_availability = 0.9995, target_availability = 0.999 }
+
+[[fixtures]]
+name = "components unknown"
+expect = "insufficient_context"
+facts = { target_availability = 0.999 }

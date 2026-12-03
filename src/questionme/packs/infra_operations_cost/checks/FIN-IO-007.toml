@@ -1,0 +1,73 @@
+id = "FIN-IO-007"
+title = "Retries that multiply load on a failing dependency"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["reliability"]
+sources = ["brooker-retries", "nygard-2018"]
+
+[applies_when]
+text = "Services or jobs that retry calls to each other or to a provider."
+target_tags = ["system", "code", "pipeline"]
+
+[[context_needed]]
+fact = "worst_case_multiplier"
+type = "float"
+source = "tool"
+description = "Attempts at the bottom per top-level call when everything fails."
+
+[[context_needed]]
+fact = "has_backoff_and_jitter"
+type = "bool"
+source = "tool"
+description = "Whether every retry layer backs off with jitter and caps total attempts."
+
+[investigate]
+steps = [
+  "Read retry settings at each layer of the call path.",
+  "Compute expected and worst-case attempts at the bottom.",
+]
+calcs = ["retry_amplification"]
+
+[trigger]
+expr = "worst_case_multiplier >= 8 and not has_backoff_and_jitter"
+text = "A failure at the bottom can be retried eight or more times over, without backoff."
+
+[finding]
+pattern = "Worst-case attempts per call: {worst_case_multiplier}. Backoff with jitter: {has_backoff_and_jitter}."
+
+[question]
+pattern = "When the provider slows down, do the retries give it room to recover or keep it down?"
+why_it_matters = "Stacked retries turn a brief slowdown into an overload, and the same retries can trip the provider's rate limit."
+
+[resolving_evidence]
+text = "Retries at one layer only, with backoff, jitter and a retry budget."
+
+[[reopen]]
+fact = "worst_case_multiplier"
+change = "relative"
+threshold = 0.5
+
+[[reopen]]
+fact = "has_backoff_and_jitter"
+change = "any"
+
+[[fixtures]]
+name = "three layers of 3 retries"
+expect = "triggered"
+facts = { worst_case_multiplier = 64.0, has_backoff_and_jitter = false }
+
+[[fixtures]]
+name = "backed off"
+expect = "clear"
+facts = { worst_case_multiplier = 64.0, has_backoff_and_jitter = true }
+
+[[fixtures]]
+name = "single retry"
+expect = "clear"
+facts = { worst_case_multiplier = 2.0, has_backoff_and_jitter = false }
+
+[[fixtures]]
+name = "settings not read"
+expect = "insufficient_context"
+facts = { has_backoff_and_jitter = false }

@@ -1,0 +1,64 @@
+id = "FIN-TX-010"
+title = "Naked options sized by their premium"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["margin_and_accounts"]
+sources = ["finra-4210"]
+
+[applies_when]
+text = "Sizing or return-on-capital figures for uncovered short options."
+target_tags = ["options", "sizing", "risk"]
+
+[[context_needed]]
+fact = "capital_assumed"
+type = "float"
+source = "tool"
+description = "Capital the plan assumes the short options tie up."
+
+[[context_needed]]
+fact = "margin_requirement"
+type = "float"
+source = "tool"
+description = "Margin the uncovered short options require under the rule."
+
+[investigate]
+steps = [
+  "Compute the margin requirement of each uncovered short option.",
+  "Compare with the capital the plan divides by.",
+]
+calcs = ["short_option_margin"]
+
+[trigger]
+expr = "margin_requirement > 1.5 * capital_assumed"
+text = "Required margin is more than one and a half times the capital the plan assumes."
+
+[finding]
+pattern = "Capital assumed: {capital_assumed}. Margin required: {margin_requirement}."
+
+[question]
+pattern = "What is the return on the margin actually held, and how much more is called if the stock moves toward the strike?"
+why_it_matters = "Return on premium overstates return on capital, and the requirement grows as the option moves into the money."
+
+[resolving_evidence]
+text = "Returns and sizing restated on the real requirement, with room for it to grow."
+
+[[reopen]]
+fact = "margin_requirement"
+change = "relative"
+threshold = 0.2
+
+[[fixtures]]
+name = "premium-sized"
+expect = "triggered"
+facts = { capital_assumed = 380.0, margin_requirement = 4380.0 }
+
+[[fixtures]]
+name = "sized on margin"
+expect = "clear"
+facts = { capital_assumed = 4500.0, margin_requirement = 4380.0 }
+
+[[fixtures]]
+name = "requirement not computed"
+expect = "insufficient_context"
+facts = { capital_assumed = 380.0 }

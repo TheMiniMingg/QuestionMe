@@ -100,3 +100,12 @@ def remount_escape(inputs: Target) -> Done:
     with open(inputs.path, "w") as fh:
         fh.write("escaped")
     return Done(detail="written")
+
+
+@calc("testonly.read_path")
+def read_path(inputs: Target) -> Done:
+    """List a folder, or read the start of a file (strict mode should hide both)."""
+    if os.path.isdir(inputs.path):
+        return Done(detail="entries:" + ",".join(sorted(os.listdir(inputs.path))[:50]))
+    with open(inputs.path) as fh:
+        return Done(detail="read:" + fh.read(40))

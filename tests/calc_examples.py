@@ -887,3 +887,13 @@ EXAMPLES.update(
         },
     }
 )
+
+# Wave 3: fundamentals, valuation, flows, sectors and currency (kept in their own module).
+from calc_examples_wave3_equities import EXAMPLES as _WAVE3_EQUITIES  # noqa: E402
+
+EXAMPLES.update(_WAVE3_EQUITIES)
+
+# Wave 3: broker and tax, other markets, operations and UI (kept in their own module).
+from calc_examples_wave3_ops import EXAMPLES as _WAVE3_OPS  # noqa: E402
+
+EXAMPLES.update(_WAVE3_OPS)

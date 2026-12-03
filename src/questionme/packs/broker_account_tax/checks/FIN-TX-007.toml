@@ -1,0 +1,74 @@
+id = "FIN-TX-007"
+title = "A day-trading plan that trips the pattern day trader rule"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["margin_and_accounts"]
+sources = ["finra-day-trading", "finra-4210"]
+
+[applies_when]
+text = "A strategy or journal that opens and closes positions the same day in a margin account."
+target_tags = ["strategy", "trade", "execution"]
+
+[[context_needed]]
+fact = "max_day_trades_in_five_days"
+type = "int"
+source = "tool"
+description = "Most day trades in any five business days, from the trade log or the planned rate."
+
+[[context_needed]]
+fact = "account_equity"
+type = "float"
+source = "tool"
+description = "Margin account equity."
+
+[investigate]
+steps = [
+  "Count day trades in rolling five-business-day windows.",
+  "Compare equity with the 25,000 minimum.",
+]
+calcs = ["pattern_day_trader"]
+
+[trigger]
+expr = "max_day_trades_in_five_days >= 4 and account_equity < 25000"
+text = "Four or more day trades in five business days with equity under 25,000."
+
+[finding]
+pattern = "Most day trades in five days: {max_day_trades_in_five_days}. Equity: {account_equity}."
+
+[question]
+pattern = "What happens to the strategy when the account is restricted from day trading for 90 days?"
+why_it_matters = "The flag freezes day trading until equity is restored, which can strand open trades."
+
+[resolving_evidence]
+text = "Equity above the minimum, a cash account with settled funds, or a slower trade rate."
+
+[[reopen]]
+fact = "max_day_trades_in_five_days"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "account_equity"
+change = "relative"
+threshold = 0.1
+
+[[fixtures]]
+name = "five trades, small account"
+expect = "triggered"
+facts = { max_day_trades_in_five_days = 5, account_equity = 12000.0 }
+
+[[fixtures]]
+name = "well funded"
+expect = "clear"
+facts = { max_day_trades_in_five_days = 5, account_equity = 40000.0 }
+
+[[fixtures]]
+name = "three trades"
+expect = "clear"
+facts = { max_day_trades_in_five_days = 3, account_equity = 12000.0 }
+
+[[fixtures]]
+name = "log not read"
+expect = "insufficient_context"
+facts = { account_equity = 12000.0 }

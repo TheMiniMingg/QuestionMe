@@ -1,0 +1,73 @@
+id = "FIN-IC-005"
+title = "Holders own a contract, not the operating business"
+version = "0.1.0"
+severity = "critical"
+kind = "assumption"
+knowledge = ["ownership_and_control"]
+sources = ["sec-china-issuers-2021"]
+
+[applies_when]
+text = "A position in a company that runs its main business through contractual arrangements (a variable interest entity)."
+target_tags = ["position", "stock", "research"]
+
+[[context_needed]]
+fact = "contract_revenue_share"
+type = "float"
+source = "tool"
+description = "Share of revenue earned through contractual arrangements rather than owned subsidiaries."
+
+[[context_needed]]
+fact = "thesis_mentions_structure"
+type = "bool"
+source = "tool"
+description = "Whether the thesis discusses the structure and its legal risk."
+
+[investigate]
+steps = [
+  "Read the structure diagram and risk factors in the annual report.",
+  "Compute the share of revenue earned through the contractual entities.",
+]
+calcs = ["ownership_structure"]
+
+[trigger]
+expr = "contract_revenue_share > 0.25 and not thesis_mentions_structure"
+text = "Over a quarter of revenue comes through contractual arrangements and the thesis does not mention it."
+
+[finding]
+pattern = "Revenue through contractual arrangements: {contract_revenue_share}. Thesis mentions the structure: {thesis_mentions_structure}."
+
+[question]
+pattern = "What is the position worth if the contracts are found unenforceable or the arrangement is disallowed?"
+why_it_matters = "Holders own a holding company with contracts, not the operating business; if the contracts fail, holders may be left with little."
+
+[resolving_evidence]
+text = "A position size and valuation that allow for losing the contractual businesses."
+
+[[reopen]]
+fact = "contract_revenue_share"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "thesis_mentions_structure"
+change = "any"
+
+[[fixtures]]
+name = "all revenue via contracts"
+expect = "triggered"
+facts = { contract_revenue_share = 0.9, thesis_mentions_structure = false }
+
+[[fixtures]]
+name = "risk addressed"
+expect = "clear"
+facts = { contract_revenue_share = 0.9, thesis_mentions_structure = true }
+
+[[fixtures]]
+name = "owned subsidiaries"
+expect = "clear"
+facts = { contract_revenue_share = 0.0, thesis_mentions_structure = false }
+
+[[fixtures]]
+name = "structure not read"
+expect = "insufficient_context"
+facts = { thesis_mentions_structure = false }

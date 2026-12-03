@@ -215,6 +215,14 @@ def test_power_matches_cohen_table() -> None:
     assert out.n_needed == 34
 
 
+def test_power_minimum_detectable_effect_at_any_n() -> None:
+    # statsmodels returns a one-element array for some n; the output must still be a float
+    out = run("stats.power_analysis", test="one_sample_t", n=120, effect_size=0.45,
+              effect_that_matters=0.45, observed_p_value=0.5721)  # fmt: skip
+    assert 0.2 < out.minimum_detectable_effect < 0.3
+    assert out.can_rule_out_effect_that_matters is True
+
+
 def test_clt_error_shrinks_with_n() -> None:
     small = run("stats.clt_approximation_error", distribution="lognormal", sigma=1.0, n=5,
                 replications=40_000)  # fmt: skip

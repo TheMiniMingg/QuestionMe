@@ -5,7 +5,8 @@ Components never touch a connector or the sandbox directly; they go through a
 
 * refuses any connector that exposes a write-like method (rule 4: read-only to every target);
 * charges every call to the review's :class:`~questionme.review.budget.BudgetMeter`;
-* runs only tested calculation functions (model-written code waits until roadmap step 6);
+* runs tested calculation functions and, when the sandbox can run it under OS isolation,
+  short model-written calculations (roadmap step 6), labelled model-written everywhere;
 * logs every call (:attr:`ToolBox.calls`) for the transparency view; and
 * turns results into :class:`~questionme.schemas.Evidence` whose verification cites the call
   that produced it, so a hypothesis can only be settled by something a tool actually did.
@@ -29,6 +30,7 @@ from questionme.connectors.base import (
     write_like_methods,
 )
 from questionme.review.budget import BudgetMeter
+from questionme.sandbox import model_code as model_code_mod
 from questionme.sandbox.base import (
     CalcRegistry,
     CalcRequest,
@@ -60,6 +62,8 @@ class ToolKind(StrEnum):
     LIST = "list"
     FETCH = "fetch"
     CALC = "calc"
+    CODE = "code"
+    """A model-written calculation, run only in the OS-isolated sandbox."""
 
 
 class ToolCall(QMModel):
@@ -71,6 +75,8 @@ class ToolCall(QMModel):
     locator: str | None = None
     function: str | None = None
     inputs: dict[str, JSONValue] | None = None
+    code: str | None = None
+    """The source of a model-written calculation, kept for the transparency log."""
     ok: bool = False
     error: str | None = None
     started_at: AwareDatetime = Field(default_factory=utcnow)
@@ -116,6 +122,7 @@ class ToolBox:
         calc: CalcRegistry | None = None,
         sandbox: SandboxRunner | None = None,
         meter: BudgetMeter | None = None,
+        model_code: bool = False,
     ) -> None:
         for connector in connectors:
             bad = write_like_methods(connector)
@@ -128,6 +135,7 @@ class ToolBox:
         self.calc_registry = calc
         self.sandbox = sandbox
         self.meter = meter
+        self._model_code = model_code
         self.calls: list[ToolCall] = []
         self.calc_results: dict[str, CalcResult] = {}
         """Successful calculations by ``calc:<run id>``: the only source of figures."""
@@ -179,7 +187,27 @@ class ToolBox:
                         input_schema=schema,
                     )
                 )
+        if self.model_code_enabled:
+            specs.append(
+                ToolSpec(
+                    kind=ToolKind.CODE,
+                    name="code",
+                    description=(
+                        "Only when no tested calculation fits: a short Python calculation you "
+                        "write. Define compute(inputs) returning a dict of named numbers; "
+                        "inputs is the JSON you pass. May import math, statistics, numpy, "
+                        "scipy, pandas and statsmodels; no files, network or other modules. "
+                        "Runs isolated; results are labelled model-written."
+                    ),
+                )
+            )
         return specs
+
+    @property
+    def model_code_enabled(self) -> bool:
+        """Model-written calculations are offered only when asked for and the sandbox runs
+        them under OS isolation."""
+        return self._model_code and bool(getattr(self.sandbox, "accepts_model_code", False))
 
     def calc_names(self) -> list[str]:
         return self.calc_registry.names() if self.calc_registry is not None else []
@@ -261,6 +289,44 @@ class ToolBox:
         self.calls.append(call)
         return result
 
+    async def calc_code(self, code: str, inputs: dict[str, JSONValue]) -> ToolOutcome:
+        """Run a model-written calculation in the OS-isolated sandbox (never in-process)."""
+        self._charge()
+        name = model_code_mod.function_name(code)
+        call = ToolCall(
+            kind=ToolKind.CODE,
+            function=name,
+            inputs=inputs,
+            code=code[: model_code_mod.MAX_CODE_CHARS],
+        )
+        started = time.monotonic()
+        result = ToolOutcome(call=call)
+        try:
+            if not self.model_code_enabled or self.sandbox is None:
+                raise PermissionError(
+                    "model-written calculations are off (they need the OS-isolated sandbox)"
+                )
+            check = model_code_mod.check_code(code)
+            if not check.ok:
+                raise ValueError(check.error)
+            request = CalcRequest(
+                function=name, inputs=inputs, origin=CodeOrigin.MODEL_WRITTEN, code=code
+            )
+            calc = await asyncio.to_thread(self.sandbox.run, request)
+            if calc.origin is not CodeOrigin.MODEL_WRITTEN or not calc.sandboxed:
+                raise RuntimeError("the sandbox did not run the code as model-written")
+            result.calc = calc
+            call.ok = calc.ok
+            call.error = calc.error
+            call.calc_ref = calc.ref if calc.ok else None
+            if calc.ok:
+                self.calc_results[calc.ref] = calc
+        except Exception as exc:  # a refused or failed calculation is recorded, not raised
+            call.error = f"{type(exc).__name__}: {exc}"
+        call.duration_ms = int((time.monotonic() - started) * 1000)
+        self.calls.append(call)
+        return result
+
     async def _run_calc(self, function: str, inputs: dict[str, JSONValue]) -> CalcResult:
         if self.calc_registry is None or function not in self.calc_registry:
             raise KeyError(f"no tested calculation named {function!r}")
@@ -309,26 +375,37 @@ class ToolBox:
         sources: list[SourceRef] = []
         verification: Verification | None = None
         purpose = " ".join(purpose.split())[:300] or "investigation"
-        if call.kind is ToolKind.CALC:
+        if call.kind in (ToolKind.CALC, ToolKind.CODE):
             calc = outcome.calc
-            what = f"Calculation {call.function}"
+            written = call.kind is ToolKind.CODE
+            what = (
+                f"Model-written calculation {call.function} (not a tested function)"
+                if written
+                else f"Calculation {call.function}"
+            )
             if outcome.ok and calc is not None:
+                how = "sandboxed" if calc.sandboxed else "in-process tested function"
                 summary = (
-                    f"{what} ({'sandboxed' if calc.sandboxed else 'in-process tested function'})"
-                    f" for: {purpose}. Inputs {_compact(calc.inputs)}; "
+                    f"{what} ({how}) for: {purpose}. Inputs {_compact(calc.inputs)}; "
                     f"outputs {_compact(calc.outputs or {})}."
                 )
+                if written and call.code:
+                    summary += f" Code: {_compact(call.code, 800)}"
                 verification = Verification(
                     method=VerificationMethod.SANDBOX,
                     check_ref=calc.ref,
-                    scope=f"{call.function} on the inputs listed in this evidence",
+                    scope=(
+                        f"model-written code {call.function} (untested) on the inputs listed"
+                        if written
+                        else f"{call.function} on the inputs listed in this evidence"
+                    ),
                 )
                 sources.append(
                     SourceRef(
                         kind=SourceKind.SANDBOX,
                         locator=calc.ref,
-                        title=call.function,
-                        untrusted=False,
+                        title=f"{call.function} (model-written)" if written else call.function,
+                        untrusted=written,
                     )
                 )
             else:

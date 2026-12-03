@@ -38,6 +38,29 @@ jobs:
         run: uv run pyright
       - name: Tests (fail if a test writes inside the repo)
         run: uv run pytest
+      - name: Sandbox denials (macOS, on failure)
+        if: failure() && runner.os == 'macOS'
+        run: |
+          log show --last 15m --style compact \
+            --predicate 'sender == "Sandbox" OR eventMessage CONTAINS "deny("' \
+            | grep -i "deny" | grep -i "python" | tail -n 100 || true
+          echo "--- strict profile, run directly"
+          uv run python - <<'PY' || true
+          import os, subprocess, sys, tempfile
+          from questionme.sandbox.isolation import (
+              default_hide_paths, default_keep_paths, macos_strict_profile, safe_keep_paths)
+          scratch = os.path.realpath(tempfile.mkdtemp())
+          keep = (*safe_keep_paths(default_keep_paths([]), default_hide_paths()), scratch)
+          profile = macos_strict_profile(scratch, sys.executable, keep)
+          print(profile)
+          for code in ("print(1)", "import numpy; print(numpy.__version__)"):
+              r = subprocess.run(["sandbox-exec", "-p", profile, sys.executable, "-I", "-c", code],
+                                 capture_output=True, text=True)
+              print(code, "->", r.returncode, r.stdout[-500:], r.stderr[-3000:])
+          PY
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+          f=$(ls -t ~/Library/Logs/DiagnosticReports/python* 2>/dev/null | head -1)
+          [ -n "$f" ] && head -c 6000 "$f" || true
       - name: CLI smoke test
         run: |
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"

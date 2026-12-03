@@ -7,7 +7,10 @@ file-size limits, and a throwaway scratch folder in the data directory (never in
 working tree). :class:`InProcessRunner` runs tested functions in the caller's process and
 labels results ``sandboxed=False``.
 
-Model-written code (roadmap step 6) is refused by both for now.
+Model-written code (roadmap step 6) runs only in :class:`SubprocessSandbox`, only under an
+OS isolation layer (never the plain-process fallback), and with that layer in its strict
+mode: reads limited to the Python installation (see ``isolation.py``). Its results carry
+``origin=model_written``. :class:`InProcessRunner` always refuses it.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.sandbox import model_code
 from questionme.sandbox.base import (
     CalcRegistry,
     CalcRequest,
@@ -36,8 +40,13 @@ from questionme.sandbox.base import (
 from questionme.sandbox.isolation import (
     DEFAULT_DOCKER_IMAGE,
     Isolation,
+    StrictPaths,
     available,
     best_available,
+    default_hide_paths,
+    default_keep_paths,
+    linux_hide_plan,
+    safe_keep_paths,
     wrap_command,
 )
 from questionme.schemas import new_id, utcnow
@@ -46,14 +55,28 @@ from questionme.schemas import new_id, utcnow
 STARTUP_ALLOWANCE_S = 20.0
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
 
-_MODEL_WRITTEN_REFUSAL = (
-    "model-written code is not enabled yet (roadmap step 6); only tested functions run"
-)
+_MODEL_WRITTEN_REFUSAL = "model-written code runs only in the isolated sandbox runner"
 
 
 def _refuse_untested(request: CalcRequest) -> None:
     if request.origin is not CodeOrigin.TESTED or request.code is not None:
         raise SandboxError(_MODEL_WRITTEN_REFUSAL)
+
+
+def _check_model_request(request: CalcRequest) -> None:
+    """A model-written request names its code by hash and carries the code; a tested one
+    carries none."""
+    if request.origin is CodeOrigin.TESTED:
+        if request.code is not None:
+            raise SandboxError("a tested calculation request must not carry code")
+        return
+    if not request.code:
+        raise SandboxError("a model-written calculation request needs its code")
+    if request.function != model_code.function_name(request.code):
+        raise SandboxError(
+            "a model-written calculation runs under model.code_<hash of its code>, "
+            f"expected {model_code.function_name(request.code)!r}"
+        )
 
 
 def _new_run_id() -> str:
@@ -71,7 +94,12 @@ class SubprocessSandbox:
     ``isolation`` is ``"auto"`` (the strongest available) or a specific backend. With
     ``require_isolation`` the runner refuses to fall back to a plain process.
     ``extra_paths`` and ``extra_modules`` are imported by the worker before it runs, so a
-    host (or a test) can register more calculations; the worker never receives code.
+    host (or a test) can register more calculations.
+
+    ``allow_model_code`` lets requests with ``origin=model_written`` run, and only when an
+    OS isolation layer applies; the worker then runs in strict mode (reads limited to the
+    Python installation, private folders hidden). ``strict_isolation`` applies strict mode
+    to tested functions as well.
     """
 
     def __init__(
@@ -89,6 +117,8 @@ class SubprocessSandbox:
         scratch_root: Path | None = None,
         audit_guard: bool = True,
         startup_allowance_s: float = STARTUP_ALLOWANCE_S,
+        allow_model_code: bool = True,
+        strict_isolation: bool = False,
     ) -> None:
         if isolation == "auto":
             iso = best_available(docker_image)
@@ -112,11 +142,19 @@ class SubprocessSandbox:
         self._scratch_root = scratch_root
         self._audit_guard = audit_guard
         self.startup_allowance_s = startup_allowance_s
+        self.allow_model_code = allow_model_code
+        self.strict_isolation = strict_isolation
+        """Run tested functions in strict mode too (model-written code always is)."""
 
     @property
     def sandboxed(self) -> bool:
         """True when an OS isolation layer applies (not just the in-process guard)."""
         return self.isolation is not Isolation.PROCESS
+
+    @property
+    def accepts_model_code(self) -> bool:
+        """True when model-written code may run here: allowed, and OS-isolated."""
+        return self.allow_model_code and self.sandboxed and self._audit_guard
 
     def _scratch_base(self) -> Path:
         base = self._scratch_root or (data_dir() / "sandbox")
@@ -125,7 +163,15 @@ class SubprocessSandbox:
         return base
 
     def run(self, request: CalcRequest) -> CalcResult:
-        _refuse_untested(request)
+        _check_model_request(request)
+        model = request.origin is CodeOrigin.MODEL_WRITTEN
+        if model and not self.accepts_model_code:
+            raise SandboxError(
+                "model-written code needs an OS sandbox (macOS sandbox-exec, Linux user "
+                "namespaces or the questionme-sandbox Docker image) and is switched off here"
+                if self.allow_model_code
+                else "model-written code is switched off (settings: sandbox.model_code)"
+            )
         run_id = _new_run_id()
         started_at = utcnow()
         t0 = time.monotonic()
@@ -142,7 +188,11 @@ class SubprocessSandbox:
                 **kw,  # type: ignore[arg-type]
             )
 
-        if self.registry is not None and request.function not in self.registry:
+        if model:
+            check = model_code.check_code(request.code or "")
+            if not check.ok:
+                return result(ok=False, error=check.error)
+        elif self.registry is not None and request.function not in self.registry:
             return result(ok=False, error=f"no tested calculation named {request.function!r}")
         scratch = os.path.realpath(tempfile.mkdtemp(prefix=f"{run_id}-", dir=self._scratch_base()))
         try:
@@ -155,8 +205,10 @@ class SubprocessSandbox:
         if docker:
             os.chmod(scratch, 0o777)  # noqa: S103 - the container's unprivileged user writes here
         nonce = secrets.token_hex(16)
+        model = request.origin is CodeOrigin.MODEL_WRITTEN
         payload = {
             "nonce": nonce,
+            "code": request.code if model else None,
             "function": request.function,
             "inputs": request.inputs,
             "scratch": "/scratch" if docker else scratch,
@@ -169,6 +221,13 @@ class SubprocessSandbox:
         }
         worker = [self.python, "-I", "-B", "-m", "questionme.sandbox.worker"]
         name = f"qm-sandbox-{run_id}" if docker else None
+        strict = None
+        if (model or self.strict_isolation) and not docker:
+            hide = default_hide_paths()
+            strict = StrictPaths(
+                keep=(*safe_keep_paths(default_keep_paths(self.extra_paths), hide), scratch),
+                hide=hide,
+            )
         cmd = wrap_command(
             self.isolation,
             worker,
@@ -176,6 +235,7 @@ class SubprocessSandbox:
             docker_image=self.docker_image,
             docker_name=name,
             memory_mb=self.memory_mb,
+            strict=strict,
         )
         env = {
             "PATH": "/usr/bin:/bin",
@@ -190,6 +250,8 @@ class SubprocessSandbox:
             "VECLIB_MAXIMUM_THREADS": "1",
             "MPLCONFIGDIR": scratch,
         }
+        if strict is not None and self.isolation is Isolation.LINUX_NAMESPACES:
+            env["QM_PLAN"] = linux_hide_plan(strict.hide, strict.keep)
         if docker:
             env["PATH"] = os.environ.get("PATH", env["PATH"])
             env["HOME"] = os.environ.get("HOME", scratch)
@@ -296,6 +358,12 @@ class InProcessRunner:
         )
 
 
-def default_runner(*, require_isolation: bool = False) -> SubprocessSandbox:
-    """The sandbox a review should use: the strongest isolation this machine offers."""
-    return SubprocessSandbox(require_isolation=require_isolation)
+def default_runner(
+    *, require_isolation: bool = False, allow_model_code: bool = True
+) -> SubprocessSandbox:
+    """The sandbox a review should use: the strongest isolation this machine offers.
+
+    Pass ``allow_model_code=settings.sandbox.model_code``; model-written code runs only when
+    that is on and an OS isolation layer applies.
+    """
+    return SubprocessSandbox(require_isolation=require_isolation, allow_model_code=allow_model_code)

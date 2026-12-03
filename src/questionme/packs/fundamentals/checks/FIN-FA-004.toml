@@ -1,0 +1,74 @@
+id = "FIN-FA-004"
+title = "'One-time' charges that recur"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["adjusted_earnings"]
+sources = ["sec-non-gaap-cdi"]
+
+[applies_when]
+text = "A company excludes restructuring, impairment, litigation or similar charges as one-time."
+target_tags = ["research", "valuation", "report"]
+
+[[context_needed]]
+fact = "recurring_categories"
+type = "int"
+source = "tool"
+description = "Number of excluded charge categories that appear in three or more periods."
+
+[[context_needed]]
+fact = "recurring_adjustment_share"
+type = "float"
+source = "tool"
+description = "Share of all upward adjustments that come from recurring categories."
+
+[investigate]
+steps = [
+  "List excluded charges by category for every period in the window.",
+  "Count categories that recur and their share of the adjustments.",
+]
+calcs = ["adjusted_vs_reported"]
+
+[trigger]
+expr = "recurring_categories >= 1 and recurring_adjustment_share > 0.3"
+text = "A charge excluded as one-time appears in three or more periods and makes up over 30% of the adjustments."
+
+[finding]
+pattern = "Excluded categories that recur: {recurring_categories}. Their share of upward adjustments: {recurring_adjustment_share}."
+
+[question]
+pattern = "Should the charges that come back every year be treated as part of normal costs?"
+why_it_matters = "A charge that recurs is a cost of doing business; excluding it flatters every period's margin."
+
+[resolving_evidence]
+text = "The charges treated as operating costs in the model, or evidence the programme behind them has ended."
+
+[[reopen]]
+fact = "recurring_categories"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "recurring_adjustment_share"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "restructuring every year"
+expect = "triggered"
+facts = { recurring_categories = 1, recurring_adjustment_share = 0.7 }
+
+[[fixtures]]
+name = "recurring but tiny"
+expect = "clear"
+facts = { recurring_categories = 1, recurring_adjustment_share = 0.1 }
+
+[[fixtures]]
+name = "nothing recurs"
+expect = "clear"
+facts = { recurring_categories = 0, recurring_adjustment_share = 0.0 }
+
+[[fixtures]]
+name = "share not yet measured"
+expect = "insufficient_context"
+facts = { recurring_categories = 2 }

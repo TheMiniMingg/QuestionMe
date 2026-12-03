@@ -1,0 +1,73 @@
+id = "FIN-TX-001"
+title = "A loss harvested while the same stock is bought back nearby"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["wash_sales_and_lots"]
+sources = ["irs-pub-550", "irs-rev-rul-2008-5"]
+
+[applies_when]
+text = "A plan or tax estimate counts a realised loss on a security."
+target_tags = ["trade", "decision", "report"]
+
+[[context_needed]]
+fact = "loss_counted_in_plan"
+type = "bool"
+source = "tool"
+description = "Whether the tax estimate deducts the loss."
+
+[[context_needed]]
+fact = "disallowed_share"
+type = "float"
+source = "tool"
+description = "Share of the loss disallowed by buys of the same security within 30 days, in any account."
+
+[investigate]
+steps = [
+  "Collect trades in the security across every account for 30 days either side of the sale.",
+  "Match replacement shares to the loss sale and size the disallowed part.",
+]
+calcs = ["wash_sale_scan"]
+
+[trigger]
+expr = "loss_counted_in_plan and disallowed_share > 0"
+text = "The plan counts a loss that a nearby repurchase disallows in part or in full."
+
+[finding]
+pattern = "Loss counted: {loss_counted_in_plan}. Share disallowed: {disallowed_share}."
+
+[question]
+pattern = "Does the tax saving survive once the repurchase is matched, including buys in the retirement account?"
+why_it_matters = "A disallowed loss gives no deduction this year, and one replaced inside a retirement account is lost for good."
+
+[resolving_evidence]
+text = "The repurchase moved outside the window, or the estimate restated without the loss."
+
+[[reopen]]
+fact = "disallowed_share"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "loss_counted_in_plan"
+change = "any"
+
+[[fixtures]]
+name = "bought back in 10 days"
+expect = "triggered"
+facts = { loss_counted_in_plan = true, disallowed_share = 0.6 }
+
+[[fixtures]]
+name = "clean window"
+expect = "clear"
+facts = { loss_counted_in_plan = true, disallowed_share = 0.0 }
+
+[[fixtures]]
+name = "not counted"
+expect = "clear"
+facts = { loss_counted_in_plan = false, disallowed_share = 1.0 }
+
+[[fixtures]]
+name = "other accounts not read"
+expect = "insufficient_context"
+facts = { loss_counted_in_plan = true }

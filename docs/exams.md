@@ -75,8 +75,13 @@ An item is correct only when every key is right. Say units in `describe` ("as a 
 random draw the calculation rejects) is retried with a new draw, up to five times.
 
 `Pack.exam()` returns the exam once every family in the spec has a generator, and `None`
-until then. `tests/exams/test_pack_exams.py` requires a generator for every family of a
-wave 2 or later pack, and checks that every computed key grades as correct.
+until then. `tests/exams/test_pack_exams.py` requires a generator for every family of every
+shipped pack, and checks that every computed key grades as correct.
+
+`rubric:` families (the core reasoning pack's) have no number to compute: their keys are
+choices, flags and picks the generator knows from how it built the item. Most families
+with a planted flaw leave it out of some items, so a model that flags a flaw every time
+loses marks.
 
 ## Running an exam
 

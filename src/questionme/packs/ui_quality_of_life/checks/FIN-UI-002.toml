@@ -1,0 +1,58 @@
+id = "FIN-UI-002"
+title = "Digits shown beyond what the data supports"
+version = "0.1.0"
+severity = "low"
+kind = "data_quality"
+knowledge = ["honest_numbers"]
+sources = ["ehrenberg-1977"]
+
+[applies_when]
+text = "Estimated figures on a screen or report (win rates, Sharpe ratios, forecasts)."
+target_tags = ["dashboard", "report", "track_record"]
+
+[[context_needed]]
+fact = "max_excess_decimals"
+type = "int"
+source = "tool"
+description = "Most decimals shown beyond the standard error's first significant digit."
+
+[investigate]
+steps = [
+  "Pair each displayed estimate with its standard error.",
+  "Count decimals shown beyond what the error supports.",
+]
+calcs = ["precision_check"]
+
+[trigger]
+expr = "max_excess_decimals >= 2"
+text = "An estimate shows two or more digits that are noise."
+
+[finding]
+pattern = "Most excess decimals: {max_excess_decimals}."
+
+[question]
+pattern = "Would a reader act differently on a change in a digit the data cannot support?"
+why_it_matters = "Extra digits look precise and invite reading noise as movement."
+
+[resolving_evidence]
+text = "Figures rounded to their uncertainty, or shown with an interval."
+
+[[reopen]]
+fact = "max_excess_decimals"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "four decimals on a noisy rate"
+expect = "triggered"
+facts = { max_excess_decimals = 2 }
+
+[[fixtures]]
+name = "rounded"
+expect = "clear"
+facts = { max_excess_decimals = 0 }
+
+[[fixtures]]
+name = "errors unknown"
+expect = "insufficient_context"
+facts = {  }

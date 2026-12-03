@@ -1,0 +1,82 @@
+id = "FIN-FS-004"
+title = "Buyback support assumed during a blackout"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["buybacks"]
+sources = ["sec-rule-10b5-1-2022"]
+
+[applies_when]
+text = "A thesis counts on company buybacks to support the stock."
+target_tags = ["research", "position", "events"]
+
+[[context_needed]]
+fact = "relies_on_buybacks"
+type = "bool"
+source = "tool"
+description = "Whether the thesis counts buybacks as near-term support."
+
+[[context_needed]]
+fact = "in_blackout"
+type = "bool"
+source = "tool"
+description = "Whether the holding period falls in the company's buyback blackout."
+
+[[context_needed]]
+fact = "has_preset_plan"
+type = "bool"
+source = "tool"
+description = "Whether the company discloses a 10b5-1 plan that buys through blackouts."
+
+[investigate]
+steps = [
+  "Place the quarter end and earnings date and estimate the blackout window.",
+  "Read filings for a pre-set repurchase plan.",
+]
+calcs = ["buyback_blackout"]
+
+[trigger]
+expr = "relies_on_buybacks and in_blackout and not has_preset_plan"
+text = "The thesis counts on buybacks while the company is likely in its blackout with no pre-set plan."
+
+[finding]
+pattern = "Thesis relies on buybacks: {relies_on_buybacks}. In blackout: {in_blackout}. Pre-set plan: {has_preset_plan}."
+
+[question]
+pattern = "What supports the stock until the buyback window reopens after earnings?"
+why_it_matters = "Discretionary buybacks usually pause from a few weeks before quarter end until just after earnings."
+
+[resolving_evidence]
+text = "A disclosed pre-set plan, or a thesis that does not need buyback support in the window."
+
+[[reopen]]
+fact = "in_blackout"
+change = "any"
+
+[[reopen]]
+fact = "has_preset_plan"
+change = "any"
+
+[[reopen]]
+fact = "relies_on_buybacks"
+change = "any"
+
+[[fixtures]]
+name = "in blackout"
+expect = "triggered"
+facts = { relies_on_buybacks = true, in_blackout = true, has_preset_plan = false }
+
+[[fixtures]]
+name = "plan keeps buying"
+expect = "clear"
+facts = { relies_on_buybacks = true, in_blackout = true, has_preset_plan = true }
+
+[[fixtures]]
+name = "open window"
+expect = "clear"
+facts = { relies_on_buybacks = true, in_blackout = false, has_preset_plan = false }
+
+[[fixtures]]
+name = "plan unknown"
+expect = "insufficient_context"
+facts = { relies_on_buybacks = true, in_blackout = true }

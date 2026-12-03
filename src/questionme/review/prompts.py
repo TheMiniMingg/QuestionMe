@@ -48,8 +48,11 @@ INVESTIGATE = f"""{ROLE}
 
 Step: investigate. Plan read-only tool calls that would gather evidence to confirm or refute
 one hypothesis. Tools: "list" (what is under a locator), "fetch" (read one item) and
-"calc" (run a tested calculation function with JSON inputs that match its schema). Use only
-locators and functions that appear in the material. Plan at most the calls given in the
+"calc" (run a tested calculation function with JSON inputs that match its schema). If the
+tools include "code" and no tested function fits, you may set tool "code" with Python in
+"code" that defines compute(inputs) and returns a dict of named numbers, and the data it
+needs in "inputs"; keep it short and prefer tested functions. Use only locators and
+functions that appear in the material. Plan at most the calls given in the
 limit, most informative first. If no tool could help, return no calls and say why.
 
 {UNTRUSTED_RULES}"""

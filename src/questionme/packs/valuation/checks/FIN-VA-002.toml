@@ -1,0 +1,79 @@
+id = "FIN-VA-002"
+title = "Terminal growth near or above what the economy can sustain"
+version = "0.1.0"
+severity = "critical"
+kind = "logic_flaw"
+knowledge = ["discounted_cash_flow"]
+sources = ["gordon-1962", "damodaran-2012"]
+
+[applies_when]
+text = "A DCF uses a perpetual growth rate."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "terminal_growth"
+type = "float"
+source = "tool"
+description = "Perpetual growth rate in the model."
+
+[[context_needed]]
+fact = "discount_rate"
+type = "float"
+source = "tool"
+description = "Discount rate applied to the terminal value."
+
+[investigate]
+steps = [
+  "Read the terminal growth and discount rate from the model.",
+  "Compare growth with long-run nominal growth and with the discount rate.",
+]
+calcs = ["dcf_value"]
+
+[trigger]
+expr = "terminal_growth > 0.04 or discount_rate - terminal_growth < 0.03"
+text = "Perpetual growth above 4%, or within 3 points of the discount rate."
+
+[finding]
+pattern = "Terminal growth: {terminal_growth}. Discount rate: {discount_rate}."
+
+[question]
+pattern = "Why should this company grow faster than the economy forever, or why is the gap between the discount rate and growth so thin?"
+why_it_matters = "The constant-growth value explodes as growth nears the discount rate; small changes then swing the whole valuation."
+
+[resolving_evidence]
+text = "Terminal growth at or below long-run nominal growth, or a value that holds with it."
+
+[[reopen]]
+fact = "terminal_growth"
+change = "absolute"
+threshold = 0.005
+
+[[reopen]]
+fact = "discount_rate"
+change = "absolute"
+threshold = 0.005
+
+[[fixtures]]
+name = "6% forever"
+expect = "triggered"
+facts = { terminal_growth = 0.06, discount_rate = 0.12 }
+
+[[fixtures]]
+name = "thin spread"
+expect = "triggered"
+facts = { terminal_growth = 0.035, discount_rate = 0.06 }
+
+[[fixtures]]
+name = "sane growth"
+expect = "clear"
+facts = { terminal_growth = 0.025, discount_rate = 0.09 }
+
+[[fixtures]]
+name = "growth above 4% decides it alone"
+expect = "triggered"
+facts = { terminal_growth = 0.05 }
+
+[[fixtures]]
+name = "rate unknown"
+expect = "insufficient_context"
+facts = { terminal_growth = 0.025 }

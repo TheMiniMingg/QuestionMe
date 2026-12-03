@@ -1,0 +1,79 @@
+id = "FIN-SI-004"
+title = "Peak-cycle margins treated as normal"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["operating_leverage_and_cycles"]
+sources = ["fama-french-2000", "damodaran-2012"]
+
+[applies_when]
+text = "A cyclical company valued on current earnings or margins."
+target_tags = ["valuation", "research", "stock"]
+
+[[context_needed]]
+fact = "is_cyclical"
+type = "bool"
+source = "tool"
+description = "Whether the company's margins have moved with an industry cycle."
+
+[[context_needed]]
+fact = "margin_percentile"
+type = "float"
+source = "tool"
+description = "Share of past margins at or below the current one."
+
+[[context_needed]]
+fact = "values_on_current_earnings"
+type = "bool"
+source = "tool"
+description = "Whether the valuation uses current or next-year earnings rather than normalised ones."
+
+[investigate]
+steps = [
+  "Pull a full cycle of margin history.",
+  "Place today's margin in it and compute earnings at the average margin.",
+]
+calcs = ["margin_cycle"]
+
+[trigger]
+expr = "is_cyclical and margin_percentile >= 0.9 and values_on_current_earnings"
+text = "A cyclical company at or above the 90th percentile of its own margin history, valued on current earnings."
+
+[finding]
+pattern = "Cyclical: {is_cyclical}. Current margin percentile in its history: {margin_percentile}. Valued on current earnings: {values_on_current_earnings}."
+
+[question]
+pattern = "What is the company worth at an average-cycle margin, and why should this cycle stay high?"
+why_it_matters = "Margins revert; a multiple on peak earnings values the best year as if it were permanent."
+
+[resolving_evidence]
+text = "A valuation on normalised earnings, or a structural reason margins have stepped up."
+
+[[reopen]]
+fact = "margin_percentile"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "values_on_current_earnings"
+change = "any"
+
+[[fixtures]]
+name = "record margins"
+expect = "triggered"
+facts = { is_cyclical = true, margin_percentile = 0.95, values_on_current_earnings = true }
+
+[[fixtures]]
+name = "normalised already"
+expect = "clear"
+facts = { is_cyclical = true, margin_percentile = 0.95, values_on_current_earnings = false }
+
+[[fixtures]]
+name = "mid-cycle"
+expect = "clear"
+facts = { is_cyclical = true, margin_percentile = 0.5, values_on_current_earnings = true }
+
+[[fixtures]]
+name = "history not pulled"
+expect = "insufficient_context"
+facts = { is_cyclical = true, values_on_current_earnings = true }

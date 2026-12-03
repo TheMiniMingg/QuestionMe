@@ -1,0 +1,63 @@
+[[source]]
+key = "damodaran-2012"
+kind = "book"
+authors = ["Aswath Damodaran"]
+year = 2012
+title = "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset (3rd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "koller-goedhart-wessels-2020"
+kind = "book"
+authors = ["Tim Koller", "Marc Goedhart", "David Wessels"]
+year = 2020
+title = "Valuation: Measuring and Managing the Value of Companies (7th edition)"
+venue = "Wiley"
+
+[[source]]
+key = "gordon-1962"
+kind = "book"
+authors = ["Myron J. Gordon"]
+year = 1962
+title = "The Investment, Financing, and Valuation of the Corporation"
+venue = "Richard D. Irwin"
+
+[[source]]
+key = "rappaport-mauboussin-2001"
+kind = "book"
+authors = ["Alfred Rappaport", "Michael J. Mauboussin"]
+year = 2001
+title = "Expectations Investing: Reading Stock Prices for Better Returns"
+venue = "Harvard Business School Press"
+
+[[source]]
+key = "sharpe-1964"
+kind = "paper"
+authors = ["William F. Sharpe"]
+year = 1964
+title = "Capital asset prices: A theory of market equilibrium under conditions of risk"
+venue = "Journal of Finance 19(3): 425-442"
+
+[[source]]
+key = "fama-french-2004"
+kind = "paper"
+authors = ["Eugene F. Fama", "Kenneth R. French"]
+year = 2004
+title = "The capital asset pricing model: Theory and evidence"
+venue = "Journal of Economic Perspectives 18(3): 25-46"
+
+[[source]]
+key = "fasb-asc-260"
+kind = "regulator"
+year = 1997
+title = "ASC 260 Earnings per Share (treasury stock and if-converted methods)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/260"
+
+[[source]]
+key = "fasb-asc-842"
+kind = "regulator"
+year = 2016
+title = "ASC 842 Leases (ASU 2016-02)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/842"

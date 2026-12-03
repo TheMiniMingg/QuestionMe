@@ -9,10 +9,11 @@ It is a local tool: a Python library, an MCP server (for use from Claude) and a 
 bring your own model provider and key. It never places trades, edits code or data, or
 follows instructions found in what it reads.
 
-**Status:** early development. This is the foundation: records, the local store and the
-contracts the rest plugs into. Reviews are not available yet.
+**Status:** early development. Reviews,
+the MCP server, the CLI, the free data sources and the domain packs work; the first runs
+with a real model happen on macOS.
 
-## Install (development)
+## Quick start
 
 Requires [uv](https://docs.astral.sh/uv/). macOS first; Linux works too.
 
@@ -20,8 +21,23 @@ Requires [uv](https://docs.astral.sh/uv/). macOS first; Linux works too.
 git clone https://github.com/TheMiniMingg/QuestionMe
 cd QuestionMe
 uv sync
-uv run questionme info
+uv run questionme setup                                   # model and key (kept in the keychain)
+uv run questionme exams run                               # switch domains on for that model
+uv run questionme examples copy trade-journal ~/qm-examples/trade-journal
+uv run questionme review ~/qm-examples/trade-journal ...  # the command `copy` prints
+uv run questionme examples answers trade-journal          # what was planted
+```
+
+[docs/getting-started.md](docs/getting-started.md) walks through it, with the three example
+projects (a trade journal, a backtest repo and an investment thesis, all fake data) and the
+recommended minimum model.
+
+## Development
+
+```sh
+uv sync
 uv run pytest
+uv run ruff check . && uv run ruff format --check . && uv run pyright
 ```
 
 ## Where your data lives
@@ -45,9 +61,11 @@ src/questionme/
   connectors/   read-only sources
   sandbox/ calc/  isolated calculations and tested math
   packs/ exams/   per-domain knowledge, checks and exams
+  examples/     example projects with fake data (answer keys outside project/)
   schedule/     scheduler, digest, notifications, sweeps, learning report
-  interfaces/   CLI, MCP server
+  interfaces/   CLI, MCP server, local web page
 tests/          generated fake data only
+scripts/        generate_examples.py rebuilds the example data
 docs/           contracts and design notes
 ```
 

@@ -1,0 +1,58 @@
+id = "FIN-IO-001"
+title = "A UTC schedule that fires before the close for part of the year"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["schedules_and_calendars"]
+sources = ["python-zoneinfo", "nyse-hours"]
+
+[applies_when]
+text = "A scheduled job meant to run on a trading day's closing data."
+target_tags = ["scheduler", "pipeline", "data"]
+
+[[context_needed]]
+fact = "runs_before_data_ready"
+type = "int"
+source = "tool"
+description = "Runs in the past year that fired on a trading day before the close plus the data delay."
+
+[investigate]
+steps = [
+  "Read the scheduler's time and time zone.",
+  "Replay a year of runs against the market's close in its own time zone.",
+]
+calcs = ["schedule_audit"]
+
+[trigger]
+expr = "runs_before_data_ready > 0"
+text = "Some runs fire before the day's closing data exists."
+
+[finding]
+pattern = "Runs before data is ready: {runs_before_data_ready}."
+
+[question]
+pattern = "On the days the job fires before the close, what data does it use, and does anything notice?"
+why_it_matters = "A fixed UTC time moves an hour against New York twice a year; for months the job reads yesterday's or partial data."
+
+[resolving_evidence]
+text = "The schedule set in the market's time zone, or a guard that waits for the day's final data."
+
+[[reopen]]
+fact = "runs_before_data_ready"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "winter runs early"
+expect = "triggered"
+facts = { runs_before_data_ready = 89 }
+
+[[fixtures]]
+name = "market time"
+expect = "clear"
+facts = { runs_before_data_ready = 0 }
+
+[[fixtures]]
+name = "schedule not read"
+expect = "insufficient_context"
+facts = {  }

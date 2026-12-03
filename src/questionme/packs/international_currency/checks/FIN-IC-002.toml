@@ -1,0 +1,73 @@
+id = "FIN-IC-002"
+title = "A currency hedge assumed to be free"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["currency_returns_and_hedging"]
+sources = ["solnik-mcleavey-2009", "du-tepper-verdelhan-2018"]
+
+[applies_when]
+text = "A plan hedges the currency of a foreign holding."
+target_tags = ["position", "hedging", "risk"]
+
+[[context_needed]]
+fact = "plan_ignores_hedge_cost"
+type = "bool"
+source = "tool"
+description = "Whether the plan's expected return leaves out the hedge's carry."
+
+[[context_needed]]
+fact = "hedge_return_annualized"
+type = "float"
+source = "tool"
+description = "Annualised return of selling the foreign currency forward (negative = cost)."
+
+[investigate]
+steps = [
+  "Price the forward from spot and both currencies' short rates.",
+  "Compare with quoted forwards for any parity gap.",
+]
+calcs = ["fx_hedge_cost"]
+
+[trigger]
+expr = "plan_ignores_hedge_cost and hedge_return_annualized < -0.01"
+text = "The hedge costs more than 1% a year and the plan leaves it out."
+
+[finding]
+pattern = "Plan leaves out the hedge carry: {plan_ignores_hedge_cost}. Annualised hedge return: {hedge_return_annualized}."
+
+[question]
+pattern = "Does the position still beat its home-currency alternative after paying the hedge every year?"
+why_it_matters = "Hedging into a higher-rate home currency earns carry; hedging into a lower-rate one pays it, every year the hedge is rolled."
+
+[resolving_evidence]
+text = "The expected return restated after hedge carry, or a partial or no hedge chosen with that cost in view."
+
+[[reopen]]
+fact = "hedge_return_annualized"
+change = "absolute"
+threshold = 0.005
+
+[[reopen]]
+fact = "plan_ignores_hedge_cost"
+change = "any"
+
+[[fixtures]]
+name = "pays 3% a year"
+expect = "triggered"
+facts = { plan_ignores_hedge_cost = true, hedge_return_annualized = -0.03 }
+
+[[fixtures]]
+name = "hedge earns carry"
+expect = "clear"
+facts = { plan_ignores_hedge_cost = true, hedge_return_annualized = 0.02 }
+
+[[fixtures]]
+name = "cost already in plan"
+expect = "clear"
+facts = { plan_ignores_hedge_cost = false, hedge_return_annualized = -0.03 }
+
+[[fixtures]]
+name = "rates not read"
+expect = "insufficient_context"
+facts = { plan_ignores_hedge_cost = true }

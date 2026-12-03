@@ -1,0 +1,64 @@
+id = "FIN-OM-001"
+title = "An edge measured against fair odds but paid at the bookmaker's"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["odds_and_margins"]
+sources = ["strumbelj-2014"]
+
+[applies_when]
+text = "A bet or pick justified by a model probability against a market price."
+target_tags = ["decision", "model", "pricing"]
+
+[[context_needed]]
+fact = "claimed_edge"
+type = "float"
+source = "tool"
+description = "Model probability minus the probability the plan compares it with."
+
+[[context_needed]]
+fact = "ev_at_offered_odds"
+type = "float"
+source = "tool"
+description = "Model probability x offered decimal odds - 1."
+
+[investigate]
+steps = [
+  "Convert the offered odds for every outcome to implied and margin-free probabilities.",
+  "Recompute expected value at the odds actually offered.",
+]
+calcs = ["implied_probability"]
+
+[trigger]
+expr = "claimed_edge > 0 and ev_at_offered_odds <= 0"
+text = "The model beats the fair price but loses at the price offered."
+
+[finding]
+pattern = "Claimed edge: {claimed_edge}. Expected value at offered odds: {ev_at_offered_odds}."
+
+[question]
+pattern = "Is the edge larger than the bookmaker's margin on this side, measured at the odds you can actually get?"
+why_it_matters = "The bet is paid at the offered odds; an edge smaller than the margin is a loss."
+
+[resolving_evidence]
+text = "Expected value positive at offered odds, or the bet dropped."
+
+[[reopen]]
+fact = "ev_at_offered_odds"
+change = "absolute"
+threshold = 0.01
+
+[[fixtures]]
+name = "edge under the margin"
+expect = "triggered"
+facts = { claimed_edge = 0.015, ev_at_offered_odds = -0.02 }
+
+[[fixtures]]
+name = "edge beats margin"
+expect = "clear"
+facts = { claimed_edge = 0.05, ev_at_offered_odds = 0.03 }
+
+[[fixtures]]
+name = "odds not read"
+expect = "insufficient_context"
+facts = { claimed_edge = 0.015 }

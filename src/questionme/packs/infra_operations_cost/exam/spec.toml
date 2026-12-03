@@ -1,0 +1,45 @@
+# Operations exam families: schedules, retries, availability, cost and rate limits.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "IO-EX-01"
+judgement = "Replay a UTC schedule against the market close."
+setup = "A generated job time in UTC, a year of dates and the exchange holidays, with a note that says the job always runs after the close."
+randomized = ["run time", "year", "data delay"]
+correct_answer = "Runs before the data is ready and runs on closed days."
+answer_check = "calc:schedule_audit"
+planted_flaw = true
+
+[[family]]
+id = "IO-EX-02"
+judgement = "Size retry amplification across layers."
+setup = "Generated failure rate, retries per layer, layers and call rate."
+randomized = ["failure rate", "retries", "layers", "rate"]
+correct_answer = "Expected and worst-case load multipliers and the call rate at the bottom."
+answer_check = "calc:retry_amplification"
+
+[[family]]
+id = "IO-EX-03"
+judgement = "Combine component availability."
+setup = "Generated components with availability and copies, and a target, with a note that takes the weakest component as the system's availability."
+randomized = ["components", "availability", "copies", "target"]
+correct_answer = "The chain's availability, monthly downtime, weakest component and whether it meets the target."
+answer_check = "calc:service_availability"
+planted_flaw = true
+
+[[family]]
+id = "IO-EX-04"
+judgement = "Project costs that grow at different rates."
+setup = "Generated cost items with monthly growth and a budget."
+randomized = ["items", "costs", "growth", "budget"]
+correct_answer = "The first month over budget, the final month's cost and the largest item."
+answer_check = "calc:cost_projection"
+
+[[family]]
+id = "IO-EX-05"
+judgement = "Check a job against API rate limits."
+setup = "Generated calls per item, items, runs, run length, retries and limits."
+randomized = ["calls", "items", "runs", "limits"]
+correct_answer = "Peak calls per minute, the largest run that fits and whether the minute limit is exceeded."
+answer_check = "calc:rate_limit_budget"

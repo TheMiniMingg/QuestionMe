@@ -1,0 +1,80 @@
+id = "FIN-IO-010"
+title = "Keys and certificates that expire without renewal"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["cost_and_expiry"]
+sources = ["letsencrypt-faq", "beyer-2016"]
+
+[applies_when]
+text = "A system that relies on API keys, tokens, certificates or domains."
+target_tags = ["system", "pipeline", "data"]
+
+[[context_needed]]
+fact = "expired_items"
+type = "int"
+source = "tool"
+description = "Credentials, certificates or domains already expired."
+
+[[context_needed]]
+fact = "expiring_within_30_days"
+type = "int"
+source = "tool"
+description = "Items expiring in the next 30 days."
+
+[[context_needed]]
+fact = "renewal_automated"
+type = "bool"
+source = "tool"
+description = "Whether every expiring item renews automatically."
+
+[investigate]
+steps = [
+  "List credentials, certificates and domains with their expiry dates.",
+  "Check which renew automatically.",
+]
+calcs = ["expiry_scan"]
+
+[trigger]
+expr = "expired_items > 0 or (expiring_within_30_days > 0 and not renewal_automated)"
+text = "Something has expired, or will within 30 days with no automatic renewal."
+
+[finding]
+pattern = "Expired: {expired_items}. Expiring within 30 days: {expiring_within_30_days}. Automatic renewal: {renewal_automated}."
+
+[question]
+pattern = "Which part of the system stops when this expires, and who renews it?"
+why_it_matters = "An expired token fails every call at once, often over a weekend when nobody is watching."
+
+[resolving_evidence]
+text = "Renewed and automated, with an alert ahead of each expiry."
+
+[[reopen]]
+fact = "expiring_within_30_days"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "expired_items"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "token expired"
+expect = "triggered"
+facts = { expired_items = 1, expiring_within_30_days = 0, renewal_automated = true }
+
+[[fixtures]]
+name = "manual renewal due"
+expect = "triggered"
+facts = { expired_items = 0, expiring_within_30_days = 2, renewal_automated = false }
+
+[[fixtures]]
+name = "automated"
+expect = "clear"
+facts = { expired_items = 0, expiring_within_30_days = 2, renewal_automated = true }
+
+[[fixtures]]
+name = "dates unknown"
+expect = "insufficient_context"
+facts = { renewal_automated = false }

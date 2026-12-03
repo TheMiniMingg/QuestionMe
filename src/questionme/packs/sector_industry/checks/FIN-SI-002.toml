@@ -1,0 +1,74 @@
+id = "FIN-SI-002"
+title = "A single-source supplier for a critical input"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["customers_and_suppliers"]
+sources = ["barrot-sauvagnat-2016"]
+
+[applies_when]
+text = "A company whose product depends on inputs from few suppliers."
+target_tags = ["research", "stock", "risk"]
+
+[[context_needed]]
+fact = "sole_source_inputs"
+type = "int"
+source = "tool"
+description = "Critical inputs the filings say come from one supplier."
+
+[[context_needed]]
+fact = "months_to_qualify_alternative"
+type = "float"
+source = "tool"
+description = "Disclosed or industry-typical time to qualify a second source."
+
+[investigate]
+steps = [
+  "Read the risk factors and supply disclosures for sole-source inputs.",
+  "Estimate revenue at risk while a second source is qualified.",
+]
+calcs = ["concentration", "revenue_at_risk"]
+
+[trigger]
+expr = "sole_source_inputs >= 1 and months_to_qualify_alternative > 6"
+text = "A critical input comes from one supplier and replacing it would take over six months."
+
+[finding]
+pattern = "Sole-source critical inputs: {sole_source_inputs}. Months to qualify an alternative: {months_to_qualify_alternative}."
+
+[question]
+pattern = "What happens to revenue and margins if that supplier fails, is sanctioned or raises prices sharply?"
+why_it_matters = "A disruption at a specific supplier propagates downstream, and a hard-to-replace input stops production until a substitute is qualified."
+
+[resolving_evidence]
+text = "A qualified second source, inventory cover, or a downside case for the disruption."
+
+[[reopen]]
+fact = "sole_source_inputs"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "months_to_qualify_alternative"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "one supplier, a year to replace"
+expect = "triggered"
+facts = { sole_source_inputs = 1, months_to_qualify_alternative = 12.0 }
+
+[[fixtures]]
+name = "quick to replace"
+expect = "clear"
+facts = { sole_source_inputs = 2, months_to_qualify_alternative = 2.0 }
+
+[[fixtures]]
+name = "dual sourced"
+expect = "clear"
+facts = { sole_source_inputs = 0, months_to_qualify_alternative = 12.0 }
+
+[[fixtures]]
+name = "replacement time unknown"
+expect = "insufficient_context"
+facts = { sole_source_inputs = 1 }

@@ -1,0 +1,73 @@
+id = "FIN-FA-007"
+title = "Growth bought through acquisitions or lent by currency"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["growth_and_runway"]
+sources = ["penman-2013"]
+
+[applies_when]
+text = "A thesis cites revenue growth for a company that made acquisitions or earns abroad."
+target_tags = ["research", "valuation"]
+
+[[context_needed]]
+fact = "cites_reported_growth"
+type = "bool"
+source = "tool"
+description = "Whether the thesis quotes reported (not organic) revenue growth."
+
+[[context_needed]]
+fact = "organic_share_of_growth"
+type = "float"
+source = "tool"
+description = "Organic growth over reported growth for the latest year."
+
+[investigate]
+steps = [
+  "Pull acquired revenue, divestitures and the currency effect from the filings.",
+  "Split reported growth into organic growth, deals and currency.",
+]
+calcs = ["organic_growth"]
+
+[trigger]
+expr = "cites_reported_growth and organic_share_of_growth < 0.6"
+text = "The thesis quotes reported growth and less than 60% of it is organic."
+
+[finding]
+pattern = "Thesis quotes reported growth: {cites_reported_growth}. Organic share of reported growth: {organic_share_of_growth}."
+
+[question]
+pattern = "Does the case depend on growth the business produced itself, or on deals and currency that will not repeat?"
+why_it_matters = "Bought revenue came with a purchase price, and currency gains reverse; neither says the business is growing."
+
+[resolving_evidence]
+text = "The thesis restated on organic growth, or a plan that prices future acquisitions."
+
+[[reopen]]
+fact = "organic_share_of_growth"
+change = "absolute"
+threshold = 0.15
+
+[[reopen]]
+fact = "cites_reported_growth"
+change = "any"
+
+[[fixtures]]
+name = "mostly acquired"
+expect = "triggered"
+facts = { cites_reported_growth = true, organic_share_of_growth = 0.3 }
+
+[[fixtures]]
+name = "mostly organic"
+expect = "clear"
+facts = { cites_reported_growth = true, organic_share_of_growth = 0.9 }
+
+[[fixtures]]
+name = "thesis already uses organic growth"
+expect = "clear"
+facts = { cites_reported_growth = false, organic_share_of_growth = 0.3 }
+
+[[fixtures]]
+name = "split not yet computed"
+expect = "insufficient_context"
+facts = { cites_reported_growth = true }

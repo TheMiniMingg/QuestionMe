@@ -1,6 +1,6 @@
 """Every shipped pack whose families all have generators gets a working exam.
 
-Wave 2 and later packs must ship a generator for every family. For each exam: items come
+Every shipped pack must ship a generator for every family. For each exam: items come
 out for two seeds and cover every family, each item's computed key grades as correct,
 and an empty answer grades as wrong.
 """
@@ -37,8 +37,8 @@ def test_every_named_capability_has_a_calculation(pack: Pack) -> None:
     assert sorted(named - set(CAPABILITIES)) == []
 
 
-@pytest.mark.parametrize("pack", [p for p in PACKS if p.wave >= 2], ids=lambda p: p.id)
-def test_wave_2_packs_have_every_generator(pack: Pack) -> None:
+@pytest.mark.parametrize("pack", PACKS, ids=lambda p: p.id)
+def test_every_pack_has_every_generator(pack: Pack) -> None:
     assert missing_generators(pack) == []
 
 

@@ -1,0 +1,45 @@
+# Other markets exam families: margins, parlays, prediction markets and perpetuals.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "OM-EX-01"
+judgement = "Remove the bookmaker's margin before reading odds as probabilities."
+setup = "Generated American or decimal odds for every outcome of a market, with a note that reads the raw implied probability as the market's view."
+randomized = ["outcomes", "odds", "format"]
+correct_answer = "The overround and the margin-free probability of the first outcome."
+answer_check = "calc:implied_probability"
+planted_flaw = true
+
+[[family]]
+id = "OM-EX-02"
+judgement = "Price a parlay against its fair odds."
+setup = "Generated legs with offered odds and margin-free probabilities, and the parlay price offered."
+randomized = ["legs", "odds", "probabilities"]
+correct_answer = "The fair parlay odds and the expected value per unit staked."
+answer_check = "calc:parlay_pricing"
+
+[[family]]
+id = "OM-EX-03"
+judgement = "Compare a prediction-market position with cash."
+setup = "Generated contract price, probability, fees, days to resolution and cash rate."
+randomized = ["price", "probability", "fees", "days", "cash rate"]
+correct_answer = "The break-even probability, the annualised expected return and whether it beats cash."
+answer_check = "calc:prediction_market_return"
+
+[[family]]
+id = "OM-EX-04"
+judgement = "Find where a leveraged perpetual is liquidated."
+setup = "Generated side, entry, leverage, maintenance rate and volatility, with a note that says the position survives any move smaller than one over the leverage."
+randomized = ["side", "entry", "leverage", "maintenance", "volatility", "horizon"]
+correct_answer = "The liquidation price, its distance from entry and the chance of touching it."
+answer_check = "calc:perp_liquidation_price"
+planted_flaw = true
+
+[[family]]
+id = "OM-EX-05"
+judgement = "Add up perpetual funding."
+setup = "Generated funding rates per interval, side and notional."
+randomized = ["rates", "side", "notional", "intervals per day"]
+correct_answer = "Funding paid (or received) and the annualised rate."
+answer_check = "calc:perp_funding"

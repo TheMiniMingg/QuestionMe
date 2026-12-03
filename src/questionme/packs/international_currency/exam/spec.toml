@@ -1,0 +1,45 @@
+# International exam families: currency arithmetic, hedges, receipts and control.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "IC-EX-01"
+judgement = "Split a foreign return into local and currency parts when the rate is quoted the other way."
+setup = "Generated local prices and exchange rates quoted as foreign currency per home unit, with an analyst's note that reads the quote the wrong way."
+randomized = ["prices", "rates", "quote direction"]
+correct_answer = "The home-currency return and the currency's contribution."
+answer_check = "calc:fx_return_decomposition"
+planted_flaw = true
+
+[[family]]
+id = "IC-EX-02"
+judgement = "Price a currency hedge from interest rates."
+setup = "Generated spot rate, home and foreign short rates and tenor."
+randomized = ["spot", "rates", "tenor"]
+correct_answer = "The parity forward and the annualised hedge return."
+answer_check = "calc:fx_hedge_cost"
+
+[[family]]
+id = "IC-EX-03"
+judgement = "Check a receipt against its shares."
+setup = "Generated receipt price, home price, exchange rate and shares per receipt, with a note that uses the ratio upside down."
+randomized = ["prices", "ratio", "rate"]
+correct_answer = "The parity price and the receipt's premium."
+answer_check = "calc:adr_parity"
+planted_flaw = true
+
+[[family]]
+id = "IC-EX-04"
+judgement = "Size how a currency move hits operating income."
+setup = "Generated revenue and costs by currency and a move in the reporting currency."
+randomized = ["currencies", "revenue", "costs", "move"]
+correct_answer = "Operating income after the move and the natural hedge share."
+answer_check = "calc:currency_exposure"
+
+[[family]]
+id = "IC-EX-05"
+judgement = "Measure control against ownership."
+setup = "Generated share classes with votes per share and insider holdings."
+randomized = ["classes", "votes", "holdings"]
+correct_answer = "Insiders' voting share, the control wedge and whether they control the vote."
+answer_check = "calc:ownership_structure"

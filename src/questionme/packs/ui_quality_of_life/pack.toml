@@ -1,0 +1,15 @@
+id = "ui_quality_of_life"
+name = "UI design and quality of life"
+version = "0.1.0"
+domain = 26
+wave = 3
+check_prefix = "FIN-UI"
+depends_on = ["core_reasoning", "data_integrity"]
+summary = """
+How screens and charts mislead or slow the person acting on them: bar charts whose
+baseline exaggerates differences, digits shown beyond what the data supports, text too
+faint to read, status shown only by red and green of the same lightness, labels cut
+until two read the same, alerts that take too many steps to act on, rate changes stated
+as percent when they are points, rounded shares that do not add to 100, and numbers
+shown without how old they are.
+"""

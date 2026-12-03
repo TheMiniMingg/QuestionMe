@@ -1,0 +1,32 @@
+name = "trade-journal"
+title = "Trading journal"
+summary = "A year of fake swing trades with the rule signal, overrides, stated odds and exit plans."
+kind = "document"
+tags = ["process", "journal", "trades", "forecast"]
+intent = "My 2025 swing-trading journal; I want to know whether my process is sound before I size up."
+angle = "End-of-year process review"
+
+[[planted]]
+check = "FIN-OP-001"
+what = "Overrides cluster after losing trades: about half of the trades after a loss override the rule, against one in twenty after a win."
+where = "journal.csv: followed_rule = no"
+
+[[planted]]
+check = "FIN-OP-003"
+what = "Overrides lose to the rule they replaced: the rule said skip, and most overridden trades lost money."
+where = "journal.csv: rule_signal = skip rows"
+
+[[planted]]
+check = "FIN-OP-011"
+what = "Stated odds run hot: the average stated probability is about 0.72 while under half of the trades won."
+where = "journal.csv: stated_probability against pnl_usd"
+
+[[planted]]
+check = "FIN-OP-007"
+what = "Six trades have no exit plan written at entry, although rule 3 requires one."
+where = "journal.csv: empty exit_plan"
+
+[[planted]]
+check = "FIN-OP-006"
+what = "Three entries were edited after the trade closed, with the reasoning updated after the move."
+where = "journal.csv: edited_at later than closed_at"

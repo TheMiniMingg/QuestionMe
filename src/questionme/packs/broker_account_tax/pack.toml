@@ -1,0 +1,15 @@
+id = "broker_account_tax"
+name = "Broker, account and tax"
+version = "0.1.0"
+domain = 19
+wave = 3
+check_prefix = "FIN-TX"
+depends_on = ["core_reasoning", "probability", "execution", "derivatives"]
+summary = """
+How the account and the tax code change what a trade is worth: losses disallowed by
+repurchases in another account, gains sold days before the long-term rate, the wrong
+lots relieved, dividends sold before they qualify, contracts assumed to get 60/40
+treatment, margin calls closer than they look, the day-trade count, cash-account
+settlement violations, short puts that cannot all be assigned, and naked options
+margined at their premium.
+"""

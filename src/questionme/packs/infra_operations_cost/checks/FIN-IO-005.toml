@@ -1,0 +1,63 @@
+id = "FIN-IO-005"
+title = "Running costs that outgrow the budget"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["cost_and_expiry"]
+sources = ["finops-framework"]
+
+[applies_when]
+text = "A system with usage-based costs (compute, data, model calls)."
+target_tags = ["system", "pipeline", "agent"]
+
+[[context_needed]]
+fact = "first_month_over_budget"
+type = "int"
+source = "tool"
+description = "Month (1 = this month) in which projected cost first passes the budget at recent growth; the horizon plus one if it never does within it."
+
+[investigate]
+steps = [
+  "Split recent costs by item and fit each item's monthly growth.",
+  "Project a year ahead against the monthly budget.",
+]
+calcs = ["cost_projection"]
+
+[trigger]
+expr = "first_month_over_budget <= 7"
+text = "At recent growth the monthly cost passes the budget within six months."
+
+[finding]
+pattern = "First month over budget: {first_month_over_budget}."
+
+[question]
+pattern = "Which item drives the growth, and what will be cut or capped before the budget is passed?"
+why_it_matters = "Usage costs compound quietly; the bill arrives after the money is spent."
+
+[resolving_evidence]
+text = "A cap or alert per item, or a budget raised on purpose."
+
+[[reopen]]
+fact = "first_month_over_budget"
+change = "absolute"
+threshold = 2
+
+[[fixtures]]
+name = "over in month 5"
+expect = "triggered"
+facts = { first_month_over_budget = 5 }
+
+[[fixtures]]
+name = "over now"
+expect = "triggered"
+facts = { first_month_over_budget = 1 }
+
+[[fixtures]]
+name = "not within two years"
+expect = "clear"
+facts = { first_month_over_budget = 25 }
+
+[[fixtures]]
+name = "costs not read"
+expect = "insufficient_context"
+facts = {  }

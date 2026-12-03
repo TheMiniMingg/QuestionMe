@@ -1,0 +1,74 @@
+id = "FIN-VA-009"
+title = "A discount rate on book weights or a noisy beta"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["cost_of_capital"]
+sources = ["fama-french-2004", "koller-goedhart-wessels-2020"]
+
+[applies_when]
+text = "A DCF builds its own cost of capital."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "wacc_book_minus_market"
+type = "float"
+source = "tool"
+description = "WACC on book weights minus WACC on market weights."
+
+[[context_needed]]
+fact = "beta_standard_error"
+type = "float"
+source = "tool"
+description = "Standard error of the beta estimate used."
+
+[investigate]
+steps = [
+  "Recompute WACC with market-value and book-value weights.",
+  "Re-estimate beta and its standard error over the stated window.",
+]
+calcs = ["wacc", "ols_regression"]
+
+[trigger]
+expr = "abs(wacc_book_minus_market) > 0.01 or beta_standard_error > 0.3"
+text = "Book and market weights move WACC by over a point, or beta's standard error exceeds 0.3."
+
+[finding]
+pattern = "WACC on book minus market weights: {wacc_book_minus_market}. Beta standard error: {beta_standard_error}."
+
+[question]
+pattern = "How much of the value comes from the discount rate choice, and would an industry beta or market weights change the conclusion?"
+why_it_matters = "The discount rate moves the whole value; an unstable input there makes the answer unstable."
+
+[resolving_evidence]
+text = "Market-value weights and a beta with a stated range (industry or shrunk), with the value shown across it."
+
+[[reopen]]
+fact = "wacc_book_minus_market"
+change = "absolute"
+threshold = 0.005
+
+[[reopen]]
+fact = "beta_standard_error"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "book weights"
+expect = "triggered"
+facts = { wacc_book_minus_market = -0.018, beta_standard_error = 0.1 }
+
+[[fixtures]]
+name = "noisy beta"
+expect = "triggered"
+facts = { wacc_book_minus_market = 0.0, beta_standard_error = 0.45 }
+
+[[fixtures]]
+name = "fine"
+expect = "clear"
+facts = { wacc_book_minus_market = 0.002, beta_standard_error = 0.12 }
+
+[[fixtures]]
+name = "beta not re-estimated"
+expect = "insufficient_context"
+facts = { wacc_book_minus_market = 0.0 }

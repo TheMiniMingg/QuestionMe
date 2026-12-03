@@ -1,0 +1,69 @@
+id = "FIN-TX-009"
+title = "Short puts the cash cannot cover"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["margin_and_accounts"]
+sources = ["finra-4210"]
+
+[applies_when]
+text = "A book of short puts described as cash-secured or income."
+target_tags = ["options", "risk", "position"]
+
+[[context_needed]]
+fact = "described_as_cash_secured"
+type = "bool"
+source = "tool"
+description = "Whether the plan or the screen calls the puts cash-secured."
+
+[[context_needed]]
+fact = "assignment_coverage"
+type = "float"
+source = "tool"
+description = "Cash / cash needed if every put is assigned."
+
+[investigate]
+steps = [
+  "Sum strike x contracts x multiplier over the short puts.",
+  "Compare with cash, and with the puts now in the money.",
+]
+calcs = ["assignment_cash_need"]
+
+[trigger]
+expr = "described_as_cash_secured and assignment_coverage < 1"
+text = "The puts are called cash-secured but the cash covers less than all of them."
+
+[finding]
+pattern = "Called cash-secured: {described_as_cash_secured}. Coverage if all assigned: {assignment_coverage}."
+
+[question]
+pattern = "In a broad sell-off that assigns every put, where does the rest of the cash come from?"
+why_it_matters = "Puts get assigned together in a crash; the shortfall becomes a margin loan or a forced sale."
+
+[resolving_evidence]
+text = "Contracts cut to the cash, or the margin use stated and sized."
+
+[[reopen]]
+fact = "assignment_coverage"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "covers 70%"
+expect = "triggered"
+facts = { described_as_cash_secured = true, assignment_coverage = 0.7 }
+
+[[fixtures]]
+name = "fully covered"
+expect = "clear"
+facts = { described_as_cash_secured = true, assignment_coverage = 1.2 }
+
+[[fixtures]]
+name = "margin stated"
+expect = "clear"
+facts = { described_as_cash_secured = false, assignment_coverage = 0.7 }
+
+[[fixtures]]
+name = "cash not read"
+expect = "insufficient_context"
+facts = { described_as_cash_secured = true }
