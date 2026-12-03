@@ -1,0 +1,39 @@
+{
+ "realtime_start": "2020-04-29",
+ "realtime_end": "2020-04-29",
+ "count": 5,
+ "offset": 0,
+ "limit": 100000,
+ "observations": [
+  {
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-04-29",
+   "date": "2019-01-01",
+   "value": "99.0"
+  },
+  {
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-04-29",
+   "date": "2019-04-01",
+   "value": "101.0"
+  },
+  {
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-04-29",
+   "date": "2019-07-01",
+   "value": "102.0"
+  },
+  {
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-04-29",
+   "date": "2019-10-01",
+   "value": "102.5"
+  },
+  {
+   "realtime_start": "2020-04-29",
+   "realtime_end": "2020-04-29",
+   "date": "2020-01-01",
+   "value": "96.5"
+  }
+ ]
+}
