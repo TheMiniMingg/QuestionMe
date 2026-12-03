@@ -272,6 +272,10 @@ def respond(
     accept: Annotated[
         str | None, typer.Option("--accept", help="Accept an assistant's proposed response.")
     ] = None,
+    tag: Annotated[
+        list[str] | None,
+        typer.Option(help="Tag the response, such as changed_my_decision (repeatable)."),
+    ] = None,
 ) -> None:
     """Respond to a question yourself (your taps are the only ones that count)."""
     from questionme.review import service
@@ -297,7 +301,13 @@ def respond(
                 raise typer.BadParameter("--reason goes with dismiss")
             try:
                 result = service.respond(
-                    store, question_id, kind, responder=_user(), note=note, reason=reason
+                    store,
+                    question_id,
+                    kind,
+                    responder=_user(),
+                    note=note,
+                    reason=reason,
+                    tags=list(tag or []),
                 )
             except service.NotFoundError as exc:
                 raise typer.BadParameter(str(exc)) from exc
@@ -305,6 +315,12 @@ def respond(
         f"Recorded {result.response.kind.value} ({result.response.id}); "
         f"question {result.question.id} is now {result.question.status.value}."
     )
+    if result.follow_up is not None:
+        typer.echo(f"Follow-up {result.follow_up.id}: {result.follow_up.text}")
+    if result.claim_id:
+        typer.echo("Your note is kept as context for the next review of this target.")
+    for notice in result.notices:
+        typer.echo(notice)
 
 
 def mcp() -> None:

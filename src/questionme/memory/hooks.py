@@ -1,0 +1,449 @@
+"""Memory in the review loop: what a review carries over from earlier reviews of its target.
+
+The loop calls three hooks (see ``review/loop.py``):
+
+1. :meth:`MemoryHooks.after_frame`, right after the target is mapped and snapshotted:
+
+   * **resume** an interrupted review: its hypotheses, evidence and findings are picked up,
+     so the work it did is not lost;
+   * **stale propagation**: evidence, claims and questions resting on items that changed
+     since they were gathered are marked stale (:mod:`questionme.memory.staleness`);
+   * **context**: the user's own answers (confirmed claims) and stated intent from earlier
+     reviews join the map, so a restart keeps context and answers, and the understanding
+     gate sees what the user already said.
+
+2. :meth:`MemoryHooks.dedupe`, after the quality gates and before the attention budget:
+   every screened question is matched against earlier questions about the same target and
+   is asked, carried, dropped or turns into a reopen (:mod:`questionme.memory.reopen`). A
+   resolved question never repeats for the same version.
+
+3. :meth:`MemoryHooks.finish`, inside the transaction that stores the review's questions:
+   carried questions get fresh numbers, reopened ones go back to ``open`` with the reason
+   recorded, and each pack check's facts are kept for its reopen thresholds next time.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from questionme.memory.reopen import OPEN_LIKE, Action, Decision, ReopenCheck, decide
+from questionme.memory.similarity import SAME_QUESTION, fingerprint, question_similarity
+from questionme.memory.staleness import StaleReport, changed_items, propagate
+from questionme.review.base import ReviewContext
+from questionme.schemas import (
+    ClaimKind,
+    ClaimProvenance,
+    ClaimStatus,
+    EvidenceStatus,
+    Finding,
+    Hypothesis,
+    HypothesisStatus,
+    Question,
+    QuestionStatus,
+    Reopen,
+    Snapshot,
+    utcnow,
+)
+from questionme.store import Store, VersionConflictError
+
+log = logging.getLogger(__name__)
+
+FactsFor = Callable[[str], Mapping[str, Any] | None]
+"""Hypothesis id -> facts a pack check established for it in this run."""
+ReopenRuleFor = Callable[[str], ReopenCheck | None]
+"""Check id -> that check's ``should_reopen``, when it has reopen thresholds."""
+
+
+@dataclass
+class Placed:
+    """One screened question and what memory decided for it."""
+
+    candidate: Question
+    decision: Decision
+
+
+@dataclass
+class MemoryPlan:
+    kept: list[Question] = field(default_factory=list)
+    """New questions to ask (fingerprinted)."""
+    placed: list[Placed] = field(default_factory=list)
+    """Questions matched to an earlier one: carried, dropped or reopening it."""
+
+    def with_action(self, *actions: Action) -> list[Placed]:
+        return [p for p in self.placed if p.decision.action in actions]
+
+    def reopening(self) -> list[Question]:
+        """The candidates that would reopen an earlier question (they need attention too)."""
+        return [p.candidate for p in self.with_action(Action.REOPEN)]
+
+    def hold_reopens(self, shown_ids: set[str]) -> None:
+        """Keep only the reopens the attention budget showed.
+
+        A held reopen is left as it was (still resolved): the next review weighs it again.
+        """
+        self.placed = [
+            p
+            for p in self.placed
+            if p.decision.action is not Action.REOPEN or p.candidate.id in shown_ids
+        ]
+
+
+@dataclass
+class MemoryResult:
+    carried_ids: list[str] = field(default_factory=list)
+    reopened_ids: list[str] = field(default_factory=list)
+
+
+@dataclass
+class MemoryLog:
+    """What memory did in one run, for the review's transparency log."""
+
+    resumed_hypotheses: int = 0
+    prior_claims: int = 0
+    stale: StaleReport | None = None
+    decisions: list[dict[str, str]] = field(default_factory=list)
+
+
+def _json_safe(facts: Mapping[str, Any]) -> dict[str, Any]:
+    return json.loads(json.dumps(dict(facts), default=str))
+
+
+class MemoryHooks:
+    """One instance per review run (it keeps the run's log)."""
+
+    def __init__(
+        self,
+        store: Store,
+        *,
+        facts_for: FactsFor | None = None,
+        reopen_rule_for: ReopenRuleFor | None = None,
+        threshold: float = SAME_QUESTION,
+    ) -> None:
+        self.store = store
+        self.facts_for = facts_for or (lambda _hid: None)
+        self.reopen_rule_for = reopen_rule_for or (lambda _cid: None)
+        self.threshold = threshold
+        self.log = MemoryLog()
+
+    # -- 1. after framing ---------------------------------------------------------------
+
+    def after_frame(self, ctx: ReviewContext) -> ReviewContext:
+        # Stale propagation first, so a resumed review never picks up evidence that the
+        # change it is resuming into has just made stale.
+        if ctx.snapshot is not None and self.store.snapshots.get(ctx.snapshot.id) is not None:
+            self.log.stale = propagate(self.store, ctx.snapshot)
+        if ctx.review.resumed_from:
+            self._resume(ctx, ctx.review.resumed_from)
+        self._prior_context(ctx)
+        return ctx
+
+    def _prior_context(self, ctx: ReviewContext) -> None:
+        have_ids = {c.id for c in ctx.claims}
+        have_text = {(c.kind, c.statement.strip()) for c in ctx.claims}
+        added = 0
+        for claim in self.store.claims.find(target_id=ctx.target.id, status=ClaimStatus.ACTIVE):
+            if claim.id in have_ids or (claim.kind, claim.statement.strip()) in have_text:
+                continue
+            if claim.provenance is ClaimProvenance.CONFIRMED or (
+                claim.kind is ClaimKind.DECLARED_INTENT
+            ):
+                ctx.claims.append(claim)
+                have_text.add((claim.kind, claim.statement.strip()))
+                added += 1
+        self.log.prior_claims = added
+
+    def _resume(self, ctx: ReviewContext, old_review_id: str) -> None:
+        old_hyps = self.store.hypotheses.find(review_id=old_review_id)
+        if not old_hyps:
+            return
+        seen = {h.statement.strip() for h in ctx.hypotheses}
+        id_map: dict[str, str] = {}
+        evidence_ids: set[str] = set()
+        for h in old_hyps:
+            if h.statement.strip() in seen:
+                continue
+            fresh = [eid for eid in h.evidence_ids if not self._is_stale(eid)]
+            update: dict[str, Any] = {
+                "id": Hypothesis.make_id(),
+                "review_id": ctx.review.id,
+                "iteration": 1,
+                "version": 1,
+                "created_at": utcnow(),
+                "updated_at": utcnow(),
+                "evidence_ids": fresh,
+            }
+            went_stale = len(fresh) < len(h.evidence_ids)
+            if went_stale and h.status is not HypothesisStatus.OPEN:
+                # What settled it has changed since: investigate it again.
+                update["status"] = HypothesisStatus.OPEN
+            copy = Hypothesis.model_validate({**h.model_dump(), **update})
+            self.store.hypotheses.add(copy)
+            ctx.hypotheses.append(copy)
+            if not went_stale:
+                id_map[h.id] = copy.id  # only a still-valid verdict keeps its finding
+            evidence_ids |= set(fresh)
+            seen.add(h.statement.strip())
+        have = {e.id for e in ctx.evidence}
+        for eid in sorted(evidence_ids - have):
+            ev = self.store.evidence.get(eid)
+            if ev is not None:
+                ctx.evidence.append(ev)
+        for f in self.store.findings.find(review_id=old_review_id):
+            if f.hypothesis_id not in id_map:
+                continue
+            copy_f = Finding.model_validate(
+                {
+                    **f.model_dump(),
+                    "id": Finding.make_id(),
+                    "review_id": ctx.review.id,
+                    "hypothesis_id": id_map[f.hypothesis_id],
+                    "version": 1,
+                    "created_at": utcnow(),
+                }
+            )
+            self.store.findings.add(copy_f)
+            ctx.findings.append(copy_f)
+        self.log.resumed_hypotheses = len(id_map)
+
+    # -- 2. dedup -----------------------------------------------------------------------
+
+    def dedupe(self, ctx: ReviewContext, candidates: Sequence[Question]) -> MemoryPlan:
+        plan = MemoryPlan()
+        hyps = {h.id: h for h in ctx.hypotheses}
+        priors = [
+            q
+            for q in self.store.questions.find(target_id=ctx.target.id)
+            if q.review_id != ctx.review.id and q.follow_up_of is None
+        ]
+        prior_hyps: dict[str, Hypothesis | None] = {}
+        claimed: set[str] = set()
+
+        def prior_hyp(q: Question) -> Hypothesis | None:
+            if q.hypothesis_id is None:
+                return None
+            if q.hypothesis_id not in prior_hyps:
+                prior_hyps[q.hypothesis_id] = self.store.hypotheses.get(q.hypothesis_id)
+            return prior_hyps[q.hypothesis_id]
+
+        for cand in candidates:
+            hyp = hyps.get(cand.hypothesis_id or "")
+            cand = cand.model_copy(update={"fingerprint": fingerprint(cand, hyp)})
+            scored = sorted(
+                (
+                    (question_similarity(cand, prior, hyp, prior_hyp(prior)), prior)
+                    for prior in priors
+                ),
+                key=lambda pair: (pair[0], pair[1].created_at),
+                reverse=True,
+            )
+            matches = [prior for score, prior in scored if score >= self.threshold]
+            if not matches:
+                plan.kept.append(cand)
+                continue
+            best = next((p for p in matches if p.id not in claimed), None)
+            if best is None:
+                # Every earlier question it resembles is taken by a closer match in this
+                # review, so it is a different concern: ask it. (Exact repeats within one
+                # review are already dropped by the quality gates.)
+                self._note(cand, Decision(Action.ASK, "new: its look-alikes are taken"))
+                plan.kept.append(cand)
+                continue
+            claimed.add(best.id)
+            decision = self._decide(ctx, best, cand, prior_hyp(best))
+            self._note(cand, decision)
+            if decision.action is Action.ASK:
+                plan.kept.append(cand)
+            else:
+                plan.placed.append(Placed(cand, decision))
+        return plan
+
+    def _note(self, cand: Question, decision: Decision) -> None:
+        self.log.decisions.append(
+            {
+                "question": cand.text[:300],
+                "action": decision.action.value,
+                "earlier": decision.prior.id if decision.prior else "",
+                "reason": decision.reason[:500],
+            }
+        )
+
+    def _decide(
+        self, ctx: ReviewContext, prior: Question, cand: Question, prior_h: Hypothesis | None
+    ) -> Decision:
+        if prior.status is QuestionStatus.ADDRESSED_NEEDS_WORK:
+            follow = self._open_follow_up(prior.id)
+            if follow is not None:
+                return Decision(
+                    Action.CARRY,
+                    f"you marked {prior.id} as needing work; its follow-up {follow.id} is open",
+                    follow,
+                )
+        deps_changed = prior.stale_since is not None or self._evidence_stale(prior)
+        check_id = cand.provenance.check_id
+        rule = self.reopen_rule_for(check_id) if check_id else None
+        return decide(
+            prior,
+            cand,
+            same_version=self._same_version(ctx, prior, deps_changed),
+            candidate_verified=_verified(cand),
+            prior_verified=_verified(prior),
+            deps_changed=deps_changed,
+            reopen_check=rule,
+            prior_facts=prior_h.facts if prior_h is not None else None,
+            candidate_facts=self.facts_for(cand.hypothesis_id or ""),
+        )
+
+    def _open_follow_up(self, question_id: str) -> Question | None:
+        for q in self.store.questions.find(follow_up_of=question_id):
+            if q.status in OPEN_LIKE:
+                return q
+            nested = self._open_follow_up(q.id)
+            if nested is not None:
+                return nested
+        return None
+
+    def _evidence_stale(self, q: Question) -> bool:
+        return any(self._is_stale(eid) for eid in q.evidence_ids)
+
+    def _same_version(self, ctx: ReviewContext, prior: Question, deps_changed: bool) -> bool:
+        if ctx.snapshot is None or prior.snapshot_id is None:
+            return not deps_changed
+        if prior.snapshot_id == ctx.snapshot.id:
+            return True
+        old: Snapshot | None = self.store.snapshots.get(prior.snapshot_id)
+        if old is None:
+            return not deps_changed
+        new_items = set(ctx.snapshot.item_hashes())
+        if not new_items:
+            return not deps_changed
+        return not changed_items(ctx.snapshot, old) and new_items <= set(old.item_hashes())
+
+    # -- 3. finish ----------------------------------------------------------------------
+
+    def finish(self, ctx: ReviewContext, plan: MemoryPlan) -> MemoryResult:
+        """Apply the plan. Call inside the transaction that stores the review's questions."""
+        result = MemoryResult()
+        snapshot_id = ctx.snapshot.id if ctx.snapshot else None
+        now = utcnow()
+        for placed in plan.placed:
+            action = placed.decision.action
+            prior = placed.decision.prior
+            if prior is None:
+                continue
+            current = self.store.questions.get(prior.id)
+            if current is None:
+                continue
+            cand = placed.candidate
+            update: dict[str, Any] = {}
+            if action in (Action.CARRY, Action.REOPEN):
+                update |= self._regrounded(current, cand)
+                if snapshot_id and current.snapshot_id != snapshot_id:
+                    update["snapshot_id"] = snapshot_id
+                if current.stale_since is not None:
+                    update["stale_since"] = None
+            if action is Action.REOPEN:
+                update["status"] = QuestionStatus.OPEN
+                update["reopens"] = [
+                    *current.reopens,
+                    Reopen(
+                        previous_status=current.status,
+                        reason=placed.decision.reason[:2000],
+                        review_id=ctx.review.id,
+                        snapshot_id=snapshot_id,
+                    ),
+                ]
+            if action is Action.DROP_NOT_MATERIAL and current.stale_since is not None:
+                # Rechecked: no longer flagged. Its snapshot, evidence and hypothesis stay
+                # those it was answered on, so small changes are measured from the answer
+                # and add up instead of resetting the baseline on every review.
+                update["stale_since"] = None
+            if update:
+                update["updated_at"] = now
+                try:
+                    self.store.questions.update(
+                        Question.model_validate({**current.model_dump(), **update})
+                    )
+                except VersionConflictError:
+                    log.warning("question %s changed while memory updated it", current.id)
+                    continue
+            if action is Action.CARRY:
+                result.carried_ids.append(current.id)
+            elif action is Action.REOPEN:
+                result.reopened_ids.append(current.id)
+        self._keep_facts(ctx)
+        result.carried_ids = list(dict.fromkeys(result.carried_ids))
+        return result
+
+    def _regrounded(self, current: Question, cand: Question) -> dict[str, Any]:
+        """Carry or reopen: the question now rests on what this review found.
+
+        It moves to the candidate's hypothesis (whose facts become the baseline for the next
+        reopen check), drops evidence that went stale, adds this review's evidence and takes
+        its premise and fresh numbers. The wording stays as first asked.
+        """
+        update: dict[str, Any] = {}
+        if cand.hypothesis_id and cand.hypothesis_id != current.hypothesis_id:
+            update["hypothesis_id"] = cand.hypothesis_id
+        fresh = [eid for eid in current.evidence_ids if not self._is_stale(eid)]
+        evidence = list(dict.fromkeys([*fresh, *cand.evidence_ids]))
+        if evidence != current.evidence_ids:
+            update["evidence_ids"] = evidence
+        if cand.hypothetical_premise != current.hypothetical_premise and (
+            cand.hypothetical_premise is not None or evidence
+        ):
+            update["hypothetical_premise"] = cand.hypothetical_premise
+        if cand.figures and cand.provenance.check_id == current.provenance.check_id:
+            update["figures"] = cand.figures
+        return update
+
+    def _is_stale(self, evidence_id: str) -> bool:
+        ev = self.store.evidence.get(evidence_id)
+        return ev is not None and ev.status is EvidenceStatus.STALE
+
+    def _keep_facts(self, ctx: ReviewContext) -> None:
+        updated: list[Hypothesis] = []
+        for h in ctx.hypotheses:
+            facts = self.facts_for(h.id)
+            if not facts:
+                updated.append(h)
+                continue
+            safe = _json_safe(facts)
+            if safe == h.facts:
+                updated.append(h)
+                continue
+            current = self.store.hypotheses.get(h.id)
+            if current is None:
+                updated.append(h)
+                continue
+            try:
+                updated.append(
+                    self.store.hypotheses.update(current.model_copy(update={"facts": safe}))
+                )
+            except VersionConflictError:
+                updated.append(h)
+        ctx.hypotheses = updated
+
+    def report(self) -> dict[str, Any]:
+        stale = self.log.stale
+        return {
+            "resumed_hypotheses": self.log.resumed_hypotheses,
+            "prior_claims": self.log.prior_claims,
+            "stale": {
+                "changed_items": sorted(stale.changed_items)[:50],
+                "evidence": len(stale.evidence_ids),
+                "claims": len(stale.claim_ids),
+                "questions": len(stale.question_ids),
+            }
+            if stale
+            else None,
+            "decisions": self.log.decisions,
+        }
+
+
+def _verified(q: Question) -> bool:
+    """Backed by evidence a tool verified, not only a labelled hypothetical."""
+    return q.hypothetical_premise is None and bool(q.evidence_ids)

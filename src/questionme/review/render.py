@@ -43,6 +43,19 @@ def question_view(q: Question, *, detail: bool = True) -> dict[str, Any]:
     }
     if q.quality.value != "none":
         view["quality"] = q.quality.value
+    if q.follow_up_of:
+        view["follow_up_of"] = q.follow_up_of
+    if q.stale_since is not None:
+        view["stale_since"] = q.stale_since.isoformat()
+        view["stale"] = "what this rests on changed since it was asked; the next review rechecks it"
+    if q.reopens:
+        last = q.reopens[-1]
+        view["reopened"] = {
+            "times": len(q.reopens),
+            "last_at": last.at.isoformat(),
+            "was": last.previous_status.value,
+            "why": clean(last.reason),
+        }
     if detail:
         view["checked"] = [{"what": clean(c.what), "ref": c.ref} for c in q.checked]
         view["why_tools_cannot_answer"] = clean(q.why_tools_cannot_answer)
@@ -105,6 +118,18 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
     if include_questions and review.question_ids:
         questions = [store.questions.get(i) for i in review.question_ids]
         view["questions"] = [question_view(q) for q in questions if q is not None]
+    if include_questions and review.reopened_question_ids:
+        reopened = [store.questions.get(i) for i in review.reopened_question_ids]
+        view["reopened_questions"] = [question_view(q) for q in reopened if q is not None]
+    if include_questions and review.carried_question_ids:
+        carried = [store.questions.get(i) for i in review.carried_question_ids]
+        view["still_open_from_earlier"] = [
+            question_view(q, detail=False)
+            for q in carried
+            if q is not None and q.status.value in ("open", "deferred")
+        ]
+    if review.resumed_from:
+        view["resumed_from"] = review.resumed_from
     if review.finding_ids:
         findings = [store.findings.get(i) for i in review.finding_ids]
         view["findings"] = [finding_view(f) for f in findings if f is not None]
