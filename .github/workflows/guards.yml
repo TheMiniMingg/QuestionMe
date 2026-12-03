@@ -1,0 +1,108 @@
+# Privacy guards: keep keys and private data out of the public repo.
+#
+# The pre-commit hook catches mistakes on your machine; this workflow catches
+# anything that skipped the hook. See docs/privacy.md.
+#
+#   secrets     gitleaks over every commit of the pull request (or the push)
+#   data-files  tools/check_data_files.py over the tree and every commit
+#   selftest    plants a key, a market-data CSV and a database in a scratch
+#               repo and proves both the hook and the CI checks block them
+#
+# The guards' unit tests (tests/privacy, tests/tools) run with the rest of the
+# suite in ci.yml, on macOS and Linux.
+name: guards
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Superseded pull request runs are cancelled. Pushes to main are not: each push
+# checks only its own commits, so a cancelled run would leave some unchecked.
+concurrency:
+  group: guards-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: tools/install_gitleaks.sh "$RUNNER_TEMP/bin" && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Scan commits for keys
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          else
+            range="HEAD"  # every commit reachable from main
+          fi
+          echo "Scanning $range"
+          gitleaks git --config .gitleaks.toml --redact --no-banner --verbose --log-opts="$range" .
+
+  data-files:
+    name: data and secret files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check every tracked file
+        run: python tools/check_data_files.py --all
+      - name: Check every file in every commit
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          # A file added in one commit and deleted in the next is still
+          # published through the branch and pull request refs.
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..HEAD"
+          else
+            range="HEAD"
+          fi
+          echo "Checking $range"
+          python tools/check_data_files.py --commits "$range"
+
+  selftest:
+    name: planted key and data are blocked (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install gitleaks and pre-commit
+        run: |
+          tools/install_gitleaks.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          python -m pip install --quiet "pre-commit==4.7.0"
+      - name: Plant a key and data files, expect every guard to block them
+        run: python tools/guard_selftest.py --layer all
