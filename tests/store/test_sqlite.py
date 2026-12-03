@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -28,6 +29,7 @@ from questionme.store import (
     VersionConflictError,
 )
 
+import factories
 from factories import (
     cost_record,
     evidence,
@@ -237,3 +239,46 @@ def test_two_processes_worth_of_writers_share_the_database(isolated_data_dir: Pa
     assert stores[0].targets.count() == 80
     for s in stores:
         s.close()
+
+
+def test_a_version_one_database_upgrades_and_keeps_its_records(tmp_path: Path) -> None:
+    """Migration 2 (problems, question fingerprints) runs on a database made by v1."""
+    from questionme.store.migrations import MIGRATIONS
+
+    data = tmp_path / "data"
+    data.mkdir()
+    db = data / "questionme.db"
+    conn = sqlite3.connect(db)
+    v1 = MIGRATIONS[0]
+    for statement in v1.statements:
+        conn.execute(statement)
+    conn.execute("PRAGMA user_version = 1")
+    t = factories.target()
+    h = factories.hypothesis(t)
+    q = factories.question(t, hypothesis_id=h.id)
+    conn.execute(
+        "INSERT INTO targets (id, version, created_at, kind, locator, gate_state, updated_at, "
+        "body) VALUES (?, 1, '2026-01-01', ?, ?, 'unknown', '2026-01-01', ?)",
+        (t.id, t.kind.value, t.locator, t.model_dump_json()),
+    )
+    body = json.loads(q.model_dump_json())
+    for key in ("fingerprint", "stale_since", "reopens"):
+        body.pop(key)  # a v1 record never had these fields
+    conn.execute(
+        "INSERT INTO questions (id, version, created_at, target_id, status, severity, "
+        "updated_at, body) VALUES (?, 1, '2026-01-01', ?, 'open', 'high', '2026-01-01', ?)",
+        (q.id, t.id, json.dumps(body)),
+    )
+    conn.commit()
+    conn.close()
+    with Store.open(data) as s:
+        assert s.schema_version == LATEST_VERSION
+        s.hypotheses.add(h)
+        loaded = s.questions.require(q.id)
+        assert loaded.fingerprint is None
+        assert loaded.reopens == []
+        p = factories.problem(t, loaded)
+        s.problems.add(p)
+        assert s.problems.find(earlier_question_id=q.id) == [p]
+        updated = s.questions.update(loaded.model_copy(update={"fingerprint": "chk:X"}))
+        assert s.questions.find(target_id=t.id, fingerprint="chk:X") == [updated]

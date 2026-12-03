@@ -31,12 +31,13 @@ them and the rules for changing them. Code is the reference; this page says wher
 | `Snapshot` | `snp` | by convention no | Dated hashes and citations of a target's parts. |
 | `Decision` | `dec` | yes | A decision the user made (trade, rule change, journal call). |
 | `Claim` | `clm` | yes | A sourced statement about the target; intents kept separate. |
-| `Hypothesis` | `hyp` | yes | A suspected blind spot, hidden assumption, contradiction, failure mode or unknown, with its stake. |
-| `Evidence` | `evd` | yes | What was checked; `supported`/`contradicted` only with a `Verification`. |
+| `Hypothesis` | `hyp` | yes | A suspected blind spot, hidden assumption, contradiction, failure mode or unknown, with its stake. `facts` keeps a pack check's named facts for its reopen thresholds. |
+| `Evidence` | `evd` | yes | What was checked; `supported`/`contradicted` only with a `Verification`. `stale` only with `stale_since`; `status_before_stale` keeps what it showed. |
 | `Finding` | `fnd` | yes | A hypothesis QuestionMe settled itself. Reported, never asked. |
-| `Question` | `qst` | status only | Asked only about an unresolved hypothesis. |
+| `Question` | `qst` | status only | Asked only about an unresolved hypothesis. `fingerprint` finds the same question in a later review; `stale_since` marks it for a recheck; `reopens` records each time QuestionMe put it back to `open` after a material change. |
 | `Response` | `rsp` | no (append-only) | A tap or answer, with its responder. |
-| `Review` | `rev` | yes | One review: status, depth, budget, budget used, stop reason (`budget`, `no_material_change`, `user_cancelled`, `needs_context`), coverage. |
+| `Problem` | `prb` | yes | A problem the user hit, and the earlier question that named it (a link counts only when the user made or accepted it). |
+| `Review` | `rev` | yes | One review: status, depth, budget, budget used, stop reason (`budget`, `no_material_change`, `user_cancelled`, `needs_context`), coverage; questions carried over or reopened from earlier reviews; `resumed_from` an interrupted review. |
 | `ReviewIteration` | `itr` | yes | One pass of the loop: budget used, what changed, material or not. |
 | `ExamResult` | `exm` | no (append-only) | One domain exam on one exact model version. |
 | `CostRecord` | `cst` | no (append-only) | Tokens and dollars for one model call. |
@@ -57,7 +58,7 @@ roadmap number (1 to 30; core reasoning is 0), build wave and title; `DOMAIN_BY_
 - One `Repository` per record type: `store.targets`, `store.snapshots`, `store.decisions`,
   `store.reviews`, `store.review_iterations`, `store.claims`, `store.evidence`,
   `store.hypotheses`, `store.findings`, `store.questions`, `store.responses`,
-  `store.exam_results`, `store.cost_records`. `store.repositories()` returns them parents
+  `store.problems`, `store.exam_results`, `store.cost_records`. `store.repositories()` returns them parents
   first, for export and import.
 - `add`, `get`, `require`, `find(**filters)`, `count`, `iter_all`, `update`, `delete`.
   Filters and ordering work on each table's index columns; a list value means `IN`.
