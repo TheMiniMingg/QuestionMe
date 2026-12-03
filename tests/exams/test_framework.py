@@ -25,7 +25,9 @@ from questionme.exams import (
     pick,
     run_exam,
 )
-from questionme.exams.framework import _GENERATORS
+from questionme.exams.framework import _GENERATORS, build_item
+from questionme.exams.framework import GenContext as _Ctx
+from questionme.exams.runner import ExamRunAborted
 from questionme.models.mock import MockProvider
 from questionme.packs.loader import Pack, builtin_pack_dirs, load_pack
 from questionme.sandbox import InProcessRunner
@@ -129,6 +131,18 @@ def test_items_are_reproducible_and_change_with_the_seed(tmp_path: Path) -> None
     assert exam is not None
     a, b, c = exam.generate(1), exam.generate(1), exam.generate(2)
     assert [i.prompt for i in a] == [i.prompt for i in b]
+
+    def keys(items):  # type: ignore[no-untyped-def]
+        # calc refs are per-run provenance; prompts and answer keys must match exactly.
+        return [
+            {
+                n: {k: v for k, v in spec.items() if k != "calc_ref"}
+                for n, spec in i.expected.items()
+            }
+            for i in items
+        ]
+
+    assert keys(a) == keys(b)
     assert [i.prompt for i in a] != [i.prompt for i in c]
     assert len(a) == 6
     assert {i.family for i in a} == {"ZZ-EX-01", "ZZ-EX-02", "ZZ-EX-03"}
@@ -262,3 +276,85 @@ def test_parse_answer() -> None:
     assert parse_answer('Sure: {"a": [1, 2]} done') == {"a": [1, 2]}
     assert parse_answer("no json") is None
     assert parse_answer(json.dumps([1, 2])) is None
+
+
+def test_parse_answer_survives_hostile_json() -> None:
+    assert parse_answer('{"x": ' + "1" * 5000 + "}") is None  # int-digit limit
+    assert parse_answer("[" * 100000 + "]" * 100000) is None
+    assert parse_answer("{" + '"a":' * 1 + "[" * 100000 + "]" * 100000 + "}") is None
+
+
+def test_number_grading_edge_cases(tmp_path: Path) -> None:
+    exam = build_exam(make_pack(tmp_path))
+    assert exam is not None
+    item = next(i for i in exam.generate(5) if i.family == "ZZ-EX-01")
+    key = oracle(item.expected)
+    assert not grade_answer(item, {**key, "lower": 10**400}).correct  # no OverflowError
+    assert not grade_answer(item, {**key, "lower": "0,05"}).correct  # decimal comma: no guess
+    big = item.model_copy(
+        update={
+            "expected": {"n": {"kind": "number", "value": 1234.5, "rel_tol": 0.001, "abs_tol": 0}}
+        }
+    )
+    assert grade_answer(big, {"n": "1,234.5"}).correct
+    assert not grade_answer(item, ["not", "a", "mapping"]).correct
+    empty = item.model_copy(update={"expected": {}})
+    assert not grade_answer(empty, {}).correct
+
+
+def test_zero_keys_need_an_absolute_tolerance() -> None:
+    zero = Computed(0.0, ref="calc:x", function="f", path="p")
+    with pytest.raises(ExamGenerationError, match="abs_tol"):
+        number("z", zero, describe="d")
+    assert number("z", zero, abs_tol=1e-6, describe="d").abs_tol == 1e-6
+
+
+def test_hand_made_or_echoed_numbers_are_refused(tmp_path: Path) -> None:
+    pack = make_pack(tmp_path)
+    fam = pack.exam_spec.families[0]
+
+    def forged(ctx: _Ctx) -> ItemDraft:
+        ctx.calc("stats.wilson_interval", {"successes": 5, "trials": 10})
+        fake = Computed(0.123, ref=ctx.calls[0].ref, function="f", path="lower")
+        return ItemDraft(prompt="p", answers=[number("x", fake, describe="d")])
+
+    def echoed(ctx: _Ctx) -> ItemDraft:
+        inputs = {"successes": 5, "trials": 10, "confidence": 0.95}
+        out = ctx.calc("stats.wilson_interval", inputs)
+        assert out["confidence"] == 0.95  # the function echoes this input back
+        return ItemDraft(prompt="p", answers=[number("x", out["confidence"], describe="d")])
+
+    with pytest.raises(ExamGenerationError, match="does not match"):
+        build_item(fam, forged, seed=1, index=0, runner=InProcessRunner())
+    with pytest.raises(ExamGenerationError, match="is an input"):
+        build_item(fam, echoed, seed=1, index=0, runner=InProcessRunner())
+
+
+def test_aborted_run_keeps_its_cost_records(tmp_path: Path) -> None:
+    exam = build_exam(make_pack(tmp_path), InProcessRunner())
+    assert exam is not None
+    calls = {"n": 0}
+
+    def flaky(request):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise RuntimeError("provider down")
+        return "{}"
+
+    with pytest.raises(ExamRunAborted) as info:
+        asyncio.run(run_exam(exam, MockProvider(responder=flaky), "mock", seed=7))
+    assert len(info.value.cost_records) == 2
+
+
+def test_held_out_items_are_validated(tmp_path: Path) -> None:
+    exam = build_exam(make_pack(tmp_path), InProcessRunner())
+    assert exam is not None
+    item = exam.generate(7, 1)[0]
+    bad = [
+        item.model_copy(update={"family": "XX-EX-01"}),
+        item.model_copy(update={"expected": {}}),
+        item.model_copy(update={"expected": {"a": {"kind": "choice", "value": "x"}}}),
+    ]
+    for b in bad:
+        with pytest.raises(ValueError, match="held-out"):
+            asyncio.run(run_exam(exam, MockProvider(), "mock", seed=7, items=[b]))
