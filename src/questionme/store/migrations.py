@@ -224,8 +224,63 @@ _M2 = Migration(
     ),
 )
 
+_M3 = Migration(
+    version=3,
+    name="scheduled runs, deliveries, learning proposals and job state",
+    statements=(
+        """CREATE TABLE job_runs (
+            id TEXT PRIMARY KEY,
+            version INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            job TEXT NOT NULL,
+            slot TEXT NOT NULL,
+            status TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            body TEXT NOT NULL
+        )""",
+        "CREATE INDEX job_runs_slot ON job_runs(job, slot)",
+        "CREATE INDEX job_runs_status ON job_runs(status, slot)",
+        """CREATE TABLE deliveries (
+            id TEXT PRIMARY KEY,
+            version INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            status TEXT NOT NULL,
+            job_run_id TEXT REFERENCES job_runs(id),
+            sent_at TEXT,
+            updated_at TEXT NOT NULL,
+            body TEXT NOT NULL
+        )""",
+        "CREATE INDEX deliveries_status ON deliveries(status, kind)",
+        "CREATE INDEX deliveries_run ON deliveries(job_run_id)",
+        "CREATE INDEX deliveries_sent ON deliveries(kind, sent_at)",
+        """CREATE TABLE proposals (
+            id TEXT PRIMARY KEY,
+            version INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            report_month TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            status TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            body TEXT NOT NULL
+        )""",
+        "CREATE INDEX proposals_status ON proposals(status, report_month)",
+        "CREATE INDEX proposals_subject ON proposals(subject, status)",
+        # Small per-job state kept between runs (a cursor, a fingerprint). Not a record:
+        # keyed by job name and key, value is JSON. Written only by questionme.schedule.
+        """CREATE TABLE job_state (
+            job TEXT NOT NULL,
+            key TEXT NOT NULL,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (job, key)
+        )""",
+    ),
+)
+
 #: All migrations, in order. Append only.
-MIGRATIONS: tuple[Migration, ...] = (_M1, _M2)
+MIGRATIONS: tuple[Migration, ...] = (_M1, _M2, _M3)
 
 LATEST_VERSION: int = MIGRATIONS[-1].version
 
