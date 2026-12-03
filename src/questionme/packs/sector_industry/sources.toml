@@ -1,0 +1,111 @@
+[[source]]
+key = "fasb-asc-280"
+kind = "regulator"
+year = 1997
+title = "ASC 280 Segment Reporting (major customer disclosure, ASC 280-10-50-42)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/280"
+
+[[source]]
+key = "doj-ftc-merger-guidelines-2023"
+kind = "regulator"
+year = 2023
+title = "Merger Guidelines"
+venue = "U.S. Department of Justice and Federal Trade Commission"
+url = "https://www.justice.gov/atr/2023-merger-guidelines"
+
+[[source]]
+key = "patatoukas-2012"
+kind = "paper"
+authors = ["Panos N. Patatoukas"]
+year = 2012
+title = "Customer-base concentration: Implications for firm performance and capital markets"
+venue = "The Accounting Review 87(2): 363-392"
+
+[[source]]
+key = "dhaliwal-et-al-2016"
+kind = "paper"
+authors = ["Dan Dhaliwal", "J. Scott Judd", "Matthew Serfling", "Sarah Shaikh"]
+year = 2016
+title = "Customer concentration risk and the cost of equity capital"
+venue = "Journal of Accounting and Economics 61(1): 23-48"
+
+[[source]]
+key = "barrot-sauvagnat-2016"
+kind = "paper"
+authors = ["Jean-Noel Barrot", "Julien Sauvagnat"]
+year = 2016
+title = "Input specificity and the propagation of idiosyncratic shocks in production networks"
+venue = "Quarterly Journal of Economics 131(3): 1543-1592"
+
+[[source]]
+key = "lev-1974"
+kind = "paper"
+authors = ["Baruch Lev"]
+year = 1974
+title = "On the association between operating leverage and risk"
+venue = "Journal of Financial and Quantitative Analysis 9(4): 627-641"
+
+[[source]]
+key = "novy-marx-2011"
+kind = "paper"
+authors = ["Robert Novy-Marx"]
+year = 2011
+title = "Operating leverage"
+venue = "Review of Finance 15(1): 103-134"
+
+[[source]]
+key = "fama-french-2000"
+kind = "paper"
+authors = ["Eugene F. Fama", "Kenneth R. French"]
+year = 2000
+title = "Forecasting profitability and earnings"
+venue = "Journal of Business 73(2): 161-175"
+
+[[source]]
+key = "damodaran-2012"
+kind = "book"
+authors = ["Aswath Damodaran"]
+year = 2012
+title = "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset (3rd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "weyl-fabinger-2013"
+kind = "paper"
+authors = ["E. Glen Weyl", "Michal Fabinger"]
+year = 2013
+title = "Pass-through as an economic tool: Principles of incidence under imperfect competition"
+venue = "Journal of Political Economy 121(3): 528-583"
+
+[[source]]
+key = "bhojraj-lee-oler-2003"
+kind = "paper"
+authors = ["Sanjeev Bhojraj", "Charles M. C. Lee", "Derek K. Oler"]
+year = 2003
+title = "What's my line? A comparison of industry classification schemes for capital market research"
+venue = "Journal of Accounting Research 41(5): 745-774"
+
+[[source]]
+key = "hoberg-phillips-2016"
+kind = "paper"
+authors = ["Gerard Hoberg", "Gordon Phillips"]
+year = 2016
+title = "Text-based network industries and endogenous product differentiation"
+venue = "Journal of Political Economy 124(5): 1423-1465"
+
+[[source]]
+key = "moskowitz-grinblatt-1999"
+kind = "paper"
+authors = ["Tobias J. Moskowitz", "Mark Grinblatt"]
+year = 1999
+title = "Do industries explain momentum?"
+venue = "Journal of Finance 54(4): 1249-1290"
+
+[[source]]
+key = "porter-2008"
+kind = "paper"
+authors = ["Michael E. Porter"]
+year = 2008
+title = "The five competitive forces that shape strategy"
+venue = "Harvard Business Review 86(1): 78-93"

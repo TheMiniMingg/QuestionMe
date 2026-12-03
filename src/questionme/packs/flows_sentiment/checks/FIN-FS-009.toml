@@ -1,0 +1,73 @@
+id = "FIN-FS-009"
+title = "A buyback authorisation counted as committed buying"
+version = "0.1.0"
+severity = "low"
+kind = "assumption"
+knowledge = ["buybacks"]
+sources = ["sec-rule-10b-18"]
+
+[applies_when]
+text = "A thesis cites an announced buyback authorisation as demand for the stock."
+target_tags = ["research", "flow"]
+
+[[context_needed]]
+fact = "counts_authorisation_as_demand"
+type = "bool"
+source = "tool"
+description = "Whether the thesis treats the authorisation as buying that will happen."
+
+[[context_needed]]
+fact = "executed_share"
+type = "float"
+source = "tool"
+description = "Share of past authorisations the company actually spent within their stated period."
+
+[investigate]
+steps = [
+  "Read past authorisations and how much of each was spent, from the quarterly repurchase tables.",
+  "Size the remaining authorisation against the safe-harbour volume limit.",
+]
+calcs = ["buyback_blackout"]
+
+[trigger]
+expr = "counts_authorisation_as_demand and executed_share < 0.5"
+text = "The company has spent less than half of past authorisations."
+
+[finding]
+pattern = "Thesis counts the authorisation as demand: {counts_authorisation_as_demand}. Share of past authorisations executed: {executed_share}."
+
+[question]
+pattern = "How much of the announced buyback do you expect the company to actually buy, and at what pace?"
+why_it_matters = "An authorisation is permission, not a commitment; many are only partly used."
+
+[resolving_evidence]
+text = "Repurchases in the quarterly filings at the pace the thesis assumes."
+
+[[reopen]]
+fact = "executed_share"
+change = "absolute"
+threshold = 0.15
+
+[[reopen]]
+fact = "counts_authorisation_as_demand"
+change = "any"
+
+[[fixtures]]
+name = "rarely spends"
+expect = "triggered"
+facts = { counts_authorisation_as_demand = true, executed_share = 0.3 }
+
+[[fixtures]]
+name = "spends it"
+expect = "clear"
+facts = { counts_authorisation_as_demand = true, executed_share = 0.9 }
+
+[[fixtures]]
+name = "not counted"
+expect = "clear"
+facts = { counts_authorisation_as_demand = false, executed_share = 0.3 }
+
+[[fixtures]]
+name = "record unknown"
+expect = "insufficient_context"
+facts = { counts_authorisation_as_demand = true }

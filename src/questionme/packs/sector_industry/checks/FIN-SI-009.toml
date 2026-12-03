@@ -1,0 +1,73 @@
+id = "FIN-SI-009"
+title = "Losing a large customer modelled as a revenue hit only"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["customers_and_suppliers", "operating_leverage_and_cycles"]
+sources = ["patatoukas-2012", "lev-1974"]
+
+[applies_when]
+text = "A downside case for a company with a large customer."
+target_tags = ["research", "risk", "model"]
+
+[[context_needed]]
+fact = "income_change_if_top_customer_lost"
+type = "float"
+source = "tool"
+description = "Relative change in operating income if the largest customer's revenue is lost at its contribution margin."
+
+[[context_needed]]
+fact = "downside_includes_customer_loss"
+type = "bool"
+source = "tool"
+description = "Whether the downside case removes that customer's profit, not only its revenue."
+
+[investigate]
+steps = [
+  "Estimate the contribution margin on the customer's revenue.",
+  "Recompute operating income without it, keeping fixed costs.",
+]
+calcs = ["revenue_at_risk"]
+
+[trigger]
+expr = "income_change_if_top_customer_lost < -0.3 and not downside_includes_customer_loss"
+text = "Losing the largest customer would cut operating income by over 30% and the downside case does not show it."
+
+[finding]
+pattern = "Operating income change if the largest customer is lost: {income_change_if_top_customer_lost}. Downside case includes it: {downside_includes_customer_loss}."
+
+[question]
+pattern = "How large is the downside once fixed costs stay and the lost customer's profit goes?"
+why_it_matters = "Revenue lost at a contribution margin takes a far bigger share of operating income than of revenue."
+
+[resolving_evidence]
+text = "A downside case that removes the customer's contribution and keeps fixed costs."
+
+[[reopen]]
+fact = "income_change_if_top_customer_lost"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "downside_includes_customer_loss"
+change = "any"
+
+[[fixtures]]
+name = "half of income at risk"
+expect = "triggered"
+facts = { income_change_if_top_customer_lost = -0.55, downside_includes_customer_loss = false }
+
+[[fixtures]]
+name = "already modelled"
+expect = "clear"
+facts = { income_change_if_top_customer_lost = -0.55, downside_includes_customer_loss = true }
+
+[[fixtures]]
+name = "small customer"
+expect = "clear"
+facts = { income_change_if_top_customer_lost = -0.08, downside_includes_customer_loss = false }
+
+[[fixtures]]
+name = "not computed"
+expect = "insufficient_context"
+facts = { downside_includes_customer_loss = false }

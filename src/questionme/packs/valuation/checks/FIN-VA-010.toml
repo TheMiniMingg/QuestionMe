@@ -1,0 +1,74 @@
+id = "FIN-VA-010"
+title = "A single target price with no scenarios"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["cost_of_capital"]
+sources = ["koller-goedhart-wessels-2020"]
+
+[applies_when]
+text = "A position is justified by a target price."
+target_tags = ["valuation", "position", "trade"]
+
+[[context_needed]]
+fact = "scenario_count"
+type = "int"
+source = "tool"
+description = "Number of valuation scenarios with probabilities in the thesis."
+
+[[context_needed]]
+fact = "target_upside"
+type = "float"
+source = "tool"
+description = "Target over price, minus one."
+
+[investigate]
+steps = [
+  "Read the thesis for scenarios and their probabilities.",
+  "If any exist, compute the probability-weighted value and the chance of ending below the price.",
+]
+calcs = ["scenario_value"]
+
+[trigger]
+expr = "scenario_count < 2 and target_upside > 0.15"
+text = "One target, more than 15% above the price, and no scenarios."
+
+[finding]
+pattern = "Scenarios in the thesis: {scenario_count}. Upside to the target: {target_upside}."
+
+[question]
+pattern = "What does the bear case look like, how likely is it, and does the expected value still beat the price?"
+why_it_matters = "A point target hides how wide the outcomes are and how likely a loss is."
+
+[resolving_evidence]
+text = "Bear, base and bull values with probabilities, and the expected value against the price."
+
+[[reopen]]
+fact = "scenario_count"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "target_upside"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "one target, 40% upside"
+expect = "triggered"
+facts = { scenario_count = 1, target_upside = 0.4 }
+
+[[fixtures]]
+name = "scenarios given"
+expect = "clear"
+facts = { scenario_count = 3, target_upside = 0.4 }
+
+[[fixtures]]
+name = "small upside"
+expect = "clear"
+facts = { scenario_count = 1, target_upside = 0.05 }
+
+[[fixtures]]
+name = "target unknown"
+expect = "insufficient_context"
+facts = { scenario_count = 1 }

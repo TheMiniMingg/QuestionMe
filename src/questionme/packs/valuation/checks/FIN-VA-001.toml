@@ -1,0 +1,58 @@
+id = "FIN-VA-001"
+title = "The terminal value carries most of the value"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["discounted_cash_flow"]
+sources = ["koller-goedhart-wessels-2020"]
+
+[applies_when]
+text = "A target price or fair value comes from a discounted cash flow model."
+target_tags = ["valuation", "research", "model"]
+
+[[context_needed]]
+fact = "terminal_share"
+type = "float"
+source = "tool"
+description = "Present value of the terminal value over total value."
+
+[investigate]
+steps = [
+  "Rebuild the model's present values from its cash flows, discount rate and terminal assumption.",
+  "Compute the share of value that comes after the forecast years.",
+]
+calcs = ["dcf_value", "dcf_sensitivity"]
+
+[trigger]
+expr = "terminal_share > 0.75"
+text = "More than three quarters of the value comes from the terminal value."
+
+[finding]
+pattern = "Share of value from the terminal value: {terminal_share}."
+
+[question]
+pattern = "What do you need to believe about the business after the forecast years for this value to hold, and how sure are you of it?"
+why_it_matters = "When most of the value sits beyond the forecast, the forecast barely matters and the terminal assumptions decide the answer."
+
+[resolving_evidence]
+text = "A longer explicit forecast, or terminal assumptions tied to evidence (returns on capital, reinvestment, industry growth)."
+
+[[reopen]]
+fact = "terminal_share"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "85% terminal"
+expect = "triggered"
+facts = { terminal_share = 0.85 }
+
+[[fixtures]]
+name = "half terminal"
+expect = "clear"
+facts = { terminal_share = 0.5 }
+
+[[fixtures]]
+name = "model not rebuilt"
+expect = "insufficient_context"
+facts = {  }

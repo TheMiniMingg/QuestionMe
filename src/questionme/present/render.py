@@ -1,0 +1,127 @@
+"""Render a question's presentation as text, PNG, SVG or HTML.
+
+Text is always available (the stored description). Pictures need matplotlib and a
+registered handler; when either is missing, every channel falls back to the text.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import threading
+from typing import Any
+
+from questionme.present.formats import get_handler
+from questionme.schemas import Presentation
+
+log = logging.getLogger(__name__)
+
+#: matplotlib's figure machinery is not thread-safe; the MCP server renders from threads.
+_LOCK = threading.Lock()
+DPI = 144
+
+
+def describe(p: Presentation) -> str:
+    """Plain-text form: title, the description and where the data came from."""
+    lines = [f"[{p.format.replace('_', ' ')}] {p.title}", p.description]
+    if p.sources:
+        lines.append(
+            "Data: "
+            + "; ".join(
+                f"{s.title or s.ref} ({s.ref}"
+                + (", quoted from a fetched source)" if s.untrusted else ")")
+                for s in p.sources
+            )
+        )
+    elif p.evidence_ids:
+        lines.append("Drawn from evidence: " + ", ".join(p.evidence_ids))
+    return "\n".join(lines)
+
+
+def can_draw(p: Presentation) -> bool:
+    if get_handler(p.format) is None:
+        return False
+    try:
+        import matplotlib  # noqa: F401
+    except ImportError:  # pragma: no cover - matplotlib is a dependency
+        return False
+    return True
+
+
+def _figure(p: Presentation) -> Any:
+    from matplotlib.figure import Figure
+
+    from questionme.present import style
+
+    handler = get_handler(p.format)
+    assert handler is not None
+    spec = handler.parse_spec(p.spec)
+    width, height = handler.size(spec)
+    fig = Figure(
+        figsize=(width, height + 0.4), dpi=DPI, facecolor=style.SURFACE, layout="constrained"
+    )
+    handler.draw(spec, fig)
+    style.title(fig, style.short(p.title, 90))
+    return fig
+
+
+def _save(p: Presentation, fmt: str) -> bytes | None:
+    if not can_draw(p):
+        return None
+    import matplotlib as mpl
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    from questionme.present import style
+
+    try:
+        with (
+            _LOCK,
+            mpl.rc_context(
+                {
+                    "text.parse_math": False,
+                    "font.family": style.FONT,
+                    "svg.fonttype": "none",
+                    "svg.hashsalt": "questionme",
+                    "path.simplify": True,
+                }
+            ),
+        ):
+            fig = _figure(p)
+            FigureCanvasAgg(fig)
+            buf = io.BytesIO()
+            fig.savefig(buf, format=fmt, facecolor=fig.get_facecolor(), metadata=_metadata(fmt))
+            return buf.getvalue()
+    except Exception:  # a picture that cannot be drawn falls back to text
+        log.warning("could not draw %s presentation", p.format, exc_info=True)
+        return None
+
+
+def _metadata(fmt: str) -> dict[str, Any]:
+    # Fixed metadata keeps output byte-stable (no creation dates or software versions).
+    if fmt == "svg":
+        return {"Date": None, "Creator": None}
+    if fmt == "png":
+        return {"Software": None}
+    return {}
+
+
+def png(p: Presentation) -> bytes | None:
+    """PNG bytes, or ``None`` when it cannot be drawn."""
+    return _save(p, "png")
+
+
+def svg(p: Presentation) -> str | None:
+    """SVG text (fonts as text, no scripts), or ``None`` when it cannot be drawn."""
+    raw = _save(p, "svg")
+    return raw.decode("utf-8") if raw is not None else None
+
+
+def native_html(p: Presentation) -> str | None:
+    """The handler's own HTML (tables, code), escaped, or ``None``."""
+    handler = get_handler(p.format)
+    if handler is None:
+        return None
+    try:
+        return handler.html(handler.parse_spec(p.spec))
+    except ValueError:
+        return None

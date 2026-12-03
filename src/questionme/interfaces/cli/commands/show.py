@@ -1,0 +1,102 @@
+"""``questionme show``: a question's chart, table or other format, as files you can open.
+
+Writes a PNG and a standalone HTML page to the data folder (``visuals/``, never inside a
+git repo) and prints their paths with the text version. ``--open`` opens the page.
+``questionme show --review <id>`` writes one page with every question of a review.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from typing import Annotated
+
+import typer
+
+
+def register(app: typer.Typer) -> None:
+    app.command("show")(show)
+
+
+def _open(path: str) -> None:
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    try:
+        subprocess.run([opener, path], check=False, timeout=10)  # noqa: S603
+    except (OSError, subprocess.SubprocessError) as exc:
+        typer.echo(f"could not open it ({type(exc).__name__}); the path is above", err=True)
+
+
+def show(
+    question_id: Annotated[str | None, typer.Argument(help="The question to show.")] = None,
+    review_id: Annotated[
+        str | None, typer.Option("--review", help="Write one page for a whole review.")
+    ] = None,
+    open_it: Annotated[bool, typer.Option("--open", help="Open the page.")] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+) -> None:
+    """Show a question's picture (chart, table, timeline...) or a review's page."""
+    from questionme.config.paths import UnsafeLocationError
+    from questionme.present import files
+    from questionme.present.render import describe
+    from questionme.store import Store
+
+    if (question_id is None) == (review_id is None):
+        raise typer.BadParameter("give a question id, or --review <review id>")
+    with Store.open() as store:
+        base = store.path.parent
+        if review_id is not None:
+            review = store.reviews.get(review_id)
+            if review is None:
+                raise typer.BadParameter(f"no review {review_id}")
+            try:
+                page = files.write_review_page(store, review, base)
+            except (OSError, UnsafeLocationError) as exc:
+                typer.echo(f"could not write the page: {exc}", err=True)
+                raise typer.Exit(1) from None
+            if as_json:
+                typer.echo(json.dumps({"review_id": review_id, "html": str(page)}))
+            else:
+                typer.echo(f"Review page: {page}")
+            if open_it:
+                _open(str(page))
+            return
+        assert question_id is not None
+        q = store.questions.get(question_id)
+        if q is None:
+            raise typer.BadParameter(f"no question {question_id}")
+    if q.presentation is None:
+        if as_json:
+            typer.echo(json.dumps({"question_id": q.id, "presentation": None}))
+        else:
+            typer.echo("This question is plain text; it has no picture.")
+        return
+    try:
+        written = files.write_visuals(q, base)
+    except (OSError, UnsafeLocationError) as exc:
+        typer.echo(describe(q.presentation))
+        typer.echo(f"could not write the picture: {exc}", err=True)
+        raise typer.Exit(1) from None
+    assert written is not None
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {
+                    "question_id": q.id,
+                    "format": q.presentation.format,
+                    "text": describe(q.presentation),
+                    "html": str(written.html),
+                    "png": str(written.png) if written.png else None,
+                }
+            )
+        )
+    else:
+        typer.echo(q.text)
+        typer.echo("")
+        typer.echo(describe(q.presentation))
+        typer.echo("")
+        typer.echo(f"Page:    {written.html}")
+        if written.png:
+            typer.echo(f"Picture: {written.png}")
+    if open_it:
+        _open(str(written.html))

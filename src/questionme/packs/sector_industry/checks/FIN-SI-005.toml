@@ -1,0 +1,73 @@
+id = "FIN-SI-005"
+title = "An input cost neither hedged nor passed on"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["operating_leverage_and_cycles"]
+sources = ["weyl-fabinger-2013"]
+
+[applies_when]
+text = "A company with a large commodity, energy or component cost."
+target_tags = ["research", "stock", "risk"]
+
+[[context_needed]]
+fact = "income_change_for_20pct_input_rise"
+type = "float"
+source = "tool"
+description = "Relative change in operating income if the input's price rises 20%, after hedges and pass-through."
+
+[[context_needed]]
+fact = "thesis_mentions_input_costs"
+type = "bool"
+source = "tool"
+description = "Whether the thesis discusses the input cost."
+
+[investigate]
+steps = [
+  "Find the input's share of costs, the hedge book and past pass-through.",
+  "Compute operating income after a 20% rise in its price.",
+]
+calcs = ["input_cost_sensitivity"]
+
+[trigger]
+expr = "income_change_for_20pct_input_rise < -0.15 and not thesis_mentions_input_costs"
+text = "A 20% input price rise cuts operating income by more than 15% and the thesis is silent on it."
+
+[finding]
+pattern = "Operating income change for a 20% input price rise: {income_change_for_20pct_input_rise}. Thesis mentions input costs: {thesis_mentions_input_costs}."
+
+[question]
+pattern = "How exposed is the case to that input's price, and how much of a rise could the company pass on?"
+why_it_matters = "Unhedged input costs that cannot be passed on go straight to operating income."
+
+[resolving_evidence]
+text = "Hedges, contract escalators or a downside case for the input price."
+
+[[reopen]]
+fact = "income_change_for_20pct_input_rise"
+change = "absolute"
+threshold = 0.05
+
+[[reopen]]
+fact = "thesis_mentions_input_costs"
+change = "any"
+
+[[fixtures]]
+name = "margin squeeze"
+expect = "triggered"
+facts = { income_change_for_20pct_input_rise = -0.3, thesis_mentions_input_costs = false }
+
+[[fixtures]]
+name = "covered in thesis"
+expect = "clear"
+facts = { income_change_for_20pct_input_rise = -0.3, thesis_mentions_input_costs = true }
+
+[[fixtures]]
+name = "small exposure"
+expect = "clear"
+facts = { income_change_for_20pct_input_rise = -0.04, thesis_mentions_input_costs = false }
+
+[[fixtures]]
+name = "not computed"
+expect = "insufficient_context"
+facts = { thesis_mentions_input_costs = false }

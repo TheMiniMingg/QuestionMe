@@ -1,0 +1,58 @@
+id = "FIN-VA-005"
+title = "Claims ahead of shareholders left out of the equity bridge"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["equity_bridge"]
+sources = ["koller-goedhart-wessels-2020", "fasb-asc-842"]
+
+[applies_when]
+text = "A per-share value is derived from an enterprise value."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "omitted_claims_share"
+type = "float"
+source = "tool"
+description = "Claims missing from the bridge (leases, minorities, preferred, pension deficit) over the equity value it reports."
+
+[investigate]
+steps = [
+  "List the bridge's deductions and compare with the balance sheet's debt-like claims.",
+  "Recompute equity value with every claim.",
+]
+calcs = ["ev_bridge"]
+
+[trigger]
+expr = "omitted_claims_share > 0.05"
+text = "Claims left out exceed 5% of the reported equity value."
+
+[finding]
+pattern = "Omitted claims as a share of reported equity value: {omitted_claims_share}."
+
+[question]
+pattern = "Which of these claims did you mean to leave out, and does the value still beat the price once they are in?"
+why_it_matters = "Every claim ahead of common shareholders comes out of their value; leaving one out overstates the stock one for one."
+
+[resolving_evidence]
+text = "A bridge that deducts every debt-like claim on the latest balance sheet."
+
+[[reopen]]
+fact = "omitted_claims_share"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "leases missing"
+expect = "triggered"
+facts = { omitted_claims_share = 0.12 }
+
+[[fixtures]]
+name = "complete"
+expect = "clear"
+facts = { omitted_claims_share = 0.0 }
+
+[[fixtures]]
+name = "bridge not read"
+expect = "insufficient_context"
+facts = {  }

@@ -1,0 +1,15 @@
+id = "international_currency"
+name = "International and currency"
+version = "0.1.0"
+domain = 18
+wave = 3
+check_prefix = "FIN-IC"
+depends_on = ["core_reasoning", "probability", "data_integrity", "execution", "fundamentals"]
+summary = """
+How foreign holdings and currency hide risk: returns judged in the local currency,
+hedges assumed free, depositary receipts priced away from their shares, earnings that
+swing with exchange rates, holders who own a contract rather than the business, control
+without a matching economic stake, receipts trading while the home market is shut,
+pegged currencies treated as fixed while forwards price a break, and dividend yields
+quoted before withholding tax.
+"""

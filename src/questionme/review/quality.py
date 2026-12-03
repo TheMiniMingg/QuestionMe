@@ -54,6 +54,8 @@ class QualityGate(StrEnum):
     NOVELTY = "novelty"
     SELF_ANSWERABLE = "self_answerable"
     ANSWERABILITY = "answerability"
+    PRESENTATION = "presentation"
+    """The question's chart, table or other format (dropped alone; the question stays text)."""
 
 
 class GateAction(StrEnum):
@@ -307,6 +309,12 @@ class QualityGates:
                     f"shows numbers no tested calculation or cited source produced: {stray[:5]}",
                 )
                 continue
+            # presentation (a bad picture is dropped; the question stays, as text) --------
+            if q.presentation is not None:
+                why_not = self._presentation_problem(q, ctx, allowed, untrusted)
+                if why_not:
+                    q = q.model_copy(update={"presentation": None})
+                    log(QualityGate.PRESENTATION, GateAction.REWORKED, q, why_not)
             # novelty ------------------------------------------------------------------
             key = normalize_text(q.text)
             if key in seen_texts:
@@ -346,6 +354,45 @@ class QualityGates:
             seen_texts.add(key)
             result.accepted.append(q)
         return result
+
+    @staticmethod
+    def _presentation_problem(
+        q: Question, ctx: ReviewContext, allowed: set[str], untrusted: Sequence[str]
+    ) -> str | None:
+        """Why the question's presentation must go, or ``None`` if it may stay.
+
+        Labels the model wrote get the question's own text checks. The data it shows was
+        looked up by code, but fetched text can still carry injected instructions, so every
+        string in it is checked for instruction-like phrasing before it reaches anyone.
+        """
+        from questionme.present.build import data_text, model_texts, spec_strings
+
+        p = q.presentation
+        assert p is not None
+        labels = model_texts(p)
+        for text in labels:
+            phrase = looks_like_instructions(text)
+            copied = copied_span(text, untrusted)
+            if phrase or copied:
+                found = phrase or copied
+                return f"presentation label carries instruction-like or copied text: {found!r}"
+        for text in spec_strings(p):
+            phrase = looks_like_instructions(text)
+            if phrase:
+                return f"presentation data carries instruction-like text: {phrase!r}"
+        shown_ok = set(allowed) | _allowed_numbers([data_text(p)])
+        for ev in ctx.evidence:
+            if ev.id in p.evidence_ids:
+                shown_ok |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
+        stray = [
+            n
+            for t in labels
+            for n in numbers_in(t)
+            if n not in shown_ok and n.lstrip("-") not in shown_ok
+        ]
+        if stray:
+            return f"presentation labels show numbers its data does not: {stray[:5]}"
+        return None
 
     def _earlier_same(self, ctx: ReviewContext, q: Question, key: str) -> Question | None:
         if self.store is None:

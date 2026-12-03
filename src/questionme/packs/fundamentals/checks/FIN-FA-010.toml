@@ -1,0 +1,73 @@
+id = "FIN-FA-010"
+title = "An adjusted metric whose definition changed between periods"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["adjusted_earnings"]
+sources = ["sec-non-gaap-cdi"]
+
+[applies_when]
+text = "A thesis relies on the trend in an adjusted metric (adjusted earnings, adjusted margin, a company-defined KPI)."
+target_tags = ["research", "report", "signal"]
+
+[[context_needed]]
+fact = "definition_changes"
+type = "int"
+source = "tool"
+description = "Times the metric's definition changed within the window."
+
+[[context_needed]]
+fact = "prior_periods_restated"
+type = "bool"
+source = "tool"
+description = "Whether earlier periods were restated on the new definition."
+
+[investigate]
+steps = [
+  "Compare the metric's definition in each period's release.",
+  "Check whether earlier periods were restated when it changed.",
+]
+calcs = ["adjusted_vs_reported"]
+
+[trigger]
+expr = "definition_changes >= 1 and not prior_periods_restated"
+text = "The definition changed and earlier periods were not restated."
+
+[finding]
+pattern = "Definition changes in the window: {definition_changes}. Earlier periods restated: {prior_periods_restated}."
+
+[question]
+pattern = "Is the trend you rely on still there when every period uses the same definition?"
+why_it_matters = "A changed definition can create a trend that the business did not."
+
+[resolving_evidence]
+text = "The series rebuilt on one definition, from the reconciliations."
+
+[[reopen]]
+fact = "definition_changes"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "prior_periods_restated"
+change = "any"
+
+[[fixtures]]
+name = "changed, not restated"
+expect = "triggered"
+facts = { definition_changes = 1, prior_periods_restated = false }
+
+[[fixtures]]
+name = "changed and restated"
+expect = "clear"
+facts = { definition_changes = 2, prior_periods_restated = true }
+
+[[fixtures]]
+name = "never changed"
+expect = "clear"
+facts = { definition_changes = 0, prior_periods_restated = false }
+
+[[fixtures]]
+name = "restatement unknown"
+expect = "insufficient_context"
+facts = { definition_changes = 1 }

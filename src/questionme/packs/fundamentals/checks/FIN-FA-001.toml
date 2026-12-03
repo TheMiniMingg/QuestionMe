@@ -1,0 +1,89 @@
+id = "FIN-FA-001"
+title = "Stock-based pay treated as free in the earnings the case uses"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["stock_pay_and_dilution", "adjusted_earnings"]
+sources = ["fasb-asc-718", "sec-non-gaap-cdi"]
+
+[applies_when]
+text = "A thesis or valuation relies on earnings, cash flow or a margin for a company that pays staff in stock."
+target_tags = ["research", "valuation", "stock"]
+
+[[context_needed]]
+fact = "metric_adds_back_sbc"
+type = "bool"
+source = "tool"
+description = "Whether the figure the thesis or valuation uses adds back stock-based pay."
+
+[[context_needed]]
+fact = "sbc_share_of_fcf"
+type = "float"
+source = "tool"
+description = "Stock-based pay over free cash flow across the window."
+
+[[context_needed]]
+fact = "net_dilution_per_year"
+type = "float"
+source = "tool"
+description = "Average yearly change in diluted shares (positive = dilution)."
+
+[investigate]
+steps = [
+  "Identify which earnings or cash-flow figure the thesis uses and whether it adds back stock-based pay.",
+  "Recompute stock-based pay against free cash flow and the change in diluted shares over the window.",
+]
+calcs = ["sbc_dilution", "adjusted_vs_reported"]
+
+[trigger]
+expr = "metric_adds_back_sbc and (sbc_share_of_fcf > 0.2 or net_dilution_per_year > 0.02)"
+text = "The thesis metric adds back stock-based pay that is over 20% of free cash flow or dilutes holders over 2% a year."
+
+[finding]
+pattern = "Thesis metric adds back stock-based pay: {metric_adds_back_sbc}. Stock-based pay / free cash flow: {sbc_share_of_fcf}. Net dilution per year: {net_dilution_per_year}."
+
+[question]
+pattern = "Does the case still hold if stock-based pay is counted as the cash cost it replaces?"
+why_it_matters = "Pay in shares is a real cost: if it is added back, value per share is overstated by the dilution it causes."
+
+[resolving_evidence]
+text = "The valuation rerun with stock-based pay as an expense, or a share count forecast that includes future grants."
+
+[[reopen]]
+fact = "sbc_share_of_fcf"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
+fact = "net_dilution_per_year"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "metric_adds_back_sbc"
+change = "any"
+
+[[fixtures]]
+name = "pay is a third of free cash flow"
+expect = "triggered"
+facts = { metric_adds_back_sbc = true, sbc_share_of_fcf = 0.35, net_dilution_per_year = 0.01 }
+
+[[fixtures]]
+name = "steady dilution"
+expect = "triggered"
+facts = { metric_adds_back_sbc = true, sbc_share_of_fcf = 0.1, net_dilution_per_year = 0.03 }
+
+[[fixtures]]
+name = "metric already deducts pay"
+expect = "clear"
+facts = { metric_adds_back_sbc = false, sbc_share_of_fcf = 0.5, net_dilution_per_year = 0.05 }
+
+[[fixtures]]
+name = "small pay programme"
+expect = "clear"
+facts = { metric_adds_back_sbc = true, sbc_share_of_fcf = 0.05, net_dilution_per_year = 0.005 }
+
+[[fixtures]]
+name = "pay not yet measured"
+expect = "insufficient_context"
+facts = { metric_adds_back_sbc = true }

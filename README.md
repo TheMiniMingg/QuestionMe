@@ -62,13 +62,16 @@ src/questionme/
   sandbox/ calc/  isolated calculations and tested math
   packs/ exams/   per-domain knowledge, checks and exams
   examples/     example projects with fake data (answer keys outside project/)
-  interfaces/   CLI, MCP server, scheduler
+  schedule/     scheduler, digest, notifications, sweeps, learning report
+  interfaces/   CLI, MCP server, local web page
 tests/          generated fake data only
 scripts/        generate_examples.py rebuilds the example data
 docs/           contracts and design notes
 ```
 
 See [docs/contracts.md](docs/contracts.md) for the records, store and plug-in protocols.
+See [docs/schedule.md](docs/schedule.md) for the scheduler, morning digest, Top Picks
+notifications and the monthly learning report.
 
 ## License
 
