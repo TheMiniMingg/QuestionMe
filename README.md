@@ -37,9 +37,29 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright
 ## Set up
 
 ```sh
-questionme setup        # model provider and key (kept in the keychain), spend caps, backups
-questionme exams run    # exams decide which topics your model may ask about
-questionme exams        # which topics are on, for which model
+questionme setup
+```
+
+That is the only setup command. It asks only for what it cannot find out itself, usually
+just your model key, and then:
+
+- stores the key in the system keychain (never a file), with spend caps;
+- connects Mingstreet if you use it, reading its address from Claude Code and signing you in
+  once in the browser (the token stays in the keychain);
+- adds QuestionMe to Claude Code and the Claude desktop app;
+- installs the background scheduler;
+- offers to take the exams in the background, which decide the topics your model may ask
+  about;
+- ends with a health check.
+
+Run it again any time: each step notices what is already done. Skip a step with
+`--no-mingstreet`, `--no-claude`, `--no-schedule` or `--no-exams`, or point it at Mingstreet
+with `--mingstreet-url`.
+
+```sh
+questionme doctor             # checks everything and names one fix per problem
+questionme doctor --online    # also makes one read from Mingstreet
+questionme exams              # which topics are on, for which model
 ```
 
 **Data sources need no sign-ups.** FRED, SEC EDGAR, US Treasury, BLS, CFTC, FINRA's public
@@ -85,25 +105,32 @@ Questions come labelled and categorized (logic flaw, edge case, assumption, data
 missing context, alternative) and sorted by severity. You answer with one tap:
 
 ```sh
-questionme questions                          # waiting for you, most severe first
-questionme respond <id> up                    # addressed, no action needed
-questionme respond <id> down                  # addressed, needs work
-questionme respond <id> good                  # good question (!)
-questionme respond <id> dismiss --reason "…"  # bad question
+questionme questions                        # numbered, most severe first
+questionme respond 2 up                     # addressed, no action needed
+questionme respond 2 down                   # addressed, needs work
+questionme respond 2 good                   # good question (!)
+questionme respond 2 dismiss --reason "…"   # bad question
+questionme respond --accept all             # accept Claude's pending proposals
 ```
+
+A question can be named by its number in the list or by any unique part of its id.
 
 Your responses tune what it asks next time. Details: [docs/review.md](docs/review.md) and
 [docs/memory.md](docs/memory.md).
 
 ## Where you use it
 
-- **From Claude (main interface):** `claude mcp add questionme -- questionme mcp`, then ask
-  Claude to review something. Claude can propose a response, but only your own taps count.
+- **From Claude (main interface):** setup adds QuestionMe to Claude Code and the desktop
+  app, so you can just ask Claude to review something. Where the app supports forms, a
+  response shows a confirm form, and your click counts as your own response. Otherwise
+  Claude's response stays a proposal until you accept it.
 - **CLI:** `questionme review <path | owner/repo | URL>`, `questionme reviews`,
   `questionme questions`. Run `questionme --help` for every command.
-- **Local web page (optional):** `questionme web` opens a page on your own computer for
-  reading questions and responding to them. It listens on 127.0.0.1 only and needs the
-  link's session token. See [docs/web.md](docs/web.md).
+- **Local web page:** `questionme open` opens a page on your own computer for reading
+  questions and responding to them. It reuses a page that is already running, or starts one
+  that stops after 30 minutes unused. On macOS, clicking a notification about new questions
+  opens it too. It listens on 127.0.0.1 only and needs the link's session token. See
+  [docs/web.md](docs/web.md).
 - **Pull request check:** a GitHub Action posts one short comment with the questions a pull
   request has not answered. It is stateless, skips public repositories and forks, never
   reads secret files, and `questionme pr-check import` brings its questions home. See
@@ -119,10 +146,12 @@ and prints the text. See [docs/question-formats.md](docs/question-formats.md).
 
 ## Schedules and watched targets
 
+Setup installs the scheduler (launchd on macOS, systemd on Linux).
+
 ```sh
-questionme schedule install    # background jobs (launchd on macOS, systemd on Linux)
 questionme watch <target>      # quick review when it changes, deep review every Saturday
 questionme digest              # the latest morning digest
+questionme schedule status     # each job's last and next run
 ```
 
 The built-in jobs are a morning digest with 3 to 5 new or changed questions, decision
@@ -135,7 +164,15 @@ approve, and the two watch jobs:
 - **The weekly deep review** runs on Saturday morning and sends one report.
 
 A target is reviewed on change only after its first review, because changes are measured
-from that review's snapshot. See [docs/schedule.md](docs/schedule.md).
+from that review's snapshot.
+
+It stays quiet by default:
+- a fresh install doesn't backfill past runs;
+- a repeated failure is reported once a day;
+- jobs whose source isn't connected are skipped;
+- a digest with nothing new is saved without a pop-up.
+
+See [docs/schedule.md](docs/schedule.md).
 
 ## Topic packs
 
