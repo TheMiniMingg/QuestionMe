@@ -30,10 +30,10 @@ answer_check = "rubric:loop_polarity"
 
 [[family]]
 id = "SD-EX-04"
-judgement = "Find the repeat-unsafe action in a retry path."
-setup = "Generated job code paths with retries and catch-up, one action not idempotent."
-randomized = ["which action", "retry trigger", "presence of decoy keys"]
-correct_answer = "The action whose second run changes the state, and the key that would fix it."
+judgement = "Find the repeat-unsafe actions in a retry path."
+setup = "Generated job actions with their write behaviour; a catch-up re-runs the job for the same period."
+randomized = ["which actions", "write behaviour", "decoy keys that change every run"]
+correct_answer = "Every action whose second run changes the stored result, including an upsert keyed on a per-run id."
 answer_check = "calc:idempotence_test"
 planted_flaw = true
 

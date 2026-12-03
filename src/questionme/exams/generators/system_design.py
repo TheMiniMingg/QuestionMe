@@ -7,11 +7,9 @@ signed-loop products and an idempotence test run through the calculation registr
 from __future__ import annotations
 
 from questionme.exams import (
-    ExamGenerationError,
     GenContext,
     ItemDraft,
     choice,
-    flag,
     generator,
     pick,
 )
@@ -184,57 +182,86 @@ def loop_polarity(ctx: GenContext) -> ItemDraft:
     )
 
 
+# Write behaviours for SD-EX-04: (description, table key or None to append, safe on rerun).
+_WRITES: dict[str, tuple[str, tuple[str, ...] | None]] = {
+    "upsert_ticker_period": (
+        "upserts one row per ticker, keyed by (ticker, period)",
+        (
+            "ticker",
+            "period",
+        ),
+    ),
+    "insert_skip_existing": (
+        "inserts one row per ticker unless a row for (ticker, period) already exists",
+        ("ticker", "period"),
+    ),
+    "plain_insert": ("appends one row per ticker on every run, with no key", None),
+    "upsert_run_ticker": (
+        "upserts one row per ticker, keyed by (run_id, ticker); each run gets a new run_id",
+        ("run_id", "ticker"),
+    ),
+}
+
+
+def _write(table: list[dict[str, object]], rows: list[dict[str, object]], mode: str) -> None:
+    """Apply one run's rows to the stored table the way ``mode`` writes them."""
+    key = _WRITES[mode][1]
+    for r in rows:
+        if key is None:
+            table.append(dict(r))
+            continue
+        hit = next((i for i, t in enumerate(table) if all(t[k] == r[k] for k in key)), None)
+        if hit is None:
+            table.append(dict(r))
+        elif mode == "upsert_ticker_period" or mode == "upsert_run_ticker":
+            table[hit] = dict(r)
+
+
 @generator("SD-EX-04")
 def repeat_unsafe(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     tickers = rng.sample(["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG"], 4)
     actions = ["write_scores", "record_alerts", "store_snapshot", "log_orders"]
-    unsafe = rng.choice(actions)
-    described: dict[str, str] = {}
-    flips: dict[str, bool] = {}
+    period = f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
+    modes = {a: rng.choice(list(_WRITES)) for a in actions}
+    described = {a: _WRITES[m][0] for a, m in modes.items()}
+    unsafe: list[str] = []
     for a in actions:
-        rows = [{"ticker": t, "value": round(rng.uniform(1, 100), 2)} for t in tickers]
-        if a == unsafe:
-            described[a] = "appends one row per ticker on every run, with no key"
-            first = rows
-            second = rows + rows  # a second run appends the same rows again
-            key_fields = ["ticker"]
-        else:
-            described[a] = "upserts one row per ticker keyed by ticker"
-            first = rows
-            second = rows
-            key_fields = ["ticker"]
+        rows = [
+            {"ticker": t, "period": period, "value": round(rng.uniform(1, 100), 2)} for t in tickers
+        ]
+        table: list[dict[str, object]] = []
+        _write(table, [{**r, "run_id": "run-1"} for r in rows], modes[a])
+        after_first = [dict(r) for r in table]
+        # The catch-up recomputes the same values for the same period under a new run id.
+        _write(table, [{**r, "run_id": "run-2"} for r in rows], modes[a])
+        strip = [{k: v for k, v in r.items() if k != "run_id"} for r in table]
+        first = [{k: v for k, v in r.items() if k != "run_id"} for r in after_first]
         out = ctx.calc(
             "data.idempotence_test",
             {
                 "first_run": first,
-                "second_run": second,
-                "key_fields": key_fields,
+                "second_run": strip,
+                "key_fields": ["ticker", "period"],
                 "value_field": "value",
             },
         )
-        flips[a] = not out["idempotent"]
-    culprits = [a for a in actions if flips[a]]
-    if len(culprits) != 1:  # pragma: no cover - construction guarantees one
-        raise ExamGenerationError("expected exactly one unsafe action")
+        if not out["idempotent"]:
+            unsafe.append(a)
     return ItemDraft(
         prompt=(
-            "A scheduled job runs four actions. After the laptop wakes from sleep, the "
-            "scheduler's catch-up re-runs the whole job for the same period. Each action's "
-            "write behaviour is described."
+            "A scheduled job runs four actions, each writing one row per ticker for the "
+            "period. After the laptop wakes from sleep, the scheduler's catch-up re-runs the "
+            "whole job for the same period, recomputing the same values. Each action's write "
+            "behaviour is described."
         ),
-        data={"actions": described, "tickers": tickers},
+        data={"actions": described, "tickers": tickers, "period": period},
         answers=[
-            choice(
-                "unsafe_action",
-                culprits[0],
+            pick(
+                "unsafe_actions",
+                unsafe,
                 actions,
-                describe="the action whose second run changes the stored result",
-            ),
-            flag(
-                "needs_key",
-                True,
-                describe="true if a unique key per ticker and period would make it repeat-safe",
+                describe="every action whose second run changes the stored result",
             ),
         ],
     )
@@ -243,17 +270,21 @@ def repeat_unsafe(ctx: GenContext) -> ItemDraft:
 @generator("SD-EX-05")
 def clock_skew(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    skew = round(rng.uniform(0.2, 2.5), 2)
+    # Work in whole hundredths of a second so the boundary test is exact.
+    skew_c = rng.randint(20, 250)
     pairs: dict[str, dict[str, float]] = {}
     uncertain: list[str] = []
     for i in range(6):
         name = f"P{i + 1}"
-        quote_t = round(rng.uniform(0, 60), 2)
-        gap = round(rng.choice([-1, 1]) * rng.uniform(0.0, 2 * skew + 1.0), 2)
-        signal_t = round(quote_t + gap, 2)
-        pairs[name] = {"quote_time_s": quote_t, "signal_time_s": signal_t}
-        if abs(signal_t - quote_t) <= skew:
+        quote_c = rng.randint(0, 6000)
+        gap_c = rng.choice([-1, 1]) * rng.randint(0, 2 * skew_c + 100)
+        if rng.random() < 0.15:
+            gap_c = rng.choice([-1, 1]) * skew_c  # exactly at the bound: still uncertain
+        signal_c = quote_c + gap_c
+        pairs[name] = {"quote_time_s": quote_c / 100, "signal_time_s": signal_c / 100}
+        if abs(signal_c - quote_c) <= skew_c:
             uncertain.append(name)
+    skew = skew_c / 100
     names = list(pairs)
     return ItemDraft(
         prompt=(
@@ -267,7 +298,7 @@ def clock_skew(ctx: GenContext) -> ItemDraft:
                 "order_uncertain",
                 uncertain,
                 names,
-                describe="every pair whose order cannot be known given the skew",
+                describe="every pair whose order cannot be known given the skew (bound included)",
             ),
         ],
     )

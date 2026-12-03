@@ -32,7 +32,7 @@ pattern = "Secrets found: {secrets_found}, each with its location and type (valu
 
 [question]
 pattern = "Have these keys been rotated, or do any still work?"
-why_it_matters = "A key in git history stays readable after the file is deleted; leaked keys in public repositories are found and abused quickly."
+why_it_matters = "A key in git history stays readable after the file is deleted, and leaked keys in public repositories are found within seconds."
 
 [resolving_evidence]
 text = "Each key rotated and revoked, history cleaned where possible, and a pre-commit secret scan."

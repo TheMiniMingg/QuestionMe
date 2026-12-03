@@ -52,7 +52,7 @@ kind = "paper"
 authors = ["Lianmin Zheng", "Wei-Lin Chiang", "Ying Sheng", "Siyuan Zhuang", "Zhanghao Wu", "Yonghao Zhuang", "Zi Lin", "Zhuohan Li", "Dacheng Li", "Eric P. Xing", "Hao Zhang", "Joseph E. Gonzalez", "Ion Stoica"]
 year = 2023
 title = "Judging LLM-as-a-judge with MT-Bench and Chatbot Arena"
-venue = "Advances in Neural Information Processing Systems 36 (NeurIPS 2023), Datasets and Benchmarks Track"
+venue = "Advances in Neural Information Processing Systems 36 (NeurIPS 2023), Datasets and Benchmarks Track: 46595-46623"
 
 [[source]]
 key = "sainz-et-al-2023"
@@ -123,6 +123,6 @@ venue = "Transactions of the Association for Computational Linguistics 12: 157-1
 key = "anthropic-models-overview"
 kind = "docs"
 year = 2025
-title = "Models overview (model names, aliases and snapshots)"
-venue = "Anthropic documentation"
-url = "https://docs.anthropic.com/en/docs/about-claude/models/overview"
+title = "Model IDs and versions"
+venue = "Claude Platform documentation"
+url = "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"

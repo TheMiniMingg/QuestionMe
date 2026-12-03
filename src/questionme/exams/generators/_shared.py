@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from questionme.exams import ExamGenerationError
@@ -28,3 +28,18 @@ def calibration_direction(rows: Sequence[Mapping[str, Any]], *, above: float | N
     if den == 0 or num == 0:
         raise ExamGenerationError("calibration direction is undefined for this draw")
     return "overconfident" if num > 0 else "underconfident"
+
+
+def retry[T](draw: Callable[[], T], tries: int = 20) -> T:
+    """Call ``draw`` until it stops raising ExamGenerationError, up to ``tries`` times.
+
+    Generators whose random draw is sometimes unusable (a tie, a degenerate case) retry
+    here on the same seeded RNG, so the framework's outer attempts are rarely needed and
+    the item stays reproducible from its seed.
+    """
+    for _ in range(tries - 1):
+        try:
+            return draw()
+        except ExamGenerationError:
+            continue
+    return draw()

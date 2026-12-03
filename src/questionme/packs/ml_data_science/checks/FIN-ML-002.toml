@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["leakage_and_splits"]
-sources = ["sklearn-timeseriessplit", "bergmeir-benitez-2012"]
+sources = ["sklearn-timeseriessplit", "lopez-de-prado-2018"]
 
 [applies_when]
 text = "Cross-validation is used to tune or score a model on time-ordered data."

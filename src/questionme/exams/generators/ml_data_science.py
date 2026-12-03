@@ -19,7 +19,7 @@ from questionme.exams import (
     number,
 )
 
-from ._shared import calibration_direction
+from ._shared import calibration_direction, retry
 
 
 @generator("ML-EX-01")
@@ -94,6 +94,10 @@ def _ranges(idx: list[int]) -> list[list[int]]:
 
 @generator("ML-EX-02")
 def shuffled_cv(ctx: GenContext) -> ItemDraft:
+    return retry(lambda: _shuffled_cv(ctx))
+
+
+def _shuffled_cv(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     n = rng.randint(200, 320)
     # A persistent target and a persistent feature that only tracks its own recent level:
@@ -130,12 +134,6 @@ def shuffled_cv(ctx: GenContext) -> ItemDraft:
                 abs_tol=0.02,
                 describe=f"out-of-sample {wf['metric']} walk-forward",
             ),
-            choice(
-                "score_to_report",
-                "walk_forward",
-                ["kfold", "walk_forward"],
-                describe="which score reflects how the model would forecast",
-            ),
         ],
     )
 
@@ -159,7 +157,7 @@ def classifier_calibration(ctx: GenContext) -> ItemDraft:
         prompt=(
             "A classifier's scores are about to be used as probabilities for sizing. Here are "
             "held-out scores and outcomes. Use 10 equal-width bins. Judge the direction on the "
-            "high-score half (scores above 0.5)."
+            "high-score half (scores of 0.5 and above)."
         ),
         data={"scores": scores, "outcomes": outcomes},
         answers=[

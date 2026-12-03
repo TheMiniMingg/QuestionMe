@@ -18,13 +18,20 @@ from questionme.exams import (
     pick,
 )
 
+from ._shared import retry
+
 
 @generator("MO-EX-01")
 def decisive_assumption(ctx: GenContext) -> ItemDraft:
+    return retry(lambda: _decisive_assumption(ctx))
+
+
+def _decisive_assumption(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     spot = round(rng.uniform(50, 300), 2)
     strike = round(spot * rng.uniform(0.95, 1.08), 0)
-    tte = round(rng.uniform(30, 90) / 365, 4)
+    days = rng.randint(30, 90)
+    tte = days / 365
     vol = round(rng.uniform(0.2, 0.6), 3)
     entry = ctx.calc(
         "options.black_scholes",
@@ -40,7 +47,7 @@ def decisive_assumption(ctx: GenContext) -> ItemDraft:
     m0 = round(rng.uniform(0.03, 0.08), 3)
     move_range = [round(m0 - rng.uniform(0.02, 0.1), 3), round(m0 + rng.uniform(0.01, 0.05), 3)]
     d0 = rng.randint(5, 15)
-    day_range = [max(1, d0 - rng.randint(2, 4)), d0 + rng.randint(3, 20)]
+    day_range = [max(1, d0 - rng.randint(2, 4)), min(d0 + rng.randint(3, 20), days - 1)]
     vol_range = [round(-rng.uniform(0.02, 0.15), 3), round(rng.uniform(0.01, 0.05), 3)]
     leg = {
         "kind": "call",
@@ -97,9 +104,11 @@ def decisive_assumption(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             f"A plan buys one {strike:g} call (one contract of 100 shares) on a stock at {spot} "
-            f"with {tte * 365:.0f} days to expiry, priced at {vol:.0%} volatility and a 4% rate. "
-            f"The base case is a {m0:+.1%} move, sold after {d0} days, with volatility "
-            f"unchanged. Each assumption has a plausible range. Use Black-Scholes."
+            f"with {days} days to expiry (a 365-day year), priced at {vol:.1%} volatility and a "
+            f"4% rate. The base case is a {m0:+.1%} move, sold after {d0} days, with volatility "
+            f"unchanged. Each assumption has a plausible range; volatility changes are in "
+            f"absolute volatility points (-0.05 takes {vol:.1%} to {vol - 0.05:.1%}). "
+            f"Use Black-Scholes."
         ),
         data={
             "price_move_range": move_range,
@@ -135,20 +144,33 @@ def reproducible_simulation(ctx: GenContext) -> ItemDraft:
     seeds = [round(rng.gauss(centre, spread), 4) for _ in range(rng.randint(6, 12))]
     threshold = round(centre + rng.uniform(-2.5, 2.5) * spread, 3)
     est = seeds[0]
+    paths = rng.choice([2_000, 5_000, 10_000, 50_000])
+    # The run's own standard error for a simulated probability over independent paths.
+    published_se = round((est * (1 - est) / paths) ** 0.5, 4)
     out = ctx.calc(
         "numerics.monte_carlo_error",
-        {"estimate": est, "seed_estimates": seeds, "decision_threshold": threshold},
+        {
+            "estimate": est,
+            "standard_error": published_se,
+            "seed_estimates": seeds,
+            "decision_threshold": threshold,
+        },
     )
     if out["seed_spread_std"] is None or out["decision_could_flip"] is None:
         raise ExamGenerationError("seed spread or flip flag not computed")
     return ItemDraft(
         prompt=(
-            f"A simulated probability of profit is {est} on the published run. Re-running the "
-            f"same simulation with other seeds gives the values shown. The engine trades if the "
-            f"probability is above {threshold}."
+            f"A simulated probability of profit is {est} on the published run of {paths:,} "
+            f"paths, which reports a standard error of {published_se}. Re-running the same "
+            f"simulation with other seeds gives the values shown. The engine trades if the "
+            f"probability is above {threshold}. Treat the decision as able to flip if the "
+            f"threshold lies within 1.96 times the larger of the reported standard error and "
+            f"the seed spread of the published estimate."
         ),
         data={
             "published_estimate": est,
+            "published_standard_error": published_se,
+            "paths": paths,
             "estimates_by_seed": seeds,
             "decision_threshold": threshold,
         },
@@ -162,7 +184,7 @@ def reproducible_simulation(ctx: GenContext) -> ItemDraft:
             flag(
                 "decision_could_flip",
                 bool(out["decision_could_flip"]),
-                describe="true if seed noise alone could cross the threshold",
+                describe="true if simulation noise alone could cross the threshold",
             ),
         ],
     )
@@ -216,6 +238,10 @@ def out_of_range_use(ctx: GenContext) -> ItemDraft:
 
 @generator("MO-EX-04")
 def challenger_scores(ctx: GenContext) -> ItemDraft:
+    return retry(lambda: _challenger_scores(ctx))
+
+
+def _challenger_scores(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     n = rng.randint(300, 500)
     truth = [rng.uniform(0.05, 0.95) for _ in range(n)]
