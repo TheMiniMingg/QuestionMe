@@ -43,6 +43,7 @@ from questionme.schemas.hypothesis import (
     HypothesisKind,
     HypothesisStatus,
 )
+from questionme.schemas.presentation import BUILTIN_FORMATS, Presentation, PresentationSource
 from questionme.schemas.problem import Problem
 from questionme.schemas.question import (
     CheckedItem,
@@ -90,6 +91,7 @@ RECORD_TYPES: tuple[type[Record], ...] = (
 )
 
 __all__ = [
+    "BUILTIN_FORMATS",
     "DEPTH_QUESTION_RANGE",
     "DOMAIN_BY_NUMBER",
     "DOMAIN_INFO",
@@ -125,6 +127,8 @@ __all__ = [
     "HypothesisKind",
     "HypothesisStatus",
     "JSONValue",
+    "Presentation",
+    "PresentationSource",
     "Problem",
     "QMModel",
     "QualitySignal",
