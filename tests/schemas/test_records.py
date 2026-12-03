@@ -3,10 +3,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from questionme.schemas import (
     DOMAIN_BY_NUMBER,
+    DOMAIN_INFO,
     DOMAIN_NUMBER,
     DOMAIN_WAVE,
     RECORD_TYPES,
@@ -264,18 +265,26 @@ def test_exam_result_pass_flag_must_match_score() -> None:
 
 
 def test_domain_map_matches_the_roadmap() -> None:
-    market = [d for d in Domain if d is not Domain.CORE_REASONING]
-    assert len(market) == 20
-    assert sorted(DOMAIN_NUMBER[d] for d in market) == list(range(1, 21))
-    assert DOMAIN_BY_NUMBER[17] is Domain.MICROSTRUCTURE_EXECUTION
+    assert set(DOMAIN_INFO) == set(Domain)
+    assert sorted(DOMAIN_NUMBER.values()) == list(range(31))
     assert DOMAIN_BY_NUMBER[0] is Domain.CORE_REASONING
-    wave1 = {d for d, w in DOMAIN_WAVE.items() if w == 1}
-    assert wave1 == {
-        Domain.CORE_REASONING,
-        Domain.PROBABILITY_STATISTICS,
-        Domain.DERIVATIVES,
-        Domain.QUANT_BACKTESTING,
-        Domain.DATA_SYSTEMS_INTEGRITY,
-        Domain.MICROSTRUCTURE_EXECUTION,
-    }
-    assert set(DOMAIN_WAVE) == set(Domain)
+    assert DOMAIN_BY_NUMBER[15] is Domain.FIXED_INCOME_CREDIT
+    assert DOMAIN_BY_NUMBER[17] is Domain.MICROSTRUCTURE_EXECUTION
+    assert DOMAIN_BY_NUMBER[30] is Domain.MATH_NUMERICAL_METHODS
+    wave1 = {DOMAIN_NUMBER[d] for d, w in DOMAIN_WAVE.items() if w == 1}
+    wave2 = {DOMAIN_NUMBER[d] for d, w in DOMAIN_WAVE.items() if w == 2}
+    assert wave1 == {0, 1, 2, 3, 4, 17, 30}
+    assert wave2 == {5, 6, 7, 8, 9, 10, 11, 15, 21, 22, 23, 25, 27, 28, 29}
+    assert all(1 <= w <= 3 for w in DOMAIN_WAVE.values())
+
+
+class DomainHolder(BaseModel):
+    domain: Domain
+
+
+def test_renamed_domain_slugs_still_load() -> None:
+    assert Domain("credit_capital_structure") is Domain.FIXED_INCOME_CREDIT
+    stored = '{"domain": "credit_capital_structure"}'
+    assert DomainHolder.model_validate_json(stored).domain is Domain.FIXED_INCOME_CREDIT
+    with pytest.raises(ValueError, match="not a valid Domain"):
+        Domain("no_such_domain")
