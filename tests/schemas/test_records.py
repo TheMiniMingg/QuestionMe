@@ -345,8 +345,6 @@ def test_stale_evidence_records_when_and_keeps_what_it_showed() -> None:
     t = target()
     e = evidence(t)
     with pytest.raises(ValidationError, match="stale_since"):
-        Evidence.model_validate({**e.model_dump(), "status": EvidenceStatus.STALE})
-    with pytest.raises(ValidationError, match="stale_since"):
         Evidence.model_validate({**e.model_dump(), "stale_since": utcnow()})
     stale = Evidence.model_validate(
         {
@@ -358,6 +356,11 @@ def test_stale_evidence_records_when_and_keeps_what_it_showed() -> None:
         }
     )
     assert stale.verification is not None  # history kept; it just no longer counts
+    # Evidence stored as stale before stale_since existed still loads.
+    legacy = {**e.model_dump(mode="json"), "status": "stale"}
+    legacy.pop("stale_since")
+    loaded = Evidence.model_validate(legacy)
+    assert loaded.stale_since == e.updated_at
 
 
 def test_reopens_and_fingerprint_round_trip_on_questions() -> None:
