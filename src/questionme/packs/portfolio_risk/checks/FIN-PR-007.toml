@@ -1,0 +1,75 @@
+id = "FIN-PR-007"
+title = "A short-volatility tail behind steady average gains"
+version = "0.1.0"
+severity = "critical"
+kind = "assumption"
+knowledge = ["tail_risk_and_decay"]
+sources = ["coval-shumway-2001", "carr-wu-2009", "artzner-et-al-1999"]
+
+[applies_when]
+text = "The book or a strategy sells options, sells volatility or collects premium."
+target_tags = ["portfolio", "options", "risk", "engine"]
+
+[[context_needed]]
+fact = "short_premium_share_of_risk"
+type = "float"
+source = "tool"
+description = "Share of the book's risk (stress loss or risk contribution) from short options or short volatility."
+
+[[context_needed]]
+fact = "stress_loss_in_months_of_profit"
+type = "float"
+source = "tool"
+description = "Loss in a replayed crash scenario divided by the book's average monthly profit."
+
+[investigate]
+steps = [
+  "Separate short-premium positions and measure their share of book risk.",
+  "Replay a crash path (a large gap down with a volatility spike) on the current book.",
+  "Divide the stress loss by the average monthly profit.",
+]
+calcs = ["stress_replay", "scenario_grid", "var_es"]
+
+[trigger]
+expr = "short_premium_share_of_risk > 0.3 and stress_loss_in_months_of_profit > 12"
+text = "Short premium is a large share of risk and one crash would erase more than a year of average profit."
+
+[finding]
+pattern = "Short premium share of risk: {short_premium_share_of_risk}; replayed crash loss: {stress_loss_in_months_of_profit} months of average profit."
+
+[question]
+pattern = "Is giving back more than a year of profit in one crash acceptable for this book, or should the short-premium side be capped or hedged with long tail protection?"
+why_it_matters = "Selling premium looks like skill in calm markets; the cost arrives all at once and averages never show it."
+
+[resolving_evidence]
+text = "A stress loss limit on the book with short premium sized to it, or tail hedges that bring the replayed loss inside the limit."
+
+[[reopen]]
+fact = "stress_loss_in_months_of_profit"
+change = "relative"
+threshold = 0.3
+
+[[reopen]]
+fact = "short_premium_share_of_risk"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "premium seller, 30 months to recover"
+expect = "triggered"
+facts = { short_premium_share_of_risk = 0.7, stress_loss_in_months_of_profit = 30.0 }
+
+[[fixtures]]
+name = "short premium but hedged"
+expect = "clear"
+facts = { short_premium_share_of_risk = 0.6, stress_loss_in_months_of_profit = 4.0 }
+
+[[fixtures]]
+name = "mostly long premium"
+expect = "clear"
+facts = { short_premium_share_of_risk = 0.1, stress_loss_in_months_of_profit = 20.0 }
+
+[[fixtures]]
+name = "stress not replayed"
+expect = "insufficient_context"
+facts = { short_premium_share_of_risk = 0.5 }

@@ -28,7 +28,7 @@ steps = [
   "Compute days to exit at a set share of stressed volume, and the cost of crossing stressed spreads.",
   "Compare with the plan's assumption.",
 ]
-calcs = ["liquidation_horizon", "spread_stats"]
+calcs = ["stressed_liquidation_horizon", "spread_stats"]
 
 [trigger]
 expr = "exit_liquidity_assumption == 'normal' and days_to_exit_stressed > 1"

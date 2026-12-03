@@ -1,0 +1,70 @@
+id = "FIN-OF-001"
+title = "A large print read as buying without knowing the side"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["trade_side"]
+sources = ["lee-ready-1991", "ellis-michaely-ohara-2000", "savickas-wilson-2003"]
+
+[applies_when]
+text = "An idea, alert or decision cites option trades as bullish or bearish buying."
+target_tags = ["options", "flow", "trade", "signal"]
+
+[[context_needed]]
+fact = "flow_read_directional"
+type = "bool"
+source = "tool"
+description = "Whether the idea reads the cited prints as directional buying or selling."
+
+[[context_needed]]
+fact = "share_classified"
+type = "float"
+source = "tool"
+description = "Share of the cited volume whose side the quote rule or tick test could settle (0 to 1)."
+
+[investigate]
+steps = [
+  "Collect the cited prints with the bid and ask at the time of each trade.",
+  "Classify each print with the quote rule and the tick test at the midpoint.",
+  "Report buy, sell and unknown volume separately.",
+]
+calcs = ["trade_side_classification"]
+
+[trigger]
+expr = "flow_read_directional and share_classified < 0.8"
+text = "The cited flow is read as buying or selling, but more than a fifth of its volume cannot be signed."
+
+[finding]
+pattern = "Share of the cited volume with a known side: {share_classified}."
+
+[question]
+pattern = "With this much of the volume printed where the side cannot be told, what tells you these prints were buyers rather than sellers?"
+why_it_matters = "A large print at the midpoint is as likely to be a sale as a purchase, and selling calls is common."
+
+[resolving_evidence]
+text = "Trade-by-trade classification against the quote at each print, with buy, sell and unknown volume reported."
+
+[[reopen]]
+fact = "share_classified"
+change = "relative"
+threshold = 0.1
+
+[[fixtures]]
+name = "big call print at mid"
+expect = "triggered"
+facts = { flow_read_directional = true, share_classified = 0.35 }
+
+[[fixtures]]
+name = "prints at the ask"
+expect = "clear"
+facts = { flow_read_directional = true, share_classified = 0.95 }
+
+[[fixtures]]
+name = "not read as directional"
+expect = "clear"
+facts = { flow_read_directional = false, share_classified = 0.2 }
+
+[[fixtures]]
+name = "quotes not fetched"
+expect = "insufficient_context"
+facts = { flow_read_directional = true }

@@ -1,0 +1,72 @@
+id = "FIN-EE-007"
+title = "An ex-dividend drop left out of the target or option value"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["dividends_and_expiry"]
+sources = ["elton-gruber-1970", "kalay-1982", "hull-2021"]
+
+[applies_when]
+text = "A price target, stop or option value spans an ex-dividend date."
+target_tags = ["trade", "options", "stock", "engine"]
+
+[[context_needed]]
+fact = "dividend_before_exit"
+type = "bool"
+source = "tool"
+description = "Whether an ex-dividend date falls before expiry or the planned exit."
+
+[[context_needed]]
+fact = "dividend_in_model"
+type = "bool"
+source = "tool"
+description = "Whether the target, stop and option pricing account for the dividend."
+
+[investigate]
+steps = [
+  "Find ex-dividend dates before exit.",
+  "Check that targets, stops and the pricing model include the expected drop.",
+]
+calcs = ["dividend_schedule", "binomial_american"]
+
+[trigger]
+expr = "dividend_before_exit and not dividend_in_model"
+text = "An ex-dividend date falls inside the position and the dividend is not in its targets or pricing."
+
+[finding]
+pattern = "Ex-dividend date before exit: {dividend_before_exit}; dividend in targets and pricing: {dividend_in_model}."
+
+[question]
+pattern = "Should the targets, stops and option values be adjusted for the expected ex-dividend drop?"
+why_it_matters = "The price falls by about the dividend on the ex-date; an unadjusted stop can fire on a drop that is not a loss."
+
+[resolving_evidence]
+text = "Targets, stops and option prices that include the dividend."
+
+[[reopen]]
+fact = "dividend_in_model"
+change = "any"
+
+[[reopen]]
+fact = "dividend_before_exit"
+change = "any"
+
+[[fixtures]]
+name = "stop ignores the drop"
+expect = "triggered"
+facts = { dividend_before_exit = true, dividend_in_model = false }
+
+[[fixtures]]
+name = "modelled"
+expect = "clear"
+facts = { dividend_before_exit = true, dividend_in_model = true }
+
+[[fixtures]]
+name = "no dividend"
+expect = "clear"
+facts = { dividend_before_exit = false, dividend_in_model = false }
+
+[[fixtures]]
+name = "model not checked"
+expect = "insufficient_context"
+facts = { dividend_before_exit = true }

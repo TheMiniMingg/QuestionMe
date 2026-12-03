@@ -141,7 +141,7 @@ Capability names map to these functions in `calc/capabilities.py` under the
 | MR-EX-01 | Split a strategy's record by regime and see where the edge comes from. | `calc:regime_split` |  |
 | MR-EX-02 | Tell real-time regime labels from hindsight labels. | `calc:markov_switching_filter` | yes |
 | MR-EX-03 | Check whether a stock-bond hedge's correlation has been stable. | `calc:rolling_correlation` |  |
-| MR-EX-04 | Compute how long an exit takes when liquidity dries up. | `calc:liquidation_horizon` |  |
+| MR-EX-04 | Compute how long an exit takes when liquidity dries up. | `calc:stressed_liquidation_horizon` |  |
 | MR-EX-05 | Test for a break in a relationship at a known date, and avoid the searched-date trap. | `calc:structural_break_test` | yes |
 | MR-EX-06 | Measure how far stops fill beyond their price in a gappy market. | `calc:stop_gap_scan` |  |
 

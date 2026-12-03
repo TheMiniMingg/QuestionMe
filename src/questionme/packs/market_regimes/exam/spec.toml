@@ -34,7 +34,7 @@ judgement = "Compute how long an exit takes when liquidity dries up."
 setup = "A generated position, normal and stressed daily volume, spreads, and a participation limit."
 randomized = ["position size", "volume", "stress factor", "spreads", "participation"]
 correct_answer = "Days to exit in normal and stressed conditions and the spread cost in each."
-answer_check = "calc:liquidation_horizon"
+answer_check = "calc:stressed_liquidation_horizon"
 
 [[family]]
 id = "MR-EX-05"

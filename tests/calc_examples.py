@@ -717,3 +717,173 @@ EXAMPLES.update(
 from calc_examples_wave2_fi_macro import EXAMPLES as _WAVE2_FI_MACRO  # noqa: E402
 
 EXAMPLES.update(_WAVE2_FI_MACRO)
+# --- wave 2: markets and decisions (W12) ----------------------------------------------
+EXAMPLES.update(
+    {
+        "portfolio.book_exposure": {
+            "positions": [
+                {
+                    "name": "A1",
+                    "engine": "momentum",
+                    "underlying": "AAA",
+                    "delta_dollars": 5000,
+                    "theta_per_day": -40,
+                },
+                {
+                    "name": "A2",
+                    "engine": "earnings",
+                    "underlying": "AAA",
+                    "delta_dollars": 3000,
+                    "theta_per_day": -25,
+                },
+                {
+                    "name": "B1",
+                    "engine": "momentum",
+                    "underlying": "BBB",
+                    "delta_dollars": -2000,
+                    "beta": 1.3,
+                },
+                {"name": "B2", "engine": "value", "underlying": "BBB", "delta_dollars": 1500},
+            ],
+            "equity": 20000,
+        },
+        "portfolio.risk_contribution": {
+            "weights": [0.5, 0.3, 0.2],
+            "covariance": [[0.09, 0.02, 0.01], [0.02, 0.04, 0.0], [0.01, 0.0, 0.01]],
+            "names": ["x", "y", "z"],
+        },
+        "portfolio.leveraged_etf_decay": {"underlying_returns": RETURNS[:60], "leverage": 3},
+        "portfolio.liquidation_horizon": {
+            "positions": [
+                {"name": "AAA", "quantity": 50_000, "average_daily_volume": 200_000},
+                {"name": "BBB calls", "quantity": 400, "average_daily_volume": 900},
+            ]
+        },
+        "options.dealer_gamma_exposure": {
+            "spot": 100,
+            "strikes": [
+                {
+                    "strike": 95,
+                    "time_to_expiry": 0.05,
+                    "call_open_interest": 2000,
+                    "put_open_interest": 6000,
+                    "call_iv": 0.3,
+                },
+                {
+                    "strike": 100,
+                    "time_to_expiry": 0.05,
+                    "call_open_interest": 5000,
+                    "put_open_interest": 5000,
+                    "call_iv": 0.28,
+                },
+                {
+                    "strike": 105,
+                    "time_to_expiry": 0.05,
+                    "call_open_interest": 7000,
+                    "put_open_interest": 1000,
+                    "call_iv": 0.27,
+                },
+            ],
+        },
+        "flow.classify_trades": {
+            "trades": [
+                {"price": 2.10, "size": 500, "bid": 2.00, "ask": 2.10},
+                {"price": 2.05, "size": 300, "bid": 2.00, "ask": 2.10, "previous_price": 2.10},
+                {"price": 2.00, "size": 200, "bid": 2.00, "ask": 2.10},
+            ],
+            "open_interest_before": 4000,
+            "open_interest_after": 4300,
+        },
+        "flow.crowding_metrics": {
+            "short_interest": 9e6,
+            "float_shares": 5e7,
+            "average_daily_volume": 1.2e6,
+            "position_shares": 30_000,
+        },
+        "events.event_overlap": {
+            "as_of": "2026-03-02",
+            "positions": [
+                {"name": "AAA Mar calls", "underlying": "AAA", "until": "2026-03-20"},
+                {"name": "BBB stock", "underlying": "BBB", "until": "2026-06-30"},
+            ],
+            "events": [
+                {"underlying": "AAA", "on": "2026-03-12", "kind": "earnings", "confirmed": False},
+                {
+                    "underlying": "*",
+                    "on": "2026-03-20",
+                    "kind": "option_expiry",
+                    "acknowledged": True,
+                },
+                {"underlying": "BBB", "on": "2026-04-01", "kind": "lockup_expiry"},
+            ],
+        },
+        "events.supply_demand_shock": {
+            "float_shares": 8e7,
+            "average_daily_volume": 1.5e6,
+            "index_weight_change": 0.0004,
+            "indexed_assets": 1.2e13,
+            "price": 150,
+        },
+        "events.historical_event_moves": {
+            "past_moves": [0.04, -0.07, 0.02, -0.12, 0.05, 0.03, -0.02, 0.09],
+            "implied_move": 0.08,
+        },
+        "process.override_analysis": {
+            "decisions": [
+                {"pnl": 50, "after_loss": None},
+                {"pnl": -80, "overridden": True, "rule_pnl": 20, "after_loss": False},
+                {"pnl": -40, "overridden": True, "rule_pnl": -10, "after_loss": True},
+                {"pnl": 30, "after_loss": True},
+                {"pnl": 60, "overridden": True, "rule_pnl": 40, "after_loss": False},
+            ]
+        },
+        "process.decision_quality": {
+            "decisions": [
+                {"expected_value": 10, "outcome": -50, "grade": "bad"},
+                {"expected_value": -5, "outcome": 80, "grade": "good"},
+                {"expected_value": 12, "outcome": 30, "grade": "good"},
+                {"expected_value": -8, "outcome": -20},
+            ]
+        },
+        "process.cost_drag": {
+            "periods": [
+                {"gross_pnl": 1200, "costs": 200, "trades": 20},
+                {"gross_pnl": 900, "costs": 260, "trades": 26},
+                {"gross_pnl": 700, "costs": 450, "trades": 45},
+                {"gross_pnl": 800, "costs": 520, "trades": 52},
+            ]
+        },
+        "behavior.disposition_effect": {
+            "realized_gains": 120,
+            "paper_gains": 280,
+            "realized_losses": 60,
+            "paper_losses": 340,
+        },
+        "behavior.prospect_value": {
+            "outcomes": [{"value": 100, "probability": 0.5}, {"value": -100, "probability": 0.5}]
+        },
+        "behavior.risk_after_outcomes": {
+            "trades": [
+                {"risk": 100, "pnl": 50},
+                {"risk": 150, "pnl": -80},
+                {"risk": 200, "pnl": -60},
+                {"risk": 250, "pnl": 120},
+                {"risk": 120, "pnl": 30},
+            ],
+            "equity_start": 10_000,
+        },
+        "behavior.anchor_scan": {
+            "levels": [
+                {"level": 100.0, "entry_price": 97.3},
+                {"level": 52.37, "entry_price": 52.4},
+                {"level": 74.9, "reference_high": 75.0},
+            ]
+        },
+        "game.bimatrix_2x2": {
+            "row_payoffs": [[3, 0], [5, 1]],
+            "col_payoffs": [[3, 5], [0, 1]],
+            "row_labels": ["cooperate", "defect"],
+            "col_labels": ["cooperate", "defect"],
+        },
+    }
+)

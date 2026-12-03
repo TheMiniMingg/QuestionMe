@@ -1,0 +1,75 @@
+id = "FIN-PR-001"
+title = "The same bet held through several engines"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["concentration_and_same_bet"]
+sources = ["khandani-lo-2011", "meucci-2009-diversification", "grinold-kahn-2000"]
+
+[applies_when]
+text = "A book holds positions from more than one engine, strategy, model or account."
+target_tags = ["portfolio", "book", "engine", "trade"]
+
+[[context_needed]]
+fact = "same_bet_underlyings"
+type = "int"
+source = "tool"
+description = "Underlyings held in the same direction by two or more engines, strategies or accounts (from the aggregated book)."
+
+[[context_needed]]
+fact = "largest_underlying_share"
+type = "float"
+source = "tool"
+description = "Largest single underlying's share of the book's absolute dollar delta (0.3 = 30%)."
+
+[investigate]
+steps = [
+  "Aggregate every open position by underlying and by engine in dollar delta.",
+  "Count underlyings held in the same direction by two or more engines, and the largest underlying's share of the book.",
+  "Compute the effective number of bets.",
+]
+calcs = ["book_exposure", "risk_contribution"]
+
+[trigger]
+expr = "same_bet_underlyings > 0 and largest_underlying_share > 0.25"
+text = "Two or more engines hold the same underlying in the same direction, and the largest underlying is over a quarter of the book."
+
+[finding]
+pattern = "Same-direction bets across engines: {same_bet_underlyings} underlyings; largest underlying: {largest_underlying_share} of the book's absolute delta."
+
+[question]
+pattern = "Should the engines' positions in the same underlying count against one combined limit, or is the larger total bet intended?"
+why_it_matters = "Each engine's own limits look fine while together they build one concentrated bet that fails all at once."
+
+[resolving_evidence]
+text = "A combined per-underlying limit applied across engines, or an explicit decision that the combined size is intended."
+
+[[reopen]]
+fact = "largest_underlying_share"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "same_bet_underlyings"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "two engines long the same name, 40% of book"
+expect = "triggered"
+facts = { same_bet_underlyings = 1, largest_underlying_share = 0.4 }
+
+[[fixtures]]
+name = "same bet but small"
+expect = "clear"
+facts = { same_bet_underlyings = 2, largest_underlying_share = 0.12 }
+
+[[fixtures]]
+name = "one engine per name"
+expect = "clear"
+facts = { same_bet_underlyings = 0, largest_underlying_share = 0.6 }
+
+[[fixtures]]
+name = "book not aggregated yet"
+expect = "insufficient_context"
+facts = { same_bet_underlyings = 1 }

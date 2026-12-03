@@ -1,0 +1,65 @@
+id = "FIN-EE-004"
+title = "An event-day loss beyond the position limit"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["earnings_moves_and_options"]
+sources = ["cont-2001", "savor-wilson-2016"]
+
+[applies_when]
+text = "A position is held through an event and the account has a per-position loss limit."
+target_tags = ["trade", "events", "risk"]
+
+[[context_needed]]
+fact = "loss_at_largest_past_move"
+type = "float"
+source = "tool"
+description = "Position loss if the underlying repeats its largest past event-day move in the adverse direction, as a share of equity."
+
+[[context_needed]]
+fact = "position_loss_limit"
+type = "float"
+source = "tool"
+description = "Configured maximum loss per position as a share of equity."
+
+[investigate]
+steps = [
+  "Find the largest past event-day move for the underlying.",
+  "Revalue the position (with the volatility change after the event) at that move in the adverse direction.",
+  "Compare with the per-position loss limit.",
+]
+calcs = ["historical_event_moves", "scenario_grid"]
+
+[trigger]
+expr = "loss_at_largest_past_move > position_loss_limit"
+text = "Repeating the largest past event-day move would lose more than the position limit."
+
+[finding]
+pattern = "Loss at the largest past event-day move: {loss_at_largest_past_move} of equity; per-position limit: {position_loss_limit}."
+
+[question]
+pattern = "Should the position be cut before the event to what the limit allows at the worst past move, or is breaching the limit on such a move accepted?"
+why_it_matters = "Stops do not work across an overnight event gap; the loss is decided by the move, not the stop."
+
+[resolving_evidence]
+text = "Size that keeps the worst-past-move loss inside the limit, or a defined-risk structure."
+
+[[reopen]]
+fact = "loss_at_largest_past_move"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "worst move costs 9% against a 3% limit"
+expect = "triggered"
+facts = { loss_at_largest_past_move = 0.09, position_loss_limit = 0.03 }
+
+[[fixtures]]
+name = "inside the limit"
+expect = "clear"
+facts = { loss_at_largest_past_move = 0.02, position_loss_limit = 0.03 }
+
+[[fixtures]]
+name = "not revalued"
+expect = "insufficient_context"
+facts = { position_loss_limit = 0.03 }

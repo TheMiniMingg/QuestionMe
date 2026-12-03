@@ -1,0 +1,64 @@
+id = "FIN-OF-007"
+title = "Unusual volume judged against a short baseline"
+version = "0.1.0"
+severity = "low"
+kind = "data_quality"
+knowledge = ["volume_and_information"]
+sources = ["easley-ohara-srinivas-1998", "johnson-so-2012"]
+
+[applies_when]
+text = "An alert or idea calls option volume unusual."
+target_tags = ["options", "flow", "signal", "alert"]
+
+[[context_needed]]
+fact = "unusual_volume_claimed"
+type = "bool"
+source = "tool"
+description = "Whether the idea calls the volume unusual."
+
+[[context_needed]]
+fact = "baseline_days"
+type = "int"
+source = "tool"
+description = "Trading days in the baseline the volume is compared with."
+
+[investigate]
+steps = [
+  "Find the baseline the alert uses.",
+  "Recompute the comparison against at least 20 sessions, excluding expiry and event days or noting them.",
+]
+calcs = ["summary_statistics", "effective_sample_size"]
+
+[trigger]
+expr = "unusual_volume_claimed and baseline_days < 20"
+text = "Volume is called unusual against fewer than 20 sessions."
+
+[finding]
+pattern = "Baseline length: {baseline_days} trading days."
+
+[question]
+pattern = "Against a longer baseline that includes past earnings and expiry weeks, is this volume still unusual?"
+why_it_matters = "Option volume swings with expiries, events and the stock's own volume; a short baseline makes ordinary days look unusual."
+
+[resolving_evidence]
+text = "The comparison redone against a baseline of at least 20 sessions, with event and expiry days marked."
+
+[[reopen]]
+fact = "baseline_days"
+change = "absolute"
+threshold = 10
+
+[[fixtures]]
+name = "five-day baseline"
+expect = "triggered"
+facts = { unusual_volume_claimed = true, baseline_days = 5 }
+
+[[fixtures]]
+name = "sixty-day baseline"
+expect = "clear"
+facts = { unusual_volume_claimed = true, baseline_days = 60 }
+
+[[fixtures]]
+name = "baseline unknown"
+expect = "insufficient_context"
+facts = { unusual_volume_claimed = true }

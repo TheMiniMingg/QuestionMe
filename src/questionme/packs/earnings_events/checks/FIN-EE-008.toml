@@ -1,0 +1,80 @@
+id = "FIN-EE-008"
+title = "Expiry week near a large open-interest strike"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["dividends_and_expiry"]
+sources = ["ni-pearson-poteshman-2005", "stoll-whaley-1987"]
+
+[applies_when]
+text = "A position's thesis depends on the price moving away from a level during an option expiry week."
+target_tags = ["trade", "options", "events"]
+
+[[context_needed]]
+fact = "days_to_monthly_expiry"
+type = "int"
+source = "tool"
+description = "Trading days until the next monthly option expiry."
+
+[[context_needed]]
+fact = "distance_to_max_oi_strike"
+type = "float"
+source = "tool"
+description = "Absolute distance from spot to the strike with the most open interest, as a share of spot."
+
+[[context_needed]]
+fact = "max_oi_strike_share"
+type = "float"
+source = "tool"
+description = "That strike's share of the expiry's total open interest."
+
+[investigate]
+steps = [
+  "Read the option chain for the nearest monthly expiry.",
+  "Find the strike with the most open interest and its distance from spot.",
+]
+calcs = ["dealer_gamma_exposure", "distance_in_expected_moves"]
+
+[trigger]
+expr = "days_to_monthly_expiry <= 5 and distance_to_max_oi_strike < 0.02 and max_oi_strike_share > 0.1"
+text = "Within five days of monthly expiry, spot sits within 2% of a strike holding over a tenth of open interest."
+
+[finding]
+pattern = "Days to monthly expiry: {days_to_monthly_expiry}; distance to the largest open-interest strike: {distance_to_max_oi_strike}; that strike's share of open interest: {max_oi_strike_share}."
+
+[question]
+pattern = "Does the plan allow for the price staying near that strike into expiry, and should its timing move past the expiry?"
+why_it_matters = "Prices tend to cluster at heavily traded strikes on expiry days, which can stall a move the trade needs."
+
+[resolving_evidence]
+text = "A plan that holds up if the price pins near the strike, or timing moved past expiry."
+
+[[reopen]]
+fact = "distance_to_max_oi_strike"
+change = "absolute"
+threshold = 0.02
+
+[[reopen]]
+fact = "days_to_monthly_expiry"
+change = "absolute"
+threshold = 5
+
+[[fixtures]]
+name = "pinned near a big strike"
+expect = "triggered"
+facts = { days_to_monthly_expiry = 2, distance_to_max_oi_strike = 0.005, max_oi_strike_share = 0.25 }
+
+[[fixtures]]
+name = "far from expiry"
+expect = "clear"
+facts = { days_to_monthly_expiry = 15, distance_to_max_oi_strike = 0.005, max_oi_strike_share = 0.25 }
+
+[[fixtures]]
+name = "far from the strike"
+expect = "clear"
+facts = { days_to_monthly_expiry = 2, distance_to_max_oi_strike = 0.06, max_oi_strike_share = 0.25 }
+
+[[fixtures]]
+name = "chain not read"
+expect = "insufficient_context"
+facts = { days_to_monthly_expiry = 2 }
