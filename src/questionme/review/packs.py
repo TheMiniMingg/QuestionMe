@@ -22,7 +22,7 @@ optional richer fields of W7's loader (``context_needed[].source``, ``trigger_te
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -167,8 +167,24 @@ class PackIndex:
         ]
         calcs = list(_get(check, "calcs", ()) or _get(check, "calc_functions", ()) or ())
         if calcs:
-            steps.append("tested calculations for this check: " + ", ".join(map(str, calcs)))
+            # Packs name capabilities; the toolbox runs functions. Name the functions, or
+            # the investigator calls a capability name and the call fails.
+            steps.append(
+                "tested calculations for this check: " + ", ".join(_calc_names(map(str, calcs)))
+            )
         return [str(s) for s in [*steps, *facts]]
+
+
+def _calc_names(capabilities: Iterable[str]) -> list[str]:
+    """Tool names for a check's calculation capabilities (functions, preferred first)."""
+    from questionme.calc.capabilities import CAPABILITIES
+
+    out: list[str] = []
+    for cap in capabilities:
+        for name in CAPABILITIES.get(cap, (cap,)):
+            if name not in out:
+                out.append(name)
+    return out
 
 
 class SelectChecksOut(StepOutput):

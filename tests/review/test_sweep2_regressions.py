@@ -99,3 +99,24 @@ def test_a_calculation_output_of_the_wrong_type_never_fails_the_review() -> None
     verdict = asyncio.run(evaluator.evaluate(ctx, h, [ev]))
     assert verdict.status is HypothesisStatus.OPEN  # the text is not a number: still unknown
     assert "terminal_share" not in evaluator.facts[h.id]
+
+
+def test_investigation_guidance_names_functions_the_toolbox_can_run() -> None:
+    """Packs name capabilities (``dcf_value``); the toolbox only runs function names."""
+    from questionme.packs.loader import load_packs
+
+    calc = registry(plugins=False)
+    packs = load_packs()
+    index = PackIndex(packs)
+    ctx = _ctx()
+    for check in [c for p in packs for c in p.checks()]:
+        if not check.calcs:
+            continue
+        (line,) = [
+            g
+            for g in index.guidance(_hypothesis(ctx, check.id))
+            if g.startswith("tested calculations")
+        ]
+        names = line.split(": ", 1)[1].split(", ")
+        assert names, check.id
+        assert all(n in calc for n in names), (check.id, names)
