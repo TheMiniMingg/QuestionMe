@@ -1,0 +1,386 @@
+"""Quality gates on every candidate question (Roadmap v3, Core concepts).
+
+A candidate is rejected or reworked when
+
+* it does not ask about an unresolved hypothesis (**linkage**: settled things are findings);
+* the understanding gate does not allow its kind (**understanding**);
+* it is outside the target or a domain that is switched on (**relevance**);
+* the answer would not change anything (**materiality**);
+* it was already answered for this version, or is already open (**novelty**);
+* its own tools could have answered it (**self-answerable**: back to investigation);
+* its premise is unsupported (**grounding**: shown as a labelled hypothetical instead);
+* it shows a number that no tested calculation produced (**numbers**); or
+* it carries instruction-like or long copied text from fetched sources (**untrusted text**).
+
+**Answerability** is handled by the asker: a hypothesis with no way to answer it is recorded
+as an unknown on the hypothesis instead of being asked.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable, Sequence
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from typing import Protocol, runtime_checkable
+
+from pydantic import Field
+
+from questionme.review.base import ReviewContext
+from questionme.review.gate import GateAssessment
+from questionme.review.untrusted import copied_span, looks_like_instructions
+from questionme.schemas import (
+    CheckedItem,
+    Domain,
+    Hypothesis,
+    HypothesisStatus,
+    QMModel,
+    Question,
+    QuestionKind,
+    QuestionStatus,
+    Severity,
+)
+from questionme.store import Store
+
+
+class QualityGate(StrEnum):
+    LINKAGE = "linkage"
+    UNDERSTANDING = "understanding"
+    RELEVANCE = "relevance"
+    MATERIALITY = "materiality"
+    UNTRUSTED_TEXT = "untrusted_text"
+    GROUNDING = "grounding"
+    NUMBERS = "numbers"
+    NOVELTY = "novelty"
+    SELF_ANSWERABLE = "self_answerable"
+    ANSWERABILITY = "answerability"
+
+
+class GateAction(StrEnum):
+    DROPPED = "dropped"
+    REWORKED = "reworked"
+    """Kept after a fix (for example labelled as a hypothetical)."""
+    REINVESTIGATE = "reinvestigate"
+    """Sent back to investigation: the tools may be able to answer it."""
+    RECORDED_UNKNOWN = "recorded_unknown"
+
+
+class Screening(QMModel):
+    """One gate decision, kept for the review's transparency log."""
+
+    gate: QualityGate
+    action: GateAction
+    hypothesis_id: str | None = None
+    question_text: str = Field(max_length=1000)
+    reason: str = Field(max_length=2000)
+
+
+class ScreenResult(QMModel):
+    accepted: list[Question] = Field(default_factory=list)
+    log: list[Screening] = Field(default_factory=list)
+    reinvestigate: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> how the tools might settle it."""
+
+
+@runtime_checkable
+class SelfAnswerCheck(Protocol):
+    """Decides whether QuestionMe's own tools could answer a candidate question."""
+
+    async def plan(
+        self, ctx: ReviewContext, hypothesis: Hypothesis, question: Question
+    ) -> str | None:
+        """How the tools could settle it, or ``None`` if they cannot."""
+        ...
+
+
+# --------------------------------------------------------------------------------------
+# Numbers
+# --------------------------------------------------------------------------------------
+
+_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?\b")
+_TIME = re.compile(r"\b\d{1,2}:\d{2}(?:\s?[AaPp][Mm])?\b")
+_NUMBER = re.compile(r"(?<![\w.:/])(?<!\w-)[-+]?\$?\d[\d,]*(?:\.\d+)?%?(?![\w])")
+
+
+def _norm_number(token: str) -> str | None:
+    raw = token.replace("$", "").replace(",", "").replace("%", "").replace("+", "")
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        return None
+    return format(value.normalize(), "f")
+
+
+def numbers_in(text: str) -> list[str]:
+    """Numbers shown in ``text``, normalised, ignoring dates, clock times and years."""
+    stripped = _TIME.sub(" ", _DATE.sub(" ", text))
+    found: list[str] = []
+    for match in _NUMBER.finditer(stripped):
+        token = match.group(0)
+        bare = token.lstrip("+-$")
+        if re.fullmatch(r"(19|20)\d\d", bare):  # a year
+            continue
+        norm = _norm_number(token)
+        if norm is not None:
+            found.append(norm)
+    return found
+
+
+def _allowed_numbers(texts: Iterable[str]) -> set[str]:
+    allowed: set[str] = set()
+    for text in texts:
+        for n in numbers_in(text):
+            allowed.add(n)
+            allowed.add(n.lstrip("-"))
+    return allowed
+
+
+def _figure_numbers(question: Question) -> set[str]:
+    allowed: set[str] = set()
+    for fig in question.figures:
+        allowed |= _allowed_numbers([fig.value])
+    return allowed
+
+
+# --------------------------------------------------------------------------------------
+# Gates
+# --------------------------------------------------------------------------------------
+
+
+def normalize_text(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", text.lower()).split())
+
+
+class QualityGates:
+    """Screens candidate questions. One instance per review run."""
+
+    def __init__(
+        self,
+        *,
+        store: Store | None = None,
+        self_answer: SelfAnswerCheck | None = None,
+        tool_fact_gaps: Callable[[Hypothesis], list[str]] | None = None,
+        untrusted_texts: Callable[[], Sequence[str]] | None = None,
+        calc_refs: Callable[[], set[str]] | None = None,
+        may_reinvestigate: Callable[[str], bool] | None = None,
+    ) -> None:
+        self.store = store
+        self.self_answer = self_answer
+        self.tool_fact_gaps = tool_fact_gaps
+        self._untrusted = untrusted_texts or (lambda: ())
+        self._calc_refs = calc_refs or set
+        self._may_reinvestigate = may_reinvestigate or (lambda _hid: False)
+
+    async def screen(
+        self, ctx: ReviewContext, gate: GateAssessment, candidates: Sequence[Question]
+    ) -> ScreenResult:
+        result = ScreenResult()
+        unresolved = {h.id: h for h in ctx.unresolved_hypotheses()}
+        evidence_ids = {e.id for e in ctx.evidence}
+        verified_ids = {e.id for e in ctx.evidence if e.verification is not None}
+        calc_refs = self._calc_refs()
+        untrusted = list(self._untrusted())
+        for ev in ctx.evidence:
+            untrusted.extend(s.excerpt for s in ev.sources if s.untrusted and s.excerpt)
+        allowed_domains = set(ctx.domains)
+        context_numbers = _allowed_numbers(
+            t
+            for t in (
+                ctx.target.name,
+                ctx.target.locator,
+                ctx.target.declared_intent or "",
+                ctx.review.angle or "",
+            )
+        )
+        seen_texts: set[str] = set()
+
+        def log(gate_: QualityGate, action: GateAction, q: Question, reason: str) -> None:
+            result.log.append(
+                Screening(
+                    gate=gate_,
+                    action=action,
+                    hypothesis_id=q.hypothesis_id,
+                    question_text=q.text[:1000],
+                    reason=reason[:2000],
+                )
+            )
+
+        for q in candidates:
+            # linkage ------------------------------------------------------------------
+            hyp = unresolved.get(q.hypothesis_id or "")
+            if q.kind is not QuestionKind.CLARIFYING and hyp is None:
+                log(
+                    QualityGate.LINKAGE,
+                    GateAction.DROPPED,
+                    q,
+                    "does not ask about an unresolved hypothesis; settled ones are findings",
+                )
+                continue
+            # understanding ------------------------------------------------------------
+            if not gate.allows(q.kind):
+                log(
+                    QualityGate.UNDERSTANDING,
+                    GateAction.DROPPED,
+                    q,
+                    f"understanding gate is {gate.state}; only context questions allowed",
+                )
+                continue
+            # relevance ----------------------------------------------------------------
+            if q.target_id != ctx.target.id:
+                log(QualityGate.RELEVANCE, GateAction.DROPPED, q, "about a different target")
+                continue
+            if q.domains and q.kind is not QuestionKind.CLARIFYING:
+                kept: list[Domain] = [d for d in q.domains if d in allowed_domains]
+                if not kept:
+                    log(
+                        QualityGate.RELEVANCE,
+                        GateAction.DROPPED,
+                        q,
+                        "its domains are not switched on for this model (exam not passed)",
+                    )
+                    continue
+                if kept != q.domains:
+                    q = q.model_copy(update={"domains": kept})
+            # materiality --------------------------------------------------------------
+            if q.severity is Severity.INFO or (
+                hyp is not None and hyp.stake_severity is Severity.INFO
+            ):
+                log(
+                    QualityGate.MATERIALITY,
+                    GateAction.DROPPED,
+                    q,
+                    "informational only; the answer would not change anything",
+                )
+                continue
+            # untrusted text -----------------------------------------------------------
+            fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
+            joined = "\n".join(fields)
+            phrase = looks_like_instructions(joined)
+            copied = copied_span(joined, untrusted)
+            if phrase or copied:
+                log(
+                    QualityGate.UNTRUSTED_TEXT,
+                    GateAction.DROPPED,
+                    q,
+                    f"carries instruction-like or copied fetched text: {(phrase or copied)!r}",
+                )
+                continue
+            # grounding ----------------------------------------------------------------
+            if q.kind is not QuestionKind.CLARIFYING:
+                cited = [e for e in q.evidence_ids if e in evidence_ids]
+                figures = [f for f in q.figures if f.calc_ref in calc_refs]
+                update: dict[str, object] = {}
+                if cited != q.evidence_ids:
+                    update["evidence_ids"] = cited
+                if figures != q.figures:
+                    update["figures"] = figures
+                    log(
+                        QualityGate.GROUNDING,
+                        GateAction.REWORKED,
+                        q,
+                        "removed figures that no calculation in this review produced",
+                    )
+                verified = [e for e in cited if e in verified_ids]
+                if not verified and not q.hypothetical_premise:
+                    premise = f"If this holds: {hyp.statement}" if hyp else "Hypothetical"
+                    update["hypothetical_premise"] = premise[:2000]
+                    log(
+                        QualityGate.GROUNDING,
+                        GateAction.REWORKED,
+                        q,
+                        "premise not verified by a tool; shown as a labelled hypothetical",
+                    )
+                if update:
+                    q = Question.model_validate({**q.model_dump(), **update})
+            # numbers ------------------------------------------------------------------
+            allowed = context_numbers | _figure_numbers(q)
+            for ev in ctx.evidence:
+                if ev.id in q.evidence_ids:
+                    allowed |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
+            shown = [n for f in fields for n in numbers_in(f)]
+            stray = [n for n in shown if n not in allowed and n.lstrip("-") not in allowed]
+            if stray:
+                log(
+                    QualityGate.NUMBERS,
+                    GateAction.DROPPED,
+                    q,
+                    f"shows numbers no tested calculation or cited source produced: {stray[:5]}",
+                )
+                continue
+            # novelty ------------------------------------------------------------------
+            key = normalize_text(q.text)
+            if key in seen_texts:
+                log(QualityGate.NOVELTY, GateAction.DROPPED, q, "duplicate within this review")
+                continue
+            earlier = self._earlier_same(ctx, q, key)
+            if earlier is not None:
+                log(
+                    QualityGate.NOVELTY,
+                    GateAction.DROPPED,
+                    q,
+                    f"already asked as {earlier.id} ({earlier.status})",
+                )
+                continue
+            # self-answerable ----------------------------------------------------------
+            if hyp is not None:
+                plan = await self._self_answer_plan(ctx, hyp, q)
+                if plan:
+                    if self._may_reinvestigate(hyp.id):
+                        result.reinvestigate[hyp.id] = plan
+                        log(QualityGate.SELF_ANSWERABLE, GateAction.REINVESTIGATE, q, plan)
+                        continue
+                    q = q.model_copy(
+                        update={
+                            "checked": [
+                                *q.checked,
+                                CheckedItem(what=f"Tried after a self-answer check: {plan}"[:1000]),
+                            ]
+                        }
+                    )
+                    log(
+                        QualityGate.SELF_ANSWERABLE,
+                        GateAction.REWORKED,
+                        q,
+                        "investigated again already; kept with what was tried listed",
+                    )
+            seen_texts.add(key)
+            result.accepted.append(q)
+        return result
+
+    def _earlier_same(self, ctx: ReviewContext, q: Question, key: str) -> Question | None:
+        if self.store is None:
+            return None
+        for old in self.store.questions.find(target_id=ctx.target.id):
+            if old.review_id == ctx.review.id:
+                continue
+            if normalize_text(old.text) != key:
+                continue
+            if old.status is QuestionStatus.OPEN:
+                return old
+            same_version = (
+                old.snapshot_id is not None
+                and ctx.snapshot is not None
+                and (
+                    old.snapshot_id == ctx.snapshot.id or self._same_snapshot(old.snapshot_id, ctx)
+                )
+            )
+            if same_version:
+                return old
+        return None
+
+    def _same_snapshot(self, snapshot_id: str, ctx: ReviewContext) -> bool:
+        if self.store is None or ctx.snapshot is None:
+            return False
+        old = self.store.snapshots.get(snapshot_id)
+        return old is not None and not ctx.snapshot.changed_since(old) and bool(old.items)
+
+    async def _self_answer_plan(
+        self, ctx: ReviewContext, hyp: Hypothesis, q: Question
+    ) -> str | None:
+        if self.tool_fact_gaps is not None:
+            gaps = self.tool_fact_gaps(hyp)
+            if gaps:
+                return "establish with tools: " + ", ".join(gaps)
+        if self.self_answer is not None and hyp.status is HypothesisStatus.UNRESOLVED:
+            return await self.self_answer.plan(ctx, hyp, q)
+        return None

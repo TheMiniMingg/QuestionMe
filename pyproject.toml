@@ -20,6 +20,7 @@ dependencies = [
     "pydantic>=2.9,<3",
     "platformdirs>=4.3",
     "typer>=0.15",
+    "mcp>=1.20,<2",
 ]
 
 [project.scripts]

@@ -1,0 +1,361 @@
+"""The review service: what the MCP server and the CLI call.
+
+It creates targets and reviews, hands reviews to the background job runner, lists questions
+and records responses. Every response records its responder; only the user's own responses
+change a question (``schemas.response.apply_response``), so a response from an assistant
+through the MCP server is stored as a proposal that the user can accept later.
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+import re
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, cast
+
+from questionme.review.loop import ReviewEngine
+from questionme.schemas import (
+    Actor,
+    Decision,
+    DecisionKind,
+    Question,
+    QuestionStatus,
+    Response,
+    ResponseKind,
+    Review,
+    ReviewBudget,
+    ReviewDepth,
+    ReviewStatus,
+    Target,
+    TargetKind,
+    apply_response,
+    content_hash,
+    utcnow,
+)
+from questionme.store import DuplicateRecordError, Store, VersionConflictError
+
+ENGINE_FACTORY_ENV = "QUESTIONME_ENGINE_FACTORY"
+
+EngineFactory = Callable[[Store, Review, threading.Event | None], ReviewEngine]
+"""Builds the engine for one review run (see ``review/engine.py`` ``build_engine``)."""
+
+
+class EngineUnavailableError(RuntimeError):
+    """No model provider is configured, so reviews cannot run yet."""
+
+
+class NotFoundError(LookupError):
+    pass
+
+
+_factory: EngineFactory | None = None
+
+
+def set_engine_factory(factory: EngineFactory | None) -> None:
+    """Install the engine factory (tests, the private repo, or W2's settings at startup)."""
+    global _factory
+    _factory = factory
+
+
+def get_engine_factory() -> EngineFactory:
+    """The installed factory, or one named by ``QUESTIONME_ENGINE_FACTORY=module:function``."""
+    if _factory is not None:
+        return _factory
+    spec = os.environ.get(ENGINE_FACTORY_ENV, "").strip()
+    if spec:
+        module_name, _, attr = spec.partition(":")
+        if not module_name or not attr:
+            raise EngineUnavailableError(f"{ENGINE_FACTORY_ENV} must look like 'module:function'")
+        try:
+            factory = getattr(importlib.import_module(module_name), attr)
+        except (ImportError, AttributeError) as exc:
+            raise EngineUnavailableError(f"could not load {spec}: {exc}") from exc
+        if not callable(factory):
+            raise EngineUnavailableError(f"{spec} is not callable")
+        return cast(EngineFactory, factory)
+    raise EngineUnavailableError(
+        "No model provider is set up yet, so QuestionMe cannot run a review. Run "
+        "`questionme setup` once the model layer is installed, or set "
+        f"{ENGINE_FACTORY_ENV} to a factory (see docs/review.md)."
+    )
+
+
+# --------------------------------------------------------------------------------------
+# Targets and reviews
+# --------------------------------------------------------------------------------------
+
+_GITHUB = re.compile(r"^(?:https?://github\.com/)?[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+
+
+def infer_kind(locator: str) -> TargetKind:
+    """A reasonable target kind from a locator; the caller can always say otherwise."""
+    loc = locator.strip()
+    if loc.startswith(("mcp:", "mingstreet:")):
+        return TargetKind.MCP_RESOURCE
+    path = Path(loc).expanduser()
+    try:
+        if path.is_dir():
+            return TargetKind.REPO if (path / ".git").exists() else TargetKind.DOCUMENT
+        if path.is_file():
+            return (
+                TargetKind.DATASET
+                if path.suffix.lower() in {".csv", ".parquet", ".json"}
+                else TargetKind.DOCUMENT
+            )
+    except OSError:
+        pass
+    if _GITHUB.match(loc):
+        return TargetKind.REPO
+    if loc.startswith(("http://", "https://")):
+        return TargetKind.DOCUMENT
+    return TargetKind.OTHER
+
+
+def resolve_target(
+    store: Store,
+    locator: str,
+    *,
+    kind: TargetKind | None = None,
+    name: str | None = None,
+    declared_intent: str | None = None,
+    tags: list[str] | None = None,
+    attributes: dict[str, object] | None = None,
+) -> Target:
+    """The stored target for ``kind`` and ``locator``, created or updated as needed."""
+    kind = kind or infer_kind(locator)
+    target_id = Target.stable_id_for(kind, locator)
+    for _ in range(5):
+        existing = store.targets.get(target_id)
+        if existing is None:
+            attrs: dict[str, object] = dict(attributes or {})
+            if tags:
+                attrs["tags"] = list(tags)
+            target = Target.create(
+                kind, locator, name, declared_intent=declared_intent, attributes=attrs
+            )
+            try:
+                return store.targets.add(target)
+            except DuplicateRecordError:
+                continue  # created concurrently; read it again
+        update: dict[str, object] = {}
+        if declared_intent and declared_intent != existing.declared_intent:
+            update["declared_intent"] = declared_intent
+        if name and name != existing.name:
+            update["name"] = name
+        new_attrs = dict(existing.attributes)
+        if tags:
+            new_attrs["tags"] = list(tags)
+        if attributes:
+            new_attrs.update(attributes)
+        if new_attrs != existing.attributes:
+            update["attributes"] = new_attrs
+        if not update:
+            return existing
+        try:
+            return store.targets.update(
+                existing.model_copy(update={**update, "updated_at": utcnow()})
+            )
+        except VersionConflictError:
+            continue
+    raise VersionConflictError(f"target {target_id} kept changing")
+
+
+def record_decision(
+    store: Store,
+    summary: str,
+    *,
+    decided_by: Actor,
+    kind: DecisionKind = DecisionKind.OTHER,
+    instrument: str | None = None,
+    rationale: str | None = None,
+    expected_outcome: str | None = None,
+    horizon_end: datetime | None = None,
+) -> tuple[Decision, Target]:
+    """Store a decision the user is about to make and the target that reviews it."""
+    locator = f"decision:{content_hash(summary + (instrument or ''))[7:23]}"
+    decision = Decision(
+        id=Decision.make_id(),
+        kind=kind,
+        summary=summary,
+        rationale=rationale,
+        decided_by=decided_by,
+        instrument=instrument,
+        expected_outcome=expected_outcome,
+        horizon_end=horizon_end,
+    )
+    target = resolve_target(
+        store,
+        locator,
+        kind=TargetKind.DECISION,
+        name=(f"{instrument}: " if instrument else "") + summary[:200],
+        declared_intent=summary,
+    )
+    decision = decision.model_copy(update={"target_id": target.id})
+    store.decisions.add(decision)
+    target = resolve_target(
+        store, locator, kind=TargetKind.DECISION, attributes={"decision_id": decision.id}
+    )
+    return decision, target
+
+
+def create_review(
+    store: Store,
+    target: Target,
+    *,
+    requested_by: Actor,
+    depth: ReviewDepth = ReviewDepth.STANDARD,
+    angle: str | None = None,
+    max_questions: int | None = None,
+    budget: ReviewBudget | None = None,
+) -> Review:
+    """A queued review. The job runner picks it up; nothing runs here."""
+    review = Review(
+        id=Review.make_id(),
+        target_id=target.id,
+        requested_by=requested_by,
+        depth=depth,
+        angle=angle,
+        max_questions=max_questions,
+        budget=budget or ReviewBudget(),
+    )
+    return store.reviews.add(review)
+
+
+def cancel_review(store: Store, review_id: str) -> Review:
+    for _ in range(5):
+        review = store.reviews.get(review_id)
+        if review is None:
+            raise NotFoundError(f"no review {review_id}")
+        if review.status not in (ReviewStatus.QUEUED, ReviewStatus.RUNNING):
+            return review
+        try:
+            return store.reviews.update(
+                review.model_copy(
+                    update={"status": ReviewStatus.CANCELLED, "finished_at": utcnow()}
+                )
+            )
+        except VersionConflictError:
+            continue
+    raise VersionConflictError(f"review {review_id} kept changing")
+
+
+# --------------------------------------------------------------------------------------
+# Questions and responses
+# --------------------------------------------------------------------------------------
+
+
+def list_questions(
+    store: Store,
+    *,
+    review_id: str | None = None,
+    target_id: str | None = None,
+    status: QuestionStatus | None = QuestionStatus.OPEN,
+    limit: int = 50,
+) -> list[Question]:
+    filters: dict[str, Any] = {}
+    if review_id:
+        filters["review_id"] = review_id
+    if target_id:
+        filters["target_id"] = target_id
+    if status is not None:
+        filters["status"] = status
+    questions = store.questions.find(order_by="created_at", descending=True, limit=500, **filters)
+    from questionme.schemas import SEVERITY_RANK
+
+    questions.sort(key=lambda q: (SEVERITY_RANK[q.severity], -q.created_at.timestamp()))
+    return questions[:limit]
+
+
+@dataclass
+class RespondResult:
+    response: Response
+    question: Question
+    applied: bool
+    """True when the response changed the question (only the user's own responses can)."""
+
+
+def respond(
+    store: Store,
+    question_id: str,
+    kind: ResponseKind,
+    *,
+    responder: Actor,
+    note: str | None = None,
+    reason: str | None = None,
+    tags: list[str] | None = None,
+    revision_of: str | None = None,
+) -> RespondResult:
+    """Store a response and, if it is the user's own, apply it to the question."""
+    for _ in range(5):
+        question = store.questions.get(question_id)
+        if question is None:
+            raise NotFoundError(f"no question {question_id}")
+        response = Response(
+            id=Response.make_id(),
+            question_id=question.id,
+            kind=kind,
+            responder=responder,
+            note=note,
+            reason=reason if kind is ResponseKind.DISMISS else None,
+            tags=tags or [],
+            revision_of=revision_of,
+        )
+        updated = apply_response(question, response)
+        try:
+            with store.transaction():
+                store.responses.add(response)
+                if updated is not question:
+                    updated = store.questions.update(updated)
+        except VersionConflictError:
+            continue
+        return RespondResult(response=response, question=updated, applied=updated is not question)
+    raise VersionConflictError(f"question {question_id} kept changing")
+
+
+def pending_proposals(store: Store, question_id: str | None = None) -> list[Response]:
+    """Responses proposed by an assistant that the user has not accepted yet."""
+    filters: dict[str, Any] = {"responder_kind": ["assistant", "system", "scheduler", "ci"]}
+    if question_id:
+        filters["question_id"] = question_id
+    proposals = store.responses.find(**filters)
+    accepted = {
+        r.revision_of
+        for r in store.responses.find(responder_kind="user")
+        if r.revision_of is not None
+    }
+    return [p for p in proposals if p.id not in accepted]
+
+
+def accept_proposal(store: Store, proposal_id: str, *, user: Actor) -> RespondResult:
+    """The user accepts an assistant's proposed response: it becomes the user's own."""
+    if not user.is_user:
+        raise PermissionError("only the user can accept a proposal")
+    proposal = store.responses.get(proposal_id)
+    if proposal is None:
+        raise NotFoundError(f"no response {proposal_id}")
+    if not proposal.is_proposal:
+        raise ValueError(f"{proposal_id} is already the user's own response")
+    return respond(
+        store,
+        proposal.question_id,
+        proposal.kind,
+        responder=user,
+        note=proposal.note,
+        reason=proposal.reason,
+        tags=list(proposal.tags),
+        revision_of=proposal.id,
+    )
+
+
+def os_user() -> str | None:
+    try:
+        import getpass
+
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None

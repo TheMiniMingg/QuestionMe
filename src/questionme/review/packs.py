@@ -1,0 +1,522 @@
+"""Pack checks in the review loop.
+
+A pack check (policy format, e.g. ``FIN-BT-001``) becomes a hypothesis when it applies to
+the target. Its facts are then established by investigation and its trigger is evaluated in
+code with three-valued logic:
+
+* ``triggered`` -> the hypothesis is supported (a Finding, not a question);
+* ``clear`` -> refuted (a Finding: checked, nothing wrong);
+* ``insufficient_context`` with facts the **tools** should establish -> investigate again
+  (the self-answer gate never lets these become questions while investigation can continue);
+* ``insufficient_context`` with only facts the **user** knows -> unresolved: a question.
+
+Facts come from tested calculation outputs whose keys match the fact names (computed by
+code), and otherwise from values a model reads out of tool evidence, accepted only when the
+quoted text really is in that evidence.
+
+This module works with any object satisfying the ``packs/base.py`` protocols, and reads the
+optional richer fields of W7's loader (``context_needed[].source``, ``trigger_text``,
+``why_it_matters``, ``render_question``...) when they are present.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from pydantic import Field
+
+from questionme.packs.base import Pack
+from questionme.review import prompts
+from questionme.review.base import ReviewContext, Verdict
+from questionme.review.llm import ModelClient, StepOutput
+from questionme.review.quality import numbers_in
+from questionme.review.steps import claim_lines, evidence_block, target_header
+from questionme.review.tools import ToolBox
+from questionme.review.untrusted import clean
+from questionme.schemas import (
+    DOMAIN_BY_NUMBER,
+    Domain,
+    Evidence,
+    Finding,
+    Hypothesis,
+    HypothesisKind,
+    HypothesisStatus,
+    QuestionProvenance,
+    Severity,
+    VerificationMethod,
+)
+
+_KIND_MAP = {
+    "logic_flaw": HypothesisKind.FAILURE_MODE,
+    "edge_case": HypothesisKind.FAILURE_MODE,
+    "data_quality": HypothesisKind.FAILURE_MODE,
+    "assumption": HypothesisKind.HIDDEN_ASSUMPTION,
+    "missing_context": HypothesisKind.UNKNOWN,
+    "alternative": HypothesisKind.BLIND_SPOT,
+    "contradiction": HypothesisKind.CONTRADICTION,
+}
+
+
+def _get(obj: object, name: str, default: Any = None) -> Any:
+    value = getattr(obj, name, default)
+    return default if value is None else value
+
+
+def pack_domain(pack: object) -> Domain | None:
+    value = _get(pack, "domain")
+    if isinstance(value, Domain):
+        return value
+    if isinstance(value, int):
+        return DOMAIN_BY_NUMBER.get(value)
+    if isinstance(value, str):
+        try:
+            return Domain(value)
+        except ValueError:
+            return None
+    return None
+
+
+class FactSpecView:
+    def __init__(self, name: str, source: str, description: str, type_: str | None) -> None:
+        self.name = name
+        self.source = source
+        self.description = description
+        self.type = type_
+
+
+def fact_specs(check: object) -> list[FactSpecView]:
+    specs: list[FactSpecView] = []
+    for f in _get(check, "context_needed", ()) or ():
+        name = _get(f, "name") or (f.get("fact") if isinstance(f, Mapping) else None)
+        if not name:
+            continue
+        specs.append(
+            FactSpecView(
+                name=str(name),
+                source=str(_get(f, "source", "tool")),
+                description=str(_get(f, "description", "")),
+                type_=_get(f, "type"),
+            )
+        )
+    return specs
+
+
+def _outcome(result: object) -> tuple[str, list[str]]:
+    outcome = _get(result, "outcome")
+    value = getattr(outcome, "value", outcome)
+    missing = _get(result, "missing", None) or _get(result, "missing_facts", ()) or ()
+    return str(value), [str(m) for m in missing]
+
+
+def _severity(value: object) -> Severity:
+    try:
+        return Severity(str(getattr(value, "value", value)))
+    except ValueError:
+        return Severity.MEDIUM
+
+
+def _missing_value(v: object) -> bool:
+    return v is None or (isinstance(v, float) and v != v)
+
+
+class PackIndex:
+    """Loaded packs and their checks, looked up by domain and check id."""
+
+    def __init__(self, packs: Sequence[Pack]) -> None:
+        self.packs = list(packs)
+        self._checks: dict[str, tuple[Pack, object]] = {}
+        for pack in self.packs:
+            for check in pack.checks():
+                self._checks[str(_get(check, "id"))] = (pack, check)
+
+    def __len__(self) -> int:
+        return len(self._checks)
+
+    def check(self, check_id: str | None) -> tuple[Pack, object] | None:
+        return self._checks.get(check_id or "")
+
+    def for_domains(self, domains: Sequence[Domain]) -> list[tuple[Pack, object]]:
+        wanted = set(domains)
+        return [(p, c) for p, c in self._checks.values() if pack_domain(p) in wanted]
+
+    def knowledge_digest(self, domains: Sequence[Domain], limit: int = 40) -> str:
+        lines = []
+        for pack, check in self.for_domains(domains)[:limit]:
+            applies = _get(check, "applies_when", "")
+            applies = _get(applies, "text", applies) if not isinstance(applies, str) else applies
+            lines.append(
+                f"- {_get(check, 'id')} ({pack.id}): {_get(check, 'title', '')}. "
+                f"Applies when: {applies}"
+            )
+        return "\n".join(lines) or "(no pack checks for these domains)"
+
+    def guidance(self, h: Hypothesis) -> list[str]:
+        found = self.check(h.provenance.check_id if h.provenance else None)
+        if found is None:
+            return []
+        _pack, check = found
+        steps: list[str] = [str(s) for s in (_get(check, "investigate", ()) or ())]
+        facts = [
+            f"establish fact '{f.name}': {f.description}"
+            for f in fact_specs(check)
+            if f.source == "tool"
+        ]
+        calcs = list(_get(check, "calcs", ()) or _get(check, "calc_functions", ()) or ())
+        if calcs:
+            steps.append("tested calculations for this check: " + ", ".join(map(str, calcs)))
+        return [str(s) for s in [*steps, *facts]]
+
+
+class SelectChecksOut(StepOutput):
+    check_ids: list[str] = Field(default_factory=list)
+
+
+class PackCheckGenerator:
+    """Turns applicable pack checks into hypotheses (on the first iteration)."""
+
+    def __init__(
+        self, index: PackIndex, *, client: ModelClient | None = None, max_checks: int = 8
+    ) -> None:
+        self.index = index
+        self.client = client
+        self.max_checks = max_checks
+        self.proposed: set[str] = set()
+
+    async def propose(self, ctx: ReviewContext) -> list[Hypothesis]:
+        candidates = [
+            (p, c)
+            for p, c in self.index.for_domains(ctx.domains)
+            if str(_get(c, "id")) not in self.proposed
+        ]
+        if not candidates:
+            return []
+        candidates = self._by_tags(ctx, candidates)
+        if self.client is not None and len(candidates) > 1:
+            candidates = await self._select(ctx, candidates)
+        candidates.sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))
+        hypotheses: list[Hypothesis] = []
+        for pack, check in candidates[: self.max_checks]:
+            check_id = str(_get(check, "id"))
+            self.proposed.add(check_id)
+            result = check.evaluate({})  # pyright: ignore[reportAttributeAccessIssue]
+            outcome, _missing = _outcome(result)
+            if outcome == "clear":
+                continue  # holds with no facts at all: nothing to suspect
+            statement = _get(check, "trigger_text") or _get(check, "title") or check_id
+            stake = _get(check, "why_it_matters") or _get(check, "title") or "See the pack check."
+            domain = pack_domain(pack)
+            hypotheses.append(
+                Hypothesis(
+                    id=Hypothesis.make_id(),
+                    target_id=ctx.target.id,
+                    review_id=ctx.review.id,
+                    iteration=ctx.iteration_number,
+                    kind=_KIND_MAP.get(str(_get(check, "kind", "")), HypothesisKind.FAILURE_MODE),
+                    statement=clean(f"{check_id}: {statement}", 2000),
+                    stake=clean(str(stake), 2000),
+                    stake_severity=_severity(_get(check, "severity")),
+                    domains=[domain] if domain else [Domain.CORE_REASONING],
+                    provenance=QuestionProvenance(
+                        provider="questionme",
+                        model="pack-check",
+                        pack_refs=[f"{pack.id}@{pack.version}"],
+                        check_id=check_id,
+                    ),
+                )
+            )
+        return hypotheses
+
+    def _by_tags(
+        self, ctx: ReviewContext, pcs: list[tuple[Pack, object]]
+    ) -> list[tuple[Pack, object]]:
+        tags = ctx.target.attributes.get("tags")
+        if not isinstance(tags, list) or not tags:
+            return pcs
+        wanted = {str(t).lower() for t in tags}
+        kept = []
+        for p, c in pcs:
+            applies = _get(c, "applies_when")
+            check_tags = _get(c, "target_tags", ()) or _get(applies, "target_tags", ()) or ()
+            if not check_tags or wanted & {str(t).lower() for t in check_tags}:
+                kept.append((p, c))
+        return kept
+
+    async def _select(
+        self, ctx: ReviewContext, pcs: list[tuple[Pack, object]]
+    ) -> list[tuple[Pack, object]]:
+        assert self.client is not None
+        listing = []
+        for _p, c in pcs:
+            applies = _get(c, "applies_when", "")
+            listing.append(
+                {
+                    "id": str(_get(c, "id")),
+                    "title": str(_get(c, "title", "")),
+                    "applies_when": str(_get(applies, "text", applies)),
+                }
+            )
+        prompt = "\n\n".join(
+            [
+                target_header(ctx.review, ctx.target),
+                "Map of the target:\n" + claim_lines(ctx.claims),
+                "Checks:\n" + json.dumps(listing, ensure_ascii=False),
+            ]
+        )
+        out = await self.client.structured(
+            "select_checks", system=prompts.SELECT_CHECKS, prompt=prompt, output=SelectChecksOut
+        )
+        chosen = set(out.check_ids)
+        return [(p, c) for p, c in pcs if str(_get(c, "id")) in chosen]
+
+
+def _severity_rank(severity: Severity) -> int:
+    from questionme.schemas import SEVERITY_RANK
+
+    return SEVERITY_RANK[severity]
+
+
+class FactOut(StepOutput):
+    name: str
+    value: str | float | int | bool
+    evidence_id: str
+    quote: str
+
+
+class FactsOut(StepOutput):
+    facts: list[FactOut] = Field(default_factory=list)
+
+
+def _coerce(value: object, type_: str | None) -> object | None:
+    try:
+        if type_ == "int":
+            if isinstance(value, bool):
+                return None
+            return int(str(value).replace(",", "").strip())
+        if type_ == "float":
+            return float(str(value).replace(",", "").strip())
+        if type_ == "bool":
+            if isinstance(value, bool):
+                return value
+            text = str(value).strip().lower()
+            return {"true": True, "yes": True, "false": False, "no": False}.get(text)
+        return value
+    except ValueError:
+        return None
+
+
+class PackEvaluator:
+    """Evaluates pack-derived hypotheses with the check's trigger, in code."""
+
+    def __init__(
+        self,
+        index: PackIndex,
+        *,
+        toolbox: ToolBox | None = None,
+        client: ModelClient | None = None,
+    ) -> None:
+        self.index = index
+        self.toolbox = toolbox
+        self.client = client
+        self.facts: dict[str, dict[str, object]] = {}
+        """Hypothesis id -> facts established so far."""
+        self.fact_evidence: dict[str, dict[str, str]] = {}
+        """Hypothesis id -> fact name -> evidence id that established it."""
+
+    def handles(self, hypothesis: Hypothesis) -> bool:
+        return (
+            self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)
+            is not None
+        )
+
+    def tool_fact_gaps(self, hypothesis: Hypothesis) -> list[str]:
+        found = self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)
+        if found is None:
+            return []
+        facts = self.facts.get(hypothesis.id, {})
+        return [
+            f.name
+            for f in fact_specs(found[1])
+            if f.source == "tool" and _missing_value(facts.get(f.name))
+        ]
+
+    def question_hint(self, hypothesis: Hypothesis) -> str | None:
+        found = self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)
+        if found is None:
+            return None
+        check = found[1]
+        render = getattr(check, "render_question", None)
+        if callable(render):
+            return str(render(self.facts.get(hypothesis.id, {})))
+        return str(_get(check, "question_pattern", "")) or None
+
+    async def evaluate(
+        self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
+    ) -> Verdict:
+        found = self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)
+        if found is None:
+            raise KeyError(f"no pack check for hypothesis {hypothesis.id}")
+        _pack, check = found
+        specs = {f.name: f for f in fact_specs(check)}
+        facts = dict(self.facts.get(hypothesis.id, {}))
+        sources = dict(self.fact_evidence.get(hypothesis.id, {}))
+        self._facts_from_calcs(evidence, specs, facts, sources)
+        await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources)
+        self.facts[hypothesis.id] = facts
+        self.fact_evidence[hypothesis.id] = sources
+        outcome, missing = _outcome(check.evaluate(facts))  # pyright: ignore[reportAttributeAccessIssue]
+        cited = sorted(set(sources.values()))
+        check_id = str(_get(check, "id"))
+        if outcome in ("triggered", "clear") and cited:
+            status = (
+                HypothesisStatus.SUPPORTED if outcome == "triggered" else HypothesisStatus.REFUTED
+            )
+            render = getattr(check, "render_finding", None)
+            if outcome == "triggered" and callable(render):
+                summary = str(render(facts))
+            elif outcome == "triggered":
+                trigger = _get(check, "trigger_text") or _get(check, "title", "")
+                summary = f"{check_id} triggered: {trigger}"
+            else:
+                summary = f"{check_id} checked and clear: {_get(check, 'title', '')}"
+            return Verdict(
+                hypothesis_id=hypothesis.id,
+                status=status,
+                note=clean(f"{summary} (facts: {json.dumps(facts, default=str)})", 4000),
+                evidence_ids=cited,
+                finding=Finding(
+                    id=Finding.make_id(),
+                    target_id=ctx.target.id,
+                    review_id=ctx.review.id,
+                    hypothesis_id=hypothesis.id,
+                    outcome=status,
+                    summary=clean(summary, 2000),
+                    severity=hypothesis.stake_severity,
+                    domains=hypothesis.domains,
+                    evidence_ids=cited,
+                ),
+            )
+        missing = missing or [n for n in specs if _missing_value(facts.get(n))]
+        tool_missing = [m for m in missing if specs.get(m) is None or specs[m].source == "tool"]
+        user_missing = [
+            m for m in missing if specs.get(m) is not None and specs[m].source == "user"
+        ]
+        if tool_missing:
+            return Verdict(
+                hypothesis_id=hypothesis.id,
+                status=HypothesisStatus.OPEN,
+                note=clean(
+                    f"{check_id} needs facts the tools should establish: {', '.join(tool_missing)}",
+                    4000,
+                ),
+                evidence_ids=cited,
+            )
+        described = "; ".join(f"{m} ({specs[m].description})" for m in user_missing)
+        return Verdict(
+            hypothesis_id=hypothesis.id,
+            status=HypothesisStatus.UNRESOLVED,
+            note=clean(f"{check_id} needs facts only the user knows: {described}", 4000),
+            evidence_ids=cited,
+        )
+
+    def _facts_from_calcs(
+        self,
+        evidence: Sequence[Evidence],
+        specs: Mapping[str, FactSpecView],
+        facts: dict[str, object],
+        sources: dict[str, str],
+    ) -> None:
+        if self.toolbox is None:
+            return
+        for ev in evidence:
+            v = ev.verification
+            if v is None or v.method is not VerificationMethod.SANDBOX:
+                continue
+            result = self.toolbox.calc_results.get(v.check_ref)
+            if result is None or not result.outputs:
+                continue
+            for name, value in result.outputs.items():
+                if name in specs and not _missing_value(value):
+                    facts[name] = value
+                    sources[name] = ev.id
+
+    async def _facts_from_model(
+        self,
+        ctx: ReviewContext,
+        hypothesis: Hypothesis,
+        evidence: Sequence[Evidence],
+        specs: Mapping[str, FactSpecView],
+        facts: dict[str, object],
+        sources: dict[str, str],
+    ) -> None:
+        wanted = [
+            s for n, s in specs.items() if s.source == "tool" and _missing_value(facts.get(n))
+        ]
+        verified = [e for e in evidence if e.verification is not None]
+        if self.client is None or not wanted or not verified:
+            return
+        prompt = "\n\n".join(
+            [
+                target_header(ctx.review, ctx.target),
+                "Facts needed:\n"
+                + json.dumps(
+                    [
+                        {"name": s.name, "type": s.type, "description": s.description}
+                        for s in wanted
+                    ],
+                    ensure_ascii=False,
+                ),
+                "Evidence:\n" + evidence_block(verified),
+            ]
+        )
+        out = await self.client.structured(
+            "extract_facts", system=prompts.EXTRACT_FACTS, prompt=prompt, output=FactsOut
+        )
+        texts = {e.id: _evidence_text(e) for e in verified}
+        for f in out.facts:
+            spec = specs.get(f.name)
+            if spec is None or spec.source != "tool" or f.evidence_id not in texts:
+                continue
+            quote_text = " ".join(f.quote.split())
+            haystack = " ".join(texts[f.evidence_id].split())
+            if not quote_text or quote_text not in haystack:
+                continue  # the quote is not really in the evidence
+            value = _coerce(f.value, spec.type)
+            if value is None:
+                continue
+            is_number = isinstance(value, int | float) and not isinstance(value, bool)
+            if is_number and _number_key(value) not in {
+                _number_key(n) for n in numbers_in(quote_text)
+            }:
+                continue  # the number is not in the quote
+            facts[f.name] = value
+            sources[f.name] = f.evidence_id
+
+
+def _number_key(value: object) -> str:
+    try:
+        return format(Decimal(str(value)).normalize(), "f")
+    except (InvalidOperation, ValueError):
+        return str(value)
+
+
+def _evidence_text(ev: Evidence) -> str:
+    parts = [ev.summary, *(s.excerpt or "" for s in ev.sources)]
+    return "\n".join(parts)
+
+
+class RoutingEvaluator:
+    """Pack-derived hypotheses go to the pack evaluator; the rest to the model evaluator."""
+
+    def __init__(self, packs: PackEvaluator, fallback: Any) -> None:
+        self.packs = packs
+        self.fallback = fallback
+
+    async def evaluate(
+        self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
+    ) -> Verdict:
+        if self.packs.handles(hypothesis):
+            return await self.packs.evaluate(ctx, hypothesis, evidence)
+        return await self.fallback.evaluate(ctx, hypothesis, evidence)
