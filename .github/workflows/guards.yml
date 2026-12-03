@@ -19,9 +19,11 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled. Pushes to main are not: each push
+# checks only its own commits, so a cancelled run would leave some unchecked.
 concurrency:
-  group: guards-${{ github.ref }}
-  cancel-in-progress: true
+  group: guards-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   secrets:

@@ -340,3 +340,60 @@ def test_redacting_formatter_wraps_another_formatter() -> None:
     formatter = RedactingFormatter(logging.Formatter("%(message)s"))
     record = logging.LogRecord("x", logging.INFO, __file__, 1, "key %s", (GITHUB_PAT,), None)
     assert formatter.format(record) == f"key {placeholder('github_token')}"
+
+
+# --- audit regressions -------------------------------------------------------
+
+
+def test_camel_case_secret_keys_are_redacted_whole() -> None:
+    token = "abcd1234" + "efgh5678"
+    data = {"accessToken": token, "clientSecret": "zzzz" + "qqqq1111", "refreshToken": "r1", "maxTokens": 9}
+    out = redact_obj(data)
+    secret = placeholder("secret_value")
+    assert out == {"accessToken": secret, "clientSecret": secret, "refreshToken": secret, "maxTokens": 9}
+
+
+def test_camel_case_assignments_in_text_are_redacted() -> None:
+    token = "abcd1234" + "efgh5678"
+    out = redact('{"accessToken": "' + token + '", "inputTokens": 1200}')
+    assert token not in out
+    assert '"inputTokens": 1200' in out
+
+
+@pytest.mark.parametrize(
+    ("line", "leak"),
+    [
+        ("password=abc12", "abc12"),
+        ("password=12345678", "12345678"),
+        ('password="hunter two words"', "two words"),
+        ("secret: 'a b; c'", "a b; c"),
+        ("api_key = 42", "42"),
+    ],
+    ids=["short", "digits", "spaces", "separators", "numeric-key"],
+)
+def test_short_numeric_and_spaced_secret_values_are_redacted(line: str, leak: str) -> None:
+    out = redact(line)
+    assert leak not in out
+    assert placeholder("secret_value") in out
+
+
+def test_cookies_and_schemeless_authorization_are_redacted() -> None:
+    out = redact("Cookie: session=abcdef123456; theme=dark")
+    assert "abcdef123456" not in out and out.startswith("Cookie: ")
+    out = redact("Set-Cookie: sid=zyx987654321; Path=/; HttpOnly")
+    assert "zyx987654321" not in out
+    out = redact("Authorization: plainTokenValue123")
+    assert "plainTokenValue123" not in out
+    out = redact('{"Authorization": "Digest username=me, response=6629fae49393a053"}')
+    assert "6629fae4" not in out
+
+
+def test_makelogrecord_records_are_redacted_by_the_filter() -> None:
+    install_log_redaction([])
+    try:
+        record = logging.makeLogRecord({"msg": "key %s", "args": (ANTHROPIC,)})
+        RedactingFilter().filter(record)
+    finally:
+        uninstall_log_redaction()
+    assert ANTHROPIC not in record.getMessage()
+    assert placeholder("anthropic_key") in record.getMessage()

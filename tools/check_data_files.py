@@ -8,8 +8,10 @@ and in CI on every tracked file and every commit of a pull request.
 What it blocks (``tests/fixtures/fake/`` is exempt from rules 1, 3 and 4):
 
 1. Database and binary data files: SQLite (by extension or by content), DuckDB,
-   Parquet, Feather/Arrow, pickles, HDF5, NumPy arrays, spreadsheets, and SQLite
-   sidecar files (``-wal``, ``-shm``, ``-journal``).
+   Parquet, Feather/Arrow, pickles, HDF5, NumPy arrays, spreadsheets, database
+   sidecar files (``-wal``, ``-shm``, ``-journal``, ``.wal``), and archives or
+   compressed files (zip, gzip, tar, xz, zstd, 7z...; by extension or by
+   content), whose contents can't be checked.
 2. Secret files anywhere: ``.env`` files, private keys and certificates
    (``.pem``, ``.key``, ``.p12``...), SSH keys, ``.netrc``, cloud credential
    JSON, keychains and password vaults. Templates named ``*.example``,
@@ -69,13 +71,28 @@ BINARY_DATA_SUFFIXES = frozenset(
         ".xlsx", ".xlsm", ".xls", ".ods", ".numbers",
         ".dta", ".sas7bdat", ".rds", ".rdata",
         ".mdb", ".accdb",
+        ".wal",  # DuckDB and other write-ahead logs (store.duckdb.wal)
+        # Archives and compressed files: their contents can't be checked.
+        ".zip", ".gz", ".tgz", ".bz2", ".tbz2", ".xz", ".txz", ".zst", ".lz4",
+        ".lzma", ".br", ".tar", ".7z", ".rar",
     }
 )  # fmt: skip
 SQLITE_SIDECAR = re.compile(r"(?:-wal|-shm|-journal)$")
-MAGIC_PREFIXES = (
-    (b"SQLite format 3\x00", "a SQLite database"),
-    (b"PAR1", "a Parquet file"),
-    (b"ARROW1", "an Arrow/Feather file"),
+# Recognised from the first bytes, whatever the file is called.
+MAGIC = tuple(
+    (re.compile(pattern, re.DOTALL), what)
+    for pattern, what in (
+        (rb"^SQLite format 3\x00", "a SQLite database"),
+        (rb"^PAR1", "a Parquet file"),
+        (rb"^ARROW1", "an Arrow/Feather file"),
+        (rb"^\x1f\x8b", "a gzip archive"),
+        (rb"^PK\x03\x04", "a zip archive"),
+        (rb"^BZh[1-9]1AY&SY", "a bzip2 archive"),
+        (rb"^\xfd7zXZ\x00", "an xz archive"),
+        (rb"^\x28\xb5\x2f\xfd", "a zstd archive"),
+        (rb"^7z\xbc\xaf\x27\x1c", "a 7-Zip archive"),
+        (rb"^Rar!\x1a\x07", "a RAR archive"),
+    )
 )
 
 TEXT_DATA_SUFFIXES = frozenset({".csv", ".tsv", ".json", ".jsonl", ".ndjson"})
@@ -121,6 +138,8 @@ NOT_TICKERS = frozenset(
     }
 )  # fmt: skip
 PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*\.\d{1,6}$")
+# In a column already labelled as a price, whole numbers count too.
+LABELLED_PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?$")
 TICKER_COLUMNS = frozenset({"symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock"})
 PRICE_COLUMNS = frozenset(
     {
@@ -157,13 +176,16 @@ def is_real_looking_ticker(value: object) -> bool:
     return symbol not in NOT_TICKERS and not FAKE_TICKER.match(symbol)
 
 
-def is_price(value: object) -> bool:
+def is_price(value: object, *, labelled: bool = False) -> bool:
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
         return value > 0
     if isinstance(value, str):
-        return bool(PRICE.match(value.strip()))
+        text = value.strip()
+        if labelled:
+            return bool(LABELLED_PRICE.match(text)) and any(ch in "123456789" for ch in text)
+        return bool(PRICE.match(text))
     return False
 
 
@@ -182,7 +204,7 @@ def _csv_market_rows(text: str, delimiter: str) -> str | None:
     if ticker_cols and price_cols:
         for row_number, row in enumerate(rows[1:], start=2):
             has_ticker = any(i < len(row) and is_real_looking_ticker(row[i]) for i in ticker_cols)
-            has_price = any(i < len(row) and is_price(row[i]) for i in price_cols)
+            has_price = any(i < len(row) and is_price(row[i], labelled=True) for i in price_cols)
             if has_ticker and has_price:
                 return f"row {row_number} pairs a real-looking ticker with a price"
     hits = 0
@@ -211,7 +233,7 @@ def _json_market_records(docs: Iterable[object]) -> str | None:
         for obj in _walk_json(doc):
             keys = {_norm_key(str(k)): v for k, v in obj.items()}
             tickers = [v for k, v in keys.items() if k in TICKER_COLUMNS and is_real_looking_ticker(v)]
-            prices = [v for k, v in keys.items() if k in PRICE_COLUMNS and is_price(v)]
+            prices = [v for k, v in keys.items() if k in PRICE_COLUMNS and is_price(v, labelled=True)]
             if tickers and prices:
                 return f"a record pairs ticker {tickers[0]!s} with a price"
             # {"AAPL": 190.12, "MSFT": 411.3, ...}
@@ -222,7 +244,7 @@ def _json_market_records(docs: Iterable[object]) -> str | None:
 
 
 def market_data_reason(suffix: str, data: bytes) -> str | None:
-    text = data.decode("utf-8", errors="replace")
+    text = data.decode("utf-8-sig", errors="replace")  # -sig: a BOM must not hide the data
     if suffix in (".csv", ".tsv"):
         delimiter = "\t" if suffix == ".tsv" else ","
         if suffix == ".csv" and text.count(";") > text.count(",") * 2:
@@ -317,8 +339,8 @@ def check_blob(
     if suffix in BINARY_DATA_SUFFIXES or SQLITE_SIDECAR.search(name):
         problems.append(Problem(path, "is a database or binary data file", move_hint))
     else:
-        for magic, what in MAGIC_PREFIXES:
-            if head.startswith(magic):
+        for magic, what in MAGIC:
+            if magic.match(head):
                 problems.append(Problem(path, f"is {what} (detected from its contents)", move_hint))
                 break
 
@@ -384,9 +406,13 @@ def check_commits(rev_range: str, **limits: int) -> list[Problem]:
     """
     problems: list[Problem] = []
     seen: set[tuple[str, str]] = set()
-    commits = _git("rev-list", "--no-merges", rev_range).decode().split()
+    commits = _git("rev-list", rev_range).decode().split()
     for commit in commits:
-        out = _git("diff-tree", "--no-commit-id", "--root", "-r", "-z", "--diff-filter=AMRC", commit).decode()
+        # Merge commits are diffed against their first parent, so a file that
+        # only appears in a merge (a conflict fix, an "evil merge") is checked.
+        out = _git(
+            "diff-tree", "--no-commit-id", "--root", "-r", "-z", "-m", "--first-parent", "--diff-filter=AMRC", commit
+        ).decode()
         fields = out.split("\0")
         i = 0
         while i < len(fields) - 1:

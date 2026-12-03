@@ -71,11 +71,43 @@ class _Rule:
     # Number of the capture group that holds the secret. 0 replaces the whole
     # match; anything else keeps the text around that group (a header name, a
     # "key=" prefix) so the redacted line still says what was there.
-    group: int = 0
+    group: int | str = 0
+    # Optional: return True to leave a match alone (a false positive).
+    keep: Callable[[re.Match[str]], bool] | None = None
 
 
-def _rule(kind: str, pattern: str, group: int = 0, flags: int = 0) -> _Rule:
-    return _Rule(kind, re.compile(pattern, flags), group)
+def _rule(
+    kind: str,
+    pattern: str,
+    group: int | str = 0,
+    flags: int = 0,
+    keep: Callable[[re.Match[str]], bool] | None = None,
+) -> _Rule:
+    return _Rule(kind, re.compile(pattern, flags), group, keep)
+
+
+# Words that name a secret in "name = value" text and in mapping keys.
+_SECRET_WORD = r"(?:api[_\-]?key|apikey|secret|token|passw(?:or)?d|passphrase|private[_\-]?key|credential)s?"
+# Keys that contain "token" but hold counts or settings, not credentials.
+_NON_SECRET_KEY_NAME = re.compile(
+    r"(?i)(?:^|[_\-.])(?:max|min|input|output|prompt|completion|cached|cache|total|"
+    r"reasoning)[_\-.]?tokens?(?:$|[_\-.])|tokens?[_\-.]?(?:count|used|limit|budget|in|out)$"
+)
+
+
+def _camel_to_snake(name: str) -> str:
+    """accessToken -> access_Token, so word-boundary rules see camelCase words."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+
+
+def _keep_assignment(match: re.Match[str]) -> bool:
+    """Leave token counts and settings alone: max_tokens=4096, "input_tokens": 12."""
+    name = _camel_to_snake(match.group("name"))
+    if _NON_SECRET_KEY_NAME.search(name):
+        return True
+    value = match.group("value")
+    names_a_password = re.search(r"(?i)passw|secret|key|credential|passphrase", name)
+    return value.isdigit() and not names_a_password
 
 
 # Order matters: specific provider formats first, generic shapes last.
@@ -100,12 +132,15 @@ _SECRET_RULES: tuple[_Rule, ...] = (
         "jwt",
         r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}",
     ),
-    # Authorization: Bearer <token>, Authorization: Basic <b64>, token <t>
+    # Authorization: <anything>. The scheme word (Bearer, Basic...) is kept,
+    # everything after it to the end of the line or closing quote is removed.
     _rule(
         "auth_header",
-        r"(?i)\b((?:proxy-)?authorization[\"']?\s*[:=]\s*[\"']?(?:bearer|basic|token|apikey)\s+)"
+        r"(?i)\b((?:proxy-)?authorization[\"']?\s*[:=]\s*[\"']?"
+        r"(?:(?:bearer|basic|token|apikey|digest|negotiate|ntlm)\s+)?)"
         + _NOT_REDACTED
-        + r"([^\s\"',;]+)",
+        + r"(?!(?:bearer|basic|token|apikey|digest|negotiate|ntlm)\s+\[REDACTED)"
+        + r"([^\s\"'][^\r\n\"']*)",
         group=2,
     ),
     _rule(
@@ -113,6 +148,12 @@ _SECRET_RULES: tuple[_Rule, ...] = (
         r"(?i)\b((?:x-api-key|api-key|x-auth-token|x-access-token|private-token)[\"']?\s*[:=]\s*[\"']?)"
         + _NOT_REDACTED
         + r"([^\s\"',;]+)",
+        group=2,
+    ),
+    # Cookie: a=b; c=d  /  Set-Cookie: session=...; Path=/  (whole value)
+    _rule(
+        "cookie",
+        r"(?i)\b((?:set-)?cookie[\"']?\s*[:=]\s*[\"']?)" + _NOT_REDACTED + r"([^\s\"'][^\r\n\"']*)",
         group=2,
     ),
     # scheme://user:password@host
@@ -128,15 +169,25 @@ _SECRET_RULES: tuple[_Rule, ...] = (
         r"client[_\-]?secret|password|passwd|sig|signature)=)" + _NOT_REDACTED + r"([^&\s#\"']+)",
         group=2,
     ),
-    # api_key = "...", "client_secret": "...", MODEL_TOKEN=..., password: ...
-    # The value must hold a letter so token *counts* ("input_tokens": 1200) survive.
+    # api_key = "...", "client_secret": "...", clientSecret: '...', password=...
+    # A quoted value is removed up to its closing quote, spaces included.
     _rule(
         "secret_value",
-        r"(?i)\b([A-Za-z0-9_\-]*(?:api[_\-]?key|apikey|secret|token|passw(?:or)?d|passphrase|"
-        r"private[_\-]?key|credential)s?[A-Za-z0-9_\-]*[\"']?\s*[:=]\s*[\"']?)"
+        r"(?i)(?P<name>\b[A-Za-z0-9_\-]*" + _SECRET_WORD + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=]\s*"
+        r"(?P<q>[\"'])" + _NOT_REDACTED + r"(?P<value>[^\r\n]+?)(?P=q)",
+        group="value",
+        keep=_keep_assignment,
+    ),
+    # Unquoted: up to whitespace or a separator.
+    _rule(
+        "secret_value",
+        r"(?i)(?P<name>\b[A-Za-z0-9_\-]*"
+        + _SECRET_WORD
+        + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=][ \t]*"
         + _NOT_REDACTED
-        + r"(?=[^\s\"',;}{]*[A-Za-z])([^\s\"',;}{]{6,})",
-        group=2,
+        + r"(?P<value>[^\s\"',;}{\[\]]+)",
+        group="value",
+        keep=_keep_assignment,
     ),
 )
 
@@ -157,11 +208,6 @@ _PATH_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 _SECRET_KEY_NAME = re.compile(
     r"(?i)(?:^|[_\-.])(?:api[_\-]?key|apikey|secret|token|passw(?:or)?d|passphrase|"
     r"private[_\-]?key|credentials?|authorization|cookie|session[_\-]?id)s?(?:$|[_\-.])"
-)
-# Keys that contain "token" but hold counts or settings, not credentials.
-_NON_SECRET_KEY_NAME = re.compile(
-    r"(?i)(?:^|[_\-.])(?:max|min|input|output|prompt|completion|cached|cache|total|"
-    r"reasoning)[_\-.]?tokens?(?:$|[_\-.])|tokens?[_\-.]?(?:count|used|limit|budget|in|out)$"
 )
 
 _registered: set[str] = set()
@@ -206,11 +252,13 @@ class Finding:
 
 def _replace(rule: _Rule, text: str) -> str:
     repl = placeholder(rule.kind)
-    if rule.group == 0:
+    if rule.group == 0 and rule.keep is None:
         return rule.pattern.sub(repl, text)
 
     def sub(match: re.Match[str]) -> str:
         whole = match.group(0)
+        if rule.keep is not None and rule.keep(match):
+            return whole
         start, end = match.span(rule.group)
         offset = match.start(0)
         return whole[: start - offset] + repl + whole[end - offset :]
@@ -261,6 +309,8 @@ def find_secrets(text: str) -> list[Finding]:
             start = text.find(secret, start + 1)
     for rule in _SECRET_RULES:
         for match in rule.pattern.finditer(text):
+            if rule.keep is not None and rule.keep(match):
+                continue
             start, end = match.span(rule.group)
             # Rules run most specific first; a later, more generic rule that
             # overlaps an earlier finding describes the same value.
@@ -274,6 +324,7 @@ def find_secrets(text: str) -> list[Finding]:
 def _is_secret_key(key: object) -> bool:
     if not isinstance(key, str):
         return False
+    key = _camel_to_snake(key)
     return bool(_SECRET_KEY_NAME.search(key)) and not _NON_SECRET_KEY_NAME.search(key)
 
 
@@ -305,9 +356,13 @@ def redact_obj(obj: Any, *, emails: bool = True, paths: bool = True) -> Any:
 
 
 def _redact_record(record: logging.LogRecord) -> None:
-    """Redact a log record in place: message, arguments, traceback and stack."""
-    if getattr(record, "_questionme_redacted", False):
-        return
+    """Redact a log record in place: message, arguments, traceback and stack.
+
+    Runs again on every layer (record factory, then handler filter) rather than
+    trusting a "done" flag: records rebuilt with ``logging.makeLogRecord`` (queue
+    and socket handlers) get their message after the factory ran. Redaction is
+    idempotent, so a second pass changes nothing on a clean record.
+    """
     try:
         message = record.getMessage()
     except Exception:  # a bad format string must not break logging or leak args
@@ -323,7 +378,6 @@ def _redact_record(record: logging.LogRecord) -> None:
         record.exc_text = redact(record.exc_text)
     if record.stack_info:
         record.stack_info = redact(record.stack_info)
-    record._questionme_redacted = True  # type: ignore[attr-defined]
 
 
 class RedactingFilter(logging.Filter):

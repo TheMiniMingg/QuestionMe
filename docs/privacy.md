@@ -48,7 +48,9 @@ missing; that takes a minute once and is cached after.
 
 - **Databases and binary data**: SQLite (by extension or by its contents),
   DuckDB, Parquet, Feather/Arrow, pickles, HDF5, NumPy arrays, spreadsheets,
-  and SQLite `-wal`, `-shm` and `-journal` files.
+  and database `-wal`, `-shm`, `-journal` and `.wal` files.
+- **Archives and compressed files** (zip, gzip, tar, xz, zstd, 7z and others,
+  by extension or by contents), because what is inside can't be checked.
 - **Secret files, anywhere**: `.env` files, `.pem`/`.key`/`.p12` and other
   key files, SSH private keys, `.netrc`, cloud credential JSON, keychains and
   password vaults. Templates named `*.example`, `*.sample` or `*.template`

@@ -276,3 +276,57 @@ def test_cli_commits_handles_renames_and_the_root_commit(repo: Path) -> None:
     result = run_tool(repo, "--commits", "HEAD")  # whole history, root commit included
     assert result.returncode == 1
     assert "b.sqlite" in result.stderr
+
+
+# --- audit regressions ------------------------------------------------------------
+
+
+def test_json_with_a_byte_order_mark_is_still_checked() -> None:
+    doc = "﻿" + json.dumps([{"symbol": "AA" + "PL", "close": 190.1}])
+    assert any("real market data" in r for r in check("x.json", doc.encode("utf-8")))
+
+
+@pytest.mark.parametrize("name", ["store.duckdb.wal", "q.csv.gz", "dump.zip", "x.tar", "a.7z", "b.zst", "c.xz"])
+def test_wal_files_and_archives_are_blocked(name: str) -> None:
+    assert check(f"data/{name}", b"\x00\x01\x02")
+
+
+@pytest.mark.parametrize(
+    "head",
+    [b"\x1f\x8b\x08\x00", b"PK\x03\x04", b"BZh91AY&SY", b"\xfd7zXZ\x00", b"\x28\xb5\x2f\xfd", b"7z\xbc\xaf\x27\x1c"],
+    ids=["gzip", "zip", "bzip2", "xz", "zstd", "7z"],
+)
+def test_archives_are_detected_by_content(head: bytes) -> None:
+    assert any("archive" in r for r in check("notes.txt", head + b"\x00" * 16))
+
+
+def test_text_that_starts_like_bzip2_is_not_an_archive() -> None:
+    assert check("notes.txt", b"BZhello world\n") == []
+
+
+def test_whole_number_prices_count_in_labelled_csv_columns() -> None:
+    text = "symbol,date,close\n" + "AA" + "PL,2026-11-20,190\n" + "NV" + "DA,2026-11-21,145\n"
+    assert any("real market data" in r for r in check("q.csv", text))
+    # ...but a zero or a non-price column does not.
+    assert check("q.csv", "symbol,close\n" + "AA" + "PL,0\n") == []
+
+
+def test_cli_commits_checks_files_added_in_a_merge_commit(repo: Path) -> None:
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    _git(repo, "checkout", "-q", "-b", "side")
+    (repo / "side.txt").write_text("side\n")
+    _git(repo, "add", "side.txt")
+    _git(repo, "commit", "-q", "-m", "side")
+    _git(repo, "checkout", "-q", "main")
+    (repo / "main.txt").write_text("main\n")
+    _git(repo, "add", "main.txt")
+    _git(repo, "commit", "-q", "-m", "main")
+    _git(repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+    (repo / "data.db").write_bytes(b"SQLite format 3\x00")
+    _git(repo, "add", "-f", "data.db")
+    _git(repo, "commit", "-q", "-m", "evil merge")
+    _git(repo, "rm", "-q", "data.db")
+    _git(repo, "commit", "-q", "-m", "hide it")
+    result = run_tool(repo, "--commits", f"{base}..HEAD")
+    assert result.returncode == 1
+    assert "data.db" in result.stderr
