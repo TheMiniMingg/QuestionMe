@@ -118,7 +118,7 @@ def missing_as_zero(ctx: GenContext) -> ItemDraft:
                 outs[worst]["mean_shift"],
                 rel_tol=0.01,
                 abs_tol=0.005,
-                describe=f"{worst}'s corrected score minus its reported one",
+                describe=f"{worst}'s reported score minus its corrected one",
             ),
         ],
     )
@@ -206,7 +206,7 @@ def unit_mismatch(ctx: GenContext) -> ItemDraft:
         prompt=(
             "A producer publishes four fields and a consumer expects them in the units below. "
             "Sample values from the producer are listed. Find the field whose unit does not "
-            "match and the factor that converts it to the consumer's unit."
+            "match, and say whether the producer's numbers are too large or too small."
         ),
         data={
             "consumer_ranges": {k: list(v) for k, v in ranges.items()},
@@ -242,7 +242,9 @@ def calendar(ctx: GenContext) -> ItemDraft:
         days = [thursday + timedelta(days=d) for d in range(-2, 3)]
     elif week == "july4":
         jul4 = date(year, 7, 4)
-        holidays = [jul4] if jul4.weekday() < 5 else []
+        # observed on the Friday before a Saturday, the Monday after a Sunday
+        observed = {5: jul4 - timedelta(days=1), 6: jul4 + timedelta(days=1)}
+        holidays = [observed.get(jul4.weekday(), jul4)]
         early = (
             {(jul4 - timedelta(days=1)).isoformat(): "13:00"}
             if jul4.weekday() in (1, 2, 3, 4)

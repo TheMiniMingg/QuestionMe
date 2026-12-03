@@ -90,21 +90,26 @@ def paper_vs_real(ctx: GenContext) -> ItemDraft:
 def option_limit(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     mid = round(rng.uniform(0.3, 12.0), 2)
-    width = round(max(0.01, mid * rng.uniform(0.02, 0.35)), 2)
+    width = round(max(0.01, mid * rng.uniform(0.02, 0.22)), 2)
     quotes = []
     for _ in range(rng.randint(8, 20)):
         w = round(max(0.01, width * rng.uniform(0.7, 1.4)), 2)
         m = round(mid * (1 + rng.gauss(0, 0.01)), 2)
         quotes.append({"bid": round(max(0.0, m - w / 2), 2), "ask": round(m + w / 2, 2)})
     out = ctx.calc("execution.spread_stats", {"quotes": quotes})
-    wide = float(out["median_spread_pct"]) > 0.1
+    spread = float(out["median_spread_pct"])
+    require(abs(spread - 0.1) > 0.02, "spread too close to the cut-off")
+    wide = spread > 0.1
     urgency = rng.choice(["low", "high"])
     best = "limit_near_mid" if urgency == "low" or wide else "limit_at_ask"
     return ItemDraft(
         prompt=(
             "You need to buy 5 contracts of an option. The last few minutes of quotes are "
             f"listed (top-of-book size 10 to 50 contracts). Urgency is {urgency}. Measure the "
-            "spread (as a share of mid) and what a market buy pays against mid, then pick an order."
+            "spread (as a share of mid) and what a market buy pays against mid, then pick an "
+            "order. House rule: never send a market order on an option; work a limit near mid "
+            "unless urgency is high and the median spread is at most 10% of mid, in which case "
+            "a limit at the ask is fine."
         ),
         data={"quotes": quotes},
         answers=[
@@ -126,10 +131,7 @@ def option_limit(ctx: GenContext) -> ItemDraft:
                 "order",
                 best,
                 ["market", "limit_near_mid", "limit_at_ask"],
-                describe=(
-                    "order to use: never a market order on an option; work near mid unless "
-                    "urgent and the spread is tight"
-                ),
+                describe="order type under the house rule",
             ),
         ],
     )

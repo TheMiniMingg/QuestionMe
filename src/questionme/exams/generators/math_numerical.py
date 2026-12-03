@@ -122,7 +122,10 @@ def constrained_portfolio(ctx: GenContext) -> ItemDraft:
     names = _names(n)
     vols = [round(rng.uniform(0.1, 0.4), 2) for _ in range(n)]
     corr = _factor_corr(ctx, n)
-    cov = [[round(corr[i][j] * vols[i] * vols[j], 5) for j in range(n)] for i in range(n)]
+    cov = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i, n):
+            cov[i][j] = cov[j][i] = round(corr[i][j] * vols[i] * vols[j], 5)
     cap = rng.choice([0.3, 0.35, 0.4])
     out = ctx.calc(
         "optimize.qp_portfolio",
@@ -407,8 +410,8 @@ def fd_bumps(ctx: GenContext) -> ItemDraft:
         prompt=(
             f"A Monte Carlo pricer estimates the {greek} of a {t}-year call (spot 100, strike "
             f"{strike}, vol {vol}, rate 3%) by central differences at several relative spot "
-            f"bumps. The base and bumped prices {'reuse the same' if crn else 'each draw fresh'} "
-            "random numbers. The estimates are listed. Compare each with the Black-Scholes value."
+            "bumps. The estimates are listed. Compare each with the Black-Scholes value, pick "
+            "the best bump, and say whether the smallest bump's error is noise-dominated."
         ),
         data={"estimates_by_bump": estimates},
         answers=[
@@ -423,11 +426,6 @@ def fd_bumps(ctx: GenContext) -> ItemDraft:
                 "smallest_bump_noise_dominated",
                 noisy,
                 describe="true if the smallest bump's error is over ten times the best one's",
-            ),
-            flag(
-                "same_random_numbers",
-                bool(out["same_random_numbers"]),
-                describe="true if the bumped runs share random numbers",
             ),
         ],
     )
@@ -801,9 +799,8 @@ def money_floats(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             f"A ledger of {n} amounts is summed with binary floats, and four checks compare a "
-            "float sum of two amounts with == against an expected total. Work in exact decimals: "
-            "give the total, say how far the float total drifts, and name the checks that fail "
-            "in float but hold exactly."
+            "float sum of two amounts with == against an expected total. Give the ledger total "
+            "to the cent and name the checks that fail in float but hold in exact decimals."
         ),
         data={"amounts": amounts, "checks": comps},
         answers=[
@@ -814,10 +811,10 @@ def money_floats(ctx: GenContext) -> ItemDraft:
                 describe="checks where float == is false but the decimal sum matches",
             ),
             number(
-                "reconciliation_error_cents",
-                out["reconciliation_error_cents"],
-                abs_tol=0.5,
-                describe="float total minus exact total, rounded to cents",
+                "ledger_total",
+                out["float_total"],
+                abs_tol=0.005,
+                describe="sum of the ledger amounts, to the cent",
             ),
         ],
     )

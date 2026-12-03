@@ -809,7 +809,6 @@ def evt_tail(ctx: GenContext) -> ItemDraft:
             "seed": 1,
         },
     )
-    pot, emp = float(out["pot_quantile"]), float(out["empirical_quantile"])
     return ItemDraft(
         prompt=(
             f"A risk report needs the {target * 100:g}% loss quantile from {n} daily losses "
@@ -827,11 +826,6 @@ def evt_tail(ctx: GenContext) -> ItemDraft:
                 out["pot_quantile"],
                 rel_tol=0.12,
                 describe="peaks-over-threshold estimate of the target quantile",
-            ),
-            flag(
-                "pot_above_empirical",
-                pot > emp,
-                describe="true if the estimate exceeds the empirical quantile",
             ),
         ],
     )
@@ -1064,7 +1058,7 @@ def scoring_rules(ctx: GenContext) -> ItemDraft:
     truth = [rng.betavariate(2, 2) for _ in range(n)]
     outcomes = [int(rng.random() < p) for p in truth]
     shrink = rng.uniform(0.3, 0.5)
-    over = rng.uniform(2.5, 4.0)
+    over = rng.uniform(0.9, 1.2) if rng.random() < 0.35 else rng.uniform(2.5, 4.0)
 
     def logit(p: float) -> float:
         return math.log(p / (1 - p))
@@ -1076,7 +1070,6 @@ def scoring_rules(ctx: GenContext) -> ItemDraft:
         "stats.scoring_rules",
         {"forecasts": {names[0]: timid, names[1]: bold}, "outcomes": outcomes},
     )
-    require(out["best_calibrated"] != out["sharpest"], "one forecaster is best at both")
     scores = {s["name"]: s for s in out["scores"]}
     return ItemDraft(
         prompt=(

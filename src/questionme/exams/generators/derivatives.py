@@ -458,6 +458,23 @@ def packaged_payoff(ctx: GenContext) -> ItemDraft:
     spot = round(rng.uniform(50, 200), 2)
     lo, hi = round(spot * rng.uniform(0.85, 0.95)), round(spot * rng.uniform(1.05, 1.15))
     t, vol = 0.25, round(rng.uniform(0.2, 0.4), 2)
+    # a price sheet of every plain option at both strikes, so the data does not give away
+    # which ones the product holds
+    sheet = {}
+    for kind in ("call", "put"):
+        for where, k in (("lo", lo), ("hi", hi)):
+            p = ctx.calc(
+                "options.black_scholes",
+                {
+                    "spot": spot,
+                    "strike": k,
+                    "time_to_expiry": t,
+                    "rate": 0.04,
+                    "vol": vol,
+                    "option_type": kind,
+                },
+            )
+            sheet[f"{kind}_{where}"] = round(float(p["price"]), 2)
     legs, components = [], []
     for kind, qty, where in _PRODUCTS[product]:
         if kind == "stock":
@@ -465,17 +482,6 @@ def packaged_payoff(ctx: GenContext) -> ItemDraft:
             components.append("long_stock")
             continue
         k = lo if where == "lo" else hi
-        p = ctx.calc(
-            "options.black_scholes",
-            {
-                "spot": spot,
-                "strike": k,
-                "time_to_expiry": t,
-                "rate": 0.04,
-                "vol": vol,
-                "option_type": kind,
-            },
-        )
         legs.append(
             {
                 "kind": kind,
@@ -483,7 +489,7 @@ def packaged_payoff(ctx: GenContext) -> ItemDraft:
                 "strike": k,
                 "time_to_expiry": t,
                 "vol": vol,
-                "entry_price": round(float(p["price"]), 2),
+                "entry_price": sheet[f"{kind}_{where}"],
             }
         )
         components.append(f"{'long' if qty > 0 else 'short'}_{kind}_{where}")
@@ -496,14 +502,11 @@ def packaged_payoff(ctx: GenContext) -> ItemDraft:
     hedge = ctx.calc(
         "regression.min_variance_hedge_ratio", {"exposure_returns": stock, "hedge_returns": idx}
     )
-    options = [
-        "long_stock",
-        "long_put_lo",
-        "short_put_lo",
-        "long_put_hi",
-        "short_put_hi",
-        "long_call_hi",
-        "short_call_hi",
+    options = ["long_stock", "short_stock"] + [
+        f"{side}_{kind}_{where}"
+        for side in ("long", "short")
+        for kind in ("call", "put")
+        for where in ("lo", "hi")
     ]
     short = [c for c in components if c.startswith("short_")]
     answers = [
@@ -535,18 +538,19 @@ def packaged_payoff(ctx: GenContext) -> ItemDraft:
                 dec["max_loss"],
                 rel_tol=0.01,
                 abs_tol=1,
-                describe="worst P/L at expiry for 100 shares' worth",
+                describe="worst P/L at expiry, paying or receiving the listed option prices",
             )
         )
     return ItemDraft(
         prompt=(
             f"A three-month product on a stock at {spot} "
             + _WORDS[product].format(lo=lo, hi=hi)
-            + f". Split it into stock and plain options (vol {vol}, rate 4%, options sized at "
-            "one contract of 100 shares, priced by Black-Scholes as listed). The desk hedges "
-            "the stock leg with an index; daily returns of both are listed."
+            + f". Split it into stock and plain options at the two strikes ({lo} = lo, {hi} = "
+            "hi), sized at 100 shares and one contract, and give its worst P/L at expiry using "
+            "the option prices listed. The desk hedges the stock with an index; daily returns "
+            "of both are listed."
         ),
-        data={"legs": legs, "stock_returns": stock, "index_returns": idx},
+        data={"option_prices": sheet, "stock_returns": stock, "index_returns": idx},
         answers=answers,
     )
 

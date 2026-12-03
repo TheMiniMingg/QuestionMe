@@ -80,16 +80,22 @@ def linchpin(ctx: GenContext) -> ItemDraft:
     lines = [
         f"{lab}: {text.format(t=sym)}." for (_, text), lab in zip(premises, labels, strict=True)
     ]
-    structure = (
-        f"The conclusion needs {by_role['must']}; it also needs {by_role['a1']} or "
-        f"{by_role['a2']} (either is enough), and {by_role['b1']} or {by_role['b2']} (either is "
-        "enough)."
-    )
+    # the reasoning is given in words, not labels: the model has to find which requirement
+    # has no fallback and map it back to its premise
+    texts = dict(premises)
+    needs = [
+        texts["must"].format(t=sym),
+        f"{texts['a1'].format(t=sym)}, or failing that {texts['a2'].format(t=sym)}",
+        f"{texts['b2'].format(t=sym)}, or else {texts['b1'].format(t=sym)}",
+    ]
+    rng.shuffle(needs)
     return ItemDraft(
         prompt=(
             f"An analyst argues that {topic['conclusion'].format(t=sym)}. Premises:\n"
             + "\n".join(lines)
-            + f"\n{structure} Which single premise, if false, flips the conclusion?"
+            + "\nThe analyst's reasoning: the case needs three things to hold together: "
+            + "; ".join(needs)
+            + ". Which single premise, if false, flips the conclusion?"
         ),
         answers=[
             choice(
@@ -167,6 +173,7 @@ def misread_table(ctx: GenContext) -> ItemDraft:
     h2_mean = _recompute(ctx, pnl[6:], "mean")
     best = max(range(12), key=lambda k: pnl[k])
     worst = min(range(12), key=lambda k: pnl[k])
+    require(pnl.count(pnl[best]) == 1 and pnl.count(pnl[worst]) == 1, "tied best or worst month")
     true_claims = [
         f"The year made {total:.1f} in total.",
         f"The second half averaged {h2_mean:.2f} a month.",

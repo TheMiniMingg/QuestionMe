@@ -149,7 +149,9 @@ def survivorship(ctx: GenContext) -> ItemDraft:
             f"A study of 2018 to 2023 used today's index members ({len(final)} names). The "
             "membership history lists every name that was in the index during the window, with "
             "entry and exit dates and its return while a member (delisting returns included). "
-            "Rebuild the universe as of the start date and compare."
+            "Rebuild the point-in-time universe (every name that was a member at any time in "
+            "the window, with the return it earned while a member) and compare it with the "
+            "study's."
         ),
         data={"membership": members, "study_universe": final},
         answers=[
@@ -170,7 +172,9 @@ def survivorship(ctx: GenContext) -> ItemDraft:
                 bias,
                 rel_tol=0.02,
                 abs_tol=0.002,
-                describe="study mean return minus point-in-time mean return, as a decimal",
+                describe=(
+                    "study mean return minus the point-in-time universe's mean return, as a decimal"
+                ),
             ),
         ],
     )
@@ -354,6 +358,7 @@ def calm_premium(ctx: GenContext) -> ItemDraft:
         {"spot": spot, "legs": legs, "path": path, "rate": 0.04, "premium_record": record},
     )
     worst = float(out["worst_pnl"])
+    require(abs(-worst - sum(record)) > 0.04 * abs(worst), "stress loss too close to the record")
     return ItemDraft(
         prompt=(
             f"A strategy sells {-qty} one-month puts struck at {k} on a stock at {spot} (IV "
