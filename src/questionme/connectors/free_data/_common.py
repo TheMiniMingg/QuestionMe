@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime, time
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, quote, urlencode
 
 import httpx
 
@@ -72,7 +72,8 @@ def check_limit(service: str, value: str | None, default: int, maximum: int) -> 
 def canonical(prefix: str, params: Mapping[str, str]) -> str:
     if not params:
         return prefix
-    return prefix + "?" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+    # Percent-encoded, so a value holding & = + % or # reads back as the same query.
+    return prefix + "?" + urlencode(sorted(params.items()), safe=",:-", quote_via=quote)
 
 
 def to_float(value: Any) -> float | None:

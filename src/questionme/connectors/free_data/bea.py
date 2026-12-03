@@ -211,7 +211,9 @@ class BeaConnector(FreeDataBase):
                 results = results[0] if results else {}
             # Drop root["Request"]: it echoes every parameter, the UserID included.
             return results if isinstance(results, dict) else {}
-        raise ConnectorError(f"bea: {canon}: still throttled")
+        raise ConnectorError(
+            f"bea: {canon}: BEA is still throttling this client; try again in a few minutes"
+        )
 
     async def fetch(self, locator: str) -> FetchedItem:
         loc = parse_locator(locator)

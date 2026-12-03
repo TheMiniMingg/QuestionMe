@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 import httpx
@@ -145,6 +146,12 @@ class FakeTreasury:
                     "labels": {"avg_interest_rate_amt": "Average Interest Rate Amount"},
                     "total-count": len(rows),
                     "total-pages": -(-len(rows) // size),
+                    "dataTypes": {
+                        "record_date": "DATE",
+                        "security_desc": "STRING",
+                        "avg_interest_rate_amt": "PERCENTAGE",
+                        "src_line_nbr": "INTEGER",
+                    },
                 },
             },
         )
@@ -363,6 +370,7 @@ def test_bls_period_dates() -> None:
         "bls:CUUR0000SA0?start=24",
         "bls:CUUR0000SA0?start=2020&end=2010",
         "bls:CUUR0000SA0?start=1950&end=2020",
+        "bls:CUUR0000SA0?start=1950",
         "bls:CUUR0000SA0/latest?start=2020",
         "bls:CUUR0000SA0?registrationkey=x",
         "bls:CUUR0000SA0/all",
@@ -748,8 +756,9 @@ def test_finra_gets_a_token_and_posts_a_query(caplog: pytest.LogCaptureFixture) 
     assert [r["settlementDate"] for r in rows] == ["2024-01-12", "2024-01-31", "2024-02-15"]
     assert item.data["count"] == 3
     assert not item.truncated
+    # As of the read, not the settlement date: short interest is published a week later.
     assert item.source.as_of is not None
-    assert item.source.as_of.date().isoformat() == "2024-02-15"
+    assert item.source.as_of.date() > date(2024, 2, 15)
     first = json.loads(fake.requests[1].content)
     assert first["compareFilters"] == [
         {"compareType": "EQUAL", "fieldName": "symbolCode", "fieldValue": "DEMO"}
@@ -1006,3 +1015,113 @@ def test_free_data_connectors_respects_keys_and_switches(monkeypatch: pytest.Mon
 def test_free_data_settings_refuse_unknown_names() -> None:
     with pytest.raises(ValueError, match="unknown free-data"):
         FreeDataSettings(disabled=["yahoo"])
+
+
+# --------------------------------------------------------------------------------------
+# Audit regressions
+# --------------------------------------------------------------------------------------
+
+
+def test_bls_keeps_rows_when_one_year_has_no_data_yet() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        q = dict(request.url.params)
+        data = [] if q["endyear"] == "2027" and q["startyear"] == "2027" else None
+        rows = [
+            {
+                "year": "2026",
+                "period": "M12",
+                "periodName": "December",
+                "value": "310.0",
+                "footnotes": [{}],
+            }
+        ]
+        return httpx.Response(
+            200,
+            json={
+                "status": "REQUEST_SUCCEEDED",
+                "message": ["No Data Available for Series CUUR0000SA0 Year: 2027"],
+                "Results": {
+                    "series": [{"seriesID": "CUUR0000SA0", "data": rows if data is None else data}]
+                },
+            },
+        )
+
+    async def go() -> Any:
+        async with BlsConnector(secrets=no_secrets(), **kw(handler)) as b:
+            item = await b.fetch("bls:CUUR0000SA0?start=2026&end=2027")
+            with pytest.raises(ConnectorError, match="No Data Available"):
+                await b.fetch("bls:CUUR0000SA0?start=2027&end=2027")
+            return item
+
+    item = run(go())
+    assert [r["value"] for r in item.data["rows"]] == [310.0]
+    assert "No Data Available" in item.data["notes"][0]
+    # As of the read, never the period start: December's figure is public in January.
+    assert item.source.as_of is not None
+    assert item.source.as_of.date() > date(2026, 12, 1)
+
+
+def test_canonical_locators_read_back_as_the_same_query() -> None:
+    fr = FederalRegisterConnector(limiter=no_wait())
+    loc = fr.parse("fedreg:search?term=S%26P+500+%23+C%2B%2B")
+    assert dict(loc.params)["term"] == "S&P 500 # C++"
+    canon = loc.canonical()
+    assert fr.parse(canon) == loc
+    c = CftcConnector(limiter=no_wait())
+    cl = c.parse("cftc:tff_futures?market=s%26p")
+    assert c.parse(cl.canonical()) == cl
+
+
+def test_finra_error_without_a_body_is_an_error_not_empty_data() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "ews.fip.finra.org":
+            return httpx.Response(200, json={"access_token": FINRA_TOKEN, "expires_in": 1800})
+        return httpx.Response(401)  # revoked token, no body
+
+    async def go() -> FinraConnector:
+        f = finra_with(handler)
+        async with f:
+            with pytest.raises(AccessDeniedError, match="not authorised"):
+                await f.fetch("finra:otcMarket/consolidatedShortInterest?symbol=DEMO")
+        return f
+
+    f = run(go())
+    assert f._token is None  # the stale token is dropped
+
+    def html_503(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "ews.fip.finra.org":
+            return httpx.Response(200, json={"access_token": FINRA_TOKEN, "expires_in": 1800})
+        return httpx.Response(502, text="<html>bad gateway</html>")
+
+    async def go2() -> None:
+        async with finra_with(html_503) as f2:
+            await f2.fetch("finra:otcMarket/regShoDaily?symbol=DEMO")
+
+    with pytest.raises(ConnectorError, match="HTTP 502"):
+        run(go2())
+
+
+def finra_with(handler: Handler) -> FinraConnector:
+    return FinraConnector(FINRA_ID, FINRA_SECRET, **kw(handler))
+
+
+def test_fedreg_html_404_says_not_found() -> None:
+    async def go() -> None:
+        async with FederalRegisterConnector(
+            **kw(lambda r: httpx.Response(404, text="<html>missing</html>"))
+        ) as fr:
+            await fr.fetch("fedreg:doc/2099-99999")
+
+    with pytest.raises(ConnectorError, match="not found"):
+        run(go())
+
+
+def test_cftc_exact_limit_is_not_truncated_but_more_rows_are() -> None:
+    async def go(limit: int) -> Any:
+        async with CftcConnector(**kw(FakeCftc())) as c:
+            return await c.fetch(f"cftc:legacy_futures?code=0QM001&limit={limit}")
+
+    assert not run(go(3)).truncated  # exactly three rows exist
+    two = run(go(2))
+    assert two.truncated
+    assert len(two.data["rows"]) == 2

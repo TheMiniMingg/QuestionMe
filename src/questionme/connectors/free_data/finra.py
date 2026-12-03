@@ -28,6 +28,7 @@ Short-interest rows can be revised (``revisionFlag``).
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass
@@ -51,11 +52,10 @@ from questionme.connectors.free_data._common import (
     check_limit,
     clean_text,
     decode_json,
-    end_of_day,
     split_locator,
 )
 from questionme.connectors.free_data._http import RateLimiter, register_secret, scrub
-from questionme.schemas import TargetKind
+from questionme.schemas import TargetKind, utcnow
 
 API_HOST = "api.finra.org"
 TOKEN_HOST = "ews.fip.finra.org"  # noqa: S105 - a host name, not a password
@@ -286,8 +286,8 @@ class FinraConnector(FreeDataBase):
             resp, body, cut = await self._http.get(
                 url, locator=canon, headers=await self._headers(canon)
             )
+            self._check(resp, body, canon, cut)
             data = decode_json("finra", canon, resp, body)
-            self._check(resp, data, canon, cut)
             fields = [
                 {
                     str(k): clean_text(v, 300)
@@ -313,10 +313,10 @@ class FinraConnector(FreeDataBase):
                 json_body=query_body(loc, limit=page, offset=offset),
                 headers=await self._headers(canon),
             )
-            if resp.status_code == 204 or not body.strip():
+            if resp.status_code == 204 or (resp.status_code == 200 and not body.strip()):
                 break
+            self._check(resp, body, canon, cut)
             data = decode_json("finra", canon, resp, body)
-            self._check(resp, data, canon, cut)
             if not isinstance(data, list):
                 raise ConnectorError(f"finra: {canon}: unexpected response")
             batch = [r for r in data if isinstance(r, dict)]
@@ -352,12 +352,15 @@ class FinraConnector(FreeDataBase):
             f"FINRA {info.title}"
             + (f": {dict(loc.params)['symbol']}" if "symbol" in dict(loc.params) else ""),
             out,
-            as_of=end_of_day(dates[-1]) if dates else None,
+            # Rows are FINRA's current values as of this read: short interest is published
+            # about a week after its settlement date and can be revised (revisionFlag).
+            as_of=utcnow(),
             truncated=(total or 0) > len(rows),
             excerpt=excerpt,
         )
 
-    def _check(self, resp: httpx.Response, data: Any, canon: str, cut: bool) -> None:
+    def _check(self, resp: httpx.Response, body: bytes, canon: str, cut: bool) -> None:
+        """Status first, before the body is decoded (an error may have no JSON body)."""
         if cut:
             raise ConnectorError(f"finra: {canon}: response too large")
         if resp.status_code in (401, 403):
@@ -365,6 +368,10 @@ class FinraConnector(FreeDataBase):
             raise AccessDeniedError(f"finra: {canon}: not authorised (HTTP {resp.status_code})")
         if resp.status_code != 200:
             detail = ""
+            try:
+                data = json.loads(body) if body.strip() else None
+            except ValueError:
+                data = None
             if isinstance(data, dict):
                 msg = data.get("message") or data.get("error")
                 if isinstance(msg, str):

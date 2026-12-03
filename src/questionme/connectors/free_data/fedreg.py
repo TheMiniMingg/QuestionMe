@@ -21,6 +21,7 @@ quoted, never followed.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -208,17 +209,20 @@ class FederalRegisterConnector(FreeDataBase):
         resp, body, cut = await self._http.get(url, locator=canon, params=params)
         if cut:
             raise ConnectorError(f"fedreg: {canon}: response too large")
-        data = decode_json("fedreg", canon, resp, body)
         if resp.status_code == 404:
             raise ConnectorError(f"fedreg: {canon}: not found")
         if resp.status_code != 200:
             detail = ""
+            try:
+                data = json.loads(body)
+            except ValueError:
+                data = None
             if isinstance(data, dict):
                 errs = data.get("errors") or data.get("message")
                 if errs:
                     detail = ": " + clean_text(errs, 300)
             raise ConnectorError(f"fedreg: {canon}: HTTP {resp.status_code}{detail}")
-        return data
+        return decode_json("fedreg", canon, resp, body)
 
     async def fetch(self, locator: str) -> FetchedItem:
         loc = parse_locator(locator)

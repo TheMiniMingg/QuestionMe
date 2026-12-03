@@ -38,12 +38,11 @@ from questionme.connectors.free_data._common import (
     check_params,
     clean_text,
     decode_json,
-    end_of_day,
     split_locator,
     to_float,
 )
 from questionme.connectors.free_data._http import RateLimiter, register_secret, scrub
-from questionme.schemas import TargetKind
+from questionme.schemas import TargetKind, utcnow
 
 BLS_HOST = "api.bls.gov"
 #: BLS allows 50 requests per 10 seconds; stay under it.
@@ -81,11 +80,8 @@ def parse_locator(locator: str) -> BlsLocator:
             raise ConnectorError(f"bls: {k} must be a year such as 2015")
     if "start" in params and "end" in params and int(params["start"]) > int(params["end"]):
         raise ConnectorError("bls: start is after end")
-    if (
-        "start" in params
-        and "end" in params
-        and (int(params["end"]) - int(params["start"]) + 1 > MAX_YEARS)
-    ):
+    last = int(params.get("end", date.today().year))
+    if "start" in params and last - int(params["start"]) + 1 > MAX_YEARS:
         raise ConnectorError(f"bls: at most {MAX_YEARS} years per locator")
     if "catalog" in params and params["catalog"] not in ("true", "false"):
         raise ConnectorError("bls: catalog must be true or false")
@@ -183,8 +179,10 @@ class BlsConnector(FreeDataBase):
             raise ConnectorError(scrub(f"bls: {canon}: {detail}"))
         for m in messages:
             low = m.lower()
-            if "does not exist" in low or "no data available" in low or "locked" in low:
+            if "does not exist" in low or "locked" in low:
                 raise ConnectorError(scrub(f"bls: {canon}: {m}"))
+        # "No Data Available for Series X Year: 2026" comes per year beside real rows; it is
+        # kept as a note, and only a fetch with no rows at all fails (see fetch).
         data["_messages"] = messages
         return data
 
@@ -229,6 +227,8 @@ class BlsConnector(FreeDataBase):
                 for d in s.get("data") or []:
                     if isinstance(d, dict):
                         rows.append(_row(d))
+        if not rows and any("no data available" in n.lower() for n in notes):
+            raise ConnectorError(scrub(f"bls: {canon}: {notes[0]}"))
         rows.sort(key=lambda r: (r["year"], r["period"]))
         dedup = {(r["year"], r["period"]): r for r in rows}
         rows = list(dedup.values())
@@ -244,13 +244,14 @@ class BlsConnector(FreeDataBase):
         if notes:
             out["notes"] = notes[:10]
         title = (catalog or {}).get("series_title") or f"BLS {loc.series_id}"
-        dated = [r["date"] for r in rows if r.get("date")]
         excerpt = ", ".join(f"{r['year']} {r['period']}={r['value']}" for r in rows[-5:])
         return self._item(
             canon,
             str(title) + (" (latest)" if loc.latest else ""),
             out,
-            as_of=end_of_day(max(dated)) if dated else None,
+            # The values are BLS's current ones as of this read, not as of their period:
+            # January's figure is public only in February and may be revised later.
+            as_of=utcnow(),
             excerpt=excerpt or None,
         )
 

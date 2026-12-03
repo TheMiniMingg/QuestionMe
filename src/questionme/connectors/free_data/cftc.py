@@ -218,6 +218,18 @@ class CftcConnector(FreeDataBase):
             more = len(batch) == page
             if not more:
                 break
+        if more:  # stopped at the limit: is anything left beyond it?
+            probe = await self._query(
+                loc,
+                canon,
+                **{
+                    "$where": where,
+                    "$order": f"{DATE_COLUMN} ASC, {CODE_COLUMN} ASC",
+                    "$limit": "1",
+                    "$offset": str(offset),
+                },
+            )
+            more = bool(probe)
         markets = sorted({str(r.get(NAME_COLUMN)) for r in rows if r.get(NAME_COLUMN)})
         released = [r["released_estimate"] for r in rows if r.get("released_estimate")]
         data = {
@@ -241,7 +253,7 @@ class CftcConnector(FreeDataBase):
             title,
             data,
             as_of=end_of_day(max(released)) if released else None,
-            truncated=more,  # stopped at the limit with a full last page
+            truncated=more,
             excerpt=excerpt,
         )
 

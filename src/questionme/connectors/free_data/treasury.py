@@ -255,8 +255,10 @@ class TreasuryConnector(FreeDataBase):
             meta = data.get("meta") or {}
             total = int(meta.get("total-count") or len(batch))
             labels = meta.get("labels") or labels
+            raw_types = meta.get("dataTypes")
+            types: dict[str, Any] = raw_types if isinstance(raw_types, dict) else {}
             for r in batch:
-                rows.append({str(k): _fiscal_value(v) for k, v in r.items()})
+                rows.append({str(k): _fiscal_value(v, types.get(k)) for k, v in r.items()})
             pages = int(meta.get("total-pages") or 1)
             if not batch or page >= pages:
                 break
@@ -295,14 +297,21 @@ class TreasuryConnector(FreeDataBase):
         ][: max(1, limit)]
 
 
-def _fiscal_value(value: Any) -> Any:
-    """Fiscal Data sends every value as a string; numbers become floats, ``null`` None."""
+#: Fiscal Data ``meta.dataTypes`` values that hold quantities (converted to numbers).
+_NUMERIC_TYPES = ("NUMBER", "CURRENCY", "PERCENTAGE", "RATE")
+
+
+def _fiscal_value(value: Any, data_type: Any = None) -> Any:
+    """Fiscal Data sends every value as a string and declares each field's type in
+    ``meta.dataTypes``. Quantities (numbers, currency, percentages) become floats and
+    ``null`` None; everything else, identifiers and integer codes included, stays text."""
     if value is None or value == "null":
         return None
     if isinstance(value, str):
-        v = value.strip()
-        is_code = len(v) > 1 and v.startswith("0") and "." not in v
-        if re.match(r"^-?\d+(\.\d+)?$", v) and not is_code:
-            return to_float(v)
+        kind = str(data_type or "").upper()
+        if kind.startswith(_NUMERIC_TYPES):
+            num = to_float(value)
+            if num is not None:
+                return num
         return clean_text(value, 500)
     return value
