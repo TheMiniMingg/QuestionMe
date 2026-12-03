@@ -60,6 +60,8 @@ class GitHubClient:
             raise ValueError("the GitHub API URL must use https")
         self.repo = repo
         self.read_only = read_only
+        self.truncated = False
+        """Set when a listing stopped at the page cap and older items were not read."""
         self._allow_write_scoped = allow_write_scoped_token
         self._base = f"/repos/{quote(owner, safe='')}/{quote(name, safe='')}"
         headers = {
@@ -164,13 +166,17 @@ class GitHubClient:
     def list_comments(
         self, number: int | None = None, *, since: datetime | None = None
     ) -> Iterator[dict[str, Any]]:
-        """Issue comments on one pull request, or on every issue and PR in the repository."""
-        path = (
-            f"{self._base}/issues/{int(number)}/comments"
-            if number is not None
-            else f"{self._base}/issues/comments"
-        )
+        """Issue comments on one pull request, or on every issue and PR in the repository.
+
+        The repository-wide listing is newest first, so the page cap drops the oldest; when it
+        is hit, :attr:`truncated` is set.
+        """
         params: dict[str, Any] = {"per_page": 100}
+        if number is not None:
+            path = f"{self._base}/issues/{int(number)}/comments"
+        else:
+            path = f"{self._base}/issues/comments"
+            params.update(sort="updated", direction="desc")
         if since is not None:
             params["since"] = since.isoformat()
         for page in range(1, MAX_PAGES + 1):
@@ -180,18 +186,22 @@ class GitHubClient:
             yield from (c for c in batch if isinstance(c, dict))
             if len(batch) < 100:
                 return
+        self.truncated = True
 
-    def find_own_comment(self, number: int, author: str | None) -> int | None:
-        """The id of this check's existing comment on the pull request, if any."""
+    def find_own_comment(self, number: int, author: str) -> int | None:
+        """The id of this check's existing comment on the pull request, if any. Only a
+        comment by ``author`` counts, so a planted marker never redirects the update."""
+        if not author:
+            raise ValueError("the comment author is required")
         for c in self.list_comments(number):
             login = (c.get("user") or {}).get("login")
-            if VISIBLE_MARKER in str(c.get("body") or "") and (author is None or login == author):
+            if VISIBLE_MARKER in str(c.get("body") or "") and login == author:
                 return int(c["id"])
         return None
 
     # -- the one write -------------------------------------------------------------------
 
-    def upsert_comment(self, number: int, body: str, *, author: str | None) -> int:
+    def upsert_comment(self, number: int, body: str, *, author: str) -> int:
         """Create this check's comment, or update it in place if it already exists."""
         if self.read_only:
             raise GitHubAPIError("this client is read-only")

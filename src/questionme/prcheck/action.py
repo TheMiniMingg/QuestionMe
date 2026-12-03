@@ -18,12 +18,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from questionme.models.base import ModelProvider
-from questionme.prcheck.comment import render
-from questionme.prcheck.config import PRCheckConfig
-from questionme.prcheck.diff import PullRequestInfo
-from questionme.prcheck.github_api import GitHubClient, parse_time
-from questionme.prcheck.payload import fit
+from questionme.prcheck.comment import compose
+from questionme.prcheck.config import PRCheckConfig, PRCheckConfigError
+from questionme.prcheck.diff import DiffError, PullRequestInfo
+from questionme.prcheck.github_api import GitHubAPIError, GitHubClient, parse_time
 from questionme.prcheck.run import PRCheckResult, run_pr_check
 from questionme.schemas import ReviewStatus
 
@@ -40,7 +41,7 @@ class ActionOptions:
     """Read the diff from here instead of the API (offline runs and the self-test)."""
     dry_run: bool = False
     out_dir: Path | None = None
-    comment_author: str | None = DEFAULT_COMMENT_AUTHOR
+    comment_author: str = DEFAULT_COMMENT_AUTHOR
     api_url: str = "https://api.github.com"
     provider: ModelProvider | None = None
     transport: Any | None = None
@@ -94,6 +95,23 @@ def from_fork(event: dict[str, Any]) -> bool:
 
 
 def run_action(opts: ActionOptions) -> ActionOutcome:
+    """Run the check; every expected failure ends as a ``failed`` outcome, never a crash."""
+    try:
+        return _run(opts)
+    except (
+        GitHubAPIError,
+        PRCheckConfigError,
+        DiffError,
+        ValueError,
+        OSError,
+        httpx.HTTPError,
+    ) as exc:
+        return ActionOutcome("failed", f"{type(exc).__name__}: {exc}")
+
+
+def _run(opts: ActionOptions) -> ActionOutcome:
+    if not opts.comment_author:
+        return ActionOutcome("failed", "comment-author must name the account that posts")
     try:
         pr = pr_from_event(opts.event, opts.repo)
     except ValueError as exc:
@@ -136,12 +154,7 @@ def run_action(opts: ActionOptions) -> ActionOutcome:
                 result=result,
             )
         payload = result.payload()
-        body = render(
-            payload,
-            encoded_payload=fit(payload),
-            show_settled=opts.config.comment.show_findings,
-            notes=result.notes,
-        )
+        body = compose(payload, show_settled=opts.config.comment.show_findings, notes=result.notes)
         comment_file = None
         if opts.out_dir is not None:
             opts.out_dir.mkdir(parents=True, exist_ok=True)

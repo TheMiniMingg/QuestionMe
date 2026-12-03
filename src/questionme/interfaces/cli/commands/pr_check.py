@@ -56,9 +56,9 @@ def run(
     out: Annotated[Path | None, typer.Option(help="Write the comment here.")] = None,
 ) -> None:
     """Review a diff the way the Action would, and print the comment. Nothing is posted."""
-    from questionme.prcheck.comment import render
+    from questionme.prcheck.comment import compose
+    from questionme.prcheck.config import PRCheckConfigError
     from questionme.prcheck.diff import DiffError, PullRequestInfo
-    from questionme.prcheck.payload import fit
     from questionme.prcheck.run import run_pr_check
 
     cfg = _config(config)
@@ -70,16 +70,11 @@ def run(
     )
     try:
         result = run_pr_check(info, diff.read_text(encoding="utf-8"), cfg)
-    except DiffError as exc:
+    except (DiffError, PRCheckConfigError) as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
     payload = result.payload()
-    body = render(
-        payload,
-        encoded_payload=fit(payload),
-        show_settled=cfg.comment.show_findings,
-        notes=result.notes,
-    )
+    body = compose(payload, show_settled=cfg.comment.show_findings, notes=result.notes)
     if out:
         out.write_text(body, encoding="utf-8")
         typer.echo(f"Wrote {out} ({len(payload.questions)} question(s)).")
@@ -111,15 +106,23 @@ def action(
     if event is None or not repo:
         typer.echo("error: needs --event and --repo (set by GitHub Actions)", err=True)
         raise typer.Exit(2)
+    if not comment_author.strip():
+        typer.echo("error: --comment-author must name the account that posts", err=True)
+        raise typer.Exit(2)
+    try:
+        event_data = load_event(event)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: cannot read the event: {exc}", err=True)
+        raise typer.Exit(2) from exc
     opts = ActionOptions(
         config=_config(config),
-        event=load_event(event),
+        event=event_data,
         repo=repo,
         token=os.environ.get(TOKEN_ENV) or None,
         diff_text=diff_file.read_text(encoding="utf-8") if diff_file else None,
         dry_run=dry_run,
         out_dir=out_dir,
-        comment_author=comment_author or None,
+        comment_author=comment_author.strip(),
         api_url=api_url,
     )
     outcome = run_action(opts)
@@ -185,6 +188,8 @@ def import_(
     )
     for reason in report.rejected:
         typer.echo(f"  skipped: {reason}", err=True)
+    for warning in report.warnings:
+        typer.echo(f"  warning: {warning}", err=True)
 
 
 def export_exams(

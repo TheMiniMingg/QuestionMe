@@ -233,10 +233,10 @@ def _parse_file(lines: list[str], exclude: Sequence[str], max_chars: int) -> Fil
     elif old is None and new is not None and status != "binary":
         status = "added"
     fd = FileDiff(path=path, old_path=old if old and old != path else None, status=status)
-    for line in body:
-        if line.startswith("+") and not line.startswith("+++"):
+    for line in body:  # hunk lines only: the ---/+++ file headers were consumed above
+        if line.startswith("+"):
             fd.additions += 1
-        elif line.startswith("-") and not line.startswith("---"):
+        elif line.startswith("-"):
             fd.deletions += 1
     if any(is_secret_path(p) for p in (path, fd.old_path) if p):
         fd.withheld = "the path looks like it holds secrets, so its content is never read"
@@ -408,7 +408,7 @@ class DiffConnector:
         lines = [
             f"# Pull request {pr.repo}#{pr.number}",
             "",
-            f"Title: {_sanitize_line(pr.title, 300) or '(none)'}",
+            f"Title: {_sanitize_line(redact(pr.title)[0], 300) or '(none)'}",
             f"Base: {pr.base_ref or '?'} @ {(pr.base_sha or '?')[:12]}; "
             f"head: {pr.head_ref or '?'} @ {pr.short_sha}",
             f"Changed files: {len(self.diff.files)}"

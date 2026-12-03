@@ -47,6 +47,7 @@ class ImportReport:
     questions_added: int = 0
     questions_existing: int = 0
     rejected: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     def merge(self, other: ImportReport) -> None:
         self.comments_seen += other.comments_seen
@@ -54,6 +55,7 @@ class ImportReport:
         self.questions_added += other.questions_added
         self.questions_existing += other.questions_existing
         self.rejected += other.rejected
+        self.warnings += other.warnings
 
 
 def import_payload(store: Store, payload: PRCheckPayload) -> ImportReport:
@@ -203,6 +205,11 @@ def import_from_github(
 ) -> ImportReport:
     """Read the check's comments on ``repo`` (one PR, or all) and import their payloads."""
     with GitHubClient(repo, token, api_url=api_url, transport=transport, read_only=True) as gh:
-        return import_comments(
+        report = import_comments(
             store, repo, gh.list_comments(pr, since=since), authors=authors, pr=pr
         )
+        if gh.truncated:
+            report.warnings.append(
+                "stopped at the listing cap; older comments were not read (use --pr or --since)"
+            )
+        return report

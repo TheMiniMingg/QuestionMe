@@ -11,7 +11,15 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from questionme.prcheck.payload import VISIBLE_MARKER, PRCheckPayload, SettledSummary, block
+from questionme.prcheck.payload import (
+    MAX_COMMENT_CHARS,
+    MAX_ENCODED_CHARS,
+    VISIBLE_MARKER,
+    PRCheckPayload,
+    SettledSummary,
+    block,
+    fit,
+)
 from questionme.schemas import DOMAIN_INFO, Domain, Question, Severity
 
 _WORD_JOINER = "⁠"
@@ -27,9 +35,17 @@ def safe_text(text: str, limit: int = 1000) -> str:
     text = _MD_SPECIAL.sub(r"\\\1", text)
     text = re.sub(r"@(?=[A-Za-z0-9])", "@" + _WORD_JOINER, text)
     text = re.sub(r"#(?=\d)", "#" + _WORD_JOINER, text)
+    text = re.sub(r"(?i)\bGH-(?=\d)", lambda m: m.group(0)[:2] + _WORD_JOINER + "-", text)
     text = re.sub(r"(?i)\b(https?|ftp|ftps|data|javascript)(:)", r"\1" + _WORD_JOINER + r"\2", text)
     text = re.sub(r"(?i)\bwww\.", "www" + _WORD_JOINER + ".", text)
     return text
+
+
+def code_text(text: str, limit: int = 200) -> str:
+    """Untrusted text for inside a code span: no backticks, no line breaks, no escapes
+    (GitHub shows backslashes inside code spans literally)."""
+    text = " ".join(text.replace("`", "'").split())
+    return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
 _SEVERITY_LABEL = {
@@ -51,15 +67,16 @@ def _domain_list(domains: Sequence[Domain]) -> str:
     return ", ".join(DOMAIN_INFO[d].title for d in domains) if domains else "none"
 
 
-def _question_block(n: int, q: Question) -> list[str]:
-    lines = [f"{n}. **{safe_text(q.text, 1000)}**"]
+def _question_block(n: int, q: Question, compact: bool = False) -> list[str]:
+    k = 2 if compact else 1
+    lines = [f"{n}. **{safe_text(q.text, 1000 // k)}**"]
     lines.append(f"   _{_labels(q)}_")
-    lines.append(f"   Why it matters: {safe_text(q.why_it_matters, 600)}")
-    lines.append(f"   What would settle it: {safe_text(q.what_would_resolve, 400)}")
+    lines.append(f"   Why it matters: {safe_text(q.why_it_matters, 600 // k)}")
+    lines.append(f"   What would settle it: {safe_text(q.what_would_resolve, 400 // k)}")
     if q.figures:
         figs = "; ".join(f"{safe_text(f.label, 80)} = {safe_text(f.value, 40)}" for f in q.figures)
         lines.append(f"   Computed by tested code: {figs}")
-    if q.checked:
+    if q.checked and not compact:
         checked = "; ".join(safe_text(c.what, 160) for c in q.checked[:4])
         lines.append(f"   Already checked: {checked}")
     return lines
@@ -84,6 +101,7 @@ def render(
     encoded_payload: str | None,
     show_settled: bool = True,
     notes: Sequence[str] = (),
+    compact: bool = False,
 ) -> str:
     """The whole comment body: visible text, then the hidden payload."""
     count = len(payload.questions)
@@ -97,14 +115,14 @@ def render(
         title,
         "",
         f"_Read only the diff at `{head}` and the private pack knowledge, with "
-        f"{safe_text(payload.provider, 40)} `{safe_text(payload.model, 80)}`. "
+        f"{safe_text(payload.provider, 40)} `{code_text(payload.model, 80)}`. "
         "It never sees your answers; import these into your local QuestionMe to respond._",
         "",
     ]
     for i, q in enumerate(payload.questions, start=1):
-        lines += _question_block(i, q)
+        lines += _question_block(i, q, compact)
         lines.append("")
-    if show_settled and payload.settled:
+    if show_settled and payload.settled and not compact:
         lines += _settled_block(payload.settled)
     cov = payload.coverage
     if cov is not None:
@@ -119,7 +137,7 @@ def render(
             )
         if parts:
             lines += ["", "Coverage: " + "; ".join(parts) + "."]
-    for note in notes:
+    for note in notes[:5]:
         lines += ["", f"> {safe_text(note, 500)}"]
     lines += [""]
     if encoded_payload is None:
@@ -129,7 +147,7 @@ def render(
     else:
         lines.append(
             "_Bring these into your memory with `questionme pr-check import "
-            f"--repo {safe_text(payload.repo, 140)} --pr {payload.number}`._"
+            f"--repo {code_text(payload.repo, 140)} --pr {payload.number}`._"
         )
         lines += ["", block(encoded_payload)]
     return "\n".join(lines) + "\n"
@@ -137,3 +155,31 @@ def render(
 
 def skipped_comment(reason: str) -> str:
     return f"{VISIBLE_MARKER}\n### QuestionMe did not review this change\n\n{safe_text(reason)}\n"
+
+
+def compose(
+    payload: PRCheckPayload, *, show_settled: bool = True, notes: Sequence[str] = ()
+) -> str:
+    """The comment, kept inside GitHub's size limit as a whole.
+
+    The visible text is rendered first (compactly if it is long); the payload gets whatever
+    room is left, shrinking as :func:`fit` allows.
+    """
+    for compact in (False, True):
+        visible = render(
+            payload, encoded_payload=None, show_settled=show_settled, notes=notes, compact=compact
+        )
+        room = MAX_COMMENT_CHARS - len(visible) - len(block("")) - 200
+        if room <= 0:
+            continue
+        encoded = fit(payload, max_chars=min(room, MAX_ENCODED_CHARS))
+        body = render(
+            payload,
+            encoded_payload=encoded,
+            show_settled=show_settled,
+            notes=notes,
+            compact=compact,
+        )
+        if len(body) <= MAX_COMMENT_CHARS:
+            return body
+    return skipped_comment("The questions were too long to post; run the check locally.")

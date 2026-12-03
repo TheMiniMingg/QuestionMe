@@ -200,7 +200,10 @@ an HTML comment, `<!-- questionme:pr-check:payload ... -->`: zlib-compressed JSO
 format `questionme-pr-check/1` (`prcheck/payload.py`). It carries the review summary, the
 questions, the hypotheses they test and the evidence they cite, with source excerpts
 stripped. If it would not fit in a comment, what the check settled itself is dropped first;
-if the questions alone do not fit, the comment says they cannot be imported.
+then evidence is cut to what the questions cite. The whole comment is kept under GitHub's
+65,536-character limit: long questions are shown more briefly before the payload is shrunk,
+and if the questions with what they link still do not fit, the comment says they cannot be
+imported.
 
 ## Limits worth knowing
 

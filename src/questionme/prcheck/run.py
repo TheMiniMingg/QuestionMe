@@ -35,6 +35,7 @@ from questionme.prcheck.diff import (
     ParsedDiff,
     PullRequestInfo,
     parse_diff,
+    redact,
     root_locator,
 )
 from questionme.prcheck.payload import (
@@ -92,7 +93,7 @@ class PRCheckResult:
             number=self.pr.number,
             head_sha=self.pr.head_sha,
             base_sha=self.pr.base_sha,
-            title=" ".join(self.pr.title.split())[:300],
+            title=" ".join(redact(self.pr.title)[0].split())[:300],
             provider=self.provider,
             model=self.model,
             pack_refs=self.pack_refs,
@@ -260,7 +261,7 @@ def run_pr_check(
                 store,
                 root_locator(pr),
                 kind=TargetKind.CODE_CHANGE,
-                name=f"{pr.repo}#{pr.number}: {' '.join(pr.title.split())}"[:300],
+                name=f"{pr.repo}#{pr.number}: {' '.join(redact(pr.title)[0].split())}"[:300],
                 tags=["pull_request"],
             )
             review = create_review(

@@ -40,8 +40,10 @@ VISIBLE_MARKER = "<!-- questionme:pr-check -->"
 """First line of every PR-check comment; how the Action finds its own comment to update."""
 PAYLOAD_OPEN = "<!-- questionme:pr-check:payload"
 PAYLOAD_CLOSE = "-->"
+MAX_COMMENT_CHARS = 65_000
+"""GitHub refuses comments over 65,536 characters; this leaves a margin."""
 MAX_ENCODED_CHARS = 48_000
-"""Leaves room for the visible text inside GitHub's 65,536-character comment limit."""
+"""Default room for the payload, leaving space for the visible text."""
 MAX_DECODED_BYTES = 2_000_000
 
 _PAYLOAD_RE = re.compile(
@@ -124,24 +126,50 @@ def encode(payload: PRCheckPayload) -> str:
     return "\n".join(text[i : i + 76] for i in range(0, len(text), 76))
 
 
-def fit(payload: PRCheckPayload) -> str | None:
-    """The encoded payload, shrunk if needed to fit a comment; ``None`` if even questions
-    alone are too large (the comment then says the questions cannot be imported)."""
+def fit(payload: PRCheckPayload, max_chars: int = MAX_ENCODED_CHARS) -> str | None:
+    """The encoded payload, shrunk if needed to ``max_chars``; ``None`` if even the questions
+    with the hypotheses and evidence they link are too large (the comment then says the
+    questions cannot be imported)."""
+    no_sources = {
+        "settled": [],
+        "hypotheses": [h.model_copy(update={"sources": []}) for h in payload.hypotheses],
+        "evidence": [e.model_copy(update={"sources": []}) for e in payload.evidence],
+    }
+    linked_h = {q.hypothesis_id for q in payload.questions}
+    linked_e = {e for q in payload.questions for e in q.evidence_ids}
+    minimal = {
+        "settled": [],
+        "hypotheses": [
+            h.model_copy(
+                update={
+                    "sources": [],
+                    "evidence_ids": [],
+                    "resolution_note": _cut(h.resolution_note, 300) if h.resolution_note else None,
+                }
+            )
+            for h in payload.hypotheses
+            if h.id in linked_h
+        ],
+        "evidence": [
+            e.model_copy(update={"sources": [], "summary": _cut(e.summary, 200)})
+            for e in payload.evidence
+            if e.id in linked_e
+        ],
+    }
     for candidate in (
         payload,
         payload.model_copy(update={"settled": []}),
-        payload.model_copy(
-            update={
-                "settled": [],
-                "hypotheses": [h.model_copy(update={"sources": []}) for h in payload.hypotheses],
-                "evidence": [e.model_copy(update={"sources": []}) for e in payload.evidence],
-            }
-        ),
+        payload.model_copy(update=no_sources),
+        payload.model_copy(update=minimal),
     ):
         encoded = encode(candidate)
-        if len(encoded) <= MAX_ENCODED_CHARS:
+        if len(encoded) <= max_chars:
             return encoded
     return None
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
 def block(encoded: str) -> str:
