@@ -72,6 +72,12 @@ MAX_LOOKBACK = timedelta(days=14)
 STALE_RUN = timedelta(minutes=30)
 #: A run that starts this long after its slot is marked as a catch-up.
 LATE = timedelta(minutes=10)
+#: On a job's very first look (a fresh install), only slots this recent run. Older ones are
+#: not "missed": the scheduler was not installed yet, so there is nothing to catch up on.
+FIRST_LOOK = timedelta(minutes=30)
+#: A failure with the same cause as one already told is not told again for this long (the
+#: health line and ``schedule status`` still show every failed run).
+REPEAT_NOTICE_AFTER = timedelta(hours=24)
 
 Launcher = Callable[[str], None]
 """Starts a queued review in the background, given its id."""
@@ -209,6 +215,14 @@ class Runtime:
     fetcher: Fetch | None
     base: Path | None
     now: datetime
+    sources: frozenset[str] | None = None
+    """Connector names the fetcher can read (``mcp:mingstreet``...); ``None`` when unknown
+    (a fetcher passed in by a caller), which counts as able to read everything."""
+
+    def connected(self, source: str | None) -> bool:
+        if source is None or self.sources is None:
+            return True
+        return self.fetcher is not None and source in self.sources
 
 
 async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
@@ -259,7 +273,9 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
             error=error[:4000],
             **links,
         )
-        _tell(rt, job, f"{job.name} for {local(run.slot)} failed: {error}")
+        _tell(
+            rt, job, f"{job.name} for {local(run.slot)} failed: {error}", cause=error, run_id=run.id
+        )
         return failed
     assert result is not None
     details = {**run.details, **result.details}
@@ -285,15 +301,45 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
     )
 
 
-def _tell(rt: Runtime, job: Job, text: str) -> None:
-    queue_notice(rt.store, text, urgent=job.notify_on_failure)
+def _tell(
+    rt: Runtime, job: Job, text: str, *, cause: str | None = None, run_id: str | None = None
+) -> None:
+    """Queue a notice about ``job``. A failure whose ``cause`` was already told in the last
+    day is not told again, so one broken setting does not raise a notice at every slot."""
+    if cause is not None:
+        key = " ".join(cause.split())[:500]
+        told = state_get(rt.store, job.name, "_told", {})
+        if not isinstance(told, dict):
+            told = {}
+        at = told.get(key)
+        if isinstance(at, str):
+            with contextlib.suppress(ValueError):
+                if rt.now - datetime.fromisoformat(at) < REPEAT_NOTICE_AFTER:
+                    return
+        fresh = {
+            k: v
+            for k, v in told.items()
+            if isinstance(v, str) and _recent(v, rt.now, REPEAT_NOTICE_AFTER)
+        }
+        fresh[key] = rt.now.isoformat()
+        state_set(rt.store, job.name, "_told", fresh)
+    queue_notice(rt.store, text, job_run_id=run_id, urgent=job.notify_on_failure)
+
+
+def _recent(at: str, now: datetime, within: timedelta) -> bool:
+    try:
+        return now - datetime.fromisoformat(at) < within
+    except ValueError:
+        return False
 
 
 def due_slots(job: Job, rt: Runtime) -> list[datetime]:
     last_seen = state_get(rt.store, job.name, "_last_seen")
     floor = rt.now - MAX_LOOKBACK
-    # On the first look, a slot that just passed still runs.
-    start = max(datetime.fromisoformat(last_seen), floor) if last_seen else rt.now - job.catch_up
+    # On the first look (a fresh install), a slot that just passed still runs; older ones
+    # are not missed, because the scheduler was not there to run them.
+    first = rt.now - min(job.catch_up, FIRST_LOOK)
+    start = max(datetime.fromisoformat(last_seen), floor) if last_seen else first
     cadence = job.cadence_for(rt.settings)
     return list(cadence.slots(start, rt.now, rt.calendar))
 
@@ -305,6 +351,15 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
         for s in due_slots(job, rt)
         if store.job_runs.get(JobRun.stable_id_for(job.name, s)) is None
     ]
+    if slots and not rt.connected(job.needs_source):
+        # Not set up is not a failure: record the slots as skipped, tell nobody, and let
+        # `questionme doctor` and `schedule status` say what would switch the job on.
+        why = f"{job.needs_source} is not connected (run `questionme setup`)"
+        for slot in slots:
+            if _record(store, job, slot, JobRunStatus.SKIPPED, why, rt.now) is not None:
+                report.skipped.append(f"{job.name}@{local(slot)}")
+        state_set(store, job.name, "_last_seen", rt.now.isoformat())
+        return
     in_window = [s for s in slots if rt.now - s <= job.catch_up]
     to_run = in_window[-1:] if job.coalesce else in_window
     missed: list[datetime] = []
@@ -435,6 +490,11 @@ def _file(report: TickReport, job: Job, run: JobRun) -> None:
 
 def default_fetcher() -> Fetch | None:
     """Reads through the connectors the user's settings allow, or ``None`` if none are set."""
+    return default_source()[0]
+
+
+def default_source() -> tuple[Fetch | None, frozenset[str]]:
+    """The default fetcher and the names of the connectors behind it."""
     try:
         from questionme.config.settings import load_settings
         from questionme.connectors import ConnectorSettings, build_registry
@@ -442,14 +502,34 @@ def default_fetcher() -> Fetch | None:
         settings = load_settings()
         conn = getattr(settings, "connectors", None)
         if not isinstance(conn, ConnectorSettings):
-            return None
-        registry = build_registry(conn)
+            return None, frozenset()
+        registry = build_registry(conn, **_registry_kwargs())
     except Exception:
         log.exception("could not build the connector registry")
-        return None
+        return None, frozenset()
     if not registry.connectors:
-        return None
-    return registry.fetch
+        return None, frozenset()
+    return registry.fetch, frozenset(c.name for c in registry.connectors)
+
+
+def _registry_kwargs() -> dict[str, Any]:
+    """Secrets for connectors come from the keychain as well as the environment (launchd
+    gives the scheduler no shell environment)."""
+    try:
+        from questionme.config.secrets import SecretStore
+
+        store = SecretStore()
+        lookup = getattr(store, "lookup", None)
+    except Exception:
+        return {}
+    if not callable(lookup):
+        return {}
+
+    def secret(name: str) -> str | None:
+        found = lookup(name)
+        return getattr(found, "value", found) if found is not None else None
+
+    return {"secrets": secret}
 
 
 async def tick_async(
@@ -466,14 +546,18 @@ async def tick_async(
 ) -> TickReport:
     settings = settings or load_schedule_settings(base)
     now = now or utcnow()
+    sources: frozenset[str] | None = None
+    if fetcher is None:
+        fetcher, sources = default_source()
     rt = Runtime(
         store=store,
         settings=settings,
         calendar=MarketCalendar(settings.extra_closures),
         notifier=notifier or default_notifier(settings.notifications),
-        fetcher=fetcher if fetcher is not None else default_fetcher(),
+        fetcher=fetcher,
         base=base,
         now=now,
+        sources=sources,
     )
     report = TickReport()
     with tick_lock(base) as got:

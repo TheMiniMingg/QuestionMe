@@ -425,7 +425,8 @@ def test_when_every_source_fails_the_sweep_fails() -> None:
     _ = broken
 
 
-def test_without_connectors_the_sweep_fails_with_setup_help() -> None:
+def test_without_mingstreet_the_sweep_is_skipped_quietly() -> None:
+    """Not set up is not a failure: no failed run, no notice, a pointer to setup."""
     with Store.open() as store:
         tick(
             store,
@@ -437,8 +438,10 @@ def test_without_connectors_the_sweep_fails_with_setup_help() -> None:
             launcher=lambda rid: None,
         )
         r = store.job_runs.find(job="decision_sweep", order_by="slot", descending=True)[0]
-        assert r.status is JobRunStatus.FAILED
-        assert "Mingstreet MCP server" in (r.error or "")
+        assert r.status is JobRunStatus.SKIPPED
+        assert "mcp:mingstreet is not connected" in (r.summary or "")
+        assert "questionme setup" in (r.summary or "")
+        assert store.deliveries.find(kind="notice") == []
 
 
 def test_parse_time_reads_market_dates_without_a_zone() -> None:

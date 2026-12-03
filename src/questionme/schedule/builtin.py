@@ -64,6 +64,7 @@ async def run_learning(ctx: JobContext) -> JobResult:
         message=f"{len(proposals)} proposed change(s); nothing changes until you approve.",
         body=body,
         base=ctx.base,
+        desktop=bool(proposals),  # an empty report is kept as a file, not shown
     )
     ctx.deliveries.append(sent.id)
     status = JobRunStatus.DONE if proposals else JobRunStatus.SKIPPED
@@ -94,6 +95,7 @@ DECISION_SWEEP = Job(
     run=run_sweep,
     catch_up=timedelta(hours=12),
     needs_reviews=True,
+    needs_source="mcp:mingstreet",
     timeout=timedelta(minutes=5),
 )
 
@@ -116,6 +118,7 @@ TOP_PICKS = Job(
     retry_until=timedelta(hours=4),
     notify_on_failure=True,
     needs_reviews=True,
+    needs_source="mcp:mingstreet",
 )
 
 LEARNING_REPORT = Job(

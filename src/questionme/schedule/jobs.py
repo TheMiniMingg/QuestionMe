@@ -96,6 +96,9 @@ class Job:
     """Tell the user at once (desktop) when a run fails or is missed, not only in the digest."""
     needs_reviews: bool = False
     """The job queues reviews, so it fails clearly when no model is set up."""
+    needs_source: str | None = None
+    """A connector the job reads, such as ``mcp:mingstreet``. While it is not connected the
+    job's slots are recorded as skipped, quietly: not set up is not a failure."""
 
     def cadence_for(self, settings: ScheduleSettings) -> Cadence:
         return self.cadence if isinstance(self.cadence, Cadence) else self.cadence(settings)
