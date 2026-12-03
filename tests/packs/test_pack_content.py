@@ -102,7 +102,8 @@ def test_loaded_objects_satisfy_the_contract_protocols() -> None:
 
     for p in PACKS:
         assert isinstance(p, base.Pack)
-        assert p.exam() is None
+        exam = p.exam()
+        assert exam is None or isinstance(exam, base.Exam)
         for doc in p.knowledge():
             assert doc.path.startswith("knowledge/")
             assert doc.citation_keys
