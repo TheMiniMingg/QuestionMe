@@ -1,0 +1,46 @@
+# Gitleaks config for QuestionMe: the default rules plus the keys QuestionMe
+# itself handles. Used by the pre-commit hook and the guards CI workflow.
+#
+# There is deliberately no path allowlist. Tests that need a key-shaped string
+# build it at runtime (for example "sk-ant-" + "api03-" + "x" * 40), so no
+# literal key ever sits in the repo.
+
+title = "QuestionMe gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "questionme-env-secret"
+description = "A QuestionMe secret set in a file (QUESTIONME_*_KEY, _TOKEN, _SECRET)"
+regex = '''QUESTIONME_[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{12,})'''
+secretGroup = 1
+keywords = ["questionme_"]
+
+[[rules]]
+id = "fred-api-key"
+description = "FRED / ALFRED API key (32 lowercase hex characters next to a FRED keyword)"
+regex = '''(?i)(?:fred|alfred)[a-z0-9_\-]{0,20}(?:api[_\-]?key|key)["']?\s*[:=]\s*["']?([a-f0-9]{32})\b'''
+secretGroup = 1
+keywords = ["fred"]
+
+[[rules]]
+id = "url-api-key-param"
+description = "An api_key in a URL query string (FRED and other free-data APIs)"
+regex = '''[?&]api_key=([A-Za-z0-9]{16,})'''
+secretGroup = 1
+keywords = ["api_key="]
+
+[[rules]]
+id = "anthropic-key-loose"
+description = "Anthropic API key (any sk-ant- prefix)"
+regex = '''\b(sk-ant-[A-Za-z0-9_\-]{32,})'''
+secretGroup = 1
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "mingstreet-token"
+description = "A Mingstreet MCP or site token set in a file"
+regex = '''(?i)mingstreet[a-z0-9_\-]{0,20}(?:token|key|secret)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{16,})'''
+secretGroup = 1
+keywords = ["mingstreet"]
