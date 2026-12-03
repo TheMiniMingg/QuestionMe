@@ -415,3 +415,37 @@ def test_stop_fills_at_open_through_a_gap() -> None:
     assert e.fill_price == 95
     assert e.gapped
     assert out.worst_gap_through_stop == pytest.approx((100.7 - 95) / 100.7)
+
+
+def test_chow_rejects_a_regressor_constant_on_one_side() -> None:
+    x = [0.0] * 20 + [float(v) for v in range(20)]
+    y = [1.0 + 0.1 * k for k in range(40)]
+    with pytest.raises(CalcError):
+        run("regimes.chow_test", y=y, regressors=[x], break_index=20)
+
+
+def test_markov_smoothed_last_equals_filtered_last() -> None:
+    g = np.random.default_rng(4)
+    out = run(
+        "regimes.markov_switching_filter",
+        returns=list(g.normal(0, 0.01, 50)),
+        means=[0.001, -0.002],
+        vols=[0.008, 0.02],
+        transition=[[0.95, 0.05], [0.1, 0.9]],
+    )
+    assert out.smoothed[-1] == pytest.approx(out.filtered[-1])
+    assert all(sum(row) == pytest.approx(1) for row in out.smoothed)
+
+
+def test_stop_scan_without_reentry_stops_once() -> None:
+    close = [100, 90, 80, 70]
+    out = run(
+        "regimes.stop_gap_scan",
+        open=close,
+        high=close,
+        low=close,
+        close=close,
+        stop_pct=0.05,
+        reenter=False,
+    )
+    assert out.n_stops == 1

@@ -323,7 +323,13 @@ class ChowOutput(CalcOutput):
 def _segment_ssr(
     xtx: FloatArray, xty: FloatArray, yty: FloatArray
 ) -> tuple[FloatArray, FloatArray]:
-    beta = np.linalg.solve(xtx, xty[..., None])[..., 0]
+    try:
+        beta = np.linalg.solve(xtx, xty[..., None])[..., 0]
+    except np.linalg.LinAlgError as exc:
+        raise CalcError(
+            "a regressor is constant (or collinear) on one side of a break; the test is "
+            "undefined there"
+        ) from exc
     ssr = yty - np.einsum("...k,...k->...", beta, xty)
     return beta, np.maximum(ssr, 0.0)
 
