@@ -1,0 +1,111 @@
+"""Connecting QuestionMe to the Mingstreet MCP server.
+
+The address is found, not asked for, when Claude Code already knows it (``claude mcp
+list``). Mingstreet takes a browser sign-in rather than a key: setup does it once and the
+token lives in the keychain (``connectors.oauth``). The read allowlist is the preset in
+``connectors.mingstreet``; a list you narrowed in settings is kept.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
+from questionme.connectors.mingstreet import SERVER_NAME, server_config
+from questionme.onboarding.claude import find_claude_cli
+
+Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
+
+_URL = re.compile(r"https://[^\s)\]'\"<>]+")
+
+
+def _run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed program and arguments, no shell
+        list(argv), capture_output=True, text=True, timeout=60, check=False
+    )
+
+
+def detect_url(*, claude: str | None = None, run: Runner = _run) -> str | None:
+    """Mingstreet's MCP address as Claude Code lists it, if Claude Code has it."""
+    claude = claude or find_claude_cli()
+    if claude is None:
+        return None
+    try:
+        out = run([claude, "mcp", "list"])
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    for line in out.stdout.splitlines():
+        if SERVER_NAME not in line.lower():
+            continue
+        found = _URL.search(line)
+        if found:
+            return found.group(0).rstrip(".,;:")
+    return None
+
+
+def supported(settings: Any) -> bool:
+    """True when this version's settings can hold connectors."""
+    return "connectors" in type(settings).model_fields
+
+
+def current(settings: Any) -> McpServerConfig | None:
+    from questionme.schedule.runner import connector_settings
+
+    conn = connector_settings(settings) if supported(settings) else None
+    if conn is None:
+        return None
+    return next((s for s in conn.mcp_servers if s.name == SERVER_NAME), None)
+
+
+def with_mingstreet(settings: Any, url: str) -> Any:
+    """``settings`` with the Mingstreet server at ``url`` (OAuth sign-in, preset allowlist,
+    or the allowlist you already narrowed)."""
+    from questionme.connectors import ConnectorSettings
+    from questionme.schedule.runner import connector_settings
+
+    if not supported(settings):
+        raise ValueError("this version of QuestionMe cannot keep connectors in its settings yet")
+    conn = connector_settings(settings) or ConnectorSettings()
+    existing = next((s for s in conn.mcp_servers if s.name == SERVER_NAME), None)
+    cfg = server_config(
+        url=url, allowed_tools=list(existing.allowed_tools) if existing else None
+    ).model_copy(update={"auth": "oauth"})
+    cfg = McpServerConfig.model_validate(cfg.model_dump())  # re-check the url
+    servers = [s for s in conn.mcp_servers if s.name != SERVER_NAME] + [cfg]
+    conn = conn.model_copy(update={"mcp_servers": servers})
+    connectors: Any = conn.model_dump(mode="json")
+    field = type(settings).model_fields["connectors"]
+    if field.annotation is ConnectorSettings:
+        connectors = conn
+    return settings.model_copy(update={"connectors": connectors})
+
+
+def signed_in(cfg: McpServerConfig) -> bool:
+    from questionme.connectors.oauth import KeychainKeyValue, TokenStore
+
+    if cfg.auth != "oauth":
+        return True
+    try:
+        return TokenStore(cfg.name, KeychainKeyValue()).signed_in()
+    except Exception:
+        return False
+
+
+async def check(cfg: McpServerConfig) -> str:
+    """One read (data health) to prove the connection works. Returns a short status."""
+    from questionme.config.secrets import SecretStore
+    from questionme.connectors.mcp_client import McpConnector
+
+    store = SecretStore()
+    lookup = getattr(store, "lookup", None)
+    kwargs: dict[str, Any] = {"secrets": lookup} if callable(lookup) else {}
+    item = await McpConnector(cfg, **kwargs).fetch(
+        mcp_locator(SERVER_NAME, "get_data_health", {"problems_only": True})
+    )
+    as_of = item.source.as_of
+    return f"data as of {as_of:%Y-%m-%d %H:%M} UTC" if as_of else "connected"

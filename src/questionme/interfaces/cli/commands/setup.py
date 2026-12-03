@@ -1,9 +1,14 @@
-"""``questionme setup``: choose a model, store keys in the keychain, write settings.
+"""``questionme setup``: the one command that gets QuestionMe running, and keeps it so.
+
+It chooses the model and stores its key in the keychain, connects Mingstreet (one browser
+sign-in), adds QuestionMe to Claude Code and the Claude desktop app, installs the background
+scheduler, offers to take the exams, and ends with the same checks as ``questionme doctor``.
+Run it again at any time: every step notices what is already done.
 
 Setup asks only for what it cannot find out itself. Keys already in the environment or the
 keychain are used as they are; a local model server that is running is offered; the SEC
-contact defaults to your git identity. Everything else gets a sensible default you can
-change later by running setup again.
+contact defaults to your git identity; Mingstreet's address comes from Claude Code when it
+has it. Everything else gets a sensible default you can change with a flag.
 
 Non-interactive use (scripts, CI): ``questionme setup --yes --provider anthropic`` with the
 key in ``ANTHROPIC_API_KEY`` or piped in with ``--key-stdin``.
@@ -14,7 +19,7 @@ from __future__ import annotations
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
@@ -155,6 +160,33 @@ def setup(
             ),
         ),
     ] = False,
+    mingstreet_url: Annotated[
+        str | None,
+        typer.Option(
+            "--mingstreet-url",
+            help="Mingstreet's MCP address (found from Claude Code when it has it).",
+        ),
+    ] = None,
+    mingstreet: Annotated[
+        bool, typer.Option("--mingstreet/--no-mingstreet", help="Connect Mingstreet.")
+    ] = True,
+    claude: Annotated[
+        bool,
+        typer.Option(
+            "--claude/--no-claude", help="Add QuestionMe to Claude Code and the desktop app."
+        ),
+    ] = True,
+    schedule: Annotated[
+        bool,
+        typer.Option("--schedule/--no-schedule", help="Install the background scheduler."),
+    ] = True,
+    exams: Annotated[
+        bool | None,
+        typer.Option(
+            "--exams/--no-exams",
+            help="Take the exams in the background now (asked when not given).",
+        ),
+    ] = None,
 ) -> None:
     """Set up QuestionMe: model provider and key, data sources, spend caps and backups."""
     import asyncio
@@ -210,16 +242,18 @@ def setup(
             provider = ProviderKind.OPENAI
         elif local:
             provider = ProviderKind.OPENAI_COMPATIBLE
-        if interactive:
+        if provider is not None:
+            typer.echo(f"Model provider: {provider.value} (change with --provider)")
+        elif interactive:
             choices = [k.value for k in ProviderKind if k is not ProviderKind.MOCK]
-            default = (provider or ProviderKind.ANTHROPIC).value
+            default = ProviderKind.ANTHROPIC.value
             while True:
                 answer = typer.prompt(f"Model provider ({', '.join(choices)})", default=default)
                 if answer in choices:
                     provider = ProviderKind(answer)
                     break
                 typer.echo(f"Choose one of: {', '.join(choices)}")
-        elif provider is None:
+        else:
             typer.echo(
                 "No provider given and none detected. Pass --provider, or set "
                 "ANTHROPIC_API_KEY or OPENAI_API_KEY.",
@@ -320,8 +354,8 @@ def setup(
             suggested = local[0][2][0]
         else:
             suggested = DEFAULT_MODELS.get(provider)
-    if interactive and model is None:
-        suggested = typer.prompt("Model", default=suggested) if suggested else typer.prompt("Model")
+    if interactive and model is None and not suggested:
+        suggested = typer.prompt("Model")
     if not suggested:
         typer.echo("Pass --model.", err=True)
         raise typer.Exit(2)
@@ -344,7 +378,7 @@ def setup(
         git_name, git_email = git_identity()
         name = name or git_name
         email = email or git_email
-    if interactive:
+    if interactive and not (name and email):
         typer.echo("SEC EDGAR asks every automated client for a contact name and email.")
         name = typer.prompt("  Contact name", default=name or "") or None
         email = typer.prompt("  Contact email", default=email or "") or None
@@ -361,13 +395,6 @@ def setup(
     # -- backup folder ---------------------------------------------------------------------
     backup = settings.backup
     folder = backup_dir or backup.folder
-    if interactive and backup_dir is None:
-        answer = typer.prompt(
-            "Backup folder outside any repository (Enter to skip)",
-            default=str(folder) if folder else "",
-            show_default=bool(folder),
-        )
-        folder = Path(answer).expanduser() if answer else None
     if folder is not None:
         try:
             candidate = BackupSettings(
@@ -411,15 +438,15 @@ def setup(
         f"  spend caps: ${spend.per_review_usd} per review, {monthly} per month, "
         f"{per_call} per call (change with --review-cap / --monthly-cap)"
     )
-    typer.echo(f"  backups: {backup.folder or 'not set'}")
     if backup.folder is not None:
-        typer.echo("    turn on the schedule with `questionme backup schedule`")
+        typer.echo(f"  backups: {backup.folder} (`questionme backup schedule` turns them on)")
+    else:
+        typer.echo("  backups: not set (add a folder with --backup-dir)")
 
     # -- test call -------------------------------------------------------------------------
     if check is None:
-        check = interactive and typer.confirm(
-            "Send one short test call to check the model?", default=True
-        )
+        check = interactive  # one short call; its cost is shown
+    check_failed = False
     if check:
         from questionme.models.registry import build_client
 
@@ -433,8 +460,28 @@ def setup(
                 )
         except (ModelError, SettingsError) as exc:
             typer.echo(f"Test call failed: {exc}", err=True)
-            raise typer.Exit(1) from exc
-        typer.echo(f"Test call worked: {call.cost_line}")
+            check_failed = True
+        else:
+            typer.echo(f"Test call worked: {call.cost_line}")
+
+    new = _connect_mingstreet(
+        new,
+        base,
+        secrets,
+        url=mingstreet_url,
+        enabled=mingstreet,
+        interactive=interactive,
+    )
+    _background_steps(
+        new,
+        base,
+        claude=claude,
+        schedule=schedule,
+        exams=exams,
+        interactive=interactive,
+    )
+    if check_failed:
+        raise typer.Exit(1)
 
 
 #: Optional keys for free data sources: (secret, label, prompt).
@@ -497,3 +544,150 @@ def _optional_key(
         typer.echo(f"{label}: stored in the system keychain.")
     except (KeychainUnavailableError, SecretError) as exc:
         typer.echo(f"{label} NOT stored: {exc}", err=True)
+
+
+# --------------------------------------------------------------------------------------
+# After the model: Mingstreet, Claude, the scheduler, notifications, exams, health
+# --------------------------------------------------------------------------------------
+
+
+def _connect_mingstreet(
+    settings: Any,
+    base: Path,
+    secrets: SecretStore,
+    *,
+    url: str | None,
+    enabled: bool,
+    interactive: bool,
+) -> Any:
+    """Point QuestionMe at Mingstreet and sign in once. Returns the (saved) settings."""
+    import asyncio
+    import webbrowser
+
+    from questionme.config.settings import save_settings
+    from questionme.connectors.base import ConnectorError
+    from questionme.onboarding import mingstreet as ms
+
+    typer.echo("")
+    if not enabled:
+        return settings
+    if not ms.supported(settings):
+        typer.echo(
+            "Mingstreet: this version cannot keep connectors in settings yet, so scheduled "
+            "sweeps and Top Picks follow-ups stay off."
+        )
+        return settings
+    existing = ms.current(settings)
+    address = url or (existing.url if existing else None) or ms.detect_url()
+    if address and not url and not existing:
+        typer.echo(f"Mingstreet: found its address in Claude Code ({address}).")
+    if address is None and interactive:
+        address = (
+            typer.prompt(
+                "Mingstreet MCP address (the one Claude uses; Enter to skip)",
+                default="",
+                show_default=False,
+            ).strip()
+            or None
+        )
+    if address is None:
+        typer.echo(
+            "Mingstreet: not connected, so scheduled sweeps and Top Picks follow-ups stay "
+            "off. Connect it with `questionme setup --mingstreet-url <its MCP address>`."
+        )
+        return settings
+    try:
+        updated = ms.with_mingstreet(settings, address)
+    except ValueError as exc:
+        typer.echo(f"Mingstreet: not connected: {exc}", err=True)
+        return settings
+    if updated != settings:
+        save_settings(updated, base, known_secrets=secrets.known_values())
+    cfg = ms.current(updated)
+    assert cfg is not None
+    if not ms.signed_in(cfg):
+        if not interactive:
+            typer.echo(
+                "Mingstreet: added, but it needs one browser sign-in. Run `questionme setup` "
+                "in a terminal to do it."
+            )
+            return updated
+        typer.echo("Mingstreet: opening your browser to sign in (once; it stays signed in).")
+        try:
+            from questionme.connectors.oauth import sign_in
+
+            asyncio.run(sign_in(cfg, open_browser=webbrowser.open))
+        except (ConnectorError, OSError) as exc:
+            typer.echo(f"Mingstreet: sign-in did not finish: {exc}", err=True)
+            return updated
+        except Exception as exc:
+            typer.echo(f"Mingstreet: sign-in did not finish: {type(exc).__name__}", err=True)
+            return updated
+    try:
+        status = asyncio.run(ms.check(cfg))
+    except Exception as exc:
+        typer.echo(f"Mingstreet: connected, but a test read failed: {exc}", err=True)
+        return updated
+    typer.echo(f"Mingstreet: connected ({status}).")
+    return updated
+
+
+def _background_steps(
+    settings: Any,
+    base: Path,
+    *,
+    claude: bool,
+    schedule: bool,
+    exams: bool | None,
+    interactive: bool,
+) -> None:
+    from questionme.onboarding import steps
+    from questionme.onboarding.doctor import Context, run_checks
+    from questionme.onboarding.install import LASTING_INSTALL_HINT, ephemeral_install
+
+    results: list[steps.StepResult] = []
+    lasting = not ephemeral_install()
+    if (claude or schedule) and not lasting:
+        typer.echo(
+            "This QuestionMe runs from a temporary environment, so Claude and the scheduler "
+            f"are not pointed at it. {LASTING_INSTALL_HINT}"
+        )
+    if claude and lasting:
+        results += steps.register_with_claude()
+    if schedule and lasting:
+        results.append(steps.install_scheduler())
+    install_notifier = (
+        interactive
+        and steps.brew_can_install_notifier()
+        and typer.confirm(
+            "Install terminal-notifier with Homebrew, so clicking a notification opens your "
+            "questions?",
+            default=True,
+        )
+    )
+    notifier = steps.clickable_notifications(install=install_notifier)
+    if notifier is not None:
+        results.append(notifier)
+    to_take = steps.exams_to_take(settings, base) if exams is not False else 0
+    if to_take:
+        take = exams
+        if take is None and interactive:
+            take = typer.confirm(
+                f"Take the exams now, in the background? {to_take} questions, one model call "
+                "each; your spend caps apply. Until a domain's exam passes, reviews skip it.",
+                default=True,
+            )
+        if take:
+            results.append(steps.start_exams_in_background(base))
+        else:
+            results.append(
+                steps.StepResult("Exams", False, "not taken yet: `questionme exams run`")
+            )
+    if results:
+        typer.echo("")
+        for result in results:
+            typer.echo(result.line())
+    typer.echo("")
+    typer.echo("Health check (`questionme doctor` shows this any time):")
+    for check in run_checks(Context(base=base)):
+        typer.echo("  " + check.line().replace("\n", "\n  "))

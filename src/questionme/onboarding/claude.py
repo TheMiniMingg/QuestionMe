@@ -125,7 +125,7 @@ def register_claude_code(*, claude: str | None = None, run: Runner = _run) -> Re
     if out.returncode != 0:
         detail = (out.stderr or out.stdout).strip()[:300]
         return Registration("Claude Code", "failed", detail or f"exit {out.returncode}")
-    return Registration("Claude Code", state, "added for all your projects (user scope)")
+    return Registration("Claude Code", state, "for all your projects")
 
 
 # --------------------------------------------------------------------------------------
@@ -158,6 +158,16 @@ def desktop_registration(path: Path | None = None) -> tuple[bool, bool]:
     servers = data.get("mcpServers") if isinstance(data, dict) else None
     entry = servers.get(SERVER_NAME) if isinstance(servers, dict) else None
     return True, isinstance(entry, dict) and _same(entry, _desktop_entry())
+
+
+def desktop_mentions(path: Path) -> bool:
+    """True when the desktop config has a QuestionMe entry at all (even a stale one)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    return isinstance(servers, dict) and SERVER_NAME in servers
 
 
 def _same(entry: dict[str, object], want: dict[str, object]) -> bool:

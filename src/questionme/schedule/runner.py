@@ -497,11 +497,11 @@ def default_source() -> tuple[Fetch | None, frozenset[str]]:
     """The default fetcher and the names of the connectors behind it."""
     try:
         from questionme.config.settings import load_settings
-        from questionme.connectors import ConnectorSettings, build_registry
+        from questionme.connectors import build_registry
 
         settings = load_settings()
-        conn = getattr(settings, "connectors", None)
-        if not isinstance(conn, ConnectorSettings):
+        conn = connector_settings(settings)
+        if conn is None:
             return None, frozenset()
         registry = build_registry(conn, **_registry_kwargs())
     except Exception:
@@ -510,6 +510,18 @@ def default_source() -> tuple[Fetch | None, frozenset[str]]:
     if not registry.connectors:
         return None, frozenset()
     return registry.fetch, frozenset(c.name for c in registry.connectors)
+
+
+def connector_settings(settings: Any) -> Any:
+    """The user's connector settings, whether settings keep them as a model or as plain
+    data (``Settings.connectors`` is a dict, read through ``connector_settings()``)."""
+    from questionme.connectors import ConnectorSettings
+
+    reader = getattr(settings, "connector_settings", None)
+    conn = reader() if callable(reader) else getattr(settings, "connectors", None)
+    if isinstance(conn, dict):
+        conn = ConnectorSettings.model_validate(conn)
+    return conn if isinstance(conn, ConnectorSettings) else None
 
 
 def _registry_kwargs() -> dict[str, Any]:
