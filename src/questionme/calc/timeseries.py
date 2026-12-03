@@ -48,7 +48,10 @@ def stationarity(inputs: StationarityInput) -> StationarityOutput:
     x = arr(inputs.values)
     if np.ptp(x) == 0:
         raise CalcError("series is constant")
-    adf = adfuller(x, regression=inputs.regression, autolag="AIC")
+    with _warnings.catch_warnings():
+        # statsmodels 0.15 warns that the tuple return will change in 0.16; we index it.
+        _warnings.simplefilter("ignore", FutureWarning)
+        adf = adfuller(x, regression=inputs.regression, autolag="AIC")
     with _warnings.catch_warnings():
         _warnings.simplefilter("ignore")  # KPSS warns when p is outside its table
         kp = kpss(x, regression=inputs.regression, nlags="auto")
@@ -346,7 +349,9 @@ def vol_clustering_test(inputs: ClusteringInput) -> ClusteringOutput:
     from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
 
     r = arr(inputs.returns)
-    arch_res = het_arch(r - r.mean(), nlags=inputs.lags)
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("ignore", FutureWarning)
+        arch_res = het_arch(r - r.mean(), nlags=inputs.lags)
     lm, lm_p = float(arch_res[0]), float(arch_res[1])
     lb = float(np.asarray(acorr_ljungbox((r - r.mean()) ** 2, lags=[inputs.lags])["lb_pvalue"])[0])
     clustered = bool(lm_p < 0.05 or lb < 0.05)

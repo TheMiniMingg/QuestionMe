@@ -548,7 +548,7 @@ EXAMPLES.update(
                     "returned_vol": 0.01,
                 },
             ],
-        },  # fmt: skip
+        },
         "numerics.extrapolation_scan": {"data_x": [80, 90, 100, 110, 120], "eval_x": [70, 95, 125]},
         "numerics.interpolation_overshoot": {
             "x": [1, 2, 3, 4, 5, 6],
@@ -600,7 +600,7 @@ EXAMPLES.update(
                 }
                 for k in _STRIKES
             ]
-        },  # fmt: skip
+        },
         "options.implied_density": {
             "strikes": _STRIKES,
             "call_prices": [_bs_call(k) for k in _STRIKES],
@@ -709,6 +709,6 @@ EXAMPLES.update(
                 {"pnl": 20, "size": 2},
             ],
             "equity": 1000,
-        },  # fmt: skip
+        },
     }
 )

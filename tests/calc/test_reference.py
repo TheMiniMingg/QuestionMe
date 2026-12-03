@@ -106,7 +106,8 @@ def test_explicit_grid_stability() -> None:
               "option_type": "put", "space_steps": 100}  # fmt: skip
     ok = run("options.fd_stability_check", **common, time_steps=2000)
     assert not ok.explicit_scheme_unstable
-    assert ok.error is not None and abs(ok.error) < 0.05
+    assert ok.error is not None
+    assert abs(ok.error) < 0.05
     bad = run("options.fd_stability_check", **common, time_steps=100)
     assert bad.explicit_scheme_unstable
     assert bad.blew_up or bad.error is None or abs(bad.error) > 1
@@ -174,9 +175,7 @@ def test_wilson_matches_statsmodels() -> None:
     assert (out.lower, out.upper) == pytest.approx((lo, hi), abs=1e-10)
 
 
-@pytest.mark.parametrize(
-    ("method", "sm_method"), [("holm", "holm"), ("fdr_bh", "fdr_bh")]
-)
+@pytest.mark.parametrize(("method", "sm_method"), [("holm", "holm"), ("fdr_bh", "fdr_bh")])
 def test_multiple_testing_matches_statsmodels(method: str, sm_method: str) -> None:
     from statsmodels.stats.multitest import multipletests
 
@@ -325,7 +324,8 @@ def test_qp_cap_binds_with_positive_shadow_price() -> None:
     out = run("optimize.qp_portfolio", covariance=cov, max_weight=0.4)
     assert out.weights["asset_2"] == pytest.approx(0.4, abs=1e-7)
     cap = next(p for p in out.shadow_prices if p.constraint == "cap:asset_2")
-    assert cap.binding and cap.shadow_price > 0
+    assert cap.binding
+    assert cap.shadow_price > 0
 
 
 def test_kelly_and_log_growth() -> None:
@@ -460,7 +460,8 @@ def test_decimal_reconciliation_catches_float_equality() -> None:
         {"name": "tenth", "amounts": ["0.1", "0.2"], "expected": "0.3"}])  # fmt: skip
     assert out.exact_total == "1.0"
     assert out.float_total != 1.0
-    assert out.comparisons[0].exact_equal and not out.comparisons[0].float_equal
+    assert out.comparisons[0].exact_equal
+    assert not out.comparisons[0].float_equal
 
 
 def test_float_scan() -> None:
