@@ -1,0 +1,212 @@
+"""``questionme setup``, ``export``, ``import``, ``backup``, ``bundle`` and ``costs``."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from questionme.config.secrets import SecretStore
+from questionme.config.settings import ProviderKind, load_settings, settings_path
+from questionme.interfaces.cli.app import build_app
+from questionme.interfaces.cli.commands import data as data_cmd
+from questionme.interfaces.cli.commands import setup as setup_cmd
+from questionme.store import Store
+
+from factories import target
+from fakes import FAKE_ANTHROPIC_KEY, MemoryKeyring
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def keyring(monkeypatch: pytest.MonkeyPatch) -> MemoryKeyring:
+    ring = MemoryKeyring()
+
+    def store() -> SecretStore:
+        return SecretStore(keyring_backend=ring, use_keyring=True)
+
+    monkeypatch.setattr(setup_cmd, "_secret_store", store)
+    monkeypatch.setattr(data_cmd, "_secret_store", store)
+    monkeypatch.setattr(setup_cmd, "detect_local_servers", lambda timeout_s=0.4: [])
+    monkeypatch.setattr(setup_cmd, "git_identity", lambda: ("Git Name", "git@example.com"))
+    return ring
+
+
+def invoke(*args: str, input: str | None = None):
+    return runner.invoke(build_app(plugins=False), list(args), input=input)
+
+
+def test_setup_with_the_mock_provider_runs_a_costed_test_call(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    result = invoke("setup", "--yes", "--provider", "mock", "--check")
+    assert result.exit_code == 0, result.output
+    assert "Test call worked: mock/mock-1.0.0 for setup:check" in result.output
+    assert "$0.0000" in result.output
+    s = load_settings()
+    assert s.default_model is not None
+    assert s.default_model.provider is ProviderKind.MOCK
+    assert s.sec_edgar is not None
+    assert s.sec_edgar.email == "git@example.com"
+    with Store.open() as store:
+        assert store.cost_records.count() == 1
+
+
+def test_setup_stores_a_piped_key_in_the_keychain_never_in_settings(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    result = invoke(
+        "setup",
+        "--yes",
+        "--provider",
+        "anthropic",
+        "--key-stdin",
+        "--no-check",
+        input=FAKE_ANTHROPIC_KEY + "\n",
+    )
+    assert result.exit_code == 0, result.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+    assert FAKE_ANTHROPIC_KEY not in settings_path().read_text()
+    assert FAKE_ANTHROPIC_KEY not in result.output
+    assert load_settings().default_model.model == "claude-opus-5-5"  # type: ignore[union-attr]
+
+
+def test_setup_uses_a_key_already_in_the_environment(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
+    result = invoke("setup", "--yes", "--no-check")
+    assert result.exit_code == 0, result.output
+    assert "using the one in your environment variable ANTHROPIC_API_KEY" in result.output
+    assert load_settings().default_model.provider is ProviderKind.ANTHROPIC  # type: ignore[union-attr]
+    assert keyring.data == {}
+
+
+def test_setup_without_a_provider_or_key_explains_what_to_do(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    result = invoke("setup", "--yes", "--no-check")
+    assert result.exit_code == 2
+    assert "--provider" in result.output
+
+
+def test_setup_refuses_a_backup_folder_inside_git(
+    keyring: MemoryKeyring, isolated_data_dir: Path, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    result = invoke("setup", "--yes", "--provider", "mock", "--backup-dir", str(repo / "b"))
+    assert result.exit_code == 2
+    assert "Refused backup folder" in result.output
+    assert not settings_path().exists()
+
+
+def test_setup_refuses_a_data_folder_inside_git(
+    keyring: MemoryKeyring, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    monkeypatch.setenv("QUESTIONME_DATA_DIR", str(repo / "data"))
+    result = invoke("setup", "--yes", "--provider", "mock")
+    assert result.exit_code == 2
+    assert not (repo / "data").exists()
+
+
+def test_interactive_setup_asks_only_what_it_cannot_find(
+    keyring: MemoryKeyring, isolated_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = [
+        "anthropic",  # provider
+        FAKE_ANTHROPIC_KEY,  # key
+        "",  # model: accept default
+        "",  # FRED key: skip
+        "",  # contact name: accept git default
+        "",  # contact email: accept git default
+        str(tmp_path / "backups"),  # backup folder
+        "n",  # no test call
+    ]
+    result = invoke("setup", input="\n".join(answers) + "\n")
+    assert result.exit_code == 0, result.output
+    s = load_settings()
+    assert s.default_model is not None
+    assert s.default_model.model == "claude-opus-5-5"
+    assert s.sec_edgar is not None
+    assert s.sec_edgar.name == "Git Name"
+    assert s.backup.folder == (tmp_path / "backups").resolve()
+    assert FAKE_ANTHROPIC_KEY not in result.output
+
+
+def test_setup_check_failure_is_reported(keyring: MemoryKeyring, isolated_data_dir: Path) -> None:
+    # A tiny per-review cap does not apply; a zero monthly cap refuses the test call.
+    result = invoke("setup", "--yes", "--provider", "mock", "--monthly-cap", "0", "--check")
+    assert result.exit_code == 1
+    assert "Test call failed" in result.output
+    assert "cap" in result.output
+
+
+# -- data commands ------------------------------------------------------------------------
+
+
+def test_export_import_backup_bundle_and_costs(
+    keyring: MemoryKeyring, isolated_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert invoke("setup", "--yes", "--provider", "mock", "--check").exit_code == 0
+    with Store.open() as store:
+        store.targets.add(target())
+
+    out = tmp_path / "exports" / "e.zip"
+    result = invoke("export", str(out))
+    assert result.exit_code == 0, result.output
+    assert "Exported 2 records" in result.output
+
+    result = invoke("costs")
+    assert result.exit_code == 0, result.output
+    assert "mock/mock-1.0.0: 1 calls" in result.output
+    assert "setup:check" in result.output
+
+    result = invoke("backup", "run", "--to", str(tmp_path / "backups"))
+    assert result.exit_code == 0, result.output
+    assert "Backed up 2 records" in result.output
+
+    result = invoke("bundle", "--out", str(tmp_path / "bundle.zip"))
+    assert result.exit_code == 0, result.output
+
+    other = tmp_path / "other-data"
+    monkeypatch.setenv("QUESTIONME_DATA_DIR", str(other))
+    result = invoke("import", str(out), "--dry-run")
+    assert result.exit_code == 0, result.output
+    assert "Would add 2 records" in result.output
+    result = invoke("import", str(out))
+    assert result.exit_code == 0, result.output
+    assert "settings: imported" in result.output
+    with Store.open(other) as store:
+        assert store.targets.count() == 1
+        assert store.cost_records.count() == 1
+
+
+def test_backup_status_and_schedule_need_a_folder(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    result = invoke("backup", "status")
+    assert result.exit_code == 0, result.output
+    assert "No backup folder" in result.output
+    result = invoke("backup", "schedule", "--dry-run")
+    assert result.exit_code == 2
+
+
+def test_import_of_a_non_archive_fails_cleanly(isolated_data_dir: Path, tmp_path: Path) -> None:
+    bogus = tmp_path / "bogus.zip"
+    bogus.write_text("not a zip")
+    result = invoke("import", str(bogus))
+    assert result.exit_code == 1
+    assert "not a QuestionMe archive" in result.output
+
+
+def test_costs_for_a_past_month(isolated_data_dir: Path) -> None:
+    result = invoke("costs", "--month", "2026-01")
+    assert result.exit_code == 0, result.output
+    assert "2026-01: $0.0000" in result.output
+    assert invoke("costs", "--month", "January").exit_code != 0
