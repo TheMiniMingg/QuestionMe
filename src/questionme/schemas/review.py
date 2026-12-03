@@ -183,7 +183,9 @@ class CostRecord(Record):
     review_id: RecordId | None = None
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
+    """Uncached input tokens (see ``models.base.Usage`` for how providers normalise)."""
     cached_input_tokens: int = Field(default=0, ge=0)
+    cache_write_input_tokens: int = Field(default=0, ge=0)
     cost_usd: Decimal = Field(ge=0)
     cost_is_estimate: bool = False
     """True when the price table had no exact entry for this model."""

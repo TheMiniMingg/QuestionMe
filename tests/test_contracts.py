@@ -105,8 +105,21 @@ def test_cached_tokens_use_the_cached_rate() -> None:
     price = Pricing(
         input_per_mtok=Decimal(10), output_per_mtok=Decimal(0), cached_input_per_mtok=Decimal(1)
     )
-    usage = Usage(input_tokens=1_000_000, output_tokens=0, cached_input_tokens=500_000)
-    assert price.cost(usage) == Decimal("5.500000")
+    # Anthropic-style: 100 fresh tokens reported separately from 1,000,000 cache reads.
+    usage = Usage(input_tokens=100, output_tokens=0, cached_input_tokens=1_000_000)
+    assert price.cost(usage) == Decimal("1.001000")
+    assert usage.total_input_tokens == 1_000_100
+
+
+def test_cache_writes_and_rounding_never_understate_spend() -> None:
+    price = Pricing(
+        input_per_mtok=Decimal(3), output_per_mtok=Decimal(15), cache_write_per_mtok=Decimal("3.75")
+    )
+    usage = Usage(input_tokens=1, output_tokens=0, cache_write_input_tokens=1_000_000)
+    assert price.cost(usage) == Decimal("3.750003")
+    assert price.cost(Usage(input_tokens=1, output_tokens=0)) == Decimal("0.000003")
+    tiny = Pricing(input_per_mtok=Decimal("0.1"), output_per_mtok=Decimal(0))
+    assert tiny.cost(Usage(input_tokens=1, output_tokens=0)) == Decimal("0.000001")
 
 
 # -- connectors ------------------------------------------------------------------------

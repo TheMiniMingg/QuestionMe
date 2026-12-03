@@ -232,7 +232,7 @@ SPECS: tuple[TableSpec[Any], ...] = (
             "model": lambda r: r.model,
             "purpose": lambda r: r.purpose,
             "review_id": lambda r: r.review_id,
-            "cost_usd": lambda r: str(r.cost_usd),
+            "cost_micros": lambda r: int((r.cost_usd * 1_000_000).to_integral_value()),
         },
         append_only=True,
     ),
@@ -294,7 +294,8 @@ def migrate(conn: sqlite3.Connection) -> int:
             )
         conn.execute("COMMIT")
     except BaseException:
-        conn.execute("ROLLBACK")
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
         raise
     return schema_version(conn)
 
@@ -386,17 +387,28 @@ class Store:
             self._tx_depth = 1
             try:
                 yield self._conn
-            except BaseException:
-                self._conn.execute("ROLLBACK")
-                raise
-            else:
                 self._conn.execute("COMMIT")
+            except BaseException:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
             finally:
                 self._tx_depth = 0
 
     def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> sqlite3.Cursor:
+        """Run one statement. Use :meth:`fetchall`/:meth:`fetchone` to read rows safely."""
         with self._lock:
             return self._conn.execute(sql, params)
+
+    def fetchall(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> list[sqlite3.Row]:
+        """Run a query and read every row while holding the connection lock."""
+        with self._lock:
+            return self._conn.execute(sql, params).fetchall()
+
+    def fetchone(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> sqlite3.Row | None:
+        """Run a query and read the first row while holding the connection lock."""
+        with self._lock:
+            return self._conn.execute(sql, params).fetchone()
 
     def repository[T: Record](self, model: type[T]) -> Repository[T]:
         """The repository for a record type, such as ``store.repository(Question)``."""
@@ -471,9 +483,7 @@ class Repository[T: Record]:
     # -- reads --------------------------------------------------------------------------
 
     def get(self, record_id: str) -> T | None:
-        row = self._store.execute(
-            f"SELECT body FROM {self.spec.table} WHERE id = ?", (record_id,)
-        ).fetchone()
+        row = self._store.fetchone(f"SELECT body FROM {self.spec.table} WHERE id = ?", (record_id,))
         return self._load(row) if row else None
 
     def require(self, record_id: str) -> T:
@@ -499,10 +509,10 @@ class Repository[T: Record]:
             f"SELECT body FROM {self.spec.table}{where} "
             f"ORDER BY {order_by} {'DESC' if descending else 'ASC'}, id"
         )
-        if limit is not None:
+        if limit is not None or offset:
             sql += " LIMIT ? OFFSET ?"
-            params += [int(limit), int(offset)]
-        return [self._load(row) for row in self._store.execute(sql, params).fetchall()]
+            params += [-1 if limit is None else int(limit), int(offset)]
+        return [self._load(row) for row in self._store.fetchall(sql, params)]
 
     def count(self, **filters: Any) -> int:
         where, params = self._where(filters)
@@ -538,7 +548,7 @@ class Repository[T: Record]:
                     list(values.values()),
                 )
         except sqlite3.IntegrityError as exc:
-            if "UNIQUE" in str(exc) or "PRIMARY KEY" in str(exc):
+            if f"{self.spec.table}.id" in str(exc):
                 raise DuplicateRecordError(f"{self.spec.table}: {record.id} exists") from exc
             raise
         return record

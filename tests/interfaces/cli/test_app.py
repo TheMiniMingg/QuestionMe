@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 
 from questionme import __version__
 from questionme.interfaces.cli.app import build_app, builtin_registrars
-from questionme.store import Store
+from questionme.store import LATEST_VERSION, Store
 
 from factories import target
 
@@ -57,3 +57,22 @@ def test_info_refuses_a_data_folder_inside_git(tmp_path: Path, monkeypatch) -> N
     result = runner.invoke(build_app(plugins=False), ["info"])
     assert result.exit_code == 2
     assert "REFUSED" in result.output
+
+
+def test_a_broken_plugin_does_not_break_the_cli() -> None:
+    def register(app: typer.Typer) -> None:
+        raise RuntimeError("plugin bug")
+
+    result = runner.invoke(build_app([("broken", register)], plugins=False), ["--version"])
+    assert result.exit_code == 0
+    assert __version__ in result.output
+
+
+def test_info_is_read_only_and_reports_a_newer_schema(isolated_data_dir: Path) -> None:
+    with Store.open() as store:
+        store.execute(f"PRAGMA user_version = {LATEST_VERSION + 1}")
+    before = (isolated_data_dir / "questionme.db").stat().st_mtime_ns
+    result = runner.invoke(build_app(plugins=False), ["info"])
+    assert result.exit_code == 1
+    assert "newer QuestionMe" in result.output
+    assert (isolated_data_dir / "questionme.db").stat().st_mtime_ns == before

@@ -14,7 +14,7 @@ Workstream W2 implements the providers. The rules every provider follows:
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import Literal, Protocol, runtime_checkable
 
 from pydantic import Field
@@ -46,9 +46,25 @@ class ModelRequest(QMModel):
 
 
 class Usage(QMModel):
+    """Token counts for one call, normalised across providers.
+
+    The three input counts are disjoint and add up to the whole prompt. Providers that
+    report cached tokens as part of the prompt total (OpenAI's ``prompt_tokens``) must
+    subtract them into ``cached_input_tokens``; providers that report them separately
+    (Anthropic's ``cache_read_input_tokens``) map directly.
+    """
+
     input_tokens: int = Field(ge=0)
+    """Uncached input tokens, billed at the normal input rate."""
     output_tokens: int = Field(ge=0)
     cached_input_tokens: int = Field(default=0, ge=0)
+    """Input tokens read from a prompt cache."""
+    cache_write_input_tokens: int = Field(default=0, ge=0)
+    """Input tokens written to a prompt cache, where the provider bills that separately."""
+
+    @property
+    def total_input_tokens(self) -> int:
+        return self.input_tokens + self.cached_input_tokens + self.cache_write_input_tokens
 
 
 class ModelResponse(QMModel):
@@ -69,20 +85,23 @@ class Pricing(QMModel):
     input_per_mtok: Decimal = Field(ge=0)
     output_per_mtok: Decimal = Field(ge=0)
     cached_input_per_mtok: Decimal | None = Field(default=None, ge=0)
+    """Cache-read rate; defaults to the input rate."""
+    cache_write_per_mtok: Decimal | None = Field(default=None, ge=0)
+    """Cache-write rate; defaults to the input rate."""
 
     def cost(self, usage: Usage) -> Decimal:
-        cached_rate = (
-            self.cached_input_per_mtok
-            if self.cached_input_per_mtok is not None
-            else self.input_per_mtok
-        )
-        uncached = max(usage.input_tokens - usage.cached_input_tokens, 0)
+        """Dollar cost, rounded up to the next millionth so spend is never understated."""
+        read_rate = self.cached_input_per_mtok
+        write_rate = self.cache_write_per_mtok
         total = (
-            Decimal(uncached) * self.input_per_mtok
-            + Decimal(usage.cached_input_tokens) * cached_rate
+            Decimal(usage.input_tokens) * self.input_per_mtok
+            + Decimal(usage.cached_input_tokens)
+            * (read_rate if read_rate is not None else self.input_per_mtok)
+            + Decimal(usage.cache_write_input_tokens)
+            * (write_rate if write_rate is not None else self.input_per_mtok)
             + Decimal(usage.output_tokens) * self.output_per_mtok
         ) / _MTOK
-        return total.quantize(Decimal("0.000001"))
+        return total.quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
 
 
 class ModelError(RuntimeError):
@@ -125,6 +144,7 @@ def cost_record_for(
         input_tokens=response.usage.input_tokens,
         output_tokens=response.usage.output_tokens,
         cached_input_tokens=response.usage.cached_input_tokens,
+        cache_write_input_tokens=response.usage.cache_write_input_tokens,
         cost_usd=price.cost(response.usage) if price else Decimal(0),
         cost_is_estimate=price is None,
         latency_ms=response.latency_ms,

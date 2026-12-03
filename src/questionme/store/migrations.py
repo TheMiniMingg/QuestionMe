@@ -191,7 +191,7 @@ _M1 = Migration(
             model TEXT NOT NULL,
             purpose TEXT NOT NULL,
             review_id TEXT,
-            cost_usd TEXT NOT NULL,
+            cost_micros INTEGER NOT NULL,
             body TEXT NOT NULL
         )""",
         "CREATE INDEX cost_records_review ON cost_records(review_id)",

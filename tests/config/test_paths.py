@@ -82,6 +82,19 @@ def test_git_is_consulted_when_there_is_no_dot_git_on_the_path(
     assert find_git_worktree(repo / "sub") == repo.resolve()
 
 
+@pytest.mark.skipif(not HAS_GIT, reason="git not installed")
+def test_git_env_variables_do_not_change_the_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _git_init(tmp_path / "real")
+    monkeypatch.setenv("GIT_DIR", str(repo / ".git"))
+    monkeypatch.delenv("GIT_WORK_TREE", raising=False)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    assert find_git_worktree(outside) is None
+    assert find_git_worktree(repo / "x") == repo.resolve()
+
+
 def test_data_dir_uses_env_and_creates_private_folder(isolated_data_dir: Path) -> None:
     folder = data_dir()
     assert folder == isolated_data_dir.resolve()

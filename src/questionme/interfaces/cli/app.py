@@ -57,7 +57,10 @@ def plugin_registrars() -> list[tuple[str, Register]]:
         except Exception as exc:  # a broken plugin must not break the CLI
             typer.echo(f"warning: could not load CLI plugin {ep.name!r}: {exc}", err=True)
             continue
-        found.append((f"plugin:{ep.name}", register))
+        if not callable(register):
+            typer.echo(f"warning: CLI plugin {ep.name!r} is not callable; skipped", err=True)
+            continue
+        found.append((f"plugin:{ep.name}", cast(Register, register)))
     return found
 
 
@@ -83,9 +86,13 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
     ) -> None:
         """QuestionMe command line."""
 
-    registrars = [*builtin_registrars(), *(plugin_registrars() if plugins else []), *extra]
-    for _name, register in registrars:
+    for _name, register in builtin_registrars():
         register(app)
+    for name, register in [*(plugin_registrars() if plugins else []), *extra]:
+        try:
+            register(app)
+        except Exception as exc:  # a broken plugin must not break the CLI
+            typer.echo(f"warning: could not register CLI commands from {name}: {exc}", err=True)
     return app
 
 

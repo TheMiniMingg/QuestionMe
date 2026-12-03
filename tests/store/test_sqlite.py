@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,8 @@ from factories import (
     one_of_each,
     question,
     response,
+    review,
+    review_iteration,
     snapshot,
     target,
 )
@@ -124,7 +127,7 @@ def test_append_only_tables_refuse_updates_in_code_and_in_sql(store: Store) -> N
         store.execute("UPDATE responses SET kind = 'dismiss' WHERE id = ?", (r.id,))
     c = store.cost_records.add(cost_record())
     with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-        store.execute("UPDATE cost_records SET cost_usd = '0' WHERE id = ?", (c.id,))
+        store.execute("UPDATE cost_records SET cost_micros = 0 WHERE id = ?", (c.id,))
 
 
 def test_find_filters_orders_and_pages(store: Store) -> None:
@@ -168,6 +171,42 @@ def test_transaction_rolls_back_as_a_unit(store: Store) -> None:
     with pytest.raises(RuntimeError):
         add_both_then_fail()
     assert store.targets.count() == 0
+
+
+def test_a_failed_commit_leaves_the_store_usable(store: Store) -> None:
+    orphan = snapshot(target())  # its target is never stored
+
+    def commit_fails() -> None:
+        with store.transaction() as conn:
+            conn.execute("PRAGMA defer_foreign_keys = ON")
+            store.snapshots.add(orphan)  # FK checked at COMMIT
+
+    with pytest.raises(sqlite3.IntegrityError):
+        commit_fails()
+    assert store.snapshots.get(orphan.id) is None
+    store.targets.add(target())
+    assert store.targets.count() == 1
+
+
+def test_offset_without_limit(store: Store) -> None:
+    for i in range(3):
+        store.targets.add(Target.create(TargetKind.OTHER, f"/tmp/t{i}"))
+    assert len(store.targets.find(offset=1)) == 2
+
+
+def test_other_unique_clashes_are_not_reported_as_duplicate_ids(store: Store) -> None:
+    t = store.targets.add(target())
+    r = store.reviews.add(review(t))
+    store.review_iterations.add(review_iteration(r))
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        store.review_iterations.add(review_iteration(r))
+
+
+def test_cost_records_sort_by_amount(store: Store) -> None:
+    for amount in ("10.00", "2.00", "0.000001"):
+        store.cost_records.add(cost_record().model_copy(update={"cost_usd": Decimal(amount)}))
+    ordered = store.cost_records.find(order_by="cost_micros", descending=True)
+    assert [str(c.cost_usd) for c in ordered] == ["10.00", "2.00", "0.000001"]
 
 
 def test_delete(store: Store) -> None:

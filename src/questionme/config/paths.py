@@ -44,23 +44,42 @@ def _normalize(path: str | os.PathLike[str]) -> Path:
     return Path(path).expanduser().resolve(strict=False)
 
 
+#: Variables that make git ignore where it is run from (GIT_DIR without GIT_WORK_TREE makes
+#: the current folder the working tree) or stop its search early. They are removed so git
+#: answers about the folder itself.
+_GIT_ENV_OVERRIDES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+)
+
+
 def _git_toplevel(start: Path) -> Path | None:
-    """Ask git itself, which also covers worktrees, GIT_DIR/GIT_WORK_TREE and odd layouts."""
+    """Ask git itself, which also covers worktrees, submodules and other layouts."""
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV_OVERRIDES}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
     try:
-        result = subprocess.run(  # noqa: S603
-            ["git", "-C", str(start), "rev-parse", "--show-toplevel"],  # noqa: S607 - fixed argv, no shell
+        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", "-C", str(start), "rev-parse", "--show-toplevel"],  # noqa: S607
             capture_output=True,
             text=True,
             timeout=10,
             check=False,
-            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+            env=env,
         )
     except (OSError, subprocess.SubprocessError):
         return None
     out = result.stdout.strip()
-    if result.returncode == 0 and out:
-        return Path(out)
-    return None
+    if result.returncode != 0 or not out:
+        return None
+    top = _normalize(out)
+    resolved = _normalize(start)
+    if resolved != top and top not in resolved.parents:
+        return None  # git answered about some other tree; not ours
+    return top
 
 
 def find_git_worktree(path: str | os.PathLike[str]) -> Path | None:
