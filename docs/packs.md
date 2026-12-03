@@ -102,6 +102,7 @@ maps each name to a tested function. Wave 1 needs these:
 
 ## Wave 2 packs
 
+- Markets (and the capabilities they add): [packs-wave2-markets.md](packs-wave2-markets.md)
 - Engineering, ML and modeling (domains 21, 22, 23, 25, 28, 29): [packs-wave2-engineering.md](packs-wave2-engineering.md)
 
 ## Wave 1 packs

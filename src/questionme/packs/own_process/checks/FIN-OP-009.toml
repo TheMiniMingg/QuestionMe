@@ -1,0 +1,74 @@
+id = "FIN-OP-009"
+title = "Trading more while keeping less"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["calibration_and_overconfidence"]
+sources = ["barber-odean-2000", "odean-1999"]
+
+[applies_when]
+text = "Trading frequency or turnover changed over time."
+target_tags = ["process", "trades", "account"]
+
+[[context_needed]]
+fact = "turnover_change_ratio"
+type = "float"
+source = "tool"
+description = "Trades in the recent half of the record divided by trades in the earlier half."
+
+[[context_needed]]
+fact = "cost_share_of_gross"
+type = "float"
+source = "tool"
+description = "Commissions, fees and spread paid as a share of gross trading profit."
+
+[investigate]
+steps = [
+  "Split the record into halves and count trades.",
+  "Sum costs paid and gross profit.",
+]
+calcs = ["cost_drag", "realised_cost"]
+
+[trigger]
+expr = "turnover_change_ratio > 1.5 and cost_share_of_gross > 0.3"
+text = "Trading rose by half or more while costs take over 30% of gross profit."
+
+[finding]
+pattern = "Recent turnover is {turnover_change_ratio} times earlier turnover; costs take {cost_share_of_gross} of gross profit."
+
+[question]
+pattern = "Did the extra trades come from a new edge, or from wanting more action, and should a minimum expected edge per trade be required before entry?"
+why_it_matters = "More trading with the same edge mostly transfers profit to costs."
+
+[resolving_evidence]
+text = "Net results by trade frequency, and an entry threshold that covers costs with margin."
+
+[[reopen]]
+fact = "cost_share_of_gross"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "turnover_change_ratio"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "trading doubled, costs half of gross"
+expect = "triggered"
+facts = { turnover_change_ratio = 2.1, cost_share_of_gross = 0.5 }
+
+[[fixtures]]
+name = "more trading, costs small"
+expect = "clear"
+facts = { turnover_change_ratio = 2.1, cost_share_of_gross = 0.1 }
+
+[[fixtures]]
+name = "steady trading"
+expect = "clear"
+facts = { turnover_change_ratio = 1.0, cost_share_of_gross = 0.5 }
+
+[[fixtures]]
+name = "costs not summed"
+expect = "insufficient_context"
+facts = { turnover_change_ratio = 2.0 }

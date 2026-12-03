@@ -1,0 +1,76 @@
+id = "FIN-OP-008"
+title = "Confidence raised on a short streak"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["small_samples_and_streaks"]
+sources = ["tversky-kahneman-1974", "wilson-1927"]
+
+[applies_when]
+text = "Size, leverage or trust in a strategy or in one's own calls was increased after a run of results."
+target_tags = ["process", "sizing", "trades"]
+
+[[context_needed]]
+fact = "size_raised_after_streak"
+type = "bool"
+source = "tool"
+description = "Whether size or leverage was raised following a run of wins."
+
+[[context_needed]]
+fact = "calls_scored"
+type = "int"
+source = "tool"
+description = "Scored calls or trades behind the decision to raise size."
+
+[[context_needed]]
+fact = "calls_needed"
+type = "int"
+source = "tool"
+description = "Calls needed to detect the claimed edge with 80% power at 5% significance."
+
+[investigate]
+steps = [
+  "Find size or leverage increases and what preceded them.",
+  "Count the scored calls behind the increase.",
+  "Compute how many calls would be needed to detect the claimed edge.",
+]
+calcs = ["power_analysis", "wilson_interval"]
+
+[trigger]
+expr = "size_raised_after_streak and calls_scored < calls_needed"
+text = "Size was raised on fewer results than it takes to tell the claimed edge from luck."
+
+[finding]
+pattern = "Size raised after a streak: {size_raised_after_streak}; scored calls behind it: {calls_scored}; needed to detect the claimed edge: {calls_needed}."
+
+[question]
+pattern = "Should size stay at its earlier level until the record reaches enough calls to show the edge is real?"
+why_it_matters = "Streaks happen by chance; raising size on one raises risk exactly when the estimate is least reliable."
+
+[resolving_evidence]
+text = "A sizing rule tied to the interval on the edge, not to recent results."
+
+[[reopen]]
+fact = "calls_scored"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "doubled size after 12 wins"
+expect = "triggered"
+facts = { size_raised_after_streak = true, calls_scored = 15, calls_needed = 180 }
+
+[[fixtures]]
+name = "enough evidence"
+expect = "clear"
+facts = { size_raised_after_streak = true, calls_scored = 400, calls_needed = 180 }
+
+[[fixtures]]
+name = "size unchanged"
+expect = "clear"
+facts = { size_raised_after_streak = false, calls_scored = 15, calls_needed = 180 }
+
+[[fixtures]]
+name = "power not computed"
+expect = "insufficient_context"
+facts = { size_raised_after_streak = true, calls_scored = 15 }

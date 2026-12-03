@@ -1,0 +1,81 @@
+id = "FIN-PR-004"
+title = "Position size not tied to a loss limit"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["sizing_and_drawdowns", "liquidity_and_leverage"]
+sources = ["maclean-thorp-ziemba-2011", "thorp-2006"]
+
+[applies_when]
+text = "Positions are opened by a rule, engine or plan that sets their size."
+target_tags = ["portfolio", "sizing", "engine", "trade"]
+
+[[context_needed]]
+fact = "positions_checked"
+type = "int"
+source = "tool"
+description = "Open or planned positions whose worst-case loss was computed."
+
+[[context_needed]]
+fact = "positions_without_max_loss"
+type = "int"
+source = "tool"
+description = "Positions with no defined maximum loss (no stop, no defined-risk structure, or an undefined loss like a short call)."
+
+[[context_needed]]
+fact = "largest_position_loss_share"
+type = "float"
+source = "tool"
+description = "Largest single position's worst plausible loss (stop with a gap, or max loss for defined-risk) as a share of equity."
+
+[investigate]
+steps = [
+  "For each position compute the maximum loss: premium for long options, spread width for defined-risk spreads, a stop plus a gap scenario for stock.",
+  "Flag positions whose loss is undefined.",
+  "Express the largest loss as a share of equity.",
+]
+calcs = ["payoff_decomposition", "scenario_grid", "kelly_fraction"]
+
+[trigger]
+expr = "positions_checked > 0 and (positions_without_max_loss > 0 or largest_position_loss_share > 0.05)"
+text = "Some position has no defined maximum loss, or one position can lose more than 5% of equity."
+
+[finding]
+pattern = "Of {positions_checked} positions, {positions_without_max_loss} have no defined maximum loss; the largest plausible single-position loss is {largest_position_loss_share} of equity."
+
+[question]
+pattern = "What is the most one position should be allowed to lose as a share of the account, and should the sizing rule enforce it before an order goes out?"
+why_it_matters = "Without a per-position loss cap, one gap or one assignment can erase many winners, whatever the edge."
+
+[resolving_evidence]
+text = "A per-position loss limit applied by the sizing code, with undefined-risk structures sized by a stress scenario."
+
+[[reopen]]
+fact = "largest_position_loss_share"
+change = "absolute"
+threshold = 0.02
+
+[[reopen]]
+fact = "positions_without_max_loss"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "naked short call in the book"
+expect = "triggered"
+facts = { positions_checked = 8, positions_without_max_loss = 1, largest_position_loss_share = 0.03 }
+
+[[fixtures]]
+name = "one position can lose 12%"
+expect = "triggered"
+facts = { positions_checked = 5, positions_without_max_loss = 0, largest_position_loss_share = 0.12 }
+
+[[fixtures]]
+name = "all defined and small"
+expect = "clear"
+facts = { positions_checked = 6, positions_without_max_loss = 0, largest_position_loss_share = 0.02 }
+
+[[fixtures]]
+name = "losses not computed"
+expect = "insufficient_context"
+facts = { positions_checked = 4, positions_without_max_loss = 0 }

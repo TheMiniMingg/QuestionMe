@@ -1,0 +1,64 @@
+id = "FIN-GB-005"
+title = "Agreeing opinions counted as independent"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["herding_and_consensus"]
+sources = ["bikhchandani-hirshleifer-welch-1992", "scharfstein-stein-1990", "lakonishok-shleifer-vishny-1992"]
+
+[applies_when]
+text = "An idea cites several analysts, models, signals or people who agree."
+target_tags = ["trade", "research", "signal", "engine"]
+
+[[context_needed]]
+fact = "confirmations_cited"
+type = "int"
+source = "tool"
+description = "Agreeing sources cited as support."
+
+[[context_needed]]
+fact = "independent_confirmations"
+type = "int"
+source = "tool"
+description = "Of those, sources with their own data and reasoning (not citing each other or one shared input)."
+
+[investigate]
+steps = [
+  "List the agreeing sources.",
+  "Trace each to its data and reasoning.",
+  "Group sources that share an input or cite each other; for model signals, measure the correlation of their outputs.",
+]
+calcs = ["correlation", "effective_sample_size"]
+
+[trigger]
+expr = "confirmations_cited > independent_confirmations"
+text = "Some cited confirmations share inputs or copy each other."
+
+[finding]
+pattern = "Confirmations cited: {confirmations_cited}; independent: {independent_confirmations}."
+
+[question]
+pattern = "If the sources that share one input or cite each other count once, how much independent support is left?"
+why_it_matters = "Agreement that comes from copying or a shared input adds confidence without adding evidence."
+
+[resolving_evidence]
+text = "Each confirmation traced to its own data and reasoning, with shared ones counted once."
+
+[[reopen]]
+fact = "independent_confirmations"
+change = "any"
+
+[[fixtures]]
+name = "five echoes of one note"
+expect = "triggered"
+facts = { confirmations_cited = 5, independent_confirmations = 1 }
+
+[[fixtures]]
+name = "all independent"
+expect = "clear"
+facts = { confirmations_cited = 3, independent_confirmations = 3 }
+
+[[fixtures]]
+name = "not traced"
+expect = "insufficient_context"
+facts = { confirmations_cited = 4 }

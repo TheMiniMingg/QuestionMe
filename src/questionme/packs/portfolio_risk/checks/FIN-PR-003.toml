@@ -1,0 +1,81 @@
+id = "FIN-PR-003"
+title = "Leveraged or inverse ETF held as if it tracks the multiple"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["tail_risk_and_decay"]
+sources = ["cheng-madhavan-2009", "avellaneda-zhang-2010", "sec-finra-2009-leveraged-etfs", "finra-notice-09-31"]
+
+[applies_when]
+text = "A position or plan uses a leveraged or inverse ETF that resets daily."
+target_tags = ["portfolio", "etf", "trade", "engine"]
+
+[[context_needed]]
+fact = "leveraged_etf_positions"
+type = "int"
+source = "tool"
+description = "Open or planned positions in daily-reset leveraged or inverse ETFs."
+
+[[context_needed]]
+fact = "longest_holding_days"
+type = "int"
+source = "tool"
+description = "Longest planned or actual holding period of those positions, in trading days."
+
+[[context_needed]]
+fact = "decay_vs_target"
+type = "float"
+source = "tool"
+description = "Replayed fund return minus leverage x index return over a comparable past holding period (decimal)."
+
+[investigate]
+steps = [
+  "List positions in daily-reset leveraged or inverse funds and their holding periods.",
+  "Replay the fund's daily-reset return against leverage x the index over past windows of the same length.",
+  "Report the gap and how it grows with volatility.",
+]
+calcs = ["leveraged_etf_decay", "realised_volatility"]
+
+[trigger]
+expr = "leveraged_etf_positions > 0 and longest_holding_days > 5 and abs(decay_vs_target) > 0.02"
+text = "A daily-reset leveraged or inverse fund is held for more than a week and has strayed more than 2 points from its multiple over such periods."
+
+[finding]
+pattern = "Leveraged or inverse ETF positions: {leveraged_etf_positions}; longest hold: {longest_holding_days} trading days; replayed gap from the multiple: {decay_vs_target}."
+
+[question]
+pattern = "Is the plan built on the fund returning its stated multiple of the index over the whole hold, and if so should it use a shorter hold or a different instrument?"
+why_it_matters = "Over multi-day holds a daily-reset fund can lose money even when the index moves the right way, because the gap grows with volatility."
+
+[resolving_evidence]
+text = "A plan and exits stated in the fund's own path-dependent terms, or holds kept short enough that the gap is small."
+
+[[reopen]]
+fact = "decay_vs_target"
+change = "absolute"
+threshold = 0.02
+
+[[reopen]]
+fact = "longest_holding_days"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "3x fund held a month in a choppy market"
+expect = "triggered"
+facts = { leveraged_etf_positions = 1, longest_holding_days = 21, decay_vs_target = -0.07 }
+
+[[fixtures]]
+name = "held intraday"
+expect = "clear"
+facts = { leveraged_etf_positions = 2, longest_holding_days = 1, decay_vs_target = -0.05 }
+
+[[fixtures]]
+name = "no leveraged funds"
+expect = "clear"
+facts = { leveraged_etf_positions = 0 }
+
+[[fixtures]]
+name = "gap not replayed"
+expect = "insufficient_context"
+facts = { leveraged_etf_positions = 1, longest_holding_days = 30 }

@@ -1,0 +1,58 @@
+id = "FIN-EE-002"
+title = "A plan relies on an estimated event date"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["earnings_moves_and_options"]
+sources = ["ball-brown-1968", "savor-wilson-2016"]
+
+[applies_when]
+text = "A trade is timed around an earnings or corporate event date."
+target_tags = ["trade", "events", "options"]
+
+[[context_needed]]
+fact = "unconfirmed_events_relied_on"
+type = "int"
+source = "tool"
+description = "Events inside holding periods whose dates are estimates, not confirmed by the company or exchange."
+
+[investigate]
+steps = [
+  "For each event in the holding period, find whether the date was announced by the company or exchange or projected by a data vendor.",
+  "Count estimated dates that the timing depends on.",
+]
+calcs = ["event_overlap"]
+
+[trigger]
+expr = "unconfirmed_events_relied_on > 0"
+text = "The timing depends on at least one event date that is only an estimate."
+
+[finding]
+pattern = "Event dates inside holding periods that are estimates: {unconfirmed_events_relied_on}."
+
+[question]
+pattern = "If the company announces a date earlier or later than the estimate, does the trade still work, and should the option expiry be chosen to cover either case?"
+why_it_matters = "Estimated dates move; an option that expires the day before the real announcement misses the event it was bought for."
+
+[resolving_evidence]
+text = "Confirmed dates, or expiries and exits chosen to work for the whole plausible window."
+
+[[reopen]]
+fact = "unconfirmed_events_relied_on"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "estimated earnings date"
+expect = "triggered"
+facts = { unconfirmed_events_relied_on = 1 }
+
+[[fixtures]]
+name = "confirmed"
+expect = "clear"
+facts = { unconfirmed_events_relied_on = 0 }
+
+[[fixtures]]
+name = "not checked"
+expect = "insufficient_context"
+facts = {  }

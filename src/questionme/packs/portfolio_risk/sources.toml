@@ -1,0 +1,135 @@
+[[source]]
+key = "maillard-roncalli-teiletche-2010"
+kind = "paper"
+authors = ["Sebastien Maillard", "Thierry Roncalli", "Jerome Teiletche"]
+year = 2010
+title = "The properties of equally weighted risk contribution portfolios"
+venue = "Journal of Portfolio Management 36(4): 60-70"
+
+[[source]]
+key = "choueifaty-coignard-2008"
+kind = "paper"
+authors = ["Yves Choueifaty", "Yves Coignard"]
+year = 2008
+title = "Toward maximum diversification"
+venue = "Journal of Portfolio Management 35(1): 40-51"
+
+[[source]]
+key = "meucci-2009-diversification"
+kind = "paper"
+authors = ["Attilio Meucci"]
+year = 2009
+title = "Managing diversification"
+venue = "Risk 22(5): 74-79"
+
+[[source]]
+key = "grinold-kahn-2000"
+kind = "book"
+authors = ["Richard C. Grinold", "Ronald N. Kahn"]
+year = 2000
+title = "Active Portfolio Management (2nd edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "cheng-madhavan-2009"
+kind = "paper"
+authors = ["Minder Cheng", "Ananth Madhavan"]
+year = 2009
+title = "The dynamics of leveraged and inverse exchange-traded funds"
+venue = "Journal of Investment Management 7(4): 43-62"
+
+[[source]]
+key = "avellaneda-zhang-2010"
+kind = "paper"
+authors = ["Marco Avellaneda", "Stanley Zhang"]
+year = 2010
+title = "Path-dependence of leveraged ETF returns"
+venue = "SIAM Journal on Financial Mathematics 1(1): 586-603"
+
+[[source]]
+key = "sec-finra-2009-leveraged-etfs"
+kind = "regulator"
+year = 2009
+title = "Leveraged and Inverse ETFs: Specialized Products with Extra Risks for Buy-and-Hold Investors (investor alert)"
+venue = "SEC and FINRA"
+url = "https://www.sec.gov/investor/pubs/leveragedetfs-alert.htm"
+
+[[source]]
+key = "finra-notice-09-31"
+kind = "regulator"
+year = 2009
+title = "Regulatory Notice 09-31: Non-Traditional ETFs"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/09-31"
+
+[[source]]
+key = "grossman-zhou-1993"
+kind = "paper"
+authors = ["Sanford J. Grossman", "Zhongquan Zhou"]
+year = 1993
+title = "Optimal investment strategies for controlling drawdowns"
+venue = "Mathematical Finance 3(3): 241-276"
+
+[[source]]
+key = "chekhlov-uryasev-zabarankin-2005"
+kind = "paper"
+authors = ["Alexei Chekhlov", "Stanislav Uryasev", "Michael Zabarankin"]
+year = 2005
+title = "Drawdown measure in portfolio optimization"
+venue = "International Journal of Theoretical and Applied Finance 8(1): 13-58"
+
+[[source]]
+key = "magdon-ismail-atiya-2004"
+kind = "paper"
+authors = ["Malik Magdon-Ismail", "Amir F. Atiya"]
+year = 2004
+title = "Maximum drawdown"
+venue = "Risk 17(10): 99-102"
+
+[[source]]
+key = "maclean-thorp-ziemba-2011"
+kind = "book"
+authors = ["Leonard C. MacLean", "Edward O. Thorp", "William T. Ziemba"]
+year = 2011
+title = "The Kelly Capital Growth Investment Criterion: Theory and Practice"
+venue = "World Scientific"
+
+[[source]]
+key = "brunnermeier-pedersen-2009"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Lasse Heje Pedersen"]
+year = 2009
+title = "Market liquidity and funding liquidity"
+venue = "Review of Financial Studies 22(6): 2201-2238"
+
+[[source]]
+key = "khandani-lo-2011"
+kind = "paper"
+authors = ["Amir E. Khandani", "Andrew W. Lo"]
+year = 2011
+title = "What happened to the quants in August 2007? Evidence from factors and transactions data"
+venue = "Journal of Financial Markets 14(1): 1-46"
+
+[[source]]
+key = "ang-chen-2002"
+kind = "paper"
+authors = ["Andrew Ang", "Joseph Chen"]
+year = 2002
+title = "Asymmetric correlations of equity portfolios"
+venue = "Journal of Financial Economics 63(3): 443-494"
+
+[[source]]
+key = "frb-regulation-t"
+kind = "regulator"
+year = 2026
+title = "Regulation T: Credit by Brokers and Dealers (12 CFR Part 220), current text"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.ecfr.gov/current/title-12/chapter-II/subchapter-A/part-220"
+
+[[source]]
+key = "finra-rule-4210"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 4210: Margin Requirements, current text"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"

@@ -1,0 +1,65 @@
+id = "FIN-OF-003"
+title = "One leg of a spread read as a directional bet"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["trade_side", "volume_and_information"]
+sources = ["lakonishok-et-al-2007", "lee-ready-1991"]
+
+[applies_when]
+text = "A single option print is cited as a directional bet."
+target_tags = ["options", "flow", "signal"]
+
+[[context_needed]]
+fact = "flow_read_directional"
+type = "bool"
+source = "tool"
+description = "Whether the cited print is read as a directional bet."
+
+[[context_needed]]
+fact = "matching_leg_prints"
+type = "int"
+source = "tool"
+description = "Prints in other strikes or expiries of the same underlying at the same time and size, which suggest a spread, roll or hedge."
+
+[investigate]
+steps = [
+  "Search the tape for prints in the same underlying within a few seconds of the cited trade.",
+  "Match sizes and look for spread or combination condition codes.",
+  "Combine matched legs and compute the package's net delta and payoff.",
+]
+calcs = ["trade_side_classification", "payoff_decomposition"]
+
+[trigger]
+expr = "flow_read_directional and matching_leg_prints > 0"
+text = "The cited print has matching prints in other series that make it look like part of a package."
+
+[finding]
+pattern = "Prints matching the cited trade in time and size: {matching_leg_prints}."
+
+[question]
+pattern = "This print has matching trades in other strikes or expiries; read as one package, which way does it actually lean?"
+why_it_matters = "A call bought as part of a spread, roll or collar can carry little or the opposite directional exposure."
+
+[resolving_evidence]
+text = "The package reconstructed from matched legs, with its net delta and payoff."
+
+[[reopen]]
+fact = "matching_leg_prints"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "call leg of a call spread"
+expect = "triggered"
+facts = { flow_read_directional = true, matching_leg_prints = 1 }
+
+[[fixtures]]
+name = "standalone print"
+expect = "clear"
+facts = { flow_read_directional = true, matching_leg_prints = 0 }
+
+[[fixtures]]
+name = "tape not searched"
+expect = "insufficient_context"
+facts = { flow_read_directional = true }

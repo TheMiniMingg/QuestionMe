@@ -1,0 +1,103 @@
+[[source]]
+key = "ball-brown-1968"
+kind = "paper"
+authors = ["Ray Ball", "Philip Brown"]
+year = 1968
+title = "An empirical evaluation of accounting income numbers"
+venue = "Journal of Accounting Research 6(2): 159-178"
+
+[[source]]
+key = "bernard-thomas-1989"
+kind = "paper"
+authors = ["Victor L. Bernard", "Jacob K. Thomas"]
+year = 1989
+title = "Post-earnings-announcement drift: Delayed price response or risk premium?"
+venue = "Journal of Accounting Research 27 (Supplement): 1-36"
+
+[[source]]
+key = "hirshleifer-lim-teoh-2009"
+kind = "paper"
+authors = ["David Hirshleifer", "Sonya Seongyeon Lim", "Siew Hong Teoh"]
+year = 2009
+title = "Driven to distraction: Extraneous events and underreaction to earnings news"
+venue = "Journal of Finance 64(5): 2289-2325"
+
+[[source]]
+key = "savor-wilson-2016"
+kind = "paper"
+authors = ["Pavel Savor", "Mungo Wilson"]
+year = 2016
+title = "Earnings announcements and systematic risk"
+venue = "Journal of Finance 71(1): 83-138"
+
+[[source]]
+key = "cohen-frazzini-2008"
+kind = "paper"
+authors = ["Lauren Cohen", "Andrea Frazzini"]
+year = 2008
+title = "Economic links and predictable returns"
+venue = "Journal of Finance 63(4): 1977-2011"
+
+[[source]]
+key = "field-hanka-2001"
+kind = "paper"
+authors = ["Laura Casares Field", "Gordon Hanka"]
+year = 2001
+title = "The expiration of IPO share lockups"
+venue = "Journal of Finance 56(2): 471-500"
+
+[[source]]
+key = "shleifer-1986"
+kind = "paper"
+authors = ["Andrei Shleifer"]
+year = 1986
+title = "Do demand curves for stocks slope down?"
+venue = "Journal of Finance 41(3): 579-590"
+
+[[source]]
+key = "harris-gurel-1986"
+kind = "paper"
+authors = ["Lawrence Harris", "Eitan Gurel"]
+year = 1986
+title = "Price and volume effects associated with changes in the S&P 500 list: New evidence for the existence of price pressures"
+venue = "Journal of Finance 41(4): 815-829"
+
+[[source]]
+key = "petajisto-2011"
+kind = "paper"
+authors = ["Antti Petajisto"]
+year = 2011
+title = "The index premium and its hidden cost for index funds"
+venue = "Journal of Empirical Finance 18(2): 271-288"
+
+[[source]]
+key = "ni-pearson-poteshman-2005"
+kind = "paper"
+authors = ["Sophie Xiaoyan Ni", "Neil D. Pearson", "Allen M. Poteshman"]
+year = 2005
+title = "Stock price clustering on option expiration dates"
+venue = "Journal of Financial Economics 78(1): 49-87"
+
+[[source]]
+key = "stoll-whaley-1987"
+kind = "paper"
+authors = ["Hans R. Stoll", "Robert E. Whaley"]
+year = 1987
+title = "Program trading and expiration-day effects"
+venue = "Financial Analysts Journal 43(2): 16-28"
+
+[[source]]
+key = "elton-gruber-1970"
+kind = "paper"
+authors = ["Edwin J. Elton", "Martin J. Gruber"]
+year = 1970
+title = "Marginal stockholder tax rates and the clientele effect"
+venue = "Review of Economics and Statistics 52(1): 68-74"
+
+[[source]]
+key = "kalay-1982"
+kind = "paper"
+authors = ["Avner Kalay"]
+year = 1982
+title = "The ex-dividend day behavior of stock prices: A re-examination of the clientele effect"
+venue = "Journal of Finance 37(4): 1059-1070"
