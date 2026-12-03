@@ -120,12 +120,12 @@ def test_unknown_function(sb: SubprocessSandbox) -> None:
     assert "no tested calculation" in (out.error or "")
 
 
-def test_model_written_code_is_refused(sb: SubprocessSandbox) -> None:
-    with pytest.raises(SandboxError, match="step 6"):
+def test_model_written_requests_must_be_well_formed(sb: SubprocessSandbox) -> None:
+    with pytest.raises(SandboxError, match=r"model\.code_"):
         sb.run(CalcRequest(function="a.b", inputs={}, origin=CodeOrigin.MODEL_WRITTEN, code="1"))
-    with pytest.raises(SandboxError, match="step 6"):
+    with pytest.raises(SandboxError, match="must not carry code"):
         sb.run(CalcRequest(function="a.b", inputs={}, code="print(1)"))
-    with pytest.raises(SandboxError, match="step 6"):
+    with pytest.raises(SandboxError, match="only in the isolated sandbox"):
         InProcessRunner().run(
             CalcRequest(function="a.b", inputs={}, origin=CodeOrigin.MODEL_WRITTEN, code="1")
         )

@@ -51,6 +51,8 @@ class EngineConfig:
     packs: Sequence[Pack] = ()
     calc: CalcRegistry | None = None
     sandbox: SandboxRunner | None = None
+    model_code: bool = True
+    """Offer model-written calculations when ``sandbox`` runs them under OS isolation."""
     require_exams: bool = True
     """Only switch on domains whose exam the model has passed (Roadmap v3 competence gate)."""
     settings: LoopSettings = field(default_factory=LoopSettings)
@@ -68,7 +70,13 @@ def build_engine(
 ) -> ReviewEngine:
     """A fresh engine for one review run (components hold per-run state)."""
     meter = BudgetMeter(review.budget)
-    toolbox = ToolBox(config.connectors, calc=config.calc, sandbox=config.sandbox, meter=meter)
+    toolbox = ToolBox(
+        config.connectors,
+        calc=config.calc,
+        sandbox=config.sandbox,
+        meter=meter,
+        model_code=config.model_code,
+    )
     client = ModelClient(
         config.provider, config.model, store=store, meter=meter, review_id=review.id
     )

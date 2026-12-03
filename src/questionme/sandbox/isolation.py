@@ -118,11 +118,7 @@ def linux_hide_plan(hide: Sequence[str], keep: Sequence[str]) -> str:
         if "\n" in p or not os.path.isabs(p):
             raise ValueError(f"sandbox: bad path for the Linux hide plan: {p!r}")
     hides = sorted(
-        {
-            os.path.realpath(h)
-            for h in hide
-            if os.path.isdir(h) and os.access(h, os.R_OK | os.X_OK)
-        },
+        {os.path.realpath(h) for h in hide if os.path.isdir(h) and os.access(h, os.R_OK | os.X_OK)},
         key=len,
     )
     keeps = sorted({os.path.realpath(k) for k in keep if os.path.exists(k)}, key=len)

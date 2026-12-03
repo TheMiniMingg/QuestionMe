@@ -144,6 +144,13 @@ class BackupSettings(QMModel):
         return ensure_outside_git(value, "backup folder")
 
 
+class SandboxSettings(QMModel):
+    model_code: bool = True
+    """Let reviews write short calculations of their own when no tested function fits. They
+    run only under OS isolation (macOS sandbox-exec, Linux user namespaces or Docker) in
+    strict mode, and are labelled model-written wherever they appear."""
+
+
 class SourcePolicy(StrEnum):
     """Whether content from a source may be sent to a model."""
 
@@ -164,6 +171,7 @@ class Settings(QMModel):
     prices: list[PriceOverride] = Field(default_factory=list)
     sec_edgar: SecEdgarContact | None = None
     backup: BackupSettings = Field(default_factory=BackupSettings)
+    sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources

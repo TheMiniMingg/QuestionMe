@@ -25,6 +25,7 @@ from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.loop import DefaultClarifier
 from questionme.review.tools import ToolBox, item_text
 from questionme.review.untrusted import clean, quote, quote_json
+from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
     CheckedItem,
     Claim,
@@ -524,10 +525,12 @@ class ModelHypothesisGenerator:
 
 
 class CallOut(StepOutput):
-    tool: Literal["list", "fetch", "calc"]
+    tool: Literal["list", "fetch", "calc", "code"]
     locator: str | None = None
     function: str | None = None
     inputs: dict[str, JSONValue] | None = None
+    code: str | None = None
+    """For ``tool="code"`` only: Python defining ``compute(inputs)``."""
     why: str = ""
 
 
@@ -586,6 +589,8 @@ class ToolInvestigator:
             why = clean(call.why, 300) or hypothesis.statement[:300]
             if call.tool == "calc" and call.function:
                 outcome = await self.toolbox.calc(call.function, call.inputs or {})
+            elif call.tool == "code" and call.code and self.toolbox.model_code_enabled:
+                outcome = await self.toolbox.calc_code(call.code, call.inputs or {})
             elif call.tool == "list" and call.locator:
                 outcome = await self.toolbox.list_items(call.locator)
             elif call.tool == "fetch" and call.locator:
@@ -762,6 +767,7 @@ class ModelAsker:
             {
                 "calc_ref": ref,
                 "function": r.function,
+                "model_written": r.origin is CodeOrigin.MODEL_WRITTEN,
                 "output_keys": sorted((r.outputs or {}).keys()),
             }
             for ref, r in results.items()
@@ -791,9 +797,12 @@ class ModelAsker:
                 result = results.get(f.calc_ref)
                 if result is None or not result.outputs or f.output_key not in result.outputs:
                     continue
+                label = clean(f.label, 160) or f.output_key
+                if result.origin is CodeOrigin.MODEL_WRITTEN:
+                    label += " (model-written calculation)"
                 figures.append(
                     Figure(
-                        label=clean(f.label, 200) or f.output_key,
+                        label=label,
                         value=format_value(result.outputs[f.output_key]),
                         calc_ref=f.calc_ref,
                     )
