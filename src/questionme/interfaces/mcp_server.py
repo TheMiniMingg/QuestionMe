@@ -12,8 +12,11 @@ Tools:
   table, comparison, timeline, diagram, worked example or marked code excerpt) as an image,
   plus its text version and the path of a page to open. Most questions are plain text.
 * ``respond`` records a response to a question. It is always stored as a **proposal**:
-  only the user's own taps change a question, and an assistant cannot tap for them. The
-  user accepts a proposal with ``questionme respond --accept <response id>``.
+  only the user's own taps change a question, and an assistant cannot tap for them. When
+  the Claude app supports MCP elicitation, the server then asks the user directly, in a
+  confirmation form the app shows (the model cannot fill it in), and the user's click makes
+  it their own response in one step. Otherwise the user accepts it on the local web page
+  (``questionme open``) or with ``questionme respond --accept <response id>``.
 * ``cancel_review`` stops a queued or running review.
 * ``log_problem`` records a problem the user hit and suggests earlier questions that may
   have named it. A link it proposes counts only once the user accepts it
@@ -32,9 +35,15 @@ import logging
 import threading
 from typing import Annotated, Any, Literal
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ImageContent, TextContent, ToolAnnotations
-from pydantic import Field
+from mcp.server.fastmcp import Context, FastMCP
+from mcp.types import (
+    ClientCapabilities,
+    ElicitationCapability,
+    ImageContent,
+    TextContent,
+    ToolAnnotations,
+)
+from pydantic import BaseModel, Field, create_model
 
 from questionme.jobs.runner import JobRunner, recover_interrupted
 from questionme.review import service
@@ -145,6 +154,55 @@ def _on_accept(kind: ResponseKind) -> str:
         ResponseKind.ANSWER: "the answer becomes context for the next review",
         ResponseKind.REOPEN: "open again",
     }[kind]
+
+
+#: How each response reads in the confirmation form the app shows the user.
+TAP_LABELS: dict[ResponseKind, str] = {
+    ResponseKind.THUMBS_UP: "👍 Addressed, nothing to do",
+    ResponseKind.THUMBS_DOWN: "👎 Addressed, needs work",
+    ResponseKind.GOOD_QUESTION: "! Good question",
+    ResponseKind.DISMISS: "Dismiss: a bad question",
+    ResponseKind.DEFER: "Later",
+    ResponseKind.ANSWER: "Answer",
+    ResponseKind.REOPEN: "Open it again",
+}
+#: Tag on a response the user confirmed in the app's form (so it can be told apart later).
+CONFIRMED_IN_APP = "confirmed_in_app"
+
+
+class _Confirm(BaseModel):
+    confirm: bool = Field(default=True, description="Yes, record this as my answer")
+
+
+def _confirm_form(kind: ResponseKind, reason: str | None) -> type[BaseModel]:
+    """The form the app shows. A dismissal lets the user edit the reason in place."""
+    if kind is not ResponseKind.DISMISS:
+        return _Confirm
+    return create_model(
+        "ConfirmDismiss",
+        confirm=(bool, Field(default=True, description="Yes, dismiss it")),
+        reason=(
+            str,
+            Field(default=reason or "", max_length=2000, description="Why (optional)"),
+        ),
+    )
+
+
+def _can_confirm_in_app(ctx: Context[Any, Any, Any] | None) -> bool:
+    """True when the connected app can show the user a form (MCP elicitation)."""
+    if ctx is None:
+        return False
+    try:
+        return ctx.session.check_client_capability(
+            ClientCapabilities(elicitation=ElicitationCapability())
+        )
+    except Exception:  # no session (called outside a request) or an older client
+        return False
+
+
+def _short_text(text: str, limit: int = 300) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def create_server(
@@ -402,7 +460,7 @@ def create_server(
             idempotentHint=False,
         )
     )
-    def respond(
+    async def respond(
         question_id: str,
         response: Annotated[
             Literal[
@@ -424,8 +482,11 @@ def create_server(
             list[str] | None,
             Field(description="Optional tags, such as changed_my_decision."),
         ] = None,
+        ctx: Context[Any, Any, Any] | None = None,
     ) -> dict[str, Any]:
-        """Record a proposed response. It changes nothing until the user accepts it."""
+        """Record the user's response. It is stored as a proposal; when the app can show a
+        confirmation form, the user is asked there and their click makes it their own.
+        Call this when the user tells you their answer; never decide it for them."""
         store = state.ready()
         kind = RESPONSES[response]
         if kind is ResponseKind.ANSWER and not note:
@@ -442,16 +503,96 @@ def create_server(
             )
         except service.NotFoundError as exc:
             return _error(str(exc))
+        proposal_id = result.response.id
+        if not result.applied and _can_confirm_in_app(ctx):
+            assert ctx is not None
+            confirmed = await _ask_user(ctx, store, result.question, kind, note, reason)
+            if confirmed is not None:
+                final_reason, ok = confirmed
+                if ok:
+                    try:
+                        mine = _accept_confirmed(store, proposal_id, final_reason)
+                    except (service.NotFoundError, ValueError, PermissionError) as exc:
+                        log.warning("could not accept a confirmed response: %s", exc)
+                    else:
+                        return _wrap(
+                            {
+                                "response_id": mine.response.id,
+                                "recorded_as": "the user's own response (confirmed in the app)",
+                                "applied": mine.applied,
+                                "question_status": mine.question.status.value,
+                                "effect": _on_accept(kind),
+                            }
+                        )
+                else:
+                    return _wrap(
+                        {
+                            "response_id": proposal_id,
+                            "recorded_as": "proposal",
+                            "applied": False,
+                            "question_status": result.question.status.value,
+                            "user_declined": "The user did not confirm it in the app; the "
+                            "question is unchanged. Ask them what they meant.",
+                        }
+                    )
         return _wrap(
             {
-                "response_id": result.response.id,
+                "response_id": proposal_id,
                 "recorded_as": "proposal",
                 "applied": result.applied,
                 "question_status": result.question.status.value,
-                "to_confirm": "Only the user's own taps count. They can accept it with: "
-                f"questionme respond --accept {result.response.id}",
+                "to_confirm": "Only the user's own taps count. They can accept it on the "
+                "QuestionMe page (`questionme open`) or with: "
+                f"questionme respond --accept {proposal_id}",
                 "on_accept": _on_accept(kind),
             }
+        )
+
+    async def _ask_user(
+        ctx: Context[Any, Any, Any],
+        store: Store,
+        question: Any,
+        kind: ResponseKind,
+        note: str | None,
+        reason: str | None,
+    ) -> tuple[str | None, bool] | None:
+        """Ask the user in the app. ``(reason, confirmed)``, or ``None`` if the app could not
+        show the form (the response stays a proposal)."""
+        lines = [
+            "QuestionMe: record this as your answer?",
+            "",
+            f"Question: {_short_text(question.text)}",
+            f"Your answer: {TAP_LABELS[kind]}",
+        ]
+        if note:
+            lines.append(f"Note: {_short_text(note, 500)}")
+        try:
+            outcome = await ctx.elicit("\n".join(lines), _confirm_form(kind, reason))
+        except Exception as exc:  # the app refused or timed out: keep the proposal
+            log.info("confirmation form not shown: %s", type(exc).__name__)
+            return None
+        if outcome.action != "accept":
+            return (reason, False) if outcome.action == "decline" else None
+        data = outcome.data
+        ok = bool(getattr(data, "confirm", False))
+        new_reason = getattr(data, "reason", reason)
+        return ((new_reason or None) if isinstance(new_reason, str) else reason), ok
+
+    def _accept_confirmed(
+        store: Store, proposal_id: str, reason: str | None
+    ) -> service.RespondResult:
+        proposal = store.responses.require(proposal_id)
+        user = Actor.user(service.os_user())
+        tags = list(dict.fromkeys([*proposal.tags, CONFIRMED_IN_APP]))[:10]
+        return service.respond(
+            store,
+            proposal.question_id,
+            proposal.kind,
+            responder=user,
+            note=proposal.note,
+            reason=reason if proposal.kind is ResponseKind.DISMISS else None,
+            tags=tags,
+            revision_of=proposal.id,
         )
 
     @mcp.tool(
