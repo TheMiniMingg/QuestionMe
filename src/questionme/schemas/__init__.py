@@ -7,6 +7,7 @@ See ``docs/contracts.md`` for the rules on changing anything in this package.
 from questionme.schemas.claim import Claim, ClaimKind, ClaimProvenance, ClaimStatus
 from questionme.schemas.common import (
     DOMAIN_BY_NUMBER,
+    DOMAIN_INFO,
     DOMAIN_NUMBER,
     DOMAIN_WAVE,
     ID_PREFIXES,
@@ -15,6 +16,7 @@ from questionme.schemas.common import (
     Actor,
     ActorKind,
     Domain,
+    DomainInfo,
     JSONValue,
     QMModel,
     Record,
@@ -87,6 +89,7 @@ RECORD_TYPES: tuple[type[Record], ...] = (
 __all__ = [
     "DEPTH_QUESTION_RANGE",
     "DOMAIN_BY_NUMBER",
+    "DOMAIN_INFO",
     "DOMAIN_NUMBER",
     "DOMAIN_WAVE",
     "ID_PREFIXES",
@@ -108,6 +111,7 @@ __all__ = [
     "Decision",
     "DecisionKind",
     "Domain",
+    "DomainInfo",
     "Evidence",
     "EvidenceStatus",
     "ExamResult",
