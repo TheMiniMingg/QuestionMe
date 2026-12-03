@@ -12,11 +12,13 @@ Other workstreams plug in here:
 from __future__ import annotations
 
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from questionme.connectors.base import Connector
+from questionme.memory.hooks import MemoryHooks
+from questionme.memory.reopen import ReopenCheck
 from questionme.models.base import ModelProvider
 from questionme.packs.base import Pack
 from questionme.review.base import HypothesisGenerator
@@ -53,6 +55,8 @@ class EngineConfig:
     """Only switch on domains whose exam the model has passed (Roadmap v3 competence gate)."""
     settings: LoopSettings = field(default_factory=LoopSettings)
     log_dir: Path | None = None
+    memory: bool = True
+    """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
 
 
 def build_engine(
@@ -78,6 +82,15 @@ def build_engine(
     generators.append(
         ModelHypothesisGenerator(client, knowledge=index.knowledge_digest if len(index) else None)
     )
+    memory = (
+        MemoryHooks(
+            store,
+            facts_for=lambda hid: pack_eval.facts.get(hid),
+            reopen_rule_for=_reopen_rule(index),
+        )
+        if config.memory
+        else None
+    )
     return ReviewEngine(
         framer=ModelFramer(client, toolbox, store=store),
         generators=generators,
@@ -95,4 +108,20 @@ def build_engine(
         settings=config.settings,
         cancel_event=cancel_event,
         log_dir=config.log_dir or store.path.parent / "review-logs",
+        memory=memory,
     )
+
+
+def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:
+    """A check's ``should_reopen`` (W7's loader objects have it), if it has one."""
+
+    def rule(check_id: str) -> ReopenCheck | None:
+        found = index.check(check_id)
+        if found is None:
+            return None
+        should_reopen = getattr(found[1], "should_reopen", None)
+        if not callable(should_reopen):
+            return None
+        return lambda old, new: bool(should_reopen(old, new))
+
+    return rule

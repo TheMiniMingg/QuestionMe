@@ -3,7 +3,8 @@
 * :meth:`JobRunner.submit` claims a queued review (queued -> running, with an optimistic
   version check so two processes never run the same review) and schedules it.
 * :func:`recover_interrupted` marks reviews left ``running`` by a process that stopped as
-  failed, so they never sit "running" forever, and returns queued ones to pick up.
+  failed, so they never sit "running" forever, queues a review that resumes each one
+  (``memory.resume``), and returns queued ones to pick up.
 """
 
 from __future__ import annotations
@@ -27,7 +28,9 @@ STALE_GRACE = timedelta(minutes=5)
 
 
 def recover_interrupted(store: Store, *, active: set[str] | None = None) -> list[str]:
-    """Fail abandoned running reviews; return the ids of queued reviews to run."""
+    """Fail abandoned running reviews, queue their resumption, return queued ids to run."""
+    from questionme.memory.resume import queue_resume
+
     active = active or set()
     now = utcnow()
     for review in store.reviews.find(status=ReviewStatus.RUNNING):
@@ -36,19 +39,25 @@ def recover_interrupted(store: Store, *, active: set[str] | None = None) -> list
         started = review.started_at or review.created_at
         if now - started < timedelta(seconds=review.budget.max_seconds) + STALE_GRACE:
             continue  # may still be running in another process
+        resumable = review.resumed_from is None
         try:
-            store.reviews.update(
+            failed = store.reviews.update(
                 review.model_copy(
                     update={
                         "status": ReviewStatus.FAILED,
                         "finished_at": now,
                         "error": "interrupted: the process running this review stopped; "
-                        "start the review again",
+                        + (
+                            "a new review picks up its work"
+                            if resumable
+                            else "it was already a resumed review, so start it again"
+                        ),
                     }
                 )
             )
         except VersionConflictError:
             continue
+        queue_resume(store, failed)
     return [r.id for r in store.reviews.find(status=ReviewStatus.QUEUED)]
 
 

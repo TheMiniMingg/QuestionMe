@@ -10,12 +10,15 @@ exam against a model. It lives in `src/questionme/exams/`.
   only `GenContext.calc` produces: it runs a registered, tested function (W5's
   `questionme.calc`) through a sandbox runner and tags every number in the output with
   that run's `calc:` reference. A plain float is refused, and so is a number derived by
-  hand from a computed one (arithmetic on a `Computed` returns a plain `float`).
+  hand from a computed one (arithmetic on a `Computed` returns a plain `float`). Each
+  numeric key is checked against the output of the call it cites, and an input the call
+  merely echoes back does not count.
 - **The answer check is the one the spec names.** For `answer_check = "calc:<capability>"`
   every item must call at least one function that `calc.capabilities.functions_for`
   lists for that capability. `rubric:<name>` families are graded on choices and flags.
 - **Fresh and reproducible.** Each run gets new numbers from its seed; the same seed gives
-  the same items. Generators draw randomness only from `ctx.rng` or `ctx.np_rng`.
+  the same prompts and answer keys. The `calc:` references are provenance for each run's
+  calculations, so they differ between runs. Generators draw randomness only from `ctx.rng` or `ctx.np_rng`.
 - **Held-out items stay private.** They live in the private repo and are passed to
   `run_exam(..., items=...)`, which marks the result `held_out`.
 
@@ -26,7 +29,7 @@ imported automatically (names starting with `_` are helpers); a private package 
 generators through the `questionme.exams` entry-point group.
 
 ```python
-from questionme.exams import GenContext, ItemDraft, flag, generator, number
+from questionme.exams import ExamGenerationError, GenContext, ItemDraft, flag, generator, number
 
 
 @generator("PR-EX-02")
@@ -36,6 +39,9 @@ def drawdown_limit(ctx: GenContext) -> ItemDraft:
         equity.append(round(equity[-1] * (1 + ctx.rng.gauss(0.0004, 0.012)), 4))
     limit = round(ctx.rng.uniform(0.08, 0.2), 2)
     out = ctx.calc("risk.drawdown", {"values": equity})
+    if abs(out["max_drawdown"] - limit) <= 0.01 * limit:
+        # A number right within its tolerance could fall either side of the limit.
+        raise ExamGenerationError("drawdown too close to the limit; draw again")
     return ItemDraft(
         prompt=f"An account stops trading at a {limit:.0%} drawdown from its peak ...",
         data={"equity": equity},
@@ -59,9 +65,9 @@ Answer kinds:
 
 | Builder | Model returns | Graded as |
 |---|---|---|
-| `number(name, computed, rel_tol=, abs_tol=)` | a number (or numeric string) | within tolerance |
+| `number(name, computed, rel_tol=, abs_tol=)` | a number (or numeric string; commas only as thousands separators) | within tolerance; a key at or near zero needs `abs_tol` |
 | `choice(name, value, options)` | one option | case-insensitive match |
-| `flag(name, value)` | `true`/`false` | exact |
+| `flag(name, value)` | `true`/`false` (or `"yes"`/`"no"`) | must match |
 | `pick(name, values, options)` | a list of options | exact set |
 
 An item is correct only when every key is right. Say units in `describe` ("as a decimal,
@@ -81,5 +87,9 @@ run = await run_exam(pack.exam(), provider, "claude-...", seed=20261203)
 run.result  # ExamResult: exact model version, score, pass/fail, cost record ids
 ```
 
-Each item goes to the model once at temperature 0 with a JSON answer schema. Exams on a
+Each item goes to the model once at temperature 0 with a JSON answer schema. A reply
+that cannot be parsed grades as wrong. If the run stops part-way (a provider error, or
+answers from more than one model version), `ExamRunAborted.cost_records` still holds a
+record for every call made. Held-out items are checked first: each must belong to one of
+the pack's families and carry a well-formed answer key. Exams on a
 real model run on the user's own machine with their own key; tests use the mock provider.
