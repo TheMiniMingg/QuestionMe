@@ -24,6 +24,7 @@ from questionme.schemas import (
     Hypothesis,
     HypothesisKind,
     HypothesisStatus,
+    Problem,
     Question,
     QuestionCategory,
     QuestionProvenance,
@@ -183,6 +184,17 @@ def response(
     )
 
 
+def problem(t: Target, q: Question | None = None) -> Problem:
+    return Problem(
+        id=Problem.make_id(),
+        title="FAKE fills came in far below the model price",
+        target_id=t.id,
+        reported_by=Actor.user(),
+        earlier_question_id=q.id if q else None,
+        linked_by=Actor.user() if q else None,
+    )
+
+
 def exam_result() -> ExamResult:
     return ExamResult(
         id=ExamResult.make_id(),
@@ -231,6 +243,7 @@ def one_of_each() -> list[Record]:
         finding(t, settled, e.id),
         q,
         response(q),
+        problem(t, q),
         exam_result(),
         cost_record(),
     ]

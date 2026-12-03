@@ -16,7 +16,15 @@ from typing import ClassVar, Self
 
 from pydantic import AwareDatetime, Field, model_validator
 
-from questionme.schemas.common import Domain, Record, RecordId, Severity, SourceRef, utcnow
+from questionme.schemas.common import (
+    Domain,
+    JSONValue,
+    Record,
+    RecordId,
+    Severity,
+    SourceRef,
+    utcnow,
+)
 from questionme.schemas.question import Figure, QuestionProvenance
 
 
@@ -72,6 +80,9 @@ class Hypothesis(Record):
     resolution_note: str | None = Field(default=None, max_length=4000)
     """Why it was settled, or why the tools could not settle it."""
     updated_at: AwareDatetime = Field(default_factory=utcnow)
+    facts: dict[str, JSONValue] = Field(default_factory=dict)
+    """Named facts a pack check established (from tested calculations or cited sources).
+    Kept so a later review can apply the check's reopen thresholds to the change."""
 
     @property
     def is_settled(self) -> bool:
