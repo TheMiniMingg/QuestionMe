@@ -70,6 +70,8 @@ def open_page() -> None:
         webbrowser.open(url)
         typer.echo("Opened the QuestionMe page.")
         return
+    from questionme.onboarding.install import questionme_argv
+
     argv = [*questionme_argv(), "web", "--open", "--idle-exit", str(OPEN_IDLE_SECONDS)]
     subprocess.Popen(  # noqa: S603 - our own program, fixed arguments
         argv,
@@ -80,14 +82,3 @@ def open_page() -> None:
         close_fds=True,
     )
     typer.echo("Opening the QuestionMe page (it stops by itself after 30 minutes unused).")
-
-
-def questionme_argv() -> list[str]:
-    """How to run this same QuestionMe again: its script beside this Python, else -m."""
-    import sys
-    from pathlib import Path
-
-    script = Path(sys.executable).parent / "questionme"
-    if script.is_file():
-        return [str(script)]
-    return [sys.executable, "-m", "questionme"]

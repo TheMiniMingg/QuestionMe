@@ -224,16 +224,12 @@ def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -
     assert "-open" not in argv
 
 
-def test_open_page_command_quotes_this_installs_script() -> None:
+def test_open_page_command_runs_this_install() -> None:
     import shlex
-    import sys
 
-    cmd = dl.open_page_command()
-    script = Path(sys.executable).parent / "questionme"
-    if script.is_file():
-        assert shlex.split(cmd or "") == [str(script), "open"]
-    else:
-        assert cmd is None
+    from questionme.onboarding.install import questionme_argv
+
+    assert shlex.split(dl.open_page_command() or "") == [*questionme_argv(), "open"]
 
 
 def test_a_failing_desktop_is_recorded_and_the_file_still_written(monkeypatch) -> None:

@@ -97,10 +97,9 @@ def open_page_command() -> str | None:
     """The shell command a notification click runs: ``questionme open`` from this install."""
     import shlex
 
-    script = Path(sys.executable).parent / "questionme"
-    if not script.is_file():
-        return None
-    return shlex.join([str(script), "open"])
+    from questionme.onboarding.install import questionme_argv
+
+    return shlex.join([*questionme_argv(), "open"])
 
 
 class MacNotifier:
