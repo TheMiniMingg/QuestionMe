@@ -386,8 +386,9 @@ class DealerGammaOutput(CalcOutput):
     call_part: float
     put_part: float
     gamma_exposure_opposite_convention: float
-    sign_depends_on_convention: bool
-    """True when the opposite holder assumption flips the sign of the total."""
+    """The total if dealers hold the other side of every contract. Open interest cannot tell
+    the two apart, so this is always the negative of the total: the sign is an assumption
+    unless positioning data by participant supports it."""
     flip_level: float | None
     """Spot level (within +/-30%) where the total crosses zero under the convention."""
     gex_flip_distance_pct: float | None
@@ -443,7 +444,6 @@ def dealer_gamma_exposure(inputs: DealerGammaInput) -> DealerGammaOutput:
         call_part=calls,
         put_part=puts,
         gamma_exposure_opposite_convention=opposite,
-        sign_depends_on_convention=(total > 0) != (opposite > 0),
         flip_level=flip,
         gex_flip_distance_pct=(flip / inputs.spot - 1) if flip is not None else None,
         by_strike=[
@@ -685,6 +685,8 @@ class SupplyShockInput(CalcInput):
         derived = (self.index_weight_change, self.indexed_assets, self.price)
         if self.shares is None and any(v is None for v in derived):
             raise ValueError("give shares, or index_weight_change with indexed_assets and price")
+        if self.shares is not None and any(v is not None for v in derived):
+            raise ValueError("give shares or the index inputs, not both")
         return self
 
 
@@ -729,8 +731,8 @@ class EventMovesOutput(CalcOutput):
     implied_to_historical_ratio: float
     """implied_move / mean absolute past move (>1: options price a bigger move than usual)."""
     share_of_moves_above_implied: float
-    tail_ratio: float
-    """Largest past move / median past move."""
+    tail_ratio: float | None
+    """Largest past move / median past move (None when the median move is zero)."""
 
 
 @calc("events.historical_event_moves")
@@ -749,8 +751,9 @@ def historical_event_moves(inputs: EventMovesInput) -> EventMovesOutput:
         max_abs_move=float(a.max()),
         implied_to_historical_ratio=inputs.implied_move / mean,
         share_of_moves_above_implied=float((a > inputs.implied_move).mean()),
-        tail_ratio=float(a.max() / med) if med > 0 else 0.0,
-        warnings=small_sample_warning(int(a.size), 12, "past events"),
+        tail_ratio=float(a.max() / med) if med > 0 else None,
+        warnings=small_sample_warning(int(a.size), 12, "past events")
+        + (["The median past move is zero, so the tail ratio is undefined."] if med == 0 else []),
     )
 
 
@@ -780,7 +783,11 @@ class OverrideOutput(CalcOutput):
     override_rate_after_losses: float | None
     override_rate_after_wins: float | None
     override_rate_ratio: float | None
-    """Override rate after losses / after wins."""
+    """Override rate after losses / after wins (None when there are no overrides after wins;
+    see ``overrides_only_after_losses``)."""
+    overrides_only_after_losses: bool
+    """True when there are overrides after losses and none after wins: the ratio is
+    unbounded."""
     overrides_with_counterfactual: int
     override_value_added: float
     """Sum of (pnl - rule_pnl) over overrides that have a counterfactual."""
@@ -817,6 +824,7 @@ def override_analysis(inputs: OverrideInput) -> OverrideOutput:
         override_rate_after_losses=r_l,
         override_rate_after_wins=r_w,
         override_rate_ratio=ratio,
+        overrides_only_after_losses=bool(r_l) and r_w == 0,
         overrides_with_counterfactual=int(va.size),
         override_value_added=float(va.sum()),
         mean_value_added=mean,
@@ -849,7 +857,8 @@ class DecisionQualityOutput(CalcOutput):
     reviews_matching_outcome: int
     reviews_matching_process: int
     reviews_following_outcome_share: float | None
-    """Among graded calls where outcome and process disagree, the share graded by outcome."""
+    """Among graded calls whose expected value and outcome have opposite signs (zeros left
+    out), the share graded by outcome."""
 
 
 @calc("process.decision_quality")
@@ -875,7 +884,8 @@ def decision_quality(inputs: DecisionQualityInput) -> DecisionQualityOutput:
             g = d.grade == "good"
             m_out += g == good_o
             m_proc += g == good_p
-            if good_p != good_o:
+            # A zero expected value or outcome has no sign, so it cannot disagree.
+            if good_p != good_o and d.expected_value != 0 and d.outcome != 0:
                 disagree_graded += 1
                 disagree_by_outcome += g == good_o
     n = len(inputs.decisions)
@@ -911,7 +921,8 @@ class CostDragOutput(CalcOutput):
     cost_share_of_gross: float | None
     """Costs / gross profit (None when gross profit is not positive)."""
     turnover_change_ratio: float | None
-    """Trades in the second half of the periods / trades in the first half."""
+    """Trades in the second half of the periods / trades in the first half (with an odd
+    number of periods the middle one is left out, so the halves are the same length)."""
     net_pnl_first_half: float
     net_pnl_second_half: float
 
@@ -922,7 +933,7 @@ def cost_drag(inputs: CostDragInput) -> CostDragOutput:
     without better net results."""
     ps = inputs.periods
     half = len(ps) // 2
-    first, second = ps[:half], ps[half:]
+    first, second = ps[:half], ps[len(ps) - half :]
     gross = sum(p.gross_pnl for p in ps)
     costs = sum(p.costs for p in ps)
     t1 = sum(p.trades for p in first)
@@ -1090,7 +1101,7 @@ def risk_after_outcomes(inputs: RiskAfterOutcomesInput) -> RiskAfterOutcomesOutp
     at_hi: list[float] = []
     prev = None
     for t in inputs.trades:
-        if prev is not None:
+        if prev is not None and prev != 0:  # a scratch trade is neither a win nor a loss
             (after_g if prev > 0 else after_l).append(t.risk)
         (in_dd if eq < peak else at_hi).append(t.risk)
         eq += t.pnl

@@ -111,8 +111,10 @@ def risk_not_capital(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     n = rng.randint(3, 4)
     names = tickers(rng, n)
-    raw = [rng.uniform(0.1, 1.0) for _ in range(n)]
-    weights = [round(x / sum(raw), 3) for x in raw]
+    weights = [1.0]
+    while max(weights) > 0.5:  # the prompt says no position exceeds half the capital
+        raw = [rng.uniform(0.1, 1.0) for _ in range(n)]
+        weights = [round(x / sum(raw), 3) for x in raw]
     vols = [round(rng.uniform(0.1, 0.7), 2) for _ in range(n)]
     loadings = np.array([rng.uniform(0.0, 0.9) for _ in range(n)])
     corr = np.outer(loadings, loadings)
@@ -157,7 +159,7 @@ def drawdown_limit(ctx: GenContext) -> ItemDraft:
     start = rng.randint(20, n - 40)
     for i in range(start, start + rng.randint(10, 35)):
         r[i] = round(r[i] - rng.uniform(0.002, 0.012), 5)
-    equity = equity_curve(rng, r)
+    equity = equity_curve(r)
     limit = round(rng.uniform(0.08, 0.3), 2)
     out = ctx.calc("risk.drawdown", {"values": equity, "kind": "equity"})
     dd = out["max_drawdown"]

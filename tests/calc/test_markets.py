@@ -94,7 +94,7 @@ def test_dealer_gamma_sign_flips_with_the_holder_assumption() -> None:
         "options.dealer_gamma_exposure", {**base, "convention": "dealers_short_calls_long_puts"}
     )
     assert a["gamma_exposure_per_1pct"] == pytest.approx(-b["gamma_exposure_per_1pct"])
-    assert a["sign_depends_on_convention"]
+    assert a["gamma_exposure_opposite_convention"] == pytest.approx(-a["gamma_exposure_per_1pct"])
     bs = run(
         "options.black_scholes",
         {
@@ -172,3 +172,68 @@ def test_supply_shock_from_index_weight() -> None:
     assert out["shares"] == pytest.approx(1e7)
     assert out["days_of_volume"] == pytest.approx(5)
     assert out["shock_share_of_float"] == pytest.approx(0.1)
+
+
+# --- audit regressions -----------------------------------------------------------------
+
+
+def test_cost_drag_compares_equal_halves_when_the_count_is_odd() -> None:
+    periods = [{"gross_pnl": 100, "costs": 10, "trades": 10} for _ in range(3)]
+    out = run("process.cost_drag", {"periods": periods})
+    assert out["turnover_change_ratio"] == pytest.approx(1.0)
+    assert out["net_pnl_first_half"] == pytest.approx(out["net_pnl_second_half"])
+
+
+def test_override_only_after_losses_is_flagged() -> None:
+    ds = [{"pnl": -1, "overridden": False, "after_loss": None}]
+    ds += [{"pnl": -1, "overridden": i % 2 == 0, "after_loss": True} for i in range(10)]
+    ds += [{"pnl": 1, "overridden": False, "after_loss": False} for _ in range(10)]
+    out = run("process.override_analysis", {"decisions": ds})
+    assert out["override_rate_ratio"] is None
+    assert out["overrides_only_after_losses"] is True
+
+
+def test_decision_quality_ignores_zero_signs() -> None:
+    ds = [
+        {"expected_value": 0.0, "outcome": 30, "grade": "good"},
+        {"expected_value": 5, "outcome": -20, "grade": "bad"},
+    ]
+    out = run("process.decision_quality", {"decisions": ds})
+    assert out["reviews_following_outcome_share"] == pytest.approx(1.0)
+
+
+def test_tail_ratio_undefined_when_median_move_is_zero() -> None:
+    out = run(
+        "events.historical_event_moves", {"past_moves": [0, 0, 0, 0.15], "implied_move": 0.05}
+    )
+    assert out["tail_ratio"] is None
+    assert any("median" in w for w in out["warnings"])
+
+
+def test_scratch_trades_count_as_neither_win_nor_loss() -> None:
+    trades = [
+        {"risk": 1, "pnl": 1},
+        {"risk": 1, "pnl": 0},
+        {"risk": 5, "pnl": -1},
+        {"risk": 1, "pnl": -1},
+        {"risk": 1, "pnl": 1},
+    ]
+    out = run("behavior.risk_after_outcomes", {"trades": trades, "equity_start": 100})
+    # trade 3 follows a scratch and is skipped; trade 2 follows a win, 4 and 5 follow losses
+    assert out["mean_risk_after_gains"] == pytest.approx(1.0)
+    assert out["mean_risk_after_losses"] == pytest.approx(1.0)
+
+
+def test_supply_shock_rejects_both_input_forms() -> None:
+    with pytest.raises(ValueError, match="not both"):
+        run(
+            "events.supply_demand_shock",
+            {
+                "float_shares": 1e8,
+                "average_daily_volume": 1e6,
+                "shares": 1e6,
+                "index_weight_change": 0.001,
+                "indexed_assets": 1e10,
+                "price": 50,
+            },
+        )

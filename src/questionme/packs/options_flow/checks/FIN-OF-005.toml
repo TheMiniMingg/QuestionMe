@@ -17,25 +17,25 @@ source = "tool"
 description = "Whether the decision depends on the sign of dealer gamma (dampening or amplifying moves)."
 
 [[context_needed]]
-fact = "sign_depends_on_convention"
+fact = "positioning_evidence"
 type = "bool"
 source = "tool"
-description = "True when assuming the opposite holder positions flips the sign of the estimate."
+description = "Whether participant-level data (for example open/close volume by customer type) supports the assumed dealer side; open interest alone never does."
 
 [investigate]
 steps = [
   "Rebuild the gamma estimate from open interest under the stated holder assumption.",
-  "Recompute it under the opposite assumption.",
-  "Find the spot level where the estimate changes sign and its distance from spot.",
+  "Show the total if dealers hold the other side, which open interest cannot rule out.",
+  "Look for positioning data by participant type that supports the assumption.",
 ]
 calcs = ["dealer_gamma_exposure"]
 
 [trigger]
-expr = "gamma_sign_used and sign_depends_on_convention"
-text = "The decision depends on the gamma sign, and the opposite holder assumption flips it."
+expr = "gamma_sign_used and not positioning_evidence"
+text = "The decision depends on the gamma sign, and nothing beyond open interest supports which side dealers hold."
 
 [finding]
-pattern = "Gamma sign used in the decision: {gamma_sign_used}; sign flips under the opposite holder assumption: {sign_depends_on_convention}."
+pattern = "Gamma sign used in the decision: {gamma_sign_used}; positioning data supporting the dealer side: {positioning_evidence}."
 
 [question]
 pattern = "The gamma sign flips if dealers hold the other side; what evidence says which side dealers actually hold here?"
@@ -45,18 +45,23 @@ why_it_matters = "Open interest does not show who is long, and end users lean op
 text = "Positioning data by participant type, or a decision that holds under both assumptions."
 
 [[reopen]]
-fact = "sign_depends_on_convention"
+fact = "positioning_evidence"
 change = "any"
 
 [[fixtures]]
-name = "sign flips"
+name = "sign from open interest alone"
 expect = "triggered"
-facts = { gamma_sign_used = true, sign_depends_on_convention = true }
+facts = { gamma_sign_used = true, positioning_evidence = false }
 
 [[fixtures]]
-name = "robust sign"
+name = "customer positioning data checked"
 expect = "clear"
-facts = { gamma_sign_used = true, sign_depends_on_convention = false }
+facts = { gamma_sign_used = true, positioning_evidence = true }
+
+[[fixtures]]
+name = "sign not used"
+expect = "clear"
+facts = { gamma_sign_used = false, positioning_evidence = false }
 
 [[fixtures]]
 name = "estimate not rebuilt"

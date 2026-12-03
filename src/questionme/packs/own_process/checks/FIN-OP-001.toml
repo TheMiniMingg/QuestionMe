@@ -22,6 +22,12 @@ type = "float"
 source = "tool"
 description = "Override rate after a losing trade divided by the override rate after a winning trade."
 
+[[context_needed]]
+fact = "overrides_only_after_losses"
+type = "bool"
+source = "tool"
+description = "True when there are overrides after losses and none after wins, so the ratio is unbounded."
+
 [investigate]
 steps = [
   "Match each decision to what the rule or model said at the time.",
@@ -31,11 +37,11 @@ steps = [
 calcs = ["override_analysis", "conditional_vs_base_rate"]
 
 [trigger]
-expr = "overrides_total >= 5 and override_rate_ratio > 1.5"
-text = "Rules are overridden at least 1.5 times as often after a loss as after a win."
+expr = "overrides_total >= 5 and (override_rate_ratio > 1.5 or overrides_only_after_losses)"
+text = "Rules are overridden at least 1.5 times as often after a loss as after a win, or only after losses."
 
 [finding]
-pattern = "Overrides: {overrides_total}; override rate after losses is {override_rate_ratio} times the rate after wins."
+pattern = "Overrides: {overrides_total}; override rate after losses vs after wins: {override_rate_ratio}x; overrides only after losses: {overrides_only_after_losses}."
 
 [question]
 pattern = "Were these overrides based on new information about the trade, or on the last result, and should overrides after a loss need a written reason or a waiting period?"
@@ -57,12 +63,17 @@ threshold = 0.5
 [[fixtures]]
 name = "overrides cluster after losses"
 expect = "triggered"
-facts = { overrides_total = 12, override_rate_ratio = 2.6 }
+facts = { overrides_total = 12, override_rate_ratio = 2.6, overrides_only_after_losses = false }
+
+[[fixtures]]
+name = "overrides only ever after losses"
+expect = "triggered"
+facts = { overrides_total = 8, overrides_only_after_losses = true }
 
 [[fixtures]]
 name = "overrides unrelated to last result"
 expect = "clear"
-facts = { overrides_total = 12, override_rate_ratio = 1.1 }
+facts = { overrides_total = 12, override_rate_ratio = 1.1, overrides_only_after_losses = false }
 
 [[fixtures]]
 name = "too few overrides to say"

@@ -24,7 +24,7 @@ id = "OF-EX-03"
 judgement = "Rebuild dealer gamma and test its sign against the holder assumption."
 setup = "A generated open interest ladder with implied volatilities around spot."
 randomized = ["spot", "strikes", "open interest", "implied volatilities", "expiry"]
-correct_answer = "Gamma exposure under the stated assumption and whether the opposite assumption flips its sign."
+correct_answer = "Gamma exposure under the stated assumption, the strike that contributes most, and whether dealers are long gamma under it."
 answer_check = "calc:dealer_gamma_exposure"
 planted_flaw = true
 
