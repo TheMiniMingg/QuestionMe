@@ -123,5 +123,7 @@ def test_this_repository_is_refused() -> None:
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS default location")
-def test_macos_default_is_application_support() -> None:
+def test_macos_default_is_application_support(monkeypatch: pytest.MonkeyPatch) -> None:
+    # platformdirs honours XDG_DATA_HOME on macOS too; the default is without it.
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     assert default_data_dir() == Path.home() / "Library" / "Application Support" / "questionme"
