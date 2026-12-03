@@ -1,0 +1,142 @@
+# Schedules and delivery
+
+Built by workstream W10 (roadmap step 5). The code is in `src/questionme/schedule/`; the
+records (`JobRun`, `Delivery`, `ChangeProposal`) are in `schemas/schedule.py`.
+
+## Install
+
+```
+questionme schedule install     # launchd agent on macOS, systemd user timer on Linux
+questionme schedule status      # health line, each job's next and last run, misses
+questionme schedule jobs        # every job, built in or from a plugin
+questionme schedule run top_picks
+questionme digest               # the latest morning digest (--now builds one)
+questionme schedule uninstall   # stored runs and digests are kept
+```
+
+The agent runs `python -m questionme.schedule tick` every 5 minutes, at login, and when the
+computer wakes. Each tick takes a file lock, runs whatever is due, sends deliveries that are
+ready, starts queued scheduled reviews in background workers (at most
+`max_running_reviews` at a time), and records that it ran.
+
+The agent's file holds no secret. It copies only `QUESTIONME_DATA_DIR`,
+`QUESTIONME_ENGINE_FACTORY` and a fixed `PATH`. **Keys must be in the keychain**
+(`questionme setup`); a key that is only in your shell's environment is not visible to
+launchd, and scheduled reviews will fail with a notice saying so.
+
+For click-to-open notifications on macOS, install `terminal-notifier`
+(`brew install terminal-notifier`). Without it, notifications use `osascript` and open
+nothing when clicked; the full text is always in the delivery file.
+
+## Catch-up after sleep
+
+Every job has slots from its cadence (in New York time, on NYSE trading days unless it
+says otherwise; holidays and early closes are in `schedule/calendar.py`, and
+`extra_closures` adds more). When the computer wakes, each slot missed while it slept:
+
+- runs late if it is still within the job's catch-up window (6 hours unless the job says
+  otherwise); the run is marked `catch_up`;
+- is recorded as **missed** with a notice if it is older than that, so nothing fails
+  silently;
+- is recorded as **skipped** ("covered by the run for …") when a later slot of the same
+  job also missed, because only the latest one needs to run.
+
+Each slot is claimed once by its stable id, so two ticks never run it twice. A run that is
+waiting (Top Picks not yet published) is retried until its `retry_until`, then failed. A
+run left `running` for 30 minutes (the computer slept mid-run) is failed as interrupted.
+
+## Built-in jobs
+
+| Job | When (ET) | What |
+| --- | --- | --- |
+| `decision_sweep` | 08:15, 12:30, 16:30 | Reads the journal, Top Picks trades, engine trades, Owner controls and data health. New items become decisions with a short review; closed trades and marked calls get postmortems. |
+| `morning_digest` | 08:45 | 3 to 5 new or changed questions, the health line, sweep results and notices. |
+| `top_picks` | 11:00, 15:30 | Waits for the Top Picks run to be published, reviews each new pick, and sends 1 to 3 questions before it is placed. |
+| `learning_report` | 1st of the month, 18:00 | Proposed changes from last month's feedback. Nothing changes until you approve. |
+
+A plugin adds a job through the `questionme.jobs` entry-point group (a `Job`, or a function
+returning a list of them), or `register_job()` at import. A job gets a `JobContext` with
+read-only fetches (`ctx.mingstreet(tool, **args)`), job state (`ctx.state_get/state_set`),
+`ctx.queue_review(...)`, `ctx.deliver_when_done(...)` and `ctx.notice(...)`.
+
+## Deliveries
+
+Every delivery is written to `deliveries/<date>/<kind>-<id>.md` in the data folder (mode
+0600, never inside a git repository). The desktop notification is a short pointer to it.
+
+- **Digest.** Only questions asked or reopened since the last digest that no digest showed.
+  Ordered: open positions and newly failing audit checks, then trades, journal, rule
+  changes, data health, postmortems, the rest; within a group critical and
+  evidence-backed first. A critical, evidence-backed question always makes the list.
+- **Notification.** Waits for its reviews to finish (or until its due time), drops
+  questions already sent, and sends the top few. Nothing new means nothing is sent.
+- **Critical items.** A new critical, evidence-backed question is sent to the desktop at
+  once, even in quiet hours (22:00 to 07:00 by default); everything else waits for the
+  digest.
+- **Notices.** Failures, misses and source errors. Urgent ones go to the desktop once; all
+  of them appear in the next digest.
+
+## Health line
+
+At the top of every digest and in `schedule status`, computed from stored records:
+scheduled runs ok out of total, missed and failed runs, failed scheduled reviews, reviews
+running and queued, spend this month against the cap, how fresh Mingstreet's data was at
+the last sweep and how many data problems it reports, failed desktop notifications, and
+when the scheduler last ran. Any miss, failure or a scheduler silent for 20 minutes turns
+it from `OK` to `Attention`.
+
+## Postmortems
+
+A closed Top Picks trade, an engine trade that lost at least 25% (`engine_loss_pct`), and
+a journal call marked wrong or mixed each get a postmortem: the outcome is recorded as a
+decision, the questions asked earlier on the same name are counted, a problem is logged
+for a loss past `log_problem_loss_pct` or a wrong call (you confirm or reject the link to
+an earlier question; the scheduler never does), and a short review asks what the outcome
+shows about what was assumed.
+
+## Learning report
+
+Monthly, from your own feedback only (the assistant's and the scheduler's never count):
+
+- a check whose questions you dismissed 80% of the time, with no problem caught: switch off;
+- 60%: rank lower (weight 0.5);
+- a check whose questions you marked good or that named a problem 40% of the time: rank
+  higher (weight 1.5);
+- the same at the domain level with twice the minimum sample (0.7 or 1.3);
+- a switched-off check whose domain had problems no question named: switch back on.
+
+```
+questionme learning list
+questionme learning approve prp_... [--note ...]
+questionme learning apply      # applies approved ones whose exams pass on your model
+questionme learning revert prp_...
+```
+
+An approved change applies only when each of its domains has a passing exam on your
+configured model in the last 30 days; otherwise it is `blocked` with a note naming the
+exams to run. Applied changes live in `learning/overrides.json` in the data folder and
+affect ranking in reviews and digests. A critical, evidence-backed question is never held
+back or pushed down by them.
+
+## Settings
+
+`schedule.json` in the data folder (no secrets; it refuses anything that looks like one):
+
+```json
+{
+  "digest": {"at": "08:45", "max_questions": 5, "copy_to": null},
+  "notifications": {"desktop": true, "quiet_start": "22:00", "quiet_end": "07:00"},
+  "top_picks": {"times": ["11:00", "15:30"], "wait_minutes": 60, "include_watch": false},
+  "sweep": {"times": ["08:15", "12:30", "16:30"],
+            "sources": ["journal", "trades", "engines", "owner_controls", "data_health"],
+            "journal_authors": []},
+  "postmortem": {"engine_loss_pct": -25, "journal_outcomes": ["wrong", "mixed"]},
+  "learning": {"day": 1, "at": "18:00", "min_questions": 5},
+  "enabled": {"learning_report": true},
+  "max_reviews_per_day": 20, "max_running_reviews": 2, "review_cost_usd": 1.0
+}
+```
+
+Two defaults stand until you decide otherwise: the sweep reads **every** decision source,
+and `journal_authors` is empty, so **every author's** journal entries are questioned. Set
+`journal_authors` to a list of names to narrow it.

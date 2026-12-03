@@ -1,0 +1,512 @@
+"""Getting questions in front of the user: desktop notifications, files and notices.
+
+* Notifications go to the desktop: ``terminal-notifier`` when it is installed (a click opens
+  the full text), otherwise AppleScript's ``display notification`` on macOS and
+  ``notify-send`` on Linux. Text is passed as program arguments, never spliced into a
+  script, so question text cannot run anything.
+* Every delivery is also written as a Markdown file in the data folder
+  (``deliveries/<date>/``), so the full text is always there.
+* A delivery that waits for reviews is sent once they finish, or at ``due_by`` with a note
+  saying which are still running.
+* A critical, evidence-backed question from any review is pushed at once, even in quiet
+  hours, and never twice.
+* Notices (a failed or missed run) go into the next digest; urgent ones also to the desktop.
+
+Question text is written by a model from fetched sources: it is shown as quoted data.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from pathlib import Path
+from typing import Protocol
+
+from questionme.config.paths import data_dir
+from questionme.review.untrusted import clean
+from questionme.schedule.overrides import Overrides, load_overrides
+from questionme.schedule.overrides import apply as apply_overrides
+from questionme.schedule.settings import NotificationSettings, ScheduleSettings
+from questionme.schemas import (
+    SEVERITY_RANK,
+    Delivery,
+    DeliveryKind,
+    DeliveryStatus,
+    Question,
+    QuestionStatus,
+    Review,
+    ReviewStatus,
+    Severity,
+    utcnow,
+)
+from questionme.store import Store, VersionConflictError
+
+log = logging.getLogger(__name__)
+
+DELIVERIES_DIRNAME = "deliveries"
+FINISHED_REVIEW = frozenset({ReviewStatus.DONE, ReviewStatus.FAILED, ReviewStatus.CANCELLED})
+#: How far back "already pushed" is checked.
+PUSHED_LOOKBACK = timedelta(days=60)
+
+
+class NotifyError(RuntimeError):
+    pass
+
+
+# --------------------------------------------------------------------------------------
+# Notifiers
+# --------------------------------------------------------------------------------------
+
+
+class Notifier(Protocol):
+    name: str
+
+    def send(
+        self,
+        title: str,
+        message: str,
+        *,
+        subtitle: str | None = None,
+        open_path: Path | None = None,
+    ) -> None: ...
+
+
+def _run(argv: list[str]) -> None:
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed program, text passed as arguments
+            argv, capture_output=True, text=True, timeout=15, check=False
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise NotifyError(f"{argv[0]} failed: {exc}") from exc
+    if result.returncode != 0:
+        raise NotifyError(f"{argv[0]} exited {result.returncode}: {result.stderr.strip()[:300]}")
+
+
+def _short(text: str, limit: int) -> str:
+    text = " ".join(clean(text).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+class MacNotifier:
+    """macOS Notification Center."""
+
+    name = "desktop"
+
+    def __init__(self, terminal_notifier: str | None = None) -> None:
+        self.terminal_notifier = terminal_notifier or shutil.which("terminal-notifier")
+
+    def send(
+        self,
+        title: str,
+        message: str,
+        *,
+        subtitle: str | None = None,
+        open_path: Path | None = None,
+    ) -> None:
+        title, message = _short(title, 120), _short(message, 400)
+        sub = _short(subtitle, 120) if subtitle else ""
+        if self.terminal_notifier:
+            argv = [
+                self.terminal_notifier,
+                "-title",
+                title,
+                "-message",
+                message or " ",
+                "-group",
+                "questionme",
+            ]
+            if sub:
+                argv += ["-subtitle", sub]
+            if open_path is not None:
+                argv += ["-open", open_path.resolve().as_uri()]
+            _run(argv)
+            return
+        script = (
+            "on run argv\n"
+            "display notification (item 2 of argv) with title (item 1 of argv) "
+            "subtitle (item 3 of argv)\n"
+            "end run"
+        )
+        _run(["/usr/bin/osascript", "-e", script, title, message or " ", sub])
+
+
+class LinuxNotifier:
+    name = "desktop"
+
+    def send(
+        self,
+        title: str,
+        message: str,
+        *,
+        subtitle: str | None = None,
+        open_path: Path | None = None,
+    ) -> None:
+        exe = shutil.which("notify-send")
+        if exe is None:
+            raise NotifyError("notify-send is not installed")
+        body = _short(message, 400)
+        if subtitle:
+            body = _short(subtitle, 120) + "\n" + body
+        if open_path is not None:
+            body += f"\n{open_path}"
+        _run([exe, "--app-name=QuestionMe", "--", _short(title, 120), body])
+
+
+class NullNotifier:
+    """No desktop: deliveries are only written to files (and kept for tests)."""
+
+    name = "none"
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str, str | None]] = []
+
+    def send(
+        self,
+        title: str,
+        message: str,
+        *,
+        subtitle: str | None = None,
+        open_path: Path | None = None,
+    ) -> None:
+        self.sent.append((title, message, subtitle))
+
+
+def default_notifier(settings: NotificationSettings) -> Notifier:
+    if not settings.desktop or os.environ.get("QUESTIONME_NO_DESKTOP"):
+        return NullNotifier()
+    if sys.platform == "darwin":
+        return MacNotifier()
+    if sys.platform.startswith("linux") and shutil.which("notify-send"):
+        return LinuxNotifier()
+    return NullNotifier()
+
+
+def in_quiet_hours(settings: NotificationSettings, now: datetime) -> bool:
+    if not settings.quiet_start or not settings.quiet_end:
+        return False
+    local = now.astimezone().time()
+    start = time.fromisoformat(settings.quiet_start)
+    end = time.fromisoformat(settings.quiet_end)
+    if start <= end:
+        return start <= local < end
+    return local >= start or local < end
+
+
+# --------------------------------------------------------------------------------------
+# Files
+# --------------------------------------------------------------------------------------
+
+
+def deliveries_dir(base: Path | None = None) -> Path:
+    folder = (base or data_dir()) / DELIVERIES_DIRNAME
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return folder
+
+
+def write_file(
+    delivery: Delivery, body: str, *, base: Path | None = None, name: str | None = None
+) -> Path:
+    day = (delivery.sent_at or utcnow()).astimezone().date().isoformat()
+    folder = deliveries_dir(base) / day
+    folder.mkdir(mode=0o700, exist_ok=True)
+    path = folder / (name or f"{delivery.kind.value}-{delivery.id}.md")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(body, encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    return path
+
+
+# --------------------------------------------------------------------------------------
+# Rendering questions
+# --------------------------------------------------------------------------------------
+
+
+def question_block(store: Store, q: Question, number: int) -> str:
+    target = store.targets.get(q.target_id)
+    labels = " · ".join(
+        [
+            q.severity.value,
+            *(c.value.replace("_", " ") for c in q.categories[:2]),
+            *(d.value.replace("_", " ") for d in q.domains[:1]),
+        ]
+    )
+    lines = [
+        f"{number}. **{_short(q.text, 600)}**",
+        f"   - {labels}" + (f" · on {_short(target.name, 120)}" if target else ""),
+        f"   - Why it matters: {_short(q.why_it_matters, 600)}",
+        f"   - What would settle it: {_short(q.what_would_resolve, 600)}",
+    ]
+    if q.hypothetical_premise:
+        lines.append(
+            f"   - Hypothetical, premise not verified: {_short(q.hypothetical_premise, 300)}"
+        )
+    if q.figures:
+        figs = "; ".join(f"{_short(f.label, 80)} {f.value}" for f in q.figures[:4])
+        lines.append(f"   - Figures (computed): {figs}")
+    if q.reopens:
+        lines.append(f"   - Reopened: {_short(q.reopens[-1].reason, 200)}")
+    lines.append(
+        f"   - Respond: `questionme respond {q.id} up|down|good|dismiss` (or tap it in Claude)"
+    )
+    return "\n".join(lines)
+
+
+def rank_key(q: Question) -> tuple[int, int, float]:
+    backed = 0 if q.evidence_ids and not q.is_hypothetical else 1
+    return (SEVERITY_RANK[q.severity], backed, -q.created_at.timestamp())
+
+
+def pushed_question_ids(
+    store: Store, *, now: datetime | None = None, kinds: Iterable[DeliveryKind] | None = None
+) -> set[str]:
+    """Questions already put in front of the user (sent notifications and digests)."""
+    since = (now or utcnow()) - PUSHED_LOOKBACK
+    wanted = set(kinds) if kinds is not None else {DeliveryKind.NOTIFICATION, DeliveryKind.DIGEST}
+    out: set[str] = set()
+    for d in store.deliveries.find(status=DeliveryStatus.SENT.value):
+        if d.kind in wanted and (d.sent_at is None or d.sent_at >= since):
+            out.update(d.question_ids)
+    return out
+
+
+def review_questions(store: Store, reviews: Sequence[Review]) -> list[Question]:
+    seen: set[str] = set()
+    out: list[Question] = []
+    for review in reviews:
+        ids = [*review.question_ids, *review.reopened_question_ids]
+        for qid in ids:
+            if qid in seen:
+                continue
+            q = store.questions.get(qid)
+            if q is not None and q.status is QuestionStatus.OPEN:
+                seen.add(qid)
+                out.append(q)
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Notices
+# --------------------------------------------------------------------------------------
+
+
+def queue_notice(
+    store: Store, text: str, *, job_run_id: str | None = None, urgent: bool = False
+) -> Delivery:
+    delivery = Delivery(
+        id=Delivery.make_id(),
+        kind=DeliveryKind.NOTICE,
+        title=_short(text, 300) or "Notice",
+        body=clean(text, 4000),
+        job_run_id=job_run_id,
+        details={"urgent": urgent},
+    )
+    return store.deliveries.add(delivery)
+
+
+# --------------------------------------------------------------------------------------
+# Sending
+# --------------------------------------------------------------------------------------
+
+
+@dataclass
+class FlushReport:
+    sent: list[str] = field(default_factory=list)
+    suppressed: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
+
+
+def _save(store: Store, delivery: Delivery, **update: object) -> Delivery:
+    for _ in range(3):
+        try:
+            return store.deliveries.update(
+                delivery.model_copy(update={**update, "updated_at": utcnow()})
+            )
+        except VersionConflictError:
+            latest = store.deliveries.get(delivery.id)
+            if latest is None or latest.status is not DeliveryStatus.PENDING:
+                return latest or delivery
+            delivery = latest
+    raise VersionConflictError(f"delivery {delivery.id} kept changing")
+
+
+def send_now(
+    store: Store,
+    delivery: Delivery,
+    notifier: Notifier,
+    *,
+    message: str,
+    body: str,
+    subtitle: str | None = None,
+    question_ids: Sequence[str] = (),
+    base: Path | None = None,
+    desktop: bool = True,
+) -> Delivery:
+    """Write the delivery's file, show it on the desktop and mark it sent (or failed)."""
+    now = utcnow()
+    path = write_file(delivery.model_copy(update={"sent_at": now}), body, base=base)
+    channels = ["file"]
+    error = None
+    if desktop:
+        try:
+            notifier.send(delivery.title, message, subtitle=subtitle, open_path=path)
+            if notifier.name != "none":
+                channels.append(notifier.name)
+        except NotifyError as exc:
+            error = str(exc)
+            log.warning("desktop notification failed: %s", exc)
+    return _save(
+        store,
+        delivery,
+        status=DeliveryStatus.SENT,
+        sent_at=now,
+        body=body[:20_000],
+        path=str(path),
+        channels=channels,
+        question_ids=list(question_ids),
+        error=error,
+    )
+
+
+def flush_pending(
+    store: Store,
+    notifier: Notifier,
+    settings: ScheduleSettings,
+    *,
+    now: datetime | None = None,
+    base: Path | None = None,
+    overrides: Overrides | None = None,
+) -> FlushReport:
+    """Send pending notifications and reports whose reviews have finished or are due."""
+    now = now or utcnow()
+    if overrides is None:
+        overrides = load_overrides(base)
+    report = FlushReport()
+    pending = store.deliveries.find(status=DeliveryStatus.PENDING.value, order_by="created_at")
+    for delivery in pending:
+        if delivery.kind is DeliveryKind.DIGEST:
+            continue  # the digest job renders its own
+        if delivery.kind is DeliveryKind.NOTICE:
+            if delivery.details.get("urgent") and not delivery.details.get("desktop_sent"):
+                try:
+                    notifier.send("QuestionMe: " + delivery.title, delivery.body or "")
+                except NotifyError as exc:
+                    log.warning("notice notification failed: %s", exc)
+                _save(store, delivery, details={**delivery.details, "desktop_sent": True})
+            continue  # notices stay pending until a digest shows them
+        reviews = [r for rid in delivery.review_ids if (r := store.reviews.get(rid)) is not None]
+        unfinished = [r for r in reviews if r.status not in FINISHED_REVIEW]
+        due = delivery.due_by is not None and now >= delivery.due_by
+        if unfinished and not due:
+            report.waiting.append(delivery.id)
+            continue
+        already = pushed_question_ids(store, now=now)
+        questions = [q for q in review_questions(store, reviews) if q.id not in already]
+        questions.sort(key=rank_key)
+        questions, _held = apply_overrides(questions, overrides)
+        limit = delivery.max_questions or 3
+        shown = questions[:limit]
+        failed_reviews = [r for r in reviews if r.status is ReviewStatus.FAILED]
+        notes: list[str] = []
+        if unfinished:
+            notes.append(
+                f"{len(unfinished)} review(s) still running; their questions go in the next digest."
+            )
+        if failed_reviews:
+            notes.append(
+                f"{len(failed_reviews)} review(s) failed: "
+                + "; ".join(_short(r.error or "unknown error", 160) for r in failed_reviews[:3])
+            )
+        if not shown and not failed_reviews:
+            _save(
+                store,
+                delivery,
+                status=DeliveryStatus.SUPPRESSED,
+                details={**delivery.details, "why": "no new open questions", "notes": notes},
+            )
+            report.suppressed.append(delivery.id)
+            continue
+        quiet = in_quiet_hours(settings.notifications, now) and not any(
+            q.severity is Severity.CRITICAL for q in shown
+        )
+        body_lines = [f"# {delivery.title}", ""]
+        body_lines += [question_block(store, q, i) for i, q in enumerate(shown, 1)]
+        if len(questions) > len(shown):
+            body_lines += ["", f"{len(questions) - len(shown)} more in the next digest."]
+        body_lines += ["", *(f"_{n}_" for n in notes)]
+        message = _short(shown[0].text, 220) if shown else (notes[0] if notes else delivery.title)
+        if len(shown) > 1:
+            message += f" (+{len(shown) - 1} more)"
+        sent = send_now(
+            store,
+            delivery,
+            notifier,
+            message=message,
+            body="\n".join(body_lines) + "\n",
+            subtitle=f"{len(shown)} question(s)" if shown else "review problem",
+            question_ids=[q.id for q in shown],
+            base=base,
+            desktop=not quiet,
+        )
+        (report.sent if sent.status is DeliveryStatus.SENT else report.failed).append(sent.id)
+    return report
+
+
+def push_critical(
+    store: Store,
+    notifier: Notifier,
+    settings: ScheduleSettings,
+    *,
+    since: datetime,
+    now: datetime | None = None,
+    base: Path | None = None,
+) -> Delivery | None:
+    """Push critical, evidence-backed open questions created or reopened since ``since``."""
+    from questionme.memory.feedback import is_critical_and_backed
+
+    if not settings.notifications.critical_at_once:
+        return None
+    now = now or utcnow()
+    already = pushed_question_ids(store, now=now)
+    fresh: list[Question] = []
+    for q in store.questions.find(
+        status=QuestionStatus.OPEN.value, severity=Severity.CRITICAL.value
+    ):
+        touched = max([q.created_at, *(r.at for r in q.reopens)])
+        if touched < since or q.id in already:
+            continue
+        if is_critical_and_backed(store, q):
+            fresh.append(q)
+    if not fresh:
+        return None
+    fresh.sort(key=rank_key)
+    delivery = store.deliveries.add(
+        Delivery(
+            id=Delivery.make_id(),
+            kind=DeliveryKind.NOTIFICATION,
+            title="QuestionMe: critical" + (f" ({len(fresh)})" if len(fresh) > 1 else ""),
+            max_questions=len(fresh),
+            details={"critical": True},
+        )
+    )
+    body = "\n".join(
+        [f"# {delivery.title}", "", *(question_block(store, q, i) for i, q in enumerate(fresh, 1))]
+    )
+    target = store.targets.get(fresh[0].target_id)
+    return send_now(
+        store,
+        delivery,
+        notifier,
+        message=_short(fresh[0].text, 220),
+        body=body + "\n",
+        subtitle=_short(target.name, 100) if target else None,
+        question_ids=[q.id for q in fresh],
+        base=base,
+    )

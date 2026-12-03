@@ -1,0 +1,127 @@
+"""After each Mingstreet Top Picks run (11:00 and 15:30 ET on trading days).
+
+The job starts at the run's time and checks until the run's results are published (their
+``built_at`` is at or after the run). Then each new pick (a trade the run opened, or a pick
+in the actionable group not seen before) gets a short review, and one desktop notification
+with 1 to 3 questions follows once those reviews finish, before the pick is placed. A run
+with no new picks sends nothing. A run whose results never appear within the wait is
+recorded as failed and the user is told at once.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+from questionme.connectors.base import ConnectorError
+from questionme.connectors.mingstreet import TARGET_SCHEME
+from questionme.review.service import resolve_target
+from questionme.review.untrusted import clean
+from questionme.schedule.calendar import MARKET_TZ
+from questionme.schedule.jobs import JobContext, JobError, JobResult
+from questionme.schedule.sweeps import parse_time, record_source_health, symbol_of
+from questionme.schemas import DeliveryKind, JobRunStatus, ReviewDepth
+
+#: A trade counts as opened by this run if it opened within this long before the run time
+#: (Mingstreet stamps trades with the run's start).
+OPENED_SLACK = timedelta(minutes=10)
+MAX_SEEN = 1000
+
+
+def _pick_key(pick: dict[str, Any]) -> str:
+    return f"{pick.get('symbol')}|{pick.get('side')}|{pick.get('first_seen')}"
+
+
+async def run_top_picks(ctx: JobContext) -> JobResult:
+    picks, item = await ctx.mingstreet("get_top_picks", max_items=20)
+    if not isinstance(picks, dict):
+        raise ConnectorError("get_top_picks returned an unexpected shape")
+    built = parse_time(picks.get("built_at")) or item.source.as_of
+    run_label = ctx.slot.astimezone(MARKET_TZ).strftime("%H:%M ET")
+    if built is None or built < ctx.slot - timedelta(minutes=1):
+        if ctx.now - ctx.slot > timedelta(minutes=ctx.settings.top_picks.wait_minutes):
+            raise JobError(
+                f"the {run_label} Top Picks run was not published within "
+                f"{ctx.settings.top_picks.wait_minutes} minutes (latest results built "
+                f"{built.isoformat() if built else 'at an unknown time'})"
+            )
+        return JobResult(
+            status=JobRunStatus.WAITING,
+            summary=f"the {run_label} picks run has not been published yet",
+        )
+    record_source_health(ctx, mingstreet_as_of=built.isoformat())
+    track, _ = await ctx.mingstreet("get_track_record", recent_closed=0)
+    seen: list[str] = ctx.state_get("seen", [])
+    new: dict[str, dict[str, Any]] = {}
+    open_trades = track.get("open_trades") if isinstance(track, dict) else None
+    for trade in open_trades or []:
+        if not isinstance(trade, dict):
+            continue
+        opened = parse_time(trade.get("entry_date"))
+        sym = symbol_of(trade.get("symbol"))
+        key = f"trade:{trade.get('id')}"
+        if sym and opened and opened >= ctx.slot - OPENED_SLACK and key not in seen:
+            new[sym] = {
+                "key": key,
+                "symbol": sym,
+                "side": trade.get("side"),
+                "what": f"trade {clean(str(trade.get('id')), 40)} opened by this run",
+            }
+    include_watch = ctx.settings.top_picks.include_watch
+    for pick in picks.get("picks") or []:
+        if not isinstance(pick, dict):
+            continue
+        sym = symbol_of(pick.get("symbol"))
+        group = str(pick.get("group") or "")
+        key = f"pick:{_pick_key(pick)}"
+        if sym is None or key in seen or sym in new:
+            continue
+        if group == "actionable" or (include_watch and group == "watch"):
+            new[sym] = {
+                "key": key,
+                "symbol": sym,
+                "side": pick.get("side"),
+                "what": f"{clean(group, 20)} pick",
+            }
+    if not new:
+        return JobResult(
+            status=JobRunStatus.SKIPPED, summary=f"no new picks in the {run_label} run"
+        )
+    review_ids: list[str] = []
+    for sym, info in new.items():
+        side = clean(str(info.get("side") or ""), 20)
+        target = resolve_target(
+            ctx.store,
+            f"{TARGET_SCHEME}top_pick/{sym}",
+            name=f"Top Pick {sym} {side}".strip(),
+            attributes={"schedule_group": "trade", "symbol": sym},
+        )
+        review = ctx.queue_review(
+            target,
+            depth=ReviewDepth.QUICK,
+            max_questions=ctx.settings.top_picks.max_questions,
+            angle=(
+                f"New Top Pick from the {run_label} run ({info['what']}), before it is placed. "
+                "Question its setup, events before expiry, overlap with the book, and the gap "
+                "between model prices and real fills."
+            ),
+        )
+        if review is not None:
+            review_ids.append(review.id)
+            seen.append(str(info["key"]))  # at the daily cap it is tried again next run
+    ctx.state_set("seen", seen[-MAX_SEEN:])
+    if review_ids:
+        names = ", ".join(new)
+        ctx.deliver_when_done(
+            review_ids,
+            kind=DeliveryKind.NOTIFICATION,
+            title=f"Top Picks {run_label}: {names}"[:300],
+            max_questions=ctx.settings.top_picks.max_questions,
+            due_in=timedelta(minutes=25),
+            details={"symbols": list(new)},
+        )
+    return JobResult(
+        summary=f"{len(new)} new pick(s) in the {run_label} run: {', '.join(new)}; "
+        f"{len(review_ids)} review(s) queued",
+        details={"symbols": list(new)},
+    )

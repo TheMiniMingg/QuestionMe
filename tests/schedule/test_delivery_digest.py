@@ -1,0 +1,321 @@
+"""Deliveries (notifications that wait for reviews, critical pushes) and the morning digest."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from questionme.schedule import delivery as dl
+from questionme.schedule.delivery import (
+    MacNotifier,
+    NullNotifier,
+    flush_pending,
+    in_quiet_hours,
+    push_critical,
+)
+from questionme.schedule.digest import build_and_send
+from questionme.schedule.health import SCHEDULER_STATE
+from questionme.schedule.jobs import state_set
+from questionme.schedule.settings import NotificationSettings, ScheduleSettings
+from questionme.schemas import (
+    Delivery,
+    DeliveryKind,
+    DeliveryStatus,
+    JobRun,
+    JobRunStatus,
+    ReviewStatus,
+    Severity,
+    StopReason,
+    Target,
+    TargetKind,
+    utcnow,
+)
+from questionme.store import Store
+from schedule_fakes import finished_review
+
+import factories
+
+NO_QUIET = ScheduleSettings(notifications=NotificationSettings(quiet_start=None, quiet_end=None))
+
+
+def pending(
+    store: Store,
+    review_ids: list[str],
+    *,
+    due_in: timedelta = timedelta(minutes=30),
+    max_questions: int = 3,
+) -> Delivery:
+    return store.deliveries.add(
+        Delivery(
+            id=Delivery.make_id(),
+            kind=DeliveryKind.NOTIFICATION,
+            title="Top Picks 11:00 ET: FAKEA",
+            review_ids=review_ids,
+            max_questions=max_questions,
+            due_by=utcnow() + due_in,
+        )
+    )
+
+
+def target(locator: str = "mingstreet:top_pick/FAKEA", group: str | None = None) -> Target:
+    attrs = {"schedule_group": group} if group else {}
+    return Target.create(TargetKind.MCP_RESOURCE, locator, locator, attributes=attrs)
+
+
+def test_a_notification_waits_for_its_reviews_then_sends_the_top_questions() -> None:
+    notifier = NullNotifier()
+    with Store.open() as store:
+        review, _qs = finished_review(
+            store,
+            target(),
+            severities=[Severity.LOW, Severity.HIGH, Severity.MEDIUM, Severity.HIGH],
+        )
+        running = store.reviews.update(
+            review.model_copy(update={"status": ReviewStatus.RUNNING, "stop_reason": None})
+        )
+        d = pending(store, [review.id])
+        report = flush_pending(store, notifier, NO_QUIET)
+        assert report.waiting == [d.id]
+        assert notifier.sent == []
+        store.reviews.update(
+            running.model_copy(
+                update={"status": ReviewStatus.DONE, "stop_reason": StopReason.NO_MATERIAL_CHANGE}
+            )
+        )
+        report = flush_pending(store, notifier, NO_QUIET)
+        assert report.sent == [d.id]
+        sent = store.deliveries.require(d.id)
+        assert sent.status is DeliveryStatus.SENT
+        assert len(sent.question_ids) == 3
+        shown = [store.questions.require(q) for q in sent.question_ids]
+        assert [q.severity for q in shown] == [Severity.HIGH, Severity.HIGH, Severity.MEDIUM]
+        assert sent.path
+        assert Path(sent.path).exists()
+        assert "questionme respond" in Path(sent.path).read_text()
+        title, message, subtitle = notifier.sent[0]
+        assert "FAKEA" in title
+        assert "(+2 more)" in message
+        assert subtitle == "3 question(s)"
+
+
+def test_due_by_sends_what_is_ready_and_says_what_is_still_running() -> None:
+    notifier = NullNotifier()
+    with Store.open() as store:
+        done, _ = finished_review(store, target(), severities=[Severity.HIGH])
+        slow, _ = finished_review(
+            store, target("mingstreet:top_pick/FAKEB"), severities=[Severity.HIGH]
+        )
+        store.reviews.update(
+            slow.model_copy(update={"status": ReviewStatus.RUNNING, "stop_reason": None})
+        )
+        d = pending(store, [done.id, slow.id], due_in=timedelta(minutes=-1))
+        flush_pending(store, notifier, NO_QUIET)
+        sent = store.deliveries.require(d.id)
+        assert sent.status is DeliveryStatus.SENT
+        assert "still running" in (sent.body or "")
+
+
+def test_nothing_new_is_suppressed_and_questions_are_never_pushed_twice() -> None:
+    notifier = NullNotifier()
+    with Store.open() as store:
+        review, _ = finished_review(store, target(), severities=[Severity.HIGH])
+        first = pending(store, [review.id])
+        second = pending(store, [review.id])
+        flush_pending(store, notifier, NO_QUIET)
+        assert store.deliveries.require(first.id).status is DeliveryStatus.SENT
+        assert store.deliveries.require(second.id).status is DeliveryStatus.SUPPRESSED
+        assert len(notifier.sent) == 1
+
+
+def test_failed_reviews_are_reported_not_hidden() -> None:
+    notifier = NullNotifier()
+    with Store.open() as store:
+        review, _ = finished_review(store, target(), severities=[], status=ReviewStatus.FAILED)
+        d = pending(store, [review.id])
+        flush_pending(store, notifier, NO_QUIET)
+        sent = store.deliveries.require(d.id)
+        assert sent.status is DeliveryStatus.SENT
+        assert "failed" in (sent.body or "")
+
+
+def test_critical_backed_questions_are_pushed_at_once_and_once_only() -> None:
+    notifier = NullNotifier()
+    start = utcnow() - timedelta(minutes=1)
+    with Store.open() as store:
+        t = target()
+        _, (crit,) = finished_review(store, t, severities=[Severity.CRITICAL])
+        _, (hypo,) = finished_review(store, t, severities=[Severity.CRITICAL], backed=False)
+        _, (high,) = finished_review(store, t, severities=[Severity.HIGH])
+        # make the critical one evidence-backed with a verification (factory evidence has one)
+        d = push_critical(store, notifier, NO_QUIET, since=start)
+        assert d is not None
+        assert d.question_ids == [crit.id]
+        assert hypo.id not in d.question_ids
+        assert high.id not in d.question_ids
+        assert push_critical(store, notifier, NO_QUIET, since=start) is None
+        assert len(notifier.sent) == 1
+
+
+def test_quiet_hours_hold_back_the_desktop_but_not_critical_items(monkeypatch) -> None:
+    settings = NotificationSettings(quiet_start="00:00", quiet_end="23:59")
+    assert in_quiet_hours(settings, utcnow())
+    overnight = NotificationSettings(quiet_start="22:00", quiet_end="07:00")
+    noon = utcnow().astimezone().replace(hour=12, minute=0)
+    assert not in_quiet_hours(overnight, noon)
+    assert in_quiet_hours(overnight, noon.replace(hour=23))
+    assert in_quiet_hours(overnight, noon.replace(hour=6))
+    notifier = NullNotifier()
+    quiet = ScheduleSettings(notifications=settings)
+    with Store.open() as store:
+        review, _ = finished_review(store, target(), severities=[Severity.HIGH])
+        d = pending(store, [review.id])
+        flush_pending(store, notifier, quiet)
+        sent = store.deliveries.require(d.id)
+        assert sent.status is DeliveryStatus.SENT  # written to its file
+        assert notifier.sent == []  # but not shown on the desktop
+        review2, _ = finished_review(
+            store, target("mingstreet:top_pick/FAKEB"), severities=[Severity.CRITICAL]
+        )
+        pending(store, [review2.id])
+        flush_pending(store, notifier, quiet)
+        assert len(notifier.sent) == 1
+
+
+def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(dl.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
+    evil = 'x" & do shell script "rm -rf ~" & "'
+    MacNotifier(terminal_notifier="").send(evil, evil, subtitle=evil)
+    (argv,) = calls
+    assert argv[0] == "/usr/bin/osascript"
+    script = argv[2]
+    assert "rm -rf" not in script
+    assert evil[:20] in argv[3]
+    calls.clear()
+    MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier").send(
+        "t", "m", open_path=Path("/tmp/x.md")
+    )
+    assert calls[0][0].endswith("terminal-notifier")
+    assert "file:///tmp/x.md" in calls[0]
+
+
+def test_a_failing_desktop_is_recorded_and_the_file_still_written(monkeypatch) -> None:
+    class Broken:
+        name = "desktop"
+
+        def send(self, *a, **k):
+            raise dl.NotifyError("osascript exited 1")
+
+    with Store.open() as store:
+        review, _ = finished_review(store, target(), severities=[Severity.HIGH])
+        d = pending(store, [review.id])
+        flush_pending(store, Broken(), NO_QUIET)
+        sent = store.deliveries.require(d.id)
+        assert sent.status is DeliveryStatus.SENT
+        assert sent.error == "osascript exited 1"
+        assert sent.channels == ["file"]
+
+
+# --------------------------------------------------------------------------------------
+# Digest
+# --------------------------------------------------------------------------------------
+
+
+def test_digest_orders_by_group_limits_and_always_keeps_critical() -> None:
+    notifier = NullNotifier()
+    settings = ScheduleSettings()
+    settings.digest.max_questions = 3
+    with Store.open() as store:
+        _, (journal_q,) = finished_review(
+            store, target("decision:j1", "journal"), severities=[Severity.HIGH]
+        )
+        _, (pos_q,) = finished_review(
+            store, target("mingstreet:top_pick/FAKEA", "position"), severities=[Severity.MEDIUM]
+        )
+        _, (other_q,) = finished_review(
+            store, target("file:/tmp/fake", None), severities=[Severity.HIGH]
+        )
+        _, (trade_q,) = finished_review(
+            store, target("mingstreet:top_pick/FAKEB", "trade"), severities=[Severity.LOW]
+        )
+        _, (crit_q,) = finished_review(
+            store, target("file:/tmp/fake2", None), severities=[Severity.CRITICAL]
+        )
+        d = build_and_send(store, settings, notifier, now=utcnow())
+        assert d.question_ids == [crit_q.id, pos_q.id, trade_q.id]
+        body = Path(d.path or "").read_text()
+        assert "Health" in body
+        assert "2 more new question(s) held back" in body
+        assert journal_q.id not in d.question_ids
+        assert other_q.id not in d.question_ids
+        # The next digest does not repeat what this one showed.
+        again = build_and_send(store, settings, notifier, now=utcnow() + timedelta(minutes=1))
+        assert again.question_ids == []
+
+
+def test_digest_lists_notices_and_marks_them_shown() -> None:
+    notifier = NullNotifier()
+    with Store.open() as store:
+        dl.queue_notice(store, "top_picks for Wed 02 Dec 15:30 ET was missed")
+        store.job_runs.add(
+            JobRun.for_slot(
+                "top_picks",
+                utcnow() - timedelta(hours=2),
+                status=JobRunStatus.FAILED,
+                finished_at=utcnow(),
+                error="FAKE source down",
+            )
+        )
+        state_set(store, SCHEDULER_STATE, "last_tick", utcnow().isoformat())
+        d = build_and_send(
+            store,
+            ScheduleSettings(),
+            notifier,
+            now=utcnow(),
+            extra_sections=[("Postmortems", ["FAKE trade closed -40.0%"])],
+        )
+        body = d.body or ""
+        assert "was missed" in body
+        assert "FAKE source down" in body
+        assert "Postmortems" in body
+        assert "-40.0%" in body
+        assert body.index("Attention") < body.index("## Questions")
+        assert not store.deliveries.find(kind="notice", status="pending")
+        assert notifier.sent[0][1].startswith("Health needs attention")
+
+
+def test_digest_copy_must_be_outside_git(tmp_path) -> None:
+    from questionme.config.paths import UnsafeLocationError
+    from questionme.schedule.settings import DigestSettings
+
+    repo = Path(__file__).resolve().parents[2]
+    with pytest.raises((UnsafeLocationError, ValueError)):
+        DigestSettings(copy_to=repo / "digests")
+    outside = tmp_path / "notes"
+    settings = ScheduleSettings(digest=DigestSettings(copy_to=outside))
+    with Store.open() as store:
+        build_and_send(store, settings, NullNotifier(), now=utcnow())
+    assert list(outside.glob("questionme-digest-*.md"))
+
+
+def test_health_line_reports_spend_and_a_scheduler_that_stopped() -> None:
+    from questionme.schedule.health import compute
+
+    now = utcnow()
+    with Store.open() as store:
+        store.cost_records.add(factories.cost_record())
+        h = compute(store, since=now - timedelta(days=1), now=now)
+        line = h.line()
+        assert "spend this month $0.00" in line or "spend this month $0.0" in line
+        assert "never run" in line
+        state_set(store, SCHEDULER_STATE, "last_tick", (now - timedelta(hours=3)).isoformat())
+        assert "last ran 3 h ago" in compute(store, since=now - timedelta(days=1), now=now).line()
+        state_set(store, SCHEDULER_STATE, "last_tick", now.isoformat())
+        assert compute(store, since=now - timedelta(days=1), now=now).ok

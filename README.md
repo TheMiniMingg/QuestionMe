@@ -45,12 +45,15 @@ src/questionme/
   connectors/   read-only sources
   sandbox/ calc/  isolated calculations and tested math
   packs/ exams/   per-domain knowledge, checks and exams
-  interfaces/   CLI, MCP server, scheduler
+  schedule/     scheduler, digest, notifications, sweeps, learning report
+  interfaces/   CLI, MCP server
 tests/          generated fake data only
 docs/           contracts and design notes
 ```
 
 See [docs/contracts.md](docs/contracts.md) for the records, store and plug-in protocols.
+See [docs/schedule.md](docs/schedule.md) for the scheduler, morning digest, Top Picks
+notifications and the monthly learning report.
 
 ## License
 
