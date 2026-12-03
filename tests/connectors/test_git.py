@@ -181,8 +181,11 @@ def test_diffs_leave_out_secret_files(repo: Path) -> None:
     text = diff.text or ""
     assert "+THRESHOLD = 11" in text
     assert "changed-placeholder" not in text
-    assert ".env" not in text
-    assert "deploy.PEM" not in text
+    assert "not a real key" not in text
+    # Names are listed so a review knows a secret file changed; content is not.
+    _, _, note = text.partition("secret-looking files changed (content not shown):")
+    assert ".env" in note
+    assert "keys/deploy.PEM" in note
 
 
 def test_unusual_file_names_list_and_fetch(repo: Path) -> None:
@@ -204,3 +207,33 @@ def test_missing_git_binary_is_a_connector_error(repo: Path) -> None:
     conn = LocalGitConnector([repo], git_binary="/nonexistent/git")
     with pytest.raises(ConnectorError, match="cannot run git"):
         asyncio.run(conn.fetch(git_locator(repo)))
+
+
+def test_secret_folders_are_refused_and_kept_out_of_diffs(repo: Path) -> None:
+    (repo / ".gnupg").mkdir()
+    (repo / ".gnupg" / "secring.gpg").write_text("not a real keyring\n")
+    (repo / "conf" / "id_rsa_dir").mkdir(parents=True)
+    (repo / "conf" / "id_rsa_dir" / "plain.txt").write_text("inside a secret-named folder\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "folders", date="2026-01-06T11:00:00+00:00")
+    conn = LocalGitConnector([repo])
+    for path in (".gnupg/secring.gpg", "conf/id_rsa_dir/plain.txt"):
+        with pytest.raises(AccessDeniedError):
+            conn.parse(git_locator(repo, "HEAD", path))
+    titles = {r.title for r in asyncio.run(conn.list_items(git_locator(repo)))}
+    assert not any(".gnupg" in (t or "") or "id_rsa_dir" in (t or "") for t in titles)
+    text = asyncio.run(conn.fetch(f"git:{repo}@HEAD~1..HEAD")).text or ""
+    assert "not a real keyring" not in text
+    assert "inside a secret-named folder" not in text
+    assert ".gnupg/secring.gpg" in text  # named in the note only
+
+
+def test_allowed_subfolder_of_a_repo_diffs_the_whole_commit(repo: Path) -> None:
+    sub = repo / "docs"
+    (sub / "rules.md").write_text("Entry bar is 9.\n")
+    (repo / "engine.py").write_text("THRESHOLD = 12\n")
+    git(repo, "commit", "-q", "-am", "both", date="2026-01-08T10:00:00+00:00")
+    conn = LocalGitConnector([sub])
+    text = asyncio.run(conn.fetch(f"git:{sub}@HEAD~1..HEAD")).text or ""
+    assert "+Entry bar is 9." in text
+    assert "+THRESHOLD = 12" in text  # outside the subfolder, same commit range

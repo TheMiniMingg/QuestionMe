@@ -147,3 +147,37 @@ def test_hash_does_not_depend_on_how_the_body_was_split() -> None:
         assert len(item.text or "") == 500
         hashes.add(item.source.content_hash)
     assert hashes == {content_hash(body)}
+
+
+def test_non_text_is_refused_before_the_body_is_read() -> None:
+    reads = 0
+
+    async def body() -> AsyncIterator[bytes]:
+        nonlocal reads
+        for _ in range(100):
+            reads += 1
+            yield b"\x00" * 1000
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=body(), headers={"content-type": "application/pdf"})
+
+    conn = WebConnector(["docs.example.com"], transport=httpx.MockTransport(handle))
+    with pytest.raises(ConnectorError, match="not text"):
+        asyncio.run(conn.fetch("https://docs.example.com/file.pdf"))
+    assert reads == 0
+
+
+def test_bodies_over_the_ceiling_are_cut_not_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import questionme.connectors.web as web
+
+    monkeypatch.setattr(web, "HASH_CEILING_BYTES", 1000)
+    body = b"q" * 5000
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=body, headers={"content-type": "text/plain"})
+
+    conn = WebConnector(["docs.example.com"], transport=httpx.MockTransport(handle), max_bytes=100)
+    item = asyncio.run(conn.fetch("https://docs.example.com/huge"))
+    assert item.truncated
+    assert item.text == "q" * 100
+    assert item.source.content_hash == content_hash(body[:1000])

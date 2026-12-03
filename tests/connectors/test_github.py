@@ -68,7 +68,7 @@ ROUTES: dict[str, Any] = {
     "/repos/fake-owner/fake-repo/pulls/7/files": [
         {"status": "modified", "filename": "engine.py", "patch": "-THRESHOLD = 7\n+THRESHOLD = 9"}
     ],
-    "/repos/fake-owner/fake-repo/compare/main...feature": {
+    f"/repos/fake-owner/fake-repo/compare/main...{SHA2}": {
         "status": "ahead",
         "ahead_by": 400,
         "total_commits": 400,
@@ -121,9 +121,14 @@ def _big_pull(request: httpx.Request) -> Any:
         }
     if path == "/repos/fake-owner/fake-repo/pulls/9/files":
         page = int(request.url.params.get("page", "1"))
-        names = [f"src/f{i:03d}.py" for i in range(149)] + ["config/.env"]
+        names = [f"src/f{i:03d}.py" for i in range(147)]
+        names += ["config/.env", ".aws/config", "src/old.py"]
         chunk = names[(page - 1) * 100 : page * 100]
-        return [{"status": "modified", "filename": n, "patch": f"+{n}"} for n in chunk]
+        return [
+            {"status": "removed" if n == "src/old.py" else "modified", "filename": n,
+             "patch": f"+{n}"}
+            for n in chunk
+        ]  # fmt: skip
     if path == "/repos/fake-owner/fake-repo/pulls/10":
         return {"number": 10, "head": {"sha": SHA2}, "changed_files": 500, "updated_at": None}
     if path == "/repos/fake-owner/fake-repo/pulls/10/files":
@@ -234,10 +239,12 @@ def test_large_pull_requests_are_paged_and_secret_patches_skipped() -> None:
     conn = connector(FakeGitHub())
     item = asyncio.run(conn.fetch("github:fake-owner/fake-repo/pull/9"))
     text = item.text or ""
-    assert "src/f148.py" in text  # from the second page
+    assert "src/f146.py" in text  # from the second page
     assert "author: None" in text  # a null user does not crash
     assert "--- modified config/.env" in text
     assert "+config/.env" not in text  # its patch is not read
+    assert "--- modified .aws/config" in text
+    assert "+.aws/config" not in text
     assert not item.truncated
     capped = asyncio.run(conn.fetch("github:fake-owner/fake-repo/pull/10"))
     assert capped.truncated  # the PR says 500 files changed, only 1 came back
@@ -252,7 +259,13 @@ def test_pull_request_listing_gives_fetchable_locators() -> None:
     item = asyncio.run(conn.fetch(refs[0].locator))
     assert item.text == "THRESHOLD = 9\n"
     big = asyncio.run(conn.list_items("github:fake-owner/fake-repo/pull/9", limit=500))
-    assert len(big) == 149  # the secret file is left out
+    titles = {r.title for r in big}
+    assert len(big) == 147  # secret files and the deleted file are left out
+    assert "src/old.py" not in titles
+    first = asyncio.run(conn.list_items("github:fake-owner/fake-repo/pull/9", limit=100))
+    assert len(first) == 100
+    with pytest.raises(AccessDeniedError):
+        parse_github_locator("github:o/r@main:.gnupg/secring.gpg")
 
 
 def test_cut_comparisons_are_marked_and_cite_the_real_head() -> None:

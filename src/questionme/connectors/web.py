@@ -29,7 +29,7 @@ from questionme.connectors.base import (
 from questionme.schemas import SourceKind, TargetKind, content_hash
 
 MAX_REDIRECTS = 5
-#: Largest body read at all; all of it is hashed, only ``max_bytes`` of it is kept.
+#: Most of a body ever downloaded and hashed; only ``max_bytes`` of it is kept as text.
 HASH_CEILING_BYTES = 50_000_000
 TIMEOUT_SECONDS = 30.0
 _TEXT_TYPES = ("text/", "application/json", "application/xml", "application/xhtml+xml")
@@ -123,9 +123,7 @@ class WebConnector:
                 raise ConnectorError(f"too many redirects from {locator}")
         if response.status_code >= 400:
             raise ConnectorError(f"{url} answered {response.status_code}")
-        media = response.headers.get("content-type", "").split(";")[0].strip().lower()
-        if not media.startswith(_TEXT_TYPES):
-            raise ConnectorError(f"{url} is {media or 'an unknown type'}, not text")
+        media = _media(response)
         body, truncated, digest = raw
         text = body.decode(response.encoding or "utf-8", errors="replace")
         title = None
@@ -149,28 +147,42 @@ class WebConnector:
     async def _get(
         self, client: httpx.AsyncClient, url: httpx.URL
     ) -> tuple[tuple[bytes, bool, str], httpx.Response]:
-        """GET ``url``: ((first ``max_bytes`` of the body, cut or not, hash of the whole
-        body), response). The whole body is hashed so the hash does not depend on how the
-        network split it; bodies over :data:`HASH_CEILING_BYTES` are refused."""
+        """GET ``url``: ((first ``max_bytes`` of the body, cut or not, hash), response).
+
+        The hash covers the body up to :data:`HASH_CEILING_BYTES` (a fixed length), so it
+        does not depend on how the network split the body. A non-text body is refused from
+        its headers, before any of it is read.
+        """
         try:
             async with client.stream("GET", url) as response:
                 if response.is_redirect or response.status_code >= 400:
                     return (b"", False, content_hash(b"")), response
+                media = _media(response)
+                if not media.startswith(_TEXT_TYPES):
+                    raise ConnectorError(f"{url} is {media or 'an unknown type'}, not text")
                 kept = bytearray()
                 hasher = hashlib.sha256()
-                size = 0
+                hashed = 0
+                cut = False
                 async for chunk in response.aiter_bytes():
-                    size += len(chunk)
-                    if size > HASH_CEILING_BYTES:
-                        raise ConnectorError(f"{url} is larger than {HASH_CEILING_BYTES} bytes")
-                    hasher.update(chunk)
                     room = self._max_bytes - len(kept)
                     if room > 0:
                         kept.extend(chunk[:room])
-                body = bytes(kept)
-                return (body, size > len(body), "sha256:" + hasher.hexdigest()), response
+                    if len(chunk) > room:
+                        cut = True
+                    take = chunk[: HASH_CEILING_BYTES - hashed]
+                    hasher.update(take)
+                    hashed += len(take)
+                    if hashed >= HASH_CEILING_BYTES:
+                        cut = True
+                        break  # stop downloading; the hash covers the fixed-length prefix
+                return (bytes(kept), cut, "sha256:" + hasher.hexdigest()), response
         except httpx.HTTPError as exc:
             raise ConnectorError(f"request to {url.host} failed: {type(exc).__name__}") from exc
+
+
+def _media(response: httpx.Response) -> str:
+    return response.headers.get("content-type", "").split(";")[0].strip().lower()
 
 
 def _last_modified(response: httpx.Response) -> datetime | None:

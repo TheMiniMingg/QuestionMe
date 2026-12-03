@@ -77,16 +77,36 @@ SKIP_DIRS: frozenset[str] = frozenset(
         ".ssh",
         ".gnupg",
         ".aws",
+        ".docker",
+        ".kube",
     }
 )
 
+#: Folders whose contents are never read by any connector (files, git or GitHub), because
+#: they hold keys, tokens or git internals.
+SECRET_DIRS: frozenset[str] = frozenset({".git", ".ssh", ".gnupg", ".aws", ".docker", ".kube"})
+
 
 _SKIP_LOWER = frozenset(d.lower() for d in SKIP_DIRS)
+_SECRET_DIRS_LOWER = frozenset(d.lower() for d in SECRET_DIRS)
 
 
 def is_secret_name(name: str) -> bool:
     lower = name.lower()
     return any(fnmatch.fnmatchcase(lower, pattern) for pattern in SECRET_NAME_PATTERNS)
+
+
+def is_secret_path(path: str) -> bool:
+    """True if any part of a ``/``-separated path is a secret-looking name or folder.
+
+    The one rule every connector uses, so a file refused here is refused everywhere: read
+    directly, listed, or shown in a diff or pull request.
+    """
+    return any(
+        part.lower() in _SECRET_DIRS_LOWER or is_secret_name(part)
+        for part in path.split("/")
+        if part
+    )
 
 
 def parse_file_locator(locator: str) -> Path | None:

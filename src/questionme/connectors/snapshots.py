@@ -129,24 +129,30 @@ async def snapshot_target(
     *,
     blobs: BlobStore | None = None,
     version_label: str | None = None,
+    prefetched: Sequence[FetchedItem] = (),
+    note: str | None = None,
 ) -> SnapshotResult:
     """Read ``locators`` for ``target``, save a dated snapshot, and keep the content.
 
     Sources that fail are listed in the snapshot's summary (and returned), so a review knows
     what it could not see; the snapshot still records everything that was read. The target is
-    saved first if the store does not have it yet.
+    saved first if the store does not have it yet. ``prefetched`` items (already read, for
+    example while planning) are stored as they are instead of being read again; ``note`` is
+    added to the summary.
     """
-    outcomes = await registry.fetch_all(locators)
+    ready = {item.source.locator: item for item in prefetched}
+    outcomes = await registry.fetch_all([loc for loc in locators if loc not in ready])
+    outcomes = [FetchOutcome(loc, item=item) for loc, item in ready.items()] + outcomes
     items = [o.item for o in outcomes if o.item is not None]
     failures = [o for o in outcomes if o.item is None]
     blob_store = blobs if blobs is not None else BlobStore()
     for item in items:
         blob_store.put(item)
-    summary = None
+    lines: list[str] = [note] if note else []
     if failures:
-        lines = [f"{len(failures)} of {len(outcomes)} sources could not be read:"]
+        lines.append(f"{len(failures)} of {len(outcomes)} sources could not be read:")
         lines += [f"- {f.locator}: {(f.error or '')[:300]}" for f in failures]
-        summary = "\n".join(lines)[:8000]
+    summary = "\n".join(lines)[:8000] if lines else None
     with store.transaction():
         if store.targets.get(target.id) is None:
             store.targets.add(target)

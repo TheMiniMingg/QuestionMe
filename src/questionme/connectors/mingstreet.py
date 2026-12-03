@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from questionme.connectors.base import ConnectorError, FetchedItem
 from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
@@ -130,58 +130,76 @@ def parse_target(locator: str) -> MingstreetTarget:
     return MingstreetTarget(kind, key)
 
 
+def _call(tool: str, **arguments: object) -> str:
+    return mcp_locator(SERVER_NAME, tool, dict(arguments) or None)
+
+
+def _base_plan(target: MingstreetTarget) -> list[str]:
+    health = _call("get_data_health", problems_only=True)
+    if target.kind == "feature":
+        return [_call("get_feature", feature_id=target.key), health]
+    if target.kind == "engine":
+        return [_call("get_feature", feature_id="engines", path="compare"), health]
+    if target.kind == "top_pick":
+        return [
+            _call("get_top_picks", symbol=target.key),
+            _call("get_stock", ticker=target.key),
+            _call("get_track_record", recent_closed=15),
+            _call("get_event_risk", symbols=[target.key]),
+            health,
+        ]
+    return [_call("get_stock", ticker=target.key), health]
+
+
 def read_plan(locator: str) -> list[str]:
-    """MCP locators to read first for a Mingstreet target (the snapshot set).
+    """MCP locators to read first for a Mingstreet target that needs no lookup.
 
     A starting set, not a ceiling: the review loop reads more as its hypotheses need. Data
     health is always included because a stale or failing feed changes what every other
-    number means.
+    number means. Engine targets need a lookup (Mingstreet addresses an engine by position,
+    not id), so they are refused here: use :func:`resolve_read_plan`.
     """
     target = parse_target(locator)
-
-    def call(tool: str, **arguments: object) -> str:
-        return mcp_locator(SERVER_NAME, tool, dict(arguments) or None)
-
-    health = call("get_data_health", problems_only=True)
-    if target.kind == "feature":
-        return [call("get_feature", feature_id=target.key), health]
     if target.kind == "engine":
-        # The engine's own entry is found by id at read time: see resolve_read_plan.
-        return [call("get_feature", feature_id="engines", path="compare"), health]
-    if target.kind == "top_pick":
-        return [
-            call("get_top_picks", symbol=target.key),
-            call("get_stock", ticker=target.key),
-            call("get_track_record", recent_closed=15),
-            call("get_event_risk", symbols=[target.key]),
-            health,
-        ]
-    return [call("get_stock", ticker=target.key), health]
+        raise ValueError("an engine target needs resolve_read_plan (its entry is found by id)")
+    return _base_plan(target)
+
+
+@dataclass
+class ReadPlan:
+    """Locators to snapshot, plus items already read while making the plan."""
+
+    locators: list[str]
+    prefetched: list[FetchedItem] = field(default_factory=list)
+    note: str | None = None
+    """Why the plan is smaller than usual, when a lookup could not be made."""
 
 
 async def resolve_read_plan(
     locator: str, fetch: Callable[[str], Awaitable[FetchedItem]]
-) -> list[str]:
-    """:func:`read_plan` with the parts that need a lookup filled in.
+) -> ReadPlan:
+    """The read plan for any Mingstreet target, with lookups done.
 
-    Mingstreet addresses an engine's entry by its position in the engines list
-    (``engines.<i>``), not by id, so for an engine target this reads the engines comparison,
-    finds the engine's position by id, and adds a read of exactly that entry.
+    For an engine this reads the engines comparison, finds the engine's position by id and
+    adds a read of exactly that entry. The comparison it read is returned in ``prefetched``
+    so the snapshot stores that same copy (the index and the stored list always agree). If
+    the lookup cannot be made because the server failed, the plan falls back to the base
+    reads, so the snapshot still records what failed; an id Mingstreet does not list is an
+    error, because the target itself is wrong.
     """
-    plan = read_plan(locator)
     target = parse_target(locator)
+    plan = _base_plan(target)
     if target.kind != "engine":
-        return plan
-    compare = await fetch(plan[0])
+        return ReadPlan(plan)
+    try:
+        compare = await fetch(plan[0])
+    except ConnectorError as exc:
+        return ReadPlan(plan, note=f"engine lookup failed: {exc}")
     rows = compare.data.get("results") if isinstance(compare.data, dict) else None
     if isinstance(rows, dict):
         rows = rows.get("compare")
     ids = [row.get("id") if isinstance(row, dict) else None for row in rows or []]
     if target.key not in ids:
         raise ConnectorError(f"Mingstreet lists no engine with id {target.key!r}")
-    entry = mcp_locator(
-        SERVER_NAME,
-        "get_feature",
-        {"feature_id": "engines", "path": f"engines.{ids.index(target.key)}"},
-    )
-    return [plan[0], entry, *plan[1:]]
+    entry = _call("get_feature", feature_id="engines", path=f"engines.{ids.index(target.key)}")
+    return ReadPlan([plan[0], entry, *plan[1:]], prefetched=[compare])

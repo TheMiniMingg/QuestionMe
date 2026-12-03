@@ -27,8 +27,10 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
 - **Files**: paths are resolved (symlinks included) and must stay under an allowed root.
   Secret-looking files (`.env`, private keys, `.netrc`, credentials files...) and git
   internals are never read, even inside an allowed folder (folder names are matched
-  without regard to case, as macOS file systems do). Diffs and pull requests show only the
-  name of a changed secret-looking file, never its content.
+  without regard to case, as macOS file systems do). One rule (`files.is_secret_path`: a
+  secret-looking name, or a `.git`, `.ssh`, `.gnupg`, `.aws`, `.docker` or `.kube` folder,
+  anywhere in the path) applies to files, git and GitHub alike: such files are never read,
+  listed, or shown in a diff or pull request, where only their names appear.
 - **Git**: only plumbing reads run (`log`, `rev-parse`, `cat-file`, `ls-tree`, `diff`).
   Every call switches off what a repository's own config could make git run (fsmonitor,
   hooks, pager, external diff, textconv) and forbids network transports. Revisions that
@@ -54,7 +56,8 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
 Every `FetchedItem` has `source.untrusted = True`, a `retrieved_at` time, the source's own
 `as_of` when it states one, and a `content_hash` of the content exactly as fetched (big
 content is cut, and marked `truncated`, but hashed whole, so the hash does not depend on
-where it was cut). Comparisons and pull requests that the GitHub API shortens are marked
+where it was cut; a web body is downloaded and hashed up to 50 MB at most, and a non-text
+one is refused from its headers before any of it is read). Comparisons and pull requests that the GitHub API shortens are marked
 `truncated` too. A repository overview (`git:/repo`, `github:owner/repo`) keeps its own
 locator, separate from any one commit's. `connectors/untrusted.py` gives
 downstream code three tools:
@@ -99,9 +102,12 @@ plan per target kind:
 | A Top Pick | `mingstreet:top_pick/<SYMBOL>` | the pick, the stock, the track record, event risk, data health |
 | A stock | `mingstreet:stock/<SYMBOL>` | the stock, data health |
 
-Mingstreet addresses an engine's entry by position (`engines.<i>`), so
-`resolve_read_plan(locator, registry.fetch)` reads the comparison first and adds the entry
-whose id matches. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
+Use `resolve_read_plan(locator, registry.fetch)` for every target and pass its
+`locators`, `prefetched` and `note` to `snapshot_target`. Mingstreet addresses an engine's
+entry by position (`engines.<i>`), so for an engine it reads the comparison first, adds the
+entry whose id matches, and hands back the comparison it used so the snapshot stores that
+same copy. If the server is down it falls back to the base reads (the snapshot then records
+the failures); `read_plan` alone refuses engine targets. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
 command, and the name of the secret holding the token) go in the user's settings or the
 private companion repository, never here. Public tests use a fake server with the same
 envelope (`tests/fake_mingstreet.py`); real Mingstreet calls belong only in the private

@@ -233,9 +233,14 @@ def test_exit_targets_every_item_is_sourced_and_timestamped(locator: str, kind: 
     target = Target.create(kind, locator)
     with Store.open() as store:
         plan = asyncio.run(resolve_read_plan(locator, registry.fetch))
-        result = asyncio.run(snapshot_target(store, registry, target, plan))
+        result = asyncio.run(
+            snapshot_target(
+                store, registry, target, plan.locators, prefetched=plan.prefetched, note=plan.note
+            )
+        )
     assert result.failures == []
-    assert len(result.snapshot.items) == len(plan)
+    assert result.snapshot.summary is None
+    assert len(result.snapshot.items) == len(plan.locators)
     for item in result.items:
         assert item.untrusted
         assert item.source.locator.startswith("mcp:mingstreet/")
@@ -272,23 +277,60 @@ def test_server_config_needs_a_transport() -> None:
     assert isinstance(server_config(command="bridge"), McpServerConfig)
 
 
-def test_engine_plan_reads_that_engine_by_id() -> None:
+def test_engine_plan_reads_that_engine_by_id_and_stores_the_copy_it_used() -> None:
     fake = FakeMingstreet()
     registry = mingstreet_registry(fake)
     plan = asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", registry.fetch))
     entry = mcp_locator("mingstreet", "get_feature", {"feature_id": "engines", "path": "engines.1"})
-    assert plan[1] == entry
+    assert plan.locators[1] == entry
+    assert [i.source.locator for i in plan.prefetched] == [plan.locators[0]]
     item = asyncio.run(registry.fetch(entry))
     assert isinstance(item.data, dict)
     assert item.data["results"]["id"] == "fake-engine"
     other = asyncio.run(resolve_read_plan("mingstreet:engine/fake-other", registry.fetch))
-    assert other != plan
+    assert other.locators != plan.locators
     with pytest.raises(ConnectorError, match="no engine"):
         asyncio.run(resolve_read_plan("mingstreet:engine/missing", registry.fetch))
-    # Non-engine targets need no lookup.
-    assert asyncio.run(resolve_read_plan("mingstreet:stock/FAKEA", registry.fetch)) == read_plan(
-        "mingstreet:stock/FAKEA"
-    )
+    # Non-engine targets need no lookup; engine targets cannot skip it.
+    stock = asyncio.run(resolve_read_plan("mingstreet:stock/FAKEA", registry.fetch))
+    assert stock.locators == read_plan("mingstreet:stock/FAKEA")
+    with pytest.raises(ValueError, match="resolve_read_plan"):
+        read_plan("mingstreet:engine/fake-engine")
+    # The snapshot stores the prefetched comparison instead of reading it again.
+    fake.calls.clear()
+    with Store.open() as store:
+        target = Target.create(TargetKind.ENGINE, "mingstreet:engine/fake-engine")
+        asyncio.run(
+            snapshot_target(store, registry, target, plan.locators, prefetched=plan.prefetched)
+        )
+    assert [args.get("path") for name, args in fake.calls if name == "get_feature"] == ["engines.1"]
+
+
+def test_engine_snapshot_still_happens_when_the_server_is_down() -> None:
+    class DeadFactory:
+        def __call__(self):  # type: ignore[no-untyped-def]
+            raise OSError("connection refused")
+
+    cfg = server_config(command="unused")
+    registry = ConnectorRegistry([McpConnector(cfg, session_factory=DeadFactory())])
+    locator = "mingstreet:engine/fake-engine"
+    plan = asyncio.run(resolve_read_plan(locator, registry.fetch))
+    assert plan.note is not None
+    assert "lookup failed" in plan.note
+    with Store.open() as store:
+        result = asyncio.run(
+            snapshot_target(
+                store,
+                registry,
+                Target.create(TargetKind.ENGINE, locator),
+                plan.locators,
+                note=plan.note,
+            )
+        )
+    assert result.snapshot.items == []
+    assert len(result.failures) == 2
+    assert result.snapshot.summary is not None
+    assert "lookup failed" in result.snapshot.summary
 
 
 class BrokenConnector:

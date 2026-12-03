@@ -34,7 +34,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
-from questionme.connectors.files import SECRET_NAME_PATTERNS, is_secret_name
+from questionme.connectors.files import SECRET_DIRS, SECRET_NAME_PATTERNS, is_secret_path
 from questionme.schemas import SourceKind, TargetKind, content_hash
 
 SCHEME = "git:"
@@ -74,10 +74,15 @@ _ENV_DROP = (
     "GIT_CONFIG_COUNT",
 )
 
-#: Pathspecs that keep secret-looking files out of diffs (the same names files.py refuses).
+#: Pathspecs that keep secret-looking files and folders out of diffs: the same rule as
+#: ``files.is_secret_path`` (a secret-looking name anywhere in the path). ``top`` makes
+#: them relative to the repository root even when the allowed folder is a subfolder.
+_EXCLUDE = ":(top,exclude,glob,icase)**/"
 SECRET_PATHSPECS: tuple[str, ...] = tuple(
-    f":(exclude,glob,icase)**/{pattern}" for pattern in SECRET_NAME_PATTERNS
-)
+    spec
+    for pattern in SECRET_NAME_PATTERNS
+    for spec in (f"{_EXCLUDE}{pattern}", f"{_EXCLUDE}{pattern}/**")
+) + tuple(f"{_EXCLUDE}{d}/**" for d in sorted(SECRET_DIRS))
 
 _REV = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./~^{}@+-]{0,199}$")
 
@@ -94,7 +99,7 @@ def _check_path(path: str) -> str:
     parts = path.split("/")
     if path.startswith("/") or any(p in ("", ".", "..") for p in parts) or "\x00" in path:
         raise AccessDeniedError(f"not an acceptable path in a repository: {path!r}")
-    if any(is_secret_name(p) for p in parts):
+    if is_secret_path(path):
         raise AccessDeniedError(f"{path} usually holds secrets and is never read")
     return path
 
@@ -247,7 +252,7 @@ class LocalGitConnector:
             fields = meta.decode("ascii", "replace").split()
             if len(fields) < 4 or fields[1] != "blob":
                 continue
-            if any(is_secret_name(p) for p in path.split("/")):
+            if is_secret_path(path):
                 continue
             size = int(fields[3]) if fields[3].isdigit() else None
             refs.append(
@@ -342,8 +347,22 @@ class LocalGitConnector:
         head, when = await self._commit(loc.repo, loc.rev_to)
         out, truncated, digest = await self._run(
             loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--stat",
-            "--patch", base, head, "--", ".", *SECRET_PATHSPECS,
+            "--patch", base, head, "--", ":(top)", *SECRET_PATHSPECS,
         )  # fmt: skip
+        names, *_ = await self._run(
+            loc.repo, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, head,
+            "--", ":(top)",
+        )  # fmt: skip
+        hidden = sorted(
+            p
+            for p in (n.decode("utf-8", "replace") for n in names.split(b"\x00"))
+            if p and is_secret_path(p)
+        )
+        if hidden:
+            note = "\n\nsecret-looking files changed (content not shown):\n" + "\n".join(
+                f"  {p}" for p in hidden
+            )
+            out += note.encode("utf-8")
         return make_item(
             kind=SourceKind.GIT,
             locator=GitLocator(loc.repo, base, head).render(),

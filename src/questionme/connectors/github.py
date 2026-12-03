@@ -37,7 +37,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
-from questionme.connectors.files import is_secret_name
+from questionme.connectors.files import is_secret_path
 from questionme.schemas import SourceKind, TargetKind, content_hash
 
 SCHEME = "github:"
@@ -114,7 +114,7 @@ def parse_github_locator(locator: str) -> GitHubLocator:
         parts = path.split("/")
         if not path or path.startswith("/") or any(p in ("", ".", "..") for p in parts):
             raise AccessDeniedError(f"not an acceptable path: {path!r}")
-        if any(is_secret_name(p) for p in parts):
+        if is_secret_path(path):
             raise AccessDeniedError(f"{path} usually holds secrets and is never read")
     return GitHubLocator(owner, repo, _check_ref(ref), None, path if sep else None)
 
@@ -237,9 +237,10 @@ class GitHubConnector:
             if loc.pull is not None:
                 pr, _ = await self._get(client, f"{self._repo_path(loc)}/pulls/{loc.pull}")
                 head = _dig(pr, "head", "sha")
-                files, _ = await self._pull_files(client, loc, max_files=limit)
+                files, _ = await self._pull_files(client, loc)
                 if not isinstance(head, str):
                     raise ConnectorError(f"pull request {loc.pull} has no head commit")
+                # Files the PR deletes do not exist at its head, so they are not listed.
                 return [
                     ItemRef(
                         locator=GitHubLocator(loc.owner, loc.repo, head, None, name).render(),
@@ -247,7 +248,8 @@ class GitHubConnector:
                     )
                     for f in files
                     if (name := str(f.get("filename") or ""))
-                    and not any(is_secret_name(p) for p in name.split("/"))
+                    and f.get("status") != "removed"
+                    and not is_secret_path(name)
                 ][:limit]
             ref = loc.ref or "HEAD"
             commit = await self._commit(client, loc, ref)
@@ -260,7 +262,7 @@ class GitHubConnector:
         refs = []
         for entry in entries:
             name = str(entry.get("path", ""))
-            if not name or any(is_secret_name(p) for p in name.split("/")):
+            if not name or is_secret_path(name):
                 continue
             refs.append(
                 ItemRef(
@@ -370,8 +372,12 @@ class GitHubConnector:
     async def _compare(self, client: httpx.AsyncClient, loc: GitHubLocator) -> FetchedItem:
         assert loc.ref is not None
         assert loc.ref_to is not None
+        # Pin the head first and compare against that SHA, so the cited head is the one
+        # whose diff is shown even if the branch moves meanwhile.
+        head = await self._commit(client, loc, loc.ref_to)
+        head_sha = str(head["sha"])
         data, _ = await self._get(
-            client, f"{self._repo_path(loc)}/compare/{quote(loc.ref)}...{quote(loc.ref_to)}"
+            client, f"{self._repo_path(loc)}/compare/{quote(loc.ref)}...{quote(head_sha)}"
         )
         commits = data.get("commits") or []
         files = data.get("files") or []
@@ -389,10 +395,9 @@ class GitHubConnector:
         lines.append("files:")
         lines += _file_patches(files)
         base_sha = _dig(data, "merge_base_commit", "sha") or loc.ref
-        head = await self._commit(client, loc, loc.ref_to)
         return make_item(
             kind=SourceKind.GITHUB,
-            locator=GitHubLocator(loc.owner, loc.repo, str(base_sha), head["sha"]).render(),
+            locator=GitHubLocator(loc.owner, loc.repo, str(base_sha), head_sha).render(),
             raw="\n".join(lines),
             title=f"{loc.full_name} {loc.ref}..{loc.ref_to}",
             as_of=parse_timestamp(_dig(head, "commit", "committer", "date")),
@@ -457,7 +462,7 @@ def _file_patches(files: Sequence[dict[str, Any]]) -> list[str]:
     for f in files:
         name = str(f.get("filename") or "")
         lines.append(f"--- {f.get('status')} {name}")
-        if any(is_secret_name(p) for p in name.split("/")):
+        if is_secret_path(name):
             lines.append("(content not read: secret-looking file)")
         elif f.get("patch"):
             lines.append(str(f["patch"]))
