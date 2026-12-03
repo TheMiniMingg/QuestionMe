@@ -158,8 +158,12 @@ def macos_strict_profile(scratch: str, python: str, read_paths: Sequence[str]) -
     # dyld maps the interpreter and its extension modules (numpy's .so files) as code,
     # which is its own operation (file-map-executable), not covered by file-read*: without
     # it dyld aborts the process at startup with SIGABRT.
+    # bsd.sb is Apple's base profile for command-line programs: what libSystem needs to
+    # start (logging, notifications, user lookups, system paths). It allows no network and
+    # no user files; everything else here is still denied by default.
     return f"""(version 1)
 (deny default)
+(import "bsd.sb")
 (allow process-exec {allow_exec})
 (allow signal (target self))
 (allow sysctl-read)
