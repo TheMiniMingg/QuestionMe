@@ -3,6 +3,7 @@ title = "Declared intent differs from observed behaviour"
 version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
+hypothesis_kind = "contradiction"
 knowledge = ["evidence_and_falsifiability"]
 sources = ["heuer-1999-psychology"]
 

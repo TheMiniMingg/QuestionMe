@@ -3,6 +3,7 @@ title = "A claim is contradicted by its own cited evidence"
 version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
+hypothesis_kind = "contradiction"
 knowledge = ["evidence_and_falsifiability", "assumptions"]
 sources = ["nickerson-1998-confirmation", "heuer-1999-psychology"]
 

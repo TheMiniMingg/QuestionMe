@@ -161,7 +161,8 @@ def test_render_fills_known_and_keeps_unknown_placeholders() -> None:
     packs = {p.id: p for p in load_packs()}
     cr001 = packs["core_reasoning"].check("FIN-CR-001")
     text = cr001.render_finding({"key_assumptions": 3})
-    assert "of 3 assumptions" in text and "{key_assumptions_sourced}" in text
+    assert "of 3 assumptions" in text
+    assert "{key_assumptions_sourced}" in text
 
 
 def test_star_and_numbered_bullets_must_cite(tmp_path: Path) -> None:

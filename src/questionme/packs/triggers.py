@@ -22,16 +22,12 @@ import math
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import Any
 
+from questionme.packs.base import CheckOutcome
 
-class Outcome(str, Enum):
-    """Result of evaluating a check against a set of facts."""
-
-    TRIGGERED = "triggered"
-    CLEAR = "clear"
-    INSUFFICIENT_CONTEXT = "insufficient_context"
+# The outcome enum is the contract's (packs/base.py), so results need no mapping.
+Outcome = CheckOutcome
 
 
 class _Unknown:

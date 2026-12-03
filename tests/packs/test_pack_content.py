@@ -16,20 +16,21 @@ WAVE_1_DOMAINS = {0, 1, 2, 3, 4, 17}
 
 
 def test_wave_1_domains_are_covered() -> None:
-    assert {p.domain for p in PACKS if p.wave == 1} >= WAVE_1_DOMAINS
+    assert {p.domain_number for p in PACKS if p.wave == 1} >= WAVE_1_DOMAINS
 
 
 def test_pack_refs_are_semver_refs() -> None:
     for p in PACKS:
         name, _, version = p.ref.partition("@")
-        assert name == p.id and version.count(".") == 2
+        assert name == p.id
+        assert version.count(".") == 2
 
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda p: p.id)
 def test_pack_has_enough_checks_and_exam_families(pack: Pack) -> None:
     assert len(pack.checks()) >= 4
-    assert len(pack.exam.families) >= 3
-    assert any(f.planted_flaw for f in pack.exam.families), (
+    assert len(pack.exam_spec.families) >= 3
+    assert any(f.planted_flaw for f in pack.exam_spec.families), (
         "exams must include a planted-flaw family"
     )
 
@@ -46,7 +47,7 @@ def test_regression_fixture(pack: Pack, check: Check, fixture) -> None:  # type:
         f"expected {fixture.expect.value}"
     )
     if result.outcome is Outcome.INSUFFICIENT_CONTEXT:
-        assert result.missing, "insufficient_context must name a missing fact"
+        assert result.missing_facts, "insufficient_context must name a missing fact"
 
 
 @pytest.mark.parametrize(("pack", "check"), CHECKS, ids=lambda x: getattr(x, "id", ""))
@@ -71,3 +72,29 @@ def test_no_mingstreet_specific_content_in_public_packs() -> None:
                 text = f.read_text(encoding="utf-8").lower()
                 for word in banned:
                     assert word not in text, f"{f} mentions {word!r}"
+
+
+def test_loaded_objects_satisfy_the_contract_protocols() -> None:
+    from questionme.packs import base
+
+    for p in PACKS:
+        assert isinstance(p, base.Pack)
+        assert p.exam() is None
+        for doc in p.knowledge():
+            assert doc.path.startswith("knowledge/")
+            assert doc.citation_keys
+        for c in p.checks():
+            assert isinstance(c, base.Check)
+            assert c.categories
+            assert c.hypothesis_kind
+
+
+def test_check_result_matches_the_contract() -> None:
+    from questionme.packs.base import CheckOutcome, CheckResult
+
+    check = PACKS[0].checks()[0]
+    result = check.evaluate({})
+    assert isinstance(result, CheckResult)
+    assert result.outcome is CheckOutcome.INSUFFICIENT_CONTEXT
+    assert result.check_id == check.id
+    assert result.missing_facts

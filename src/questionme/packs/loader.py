@@ -18,14 +18,15 @@ from __future__ import annotations
 
 import math
 import re
+import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
-import tomllib
-
+from questionme.packs.base import CheckResult, pack_ref
+from questionme.packs.base import KnowledgeDoc as KnowledgeRecord
 from questionme.packs.triggers import (
     Expression,
     ExpressionError,
@@ -34,6 +35,9 @@ from questionme.packs.triggers import (
     evaluate_trigger,
     parse,
 )
+from questionme.schemas import DOMAIN_BY_NUMBER, Domain
+from questionme.schemas.hypothesis import HypothesisKind
+from questionme.schemas.question import QuestionCategory
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -51,6 +55,25 @@ KINDS = (
     "missing_context",
     "alternative",
 )
+# Each check kind maps to the question category it is labelled with, and to the
+# kind of hypothesis a triggered check feeds into the review loop. A check may
+# override the hypothesis kind (for example a "contradiction").
+KIND_CATEGORY: dict[str, QuestionCategory] = {
+    "logic_flaw": QuestionCategory.LOGIC_FLAW,
+    "edge_case": QuestionCategory.EDGE_CASE,
+    "assumption": QuestionCategory.ASSUMPTION,
+    "data_quality": QuestionCategory.DATA_INTEGRITY,
+    "missing_context": QuestionCategory.MISSING_CONTEXT,
+    "alternative": QuestionCategory.ALTERNATIVE,
+}
+KIND_HYPOTHESIS: dict[str, HypothesisKind] = {
+    "logic_flaw": HypothesisKind.FAILURE_MODE,
+    "edge_case": HypothesisKind.FAILURE_MODE,
+    "assumption": HypothesisKind.HIDDEN_ASSUMPTION,
+    "data_quality": HypothesisKind.FAILURE_MODE,
+    "missing_context": HypothesisKind.UNKNOWN,
+    "alternative": HypothesisKind.BLIND_SPOT,
+}
 FACT_TYPES: dict[str, tuple[type, ...]] = {
     "bool": (bool,),
     "int": (int,),
@@ -120,7 +143,8 @@ class ReopenRule:
             raise FactTypeError(
                 f"reopen rule on {self.fact!r} needs numbers, got {before!r} and {after!r}"
             )
-        assert isinstance(before, (int, float)) and isinstance(after, (int, float))
+        assert isinstance(before, (int, float))
+        assert isinstance(after, (int, float))
         delta = abs(float(after) - float(before))
         if self.change == "absolute":
             return delta >= self.threshold
@@ -145,6 +169,7 @@ class Check:
     version: str
     severity: str
     kind: str
+    hypothesis_kind: HypothesisKind
     pack_id: str
     applies_when: str
     target_tags: tuple[str, ...]
@@ -162,7 +187,22 @@ class Check:
     sources: tuple[str, ...]
     fixtures: tuple[Fixture, ...]
 
-    def evaluate(self, facts: Mapping[str, object]) -> TriggerResult:
+    @property
+    def categories(self) -> list[QuestionCategory]:
+        """Labels a question from this check carries."""
+        return [KIND_CATEGORY[self.kind]]
+
+    def evaluate(self, facts: Mapping[str, object]) -> CheckResult:
+        """Evaluate the trigger (packs/base.py ``Check`` protocol)."""
+        r = self.evaluate_trigger(facts)
+        return CheckResult(
+            check_id=self.id,
+            check_version=self.version,
+            outcome=r.outcome,
+            missing_facts=list(r.missing),
+        )
+
+    def evaluate_trigger(self, facts: Mapping[str, object]) -> TriggerResult:
         return evaluate_trigger(self.trigger, facts)
 
     def should_reopen(self, old: Mapping[str, object], new: Mapping[str, object]) -> bool:
@@ -217,11 +257,20 @@ class ExamSpec:
 
 
 @dataclass(frozen=True)
-class KnowledgeDoc:
+class KnowledgeNote:
+    """One knowledge file: ``knowledge/<name>.md``."""
+
     name: str
     title: str
     text: str
     citations: frozenset[str]
+
+    def record(self) -> KnowledgeRecord:
+        return KnowledgeRecord(
+            path=f"knowledge/{self.name}.md",
+            text=self.text,
+            citation_keys=sorted(self.citations),
+        )
 
 
 @dataclass(frozen=True)
@@ -229,28 +278,36 @@ class Pack:
     id: str
     name: str
     version: str
-    domain: int
+    domain_number: int
     wave: int
     summary: str
     check_prefix: str
     depends_on: tuple[str, ...]
     path: Path
     sources: Mapping[str, Source]
-    knowledge_docs: tuple[KnowledgeDoc, ...]
+    knowledge_notes: tuple[KnowledgeNote, ...]
     check_list: tuple[Check, ...]
-    exam: ExamSpec
+    exam_spec: ExamSpec
     _by_id: dict[str, Check] = field(default_factory=dict, repr=False)
 
     @property
     def ref(self) -> str:
         """The provenance reference used on questions: ``pack_id@version``."""
-        return f"{self.id}@{self.version}"
+        return pack_ref(self.id, self.version)
+
+    @property
+    def domain(self) -> Domain:
+        return DOMAIN_BY_NUMBER[self.domain_number]
 
     def checks(self) -> tuple[Check, ...]:
         return self.check_list
 
-    def knowledge(self) -> tuple[KnowledgeDoc, ...]:
-        return self.knowledge_docs
+    def knowledge(self) -> list[KnowledgeRecord]:
+        return [n.record() for n in self.knowledge_notes]
+
+    def exam(self) -> None:
+        """Exam generators arrive with the calculation sandbox; specs are in ``exam_spec``."""
+        return None
 
     def check(self, check_id: str) -> Check:
         if not self._by_id:
@@ -322,8 +379,8 @@ def _load_sources(path: Path, problems: list[str]) -> dict[str, Source]:
     return out
 
 
-def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeDoc]:
-    docs: list[KnowledgeDoc] = []
+def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeNote]:
+    docs: list[KnowledgeNote] = []
     files = sorted(folder.glob("*.md")) if folder.is_dir() else []
     if not files:
         problems.append("knowledge/: no markdown files")
@@ -344,7 +401,7 @@ def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeDoc]:
         for line in lines[1:]:
             if not BULLET.match(line.strip()) and not line.startswith("  "):
                 cites.update(CITATION.findall(line))
-        docs.append(KnowledgeDoc(f.stem, title, text, frozenset(cites)))
+        docs.append(KnowledgeNote(f.stem, title, text, frozenset(cites)))
     return docs
 
 
@@ -393,6 +450,14 @@ def _load_check(
     kind = _str(raw, "kind", where, problems)
     if kind and kind not in KINDS:
         problems.append(f"{where}: kind must be one of {KINDS}")
+    hyp_raw = raw.get("hypothesis_kind", KIND_HYPOTHESIS.get(kind, HypothesisKind.UNKNOWN))
+    try:
+        hyp_kind = HypothesisKind(hyp_raw)
+    except ValueError:
+        problems.append(
+            f"{where}: hypothesis_kind must be one of {[k.value for k in HypothesisKind]}"
+        )
+        hyp_kind = HypothesisKind.UNKNOWN
 
     aw = raw.get("applies_when", {})
     applies = _str(aw, "text", f"{where} applies_when", problems)
@@ -513,9 +578,7 @@ def _load_check(
                 problems.append(f"{xw}: fact {fname!r} is not declared")
             elif declared[fname].type in FACT_TYPES:
                 ok = FACT_TYPES[declared[fname].type]
-                if isinstance(fval, bool) and bool not in ok:
-                    problems.append(f"{xw}: fact {fname!r} should be {declared[fname].type}")
-                elif not isinstance(fval, ok):
+                if (isinstance(fval, bool) and bool not in ok) or not isinstance(fval, ok):
                     problems.append(f"{xw}: fact {fname!r} should be {declared[fname].type}")
         fixtures.append(Fixture(name, outcome, ffacts))
     have = {f.expect for f in fixtures}
@@ -531,6 +594,7 @@ def _load_check(
         version=version,
         severity=severity,
         kind=kind,
+        hypothesis_kind=hyp_kind,
         pack_id=pack_id,
         applies_when=applies,
         target_tags=tags,
@@ -606,8 +670,10 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
     if version and not SEMVER.match(version):
         problems.append("pack.toml: version must be semver (x.y.z)")
     domain = manifest.get("domain")
-    if not isinstance(domain, int) or isinstance(domain, bool) or not 0 <= domain <= 29:
-        problems.append("pack.toml: domain must be an int 0-29 (0 = core reasoning)")
+    if not isinstance(domain, int) or isinstance(domain, bool) or domain not in DOMAIN_BY_NUMBER:
+        problems.append(
+            f"pack.toml: domain must be a roadmap domain number {sorted(DOMAIN_BY_NUMBER)}"
+        )
         domain = -1
     wave = manifest.get("wave")
     if wave not in (1, 2, 3):
@@ -656,16 +722,16 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
         id=pid,
         name=name,
         version=version,
-        domain=int(domain),
+        domain_number=int(domain),
         wave=int(wave),
         summary=summary,
         check_prefix=prefix,
         depends_on=depends,
         path=root,
         sources=sources,
-        knowledge_docs=tuple(docs),
+        knowledge_notes=tuple(docs),
         check_list=tuple(checks),
-        exam=exam,
+        exam_spec=exam,
     )
 
 
