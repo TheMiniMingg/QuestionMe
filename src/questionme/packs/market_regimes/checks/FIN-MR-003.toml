@@ -1,0 +1,76 @@
+id = "FIN-MR-003"
+title = "A stock-bond hedge that assumes the correlation stays negative"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["correlation_and_volatility"]
+sources = ["campbell-sunderam-viceira-2017", "baele-bekaert-inghelbrecht-2010"]
+
+[applies_when]
+text = "A portfolio or risk model relies on bonds offsetting stock losses."
+target_tags = ["portfolio", "risk", "hedge", "rates"]
+
+[[context_needed]]
+fact = "relies_on_negative_stock_bond_correlation"
+type = "bool"
+source = "tool"
+description = "Whether risk or sizing assumes bonds rise when stocks fall."
+
+[[context_needed]]
+fact = "max_rolling_correlation"
+type = "float"
+source = "tool"
+description = "Highest rolling one-year stock-bond return correlation over the available history."
+
+[[context_needed]]
+fact = "positive_correlation_tested"
+type = "bool"
+source = "tool"
+description = "Whether the risk work includes a scenario where stocks and bonds fall together."
+
+[investigate]
+steps = [
+  "Compute rolling stock-bond correlations over the longest history available.",
+  "Find periods where the correlation was positive and what happened to a stock-bond portfolio then.",
+  "Rerun the portfolio's risk with a positive correlation.",
+]
+calcs = ["rolling_correlation", "stress_correlation"]
+
+[trigger]
+expr = "relies_on_negative_stock_bond_correlation and not positive_correlation_tested and max_rolling_correlation > 0.2"
+text = "The hedge relies on a negative correlation that history shows has turned positive, and that case is not tested."
+
+[finding]
+pattern = "Relies on bonds offsetting stocks: {relies_on_negative_stock_bond_correlation}. Highest rolling one-year correlation in history: {max_rolling_correlation}. Joint-loss scenario tested: {positive_correlation_tested}."
+
+[question]
+pattern = "How large is the loss if stocks and bonds fall together, as they have when inflation was the main risk?"
+why_it_matters = "The stock-bond correlation has changed sign over the decades; when inflation drives markets, bonds and stocks can fall at the same time and the hedge fails."
+
+[resolving_evidence]
+text = "Portfolio risk under a positive stock-bond correlation, with the drawdown in a joint sell-off."
+
+[[reopen]]
+fact = "max_rolling_correlation"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "60/40 risk at a fixed negative correlation"
+expect = "triggered"
+facts = { relies_on_negative_stock_bond_correlation = true, max_rolling_correlation = 0.6, positive_correlation_tested = false }
+
+[[fixtures]]
+name = "joint sell-off already tested"
+expect = "clear"
+facts = { relies_on_negative_stock_bond_correlation = true, max_rolling_correlation = 0.6, positive_correlation_tested = true }
+
+[[fixtures]]
+name = "no reliance on the hedge"
+expect = "clear"
+facts = { relies_on_negative_stock_bond_correlation = false, max_rolling_correlation = 0.6, positive_correlation_tested = false }
+
+[[fixtures]]
+name = "correlation history not computed"
+expect = "insufficient_context"
+facts = { relies_on_negative_stock_bond_correlation = true, positive_correlation_tested = false }

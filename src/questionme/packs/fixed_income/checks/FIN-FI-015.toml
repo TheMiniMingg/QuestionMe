@@ -1,0 +1,71 @@
+id = "FIN-FI-015"
+title = "Recovery assumed without regard to seniority"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["credit_spreads_and_default"]
+sources = ["altman-kishore-1996", "hull-2021"]
+
+[applies_when]
+text = "A loss, default probability or bond value uses a recovery-rate assumption."
+target_tags = ["credit", "bonds", "risk"]
+
+[[context_needed]]
+fact = "recovery_assumed"
+type = "float"
+source = "tool"
+description = "Recovery rate the analysis assumes, as a fraction of face value."
+
+[[context_needed]]
+fact = "historical_recovery_for_seniority"
+type = "float"
+source = "tool"
+description = "Historical average recovery for debt of the same seniority and security, as a fraction of face."
+
+[[context_needed]]
+fact = "loss_change_share"
+type = "float"
+source = "tool"
+description = "Relative change in expected loss when the historical recovery replaces the assumed one."
+
+[investigate]
+steps = [
+  "Identify the bond's seniority and collateral.",
+  "Compare the assumed recovery with historical recoveries for that seniority.",
+  "Recompute expected loss and spread-implied default probability at the historical recovery.",
+]
+calcs = ["spread_implied_default"]
+
+[trigger]
+expr = "abs(recovery_assumed - historical_recovery_for_seniority) > 0.15 and abs(loss_change_share) > 0.25"
+text = "The recovery assumption is far from history for this seniority, and correcting it moves expected loss by more than a quarter."
+
+[finding]
+pattern = "Assumed recovery: {recovery_assumed}. Historical recovery for this seniority: {historical_recovery_for_seniority}. Change in expected loss at the historical figure: {loss_change_share}."
+
+[question]
+pattern = "Is there a reason to expect this issuer's recovery to differ from history for its seniority?"
+why_it_matters = "Expected loss scales with one minus recovery; subordinated or unsecured debt typically recovers far less than secured debt."
+
+[resolving_evidence]
+text = "A recovery assumption tied to seniority and collateral, with the loss recomputed."
+
+[[reopen]]
+fact = "recovery_assumed"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "subordinated bond at 60% recovery"
+expect = "triggered"
+facts = { recovery_assumed = 0.6, historical_recovery_for_seniority = 0.3, loss_change_share = 0.75 }
+
+[[fixtures]]
+name = "assumption in line with history"
+expect = "clear"
+facts = { recovery_assumed = 0.4, historical_recovery_for_seniority = 0.38, loss_change_share = 0.03 }
+
+[[fixtures]]
+name = "seniority not identified"
+expect = "insufficient_context"
+facts = { recovery_assumed = 0.6, loss_change_share = 0.75 }

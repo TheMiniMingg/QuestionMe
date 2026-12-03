@@ -1,0 +1,201 @@
+# Sources cited by the macro pack: real-time data research, monetary policy and
+# announcement studies, and the statistical agencies' own documentation.
+
+[[source]]
+key = "croushore-stark-2001"
+kind = "paper"
+authors = ["Dean Croushore", "Tom Stark"]
+year = 2001
+title = "A real-time data set for macroeconomists"
+venue = "Journal of Econometrics 105(1): 111-130"
+
+[[source]]
+key = "croushore-2011"
+kind = "paper"
+authors = ["Dean Croushore"]
+year = 2011
+title = "Frontiers of real-time data analysis"
+venue = "Journal of Economic Literature 49(1): 72-100"
+
+[[source]]
+key = "aruoba-2008"
+kind = "paper"
+authors = ["S. Borağan Aruoba"]
+year = 2008
+title = "Data revisions are not well behaved"
+venue = "Journal of Money, Credit and Banking 40(2-3): 319-340"
+
+[[source]]
+key = "alfred"
+kind = "docs"
+year = 2024
+title = "ALFRED: Archival Federal Reserve Economic Data"
+venue = "Federal Reserve Bank of St. Louis"
+url = "https://alfred.stlouisfed.org/"
+
+[[source]]
+key = "orphanides-2001"
+kind = "paper"
+authors = ["Athanasios Orphanides"]
+year = 2001
+title = "Monetary policy rules based on real-time data"
+venue = "American Economic Review 91(4): 964-985"
+
+[[source]]
+key = "taylor-1993"
+kind = "paper"
+authors = ["John B. Taylor"]
+year = 1993
+title = "Discretion versus policy rules in practice"
+venue = "Carnegie-Rochester Conference Series on Public Policy 39: 195-214"
+
+[[source]]
+key = "laubach-williams-2003"
+kind = "paper"
+authors = ["Thomas Laubach", "John C. Williams"]
+year = 2003
+title = "Measuring the natural rate of interest"
+venue = "Review of Economics and Statistics 85(4): 1063-1070"
+
+[[source]]
+key = "kuttner-2001"
+kind = "paper"
+authors = ["Kenneth N. Kuttner"]
+year = 2001
+title = "Monetary policy surprises and interest rates: evidence from the Fed funds futures market"
+venue = "Journal of Monetary Economics 47(3): 523-544"
+
+[[source]]
+key = "gurkaynak-sack-swanson-2005"
+kind = "paper"
+authors = ["Refet S. Gürkaynak", "Brian Sack", "Eric T. Swanson"]
+year = 2005
+title = "Do actions speak louder than words? The response of asset prices to monetary policy actions and statements"
+venue = "International Journal of Central Banking 1(1): 55-93"
+
+[[source]]
+key = "bernanke-kuttner-2005"
+kind = "paper"
+authors = ["Ben S. Bernanke", "Kenneth N. Kuttner"]
+year = 2005
+title = "What explains the stock market's reaction to Federal Reserve policy?"
+venue = "Journal of Finance 60(3): 1221-1257"
+
+[[source]]
+key = "andersen-bollerslev-diebold-vega-2003"
+kind = "paper"
+authors = ["Torben G. Andersen", "Tim Bollerslev", "Francis X. Diebold", "Clara Vega"]
+year = 2003
+title = "Micro effects of macro announcements: real-time price discovery in foreign exchange"
+venue = "American Economic Review 93(1): 38-62"
+
+[[source]]
+key = "balduzzi-elton-green-2001"
+kind = "paper"
+authors = ["Pierluigi Balduzzi", "Edwin J. Elton", "T. Clifton Green"]
+year = 2001
+title = "Economic news and bond prices: evidence from the U.S. Treasury market"
+venue = "Journal of Financial and Quantitative Analysis 36(4): 523-543"
+
+[[source]]
+key = "friedman-1961"
+kind = "paper"
+authors = ["Milton Friedman"]
+year = 1961
+title = "The lag in effect of monetary policy"
+venue = "Journal of Political Economy 69(5): 447-466"
+
+[[source]]
+key = "havranek-rusnak-2013"
+kind = "paper"
+authors = ["Tomas Havranek", "Marek Rusnak"]
+year = 2013
+title = "Transmission lags of monetary policy: a meta-analysis"
+venue = "International Journal of Central Banking 9(4): 39-75"
+
+[[source]]
+key = "fed-h41"
+kind = "regulator"
+year = 2024
+title = "Factors Affecting Reserve Balances (H.4.1 statistical release)"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.federalreserve.gov/releases/h41/"
+
+[[source]]
+key = "copeland-duffie-yang-2021"
+kind = "paper"
+authors = ["Adam Copeland", "Darrell Duffie", "Yilin Yang"]
+year = 2021
+title = "Reserves were not so ample after all"
+venue = "NBER Working Paper 29090"
+
+[[source]]
+key = "estrella-mishkin-1998"
+kind = "paper"
+authors = ["Arturo Estrella", "Frederic S. Mishkin"]
+year = 1998
+title = "Predicting U.S. recessions: financial variables as leading indicators"
+venue = "Review of Economics and Statistics 80(1): 45-61"
+
+[[source]]
+key = "engstrom-sharpe-2019"
+kind = "paper"
+authors = ["Eric C. Engstrom", "Steven A. Sharpe"]
+year = 2019
+title = "The near-term forward yield spread as a leading indicator: a less distorted mirror"
+venue = "Financial Analysts Journal 75(4): 37-49"
+
+[[source]]
+key = "bauer-mertens-2018"
+kind = "paper"
+authors = ["Michael D. Bauer", "Thomas M. Mertens"]
+year = 2018
+title = "Economic forecasts with the yield curve"
+venue = "FRBSF Economic Letter 2018-07, Federal Reserve Bank of San Francisco"
+
+[[source]]
+key = "nber-business-cycle-dating"
+kind = "guide"
+year = 2024
+title = "Business Cycle Dating"
+venue = "National Bureau of Economic Research"
+url = "https://www.nber.org/research/business-cycle-dating"
+
+[[source]]
+key = "bls-cpi-handbook"
+kind = "regulator"
+year = 2024
+title = "Handbook of Methods: Consumer Price Index"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/opub/hom/cpi/"
+
+[[source]]
+key = "bls-ces-handbook"
+kind = "regulator"
+year = 2024
+title = "Handbook of Methods: Current Employment Statistics"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/opub/hom/ces/"
+
+[[source]]
+key = "census-x13"
+kind = "docs"
+year = 2024
+title = "X-13ARIMA-SEATS Seasonal Adjustment Program"
+venue = "U.S. Census Bureau"
+
+[[source]]
+key = "damico-kim-wei-2018"
+kind = "paper"
+authors = ["Stefania D'Amico", "Don H. Kim", "Min Wei"]
+year = 2018
+title = "Tips from TIPS: the informational content of Treasury Inflation-Protected Security prices"
+venue = "Journal of Financial and Quantitative Analysis 53(1): 395-436"
+
+[[source]]
+key = "fisher-1930"
+kind = "book"
+authors = ["Irving Fisher"]
+year = 1930
+title = "The Theory of Interest"
+venue = "Macmillan"

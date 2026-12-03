@@ -1,0 +1,76 @@
+id = "FIN-PP-002"
+title = "A political outcome treated as certain"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["elections_and_event_odds"]
+sources = ["wolfers-zitzewitz-2004", "tetlock-2015-superforecasting"]
+
+[applies_when]
+text = "A position whose payoff depends on an election, vote, court ruling or policy decision."
+target_tags = ["policy", "event", "risk", "sizing"]
+
+[[context_needed]]
+fact = "outcome_probability"
+type = "float"
+source = "tool"
+description = "Probability of the outcome the position needs, from prediction markets, polls aggregators or the market's own pricing."
+
+[[context_needed]]
+fact = "position_assumes_outcome"
+type = "bool"
+source = "tool"
+description = "Whether the plan has no case for the other outcome."
+
+[[context_needed]]
+fact = "loss_if_wrong_share"
+type = "float"
+source = "tool"
+description = "Loss if the other outcome happens, as a share of the account."
+
+[investigate]
+steps = [
+  "Find the market-implied probability of each outcome.",
+  "Value the position under each outcome.",
+  "Compute the expected value and the loss if the needed outcome fails.",
+]
+calcs = ["event_scenarios"]
+
+[trigger]
+expr = "position_assumes_outcome and outcome_probability < 0.8 and loss_if_wrong_share > 0.02"
+text = "The plan relies on an outcome that is far from certain, and losing would cost more than 2% of the account."
+
+[finding]
+pattern = "Probability of the needed outcome: {outcome_probability}. Plan has no case for the other outcome: {position_assumes_outcome}. Loss if wrong, share of account: {loss_if_wrong_share}."
+
+[question]
+pattern = "Is this the loss you are prepared to take if the other outcome happens?"
+why_it_matters = "Political outcomes priced at 60-70% fail a third of the time; a position sized as if certain turns a likely loss into a large one."
+
+[resolving_evidence]
+text = "The payoff in every outcome with its probability, and a size set from the losing case."
+
+[[reopen]]
+fact = "outcome_probability"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "sized for a 65% election outcome"
+expect = "triggered"
+facts = { outcome_probability = 0.65, position_assumes_outcome = true, loss_if_wrong_share = 0.08 }
+
+[[fixtures]]
+name = "small position"
+expect = "clear"
+facts = { outcome_probability = 0.65, position_assumes_outcome = true, loss_if_wrong_share = 0.005 }
+
+[[fixtures]]
+name = "both outcomes planned"
+expect = "clear"
+facts = { outcome_probability = 0.65, position_assumes_outcome = false, loss_if_wrong_share = 0.08 }
+
+[[fixtures]]
+name = "odds not found"
+expect = "insufficient_context"
+facts = { position_assumes_outcome = true, loss_if_wrong_share = 0.08 }

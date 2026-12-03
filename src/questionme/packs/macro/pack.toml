@@ -1,0 +1,18 @@
+id = "macro"
+name = "Macro and economics"
+version = "0.1.0"
+domain = 9
+wave = 2
+check_prefix = "FIN-MA"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+Economic data and policy as inputs to market decisions. Data: signals tested
+on revised figures nobody had at the time, releases read without the
+consensus or the revisions to earlier months, base effects and seasonal
+patterns mistaken for momentum, and nominal growth read as real. Policy and
+liquidity: rate views the market already prices, policy rules whose inputs are
+too uncertain to pin a number, lags in monetary policy, and swings in Treasury
+cash and bank reserves. Inference: conclusions drawn from a handful of cycles,
+yield-curve inversions used as a timer, and breakeven inflation read as a
+forecast.
+"""

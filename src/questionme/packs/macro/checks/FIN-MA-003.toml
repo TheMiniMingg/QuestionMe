@@ -1,0 +1,76 @@
+id = "FIN-MA-003"
+title = "A headline beat read without the revisions to earlier months"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["real_time_data"]
+sources = ["bls-ces-handbook", "aruoba-2008"]
+
+[applies_when]
+text = "A monthly release whose earlier months are revised at the same time (payrolls, retail sales, durable goods) is read as strong or weak."
+target_tags = ["macro", "event", "signal"]
+
+[[context_needed]]
+fact = "headline_surprise"
+type = "float"
+source = "tool"
+description = "Headline figure minus consensus, in the release's units."
+
+[[context_needed]]
+fact = "net_prior_revision"
+type = "float"
+source = "tool"
+description = "Net revision to the previous months published in the same release, in the same units."
+
+[[context_needed]]
+fact = "revisions_considered"
+type = "bool"
+source = "tool"
+description = "Whether the analysis mentions the revisions to earlier months."
+
+[investigate]
+steps = [
+  "Read the release's revisions to prior months.",
+  "Net them against the headline surprise.",
+  "Check whether the reading of the release mentions them.",
+]
+calcs = ["release_surprise"]
+
+[trigger]
+expr = "not revisions_considered and abs(net_prior_revision) > abs(headline_surprise)"
+text = "Revisions to earlier months outweigh the headline surprise, and the reading ignores them."
+
+[finding]
+pattern = "Headline surprise: {headline_surprise}. Net revision to prior months: {net_prior_revision}. Revisions addressed: {revisions_considered}."
+
+[question]
+pattern = "Does the conclusion change once the revisions to earlier months are counted?"
+why_it_matters = "A headline beat can arrive with larger downward revisions to earlier months, so the level of activity is lower than the market thought before the release."
+
+[resolving_evidence]
+text = "The release read as headline surprise plus revisions, with the conclusion restated."
+
+[[reopen]]
+fact = "net_prior_revision"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "beat by 40k, prior months cut by 110k"
+expect = "triggered"
+facts = { headline_surprise = 40.0, net_prior_revision = -110.0, revisions_considered = false }
+
+[[fixtures]]
+name = "small revisions"
+expect = "clear"
+facts = { headline_surprise = 40.0, net_prior_revision = -5.0, revisions_considered = false }
+
+[[fixtures]]
+name = "revisions already read"
+expect = "clear"
+facts = { headline_surprise = 40.0, net_prior_revision = -110.0, revisions_considered = true }
+
+[[fixtures]]
+name = "revisions not read"
+expect = "insufficient_context"
+facts = { headline_surprise = 40.0, revisions_considered = false }

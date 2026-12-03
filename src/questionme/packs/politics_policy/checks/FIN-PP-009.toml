@@ -1,0 +1,69 @@
+id = "FIN-PP-009"
+title = "Option volatility through a political event not measured"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["policy_uncertainty_and_pricing"]
+sources = ["kelly-pastor-veronesi-2016", "pastor-veronesi-2013"]
+
+[applies_when]
+text = "An option position whose life spans a political event such as an election, a summit or a major ruling."
+target_tags = ["options", "policy", "event", "volatility"]
+
+[[context_needed]]
+fact = "event_in_option_life"
+type = "bool"
+source = "tool"
+description = "Whether a political event falls between now and expiry."
+
+[[context_needed]]
+fact = "event_premium_measured"
+type = "bool"
+source = "tool"
+description = "Whether the analysis separates the volatility priced for the event from the volatility on ordinary days."
+
+[investigate]
+steps = [
+  "Compare implied volatility of expiries before and after the event.",
+  "Back out the implied event move from the term structure.",
+  "Price the position with ordinary-day volatility after the event (the crush).",
+]
+calcs = ["implied_event_move", "ex_event_iv"]
+
+[trigger]
+expr = "event_in_option_life and not event_premium_measured"
+text = "A political event sits inside the option's life and the event's share of the implied volatility is not measured."
+
+[finding]
+pattern = "Political event before expiry: {event_in_option_life}. Event premium separated out: {event_premium_measured}."
+
+[question]
+pattern = "Is the position paying (or collecting) the event premium on purpose, and does it still work after the volatility drops back?"
+why_it_matters = "Options spanning political events are priced higher; buying them pays for the event, and implied volatility usually falls once the result is known."
+
+[resolving_evidence]
+text = "The implied event move and the position's value after the event at ordinary-day volatility."
+
+[[reopen]]
+fact = "event_in_option_life"
+change = "any"
+
+[[fixtures]]
+name = "long straddle through an election"
+expect = "triggered"
+facts = { event_in_option_life = true, event_premium_measured = false }
+
+[[fixtures]]
+name = "option expires before the vote"
+expect = "clear"
+facts = { event_in_option_life = false, event_premium_measured = false }
+
+[[fixtures]]
+name = "event premium measured"
+expect = "clear"
+facts = { event_in_option_life = true, event_premium_measured = true }
+
+[[fixtures]]
+name = "term structure not read"
+expect = "insufficient_context"
+facts = { event_in_option_life = true }
