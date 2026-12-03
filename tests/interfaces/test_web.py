@@ -1,0 +1,174 @@
+"""The optional local web page: loopback only, a session token from the printed link, a
+form token on every response, no scripts, and responses saved as the user's own."""
+
+from __future__ import annotations
+
+import http.client
+import threading
+from collections.abc import Iterator
+from urllib.parse import urlencode, urlsplit
+
+import pytest
+
+from present_fakes import requests, sources
+from questionme.interfaces.web import CSP, WebApp, make_server, safe_back
+from questionme.present import PresentationOut, build_presentation
+from questionme.schemas import ActorKind, Question, QuestionStatus, Review
+from questionme.store import Store
+
+from factories import evidence, finding, hypothesis, question, review, target
+
+
+def stored(text: str | None = None, chart: bool = False) -> tuple[Question, Review]:
+    with Store.open() as store:
+        t = store.targets.add(target())
+        e = store.evidence.add(evidence(t))
+        h = store.hypotheses.add(hypothesis(t))
+        f = store.findings.add(finding(t, h, e.id))
+        rv = store.reviews.add(review(t))
+        q = question(t, [e.id], h.id)
+        update: dict[str, object] = {"review_id": rv.id}
+        if text:
+            update["text"] = text
+        if chart:
+            data, refs = sources()
+            update["presentation"] = build_presentation(
+                PresentationOut(
+                    format="chart", title="Fake closes", request=requests(refs)["chart"]
+                ),
+                data,
+            )
+        q = store.questions.add(Question.model_validate(q.model_copy(update=update).model_dump()))
+        rv = store.reviews.update(
+            rv.model_copy(update={"question_ids": [q.id], "finding_ids": [f.id]})
+        )
+        return q, rv
+
+
+class Client:
+    def __init__(self, port: int, host: str) -> None:
+        self.port = port
+        self.host = host
+        self.cookie: str | None = None
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        form: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, dict[str, str], str]:
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        h = {"Host": self.host, **(headers or {})}
+        if self.cookie:
+            h["Cookie"] = self.cookie
+        body = None
+        if form is not None:
+            body = urlencode(form)
+            h["Content-Type"] = "application/x-www-form-urlencoded"
+        conn.request(method, path, body=body, headers=h)
+        resp = conn.getresponse()
+        text = resp.read().decode()
+        out = {k.lower(): v for k, v in resp.getheaders()}
+        conn.close()
+        return resp.status, out, text
+
+    def login(self, url: str) -> None:
+        u = urlsplit(url)
+        status, headers, _ = self.request("GET", f"{u.path}?{u.query}")
+        assert status == 303
+        self.cookie = headers["set-cookie"].split(";", 1)[0]
+
+
+@pytest.fixture
+def server() -> Iterator[tuple[Client, WebApp, str]]:
+    srv, app, url = make_server("127.0.0.1", 0)
+    port = srv.server_address[1]
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield Client(port, f"127.0.0.1:{port}"), app, url
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_only_loopback() -> None:
+    with pytest.raises(ValueError, match="loopback"):
+        make_server("0.0.0.0", 0)
+
+
+def test_nothing_without_the_link(server) -> None:
+    client, _, url = server
+    assert client.request("GET", "/")[0] == 403
+    assert client.request("GET", "/login?t=wrong")[0] == 403
+    client.cookie = "qm_session=guess"
+    assert client.request("GET", "/")[0] == 403
+    client.cookie = None
+    client.login(url)
+    status, headers, _ = client.request("GET", "/")
+    assert status == 200
+    assert headers["content-security-policy"] == CSP
+    # Another host name (DNS rebinding) is refused even with the cookie.
+    client.host = f"evil.example:{client.port}"
+    assert client.request("GET", "/")[0] == 403
+
+
+def test_questions_render_escaped_with_pictures_and_no_scripts(server) -> None:
+    q, rv = stored(text="Is <script>alert(1)</script> safe?", chart=True)
+    client, _, url = server
+    client.login(url)
+    status, _, page = client.request("GET", "/")
+    assert status == 200
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "<script" not in page.lower()
+    assert 'src="data:image/svg+xml;base64,' in page  # the W15 chart, embedded
+    assert q.id in page
+    status, _, review_page = client.request("GET", f"/reviews/{rv.id}")
+    assert status == 200
+    assert "Findings, settled by its own tools" in review_page
+    assert q.id in review_page
+    assert client.request("GET", "/reviews/rev_nope")[0] == 404
+    status, _, listing = client.request("GET", "/reviews")
+    assert rv.id in listing
+
+
+def test_respond_needs_the_form_token_and_saves_the_users_own_tap(server) -> None:
+    q, rv = stored()
+    client, app, url = server
+    client.login(url)
+    form = {"question_id": q.id, "kind": "thumbs_up", "back": f"/reviews/{rv.id}"}
+    assert client.request("POST", "/respond", form)[0] == 403  # no form token
+    form["csrf"] = app.csrf
+    evil = {"Origin": "http://evil.example"}
+    assert client.request("POST", "/respond", form, evil)[0] == 403
+    status, headers, _ = client.request("POST", "/respond", form)
+    assert status == 303
+    assert headers["location"] == f"/reviews/{rv.id}"
+    with Store.open() as store:
+        assert store.questions.require(q.id).status is QuestionStatus.ADDRESSED_NO_ACTION
+        (resp,) = store.responses.find(question_id=q.id)
+        assert resp.responder.kind is ActorKind.USER
+    _, _, page = client.request("GET", f"/reviews/{rv.id}")
+    assert "Saved: thumbs up." in page
+
+
+def test_answer_needs_text_and_dismiss_keeps_its_reason(server) -> None:
+    q, _ = stored()
+    client, app, url = server
+    client.login(url)
+    base = {"question_id": q.id, "csrf": app.csrf, "back": "/"}
+    client.request("POST", "/respond", {**base, "kind": "answer", "note": " "})
+    _, _, page = client.request("GET", "/")
+    assert "An answer needs some text." in page
+    client.request("POST", "/respond", {**base, "kind": "dismiss", "reason": "not relevant"})
+    with Store.open() as store:
+        assert store.questions.require(q.id).status is QuestionStatus.DISMISSED
+        (resp,) = store.responses.find(question_id=q.id)
+        assert resp.reason == "not relevant"
+
+
+def test_back_links_stay_on_this_page() -> None:
+    assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
+    for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):
+        assert safe_back(bad) == "/"
