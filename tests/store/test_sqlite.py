@@ -282,3 +282,51 @@ def test_a_version_one_database_upgrades_and_keeps_its_records(tmp_path: Path) -
         assert s.problems.find(earlier_question_id=q.id) == [p]
         updated = s.questions.update(loaded.model_copy(update={"fingerprint": "chk:X"}))
         assert s.questions.find(target_id=t.id, fingerprint="chk:X") == [updated]
+
+
+def test_a_job_slot_can_only_be_claimed_once(store: Store) -> None:
+    from questionme.store import DuplicateRecordError
+
+    run = factories.job_run("top_picks")
+    store.job_runs.add(run)
+    with pytest.raises(DuplicateRecordError):
+        store.job_runs.add(factories.job_run("top_picks"))
+    assert store.job_runs.find(job="top_picks") == [run]
+    d = store.deliveries.add(factories.delivery(run))
+    assert store.deliveries.find(job_run_id=run.id, status="pending") == [d]
+    p = store.proposals.add(factories.proposal())
+    assert store.proposals.find(subject="FIN-BT-001", status="proposed") == [p]
+
+
+def test_a_version_two_database_upgrades_to_three(tmp_path: Path) -> None:
+    """Migration 3 (job runs, deliveries, proposals, job state) runs on a v2 database."""
+    from questionme.store.migrations import MIGRATIONS
+
+    data = tmp_path / "data"
+    data.mkdir()
+    conn = sqlite3.connect(data / "questionme.db")
+    for migration in MIGRATIONS[:2]:
+        for statement in migration.statements:
+            conn.execute(statement)
+    conn.execute("PRAGMA user_version = 2")
+    t = factories.target()
+    conn.execute(
+        "INSERT INTO targets (id, version, created_at, kind, locator, gate_state, updated_at, "
+        "body) VALUES (?, 1, '2026-01-01', ?, ?, 'unknown', '2026-01-01', ?)",
+        (t.id, t.kind.value, t.locator, t.model_dump_json()),
+    )
+    conn.commit()
+    conn.close()
+    with Store.open(data) as s:
+        assert s.schema_version == LATEST_VERSION
+        assert s.targets.require(t.id) == t
+        s.job_runs.add(factories.job_run())
+        s.execute(
+            "INSERT INTO job_state (job, key, value, updated_at) VALUES (?, ?, ?, ?)",
+            ("sweep", "cursor", '"2026-12-03"', "2026-12-03"),
+        )
+        row = s.fetchone(
+            "SELECT value FROM job_state WHERE job = ? AND key = ?", ("sweep", "cursor")
+        )
+        assert row is not None
+        assert row[0] == '"2026-12-03"'
