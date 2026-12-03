@@ -73,8 +73,8 @@ exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-se
 #: Python installation, QuestionMe's own code, scratch). ``$QM_PLAN`` lists, per hidden
 #: folder, ``H<folder>``, then ``K<kept path>`` lines, then ``M``: build an empty tmpfs in
 #: scratch, bind the kept paths into it, and move it over the folder. ``mount -n`` keeps
-#: mount(8) from writing its table under ``/run``, which may be one of the hidden folders. Any failure stops the
-#: run, so model code never runs with less isolation than planned.
+#: mount(8) from writing its table under ``/run``, which may be one of the hidden folders.
+#: Any failure stops the run, so model code never runs with less isolation than planned.
 LINUX_STRICT_SCRIPT = r"""
 set -u
 scratch="$1"; setpriv="$2"; shift 2
