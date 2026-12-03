@@ -189,3 +189,5 @@ followed.
 
 Tests run against hand-built fixtures in the documented response shapes
 (`tests/connectors/free_data/fixtures/`), with invented identifiers only.
+
+The Treasury, BLS, BEA, CFTC, FINRA and Federal Register connectors are in [free-data.md](free-data.md).

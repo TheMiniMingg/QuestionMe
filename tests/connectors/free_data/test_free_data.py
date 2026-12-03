@@ -617,13 +617,14 @@ def test_html_to_text_skips_scripts() -> None:
 
 
 def test_free_data_connectors_from_settings() -> None:
+    keyless = {"treasury", "bls", "cftc", "fedreg"}  # W14 sources that need no key
     none = free_data_connectors(Settings(), secrets=SecretStore(environ={}, use_keyring=False))
-    assert none == []
+    assert {c.name for c in none} == keyless
     both = free_data_connectors(
         Settings(sec_edgar=CONTACT),
         secrets=SecretStore(environ={"FRED_API_KEY": KEY}, use_keyring=False),
     )
-    assert [c.name for c in both] == ["fred", "edgar"]
+    assert [c.name for c in both if c.name not in keyless] == ["fred", "edgar"]
 
 
 def test_free_data_connectors_join_the_connector_registry() -> None:

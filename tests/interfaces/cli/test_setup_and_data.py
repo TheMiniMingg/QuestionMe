@@ -123,6 +123,9 @@ def test_interactive_setup_asks_only_what_it_cannot_find(
         FAKE_ANTHROPIC_KEY,  # key
         "",  # model: accept default
         "",  # FRED key: skip
+        "",  # BLS key: skip
+        "",  # BEA UserID: skip
+        "",  # FINRA client id: skip (so no secret prompt)
         "",  # contact name: accept git default
         "",  # contact email: accept git default
         str(tmp_path / "backups"),  # backup folder
