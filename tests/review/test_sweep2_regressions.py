@@ -1,0 +1,101 @@
+"""Regressions found by the second full audit (sweep 2)."""
+
+from __future__ import annotations
+
+import asyncio
+
+from calc_examples_wave3_equities import EXAMPLES
+from questionme.calc import registry
+from questionme.packs.loader import builtin_pack_dirs, load_pack
+from questionme.review.base import ReviewContext
+from questionme.review.packs import PackEvaluator, PackIndex
+from questionme.review.tools import ToolBox
+from questionme.schemas import (
+    Actor,
+    Domain,
+    Hypothesis,
+    HypothesisKind,
+    HypothesisStatus,
+    QuestionProvenance,
+    Review,
+    Severity,
+    Target,
+    TargetKind,
+)
+
+ADJUSTED_EXAMPLE = EXAMPLES["fundamentals.adjusted_vs_reported"]
+
+
+def _pack(pack_id: str):
+    (path,) = [p for p in builtin_pack_dirs() if p.name == pack_id]
+    return load_pack(path)
+
+
+def _ctx() -> ReviewContext:
+    target = Target.create(TargetKind.ENGINE, "fake/model", "Fake model")
+    review = Review(id=Review.make_id(), target_id=target.id, requested_by=Actor.user())
+    return ReviewContext(review=review, target=target, domains=[Domain.CORE_REASONING])
+
+
+def _hypothesis(ctx: ReviewContext, check_id: str) -> Hypothesis:
+    return Hypothesis(
+        id=Hypothesis.make_id(),
+        target_id=ctx.target.id,
+        review_id=ctx.review.id,
+        kind=HypothesisKind.HIDDEN_ASSUMPTION,
+        statement=f"{check_id}: fake",
+        stake="fake",
+        stake_severity=Severity.HIGH,
+        domains=[Domain.CORE_REASONING],
+        provenance=QuestionProvenance(provider="questionme", model="pack-check", check_id=check_id),
+    )
+
+
+def test_recurring_one_offs_check_settles_from_its_own_calculation() -> None:
+    """FIN-FA-004 compared the calc's list of recurring categories with a number, which
+    raised inside the trigger and failed the whole review."""
+    pack = _pack("fundamentals")
+    toolbox = ToolBox([], calc=registry(plugins=False))
+    evaluator = PackEvaluator(PackIndex([pack]), toolbox=toolbox)
+    ctx = _ctx()
+    h = _hypothesis(ctx, "FIN-FA-004")
+    outcome = asyncio.run(toolbox.calc("fundamentals.adjusted_vs_reported", ADJUSTED_EXAMPLE))
+    assert outcome.ok
+    ev = toolbox.evidence_for(outcome, target_id=ctx.target.id, purpose="x", snapshot_id=None)
+    verdict = asyncio.run(evaluator.evaluate(ctx, h, [ev]))
+    # Two categories recur in all four quarters and make every upward adjustment.
+    assert verdict.status is HypothesisStatus.SUPPORTED
+    assert evaluator.facts[h.id]["recurring_category_count"] == 2
+
+
+def test_a_calculation_output_of_the_wrong_type_never_fails_the_review() -> None:
+    """A model-written calculation can return any JSON under a fact's name."""
+    from questionme.sandbox.base import CalcResult, CodeOrigin
+    from questionme.schemas import Evidence, Verification, VerificationMethod
+
+    pack = _pack("valuation")
+    toolbox = ToolBox([])
+    result = CalcResult(
+        function="compute",
+        function_version="0",
+        origin=CodeOrigin.MODEL_WRITTEN,
+        inputs={},
+        outputs={"terminal_share": "most of it"},
+        ok=True,
+        sandboxed=True,
+    )
+    toolbox.calc_results[result.ref] = result
+    ctx = _ctx()
+    ev = Evidence(
+        id=Evidence.make_id(),
+        target_id=ctx.target.id,
+        summary="model-written calculation",
+        verification=Verification(
+            method=VerificationMethod.SANDBOX, check_ref=result.ref, scope="fake"
+        ),
+    )
+    evaluator = PackEvaluator(PackIndex([pack]), toolbox=toolbox)
+    h = _hypothesis(ctx, "FIN-VA-001")
+    verdict = asyncio.run(evaluator.evaluate(ctx, h, [ev]))
+    assert verdict.status is HypothesisStatus.OPEN  # the text is not a number: still unknown
+    assert "terminal_share" not in evaluator.facts[h.id]

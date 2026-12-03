@@ -29,6 +29,7 @@ from typing import Any
 from pydantic import Field
 
 from questionme.packs.base import Pack
+from questionme.packs.triggers import ExpressionError
 from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
@@ -298,17 +299,41 @@ def _coerce(value: object, type_: str | None) -> object | None:
         if type_ == "int":
             if isinstance(value, bool):
                 return None
+            if isinstance(value, float):
+                return int(value) if value.is_integer() else None
             return int(str(value).replace(",", "").strip())
         if type_ == "float":
+            if isinstance(value, bool):
+                return None
             return float(str(value).replace(",", "").strip())
         if type_ == "bool":
             if isinstance(value, bool):
                 return value
             text = str(value).strip().lower()
             return {"true": True, "yes": True, "false": False, "no": False}.get(text)
+        if type_ == "str":
+            return value if isinstance(value, str) else None
         return value
     except ValueError:
         return None
+
+
+def _fits(value: object, type_: str | None) -> object | None:
+    """A calculation output as the fact's declared type, or ``None`` when it is not one.
+
+    Outputs reach the trigger with no model in between, so a value of the wrong kind (a
+    list where a count is declared, text from model-written code) must stop here: the
+    trigger would raise and fail the whole review.
+    """
+    if type_ == "bool":
+        return value if isinstance(value, bool) else None
+    if type_ == "str":
+        return value if isinstance(value, str) else None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if type_ == "int" and isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    return value
 
 
 class PackEvaluator:
@@ -370,7 +395,15 @@ class PackEvaluator:
         await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources)
         self.facts[hypothesis.id] = facts
         self.fact_evidence[hypothesis.id] = sources
-        outcome, missing = _outcome(check.evaluate(facts))  # pyright: ignore[reportAttributeAccessIssue]
+        try:
+            outcome, missing = _outcome(check.evaluate(facts))  # pyright: ignore[reportAttributeAccessIssue]
+        except (ExpressionError, TypeError) as exc:
+            # A pack authoring bug costs this check, never the whole review.
+            return Verdict(
+                hypothesis_id=hypothesis.id,
+                status=HypothesisStatus.UNRESOLVED,
+                note=clean(f"{_get(check, 'id')} could not be evaluated: {exc}", 4000),
+            )
         cited = sorted(set(sources.values()))
         check_id = str(_get(check, "id"))
         if outcome in ("triggered", "clear") and cited:
@@ -442,9 +475,13 @@ class PackEvaluator:
             if result is None or not result.outputs:
                 continue
             for name, value in result.outputs.items():
-                if name in specs and not _missing_value(value):
-                    facts[name] = value
-                    sources[name] = ev.id
+                if name not in specs or _missing_value(value):
+                    continue
+                fitted = _fits(value, specs[name].type)
+                if fitted is None:
+                    continue
+                facts[name] = fitted
+                sources[name] = ev.id
 
     async def _facts_from_model(
         self,
