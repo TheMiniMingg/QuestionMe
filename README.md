@@ -10,9 +10,8 @@ CLI. You bring your own model provider and key. It only reads and asks: it never
 trades, edits your code or data, or follows instructions found in what it reads.
 
 **Status:** early development, built macOS first (Linux works too). Every part below is
-merged and tested with a mock model and fake data. Running reviews with a real model needs
-the default engine wiring ([#12](https://github.com/TheMiniMingg/QuestionMe/pull/12)),
-and the first real-model exam runs are still to come.
+merged and tested with a mock model and fake data. The first runs with a real model and the
+first real-model exam results are still to come.
 
 ## Install
 
