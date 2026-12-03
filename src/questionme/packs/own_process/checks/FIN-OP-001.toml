@@ -1,0 +1,75 @@
+id = "FIN-OP-001"
+title = "Rules overridden more often after losses"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["rules_and_discretion"]
+sources = ["dietvorst-simmons-massey-2015", "kahneman-sibony-sunstein-2021"]
+
+[applies_when]
+text = "A trader or team follows rules or a model and can override them."
+target_tags = ["process", "journal", "trades", "engine"]
+
+[[context_needed]]
+fact = "overrides_total"
+type = "int"
+source = "tool"
+description = "Decisions where the rule or model said one thing and the trader did another (from journal, trade log or controls log)."
+
+[[context_needed]]
+fact = "override_rate_ratio"
+type = "float"
+source = "tool"
+description = "Override rate after a losing trade divided by the override rate after a winning trade."
+
+[investigate]
+steps = [
+  "Match each decision to what the rule or model said at the time.",
+  "Mark overrides and whether the previous closed trade lost or won.",
+  "Compare override rates after losses and after wins.",
+]
+calcs = ["override_analysis", "conditional_vs_base_rate"]
+
+[trigger]
+expr = "overrides_total >= 5 and override_rate_ratio > 1.5"
+text = "Rules are overridden at least 1.5 times as often after a loss as after a win."
+
+[finding]
+pattern = "Overrides: {overrides_total}; override rate after losses is {override_rate_ratio} times the rate after wins."
+
+[question]
+pattern = "Were these overrides based on new information about the trade, or on the last result, and should overrides after a loss need a written reason or a waiting period?"
+why_it_matters = "Overrides driven by the last result replace a tested rule with mood, usually at the worst time."
+
+[resolving_evidence]
+text = "A written reason for each override with a cooling-off rule after losses, and override rates that no longer depend on the last result."
+
+[[reopen]]
+fact = "override_rate_ratio"
+change = "relative"
+threshold = 0.3
+
+[[reopen]]
+fact = "overrides_total"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "overrides cluster after losses"
+expect = "triggered"
+facts = { overrides_total = 12, override_rate_ratio = 2.6 }
+
+[[fixtures]]
+name = "overrides unrelated to last result"
+expect = "clear"
+facts = { overrides_total = 12, override_rate_ratio = 1.1 }
+
+[[fixtures]]
+name = "too few overrides to say"
+expect = "clear"
+facts = { overrides_total = 2, override_rate_ratio = 4.0 }
+
+[[fixtures]]
+name = "previous results not matched"
+expect = "insufficient_context"
+facts = { overrides_total = 9 }

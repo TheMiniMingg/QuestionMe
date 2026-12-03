@@ -1,0 +1,45 @@
+# Own-process exam families: score discretion, separate luck from skill, read your own record.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "OP-EX-01"
+judgement = "Score overrides against the rule they replaced."
+setup = "A generated decision log with overrides, what the rule would have made, and whether the previous trade lost; overrides are planted after losses."
+randomized = ["decisions", "override pattern", "results"]
+correct_answer = "Override rates after losses and after wins, the mean value overrides added, and whether they helped."
+answer_check = "calc:override_analysis"
+planted_flaw = true
+
+[[family]]
+id = "OP-EX-02"
+judgement = "Spot reviews that grade outcomes, not decisions."
+setup = "Generated decisions with their expected value written beforehand, outcomes, and review grades, some planted to follow the outcome."
+randomized = ["decisions", "outcomes", "grades"]
+correct_answer = "The share of disagreeing cases graded by outcome and which the reviews follow."
+answer_check = "calc:decision_quality"
+planted_flaw = true
+
+[[family]]
+id = "OP-EX-03"
+judgement = "Decide whether a short record shows an edge."
+setup = "A generated win count, trade count and break-even win rate."
+randomized = ["wins", "trades", "break-even rate"]
+correct_answer = "The 95% Wilson interval and whether its lower bound clears break-even."
+answer_check = "calc:wilson_interval"
+
+[[family]]
+id = "OP-EX-04"
+judgement = "Check whether stated probabilities add skill."
+setup = "Generated calls with stated probabilities and outcomes from a forecaster who may be overconfident."
+randomized = ["calls", "bias", "base rate"]
+correct_answer = "The Brier score and whether it beats always forecasting the base rate."
+answer_check = "calc:brier_score"
+
+[[family]]
+id = "OP-EX-05"
+judgement = "Separate trading more from earning more."
+setup = "Generated periods of gross profit, costs and trade counts."
+randomized = ["periods", "costs", "trade counts"]
+correct_answer = "Costs as a share of gross profit and whether net results fell as trading rose."
+answer_check = "calc:cost_drag"
