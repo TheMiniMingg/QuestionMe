@@ -1,0 +1,62 @@
+{
+ "realtime_start": "2024-08-01",
+ "realtime_end": "2024-08-01",
+ "order_by": "popularity",
+ "sort_order": "desc",
+ "count": 2,
+ "offset": 0,
+ "limit": 100,
+ "seriess": [
+  {
+   "id": "QMTEST",
+   "realtime_start": "2024-08-01",
+   "realtime_end": "2024-08-01",
+   "title": "QuestionMe Test Series (fake)",
+   "observation_start": "2019-01-01",
+   "observation_end": "2020-04-01",
+   "frequency": "Quarterly",
+   "frequency_short": "Q",
+   "units": "Billions of Dollars",
+   "units_short": "Bil. of $",
+   "seasonal_adjustment": "Seasonally Adjusted Annual Rate",
+   "seasonal_adjustment_short": "SAAR",
+   "last_updated": "2024-07-25 07:51:02-05",
+   "popularity": 1,
+   "notes": "Invented data for tests."
+  },
+  {
+   "id": "QMTEST2",
+   "realtime_start": "2024-08-01",
+   "realtime_end": "2024-08-01",
+   "title": "Second Fake Series",
+   "observation_start": "2019-01-01",
+   "observation_end": "2020-04-01",
+   "frequency": "Quarterly",
+   "frequency_short": "Q",
+   "units": "Billions of Dollars",
+   "units_short": "Bil. of $",
+   "seasonal_adjustment": "Seasonally Adjusted Annual Rate",
+   "seasonal_adjustment_short": "SAAR",
+   "last_updated": "2024-07-25 07:51:02-05",
+   "popularity": 1,
+   "notes": "Invented data for tests."
+  },
+  {
+   "id": "bad id; drop",
+   "realtime_start": "2024-08-01",
+   "realtime_end": "2024-08-01",
+   "title": "malformed id is skipped",
+   "observation_start": "2019-01-01",
+   "observation_end": "2020-04-01",
+   "frequency": "Quarterly",
+   "frequency_short": "Q",
+   "units": "Billions of Dollars",
+   "units_short": "Bil. of $",
+   "seasonal_adjustment": "Seasonally Adjusted Annual Rate",
+   "seasonal_adjustment_short": "SAAR",
+   "last_updated": "2024-07-25 07:51:02-05",
+   "popularity": 1,
+   "notes": "Invented data for tests."
+  }
+ ]
+}
