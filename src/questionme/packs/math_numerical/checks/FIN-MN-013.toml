@@ -17,10 +17,10 @@ source = "tool"
 description = "Numerical integral of the density over its support."
 
 [[context_needed]]
-fact = "min_density"
+fact = "min_density_ratio"
 type = "float"
 source = "tool"
-description = "Lowest density value on the grid."
+description = "Lowest density value on the grid divided by the peak density, so rounding noise near zero does not count."
 
 [investigate]
 steps = [
@@ -31,11 +31,11 @@ steps = [
 calcs = ["implied_density", "density_integral"]
 
 [trigger]
-expr = "abs(density_integral - 1) > 0.01 or min_density < 0"
+expr = "abs(density_integral - 1) > 0.01 or min_density_ratio < -0.001"
 text = "The density does not integrate to one, or it is negative somewhere."
 
 [finding]
-pattern = "The density integrates to {density_integral} and its lowest value is {min_density}."
+pattern = "Integral of the density: {density_integral}. Lowest density relative to the peak: {min_density_ratio}."
 
 [question]
 pattern = "When the implied distribution needs smoothing, which quotes should be trusted more: the wings or the at-the-money strikes?"
@@ -50,26 +50,31 @@ change = "absolute"
 threshold = 0.01
 
 [[reopen]]
-fact = "min_density"
+fact = "min_density_ratio"
 change = "absolute"
 threshold = 0.001
 
 [[fixtures]]
 name = "mass missing"
 expect = "triggered"
-facts = { density_integral = 0.93, min_density = 0.0 }
+facts = { density_integral = 0.93, min_density_ratio = 0.0 }
 
 [[fixtures]]
 name = "negative region"
 expect = "triggered"
-facts = { density_integral = 1.0, min_density = -0.002 }
+facts = { density_integral = 1.0, min_density_ratio = -0.05 }
 
 [[fixtures]]
 name = "valid density"
 expect = "clear"
-facts = { density_integral = 0.998, min_density = 0.0 }
+facts = { density_integral = 0.998, min_density_ratio = 0.0 }
+
+[[fixtures]]
+name = "rounding noise only"
+expect = "clear"
+facts = { density_integral = 1.0, min_density_ratio = -1e-15 }
 
 [[fixtures]]
 name = "not integrated"
 expect = "insufficient_context"
-facts = { min_density = 0.0 }
+facts = { min_density_ratio = 0.0 }

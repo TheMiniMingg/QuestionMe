@@ -47,7 +47,7 @@ expr = "not shrinkage_used and (n_observations < 3 * n_assets or condition_numbe
 text = "The raw sample matrix is used with few observations per asset or poor conditioning."
 
 [finding]
-pattern = "The matrix covers {n_assets} assets from {n_observations} observations, with condition number {condition_number}, and is used without shrinkage."
+pattern = "Assets: {n_assets}. Observations: {n_observations}. Condition number: {condition_number}. The raw sample matrix is used without shrinkage."
 
 [question]
 pattern = "Is a more stable, shrunk estimate acceptable even if it moves the weights you have now?"

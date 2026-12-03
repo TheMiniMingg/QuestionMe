@@ -35,7 +35,7 @@ Each check follows the roadmap policy format:
 | `[finding]` | What the tools established, stated as a finding, never a question |
 | `[question]` | The judgement left for the user, and `why_it_matters` |
 | `[resolving_evidence]` | What evidence closes it |
-| `[[reopen]]` | How big a change in a fact reopens it (`relative`, `absolute` or `any`) |
+| `[[reopen]]` | How big a change in a fact reopens it (`relative`, `absolute` or `any`). A change that flips the outcome (triggered to clear or back) always reopens |
 | `[[fixtures]]` | Regression fixtures: facts and the expected outcome |
 | `knowledge`, `sources` | The knowledge docs and sources the check rests on |
 
@@ -49,6 +49,12 @@ never asks the user for it. Only a missing `user` fact may become a context
 question. When a check triggers, the tools' result is reported as the
 **finding** and only the judgement in **question** is put to the user.
 `Check.missing_facts(facts, "tool" | "user")` gives each list.
+
+Findings and questions use `{fact}` placeholders. A check can fire on one side
+of an `or` while a fact on the other side is still unmeasured; that
+placeholder renders as "not measured". Write findings as short labelled
+values so they read correctly either way, and keep questions free of facts a
+firing branch may lack (a test enforces this on every triggered fixture).
 
 ### Trigger expressions
 

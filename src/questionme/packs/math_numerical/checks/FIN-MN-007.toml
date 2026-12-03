@@ -35,7 +35,7 @@ expr = "greek_bump_spread > 0.05 or not same_random_numbers"
 text = "The Greek changes materially with the bump size, or bumped simulations use fresh random numbers."
 
 [finding]
-pattern = "The Greek changes by {greek_bump_spread} across bump sizes; bumped Monte Carlo reprices reuse the same random numbers: {same_random_numbers}."
+pattern = "Relative spread of the Greek across bump sizes: {greek_bump_spread}. Bumped Monte Carlo reprices reuse the base run's random numbers: {same_random_numbers}."
 
 [question]
 pattern = "Do hedges or limits lean on this Greek closely enough that an error of this size changes what you would do?"
@@ -63,6 +63,11 @@ facts = { greek_bump_spread = 0.01, same_random_numbers = false }
 name = "stable Greek"
 expect = "clear"
 facts = { greek_bump_spread = 0.01, same_random_numbers = true }
+
+[[fixtures]]
+name = "fresh random numbers, bumps not compared"
+expect = "triggered"
+facts = { same_random_numbers = false }
 
 [[fixtures]]
 name = "bump sizes not compared"

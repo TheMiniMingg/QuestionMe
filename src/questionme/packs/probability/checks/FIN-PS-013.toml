@@ -41,7 +41,7 @@ expr = "coint_pvalue_recent > 0.10 or half_life_days > max_holding_days"
 text = "The spread no longer tests as mean-reverting on recent data, or it reverts more slowly than the rule holds positions."
 
 [finding]
-pattern = "On the recent window the cointegration p-value is {coint_pvalue_recent}, and the spread's half-life is {half_life_days} days against a {max_holding_days}-day holding limit."
+pattern = "Recent-window cointegration p-value: {coint_pvalue_recent}. Half-life of reversion (trading days): {half_life_days}; holding limit (trading days): {max_holding_days}."
 
 [question]
 pattern = "If the spread keeps widening instead of reverting, at what point do you accept the relationship has broken and exit?"
@@ -74,6 +74,11 @@ facts = { coint_pvalue_recent = 0.01, half_life_days = 45.0, max_holding_days = 
 name = "stable and quick"
 expect = "clear"
 facts = { coint_pvalue_recent = 0.01, half_life_days = 8.0, max_holding_days = 20.0 }
+
+[[fixtures]]
+name = "broke recently, half-life not estimated"
+expect = "triggered"
+facts = { coint_pvalue_recent = 0.4, max_holding_days = 20.0 }
 
 [[fixtures]]
 name = "half-life not estimated"

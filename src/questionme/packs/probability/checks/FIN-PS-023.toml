@@ -35,7 +35,7 @@ expr = "tail_observations < 10 or tail_estimate_ci_ratio > 1.5"
 text = "The tail figure rests on fewer than ten extremes, or its interval is very wide."
 
 [finding]
-pattern = "The tail figure rests on {tail_observations} observations beyond it, and the upper end of its bootstrap interval is {tail_estimate_ci_ratio} times the point estimate."
+pattern = "Observations beyond the tail estimate: {tail_observations}. Upper end of its bootstrap interval over the point estimate: {tail_estimate_ci_ratio}."
 
 [question]
 pattern = "Should limits use the upper end of this range rather than the point estimate?"
@@ -58,6 +58,11 @@ facts = { tail_observations = 2, tail_estimate_ci_ratio = 2.4 }
 name = "well populated tail"
 expect = "clear"
 facts = { tail_observations = 60, tail_estimate_ci_ratio = 1.2 }
+
+[[fixtures]]
+name = "two observations, bootstrap not run"
+expect = "triggered"
+facts = { tail_observations = 2 }
 
 [[fixtures]]
 name = "count not available"

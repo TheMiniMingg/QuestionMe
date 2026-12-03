@@ -20,12 +20,12 @@ description = "Average pairwise correlation over the full sample, as the target 
 fact = "stress_corr"
 type = "float"
 source = "tool"
-description = "Average pairwise correlation on the worst 5% of days for the combined book."
+description = "Average pairwise correlation on the days a broad market index had its worst 5% of returns. Stress days are chosen by the market, not by the book's own total, which would bias the correlation down."
 
 [investigate]
 steps = [
   "Recompute the correlations the target uses.",
-  "Recompute them on the worst days for the combined book.",
+  "Recompute them on the days the broad market fell most.",
   "Reprice the book's risk with the stress correlations.",
 ]
 calcs = ["correlation", "stress_correlation"]
@@ -35,7 +35,7 @@ expr = "stress_corr - full_sample_corr > 0.2"
 text = "Correlations on the worst days are much higher than the ones the target uses."
 
 [finding]
-pattern = "Average correlation is {full_sample_corr} over the full sample but {stress_corr} on the worst 5% of days."
+pattern = "Average correlation is {full_sample_corr} over the full sample but {stress_corr} on the market's worst 5% of days."
 
 [question]
 pattern = "Is this diversification something you rely on in a sell-off, or only in normal markets?"

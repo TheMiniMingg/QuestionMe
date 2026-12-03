@@ -64,9 +64,9 @@ planted_flaw = true
 [[family]]
 id = "MN-EX-08"
 judgement = "Back out implied volatilities and flag impossible inputs."
-setup = "Generated option quotes across strikes, some below intrinsic value or above the underlying."
+setup = "Generated European and American option quotes across strikes, some outside their no-arbitrage bounds and some deep in-the-money European puts validly below intrinsic value."
 randomized = ["quotes", "which quotes break the bounds"]
-correct_answer = "Implied volatilities for valid quotes and a marked failure for each invalid one."
+correct_answer = "Implied volatilities for valid quotes (including the European puts below intrinsic) and a marked failure for each quote outside its bounds."
 answer_check = "calc:implied_volatility"
 planted_flaw = true
 

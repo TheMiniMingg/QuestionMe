@@ -11,12 +11,6 @@ text = "A VaR model has been in use long enough to compare its forecasts with re
 target_tags = ["risk", "model", "track_record"]
 
 [[context_needed]]
-fact = "days_compared"
-type = "int"
-source = "tool"
-description = "Days with both a VaR forecast and a realised P/L."
-
-[[context_needed]]
 fact = "exceedances"
 type = "int"
 source = "tool"
@@ -26,7 +20,7 @@ description = "Days the realised loss exceeded the VaR forecast."
 fact = "expected_exceedances"
 type = "float"
 source = "tool"
-description = "Exceedances expected at the stated confidence: days compared times one minus the level."
+description = "Exceedances expected at the stated confidence: days with both a forecast and a realised P/L, times one minus the level."
 
 [[context_needed]]
 fact = "kupiec_pvalue"
@@ -43,11 +37,11 @@ steps = [
 calcs = ["var_backtest"]
 
 [trigger]
-expr = "days_compared >= 250 and kupiec_pvalue < 0.05 and exceedances > expected_exceedances"
-text = "With at least a year of history, losses exceed VaR significantly more often than stated."
+expr = "kupiec_pvalue < 0.05 and exceedances > expected_exceedances"
+text = "Losses exceed VaR significantly more often than stated."
 
 [finding]
-pattern = "Over {days_compared} days the loss exceeded VaR {exceedances} times against {expected_exceedances} expected (Kupiec p = {kupiec_pvalue})."
+pattern = "The loss exceeded VaR {exceedances} times against {expected_exceedances} expected (Kupiec p = {kupiec_pvalue})."
 
 [question]
 pattern = "Should limits sized on this VaR be tightened until the model is fixed, or is this period one you expect it to miss?"
@@ -64,19 +58,24 @@ threshold = 3
 [[fixtures]]
 name = "14 breaches against 5 expected"
 expect = "triggered"
-facts = { days_compared = 500, exceedances = 14, expected_exceedances = 5.0, kupiec_pvalue = 0.002 }
+facts = { exceedances = 14, expected_exceedances = 5.0, kupiec_pvalue = 0.002 }
+
+[[fixtures]]
+name = "5 breaches against 1 expected in 100 days"
+expect = "triggered"
+facts = { exceedances = 5, expected_exceedances = 1.0, kupiec_pvalue = 0.01 }
 
 [[fixtures]]
 name = "breaches as expected"
 expect = "clear"
-facts = { days_compared = 500, exceedances = 6, expected_exceedances = 5.0, kupiec_pvalue = 0.66 }
+facts = { exceedances = 6, expected_exceedances = 5.0, kupiec_pvalue = 0.66 }
 
 [[fixtures]]
-name = "too little history"
+name = "too few breaches (conservative, not this check)"
 expect = "clear"
-facts = { days_compared = 100, exceedances = 5, expected_exceedances = 1.0, kupiec_pvalue = 0.01 }
+facts = { exceedances = 0, expected_exceedances = 5.0, kupiec_pvalue = 0.002 }
 
 [[fixtures]]
 name = "test not run"
 expect = "insufficient_context"
-facts = { days_compared = 500, exceedances = 14, expected_exceedances = 5.0 }
+facts = { exceedances = 14, expected_exceedances = 5.0 }

@@ -35,7 +35,7 @@ expr = "min_transitions_observed < 10 or transition_ci_width > 0.3"
 text = "Some state was left fewer than ten times, or a transition probability is very uncertain."
 
 [finding]
-pattern = "One state was left only {min_transitions_observed} times in the data, and the widest transition-probability interval spans {transition_ci_width}."
+pattern = "Fewest exits from any state in the data: {min_transitions_observed}. Widest 95% interval on a transition probability: {transition_ci_width}."
 
 [question]
 pattern = "With this little history, should the regime label switch the engine or only inform it?"

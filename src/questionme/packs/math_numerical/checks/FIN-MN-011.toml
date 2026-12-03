@@ -53,7 +53,7 @@ text = "Rates converted to the formula's convention in one tested function, with
 [[reopen]]
 fact = "value_gap_bps"
 change = "absolute"
-threshold = 2
+threshold = 0.5
 
 [[fixtures]]
 name = "simple act/360 used as continuous act/365"

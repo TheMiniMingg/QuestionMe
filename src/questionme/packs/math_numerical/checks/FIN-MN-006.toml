@@ -41,7 +41,7 @@ expr = "explicit_scheme_unstable or price_change_on_doubling > tolerance"
 text = "The price moves by more than the tolerance when steps double, or an explicit grid is unstable."
 
 [finding]
-pattern = "Doubling the steps moves the price by {price_change_on_doubling} against a tolerance of {tolerance}; explicit scheme unstable: {explicit_scheme_unstable}."
+pattern = "Price change when the steps double: {price_change_on_doubling} (tolerance {tolerance}). Explicit scheme breaks its stability condition: {explicit_scheme_unstable}."
 
 [question]
 pattern = "Does this engine need tick-level price accuracy, or is a faster, coarser price acceptable for how it is used?"

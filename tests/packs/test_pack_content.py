@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from questionme.packs.loader import Check, Pack, load_packs
+from questionme.packs.loader import NOT_MEASURED, Check, Pack, load_packs
 from questionme.packs.triggers import Outcome
 from questionme.schemas.common import DOMAIN_INFO
 
@@ -64,6 +64,20 @@ def test_question_renders_from_a_triggered_fixture(pack: Pack, check: Check) -> 
     fx = next(f for f in check.fixtures if f.expect is Outcome.TRIGGERED)
     text = check.render_question(fx.facts)
     assert text.endswith("?")
+
+
+@pytest.mark.parametrize(
+    ("pack", "check", "fixture"),
+    [(p, c, f) for p, c in CHECKS for f in c.fixtures if f.expect is Outcome.TRIGGERED],
+    ids=lambda x: getattr(x, "id", None) or getattr(x, "name", ""),
+)
+def test_triggered_text_has_no_unfilled_placeholders(pack: Pack, check: Check, fixture) -> None:  # type: ignore[no-untyped-def]
+    finding = check.render_finding(fixture.facts)
+    question = check.render_question(fixture.facts)
+    assert "{" not in finding
+    assert "{" not in question
+    # The question is the user's judgement; it must not lean on a fact the tools lacked.
+    assert NOT_MEASURED not in question
 
 
 @pytest.mark.parametrize(("pack", "check"), CHECKS, ids=lambda x: getattr(x, "id", ""))

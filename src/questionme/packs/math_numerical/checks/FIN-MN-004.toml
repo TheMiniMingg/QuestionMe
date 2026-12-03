@@ -41,7 +41,7 @@ expr = "not converged or max_constraint_violation > 1e-06 or objective_spread_ac
 text = "The solver failed, broke a constraint, or lands on different answers from different starts."
 
 [finding]
-pattern = "Solver reported converged = {converged}; the largest constraint violation is {max_constraint_violation}; best objectives from different starts differ by {objective_spread_across_starts}."
+pattern = "Solver reported success: {converged}. Largest constraint violation: {max_constraint_violation}. Spread of the best objective across starting points: {objective_spread_across_starts}."
 
 [question]
 pattern = "When the solver fails or lands on different answers, should the engine stop and alert, or fall back to the last good result?"

@@ -35,7 +35,7 @@ expr = "float_equality_comparisons > 0 or reconciliation_error_cents >= 1"
 text = "Computed floats are compared for equality, or float money totals drift by a cent or more."
 
 [finding]
-pattern = "The scan finds {float_equality_comparisons} equality tests on computed floats, and float totals differ from exact decimal totals by up to {reconciliation_error_cents} cents."
+pattern = "Equality tests on computed floats: {float_equality_comparisons}. Largest gap between float and exact decimal totals (cents): {reconciliation_error_cents}."
 
 [question]
 pattern = "Which totals must reconcile to the cent with the broker statement, so they can be kept in exact decimals?"

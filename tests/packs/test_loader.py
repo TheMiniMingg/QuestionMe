@@ -157,12 +157,24 @@ def test_missing_facts_split_by_who_can_answer() -> None:
     assert dv002.missing_facts(facts, "user") == ("expiry_plan_stated",)
 
 
-def test_render_fills_known_and_keeps_unknown_placeholders() -> None:
+def test_render_fills_known_and_marks_missing_facts() -> None:
     packs = {p.id: p for p in load_packs()}
     cr001 = packs["core_reasoning"].check("FIN-CR-001")
     text = cr001.render_finding({"key_assumptions": 3})
     assert "of 3 assumptions" in text
-    assert "{key_assumptions_sourced}" in text
+    assert "{" not in text
+    assert "not measured" in text
+
+
+def test_reopen_when_the_outcome_flips_below_the_rule_threshold() -> None:
+    packs = {p.id: p for p in load_packs()}
+    ps018 = packs["probability"].check("FIN-PS-018")
+    old = {"p_value": 0.01, "effect_per_trade": 0.0013, "cost_per_trade": 0.0015}
+    new = {**old, "effect_per_trade": 0.00151}  # moves less than the rule, crosses the cost
+    assert not any(rule.fires(old, new) for rule in ps018.reopen)
+    assert ps018.should_reopen(old, new)
+    # A move that keeps the outcome and stays under the rule does not reopen.
+    assert not ps018.should_reopen(old, {**old, "effect_per_trade": 0.0014})
 
 
 def test_star_and_numbered_bullets_must_cite(tmp_path: Path) -> None:

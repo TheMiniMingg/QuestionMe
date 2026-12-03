@@ -14,7 +14,7 @@ target_tags = ["options", "pricing", "data", "code"]
 fact = "inputs_outside_bounds"
 type = "int"
 source = "tool"
-description = "Inputs outside no-arbitrage bounds (an option price below intrinsic or above the underlying) for which a value was still returned."
+description = "Inputs outside their no-arbitrage bounds for which a value was still returned. European call: between max(S e^-qT - K e^-rT, 0) and S e^-qT; European put: between max(K e^-rT - S e^-qT, 0) and K e^-rT; American options also at least intrinsic value; a bond price must imply a real yield."
 
 [[context_needed]]
 fact = "nonconverged_returned"
@@ -35,7 +35,7 @@ expr = "inputs_outside_bounds > 0 or nonconverged_returned > 0"
 text = "Values come back for impossible inputs or from solves that did not converge."
 
 [finding]
-pattern = "{inputs_outside_bounds} inputs outside no-arbitrage bounds and {nonconverged_returned} non-converged solves still returned a value instead of a marked failure."
+pattern = "Values returned for inputs outside their no-arbitrage bounds: {inputs_outside_bounds}. Values returned by solves that did not converge: {nonconverged_returned}."
 
 [question]
 pattern = "When a quote is bad, should those points be dropped from signals and surfaces, or kept with a flag?"
@@ -55,7 +55,7 @@ change = "absolute"
 threshold = 1
 
 [[fixtures]]
-name = "vols returned for prices below intrinsic"
+name = "vols returned for prices outside the bounds"
 expect = "triggered"
 facts = { inputs_outside_bounds = 5, nonconverged_returned = 0 }
 

@@ -53,12 +53,12 @@ text = "The effect size net of costs, with its interval, shown next to the p-val
 [[reopen]]
 fact = "effect_per_trade"
 change = "absolute"
-threshold = 0.001
+threshold = 0.0003
 
 [[reopen]]
 fact = "cost_per_trade"
 change = "absolute"
-threshold = 0.001
+threshold = 0.0003
 
 [[fixtures]]
 name = "significant but below cost"

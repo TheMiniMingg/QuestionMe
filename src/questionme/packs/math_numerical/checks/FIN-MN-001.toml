@@ -47,7 +47,7 @@ text = "Correlations estimated on one common window, or a nearest-correlation re
 [[reopen]]
 fact = "min_eigenvalue"
 change = "absolute"
-threshold = 0.001
+threshold = 0.005
 
 [[fixtures]]
 name = "pairwise matrix with a negative eigenvalue"

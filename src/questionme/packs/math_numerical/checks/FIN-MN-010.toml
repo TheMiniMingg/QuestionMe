@@ -41,7 +41,7 @@ expr = "(points_outside_range > 0 and not extrapolation_rule_stated) or fit_over
 text = "The curve is used beyond its data with no stated rule, or overshoots between points."
 
 [finding]
-pattern = "{points_outside_range} evaluations fall outside the quoted data with no stated extrapolation rule, and the fit overshoots between points by {fit_overshoot} of the data range."
+pattern = "Evaluations outside the quoted data: {points_outside_range} (extrapolation rule stated: {extrapolation_rule_stated}). Largest overshoot between data points, as a share of the data range: {fit_overshoot}."
 
 [question]
 pattern = "Beyond the last quoted strike or tenor, how do you want the curve to behave?"

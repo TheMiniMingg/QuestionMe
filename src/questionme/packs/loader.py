@@ -206,8 +206,17 @@ class Check:
         return evaluate_trigger(self.trigger, facts)
 
     def should_reopen(self, old: Mapping[str, object], new: Mapping[str, object]) -> bool:
-        """True when any reopen rule says the change is material."""
-        return any(rule.fires(old, new) for rule in self.reopen)
+        """True when a reopen rule says the change is material, or the outcome flipped.
+
+        The outcome test catches moves smaller than a rule's threshold that still
+        cross the trigger boundary (triggered to clear or back).
+        """
+        if any(rule.fires(old, new) for rule in self.reopen):
+            return True
+        before = self.evaluate_trigger(old).outcome
+        after = self.evaluate_trigger(new).outcome
+        unknown = Outcome.INSUFFICIENT_CONTEXT
+        return before is not unknown and after is not unknown and before is not after
 
     def missing_facts(self, facts: Mapping[str, object], source: str) -> tuple[str, ...]:
         """Declared facts from ``source`` ("tool" or "user") not yet known."""
@@ -222,15 +231,20 @@ class Check:
         return _fill(self.finding_pattern, facts)
 
     def render_question(self, facts: Mapping[str, object]) -> str:
-        """The judgement left for the user. Unknown placeholders stay visible."""
+        """The judgement left for the user."""
         return _fill(self.question_pattern, facts)
+
+
+#: Shown for a placeholder whose fact is missing, for example when a check
+#: fired on one side of an ``or`` and the other side's fact was never measured.
+NOT_MEASURED = "not measured"
 
 
 def _fill(pattern: str, facts: Mapping[str, object]) -> str:
     def sub(m: re.Match[str]) -> str:
         v = facts.get(m.group(1))
         if _missing(v):
-            return m.group(0)
+            return NOT_MEASURED
         if isinstance(v, bool):
             return "yes" if v else "no"
         return str(v)
