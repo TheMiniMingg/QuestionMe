@@ -1,0 +1,108 @@
+# Reviews: the loop, the MCP server and the CLI
+
+Built by workstream W6. Contracts are in `review/base.py` and `docs/contracts.md`.
+
+## How a review runs
+
+A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`):
+
+1. **Frame.** The framer reads the target with read-only tools, snapshots it (hashes and
+   citations) and maps it into claims. Each claim cites a source or is marked inferred; only
+   the user declares intent. The understanding gate (`review/gate.py`) then decides what the
+   review may do. If the intent or a key fact is missing and no tool found it, the loop does
+   not guess: it asks **one clarifying question** and stops with `needs_context`.
+2. **Hypothesize.** Generators propose blind spots, hidden assumptions, contradictions,
+   failure modes and unknowns, each with its stake: pack checks for the matched domains
+   (`review/packs.py`) and open reasoning by the model (`review/steps.py`).
+3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
+   toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
+   logged. Evidence summaries are written by code, and each successful call carries a
+   verification that names it.
+4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
+   still open. The driver accepts *supported* or *refuted* only when the verdict cites
+   evidence a tool produced; otherwise the hypothesis is investigated again or left
+   unresolved. Settled hypotheses become **findings** and are never asked.
+5. **Stop.** When the budget (tool calls, seconds, dollars) is spent, when an iteration
+   changes nothing material, or at an iteration cap. The reason is stored on the review.
+6. **Ask.** Only unresolved, consequential hypotheses become questions, and each candidate
+   passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
+   materiality, grounding, untrusted text, numbers, novelty and **self-answerable**. A
+   question its own tools could answer goes **back to investigation** instead of to you.
+   The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
+   and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
+   is kept for a constructive question.
+7. **Respond and remember.** Responses are stored from the first question. Only your own
+   taps change a question; anything an assistant sends is a proposal.
+
+Every review ends with a coverage line: domains questioned, checked with nothing material,
+and not inspected (for example because the model has not passed that domain's exam).
+
+## Rules the code enforces
+
+| Rule | Where |
+| --- | --- |
+| Never ask what the tools can answer | self-answerable gate; pack facts marked `source = "tool"` send the review back to investigation |
+| Settled only by tools | `ReviewLoop._apply_verdict` requires cited evidence with a verification |
+| Code computes every number | questions with numbers not from a figure, the user's own words or a cited source are dropped; figures are filled from calculation outputs by code |
+| Untrusted text is data | fetched text is wrapped in `<untrusted_data>` blocks; questions with instruction-like or long copied text are dropped |
+| Read-only | the toolbox refuses connectors with write-like methods |
+| Only exam-passed domains | `ExamPolicy` switches on domains with a passed exam for the model |
+| Spend caps | `BudgetMeter` refuses calls once the review's budget is spent |
+
+The transparency log for each review (every tool call, every gate decision, questions held
+back by the attention budget) is written to `<data folder>/review-logs/<review id>.json`.
+
+## MCP server (main interface)
+
+```
+claude mcp add questionme -- questionme mcp
+```
+
+| Tool | What it does |
+| --- | --- |
+| `review_target` | Queues a review and returns its id at once; it runs in the background |
+| `question_decision` | Records a decision you are about to make and queues a quick review of it |
+| `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
+| `get_review` | One review in full |
+| `respond` | Records a **proposal** (Claude cannot tap for you) |
+| `cancel_review` | Stops a queued or running review |
+
+Reviews run in the background because Claude apps can cut off a tool call that runs past
+about a minute. On the first tool call after the server starts, it picks up what a stopped
+server left behind: queued reviews run, and a review left running past its time budget (plus
+five minutes) is marked failed so it can be started again.
+
+## CLI
+
+```
+questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest] [--background] [--json]
+questionme reviews [<review id>] [--cancel]
+questionme questions [--review <id>] [--status all] [--json]
+questionme respond <question id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]
+questionme respond --accept <response id>      # accept a proposal Claude made
+questionme mcp
+```
+
+## Targets
+
+A target can be named the way people write it; it is stored in the form the connectors read.
+A local path becomes `file:/abs/path` (or `git:/abs/path` for a git checkout), a GitHub URL or
+`owner/repo` becomes `github:owner/repo` (with `/pull/N` for a pull request), and `mcp:...`,
+`mingstreet:...` and other web URLs are kept as given.
+
+## Plugging in the other workstreams
+
+The loop depends only on the protocols in `*/base.py`. `review/engine.py` builds an engine
+from an `EngineConfig`:
+
+| Piece | Comes from | Until it lands |
+| --- | --- | --- |
+| `provider`, `model` | W2 model layer and settings | tests use a scripted mock provider |
+| `connectors` | W4 (git, GitHub, files, web, MCP client), W5 (free data) | tests use a fake MCP connector |
+| `packs` | W7 `load_packs()` | tests use two fake packs shaped like W7's checks |
+| `calc`, `sandbox` | W5 `CalcRegistry` and runner | tests use two fake tested functions |
+
+The MCP server and CLI get their engine from a factory: `service.set_engine_factory(...)`,
+or `QUESTIONME_ENGINE_FACTORY=module:function` (for example in the private repo). Until a
+factory exists, `review` explains that a model provider must be set up first. W2's `setup`
+is expected to install the default factory.
