@@ -1,0 +1,32 @@
+{
+  "action": "synchronize",
+  "repository": {
+    "full_name": "fake-owner/fake-engine",
+    "private": false
+  },
+  "pull_request": {
+    "number": 42,
+    "title": "Cap the FAKE Kelly fraction",
+    "body": "Caps position sizing at 100% of the book. Generated test data only.",
+    "user": {
+      "login": "fake-author"
+    },
+    "updated_at": "2026-12-01T12:00:00Z",
+    "base": {
+      "ref": "main",
+      "sha": "1111111111111111111111111111111111111111",
+      "repo": {
+        "full_name": "fake-owner/fake-engine",
+        "private": false
+      }
+    },
+    "head": {
+      "ref": "cap-kelly",
+      "sha": "2222222222222222222222222222222222222222",
+      "repo": {
+        "full_name": "fake-owner/fake-engine",
+        "private": false
+      }
+    }
+  }
+}
