@@ -176,6 +176,8 @@ class LoopReport(QMModel):
     """Screened questions held back by the attention budget."""
     tool_calls: list[dict[str, object]] = Field(default_factory=list)
     unanswerable: dict[str, str] = Field(default_factory=dict)
+    presentations_dropped: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why the question's chart, table or other format was refused."""
     memory: dict[str, Any] | None = None
     """What memory carried over, marked stale, deduplicated or reopened."""
 
@@ -596,6 +598,9 @@ class ReviewLoop:
                 self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
+        dropped = getattr(engine.asker, "presentations_dropped", None)
+        if isinstance(dropped, dict):
+            self.report.presentations_dropped = {str(k): str(v) for k, v in dropped.items()}
         unanswerable = getattr(engine.asker, "unanswerable", None)
         if isinstance(unanswerable, dict):
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}
