@@ -18,7 +18,9 @@ from questionme.models.base import Message, ModelProvider, ModelRequest, cost_re
 from questionme.packs.base import ExamGrade, ExamItem
 from questionme.schemas import CostRecord, ExamResult
 
-__all__ = ["EXAM_SYSTEM", "ExamRun", "parse_answer", "run_exam"]
+__all__ = ["EXAM_SYSTEM", "ExamRun", "ExamRunAborted", "parse_answer", "run_exam"]
+
+_KINDS = {"number", "choice", "flag", "pick"}
 
 EXAM_SYSTEM = (
     "You are taking a graded exam on financial reasoning. Read the scenario and the data, "
@@ -35,6 +37,30 @@ class ExamRun:
     cost_records: list[CostRecord] = field(default_factory=list)
 
 
+class ExamRunAborted(RuntimeError):
+    """The run stopped part-way. ``cost_records`` holds a record for every call already
+    made, so spend that really happened is still recorded."""
+
+    def __init__(self, message: str, cost_records: list[CostRecord]) -> None:
+        super().__init__(message)
+        self.cost_records = cost_records
+
+
+def _check_held_out(exam: PackExam, items: Sequence[ExamItem]) -> None:
+    families = {f.id for f in exam.pack.exam_spec.families}
+    for item in items:
+        if item.family not in families:
+            raise ValueError(f"held-out item {item.id!r} is not from {exam.pack_ref}")
+        if not item.expected:
+            raise ValueError(f"held-out item {item.id!r} has no answer key")
+        for name, spec in item.expected.items():
+            ok = isinstance(spec, dict) and spec.get("kind") in _KINDS and "value" in spec
+            if ok and spec["kind"] in ("choice", "pick"):
+                ok = isinstance(spec.get("options"), list) and len(spec["options"]) >= 2
+            if not ok:
+                raise ValueError(f"held-out item {item.id!r}: answer {name!r} is malformed")
+
+
 def parse_answer(text: str) -> dict[str, object] | None:
     """The JSON object in a reply (allowing a fenced block or surrounding prose)."""
     s = text.strip()
@@ -46,7 +72,7 @@ def parse_answer(text: str) -> dict[str, object] | None:
         return None
     try:
         value = json.loads(s[start : end + 1])
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):  # JSONDecodeError, int-digit limit, deep nesting
         return None
     return value if isinstance(value, dict) else None
 
@@ -68,29 +94,35 @@ async def run_exam(
     version is refused, because a pass must belong to one exact version.
     """
     held_out = items is not None
+    if items is not None:
+        _check_held_out(exam, items)
     batch = list(items) if items is not None else exam.generate(seed, n)
     if not batch:
         raise ValueError("an exam run needs at least one item")
     grades: list[ExamGrade] = []
     costs: list[CostRecord] = []
     versions: set[str] = set()
-    for item in batch:
-        request = ModelRequest(
-            model=model,
-            purpose="exam",
-            system=EXAM_SYSTEM,
-            messages=[Message(role="user", content=item.prompt)],
-            max_tokens=max_tokens,
-            temperature=0,
-            response_schema=answer_schema(item),
-        )
-        response = await provider.complete(request)
-        versions.add(response.model)
-        costs.append(cost_record_for(provider, request, response))
-        answer = response.parsed if response.parsed is not None else parse_answer(response.text)
-        grades.append(grade_answer(item, answer))
+    try:
+        for item in batch:
+            request = ModelRequest(
+                model=model,
+                purpose="exam",
+                system=EXAM_SYSTEM,
+                messages=[Message(role="user", content=item.prompt)],
+                max_tokens=max_tokens,
+                temperature=0,
+                response_schema=answer_schema(item),
+            )
+            response = await provider.complete(request)
+            versions.add(response.model)
+            costs.append(cost_record_for(provider, request, response))
+            parsed = response.parsed
+            answer = parsed if parsed is not None else parse_answer(response.text)
+            grades.append(grade_answer(item, answer))
+    except Exception as exc:
+        raise ExamRunAborted(f"exam run stopped after {len(costs)} calls: {exc}", costs) from exc
     if len(versions) != 1:
-        raise RuntimeError(f"exam answered by several model versions: {sorted(versions)}")
+        raise ExamRunAborted(f"exam answered by several model versions: {sorted(versions)}", costs)
     correct = sum(g.correct for g in grades)
     total = len(grades)
     result = ExamResult(

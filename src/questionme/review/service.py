@@ -13,7 +13,7 @@ import os
 import re
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -282,6 +282,24 @@ def list_questions(
     if status is not None:
         filters["status"] = status
     questions = store.questions.find(order_by="created_at", descending=True, limit=500, **filters)
+    if review_id:
+        # A review also shows what it reopened and what it carried from earlier reviews.
+        review = store.reviews.get(review_id)
+        seen = {q.id for q in questions}
+        extra = [
+            *(review.reopened_question_ids if review else []),
+            *(review.carried_question_ids if review else []),
+        ]
+        for qid in extra:
+            q = store.questions.get(qid)
+            if q is None or q.id in seen:
+                continue
+            if target_id and q.target_id != target_id:
+                continue
+            if status is not None and q.status is not status:
+                continue
+            seen.add(q.id)
+            questions.append(q)
     from questionme.schemas import SEVERITY_RANK
 
     questions.sort(key=lambda q: (SEVERITY_RANK[q.severity], -q.created_at.timestamp()))
@@ -294,6 +312,11 @@ class RespondResult:
     question: Question
     applied: bool
     """True when the response changed the question (only the user's own responses can)."""
+    follow_up: Question | None = None
+    """The open follow-up a thumbs down opened (or the one already open)."""
+    claim_id: str | None = None
+    """The user-confirmed claim an answer or note became (context for the next review)."""
+    notices: list[str] = field(default_factory=list)
 
 
 def respond(
@@ -307,7 +330,14 @@ def respond(
     tags: list[str] | None = None,
     revision_of: str | None = None,
 ) -> RespondResult:
-    """Store a response and, if it is the user's own, apply it to the question."""
+    """Store a response and, if it is the user's own, apply it to the question.
+
+    A user's response also has memory effects (``memory.feedback``): thumbs down opens a
+    follow-up, an answer or note becomes a user-confirmed claim. No response ever touches
+    evidence.
+    """
+    from questionme.memory.feedback import FeedbackEffects, after_response
+
     for _ in range(5):
         question = store.questions.get(question_id)
         if question is None:
@@ -323,14 +353,24 @@ def respond(
             revision_of=revision_of,
         )
         updated = apply_response(question, response)
+        effects = FeedbackEffects()
         try:
             with store.transaction():
                 store.responses.add(response)
                 if updated is not question:
                     updated = store.questions.update(updated)
+                if not response.is_proposal:
+                    effects = after_response(store, updated, response)
         except VersionConflictError:
             continue
-        return RespondResult(response=response, question=updated, applied=updated is not question)
+        return RespondResult(
+            response=response,
+            question=updated,
+            applied=updated is not question,
+            follow_up=effects.follow_up,
+            claim_id=effects.claim.id if effects.claim else None,
+            notices=effects.notices,
+        )
     raise VersionConflictError(f"question {question_id} kept changing")
 
 
