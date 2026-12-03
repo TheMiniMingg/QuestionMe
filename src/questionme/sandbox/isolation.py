@@ -25,7 +25,10 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
@@ -64,6 +67,137 @@ exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-se
 """
 
 
+#: Model-code mode on Linux. Like :data:`LINUX_MOUNT_SCRIPT`, and before the read-only pass
+#: it hides folders that may hold private files (the user's home, the data folder, temp
+#: folders) behind empty tmpfs mounts, binding back only the paths the worker needs (the
+#: Python installation, QuestionMe's own code, scratch). ``$QM_PLAN`` lists, per hidden
+#: folder, ``H<folder>``, then ``K<kept path>`` lines, then ``M``: build an empty tmpfs in
+#: scratch, bind the kept paths into it, and move it over the folder. Any failure stops the
+#: run, so model code never runs with less isolation than planned.
+LINUX_STRICT_SCRIPT = r"""
+set -u
+scratch="$1"; setpriv="$2"; shift 2
+mount --bind "$scratch" "$scratch" || exit 97
+work="$scratch/.qm-hide"
+mkdir -p "$work" || exit 96
+n=0; cur_h=""; cur_t=""
+while IFS= read -r line; do
+  case "$line" in
+    H*) n=$((n+1)); cur_h="${line#H}"; cur_t="$work/$n"
+        mkdir -p "$cur_t" || exit 95
+        mount -t tmpfs -o size=1m,mode=0755 qmhide "$cur_t" || exit 95 ;;
+    K*) k="${line#K}"; rel="${k#"$cur_h"}"
+        mkdir -p "$cur_t$rel" || exit 94
+        mount --bind "$k" "$cur_t$rel" || exit 94 ;;
+    M) mount --move "$cur_t" "$cur_h" || exit 93 ;;
+  esac
+done <<QMEOF
+$QM_PLAN
+QMEOF
+while read -r _ _ _ _ mp _; do
+  case "$mp" in *\\*) continue;; esac
+  mount -o remount,bind,ro "$mp" 2>/dev/null
+done < /proc/self/mountinfo
+mount -o remount,bind,rw "$scratch" || exit 98
+exec "$setpriv" --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all -- "$@"
+"""
+
+
+def _under(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def linux_hide_plan(hide: Sequence[str], keep: Sequence[str]) -> str:
+    """The ``$QM_PLAN`` for :data:`LINUX_STRICT_SCRIPT`.
+
+    Hidden folders that do not exist, cannot be entered, sit inside another hidden folder,
+    or contain the root of a kept path above them are dropped; kept paths inside another
+    kept path are bound once with their parent.
+    """
+    for p in [*hide, *keep]:
+        if "\n" in p or not os.path.isabs(p):
+            raise ValueError(f"sandbox: bad path for the Linux hide plan: {p!r}")
+    hides = sorted(
+        {
+            os.path.realpath(h)
+            for h in hide
+            if os.path.isdir(h) and os.access(h, os.R_OK | os.X_OK)
+        },
+        key=len,
+    )
+    keeps = sorted({os.path.realpath(k) for k in keep if os.path.exists(k)}, key=len)
+    chosen: list[str] = []
+    for h in hides:
+        if h == "/" or any(_under(h, c) for c in chosen):
+            continue
+        if any(_under(k, h) is False and _under(h, k) for k in keeps):
+            continue  # hiding it would hide a kept folder above it
+        chosen.append(h)
+    lines: list[str] = []
+    for h in chosen:
+        inside: list[str] = []
+        for k in keeps:
+            if _under(k, h) and not any(_under(k, i) for i in inside):
+                inside.append(k)
+        lines.append("H" + h)
+        lines += ["K" + k for k in inside]
+        lines.append("M")
+    return "\n".join(lines)
+
+
+def macos_strict_profile(scratch: str, python: str, read_paths: Sequence[str]) -> str:
+    """Deny-by-default Seatbelt profile for model-written code: no network, no new
+    processes, reads only from the Python installation and system libraries, writes only to
+    scratch. File metadata (names, sizes, times) stays readable, because Python stats parent
+    folders while resolving paths."""
+    exes = sorted({python, os.path.realpath(python)})
+    allow_exec = " ".join(f"(literal {_sbpl_string(e)})" for e in exes)
+    root = _sbpl_string(os.path.realpath(scratch))
+    reads = sorted(
+        {os.path.realpath(p) for p in (*read_paths, *MACOS_SYSTEM_READS) if p}
+        | {p for p in (*read_paths, *MACOS_SYSTEM_READS) if p}
+    )
+    read_rules = "\n".join(f"  (subpath {_sbpl_string(p)})" for p in reads)
+    return f"""(version 1)
+(deny default)
+(allow process-exec {allow_exec})
+(allow signal (target self))
+(allow sysctl-read)
+(allow file-read-metadata)
+(allow file-read*
+{read_rules}
+  (subpath {root})
+  (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
+  (literal "/dev/dtracehelper") (literal "/private/etc/localtime"))
+(allow file-write* (subpath {root}))
+(allow file-write-data (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper"))
+(allow file-ioctl (literal "/dev/dtracehelper"))
+"""
+
+
+#: System locations a deny-by-default macOS profile lets Python and numpy read: the OS's
+#: own libraries and frameworks, the dyld cache, time zones, and the usual places Python is
+#: installed (Homebrew, python.org, /usr/local). None holds user files.
+MACOS_SYSTEM_READS = (
+    "/System",
+    "/usr/lib",
+    "/usr/share",
+    "/usr/local/lib",
+    "/usr/local/Cellar",
+    "/usr/local/opt",
+    "/usr/local/Frameworks",
+    "/opt/homebrew/lib",
+    "/opt/homebrew/Cellar",
+    "/opt/homebrew/opt",
+    "/opt/homebrew/Frameworks",
+    "/Library/Frameworks/Python.framework",
+    "/Library/Developer/CommandLineTools/Library/Frameworks",
+    "/Applications/Xcode.app/Contents/Developer/Library/Frameworks",
+    "/private/var/db/dyld",
+    "/private/var/db/timezone",
+)
+
+
 def _sbpl_string(path: str) -> str:
     return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -85,6 +219,49 @@ def macos_profile(scratch: str, python: str) -> str:
 """
 
 
+@dataclass(frozen=True)
+class StrictPaths:
+    """Model-code mode: what the worker may read (``keep``) and what to hide (``hide``)."""
+
+    keep: tuple[str, ...]
+    hide: tuple[str, ...] = ()
+
+
+def default_keep_paths(extra: Sequence[str] = ()) -> tuple[str, ...]:
+    """What the worker needs to read: the Python installation, the virtual environment,
+    QuestionMe's own code (an editable install lives outside site-packages), and any extra
+    plug-in paths."""
+    import questionme
+
+    paths = {
+        sys.prefix,
+        sys.base_prefix,
+        sys.exec_prefix,
+        sys.base_exec_prefix,
+        os.path.dirname(os.path.dirname(os.path.realpath(sys.executable))),
+        str(Path(questionme.__file__).resolve().parent.parent),
+        *sysconfig.get_paths().values(),
+        *extra,
+    }
+    return tuple(sorted(p for p in paths if p and os.path.isabs(p)))
+
+
+def default_hide_paths() -> tuple[str, ...]:
+    """Folders that may hold private files: the user's home, the data folder, temp folders
+    and other users' homes."""
+    from questionme.config.paths import data_dir
+
+    return (
+        str(Path.home()),
+        str(data_dir()),
+        tempfile.gettempdir(),
+        "/tmp",  # noqa: S108 - hidden, not used
+        "/var/tmp",  # noqa: S108
+        "/root",
+        "/home",
+    )
+
+
 def wrap_command(
     isolation: Isolation,
     worker_cmd: list[str],
@@ -93,13 +270,26 @@ def wrap_command(
     docker_image: str = DEFAULT_DOCKER_IMAGE,
     docker_name: str | None = None,
     memory_mb: int = 2048,
+    strict: StrictPaths | None = None,
 ) -> list[str]:
-    """The full argv for running ``worker_cmd`` under ``isolation``."""
+    """The full argv for running ``worker_cmd`` under ``isolation``.
+
+    With ``strict`` (model-written code) the macOS profile denies by default and allows
+    reads only from ``strict.keep`` and system libraries, and the Linux backend hides
+    ``strict.hide`` (see :data:`LINUX_STRICT_SCRIPT`; the plan travels in ``$QM_PLAN``,
+    which the caller sets from :func:`linux_hide_plan`). Docker is already strict.
+    """
     if isolation is Isolation.PROCESS:
+        if strict is not None:
+            raise ValueError("model-written code never runs without OS isolation")
         return worker_cmd
     if isolation is Isolation.SANDBOX_EXEC:
         exe = shutil.which("sandbox-exec") or "/usr/bin/sandbox-exec"
-        return [exe, "-p", macos_profile(scratch, worker_cmd[0]), *worker_cmd]
+        if strict is not None:
+            profile = macos_strict_profile(scratch, worker_cmd[0], strict.keep)
+        else:
+            profile = macos_profile(scratch, worker_cmd[0])
+        return [exe, "-p", profile, *worker_cmd]
     if isolation is Isolation.LINUX_NAMESPACES:
         exe = shutil.which("unshare") or "/usr/bin/unshare"
         sh = shutil.which("sh") or "/bin/sh"
@@ -114,7 +304,7 @@ def wrap_command(
             "private",
             sh,
             "-c",
-            LINUX_MOUNT_SCRIPT,
+            LINUX_STRICT_SCRIPT if strict is not None else LINUX_MOUNT_SCRIPT,
             "sh",
             scratch,
             setpriv,
