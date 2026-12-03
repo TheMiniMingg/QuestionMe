@@ -43,6 +43,7 @@ from questionme.schemas.hypothesis import (
     HypothesisKind,
     HypothesisStatus,
 )
+from questionme.schemas.problem import Problem
 from questionme.schemas.question import (
     CheckedItem,
     Figure,
@@ -52,6 +53,7 @@ from questionme.schemas.question import (
     QuestionKind,
     QuestionProvenance,
     QuestionStatus,
+    Reopen,
 )
 from questionme.schemas.response import STATUS_EFFECT, Response, ResponseKind, apply_response
 from questionme.schemas.review import (
@@ -82,6 +84,7 @@ RECORD_TYPES: tuple[type[Record], ...] = (
     Finding,
     Question,
     Response,
+    Problem,
     ExamResult,
     CostRecord,
 )
@@ -122,6 +125,7 @@ __all__ = [
     "HypothesisKind",
     "HypothesisStatus",
     "JSONValue",
+    "Problem",
     "QMModel",
     "QualitySignal",
     "Question",
@@ -131,6 +135,7 @@ __all__ = [
     "QuestionStatus",
     "Record",
     "RecordId",
+    "Reopen",
     "Response",
     "ResponseKind",
     "Review",
