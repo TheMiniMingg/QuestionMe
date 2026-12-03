@@ -1,0 +1,70 @@
+id = "FIN-FI-013"
+title = "A bond ETF assumed to sell at its asset value in a sell-off"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["duration_convexity_and_options"]
+sources = ["haddad-moreira-muir-2021", "bao-pan-wang-2011"]
+
+[applies_when]
+text = "A bond ETF or closed-end fund serves as a liquidity reserve, hedge or exit in a stress plan."
+target_tags = ["bonds", "funds", "liquidity", "risk"]
+
+[[context_needed]]
+fact = "exit_at_nav_assumed"
+type = "bool"
+source = "tool"
+description = "Whether the plan values the exit at the fund's stated net asset value."
+
+[[context_needed]]
+fact = "worst_discount_to_nav"
+type = "float"
+source = "tool"
+description = "Largest discount of market price to NAV in the fund's history (or a close peer's), as a positive fraction."
+
+[investigate]
+steps = [
+  "Pull the fund's daily premium and discount history, or a close peer's.",
+  "Find the worst discounts and when they happened.",
+  "Rerun the stress exit at the worst historical discount.",
+]
+calcs = ["summary_statistics", "empirical_tail_frequency"]
+
+[trigger]
+expr = "exit_at_nav_assumed and worst_discount_to_nav > 0.02"
+text = "The plan exits at NAV, but the fund has traded more than 2% below NAV before."
+
+[finding]
+pattern = "Exit valued at NAV: {exit_at_nav_assumed}. Worst historical discount to NAV: {worst_discount_to_nav}."
+
+[question]
+pattern = "Is the stress plan still adequate if the fund can only be sold well below its stated value?"
+why_it_matters = "In a sell-off the bonds inside a fund stop trading and are marked by models; the ETF price falls first, so selling it realises a discount the NAV does not show."
+
+[resolving_evidence]
+text = "The stress exit valued at the fund's worst historical discount."
+
+[[reopen]]
+fact = "worst_discount_to_nav"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "high-yield ETF in March 2020"
+expect = "triggered"
+facts = { exit_at_nav_assumed = true, worst_discount_to_nav = 0.06 }
+
+[[fixtures]]
+name = "Treasury bill ETF"
+expect = "clear"
+facts = { exit_at_nav_assumed = true, worst_discount_to_nav = 0.002 }
+
+[[fixtures]]
+name = "discount already modelled"
+expect = "clear"
+facts = { exit_at_nav_assumed = false, worst_discount_to_nav = 0.06 }
+
+[[fixtures]]
+name = "premium history missing"
+expect = "insufficient_context"
+facts = { exit_at_nav_assumed = true }

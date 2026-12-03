@@ -1,0 +1,64 @@
+id = "FIN-OF-004"
+title = "Flow compared by premium or contracts instead of delta"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["dealer_positioning"]
+sources = ["hull-2021", "easley-ohara-srinivas-1998"]
+
+[applies_when]
+text = "Call and put flow, or flows across strikes, are added or compared to call a direction."
+target_tags = ["options", "flow", "signal"]
+
+[[context_needed]]
+fact = "flow_read_directional"
+type = "bool"
+source = "tool"
+description = "Whether the flow total is used to call a direction."
+
+[[context_needed]]
+fact = "flow_measure"
+type = "str"
+source = "tool"
+description = "What the total adds up: 'premium', 'contracts' or 'delta'."
+
+[investigate]
+steps = [
+  "Find how the flow total is built.",
+  "Recompute it as share-equivalent delta (contracts x 100 x delta) per side.",
+  "Compare the direction of the delta total with the premium or contract total.",
+]
+calcs = ["greeks"]
+
+[trigger]
+expr = "flow_read_directional and flow_measure != 'delta'"
+text = "A directional call rests on premium or contract totals rather than delta."
+
+[finding]
+pattern = "Flow is totalled by {flow_measure}, not delta."
+
+[question]
+pattern = "Weighted by delta, does the flow still point the same way as the premium or contract totals?"
+why_it_matters = "Premium paid for far out-of-the-money options buys little delta, so premium or contract totals can point the opposite way from the exposure."
+
+[resolving_evidence]
+text = "The flow restated as delta per side, with the direction it implies."
+
+[[reopen]]
+fact = "flow_measure"
+change = "any"
+
+[[fixtures]]
+name = "premium totals"
+expect = "triggered"
+facts = { flow_read_directional = true, flow_measure = "premium" }
+
+[[fixtures]]
+name = "delta totals"
+expect = "clear"
+facts = { flow_read_directional = true, flow_measure = "delta" }
+
+[[fixtures]]
+name = "method unknown"
+expect = "insufficient_context"
+facts = { flow_read_directional = true }

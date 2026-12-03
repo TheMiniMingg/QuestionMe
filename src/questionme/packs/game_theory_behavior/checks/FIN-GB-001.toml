@@ -1,0 +1,64 @@
+id = "FIN-GB-001"
+title = "Nobody asked who is on the other side"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["other_side_and_crowding"]
+sources = ["milgrom-stokey-1982", "glosten-milgrom-1985", "kyle-1985"]
+
+[applies_when]
+text = "A trade idea claims an edge."
+target_tags = ["trade", "strategy", "signal", "engine"]
+
+[[context_needed]]
+fact = "edge_claimed"
+type = "bool"
+source = "tool"
+description = "Whether the idea says the trade has an edge."
+
+[[context_needed]]
+fact = "counterparty_reason_stated"
+type = "bool"
+source = "tool"
+description = "Whether the plan says why someone is willing to take the other side (hedging, forced selling, index rules, slower information)."
+
+[investigate]
+steps = [
+  "Read the plan for a reason the other side trades.",
+  "Check fills for adverse selection: price moves after fills against the position.",
+  "Compare with a random-entry baseline on the same names.",
+]
+calcs = ["markouts", "random_entry_baseline"]
+
+[trigger]
+expr = "edge_claimed and not counterparty_reason_stated"
+text = "An edge is claimed with no reason the other side is trading."
+
+[finding]
+pattern = "Edge claimed: {edge_claimed}; reason the other side trades: {counterparty_reason_stated}."
+
+[question]
+pattern = "Who is likely selling to you here, and why would they accept a worse price than you expect?"
+why_it_matters = "If the other side is better informed, the trade loses on average however good the setup looks."
+
+[resolving_evidence]
+text = "A named reason the counterparty trades, or fill markouts showing prices do not move against the fills."
+
+[[reopen]]
+fact = "counterparty_reason_stated"
+change = "any"
+
+[[fixtures]]
+name = "no counterparty reason"
+expect = "triggered"
+facts = { edge_claimed = true, counterparty_reason_stated = false }
+
+[[fixtures]]
+name = "index rebalance flow named"
+expect = "clear"
+facts = { edge_claimed = true, counterparty_reason_stated = true }
+
+[[fixtures]]
+name = "plan not read"
+expect = "insufficient_context"
+facts = { edge_claimed = true }

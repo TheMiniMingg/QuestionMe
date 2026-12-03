@@ -1,0 +1,82 @@
+id = "FIN-FI-009"
+title = "Equity case built while the company's bonds price in distress"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+hypothesis_kind = "contradiction"
+knowledge = ["capital_structure", "credit_spreads_and_default"]
+sources = ["merton-1974", "myers-1977", "modigliani-miller-1958"]
+
+[applies_when]
+text = "A long equity or call position in a company that has traded bonds or loans."
+target_tags = ["equity", "credit", "valuation", "capital_structure"]
+
+[[context_needed]]
+fact = "bond_price_pct_par"
+type = "float"
+source = "tool"
+description = "Price of the company's senior unsecured bonds, in percent of par (the lowest if there are several)."
+
+[[context_needed]]
+fact = "distance_to_default"
+type = "float"
+source = "tool"
+description = "Merton-model distance to default from equity value, equity volatility and debt."
+
+[[context_needed]]
+fact = "credit_view_considered"
+type = "bool"
+source = "tool"
+description = "Whether the equity analysis mentions the bond prices or the credit market's view."
+
+[investigate]
+steps = [
+  "Find the company's traded bonds or loans and their latest traded prices.",
+  "Compute distance to default from equity value, volatility and debt.",
+  "Check whether the equity case reconciles with the credit market's view.",
+]
+calcs = ["merton_distance_to_default", "bond_risk"]
+
+[trigger]
+expr = "not credit_view_considered and (bond_price_pct_par < 80 or distance_to_default < 1.5)"
+text = "Bonds trade at distressed prices or the structural model puts default close, and the equity case does not address it."
+
+[finding]
+pattern = "Lowest senior bond price: {bond_price_pct_par}% of par. Distance to default: {distance_to_default}. Credit view addressed: {credit_view_considered}."
+
+[question]
+pattern = "Why would the shares be right where the bond market is pricing a real chance of default?"
+why_it_matters = "Equity is the residual claim; when bonds price in default, most of any recovery in value goes to creditors first, and equity can be worth little."
+
+[resolving_evidence]
+text = "An equity case that states the credit market's view and explains the disagreement, or a position sized for a near-total loss."
+
+[[reopen]]
+fact = "bond_price_pct_par"
+change = "absolute"
+threshold = 10
+
+[[fixtures]]
+name = "bonds at 62 cents"
+expect = "triggered"
+facts = { bond_price_pct_par = 62.0, distance_to_default = 2.4, credit_view_considered = false }
+
+[[fixtures]]
+name = "bonds near par but model close to default"
+expect = "triggered"
+facts = { bond_price_pct_par = 96.0, distance_to_default = 1.1, credit_view_considered = false }
+
+[[fixtures]]
+name = "healthy credit"
+expect = "clear"
+facts = { bond_price_pct_par = 99.0, distance_to_default = 5.2, credit_view_considered = false }
+
+[[fixtures]]
+name = "credit view already reconciled"
+expect = "clear"
+facts = { bond_price_pct_par = 62.0, distance_to_default = 1.1, credit_view_considered = true }
+
+[[fixtures]]
+name = "bonds near par, model not run"
+expect = "insufficient_context"
+facts = { bond_price_pct_par = 96.0, credit_view_considered = false }

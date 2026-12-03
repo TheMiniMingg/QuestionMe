@@ -41,6 +41,9 @@ them and the rules for changing them. Code is the reference; this page says wher
 | `ReviewIteration` | `itr` | yes | One pass of the loop: budget used, what changed, material or not. |
 | `ExamResult` | `exm` | no (append-only) | One domain exam on one exact model version. |
 | `CostRecord` | `cst` | no (append-only) | Tokens and dollars for one model call. |
+| `JobRun` | `run` | yes | One scheduled run of one job for one slot (`running`, `waiting`, `done`, `skipped`, `failed`, `missed`). The ID is stable for the job and the slot's instant, so a slot can be claimed only once. |
+| `Delivery` | `dlv` | yes | A digest, desktop notification, notice (failed or missed run) or report put in front of the user; `pending` until its reviews finish or `due_by` passes; `question_ids` keeps a question from being pushed twice. |
+| `ChangeProposal` | `prp` | yes | A change the monthly learning report proposes (check or domain weight, disable or enable a check). Only the user approves or rejects one; it is applied only after the affected exams pass. |
 
 Every record has `id`, `version` (bumped on each update) and `created_at` (UTC). Sources are
 `SourceRef`s, untrusted by default; model output can never be marked trusted. Every actor is
@@ -58,8 +61,11 @@ roadmap number (1 to 30; core reasoning is 0), build wave and title; `DOMAIN_BY_
 - One `Repository` per record type: `store.targets`, `store.snapshots`, `store.decisions`,
   `store.reviews`, `store.review_iterations`, `store.claims`, `store.evidence`,
   `store.hypotheses`, `store.findings`, `store.questions`, `store.responses`,
-  `store.problems`, `store.exam_results`, `store.cost_records`. `store.repositories()` returns them parents
+  `store.problems`, `store.exam_results`, `store.cost_records`, `store.job_runs`,
+  `store.deliveries`, `store.proposals`. `store.repositories()` returns them parents
   first, for export and import.
+- Migration 3 also adds `job_state` (job, key, JSON value): small state a scheduled job keeps
+  between runs. It is not a record; only `questionme.schedule` reads and writes it.
 - `add`, `get`, `require`, `find(**filters)`, `count`, `iter_all`, `update`, `delete`.
   Filters and ordering work on each table's index columns; a list value means `IN`.
 - Reads take the connection lock for the whole fetch; use `store.fetchall`/`fetchone`

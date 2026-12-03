@@ -1,0 +1,157 @@
+# Sources cited by the politics, policy and regulation pack: research on policy
+# uncertainty, trade policy and prediction markets, and primary US regulatory
+# and government documentation.
+
+[[source]]
+key = "baker-bloom-davis-2016"
+kind = "paper"
+authors = ["Scott R. Baker", "Nicholas Bloom", "Steven J. Davis"]
+year = 2016
+title = "Measuring economic policy uncertainty"
+venue = "Quarterly Journal of Economics 131(4): 1593-1636"
+
+[[source]]
+key = "pastor-veronesi-2012"
+kind = "paper"
+authors = ["Ľuboš Pástor", "Pietro Veronesi"]
+year = 2012
+title = "Uncertainty about government policy and stock prices"
+venue = "Journal of Finance 67(4): 1219-1264"
+
+[[source]]
+key = "pastor-veronesi-2013"
+kind = "paper"
+authors = ["Ľuboš Pástor", "Pietro Veronesi"]
+year = 2013
+title = "Political uncertainty and risk premia"
+venue = "Journal of Financial Economics 110(3): 520-545"
+
+[[source]]
+key = "kelly-pastor-veronesi-2016"
+kind = "paper"
+authors = ["Bryan Kelly", "Ľuboš Pástor", "Pietro Veronesi"]
+year = 2016
+title = "The price of political uncertainty: theory and evidence from the option market"
+venue = "Journal of Finance 71(5): 2417-2480"
+
+[[source]]
+key = "brogaard-detzel-2015"
+kind = "paper"
+authors = ["Jonathan Brogaard", "Andrew Detzel"]
+year = 2015
+title = "The asset-pricing implications of government economic policy uncertainty"
+venue = "Management Science 61(1): 3-18"
+
+[[source]]
+key = "caldara-iacoviello-2022"
+kind = "paper"
+authors = ["Dario Caldara", "Matteo Iacoviello"]
+year = 2022
+title = "Measuring geopolitical risk"
+venue = "American Economic Review 112(4): 1194-1225"
+
+[[source]]
+key = "caldara-et-al-2020"
+kind = "paper"
+authors = ["Dario Caldara", "Matteo Iacoviello", "Patrick Molligo", "Andrea Prestipino", "Andrea Raffo"]
+year = 2020
+title = "The economic effects of trade policy uncertainty"
+venue = "Journal of Monetary Economics 109: 38-59"
+
+[[source]]
+key = "amiti-redding-weinstein-2019"
+kind = "paper"
+authors = ["Mary Amiti", "Stephen J. Redding", "David E. Weinstein"]
+year = 2019
+title = "The impact of the 2018 tariffs on prices and welfare"
+venue = "Journal of Economic Perspectives 33(4): 187-210"
+
+[[source]]
+key = "fajgelbaum-et-al-2020"
+kind = "paper"
+authors = ["Pablo D. Fajgelbaum", "Pinelopi K. Goldberg", "Patrick J. Kennedy", "Amit K. Khandelwal"]
+year = 2020
+title = "The return to protectionism"
+venue = "Quarterly Journal of Economics 135(1): 1-55"
+
+[[source]]
+key = "ear-15-cfr-730-774"
+kind = "regulator"
+year = 2024
+title = "Export Administration Regulations (15 CFR Parts 730-774), including the Entity List"
+venue = "U.S. Department of Commerce, Bureau of Industry and Security"
+
+[[source]]
+key = "ustr-section-301"
+kind = "regulator"
+year = 2024
+title = "Section 301 of the Trade Act of 1974: investigations and actions"
+venue = "Office of the United States Trade Representative"
+
+[[source]]
+key = "ofac-sanctions"
+kind = "regulator"
+year = 2024
+title = "Specially Designated Nationals and Blocked Persons List and sanctions programs"
+venue = "U.S. Department of the Treasury, Office of Foreign Assets Control"
+
+[[source]]
+key = "federal-register-rulemaking-guide"
+kind = "guide"
+year = 2011
+title = "A Guide to the Rulemaking Process"
+venue = "Office of the Federal Register"
+
+[[source]]
+key = "ftc-premerger-notification"
+kind = "regulator"
+year = 2024
+title = "Premerger Notification Program (Hart-Scott-Rodino Act waiting periods and second requests)"
+venue = "U.S. Federal Trade Commission"
+url = "https://www.ftc.gov/enforcement/premerger-notification-program"
+
+[[source]]
+key = "cms-drug-price-negotiation"
+kind = "regulator"
+year = 2024
+title = "Medicare Drug Price Negotiation Program (Inflation Reduction Act of 2022)"
+venue = "Centers for Medicare & Medicaid Services"
+
+[[source]]
+key = "gao-12-701"
+kind = "regulator"
+year = 2012
+title = "Debt Limit: Analysis of 2011-2012 Actions Taken and Effect of Delayed Increase on Borrowing Costs (GAO-12-701)"
+venue = "U.S. Government Accountability Office"
+
+[[source]]
+key = "wolfers-zitzewitz-2004"
+kind = "paper"
+authors = ["Justin Wolfers", "Eric Zitzewitz"]
+year = 2004
+title = "Prediction markets"
+venue = "Journal of Economic Perspectives 18(2): 107-126"
+
+[[source]]
+key = "snowberg-wolfers-zitzewitz-2007"
+kind = "paper"
+authors = ["Erik Snowberg", "Justin Wolfers", "Eric Zitzewitz"]
+year = 2007
+title = "Partisan impacts on the economy: evidence from prediction markets and close elections"
+venue = "Quarterly Journal of Economics 122(2): 807-829"
+
+[[source]]
+key = "mackinlay-1997"
+kind = "paper"
+authors = ["A. Craig MacKinlay"]
+year = 1997
+title = "Event studies in economics and finance"
+venue = "Journal of Economic Literature 35(1): 13-39"
+
+[[source]]
+key = "mitchell-pulvino-2001"
+kind = "paper"
+authors = ["Mark Mitchell", "Todd Pulvino"]
+year = 2001
+title = "Characteristics of risk and return in risk arbitrage"
+venue = "Journal of Finance 56(6): 2135-2175"

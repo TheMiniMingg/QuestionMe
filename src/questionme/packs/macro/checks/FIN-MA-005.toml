@@ -1,0 +1,76 @@
+id = "FIN-MA-005"
+title = "A yield-curve inversion used as a recession timer"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["cycles_and_recession_signals"]
+sources = ["estrella-mishkin-1998", "bauer-mertens-2018", "engstrom-sharpe-2019"]
+
+[applies_when]
+text = "A position or forecast relies on a yield-curve inversion or another recession signal."
+target_tags = ["macro", "rates", "forecast"]
+
+[[context_needed]]
+fact = "curve_signal_used"
+type = "bool"
+source = "tool"
+description = "Whether the decision relies on a curve inversion or similar recession indicator."
+
+[[context_needed]]
+fact = "lead_range_considered"
+type = "bool"
+source = "tool"
+description = "Whether the analysis allows for the signal's historical spread of lead times."
+
+[[context_needed]]
+fact = "position_horizon_months"
+type = "float"
+source = "tool"
+description = "How long the position can be held, in months (option expiry, stop, or stated horizon)."
+
+[investigate]
+steps = [
+  "Identify the signal and the date it fired.",
+  "Compute the historical distribution of lead times from signal to recession start.",
+  "Compare it with how long the position can be held.",
+]
+calcs = ["signal_lead_times"]
+
+[trigger]
+expr = "curve_signal_used and not lead_range_considered and position_horizon_months < 24"
+text = "A curve signal drives a position that expires before the signal's historical lead times have played out."
+
+[finding]
+pattern = "Recession signal used: {curve_signal_used}. Lead-time spread allowed for: {lead_range_considered}. Position horizon: {position_horizon_months} months."
+
+[question]
+pattern = "Can the position survive if the recession comes later than the horizon, or not at all?"
+why_it_matters = "Inversions have led recessions by anywhere from about six months to two years, with false signals; a position that expires in between can be right about the recession and still lose."
+
+[resolving_evidence]
+text = "The historical lead-time range against the position's horizon, and a plan for a late or missing recession."
+
+[[reopen]]
+fact = "position_horizon_months"
+change = "absolute"
+threshold = 6
+
+[[fixtures]]
+name = "six-month puts on an inversion"
+expect = "triggered"
+facts = { curve_signal_used = true, lead_range_considered = false, position_horizon_months = 6.0 }
+
+[[fixtures]]
+name = "long-horizon allocation"
+expect = "clear"
+facts = { curve_signal_used = true, lead_range_considered = false, position_horizon_months = 36.0 }
+
+[[fixtures]]
+name = "lead times already weighed"
+expect = "clear"
+facts = { curve_signal_used = true, lead_range_considered = true, position_horizon_months = 6.0 }
+
+[[fixtures]]
+name = "horizon unknown"
+expect = "insufficient_context"
+facts = { curve_signal_used = true, lead_range_considered = false }

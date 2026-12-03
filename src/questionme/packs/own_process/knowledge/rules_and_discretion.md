@@ -1,0 +1,9 @@
+# Rules, overrides and discretion
+
+Paraphrased notes. Each bullet cites its source.
+
+- Across many fields, simple statistical rules predict as well as or better than expert judgement, largely because the experts apply their own rules inconsistently. [@meehl-1954] [@grove-et-al-2000] [@dawes-1979]
+- Unwanted variability in judgement (noise) means the same person can decide differently on the same facts depending on mood, order or recent events; rules and structured reviews reduce it. [@kahneman-sibony-sunstein-2021]
+- People lose confidence in a rule faster than in a person after seeing it make a mistake, so overrides tend to cluster after the rule's visible losses. [@dietvorst-simmons-massey-2015]
+- Stating in advance what will be done when a condition occurs (an if-then plan), and using a checklist at the moment of action, makes follow-through more reliable than intentions alone. [@gollwitzer-1999] [@gawande-2009]
+- Imagining that a plan has already failed and listing why (a premortem) surfaces risks and exit conditions before commitment. [@klein-2007-premortem]

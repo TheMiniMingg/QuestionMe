@@ -1,0 +1,76 @@
+id = "FIN-MA-009"
+title = "Nominal growth read as real growth"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["prices_growth_and_seasonality"]
+sources = ["fisher-1930", "bls-cpi-handbook"]
+
+[applies_when]
+text = "Growth in a money amount (sales, spending, wages, GDP) is read as growth in volume or living standards."
+target_tags = ["macro", "fundamentals", "inflation"]
+
+[[context_needed]]
+fact = "series_basis"
+type = "str"
+source = "tool"
+description = "'nominal' if the series is in current money, 'real' if it is inflation-adjusted."
+
+[[context_needed]]
+fact = "read_as_real"
+type = "bool"
+source = "tool"
+description = "Whether the analysis treats the growth as growth in volume or purchasing power."
+
+[[context_needed]]
+fact = "inflation_over_period"
+type = "float"
+source = "tool"
+description = "Inflation over the same period, as a fraction, from the relevant price index."
+
+[investigate]
+steps = [
+  "Identify whether the series is nominal or real.",
+  "Pull the matching price index over the same period.",
+  "Deflate with the Fisher relation and restate the growth.",
+]
+calcs = ["real_nominal_conversion"]
+
+[trigger]
+expr = "series_basis == 'nominal' and read_as_real and inflation_over_period > 0.01"
+text = "Nominal growth is read as real while inflation over the period exceeds 1%."
+
+[finding]
+pattern = "Series basis: {series_basis}. Read as real growth: {read_as_real}. Inflation over the period: {inflation_over_period}."
+
+[question]
+pattern = "Does the conclusion hold for growth after inflation?"
+why_it_matters = "With inflation running, nominal growth can be strong while real volume is flat or falling."
+
+[resolving_evidence]
+text = "The growth restated in real terms with the right price index."
+
+[[reopen]]
+fact = "inflation_over_period"
+change = "absolute"
+threshold = 0.01
+
+[[fixtures]]
+name = "7% nominal retail sales during 6% inflation"
+expect = "triggered"
+facts = { series_basis = "nominal", read_as_real = true, inflation_over_period = 0.06 }
+
+[[fixtures]]
+name = "already real"
+expect = "clear"
+facts = { series_basis = "real", read_as_real = true, inflation_over_period = 0.06 }
+
+[[fixtures]]
+name = "low inflation"
+expect = "clear"
+facts = { series_basis = "nominal", read_as_real = true, inflation_over_period = 0.004 }
+
+[[fixtures]]
+name = "price index not pulled"
+expect = "insufficient_context"
+facts = { series_basis = "nominal", read_as_real = true }

@@ -1,0 +1,70 @@
+id = "FIN-OP-002"
+title = "Overrides never scored against the rule they replaced"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["rules_and_discretion", "outcomes_vs_decisions"]
+sources = ["meehl-1954", "grove-et-al-2000", "dawes-1979"]
+
+[applies_when]
+text = "A trader or team overrides rules or a model."
+target_tags = ["process", "journal", "trades", "engine"]
+
+[[context_needed]]
+fact = "overrides_total"
+type = "int"
+source = "tool"
+description = "Decisions where the trader departed from the rule or model."
+
+[[context_needed]]
+fact = "overrides_with_counterfactual"
+type = "int"
+source = "tool"
+description = "Overrides with a recorded result for what the rule would have done."
+
+[investigate]
+steps = [
+  "List overrides.",
+  "For each, replay what the rule would have done from the same time and price.",
+  "Count overrides that have that counterfactual recorded.",
+]
+calcs = ["override_analysis"]
+
+[trigger]
+expr = "overrides_total > 0 and overrides_with_counterfactual < 0.8 * overrides_total"
+text = "Fewer than 80% of overrides have a recorded result for what the rule would have done."
+
+[finding]
+pattern = "Overrides: {overrides_total}; with the rule's counterfactual result recorded: {overrides_with_counterfactual}."
+
+[question]
+pattern = "Should every override record what the rule would have done, so that discretion is judged against the rule rather than against nothing?"
+why_it_matters = "Without the counterfactual, a winning override looks like skill even when the rule would have won more."
+
+[resolving_evidence]
+text = "Counterfactual results recorded for overrides, and a running total of override value added."
+
+[[reopen]]
+fact = "overrides_with_counterfactual"
+change = "absolute"
+threshold = 3
+
+[[fixtures]]
+name = "no counterfactuals"
+expect = "triggered"
+facts = { overrides_total = 14, overrides_with_counterfactual = 0 }
+
+[[fixtures]]
+name = "all scored"
+expect = "clear"
+facts = { overrides_total = 14, overrides_with_counterfactual = 14 }
+
+[[fixtures]]
+name = "no overrides"
+expect = "clear"
+facts = { overrides_total = 0, overrides_with_counterfactual = 0 }
+
+[[fixtures]]
+name = "counterfactuals not checked"
+expect = "insufficient_context"
+facts = { overrides_total = 5 }
