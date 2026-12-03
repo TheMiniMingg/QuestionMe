@@ -149,9 +149,14 @@ rate-limited across every instance in the process, retries on 429/5xx honouring
 
 ### FRED and ALFRED
 
-Needs the free FRED key (`questionme setup`, `FRED_API_KEY` or the keychain). The key is
-sent only as the query parameter FRED requires, and is scrubbed from errors and from httpx's
-request log; it never appears in a locator or citation. Limit: 120 requests a minute.
+Works without a key. Without one, `fred:GDP` (with `start`, `end` and `limit`) reads the
+public CSV behind every FRED graph's Download button (`fred.stlouisfed.org`): today's values
+only, with no title or units, cited as of the read. Everything else in the table below
+(metadata, `units`/`frequency`/`aggregation`, search, and all ALFRED vintages) needs the
+free FRED key (`questionme setup --more-keys`, `FRED_API_KEY` or the keychain), and says
+so when it is missing. The key is sent only as the query parameter FRED requires, and is
+scrubbed from errors and from httpx's request log; it never appears in a locator or
+citation. Limit: 120 requests a minute.
 
 | Locator | Returns |
 | --- | --- |
@@ -189,3 +194,5 @@ followed.
 
 Tests run against hand-built fixtures in the documented response shapes
 (`tests/connectors/free_data/fixtures/`), with invented identifiers only.
+
+The Treasury, BLS, BEA, CFTC, FINRA and Federal Register connectors are in [free-data.md](free-data.md).
