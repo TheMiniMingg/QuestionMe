@@ -140,11 +140,11 @@ def _register_with_redactor(value: str) -> None:
         return
 
 
-def _clean(value: str) -> str:
+def _clean(value: str, max_length: int = MAX_SECRET_LENGTH) -> str:
     value = value.strip()
     if not value:
         raise SecretError("empty value")
-    if len(value) > MAX_SECRET_LENGTH:
+    if len(value) > max_length:
         raise SecretError("value is too long to be a key")
     if any(ch in value for ch in "\r\n\x00"):
         raise SecretError("value contains a line break; paste the key on one line")
@@ -282,6 +282,42 @@ class SecretStore:
                 f"The keychain refused to store {name.value}: {type(exc).__name__}"
             ) from None
         _register_with_redactor(value)
+
+    # -- other keychain items (OAuth tokens) --------------------------------------------------
+
+    def get_raw(self, account: str) -> str | None:
+        """A keychain item that is not a named secret (OAuth tokens, for example)."""
+        backend = self._keyring()
+        if backend is None:
+            return None
+        try:
+            raw = backend.get_password(KEYRING_SERVICE, account)
+        except Exception:
+            return None
+        return raw or None
+
+    def set_raw(self, account: str, value: str, *, max_length: int = MAX_SECRET_LENGTH) -> None:
+        value = _clean(value, max_length)
+        backend = self._keyring()
+        if backend is None:
+            raise KeychainUnavailableError(
+                "No system keychain is available here, so the sign-in cannot be kept."
+            )
+        try:
+            backend.set_password(KEYRING_SERVICE, account, value)
+        except Exception as exc:
+            raise KeychainUnavailableError(
+                f"The keychain refused to store {account}: {type(exc).__name__}"
+            ) from None
+
+    def delete_raw(self, account: str) -> None:
+        backend = self._keyring()
+        if backend is None:
+            return
+        try:
+            backend.delete_password(KEYRING_SERVICE, account)
+        except Exception:
+            return
 
     def delete(self, name: SecretName) -> bool:
         backend = self._keyring()

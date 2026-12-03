@@ -97,6 +97,9 @@ class McpServerConfig(QMModel):
     """http: the streamable HTTP endpoint. Must be https unless it is on this machine."""
     header_secrets: dict[str, str] = Field(default_factory=dict)
     """http: header name -> name of the secret (environment variable or keychain item)."""
+    auth: Literal["none", "oauth"] = "none"
+    """http: ``oauth`` for servers you sign in to in the browser (``questionme setup`` does it
+    once; tokens stay in the keychain and refresh on their own). See ``connectors.oauth``."""
     allowed_tools: list[str] = Field(default_factory=list)
     """Tools QuestionMe may call. Empty means none."""
     timeout_seconds: float = Field(default=60.0, gt=0, le=600)
@@ -121,6 +124,8 @@ class McpServerConfig(QMModel):
                 raise ValueError("an http MCP server must use https (http only on localhost)")
             if parts.username or parts.password:
                 raise ValueError("put credentials in header_secrets, not in the url")
+        elif self.auth != "none":
+            raise ValueError("OAuth sign-in is for http MCP servers")
         for tool in self.allowed_tools:
             if not re.fullmatch(_TOOL_NAME, tool):
                 raise ValueError(f"not a tool name: {tool!r}")
@@ -224,9 +229,11 @@ class McpConnector:
         *,
         secrets: SecretProvider = env_secret,
         session_factory: SessionFactory | None = None,
+        oauth: Callable[[McpServerConfig], httpx.Auth] | None = None,
     ) -> None:
         self.config = config
         self._secrets = secrets
+        self._oauth = oauth
         self._factory = session_factory or self._default_session
         self._allowed = frozenset(t for t in config.allowed_tools if not write_like_tool(t))
 
@@ -301,9 +308,18 @@ class McpConnector:
             if not value:
                 raise ConnectorError(f"secret {secret_name!r} for MCP server {cfg.name} is not set")
             headers[header] = value
+        auth: httpx.Auth | None = None
+        if cfg.auth == "oauth":
+            if self._oauth is not None:
+                auth = self._oauth(cfg)
+            else:
+                from questionme.connectors.oauth import background_auth
+
+                auth = background_auth(cfg)
         async with (
             httpx.AsyncClient(
                 headers=headers,
+                auth=auth,
                 timeout=httpx.Timeout(cfg.timeout_seconds, read=cfg.timeout_seconds * 5),
                 follow_redirects=False,
             ) as http,

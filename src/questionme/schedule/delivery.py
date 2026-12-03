@@ -93,10 +93,21 @@ def _short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def open_page_command() -> str:
+    """The shell command a notification click runs: ``questionme open`` from this install."""
+    import shlex
+
+    from questionme.onboarding.install import questionme_argv
+
+    return shlex.join([*questionme_argv(), "open"])
+
+
 class MacNotifier:
     """macOS Notification Center."""
 
     name = "desktop"
+    opens_page = True
+    """``send`` takes ``open_page``: a click on a notice about questions opens their page."""
 
     def __init__(self, terminal_notifier: str | None = None) -> None:
         self.terminal_notifier = (
@@ -112,6 +123,7 @@ class MacNotifier:
         *,
         subtitle: str | None = None,
         open_path: Path | None = None,
+        open_page: bool = False,
     ) -> None:
         title, message = _short(title, 120), _short(message, 400)
         sub = _short(subtitle, 120) if subtitle else ""
@@ -127,7 +139,11 @@ class MacNotifier:
             ]
             if sub:
                 argv += ["-subtitle", sub]
-            if open_path is not None:
+            if open_page:
+                # Questions: a click opens the local page with the tap buttons.
+                argv += ["-execute", open_page_command()]
+            elif open_path is not None:
+                # A report or notice: a click opens that file.
                 argv += ["-open", open_path.resolve().as_uri()]
             _run(argv)
             return
@@ -360,7 +376,12 @@ def send_now(
     error = None
     if desktop:
         try:
-            notifier.send(delivery.title, message, subtitle=subtitle, open_path=path)
+            extra = (
+                {"open_page": True}
+                if question_ids and getattr(notifier, "opens_page", False)
+                else {}
+            )
+            notifier.send(delivery.title, message, subtitle=subtitle, open_path=path, **extra)
             if notifier.name != "none":
                 channels.append(notifier.name)
         except NotifyError as exc:

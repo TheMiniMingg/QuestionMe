@@ -74,9 +74,71 @@ def _print_review(view: dict[str, Any]) -> None:
         typer.echo(f"\n{view['coverage']}")
 
 
-def _print_question(q: dict[str, Any]) -> None:
+#: The last ``questionme questions`` list, so ``respond 2 up`` means the second one shown
+#: there even if new questions arrived since.
+LAST_LIST = "last-questions.json"
+
+
+def _remember_list(ids: list[str]) -> None:
+    import json
+    import os
+
+    from questionme.config.paths import data_dir
+
+    path = data_dir() / LAST_LIST
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(ids, fh)
+    except OSError:
+        return
+
+
+#: A number this short is a place in the last list; a longer run of digits is part of an id.
+LIST_NUMBER_DIGITS = 4
+
+
+def resolve_question_ref(store: Any, ref: str) -> str:
+    """A question id from what you typed: the full id, a number from the last
+    ``questionme questions`` list, or a part of an id (its last characters, say) that
+    matches only one question."""
+    import json
+
+    from questionme.config.paths import data_dir
+
+    ref = ref.strip()
+    if store.questions.get(ref) is not None:
+        return ref
+    if ref.isdigit() and len(ref) <= LIST_NUMBER_DIGITS:
+        try:
+            ids = json.loads((data_dir() / LAST_LIST).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            ids = []
+        n = int(ref)
+        if not isinstance(ids, list) or not 1 <= n <= len(ids):
+            raise typer.BadParameter(
+                f"no question {n} in your last list; run `questionme questions` first"
+            )
+        return str(ids[n - 1])
+    if len(ref) >= 6:
+        matches = [
+            row[0]
+            for row in store.fetchall(
+                "SELECT id FROM questions WHERE id LIKE ? ESCAPE '\\' LIMIT 2",
+                ("%" + ref.replace("\\", "").replace("%", "").replace("_", "\\_") + "%",),
+            )
+        ]
+        if len(matches) == 1:
+            return str(matches[0])
+        if len(matches) > 1:
+            raise typer.BadParameter(f"{ref!r} matches more than one question; type more of it")
+    return ref  # let the caller report "no question"
+
+
+def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     label = "hypothetical: " if q.get("hypothetical_premise") else ""
-    typer.echo(f"\n  {q['id']}  [{q['severity']}] {label}{q['text']}")
+    lead = f"{number}. " if number is not None else ""
+    typer.echo(f"\n  {lead}{q['id']}  [{q['severity']}] {label}{q['text']}")
     if q.get("hypothetical_premise"):
         typer.echo(f"    premise: {q['hypothetical_premise']}")
     typer.echo(f"    why it matters: {q['why_it_matters']}")
@@ -255,19 +317,33 @@ def questions(
         return
     if not views:
         typer.echo("No questions.")
-    for v in views:
-        _print_question(v)
+    for n, v in enumerate(views, 1):
+        _print_question(v, n)
+    _remember_list([v["id"] for v in views])
+    if views:
+        typer.echo(
+            "\nRespond by number: `questionme respond 1 up` (down, good, dismiss --reason ...), "
+            "or tap on the page: `questionme open`."
+        )
     if proposals:
         typer.echo(f"\n{len(proposals)} proposed response(s) from an assistant await you:")
         for p in proposals:
             typer.echo(
                 f"  {p.id}: {p.kind.value} on {p.question_id}" + (f" ({p.note})" if p.note else "")
             )
-        typer.echo("  Accept one with: questionme respond --accept <response id>")
+        typer.echo(
+            "  Accept one with `questionme respond --accept <response id>`, "
+            "or all of them with `--accept all`."
+        )
 
 
 def respond(
-    question_id: Annotated[str | None, typer.Argument(help="The question to respond to.")] = None,
+    question_id: Annotated[
+        str | None,
+        typer.Argument(
+            help="The question: its number in `questionme questions`, its id, or a part of it."
+        ),
+    ] = None,
     response: Annotated[
         str | None, typer.Argument(help="up, down, good (or !), dismiss, defer, answer, reopen.")
     ] = None,
@@ -276,7 +352,10 @@ def respond(
         str | None, typer.Option(help="Why it is a bad question (with dismiss).")
     ] = None,
     accept: Annotated[
-        str | None, typer.Option("--accept", help="Accept an assistant's proposed response.")
+        str | None,
+        typer.Option(
+            "--accept", help="Accept an assistant's proposed response (its id, or `all`)."
+        ),
     ] = None,
     tag: Annotated[
         list[str] | None,
@@ -289,6 +368,22 @@ def respond(
     from questionme.store import Store
 
     with Store.open() as store:
+        if accept == "all":
+            pending = service.pending_proposals(store)
+            if not pending:
+                typer.echo("No proposed responses are waiting.")
+                return
+            for proposal in pending:
+                try:
+                    done = service.accept_proposal(store, proposal.id, user=_user())
+                except (service.NotFoundError, ValueError) as exc:
+                    typer.echo(f"Skipped {proposal.id}: {exc}", err=True)
+                    continue
+                typer.echo(
+                    f"Accepted {done.response.kind.value} on {done.question.id}; "
+                    f"it is now {done.question.status.value}."
+                )
+            return
         if accept:
             try:
                 result = service.accept_proposal(store, accept, user=_user())
@@ -305,6 +400,7 @@ def respond(
                 raise typer.BadParameter("an answer needs --note")
             if reason and kind is not ResponseKind.DISMISS:
                 raise typer.BadParameter("--reason goes with dismiss")
+            question_id = resolve_question_ref(store, question_id)
             try:
                 result = service.respond(
                     store,
@@ -318,8 +414,8 @@ def respond(
             except service.NotFoundError as exc:
                 raise typer.BadParameter(str(exc)) from exc
     typer.echo(
-        f"Recorded {result.response.kind.value} ({result.response.id}); "
-        f"question {result.question.id} is now {result.question.status.value}."
+        f"Recorded {result.response.kind.value} on: {result.question.text[:120]}\n"
+        f"  ({result.question.id} is now {result.question.status.value})"
     )
     if result.follow_up is not None:
         typer.echo(f"Follow-up {result.follow_up.id}: {result.follow_up.text}")

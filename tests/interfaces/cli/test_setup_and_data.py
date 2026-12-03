@@ -118,16 +118,19 @@ def test_interactive_setup_asks_only_what_it_cannot_find(
     keyring: MemoryKeyring, isolated_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    # Nothing is detected, so it asks for the provider and the key, and nothing else: the
+    # model has a default, the SEC contact comes from git, backups are a flag. Mingstreet's
+    # address is asked because Claude Code is not there to tell it.
     answers = [
         "anthropic",  # provider
         FAKE_ANTHROPIC_KEY,  # key
-        "",  # model: accept default
-        "",  # contact name: accept git default
-        "",  # contact email: accept git default
-        str(tmp_path / "backups"),  # backup folder
-        "n",  # no test call
+        "",  # Mingstreet address: skip
+        "n",  # exams: not now
     ]
-    result = invoke("setup", input="\n".join(answers) + "\n")
+    result = invoke(
+        "setup", "--no-check", "--backup-dir", str(tmp_path / "backups"),
+        input="\n".join(answers) + "\n",
+    )  # fmt: skip
     assert result.exit_code == 0, result.output
     s = load_settings()
     assert s.default_model is not None
@@ -136,6 +139,13 @@ def test_interactive_setup_asks_only_what_it_cannot_find(
     assert s.sec_edgar.name == "Git Name"
     assert s.backup.folder == (tmp_path / "backups").resolve()
     assert FAKE_ANTHROPIC_KEY not in result.output
+    assert "Contact name" not in result.output
+    assert "Health check" in result.output
+    # Run again: everything is found, so nothing is asked at all.
+    again = invoke("setup", "--no-check", "--no-mingstreet", "--no-exams", input="")
+    assert again.exit_code == 0, again.output
+    assert "Model provider: anthropic" in again.output
+    assert "using the one in your system keychain" in again.output
 
 
 def test_setup_check_failure_is_reported(keyring: MemoryKeyring, isolated_data_dir: Path) -> None:
@@ -257,3 +267,56 @@ def test_a_piped_key_replaces_the_stored_one(
     )
     assert result.exit_code == 0, result.output
     assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+
+
+def test_setup_connects_mingstreet_and_signs_in_once(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from questionme.connectors import oauth
+    from questionme.onboarding import mingstreet as ms
+
+    url = "https://fake-mingstreet.example/mcp"
+    monkeypatch.setattr(ms, "detect_url", lambda **kw: url)  # as Claude Code lists it
+    # Without a terminal there is no browser sign-in: it is added and says what is left.
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check")
+    assert out.exit_code == 0, out.output
+    assert "found its address in Claude Code" in out.output
+    assert "needs one browser sign-in" in out.output
+    cfg = ms.current(load_settings())
+    assert cfg is not None
+    assert cfg.url == url
+    assert cfg.auth == "oauth"
+
+    # In a terminal, setup signs in once, then checks one read.
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    signed: list[str] = []
+    state = {"in": False}
+
+    async def fake_sign_in(config, *, open_browser, **kw):
+        signed.append(config.url)
+        state["in"] = True
+        return ["mcp:mingstreet/get_data_health"]
+
+    async def fake_check(config):
+        return "data as of 2026-12-03 16:10 UTC"
+
+    monkeypatch.setattr(oauth, "sign_in", fake_sign_in)
+    monkeypatch.setattr(ms, "signed_in", lambda config: state["in"])
+    monkeypatch.setattr(ms, "check", fake_check)
+    out = invoke("setup", "--no-check", "--no-exams", input="")
+    assert out.exit_code == 0, out.output
+    assert signed == [url]
+    assert "Mingstreet: connected (data as of 2026-12-03 16:10 UTC)" in out.output
+    # Run again: already signed in, so no browser.
+    out = invoke("setup", "--no-check", "--no-exams", input="")
+    assert signed == [url]
+    assert "Mingstreet: connected" in out.output
+    assert "Mingstreet: Mingstreet" not in out.output
+
+
+def test_setup_can_skip_mingstreet(keyring: MemoryKeyring, isolated_data_dir: Path) -> None:
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-mingstreet")
+    assert out.exit_code == 0, out.output
+    from questionme.onboarding import mingstreet as ms
+
+    assert ms.current(load_settings()) is None

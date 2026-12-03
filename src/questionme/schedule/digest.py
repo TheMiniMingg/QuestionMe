@@ -144,7 +144,12 @@ def build_and_send(
     for heading, items in extra_sections or []:
         if items:
             lines += ["", f"## {heading}", "", *(f"- {clean(i, 500)}" for i in items)]
-    notice_lines = [*health.notices(), *(clean(n.body or n.title, 500) for n in notices)]
+    # A failed or missed run is in the health notices already; its own notice would repeat it.
+    told = {r.id for r in (*health.failed, *health.missed)}
+    notice_lines = [
+        *health.notices(),
+        *(clean(n.body or n.title, 500) for n in notices if n.job_run_id not in told),
+    ]
     if notice_lines:
         seen: set[str] = set()
         lines += ["", "## Notices", ""]
@@ -179,6 +184,9 @@ def build_and_send(
         subtitle=health.line()[:120],
         question_ids=[q.id for q in shown],
         base=base,
+        # Quiet by default: a morning with nothing new and nothing broken is a file, not a
+        # pop-up. `questionme digest` shows it.
+        desktop=bool(shown) or not health.ok,
     )
     for n in notices:
         try:

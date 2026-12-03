@@ -390,17 +390,46 @@ def respond(
 
 
 def pending_proposals(store: Store, question_id: str | None = None) -> list[Response]:
-    """Responses proposed by an assistant that the user has not accepted yet."""
+    """Responses proposed by an assistant that the user has not accepted yet.
+
+    A proposal made before the user's own latest response on that question is stale (the
+    user has answered since), so it is left out, and only the newest proposal per question
+    is kept.
+    """
     filters: dict[str, Any] = {"responder_kind": ["assistant", "system", "scheduler", "ci"]}
     if question_id:
         filters["question_id"] = question_id
     proposals = store.responses.find(**filters)
-    accepted = {
-        r.revision_of
-        for r in store.responses.find(responder_kind="user")
-        if r.revision_of is not None
-    }
-    return [p for p in proposals if p.id not in accepted]
+    user_filters: dict[str, Any] = {"responder_kind": "user"}
+    if question_id:
+        user_filters["question_id"] = question_id
+    accepted: set[str] = set()
+    latest_mine: dict[str, datetime] = {}
+    for r in store.responses.find(**user_filters):
+        if r.revision_of is not None:
+            accepted.add(r.revision_of)
+        seen = latest_mine.get(r.question_id)
+        if seen is None or r.created_at > seen:
+            latest_mine[r.question_id] = r.created_at
+    newest: dict[str, Response] = {}
+    for p in proposals:
+        if p.id in accepted:
+            continue
+        mine = latest_mine.get(p.question_id)
+        if mine is not None and mine >= p.created_at:
+            continue
+        kept = newest.get(p.question_id)
+        if kept is None or p.created_at >= kept.created_at:
+            newest[p.question_id] = p
+    return sorted(newest.values(), key=lambda p: p.created_at)
+
+
+def withdraw_proposal(store: Store, proposal_id: str) -> bool:
+    """Drop a proposal the user turned down, so it can never be accepted later."""
+    proposal = store.responses.get(proposal_id)
+    if proposal is None or not proposal.is_proposal:
+        return False
+    return store.responses.delete(proposal_id)
 
 
 def accept_proposal(store: Store, proposal_id: str, *, user: Actor) -> RespondResult:

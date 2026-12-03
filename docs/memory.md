@@ -15,7 +15,7 @@ Roadmap v3 step 4. Code: `src/questionme/memory/`, hooked into the review loop
 | answer (a note) | unchanged | Becomes a claim you confirmed; a revised answer supersedes it. |
 
 Only your own taps count. Claude, through the MCP server, can only propose a response; you
-accept it with `questionme respond --accept <response id>`. **No tap ever touches evidence**:
+accept it in the app's confirmation form, on the page (`questionme open`), or with `questionme respond --accept <response id>`. **No tap ever touches evidence**:
 evidence becomes supported or contradicted only through a verification by QuestionMe's own
 checks. Tag a response with `--tag changed_my_decision` to count it as a hit.
 
