@@ -301,3 +301,27 @@ def test_strict_sandbox_runs_on_macos() -> None:
     s = sandbox(isolation=Isolation.SANDBOX_EXEC)
     out = s.run(model_request(GOOD, returns=[0.01, -0.02, 0.015]))
     assert out.ok, out.error
+
+
+def test_linux_hide_plan_recreates_symlinks_on_the_way(tmp_path: Path) -> None:
+    # uv's layout: the venv's python points through a minor-version link to the real folder.
+    hide = tmp_path / "home"
+    real_py = hide / "uv" / "cpython-3.12.13"
+    (real_py / "bin").mkdir(parents=True)
+    (real_py / "bin" / "python3.12").touch()
+    link = hide / "uv" / "cpython-3.12"
+    link.symlink_to(real_py)
+    venv = tmp_path / "venv" / "bin"
+    venv.mkdir(parents=True)
+    exe = venv / "python"
+    exe.symlink_to(link / "bin" / "python3.12")
+    real = os.path.realpath
+    plan = linux_hide_plan([str(hide)], [str(link), str(venv)], links=[str(exe)]).splitlines()
+    assert plan == [
+        "H" + real(hide),
+        "K" + real(real_py),
+        f"L{real(hide)}/uv/cpython-3.12\t{real_py}",
+        "M",
+    ]
+    with pytest.raises(ValueError, match="bad path"):
+        linux_hide_plan([], [], links=["/a\tb"])

@@ -73,9 +73,11 @@ __all__ = [
 ]
 
 #: How many fresh sub-seeds a generator gets before an item is reported as failed. Some
-#: random draws are degenerate (a singular matrix, a solver with no root); a new draw fixes
-#: those, while a generator bug fails every time.
-MAX_ATTEMPTS = 5
+#: random draws are degenerate (a singular matrix, a solver with no root, a scenario too
+#: close to call); a new draw fixes those, while a generator bug fails every time. Several
+#: generators reject about a third of their draws, so 5 tries failed roughly one exam in
+#: 300 (audit sweep 1); 20 makes that vanishingly rare and costs nothing on a clean draw.
+MAX_ATTEMPTS = 20
 
 
 class ExamGenerationError(RuntimeError):
