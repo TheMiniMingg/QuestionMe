@@ -1,0 +1,137 @@
+"""Background jobs: submitting returns at once; abandoned reviews do not stay running."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from datetime import timedelta
+
+from questionme.jobs.runner import JobRunner, recover_interrupted
+from questionme.review.service import create_review, resolve_target
+from questionme.schemas import Actor, ReviewStatus, TargetKind, utcnow
+from questionme.store import Store
+from review_fakes import TRACKER, ScriptedProvider, ready_store, tracker_factory, tracker_handlers
+
+
+def slow_handlers(delay: float):
+    handlers = tracker_handlers()
+    frame = handlers["frame"]
+
+    def slow_frame(r):
+        time.sleep(delay)
+        return frame(r)
+
+    handlers["frame"] = slow_frame
+    return handlers
+
+
+def queued(store: Store):
+    t = resolve_target(store, TRACKER, kind=TargetKind.ENGINE, tags=["backtest", "engine"])
+    return create_review(store, t, requested_by=Actor.user())
+
+
+def test_submit_returns_at_once_and_the_review_finishes() -> None:
+    with Store.open() as store:
+        ready_store(store)
+        review = queued(store)
+        runner = JobRunner(store, tracker_factory(ScriptedProvider(slow_handlers(0.5))))
+        try:
+            started = time.monotonic()
+            assert runner.submit(review.id)
+            assert time.monotonic() - started < 0.4
+            assert runner.is_active(review.id)
+            assert store.reviews.require(review.id).status in (
+                ReviewStatus.QUEUED,
+                ReviewStatus.RUNNING,
+            )
+            assert not runner.submit(review.id)  # already scheduled here
+            done = runner.wait(review.id, timeout=20)
+            assert done is not None
+            assert done.status is ReviewStatus.DONE
+            assert done.question_ids
+        finally:
+            runner.shutdown()
+
+
+def test_a_factory_error_fails_the_review_instead_of_hanging() -> None:
+    def broken(store, review, cancel):
+        raise RuntimeError("no provider configured")
+
+    with Store.open() as store:
+        review = queued(store)
+        runner = JobRunner(store, broken)
+        try:
+            runner.submit(review.id)
+            runner.wait(review.id, timeout=10)
+            failed = store.reviews.require(review.id)
+            assert failed.status is ReviewStatus.FAILED
+            assert "no provider" in (failed.error or "")
+        finally:
+            runner.shutdown()
+
+
+def test_recover_marks_abandoned_running_reviews_failed() -> None:
+    with Store.open() as store:
+        review = queued(store)
+        long_ago = utcnow() - timedelta(hours=3)
+        store.reviews.update(
+            review.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": long_ago})
+        )
+        fresh = queued(store)
+        store.reviews.update(
+            fresh.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
+        )
+        waiting = queued(store)
+        assert recover_interrupted(store) == [waiting.id]
+        assert store.reviews.require(review.id).status is ReviewStatus.FAILED
+        assert "interrupted" in (store.reviews.require(review.id).error or "")
+        assert store.reviews.require(fresh.id).status is ReviewStatus.RUNNING
+
+
+def test_worker_runs_one_queued_review(monkeypatch) -> None:
+    from questionme.jobs import worker
+    from questionme.review import service
+
+    provider = ScriptedProvider(tracker_handlers())
+    service.set_engine_factory(tracker_factory(provider))
+    try:
+        with Store.open() as store:
+            ready_store(store)
+            review = queued(store)
+        assert worker.main([review.id]) == 0
+        assert worker.main([review.id]) == 1  # no longer queued
+        with Store.open() as store:
+            assert store.reviews.require(review.id).status is ReviewStatus.DONE
+    finally:
+        service.set_engine_factory(None)
+    _ = asyncio
+
+
+def test_a_review_waiting_for_a_slot_stays_queued_and_is_not_recovered_as_abandoned() -> None:
+    from questionme.jobs.runner import recover_interrupted
+
+    with Store.open() as store:
+        ready_store(store)
+        first, second = queued(store), queued(store)
+        runner = JobRunner(
+            store, tracker_factory(ScriptedProvider(slow_handlers(0.3))), max_concurrent=1
+        )
+        try:
+            assert runner.submit(first.id)
+            assert runner.submit(second.id)
+            deadline = time.monotonic() + 5
+            while store.reviews.require(first.id).status is not ReviewStatus.RUNNING:
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+            waiting = store.reviews.require(second.id)
+            assert waiting.status is ReviewStatus.QUEUED
+            assert waiting.started_at is None
+            # Another process looking for abandoned reviews leaves it alone.
+            recover_interrupted(store)
+            assert store.reviews.require(second.id).status is ReviewStatus.QUEUED
+            for rid in (first.id, second.id):
+                done = runner.wait(rid, timeout=20)
+                assert done is not None
+                assert done.status is ReviewStatus.DONE
+        finally:
+            runner.shutdown()
