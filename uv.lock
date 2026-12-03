@@ -924,6 +924,7 @@ version = "0.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "httpx" },
     { name = "jsonschema" },
     { name = "keyring" },
     { name = "mcp" },
@@ -943,6 +944,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.16,<3" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.26" },
     { name = "keyring", specifier = ">=25.7" },
     { name = "mcp", specifier = ">=1.20,<2" },

@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
+from questionme.connectors import to_locator
 from questionme.review.loop import ReviewEngine
 from questionme.schemas import (
     Actor,
@@ -90,41 +91,15 @@ def get_engine_factory() -> EngineFactory:
 # --------------------------------------------------------------------------------------
 
 _GITHUB = re.compile(r"^(?:https?://github\.com/)?[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
-_GITHUB_URL = re.compile(
-    r"^(?:https?://(?:www\.)?github\.com/|github\.com/)?"
-    r"(?P<owner>[A-Za-z0-9-]+)/(?P<repo>[A-Za-z0-9._-]+?)(?:\.git)?/?"
-    r"(?:/pull/(?P<pull>[1-9][0-9]{0,9})/?)?$"
-)
-_SCHEMES = ("mcp:", "mingstreet:", "file:", "git:", "github:")
 
 
 def normalize_locator(locator: str) -> str:
-    """The locator in the form the connectors read.
+    """The locator in the form the connectors read (see ``questionme.connectors.to_locator``).
 
-    Paths become ``file:<absolute path>`` (or ``git:<absolute path>`` for a git checkout),
-    and GitHub URLs or ``owner/repo`` become ``github:owner/repo`` (``/pull/N`` kept).
-    Locators that already carry a scheme, and other web URLs, are left as they are.
+    Paths become ``file:``/``git:`` locators and GitHub links or ``owner/repo`` become
+    ``github:`` locators, so one target never gets two ids from two spellings.
     """
-    loc = locator.strip()
-    if loc.startswith(_SCHEMES):
-        return loc
-    if loc.startswith(("http://", "https://")) and "github.com/" not in loc:
-        return loc
-    path = Path(loc).expanduser()
-    try:
-        exists = path.exists()
-    except OSError:
-        exists = False
-    if exists or loc.startswith(("/", "~", "./", "../")):
-        resolved = path.resolve()
-        if resolved.is_dir() and (resolved / ".git").exists():
-            return f"git:{resolved}"
-        return f"file:{resolved}"
-    match = _GITHUB_URL.match(loc)
-    if match:
-        out = f"github:{match.group('owner')}/{match.group('repo')}"
-        return out + (f"/pull/{match.group('pull')}" if match.group("pull") else "")
-    return loc
+    return to_locator(locator)
 
 
 def infer_kind(locator: str) -> TargetKind:
