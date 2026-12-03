@@ -1,0 +1,64 @@
+id = "FIN-OP-007"
+title = "No exit condition written at entry"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["rules_and_discretion"]
+sources = ["gollwitzer-1999", "klein-2007-premortem", "gawande-2009"]
+
+[applies_when]
+text = "Positions are opened from a plan, journal or engine."
+target_tags = ["process", "trades", "journal", "engine"]
+
+[[context_needed]]
+fact = "positions_checked"
+type = "int"
+source = "tool"
+description = "Open or recent positions whose entry record was read."
+
+[[context_needed]]
+fact = "positions_without_exit_condition"
+type = "int"
+source = "tool"
+description = "Positions with no stop, target, time limit or thesis-break condition recorded at entry."
+
+[investigate]
+steps = [
+  "Read the entry record of each position.",
+  "Count those without any recorded exit condition.",
+]
+calcs = ["payoff_decomposition"]
+
+[trigger]
+expr = "positions_checked > 0 and positions_without_exit_condition > 0"
+text = "Some positions were opened with no exit condition recorded."
+
+[finding]
+pattern = "Positions checked: {positions_checked}; without an exit condition at entry: {positions_without_exit_condition}."
+
+[question]
+pattern = "What would make you exit each of these positions, and should entry require writing that down?"
+why_it_matters = "Exits decided in the moment are driven by the latest price and mood; a pre-set condition is the plan you made calmly."
+
+[resolving_evidence]
+text = "Exit conditions recorded for every open position and required at entry."
+
+[[reopen]]
+fact = "positions_without_exit_condition"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "three positions with no exit"
+expect = "triggered"
+facts = { positions_checked = 10, positions_without_exit_condition = 3 }
+
+[[fixtures]]
+name = "all have exits"
+expect = "clear"
+facts = { positions_checked = 10, positions_without_exit_condition = 0 }
+
+[[fixtures]]
+name = "entries not read"
+expect = "insufficient_context"
+facts = { positions_checked = 10 }

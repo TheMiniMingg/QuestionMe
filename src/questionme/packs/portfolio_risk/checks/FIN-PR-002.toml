@@ -1,0 +1,74 @@
+id = "FIN-PR-002"
+title = "Total time decay of the book is not tracked"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["tail_risk_and_decay"]
+sources = ["hull-2021"]
+
+[applies_when]
+text = "A book holds long options or other positions that lose value with time."
+target_tags = ["portfolio", "book", "options"]
+
+[[context_needed]]
+fact = "book_decay_share_per_day"
+type = "float"
+source = "tool"
+description = "Time decay the whole book pays per day as a share of equity (0.002 = 0.2% a day)."
+
+[[context_needed]]
+fact = "decay_limit_defined"
+type = "bool"
+source = "tool"
+description = "Whether any rule, dashboard or limit tracks the book's total daily time decay."
+
+[investigate]
+steps = [
+  "Sum theta across every option position in the book, in dollars per day.",
+  "Divide by account equity.",
+  "Search the code, config and docs for a limit or report on total decay.",
+]
+calcs = ["book_exposure", "theta_projection"]
+
+[trigger]
+expr = "book_decay_share_per_day > 0.002 and not decay_limit_defined"
+text = "The book pays more than 0.2% of equity a day in time decay and nothing tracks the total."
+
+[finding]
+pattern = "Book time decay: {book_decay_share_per_day} of equity per day; total decay limit or report: {decay_limit_defined}."
+
+[question]
+pattern = "What total daily decay are you willing to pay for the book's option exposure, and should new long-premium positions be refused once it is reached?"
+why_it_matters = "Decay of 0.2% a day is about 40% of equity a year if nothing moves; each position looks cheap while the total is not."
+
+[resolving_evidence]
+text = "A tracked book-level decay figure with a limit, or a reduction of long-premium exposure below it."
+
+[[reopen]]
+fact = "book_decay_share_per_day"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
+fact = "decay_limit_defined"
+change = "any"
+
+[[fixtures]]
+name = "0.5% a day, no limit"
+expect = "triggered"
+facts = { book_decay_share_per_day = 0.005, decay_limit_defined = false }
+
+[[fixtures]]
+name = "decay tracked with a limit"
+expect = "clear"
+facts = { book_decay_share_per_day = 0.005, decay_limit_defined = true }
+
+[[fixtures]]
+name = "small decay"
+expect = "clear"
+facts = { book_decay_share_per_day = 0.0005, decay_limit_defined = false }
+
+[[fixtures]]
+name = "theta not summed"
+expect = "insufficient_context"
+facts = { decay_limit_defined = false }

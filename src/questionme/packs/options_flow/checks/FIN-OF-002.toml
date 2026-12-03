@@ -1,0 +1,64 @@
+id = "FIN-OF-002"
+title = "Volume read as new positions when it may be closing"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["volume_and_information"]
+sources = ["lakonishok-et-al-2007", "pan-poteshman-2006", "ge-lin-pearson-2016"]
+
+[applies_when]
+text = "An idea treats option volume as fresh positions being opened."
+target_tags = ["options", "flow", "signal"]
+
+[[context_needed]]
+fact = "flow_read_as_new_positions"
+type = "bool"
+source = "tool"
+description = "Whether the idea says the volume opened new positions."
+
+[[context_needed]]
+fact = "could_all_be_closing"
+type = "bool"
+source = "tool"
+description = "True when the next day's open interest did not rise, so every contract traded could have closed an existing position."
+
+[investigate]
+steps = [
+  "Fetch open interest for the series before and after the session.",
+  "Compare the change with the session's volume.",
+  "Treat only the rise in open interest as a lower bound on opening volume.",
+]
+calcs = ["trade_side_classification"]
+
+[trigger]
+expr = "flow_read_as_new_positions and could_all_be_closing"
+text = "Volume is read as new positions, yet open interest did not rise."
+
+[finding]
+pattern = "Read as new positions: {flow_read_as_new_positions}; open interest did not rise, so all of it could be closing: {could_all_be_closing}."
+
+[question]
+pattern = "Open interest did not rise after this volume, so what shows these trades opened positions rather than closed old ones?"
+why_it_matters = "Closing trades say little about new views; the research that found information in option volume used opening trades only."
+
+[resolving_evidence]
+text = "The next day's open interest change, or open/close data, showing the volume opened positions."
+
+[[reopen]]
+fact = "could_all_be_closing"
+change = "any"
+
+[[fixtures]]
+name = "open interest fell"
+expect = "triggered"
+facts = { flow_read_as_new_positions = true, could_all_be_closing = true }
+
+[[fixtures]]
+name = "open interest rose"
+expect = "clear"
+facts = { flow_read_as_new_positions = true, could_all_be_closing = false }
+
+[[fixtures]]
+name = "next day's open interest not out yet"
+expect = "insufficient_context"
+facts = { flow_read_as_new_positions = true }

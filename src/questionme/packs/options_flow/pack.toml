@@ -1,0 +1,15 @@
+id = "options_flow"
+name = "Options flow and dealer positioning"
+version = "0.1.0"
+domain = 8
+wave = 2
+check_prefix = "FIN-OF"
+depends_on = ["core_reasoning", "probability", "derivatives", "backtesting", "execution", "earnings_events"]
+summary = """
+How option flow gets misread: large prints read as buying without knowing the side, volume
+read as new positions when it may be closing, one leg of a spread read as a directional
+bet, premium or contract counts compared without delta, dealer gamma signs that rest on an
+unstated holder assumption, yesterday's open interest used intraday, unusual volume judged
+against a short baseline, put/call ratios that mix index hedges with stock bets, and flow
+signals traded without a test.
+"""

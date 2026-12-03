@@ -1,0 +1,58 @@
+id = "FIN-PR-011"
+title = "Opposite bets on the same underlying in different engines"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["concentration_and_same_bet"]
+sources = ["grinold-kahn-2000", "almgren-chriss-2001"]
+
+[applies_when]
+text = "A book holds positions from more than one engine, strategy or account."
+target_tags = ["portfolio", "book", "engine"]
+
+[[context_needed]]
+fact = "opposite_bet_underlyings"
+type = "int"
+source = "tool"
+description = "Underlyings held long by one engine and short by another at the same time."
+
+[investigate]
+steps = [
+  "Aggregate positions by underlying and engine.",
+  "List underlyings with both long and short engine exposure, and what each side costs in spread and decay.",
+]
+calcs = ["book_exposure", "realised_cost"]
+
+[trigger]
+expr = "opposite_bet_underlyings > 0"
+text = "Engines hold opposite positions in the same underlying."
+
+[finding]
+pattern = "Underlyings held long by one engine and short by another: {opposite_bet_underlyings}."
+
+[question]
+pattern = "Are these opposite positions an intended hedge or spread, or should one engine's signal veto the other's so the book stops paying costs on both sides?"
+why_it_matters = "Offsetting positions pay spread, fees and time decay on both sides while the net exposure is close to nothing."
+
+[resolving_evidence]
+text = "A rule that nets or vetoes conflicting signals, or a written reason each opposing pair is intended."
+
+[[reopen]]
+fact = "opposite_bet_underlyings"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "long and short the same name"
+expect = "triggered"
+facts = { opposite_bet_underlyings = 2 }
+
+[[fixtures]]
+name = "no conflicts"
+expect = "clear"
+facts = { opposite_bet_underlyings = 0 }
+
+[[fixtures]]
+name = "book not aggregated"
+expect = "insufficient_context"
+facts = {  }

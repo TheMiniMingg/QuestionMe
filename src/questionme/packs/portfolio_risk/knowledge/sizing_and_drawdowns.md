@@ -1,0 +1,8 @@
+# Position sizing and drawdown limits
+
+Paraphrased notes. Each bullet cites its source.
+
+- The Kelly criterion sizes a repeated bet to maximise long-run growth of capital; betting more than the growth-optimal fraction raises risk and lowers growth, and betting twice Kelly gives roughly zero growth. [@kelly-1956] [@thorp-2006]
+- Because the edge is estimated, full Kelly on a point estimate oversizes; fractional Kelly trades a little growth for much smaller drawdowns. [@maclean-thorp-ziemba-2011]
+- A drawdown limit can be built into the sizing rule itself, cutting exposure as losses approach the limit, rather than left as an emergency stop. [@grossman-zhou-1993] [@chekhlov-uryasev-zabarankin-2005]
+- The expected maximum drawdown grows with the length of the track record and with volatility relative to drift, so a limit set below what a strategy's own history shows will be hit in normal operation. [@magdon-ismail-atiya-2004]

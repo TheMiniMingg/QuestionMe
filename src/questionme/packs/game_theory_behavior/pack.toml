@@ -1,0 +1,15 @@
+id = "game_theory_behavior"
+name = "Game theory and behavioral finance"
+version = "0.1.0"
+domain = 11
+wave = 2
+check_prefix = "FIN-GB"
+depends_on = ["core_reasoning", "probability", "backtesting", "execution", "portfolio_risk", "own_process"]
+summary = """
+How other traders and our own biases shape outcomes: trades that never ask who is on the
+other side, crowded positions others can force out, winners sold and losers held,
+exits anchored to the entry price or to round numbers, agreeing opinions counted as
+independent, risk raised to win back a loss or after a run of gains, published edges
+assumed to survive, plans that ignore how others will respond, and long-shot payoffs
+bought at prices that lose money on average.
+"""

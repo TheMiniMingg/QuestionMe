@@ -1,0 +1,103 @@
+[[source]]
+key = "lee-ready-1991"
+kind = "paper"
+authors = ["Charles M. C. Lee", "Mark J. Ready"]
+year = 1991
+title = "Inferring trade direction from intraday data"
+venue = "Journal of Finance 46(2): 733-746"
+
+[[source]]
+key = "ellis-michaely-ohara-2000"
+kind = "paper"
+authors = ["Katrina Ellis", "Roni Michaely", "Maureen O'Hara"]
+year = 2000
+title = "The accuracy of trade classification rules: Evidence from Nasdaq"
+venue = "Journal of Financial and Quantitative Analysis 35(4): 529-551"
+
+[[source]]
+key = "savickas-wilson-2003"
+kind = "paper"
+authors = ["Robert Savickas", "Arthur J. Wilson"]
+year = 2003
+title = "On inferring the direction of option trades"
+venue = "Journal of Financial and Quantitative Analysis 38(4): 881-902"
+
+[[source]]
+key = "easley-ohara-srinivas-1998"
+kind = "paper"
+authors = ["David Easley", "Maureen O'Hara", "P. S. Srinivas"]
+year = 1998
+title = "Option volume and stock prices: Evidence on where informed traders trade"
+venue = "Journal of Finance 53(2): 431-465"
+
+[[source]]
+key = "pan-poteshman-2006"
+kind = "paper"
+authors = ["Jun Pan", "Allen M. Poteshman"]
+year = 2006
+title = "The information in option volume for future stock prices"
+venue = "Review of Financial Studies 19(3): 871-908"
+
+[[source]]
+key = "lakonishok-et-al-2007"
+kind = "paper"
+authors = ["Josef Lakonishok", "Inmoo Lee", "Neil D. Pearson", "Allen M. Poteshman"]
+year = 2007
+title = "Option market activity"
+venue = "Review of Financial Studies 20(3): 813-857"
+
+[[source]]
+key = "johnson-so-2012"
+kind = "paper"
+authors = ["Travis L. Johnson", "Eric C. So"]
+year = 2012
+title = "The option to stock volume ratio and future returns"
+venue = "Journal of Financial Economics 106(2): 262-286"
+
+[[source]]
+key = "ge-lin-pearson-2016"
+kind = "paper"
+authors = ["Li Ge", "Tse-Chun Lin", "Neil D. Pearson"]
+year = 2016
+title = "Why does the option to stock volume ratio predict stock returns?"
+venue = "Journal of Financial Economics 120(3): 601-622"
+
+[[source]]
+key = "garleanu-pedersen-poteshman-2009"
+kind = "paper"
+authors = ["Nicolae Garleanu", "Lasse Heje Pedersen", "Allen M. Poteshman"]
+year = 2009
+title = "Demand-based option pricing"
+venue = "Review of Financial Studies 22(10): 4259-4299"
+
+[[source]]
+key = "bollen-whaley-2004"
+kind = "paper"
+authors = ["Nicolas P. B. Bollen", "Robert E. Whaley"]
+year = 2004
+title = "Does net buying pressure affect the shape of implied volatility functions?"
+venue = "Journal of Finance 59(2): 711-753"
+
+[[source]]
+key = "muravyev-2016"
+kind = "paper"
+authors = ["Dmitriy Muravyev"]
+year = 2016
+title = "Order flow and expected option returns"
+venue = "Journal of Finance 71(2): 673-708"
+
+[[source]]
+key = "ni-et-al-2021"
+kind = "paper"
+authors = ["Sophie X. Ni", "Neil D. Pearson", "Allen M. Poteshman", "Joshua White"]
+year = 2021
+title = "Does option trading have a pervasive impact on underlying stock prices?"
+venue = "Review of Financial Studies 34(4): 1952-1986"
+
+[[source]]
+key = "baltussen-et-al-2021"
+kind = "paper"
+authors = ["Guido Baltussen", "Zhi Da", "Sten Lammers", "Martin Martens"]
+year = 2021
+title = "Hedging demand and market intraday momentum"
+venue = "Journal of Financial Economics 142(1): 377-403"

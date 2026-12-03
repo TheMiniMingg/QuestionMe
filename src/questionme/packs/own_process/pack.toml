@@ -1,0 +1,14 @@
+id = "own_process"
+name = "Your own process"
+version = "0.1.0"
+domain = 6
+wave = 2
+check_prefix = "FIN-OP"
+depends_on = ["core_reasoning", "probability", "derivatives", "backtesting", "execution", "math_numerical"]
+summary = """
+How a trader's own process misleads them: rules overridden after losses, overrides never
+scored against the rule they replaced, calls judged by outcome instead of reasoning,
+decisions with no forecast written first, journals edited after the fact, no exit
+condition at entry, confidence raised on a short streak, trading more while keeping less,
+rules changed after one bad result, and stated odds that run hotter than results.
+"""
