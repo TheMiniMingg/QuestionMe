@@ -296,6 +296,7 @@ def questions(
     """Show questions waiting for you, most severe first."""
     from questionme.review import service
     from questionme.review.render import question_view
+    from questionme.review.untrusted import clean
     from questionme.schemas import QuestionStatus
     from questionme.store import Store
 
@@ -329,7 +330,8 @@ def questions(
         typer.echo(f"\n{len(proposals)} proposed response(s) from an assistant await you:")
         for p in proposals:
             typer.echo(
-                f"  {p.id}: {p.kind.value} on {p.question_id}" + (f" ({p.note})" if p.note else "")
+                f"  {p.id}: {p.kind.value} on {p.question_id}"
+                + (f" ({clean(p.note, 500)})" if p.note else "")
             )
         typer.echo(
             "  Accept one with `questionme respond --accept <response id>`, "

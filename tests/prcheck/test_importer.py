@@ -231,3 +231,46 @@ def test_cli_export_exams(tmp_path: Path) -> None:
     assert res.exit_code == 0, res.output
     data = json.loads(out.read_text())
     assert [d["domain"] for d in data] == ["core_reasoning"]
+
+
+def test_imported_text_cannot_carry_terminal_escapes(posted: FakeGitHub) -> None:
+    # sweep2: a payload's PR title became the target name and was printed raw by
+    # `questionme reviews`; figure values were printed raw by `questionme questions`. An
+    # ESC sequence there can rewrite the terminal (or, in some terminals, the clipboard).
+    from questionme.schemas import Figure, Presentation, PresentationSource
+
+    payload = extract(posted.comments[0]["body"])
+    assert payload is not None
+    osc = "\x1b]52;c;ZWNobyBwd25lZA==\x07"
+    shown = Presentation(
+        format="plain_note",
+        title=f"t{osc}",
+        description=f"d{osc}",
+        sources=[PresentationSource(ref="calc:x1")],
+    )
+    tampered = payload.model_copy(
+        update={
+            "title": f"Fix {osc}\x9b2J it",
+            "questions": [
+                q.model_copy(
+                    update={
+                        "text": q.text + osc,
+                        "figures": [Figure(label="x", value=f"1{osc}", calc_ref="calc:x1")],
+                        "presentation": shown,
+                    }
+                )
+                for q in payload.questions
+            ],
+        }
+    )
+    body = render(tampered, encoded_payload=fit(tampered))
+    with Store.open() as store:
+        report = import_comments(store, REPO, [_comment(body)])
+        assert report.questions_added == len(payload.questions)
+        first = _questions(store)[0].id
+    runner = CliRunner()
+    for args in (["reviews"], ["questions"], ["show", first]):
+        res = runner.invoke(app, args)
+        assert res.exit_code == 0, res.output
+        for ch in ("\x1b", "\x9b", "\x07"):
+            assert ch not in res.output

@@ -39,6 +39,7 @@ def show(
     from questionme.config.paths import UnsafeLocationError
     from questionme.present import files
     from questionme.present.render import describe
+    from questionme.review.untrusted import clean
     from questionme.store import Store
 
     if (question_id is None) == (review_id is None):
@@ -74,7 +75,7 @@ def show(
     try:
         written = files.write_visuals(q, base)
     except (OSError, UnsafeLocationError) as exc:
-        typer.echo(describe(q.presentation))
+        typer.echo(clean(describe(q.presentation)))
         typer.echo(f"could not write the picture: {exc}", err=True)
         raise typer.Exit(1) from None
     assert written is not None
@@ -91,9 +92,9 @@ def show(
             )
         )
     else:
-        typer.echo(q.text)
+        typer.echo(clean(q.text))
         typer.echo("")
-        typer.echo(describe(q.presentation))
+        typer.echo(clean(describe(q.presentation)))
         typer.echo("")
         typer.echo(f"Page:    {written.html}")
         if written.png:

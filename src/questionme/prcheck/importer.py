@@ -27,6 +27,7 @@ from questionme.prcheck.github_api import GitHubClient
 from questionme.prcheck.payload import PayloadError, PRCheckPayload, extract
 from questionme.prcheck.run import CI_ACTOR
 from questionme.review.service import resolve_target
+from questionme.review.untrusted import clean as clean_text
 from questionme.schemas import (
     QualitySignal,
     Question,
@@ -62,7 +63,7 @@ def import_payload(store: Store, payload: PRCheckPayload) -> ImportReport:
     """Store one payload's review, hypotheses, evidence and questions (never responses)."""
     report = ImportReport(payloads=1)
     owner, _, name = payload.repo.partition("/")
-    title = " ".join(payload.title.split())
+    title = " ".join(clean_text(payload.title).split())
     target = resolve_target(
         store,
         GitHubLocator(owner, name, pull=payload.number).render(),
