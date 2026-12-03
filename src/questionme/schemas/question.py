@@ -9,6 +9,7 @@ from typing import ClassVar, Self
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from questionme.schemas.common import Actor, Domain, QMModel, Record, RecordId, Severity, utcnow
+from questionme.schemas.presentation import Presentation
 
 
 class QuestionKind(StrEnum):
@@ -145,6 +146,9 @@ class Question(Record):
     """Set when evidence or claims it rests on went stale; the next review rechecks it."""
     reopens: list[Reopen] = Field(default_factory=list)
     """Each time QuestionMe put it back to ``open`` after a material change."""
+    presentation: Presentation | None = None
+    """A chart, table, comparison, timeline, diagram, worked example or code excerpt that
+    shows the question better than words alone. ``None`` (plain text) is the default."""
 
     @property
     def is_hypothetical(self) -> bool:
