@@ -14,11 +14,14 @@ from __future__ import annotations
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
 from questionme.config.settings import ProviderKind
+
+if TYPE_CHECKING:
+    from questionme.config.secrets import SecretStore
 
 
 def register(app: typer.Typer) -> None:
@@ -141,6 +144,16 @@ def setup(
     yes: Annotated[
         bool,
         typer.Option("--yes", "-y", help="Do not ask; use flags, detected values and defaults."),
+    ] = False,
+    more_keys: Annotated[
+        bool,
+        typer.Option(
+            "--more-keys",
+            help=(
+                "Also ask for optional free-data keys (FRED, BLS, BEA, FINRA). Every source "
+                "works without them; keys add higher limits and a few extra datasets."
+            ),
+        ),
     ] = False,
 ) -> None:
     """Set up QuestionMe: model provider and key, data sources, spend caps and backups."""
@@ -314,25 +327,14 @@ def setup(
         raise typer.Exit(2)
     default_model = ModelChoice(provider=provider, model=suggested)
 
-    # -- FRED key --------------------------------------------------------------------------
-    fred = secrets.get(SecretName.FRED_API_KEY)
-    if fred is not None:
-        typer.echo(f"FRED key: using the one in your {fred.where}.")
-    elif interactive:
-        value = typer.prompt(
-            "FRED API key (free from fred.stlouisfed.org; Enter to skip)",
-            hide_input=True,
-            default="",
-            show_default=False,
+    # -- free-data keys: optional, asked for only with --more-keys --------------------------
+    for secret_name, label, ask in _FREE_DATA_KEYS:
+        _optional_key(secrets, secret_name, label, ask, interactive=interactive and more_keys)
+    if not more_keys:
+        typer.echo(
+            "Free data works without sign-ups. Optional keys (FRED, BLS, BEA, FINRA) add "
+            "higher limits and a few extra datasets: `questionme setup --more-keys`."
         )
-        if value:
-            try:
-                secrets.set(SecretName.FRED_API_KEY, value)
-                typer.echo("FRED key: stored in the system keychain.")
-            except (KeychainUnavailableError, SecretError) as exc:
-                typer.echo(f"FRED key NOT stored: {exc}", err=True)
-    else:
-        typer.echo("FRED key: not set (set FRED_API_KEY or run setup again to add it).")
 
     # -- SEC EDGAR contact -----------------------------------------------------------------
     sec = settings.sec_edgar
@@ -433,3 +435,65 @@ def setup(
             typer.echo(f"Test call failed: {exc}", err=True)
             raise typer.Exit(1) from exc
         typer.echo(f"Test call worked: {call.cost_line}")
+
+
+#: Optional keys for free data sources: (secret, label, prompt).
+_FREE_DATA_KEYS: tuple[tuple[str, str, str], ...] = (
+    (
+        "fred_api_key",
+        "FRED key",
+        "FRED API key (optional: adds metadata, search and past vintages; free from "
+        "fred.stlouisfed.org; Enter to skip)",
+    ),
+    (
+        "bls_api_key",
+        "BLS key",
+        "BLS API key (optional: higher daily limit; free from "
+        "data.bls.gov/registrationEngine; Enter to skip)",
+    ),
+    (
+        "bea_api_key",
+        "BEA UserID",
+        "BEA UserID (optional: BEA's own tables; FRED mirrors the main ones without it; "
+        "free from apps.bea.gov/API/signup; Enter to skip)",
+    ),
+    (
+        "finra_client_id",
+        "FINRA client id",
+        "FINRA API client id (optional: FINRA's query API; the public short-volume and "
+        "short-interest files need none; Enter to skip)",
+    ),
+    (
+        "finra_client_secret",
+        "FINRA client secret",
+        "FINRA API client secret (Enter to skip)",
+    ),
+)
+
+
+def _optional_key(
+    secrets: SecretStore, secret: str, label: str, ask: str, *, interactive: bool
+) -> None:
+    from questionme.config.secrets import (
+        KeychainUnavailableError,
+        SecretError,
+        SecretName,
+    )
+
+    name = SecretName(secret)
+    if name is SecretName.FINRA_CLIENT_SECRET and secrets.get(SecretName.FINRA_CLIENT_ID) is None:
+        return  # no client id, so the secret is not needed
+    found = secrets.get(name)
+    if found is not None:
+        typer.echo(f"{label}: using the one in your {found.where}.")
+        return
+    if not interactive:
+        return  # optional: say nothing about keys the user never asked for
+    value = typer.prompt(ask, hide_input=True, default="", show_default=False)
+    if not value:
+        return
+    try:
+        secrets.set(name, value)
+        typer.echo(f"{label}: stored in the system keychain.")
+    except (KeychainUnavailableError, SecretError) as exc:
+        typer.echo(f"{label} NOT stored: {exc}", err=True)
