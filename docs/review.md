@@ -54,8 +54,11 @@ back by the attention budget) is written to `<data folder>/review-logs/<review i
 
 ## MCP server (main interface)
 
+`questionme setup` adds it to Claude Code (for every project) and to the Claude desktop
+app, pointed at the exact install you ran setup from. By hand:
+
 ```
-claude mcp add questionme -- questionme mcp
+claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 ```
 
 | Tool | What it does |
@@ -64,8 +67,15 @@ claude mcp add questionme -- questionme mcp
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
 | `get_review` | One review in full |
-| `respond` | Records a **proposal** (Claude cannot tap for you) |
+| `respond` | Records a **proposal** (Claude cannot tap for you); where the app can show a form, it asks you to confirm in one click, which makes it your own response |
 | `cancel_review` | Stops a queued or running review |
+
+**Answering from Claude.** Tell Claude your answer ("thumbs up on the second one"). Claude
+can only propose it, so the server asks you directly: the app shows a small form with the
+question and your answer, and your click makes it your own response (tagged
+`confirmed_in_app`). The model cannot fill the form in. An app that cannot show forms gets a
+proposal back, which you accept on the page (`questionme open`) or with
+`questionme respond --accept all`.
 
 Reviews run in the background because Claude apps can cut off a tool call that runs past
 about a minute. On the first tool call after the server starts, it picks up what a stopped
@@ -77,9 +87,10 @@ five minutes) is marked failed so it can be started again.
 ```
 questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest] [--background] [--json]
 questionme reviews [<review id>] [--cancel]
-questionme questions [--review <id>] [--status all] [--json]
-questionme respond <question id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]
-questionme respond --accept <response id>      # accept a proposal Claude made
+questionme questions [--review <id>] [--status all] [--json]   # numbered
+questionme respond <number | question id | part of an id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]
+questionme respond --accept <response id | all>  # accept proposals Claude made
+questionme open                                  # the page with tap buttons
 questionme mcp
 ```
 

@@ -5,6 +5,8 @@ records (`JobRun`, `Delivery`, `ChangeProposal`) are in `schemas/schedule.py`.
 
 ## Install
 
+`questionme setup` installs it. By hand:
+
 ```
 questionme schedule install     # launchd agent on macOS, systemd user timer on Linux
 questionme schedule status      # health line, each job's next and last run, misses
@@ -22,7 +24,31 @@ ready, starts queued scheduled reviews in background workers (at most
 The agent's file holds no secret. It copies only `QUESTIONME_DATA_DIR`,
 `QUESTIONME_ENGINE_FACTORY` and a fixed `PATH`. **Keys must be in the keychain**
 (`questionme setup`); a key that is only in your shell's environment is not visible to
-launchd, and scheduled reviews will fail with a notice saying so.
+launchd, and scheduled reviews will fail with a notice saying so. `questionme doctor` warns
+about such a key before it bites.
+
+## Quiet by default
+
+QuestionMe runs while you work on something else, so it interrupts only when it has
+something worth your attention:
+
+- **Pop-ups** are for a critical, evidence-backed question (at once, even in quiet hours),
+  Top Picks follow-ups with new questions, a morning digest that has questions or a health
+  problem, and a learning report with proposals. A digest with nothing new, or a learning
+  report with nothing to propose, is written to its file and shown by `questionme digest`,
+  but does not pop up.
+- **A failure is told once a day per cause.** If the same thing keeps failing (a model key
+  that is missing, a source that is down), the first failed run raises a notice and the
+  rest only show in the health line and `schedule status` until a day has passed or the
+  cause changes.
+- **Not set up is not a failure.** Jobs that read Mingstreet (`decision_sweep`,
+  `top_picks`) are skipped quietly while Mingstreet is not connected; `questionme doctor`
+  says how to switch them on.
+- **A fresh install does not backfill.** The first tick runs only a slot that passed in the
+  last 30 minutes; earlier slots that day are not run and not reported as missed.
+- **A click opens your questions.** With `terminal-notifier` installed (setup offers to
+  install it with Homebrew), clicking a notification runs `questionme open`, the local page
+  with the tap buttons.
 
 For click-to-open notifications on macOS, install `terminal-notifier`
 (`brew install terminal-notifier`). Without it, notifications use `osascript` and open

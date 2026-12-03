@@ -1,9 +1,14 @@
 # Local web page (optional)
 
 ```sh
-questionme web            # prints a link and opens it in your browser
+questionme open           # opens the page; starts it in the background if needed
+questionme web            # runs it in this terminal, prints a link and opens it
 questionme web --no-open --port 8765
 ```
+
+`questionme open` returns at once. It reuses a page that is already running, or starts one
+that stops by itself after 30 minutes without use. On macOS with `terminal-notifier`, a
+click on a QuestionMe notification runs it, so a question is one click from its buttons.
 
 A page on your own computer for reading your questions and responding to them. It shows:
 
@@ -22,7 +27,9 @@ as your own. Responses from the page are your own taps.
 
 - It listens on `127.0.0.1` only and refuses to start on any other address.
 - The printed link carries a random session token. Without it, nothing loads. Do not
-  share the link; stop the page with Ctrl+C and the token is gone.
+  share the link; stop the page with Ctrl+C and the token is gone. While the page runs,
+  the link is kept in `web.json` in the data folder (readable only by you) so
+  `questionme open` can reuse it; the file is removed when the page stops.
 - Every form carries a second random token, and requests must name the local host, so
   another website cannot submit responses or reach the page through DNS tricks.
 - The page runs no scripts and loads nothing from the network. Its Content Security
