@@ -331,3 +331,109 @@ def test_session_overlap_on_a_us_dst_gap_day() -> None:
     # NY 13:30-20:00 UTC; Frankfurt 08:00-16:30 UTC: overlap 13:30-16:30 = 180 minutes.
     assert out["overlap_minutes"] == pytest.approx(180)
     assert out["share_of_home_session_with_foreign_closed"] == pytest.approx(1 - 180 / 390)
+
+
+# --- audit fixes -----------------------------------------------------------------------
+
+
+def test_concentration_refuses_repeated_names() -> None:
+    items = [{"name": "Acme", "value": 30}, {"name": "Acme", "value": 20}]
+    with pytest.raises(CalcError):
+        run("sector.concentration", {"items": items, "total": 100})
+
+
+def test_input_cost_margin_undefined_when_revenue_goes_negative() -> None:
+    out = run(
+        "sector.input_cost_sensitivity",
+        {
+            "revenue": 100,
+            "operating_income": 10,
+            "input_spend": 300,
+            "input_price_change": -0.5,
+            "pass_through": 1,
+        },
+    )
+    assert out["margin_after"] is None
+
+
+def test_ev_bridge_with_zero_equity_still_reports_dilution() -> None:
+    out = run(
+        "valuation.ev_bridge",
+        {
+            "enterprise_value": 1000,
+            "debt": 600,
+            "leases": 400,
+            "basic_shares": 100,
+            "share_price": 5,
+            "rsus": 10,
+        },
+    )
+    assert out["equity_value"] == 0
+    assert out["dilution_effect"] == pytest.approx(100 / 110 - 1)
+
+
+def test_dcf_sensitivity_refuses_huge_shifts() -> None:
+    with pytest.raises(ValueError, match="within"):
+        run(
+            "valuation.dcf_sensitivity",
+            {**EXAMPLES["valuation.dcf_sensitivity"], "rate_shifts": [-1.08]},
+        )
+
+
+def test_mid_year_discounts_terminal_value_on_the_same_timing() -> None:
+    end = run(
+        "valuation.dcf", {"cash_flows": [100] * 5, "discount_rate": 0.1, "terminal_growth": 0.02}
+    )
+    mid = run(
+        "valuation.dcf",
+        {"cash_flows": [100] * 5, "discount_rate": 0.1, "terminal_growth": 0.02, "mid_year": True},
+    )
+    assert mid["enterprise_value"] == pytest.approx(end["enterprise_value"] * 1.1**0.5)
+    assert mid["terminal_share"] == pytest.approx(end["terminal_share"])
+
+
+def test_leverage_between_zero_and_one_is_refused() -> None:
+    with pytest.raises(ValueError, match="above 1 or negative"):
+        run("flows.leveraged_etf_rebalance", {"aum": 1e9, "leverage": 0.5, "index_return": 0.02})
+
+
+def test_session_weekend_days_are_configurable() -> None:
+    # A market shut Friday and Saturday is open on a Sunday (2026-03-15).
+    out = run(
+        "fx.session_overlap",
+        {
+            "home": {
+                "name": "Riyadh",
+                "timezone": "Asia/Riyadh",
+                "open": "10:00",
+                "close": "15:00",
+                "weekend_days": [4, 5],
+            },
+            "foreign": {
+                "name": "Dubai",
+                "timezone": "Asia/Dubai",
+                "open": "10:00",
+                "close": "15:00",
+                "weekend_days": [5, 6],
+            },
+            "on": "2026-03-15",
+        },
+    )
+    assert out["home_minutes"] == 300
+    assert out["overlap_minutes"] == 0
+
+
+def test_sbc_labels_match_loosely() -> None:
+    out = run(
+        "fundamentals.adjusted_vs_reported",
+        {
+            "periods": [
+                {
+                    "label": "Q1",
+                    "reported": 10,
+                    "adjustments": [{"category": "Stock-Based Compensation", "amount": 3}],
+                }
+            ]
+        },
+    )
+    assert out["excludes_sbc"] is True

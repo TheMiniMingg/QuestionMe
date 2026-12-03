@@ -22,7 +22,12 @@ from pydantic import Field, model_validator
 from scipy import optimize as sopt
 
 from questionme.calc._framework import CalcError, CalcInput, CalcOutput, CalcRecord, calc
-from questionme.calc._util import arr, small_sample_warning
+from questionme.calc._util import arr
+
+
+def _norm_label(label: str) -> str:
+    """Compare category labels loosely: case, spaces and hyphens do not matter."""
+    return "_".join(label.strip().lower().replace("-", " ").split())
 
 
 def _ratio(num: float, den: float) -> float | None:
@@ -181,13 +186,21 @@ def adjusted_vs_reported(inputs: AdjustedInput) -> AdjustedOutput:
             sum(up_by_cat.get(c, 0.0) for c in recurring) / up_total if up_total > 0 else None
         ),
         excludes_sbc=any(
-            a.category in inputs.sbc_categories and a.amount > 0
+            _norm_label(a.category) in {_norm_label(c) for c in inputs.sbc_categories}
+            and a.amount > 0
             for p in inputs.periods
             for a in p.adjustments
         ),
         reported_growth=growth(rows[0].reported, rows[-1].reported) if len(rows) > 1 else None,
         adjusted_growth=growth(rows[0].adjusted, rows[-1].adjusted) if len(rows) > 1 else None,
-        warnings=small_sample_warning(len(rows), inputs.recurring_min_periods, "periods"),
+        warnings=(
+            [
+                f"Only {len(rows)} periods: too few to tell whether a 'one-time' charge recurs "
+                f"(that needs {inputs.recurring_min_periods})."
+            ]
+            if len(rows) < inputs.recurring_min_periods
+            else []
+        ),
     )
 
 
@@ -557,7 +570,9 @@ def _dcf(cfs: list[float], r: float, g: float | None, mult: float | None, mid: b
         if mult is None:  # pragma: no cover - validated
             raise CalcError("no terminal assumption")
         tv = last * mult
-    pv_tv = tv / (1 + r) ** n
+    # The terminal value is the value at the end of year n of flows that, under the mid-year
+    # convention, also arrive mid-year: discount it on the same timing as the flows before it.
+    pv_tv = tv / (1 + r) ** (n - shift)
     return pv, tv, pv_tv
 
 
@@ -606,6 +621,13 @@ class DcfSensitivityInput(CalcInput):
         default_factory=lambda: [-0.01, 0.0, 0.01], min_length=1, max_length=21
     )
     rate_bump: float = Field(default=0.01, gt=0, le=0.05)
+
+    @model_validator(mode="after")
+    def _small_shifts(self) -> DcfSensitivityInput:
+        if any(abs(x) > 0.2 for x in [*self.rate_shifts, *self.growth_shifts]):
+            raise ValueError("shifts must be within +/- 0.2 (20 points)")
+        return self
+
     """Shift used for the headline rate sensitivity and duration."""
 
 
@@ -638,7 +660,7 @@ def dcf_sensitivity(inputs: DcfSensitivityInput) -> DcfSensitivityOutput:
     cfs, r, g, h = inputs.cash_flows, inputs.discount_rate, inputs.terminal_growth, inputs.rate_bump
 
     def val(rr: float, gg: float) -> float | None:
-        if gg >= rr:
+        if gg >= rr or rr <= -0.5:
             return None
         pv, _, pv_tv = _dcf(cfs, rr, gg, None, False)
         return pv + pv_tv
@@ -801,7 +823,7 @@ def ev_bridge(inputs: EvBridgeInput) -> EvBridgeOutput:
         added_shares=added,
         value_per_basic_share=per_basic,
         value_per_diluted_share=per_dil,
-        dilution_effect=per_dil / per_basic - 1,
+        dilution_effect=inputs.basic_shares / diluted - 1,
         upside_vs_price=per_dil / p - 1,
         warnings=["Equity value is negative: claims exceed enterprise value."] if eq < 0 else [],
     )
@@ -1094,7 +1116,8 @@ class RebalanceFlowOutput(CalcOutput):
     rebalances: bool
     equity_flow: float
     """Dollars of equity to buy (positive) or sell (negative) to restore the target."""
-    flow_share_of_aum: float
+    flow_share_of_assets: float
+    """Flow over the fund's assets now (after the returns since the last rebalance)."""
     days_of_volume: float | None
 
 
@@ -1115,7 +1138,7 @@ def rebalance_flow(inputs: RebalanceFlowInput) -> RebalanceFlowOutput:
         drift=drift,
         rebalances=act,
         equity_flow=flow,
-        flow_share_of_aum=flow / total,
+        flow_share_of_assets=flow / total,
         days_of_volume=abs(flow) / inputs.equity_adv_dollars if inputs.equity_adv_dollars else None,
     )
 
@@ -1189,8 +1212,10 @@ class LevEtfRebalanceInput(CalcInput):
 
     @model_validator(mode="after")
     def _levered(self) -> LevEtfRebalanceInput:
-        if self.leverage in (0.0, 1.0):
-            raise ValueError("leverage 0 or 1 needs no daily rebalance")
+        if 0 <= self.leverage <= 1:
+            raise ValueError(
+                "leverage must be above 1 or negative (0 to 1 is not a leveraged or inverse fund)"
+            )
         return self
 
 
@@ -1314,6 +1339,9 @@ def concentration(inputs: ConcentrationInput) -> ConcentrationOutput:
         raise CalcError("total is zero")
     if s > total * (1 + 1e-9):
         raise CalcError("items add up to more than the total")
+    names = [i.name for i in inputs.items]
+    if len(set(names)) != len(names):
+        raise CalcError("item names must be unique; add up repeated names first")
     shares = {i.name: i.value / total for i in inputs.items}
     ordered = sorted(shares.values(), reverse=True)
     hhi = sum(v * v for v in ordered)
@@ -1456,7 +1484,14 @@ def margin_cycle(inputs: MarginCycleInput) -> MarginCycleOutput:
         current_earnings=ce,
         normalized_earnings=ne,
         earnings_at_risk=1 - ne / ce if ce > 0 else None,
-        warnings=small_sample_warning(int(hist.size), 8, "past periods (less than a cycle?)"),
+        warnings=(
+            [
+                f"Only {hist.size} past periods: probably less than a full cycle, so the "
+                "average margin may not be a normal one."
+            ]
+            if hist.size < 8
+            else []
+        ),
     )
 
 
@@ -1477,7 +1512,8 @@ class InputCostOutput(CalcOutput):
     operating_income_change: float
     operating_income_change_share: float | None
     margin_before: float
-    margin_after: float
+    margin_after: float | None
+    """None when revenue after price changes is not positive."""
 
 
 @calc("sector.input_cost_sensitivity")
@@ -1495,7 +1531,7 @@ def input_cost_sensitivity(inputs: InputCostInput) -> InputCostOutput:
         operating_income_change=d,
         operating_income_change_share=d / abs(oi) if oi != 0 else None,
         margin_before=oi / inputs.revenue,
-        margin_after=(oi + d) / rev2 if rev2 > 0 else oi + d,
+        margin_after=(oi + d) / rev2 if rev2 > 0 else None,
     )
 
 
@@ -1824,6 +1860,8 @@ class Session(CalcInput):
     close: str = Field(pattern=r"^\d{2}:\d{2}$")
     closed_dates: list[date] = Field(default_factory=list, max_length=1000)
     """Holidays on which the market does not open."""
+    weekend_days: list[int] = Field(default_factory=lambda: [5, 6], max_length=7)
+    """Weekdays the market is shut (Monday = 0). Some markets close Friday and Saturday."""
 
 
 class SessionOverlapInput(CalcInput):
@@ -1845,7 +1883,7 @@ class SessionOverlapOutput(CalcOutput):
 
 
 def _session_utc(s: Session, on: date) -> tuple[datetime, datetime] | None:
-    if on in s.closed_dates or on.weekday() >= 5:
+    if on in s.closed_dates or on.weekday() in s.weekend_days:
         return None
     try:
         tz = ZoneInfo(s.timezone)
