@@ -81,8 +81,9 @@ reference value exists, a test against it. A private package can add functions t
 ## The sandbox
 
 `questionme.sandbox.SubprocessSandbox` runs one function per fresh worker process
-(`python -I -B -m questionme.sandbox.worker`). The worker receives a function **name** and
-JSON inputs, never code. Model-written code (roadmap step 6) is refused by every runner.
+(`python -I -B -m questionme.sandbox.worker`). For a tested function the worker receives
+its **name** and JSON inputs. Model-written code (below) is the one case where it receives
+code, and only under OS isolation in strict mode.
 
 Two layers stop a calculation from reaching anything:
 
@@ -127,18 +128,53 @@ result.sandboxed  # False only on the plain-process fallback
 
 `InProcessRunner` runs the same functions without isolation, for tests and quick scripts.
 
-### Before model-written code (roadmap step 6)
+### Model-written calculations (roadmap step 6)
 
-Today the worker only runs registered, tested functions, so the sandbox is defence in depth.
-Before it runs code a model wrote, tighten these:
+When no tested function fits, a review may write a short calculation of its own. The
+review's toolbox offers a `code` tool only when the sandbox can run it under an OS isolation
+layer (never the plain-process fallback, and never `InProcessRunner`), and only while
+`sandbox.model_code` is on in settings (it is by default):
 
-- The macOS profile starts from `(allow default)`. It denies network, process creation and
-  writes, but still allows file reads and Mach IPC to system services, which a hostile
-  program could use as a side channel. Step 6 should move to a deny-by-default profile.
-- The audit hook does not see native code (`ctypes`, C extensions). The OS layer is the real
-  barrier; `tests/sandbox` checks it with the hook switched off, including a `ctypes`
-  remount attempt on Linux.
-- Reads are not restricted on any backend, and a result can carry what a calculation read.
+```json
+{"sandbox": {"model_code": false}}
+```
+
+The contract: the code defines `compute(inputs)` and returns a dict of named numbers,
+booleans, short strings, or lists of them (numpy and pandas values are converted; NaN and
+infinity are refused). It runs as `model.code_<first 12 hex of its SHA-256>`, with
+`origin=model_written`, and is labelled model-written everywhere: the evidence summary says
+"Model-written calculation ... (not a tested function)" and quotes the code, its source is
+marked untrusted, every figure built from it ends in "(model-written calculation)", and the
+tool log keeps the code.
+
+Three layers, strongest first:
+
+1. **The OS layer in strict mode.** Everything above, and reads limited to what Python
+   needs. macOS: a deny-by-default Seatbelt profile that allows reads only from the Python
+   installation, QuestionMe's own code, system libraries and scratch (file metadata stays
+   readable), and nothing else: no network, no new processes, no Mach services. Linux:
+   before the read-only pass, your home folder, the data folder, temp folders, other
+   homes, `/mnt`, `/media`, `/srv`, `/opt`, `/run` and mail spools are replaced by empty
+   in-memory mounts, with only the Python installation, QuestionMe's code and scratch
+   bound back. Other system folders such as `/etc` and `/usr` stay readable, so keep
+   private files out of unusual top-level folders, or use Docker, where the container only
+   holds the image. A kept path that would expose a hidden folder (a Python installed
+   straight into your home folder, say) is dropped, so the worker fails to start rather
+   than run with less isolation.
+2. **The audit hook**, as for tested functions.
+3. **Static checks** (`sandbox/model_code.py`), run before the worker starts and again
+   inside it: imports only from math, statistics, decimal, fractions, itertools,
+   functools, collections, heapq, bisect, datetime, random, numpy, scipy, pandas,
+   statsmodels and arch (minus their file I/O, foreign-code and formula submodules); no
+   `open`, `eval`, `exec`, `getattr` or other dynamic builtins; no private or dunder
+   attributes (dunder names are refused even inside strings); and no library calls that read or write files (`read_*`, `to_csv`,
+   `np.load` and the like) or evaluate strings (`DataFrame.query`, formulas). These give an
+   early, readable refusal; the OS layer is the barrier.
+
+`tests/sandbox/test_model_code.py` checks each layer, including the OS layer alone (audit
+hook off, a planted function in strict mode) failing to read a private file under a temp
+folder or list your home folder. The macOS strict profile is checked on a Mac only (CI's
+macOS runner); this build's cloud session ran the Linux tests.
 
 ## Free data: FRED/ALFRED and SEC EDGAR
 

@@ -1,11 +1,13 @@
-"""The sandbox worker: runs one tested calculation and exits.
+"""The sandbox worker: runs one calculation and exits.
 
 Started by :class:`~questionme.sandbox.runner.SubprocessSandbox` as
 ``python -I -B -m questionme.sandbox.worker`` inside the OS isolation layer. It reads one
 JSON request on stdin and writes one JSON response on stdout. Anything the calculation
 prints goes to stderr, so it cannot forge the response.
 
-The worker only ever runs registered tested functions; it has no way to run source code.
+It runs a registered tested function by name or, when the request carries ``code`` (only
+ever sent under OS isolation in strict mode), model-written code through
+:func:`questionme.sandbox.model_code.execute`, after the audit guard is installed.
 """
 
 from __future__ import annotations
@@ -23,6 +25,22 @@ _PRELOAD = (
     "scipy.stats",
     "scipy.special",
     "scipy.interpolate",
+)
+
+#: Libraries model-written code may use, loaded (when installed) before the guard so their
+#: start-up does not need what the guard refuses.
+_MODEL_PRELOAD = (
+    "numpy",
+    "scipy",
+    "scipy.optimize",
+    "scipy.stats",
+    "scipy.special",
+    "scipy.interpolate",
+    "scipy.linalg",
+    "scipy.integrate",
+    "pandas",
+    "statsmodels.api",
+    "arch",
 )
 
 
@@ -77,6 +95,9 @@ def main() -> int:
     _limits(float(req.get("timeout_s", 30)), int(req.get("memory_mb", 2048)))
     for p in req.get("extra_paths", []):
         sys.path.insert(0, p)
+    code = req.get("code")
+    if code:
+        return _run_model_code(real_stdout, req, scratch, code)
     try:
         import questionme.calc as qcalc
 
@@ -113,6 +134,29 @@ def main() -> int:
             real_stdout,
             {"ok": False, "error": msg[:4000], "function_version": fn.version},
         )
+    return 0
+
+
+def _run_model_code(out: Any, req: dict[str, Any], scratch: str, code: str) -> int:
+    from questionme.sandbox import model_code
+
+    for m in _MODEL_PRELOAD:
+        try:
+            importlib.import_module(m)
+        except ImportError:
+            continue  # optional library not installed; an import of it will fail clearly
+    if not req.get("guard", True):
+        _respond(out, {"ok": False, "error": "model-written code needs the audit guard"})
+        return 0
+    from questionme.sandbox import guard
+
+    guard.install(scratch)
+    try:
+        outputs = model_code.execute(code, req.get("inputs", {}))
+        _respond(out, {"ok": True, "outputs": outputs, "function_version": "model-written"})
+    except Exception as exc:  # a failed calculation is a result, not a crash
+        msg = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__}: {exc}"
+        _respond(out, {"ok": False, "error": msg[:4000], "function_version": "model-written"})
     return 0
 
 
