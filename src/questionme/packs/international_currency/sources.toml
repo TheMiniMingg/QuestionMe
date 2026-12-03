@@ -1,0 +1,103 @@
+[[source]]
+key = "solnik-mcleavey-2009"
+kind = "book"
+authors = ["Bruno Solnik", "Dennis McLeavey"]
+year = 2009
+title = "Global Investments (6th edition)"
+venue = "Pearson Prentice Hall"
+
+[[source]]
+key = "campbell-et-al-2010"
+kind = "paper"
+authors = ["John Y. Campbell", "Karine Serfaty-de Medeiros", "Luis M. Viceira"]
+year = 2010
+title = "Global currency hedging"
+venue = "Journal of Finance 65(1): 87-121"
+
+[[source]]
+key = "du-tepper-verdelhan-2018"
+kind = "paper"
+authors = ["Wenxin Du", "Alexander Tepper", "Adrien Verdelhan"]
+year = 2018
+title = "Deviations from covered interest rate parity"
+venue = "Journal of Finance 73(3): 915-957"
+
+[[source]]
+key = "gagnon-karolyi-2010"
+kind = "paper"
+authors = ["Louis Gagnon", "G. Andrew Karolyi"]
+year = 2010
+title = "Multi-market trading and arbitrage"
+venue = "Journal of Financial Economics 97(1): 53-80"
+
+[[source]]
+key = "sec-adr-bulletin-2012"
+kind = "regulator"
+year = 2012
+title = "Investor Bulletin: American Depositary Receipts"
+venue = "U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy"
+url = "https://www.sec.gov/investor/alerts/adr-bulletin.pdf"
+
+[[source]]
+key = "bartram-brown-minton-2010"
+kind = "paper"
+authors = ["Sohnke M. Bartram", "Gregory W. Brown", "Bernadette A. Minton"]
+year = 2010
+title = "Resolving the exposure puzzle: The many facets of exchange rate exposure"
+venue = "Journal of Financial Economics 95(2): 148-173"
+
+[[source]]
+key = "sec-china-issuers-2021"
+kind = "regulator"
+year = 2021
+title = "Sample letter to China-based companies"
+venue = "U.S. Securities and Exchange Commission, Division of Corporation Finance"
+url = "https://www.sec.gov/corpfin/sample-letter-china-based-companies"
+
+[[source]]
+key = "gompers-ishii-metrick-2010"
+kind = "paper"
+authors = ["Paul A. Gompers", "Joy Ishii", "Andrew Metrick"]
+year = 2010
+title = "Extreme governance: An analysis of dual-class firms in the United States"
+venue = "Review of Financial Studies 23(3): 1051-1088"
+
+[[source]]
+key = "la-porta-et-al-1999"
+kind = "paper"
+authors = ["Rafael La Porta", "Florencio Lopez-de-Silanes", "Andrei Shleifer"]
+year = 1999
+title = "Corporate ownership around the world"
+venue = "Journal of Finance 54(2): 471-517"
+
+[[source]]
+key = "zitzewitz-2003"
+kind = "paper"
+authors = ["Eric Zitzewitz"]
+year = 2003
+title = "Who cares about shareholders? Arbitrage-proofing mutual funds"
+venue = "Journal of Law, Economics, and Organization 19(2): 245-280"
+
+[[source]]
+key = "krugman-1979"
+kind = "paper"
+authors = ["Paul Krugman"]
+year = 1979
+title = "A model of balance-of-payments crises"
+venue = "Journal of Money, Credit and Banking 11(3): 311-325"
+
+[[source]]
+key = "obstfeld-rogoff-1995"
+kind = "paper"
+authors = ["Maurice Obstfeld", "Kenneth Rogoff"]
+year = 1995
+title = "The mirage of fixed exchange rates"
+venue = "Journal of Economic Perspectives 9(4): 73-96"
+
+[[source]]
+key = "irs-pub-514"
+kind = "regulator"
+year = 2024
+title = "Publication 514: Foreign Tax Credit for Individuals"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/publications/p514"

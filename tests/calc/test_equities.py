@@ -132,8 +132,14 @@ def test_reverse_dcf_recovers_the_growth_it_was_built_with() -> None:
     ev = run("valuation.dcf", {"cash_flows": cfs, "discount_rate": 0.09, "terminal_growth": 0.03})
     out = run(
         "valuation.reverse_dcf",
-        {"target_value": ev["enterprise_value"], "base_cash_flow": 100, "years": 10,
-         "discount_rate": 0.09, "terminal_growth": 0.03, "historical_growth": 0.05},
+        {
+            "target_value": ev["enterprise_value"],
+            "base_cash_flow": 100,
+            "years": 10,
+            "discount_rate": 0.09,
+            "terminal_growth": 0.03,
+            "historical_growth": 0.05,
+        },
     )
     assert out["implied_growth"] == pytest.approx(0.08, abs=1e-9)
     assert out["gap_to_history"] == pytest.approx(0.03, abs=1e-9)
@@ -213,8 +219,9 @@ def test_buyback_blackout_window() -> None:
 def test_leveraged_etf_flow_follows_the_move() -> None:
     out = run("flows.leveraged_etf_rebalance", EXAMPLES["flows.leveraged_etf_rebalance"])
     assert out["rebalance_dollars"] == pytest.approx(2e9 * 6 * -0.04)
-    inverse = run("flows.leveraged_etf_rebalance", {"aum": 1e9, "leverage": -2,
-                                                     "index_return": -0.03})
+    inverse = run(
+        "flows.leveraged_etf_rebalance", {"aum": 1e9, "leverage": -2, "index_return": -0.03}
+    )
     assert inverse["rebalance_dollars"] == pytest.approx(1e9 * 6 * -0.03)
     assert inverse["same_direction_as_move"] is True
 
@@ -276,8 +283,12 @@ def test_fx_return_both_quote_conventions_agree() -> None:
     assert a["home_return"] == pytest.approx(1.08 * 1.04 / 1.10 - 1)
     b = run(
         "fx.return_decomposition",
-        {**EXAMPLES["fx.return_decomposition"], "fx_start": 1 / 1.10, "fx_end": 1 / 1.04,
-         "fx_quote": "foreign_per_home"},
+        {
+            **EXAMPLES["fx.return_decomposition"],
+            "fx_start": 1 / 1.10,
+            "fx_end": 1 / 1.04,
+            "fx_quote": "foreign_per_home",
+        },
     )
     assert b["home_return"] == pytest.approx(a["home_return"])
 

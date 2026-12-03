@@ -119,8 +119,14 @@ def implied_growth(ctx: GenContext) -> ItemDraft:
             f"imply, and how far is it above (or below, negative) the company's historical "
             f"growth of {hist:.1%}?"
         ),
-        data={"enterprise_value": target, "base_cash_flow": cf0, "years": years,
-              "discount_rate": r, "terminal_growth": gt, "historical_growth": hist},
+        data={
+            "enterprise_value": target,
+            "base_cash_flow": cf0,
+            "years": years,
+            "discount_rate": r,
+            "terminal_growth": gt,
+            "historical_growth": hist,
+        },
         answers=[
             number(
                 "implied_growth",
@@ -154,10 +160,14 @@ def equity_bridge(ctx: GenContext) -> ItemDraft:
     conv_price = round(price * rng.uniform(0.7, 1.3), 2)
     conv_shares = round(conv_face / conv_price, 2)
     options = [
-        {"count": round(basic * rng.uniform(0.01, 0.05), 2),
-         "strike": round(price * rng.uniform(0.4, 0.95), 2)},
-        {"count": round(basic * rng.uniform(0.01, 0.04), 2),
-         "strike": round(price * rng.uniform(1.05, 1.6), 2)},
+        {
+            "count": round(basic * rng.uniform(0.01, 0.05), 2),
+            "strike": round(price * rng.uniform(0.4, 0.95), 2),
+        },
+        {
+            "count": round(basic * rng.uniform(0.01, 0.04), 2),
+            "strike": round(price * rng.uniform(1.05, 1.6), 2),
+        },
     ]
     rsus = round(basic * rng.uniform(0.005, 0.03), 2)
     inputs = {
@@ -216,8 +226,14 @@ def justified_pe(ctx: GenContext) -> ItemDraft:
         g = round(rng.uniform(0.0, min(k - 0.02, roe * 0.6)), 3)
         payout = 1 - g / roe
         fair = payout / (k - g)
-        peers.append({"name": n, "roe": roe, "growth": g,
-                      "observed_pe": round(fair * rng.uniform(0.6, 1.5), 1)})
+        peers.append(
+            {
+                "name": n,
+                "roe": roe,
+                "growth": g,
+                "observed_pe": round(fair * rng.uniform(0.6, 1.5), 1),
+            }
+        )
     out = ctx.calc("valuation.justified_multiple", {"peers": peers, "cost_of_equity": k})
     cheap_j = out["cheapest_on_justified"]
     require(cheap_j is not None, "every peer has a justified multiple")

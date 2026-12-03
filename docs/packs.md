@@ -233,3 +233,5 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-MN-011 | high | logic_flaw | A rate quoted in one convention used in another |
 | FIN-MN-012 | medium | assumption | A first-order approximation used for a large move |
 | FIN-MN-013 | medium | data_quality | A probability density that does not add up to one or goes negative |
+
+Wave 3 fundamentals, valuation, flows, sector and currency packs: [packs-wave3-equities.md](packs-wave3-equities.md).

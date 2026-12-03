@@ -58,8 +58,13 @@ def balanced_rebalance(ctx: GenContext) -> ItemDraft:
     band = rng.choice([0.0, 0.01, 0.02, 0.03])
     out = ctx.calc(
         "flows.rebalance_flow",
-        {"aum": aum, "target_equity_weight": w, "equity_return": eq, "bond_return": bd,
-         "band": band},
+        {
+            "aum": aum,
+            "target_equity_weight": w,
+            "equity_return": eq,
+            "bond_return": bd,
+            "band": band,
+        },
     )
     require(abs(abs(out["drift"]) - band) > 0.002, "clearly inside or outside the band")
     return ItemDraft(
@@ -71,8 +76,13 @@ def balanced_rebalance(ctx: GenContext) -> ItemDraft:
             "weight now, does it rebalance, and how many dollars of stock does it buy (positive) "
             "or sell (negative)? Answer 0 if it does not rebalance."
         ),
-        data={"aum": aum, "target_equity_weight": w, "equity_return": eq, "bond_return": bd,
-              "band": band},
+        data={
+            "aum": aum,
+            "target_equity_weight": w,
+            "equity_return": eq,
+            "bond_return": bd,
+            "band": band,
+        },
         answers=[
             number(
                 "stock_weight_now",

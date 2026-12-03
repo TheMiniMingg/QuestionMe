@@ -851,9 +851,7 @@ def wacc(inputs: WaccInput) -> WaccOutput:
         wacc=w,
         wacc_book_weights=wb,
         book_minus_market=wb - w if wb is not None else None,
-        warnings=(
-            ["Cost of equity is below the after-tax cost of debt."] if ke < kd else []
-        ),
+        warnings=(["Cost of equity is below the after-tax cost of debt."] if ke < kd else []),
     )
 
 
@@ -913,8 +911,10 @@ def justified_multiple(inputs: JustifiedMultipleInput) -> JustifiedMultipleOutpu
         cheapest_on_justified=cheap_j,
         same_answer=cheap_j == cheap_obs if cheap_j is not None else None,
         warnings=(
-            ["Some peers grow at or above the cost of equity, or retain more than they earn; "
-             "no justified multiple."]
+            [
+                "Some peers grow at or above the cost of equity, or retain more than they earn; "
+                "no justified multiple."
+            ]
             if len(rated) < len(rows)
             else []
         ),
@@ -1158,7 +1158,9 @@ def buyback_blackout(inputs: BuybackBlackoutInput) -> BuybackBlackoutOutput:
     end until just after earnings), and how fast the remaining authorisation could be spent
     under the Rule 10b-18 volume limit. Blackout lengths are company policy; the defaults are
     common practice, not a rule."""
-    start = inputs.fiscal_quarter_end - timedelta(days=inputs.blackout_start_days_before_quarter_end)
+    start = inputs.fiscal_quarter_end - timedelta(
+        days=inputs.blackout_start_days_before_quarter_end
+    )
     end = inputs.earnings_date + timedelta(days=inputs.blackout_end_days_after_earnings)
     inside = start <= inputs.check_date <= end
     cap = None
@@ -1534,9 +1536,7 @@ def segment_overlap(inputs: SegmentOverlapInput) -> SegmentOverlapOutput:
     """How much of a company's revenue mix each 'peer' actually shares."""
     c = inputs.company.mix
     rows = [
-        SegmentOverlapRow(
-            name=p.name, overlap=sum(min(c.get(k, 0.0), v) for k, v in p.mix.items())
-        )
+        SegmentOverlapRow(name=p.name, overlap=sum(min(c.get(k, 0.0), v) for k, v in p.mix.items()))
         for p in inputs.peers
     ]
     return SegmentOverlapOutput(

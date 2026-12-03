@@ -24,7 +24,9 @@ def recurring_one_off(ctx: GenContext) -> ItemDraft:
             if rng.random() < 0.25:
                 adj.append({"category": other, "amount": round(rng.uniform(2, 15), 1)})
         if add_sbc:
-            adj.append({"category": "stock_based_compensation", "amount": round(rng.uniform(5, 20), 1)})
+            adj.append(
+                {"category": "stock_based_compensation", "amount": round(rng.uniform(5, 20), 1)}
+            )
         rng.shuffle(adj)
         periods.append({"label": f"Q{i + 1}", "reported": reported, "adjustments": adj})
     out = ctx.calc(
@@ -185,10 +187,22 @@ def receivables_outgrow_sales(ctx: GenContext) -> ItemDraft:
     pay0 = round(cogs0 * rng.uniform(0.08, 0.15), 0)
     pay1 = round(pay0 * (1 + growth), 0)
     periods = [
-        {"label": "last year", "revenue": rev0, "cost_of_goods_sold": cogs0, "receivables": rec0,
-         "inventory": inv0, "payables": pay0},
-        {"label": "this year", "revenue": rev1, "cost_of_goods_sold": cogs1, "receivables": rec1,
-         "inventory": inv1, "payables": pay1},
+        {
+            "label": "last year",
+            "revenue": rev0,
+            "cost_of_goods_sold": cogs0,
+            "receivables": rec0,
+            "inventory": inv0,
+            "payables": pay0,
+        },
+        {
+            "label": "this year",
+            "revenue": rev1,
+            "cost_of_goods_sold": cogs1,
+            "receivables": rec1,
+            "inventory": inv1,
+            "payables": pay1,
+        },
     ]
     out = ctx.calc("fundamentals.working_capital", {"periods": periods})
     gap = defined(out["receivables_minus_revenue_growth"], "receivables to compare")
