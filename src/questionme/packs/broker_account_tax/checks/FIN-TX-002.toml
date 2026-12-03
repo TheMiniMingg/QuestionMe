@@ -1,0 +1,69 @@
+id = "FIN-TX-002"
+title = "A gain sold just before it turns long-term"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["holding_periods"]
+sources = ["irs-pub-550", "constantinides-1983"]
+
+[applies_when]
+text = "An exit of a winning position held for most of a year in a taxable account."
+target_tags = ["trade", "decision", "position"]
+
+[[context_needed]]
+fact = "days_to_long_term"
+type = "int"
+source = "tool"
+description = "Days until the sale would be long-term (0 if it already is)."
+
+[[context_needed]]
+fact = "breakeven_gain_drop_share"
+type = "float"
+source = "tool"
+description = "Share of the gain that could be lost while waiting before waiting stops paying."
+
+[investigate]
+steps = [
+  "Find the acquisition date of the lots being sold.",
+  "Compute the first long-term date and the tax saved by waiting.",
+]
+calcs = ["after_tax_return"]
+
+[trigger]
+expr = "days_to_long_term > 0 and days_to_long_term <= 60 and breakeven_gain_drop_share > 0.1"
+text = "The sale is within 60 days of the long-term rate and waiting could absorb a loss of more than a tenth of the gain."
+
+[finding]
+pattern = "Days to long-term: {days_to_long_term}. Gain drop that waiting can absorb: {breakeven_gain_drop_share}."
+
+[question]
+pattern = "Is the reason to sell now worth more than the tax saved by holding until the long-term date?"
+why_it_matters = "The rate difference is a known, certain saving; the case for selling now has to beat it."
+
+[resolving_evidence]
+text = "A reason the risk of holding outweighs the saving, or the sale moved past the date, or a hedge until then."
+
+[[reopen]]
+fact = "days_to_long_term"
+change = "absolute"
+threshold = 10
+
+[[fixtures]]
+name = "three weeks away"
+expect = "triggered"
+facts = { days_to_long_term = 21, breakeven_gain_drop_share = 0.24 }
+
+[[fixtures]]
+name = "already long-term"
+expect = "clear"
+facts = { days_to_long_term = 0, breakeven_gain_drop_share = 0.24 }
+
+[[fixtures]]
+name = "eight months away"
+expect = "clear"
+facts = { days_to_long_term = 240, breakeven_gain_drop_share = 0.24 }
+
+[[fixtures]]
+name = "purchase date unknown"
+expect = "insufficient_context"
+facts = { breakeven_gain_drop_share = 0.24 }

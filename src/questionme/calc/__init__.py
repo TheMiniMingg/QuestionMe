@@ -28,6 +28,7 @@ from questionme.calc import (  # noqa: F401 - importing registers the functions
     markets,  # wave 2: markets and decisions (W12)
     montecarlo,
     numerics,
+    operations,  # wave 3: broker and tax, other markets, operations, UI (W13)
     optimize,
     option_numerics,
     options,

@@ -1,0 +1,15 @@
+id = "other_markets"
+name = "Other markets"
+version = "0.1.0"
+domain = 20
+wave = 3
+check_prefix = "FIN-OM"
+depends_on = ["core_reasoning", "probability", "portfolio_risk"]
+summary = """
+Betting, prediction markets and crypto derivatives: edge measured against margin-free
+prices but paid at the bookmaker's, parlays whose margin compounds, same-game legs
+priced as independent, prediction-market positions that earn less than cash once fees
+and time are counted, claimed edges the closing line does not confirm, records too short
+to tell skill, stakes above Kelly, perpetual funding left out of the plan, and
+liquidation prices inside a normal move.
+"""

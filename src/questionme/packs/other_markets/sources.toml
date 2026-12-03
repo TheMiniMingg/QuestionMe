@@ -1,0 +1,63 @@
+[[source]]
+key = "levitt-2004"
+kind = "paper"
+authors = ["Steven D. Levitt"]
+year = 2004
+title = "Why are gambling markets organised so differently from financial markets?"
+venue = "Economic Journal 114(495): 223-246"
+
+[[source]]
+key = "strumbelj-2014"
+kind = "paper"
+authors = ["Erik Štrumbelj"]
+year = 2014
+title = "On determining probability forecasts from betting odds"
+venue = "International Journal of Forecasting 30(4): 934-943"
+
+[[source]]
+key = "snowberg-wolfers-2010"
+kind = "paper"
+authors = ["Erik Snowberg", "Justin Wolfers"]
+year = 2010
+title = "Explaining the favorite-long shot bias: Is it risk-love or misperceptions?"
+venue = "Journal of Political Economy 118(4): 723-746"
+
+[[source]]
+key = "wolfers-zitzewitz-2004"
+kind = "paper"
+authors = ["Justin Wolfers", "Eric Zitzewitz"]
+year = 2004
+title = "Prediction markets"
+venue = "Journal of Economic Perspectives 18(2): 107-126"
+
+[[source]]
+key = "kaunitz-zhong-kreiner-2017"
+kind = "paper"
+authors = ["Lisandro Kaunitz", "Shenjun Zhong", "Javier Kreiner"]
+year = 2017
+title = "Beating the bookies with their own numbers - and how the online sports betting market is rigged"
+venue = "arXiv:1710.02824"
+
+[[source]]
+key = "kelly-1956"
+kind = "paper"
+authors = ["John L. Kelly Jr."]
+year = 1956
+title = "A new interpretation of information rate"
+venue = "Bell System Technical Journal 35(4): 917-926"
+
+[[source]]
+key = "he-manela-ross-vonwachter-2022"
+kind = "paper"
+authors = ["Songrun He", "Asaf Manela", "Omri Ross", "Victor von Wachter"]
+year = 2022
+title = "Fundamentals of perpetual futures"
+venue = "arXiv:2212.06888"
+
+[[source]]
+key = "makarov-schoar-2020"
+kind = "paper"
+authors = ["Igor Makarov", "Antoinette Schoar"]
+year = 2020
+title = "Trading and arbitrage in cryptocurrency markets"
+venue = "Journal of Financial Economics 135(2): 293-319"

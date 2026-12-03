@@ -1,0 +1,58 @@
+id = "FIN-UI-005"
+title = "Labels cut until two read the same"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["access_and_speed"]
+sources = ["nielsen-1993"]
+
+[applies_when]
+text = "Tables, legends or menus that truncate long names (strategies, accounts, contracts)."
+target_tags = ["dashboard", "system", "report"]
+
+[[context_needed]]
+fact = "labels_in_collisions"
+type = "int"
+source = "tool"
+description = "Labels that become identical once cut to the space available."
+
+[investigate]
+steps = [
+  "Cut each label to the width shown.",
+  "Group labels that read the same afterwards.",
+]
+calcs = ["label_truncation"]
+
+[trigger]
+expr = "labels_in_collisions > 0"
+text = "Two or more labels look identical once cut."
+
+[finding]
+pattern = "Labels in collisions: {labels_in_collisions}."
+
+[question]
+pattern = "Which row is which when two labels read the same, and could someone act on the wrong one?"
+why_it_matters = "Names often differ only at the end (a region, a date, a strike); cutting the end hides the difference."
+
+[resolving_evidence]
+text = "Wider columns, the distinguishing part kept, or a tooltip with the full name."
+
+[[reopen]]
+fact = "labels_in_collisions"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "US and EU look alike"
+expect = "triggered"
+facts = { labels_in_collisions = 2 }
+
+[[fixtures]]
+name = "all distinct"
+expect = "clear"
+facts = { labels_in_collisions = 0 }
+
+[[fixtures]]
+name = "labels not read"
+expect = "insufficient_context"
+facts = {  }

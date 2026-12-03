@@ -1,0 +1,80 @@
+id = "FIN-OM-005"
+title = "A claimed edge the closing line does not confirm"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["testing_an_edge"]
+sources = ["kaunitz-zhong-kreiner-2017"]
+
+[applies_when]
+text = "A betting record or model presented as having an edge."
+target_tags = ["track_record", "model", "research"]
+
+[[context_needed]]
+fact = "claims_edge"
+type = "bool"
+source = "tool"
+description = "Whether the record or plan claims the model beats the market."
+
+[[context_needed]]
+fact = "mean_clv"
+type = "float"
+source = "tool"
+description = "Mean of taken odds / closing odds - 1 across the bets."
+
+[[context_needed]]
+fact = "bets_count"
+type = "int"
+source = "tool"
+description = "Bets with both prices recorded."
+
+[investigate]
+steps = [
+  "Pair each bet's taken odds with the closing odds for the same outcome.",
+  "Compute the mean and the share of bets that beat the close.",
+]
+calcs = ["closing_line_value"]
+
+[trigger]
+expr = "claims_edge and mean_clv < 0 and bets_count >= 50"
+text = "Across at least 50 bets the prices taken were worse than the close on average."
+
+[finding]
+pattern = "Claims edge: {claims_edge}. Mean closing line value: {mean_clv} over {bets_count} bets."
+
+[question]
+pattern = "If the bets were taken at worse prices than the market settled on, where does the claimed edge come from?"
+why_it_matters = "Closing prices are the sharpest estimate available; profits without beating them are usually luck."
+
+[resolving_evidence]
+text = "Positive closing line value, or the edge claim withdrawn until it appears."
+
+[[reopen]]
+fact = "mean_clv"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "bets_count"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "worse than close"
+expect = "triggered"
+facts = { claims_edge = true, mean_clv = -0.02, bets_count = 140 }
+
+[[fixtures]]
+name = "beats close"
+expect = "clear"
+facts = { claims_edge = true, mean_clv = 0.025, bets_count = 140 }
+
+[[fixtures]]
+name = "too few"
+expect = "clear"
+facts = { claims_edge = true, mean_clv = -0.02, bets_count = 12 }
+
+[[fixtures]]
+name = "closing odds missing"
+expect = "insufficient_context"
+facts = { claims_edge = true, bets_count = 140 }

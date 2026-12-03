@@ -1,0 +1,69 @@
+id = "FIN-UI-001"
+title = "A bar chart whose baseline exaggerates differences"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["honest_charts"]
+sources = ["tufte-1983", "correll-bertini-franconeri-2020", "cleveland-mcgill-1984"]
+
+[applies_when]
+text = "A bar or column chart used to compare values."
+target_tags = ["dashboard", "report", "research"]
+
+[[context_needed]]
+fact = "chart_is_bar"
+type = "bool"
+source = "tool"
+description = "Whether values are encoded by bar length."
+
+[[context_needed]]
+fact = "lie_factor"
+type = "float"
+source = "tool"
+description = "Shown difference / real difference between the largest and smallest bars."
+
+[investigate]
+steps = [
+  "Read the chart's values and its axis minimum.",
+  "Compare the drawn bar ratio with the data ratio.",
+]
+calcs = ["axis_exaggeration", "lie_factor"]
+
+[trigger]
+expr = "chart_is_bar and lie_factor > 1.5"
+text = "Bars drawn from a raised baseline show differences more than one and a half times their size."
+
+[finding]
+pattern = "Bar chart: {chart_is_bar}. Lie factor: {lie_factor}."
+
+[question]
+pattern = "Would the decision this chart supports look the same with the bars starting at zero?"
+why_it_matters = "Readers compare bar lengths; a raised baseline turns small gaps into large ones even when labelled."
+
+[resolving_evidence]
+text = "Bars from zero, or a dot or line chart that does not encode by length."
+
+[[reopen]]
+fact = "lie_factor"
+change = "relative"
+threshold = 0.2
+
+[[fixtures]]
+name = "baseline at 100"
+expect = "triggered"
+facts = { chart_is_bar = true, lie_factor = 51.0 }
+
+[[fixtures]]
+name = "line chart"
+expect = "clear"
+facts = { chart_is_bar = false, lie_factor = 51.0 }
+
+[[fixtures]]
+name = "zero baseline"
+expect = "clear"
+facts = { chart_is_bar = true, lie_factor = 1.0 }
+
+[[fixtures]]
+name = "axis not read"
+expect = "insufficient_context"
+facts = { chart_is_bar = true }

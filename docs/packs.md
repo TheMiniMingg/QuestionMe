@@ -103,6 +103,7 @@ maps each name to a tested function. Wave 1 needs these:
 ## Wave 3 packs
 
 - Fundamentals, valuation, flows, sector and currency (domains 12, 13, 14, 16, 18): [packs-wave3-equities.md](packs-wave3-equities.md)
+- Broker and tax, other markets, operations and UI (domains 19, 20, 24, 26): [packs-wave3-operations.md](packs-wave3-operations.md)
 
 ## Wave 2 packs
 

@@ -1,0 +1,64 @@
+id = "FIN-TX-006"
+title = "A margin call a normal move away"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["margin_and_accounts"]
+sources = ["finra-4210"]
+
+[applies_when]
+text = "A long position financed on margin."
+target_tags = ["position", "risk", "sizing"]
+
+[[context_needed]]
+fact = "drop_to_call"
+type = "float"
+source = "tool"
+description = "Fall in price (negative decimal) that triggers a maintenance call at the broker's requirement."
+
+[[context_needed]]
+fact = "monthly_volatility"
+type = "float"
+source = "tool"
+description = "One-month standard deviation of the stock's return, decimal."
+
+[investigate]
+steps = [
+  "Read the debit balance and the broker's maintenance requirement for the stock.",
+  "Compute the call price and compare the distance with the stock's monthly volatility.",
+]
+calcs = ["margin_call_price", "realised_volatility"]
+
+[trigger]
+expr = "abs(drop_to_call) < 1.5 * monthly_volatility"
+text = "A maintenance call is less than one and a half monthly standard deviations away."
+
+[finding]
+pattern = "Drop to call: {drop_to_call}. Monthly volatility: {monthly_volatility}."
+
+[question]
+pattern = "What will be sold or deposited when the call comes, and is the position sized so a normal month cannot force it?"
+why_it_matters = "A call forces selling at the low or a deposit on short notice, often on the worst day."
+
+[resolving_evidence]
+text = "A smaller loan, a cash buffer earmarked for calls, or a stop above the call price."
+
+[[reopen]]
+fact = "drop_to_call"
+change = "absolute"
+threshold = 0.03
+
+[[fixtures]]
+name = "call 9% away, vol 12%"
+expect = "triggered"
+facts = { drop_to_call = -0.09, monthly_volatility = 0.12 }
+
+[[fixtures]]
+name = "call 40% away"
+expect = "clear"
+facts = { drop_to_call = -0.4, monthly_volatility = 0.12 }
+
+[[fixtures]]
+name = "vol unknown"
+expect = "insufficient_context"
+facts = { drop_to_call = -0.09 }

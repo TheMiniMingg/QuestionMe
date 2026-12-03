@@ -1,0 +1,79 @@
+[[source]]
+key = "tufte-1983"
+kind = "book"
+authors = ["Edward R. Tufte"]
+year = 1983
+title = "The Visual Display of Quantitative Information"
+venue = "Graphics Press"
+
+[[source]]
+key = "correll-bertini-franconeri-2020"
+kind = "paper"
+authors = ["Michael Correll", "Enrico Bertini", "Steven Franconeri"]
+year = 2020
+title = "Truncating the y-axis: Threat or menace?"
+venue = "Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems: 1-12"
+
+[[source]]
+key = "cleveland-mcgill-1984"
+kind = "paper"
+authors = ["William S. Cleveland", "Robert McGill"]
+year = 1984
+title = "Graphical perception: Theory, experimentation, and application to the development of graphical methods"
+venue = "Journal of the American Statistical Association 79(387): 531-554"
+
+[[source]]
+key = "ehrenberg-1977"
+kind = "paper"
+authors = ["A. S. C. Ehrenberg"]
+year = 1977
+title = "Rudiments of numeracy"
+venue = "Journal of the Royal Statistical Society, Series A 140(3): 277-297"
+
+[[source]]
+key = "gigerenzer-edwards-2003"
+kind = "paper"
+authors = ["Gerd Gigerenzer", "Adrian Edwards"]
+year = 2003
+title = "Simple tools for understanding risks: from innumeracy to insight"
+venue = "BMJ 327(7417): 741-744"
+
+[[source]]
+key = "balinski-young-1982"
+kind = "book"
+authors = ["Michel L. Balinski", "H. Peyton Young"]
+year = 1982
+title = "Fair Representation: Meeting the Ideal of One Man, One Vote"
+venue = "Yale University Press"
+
+[[source]]
+key = "wcag-22"
+kind = "guide"
+year = 2023
+title = "Web Content Accessibility Guidelines (WCAG) 2.2"
+venue = "World Wide Web Consortium"
+url = "https://www.w3.org/TR/WCAG22/"
+
+[[source]]
+key = "birch-2012"
+kind = "paper"
+authors = ["Jennifer Birch"]
+year = 2012
+title = "Worldwide prevalence of red-green color deficiency"
+venue = "Journal of the Optical Society of America A 29(3): 313-320"
+
+[[source]]
+key = "card-moran-newell-1980"
+kind = "paper"
+authors = ["Stuart K. Card", "Thomas P. Moran", "Allen Newell"]
+year = 1980
+title = "The keystroke-level model for user performance time with interactive systems"
+venue = "Communications of the ACM 23(7): 396-410"
+
+[[source]]
+key = "nielsen-1993"
+kind = "book"
+authors = ["Jakob Nielsen"]
+year = 1993
+title = "Usability Engineering"
+venue = "Academic Press"

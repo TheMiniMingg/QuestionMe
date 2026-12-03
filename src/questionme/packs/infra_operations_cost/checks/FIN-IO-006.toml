@@ -1,0 +1,74 @@
+id = "FIN-IO-006"
+title = "API calls with no headroom under the rate limit"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["reliability"]
+sources = ["nygard-2018", "brooker-retries"]
+
+[applies_when]
+text = "A job that calls a rate-limited data or broker API."
+target_tags = ["pipeline", "data", "system"]
+
+[[context_needed]]
+fact = "minute_utilization"
+type = "float"
+source = "tool"
+description = "Peak calls per minute / per-minute limit."
+
+[[context_needed]]
+fact = "day_utilization"
+type = "float"
+source = "tool"
+description = "Calls per day / daily limit."
+
+[investigate]
+steps = [
+  "Count calls per item, items per run and retries.",
+  "Compare the peak minute and the day with the provider's limits.",
+]
+calcs = ["rate_limit_budget"]
+
+[trigger]
+expr = "minute_utilization > 0.8 or day_utilization > 0.8"
+text = "The job uses more than 80% of a rate limit."
+
+[finding]
+pattern = "Minute utilisation: {minute_utilization}. Daily utilisation: {day_utilization}."
+
+[question]
+pattern = "What happens to the run when the universe grows or retries spike and the limit is hit mid-run?"
+why_it_matters = "Throttled calls fail partway through, leaving half-updated data that looks complete."
+
+[resolving_evidence]
+text = "Calls paced or batched with room to spare, and throttling handled as an error the run reports."
+
+[[reopen]]
+fact = "minute_utilization"
+change = "absolute"
+threshold = 0.1
+
+[[reopen]]
+fact = "day_utilization"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "over the minute limit"
+expect = "triggered"
+facts = { minute_utilization = 1.3, day_utilization = 0.4 }
+
+[[fixtures]]
+name = "near the daily cap"
+expect = "triggered"
+facts = { minute_utilization = 0.3, day_utilization = 0.9 }
+
+[[fixtures]]
+name = "room"
+expect = "clear"
+facts = { minute_utilization = 0.4, day_utilization = 0.4 }
+
+[[fixtures]]
+name = "limits unknown"
+expect = "insufficient_context"
+facts = { minute_utilization = 0.4 }

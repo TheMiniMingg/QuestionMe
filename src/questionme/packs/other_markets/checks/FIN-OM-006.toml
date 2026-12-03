@@ -1,0 +1,75 @@
+id = "FIN-OM-006"
+title = "Stakes raised on a record too short to tell skill"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["testing_an_edge"]
+sources = ["kelly-1956", "kaunitz-zhong-kreiner-2017"]
+
+[applies_when]
+text = "A decision to raise stakes or trust a model after a winning run."
+target_tags = ["track_record", "sizing", "decision"]
+
+[[context_needed]]
+fact = "raising_stakes"
+type = "bool"
+source = "tool"
+description = "Whether stakes are being raised because of the record."
+
+[[context_needed]]
+fact = "win_rate_lower_bound"
+type = "float"
+source = "tool"
+description = "Lower 95% bound of the win rate."
+
+[[context_needed]]
+fact = "breakeven_win_rate"
+type = "float"
+source = "tool"
+description = "Win rate needed to break even at the average odds taken."
+
+[investigate]
+steps = [
+  "Compute the win rate's interval from the record.",
+  "Compare its lower bound with the break-even rate at the odds taken.",
+]
+calcs = ["wilson_interval", "breakeven_win_rate"]
+
+[trigger]
+expr = "raising_stakes and win_rate_lower_bound < breakeven_win_rate"
+text = "Stakes go up while the record cannot rule out a losing win rate."
+
+[finding]
+pattern = "Raising stakes: {raising_stakes}. Lower bound of win rate: {win_rate_lower_bound}. Break-even: {breakeven_win_rate}."
+
+[question]
+pattern = "How many more bets would the record need before its worst plausible win rate still breaks even?"
+why_it_matters = "A short winning run is consistent with no edge; sizing up on it raises the chance of ruin."
+
+[resolving_evidence]
+text = "Stakes held until the interval clears break-even, or sized for the lower bound."
+
+[[reopen]]
+fact = "win_rate_lower_bound"
+change = "absolute"
+threshold = 0.02
+
+[[fixtures]]
+name = "hot streak"
+expect = "triggered"
+facts = { raising_stakes = true, win_rate_lower_bound = 0.47, breakeven_win_rate = 0.524 }
+
+[[fixtures]]
+name = "clears break-even"
+expect = "clear"
+facts = { raising_stakes = true, win_rate_lower_bound = 0.55, breakeven_win_rate = 0.524 }
+
+[[fixtures]]
+name = "stakes unchanged"
+expect = "clear"
+facts = { raising_stakes = false, win_rate_lower_bound = 0.47, breakeven_win_rate = 0.524 }
+
+[[fixtures]]
+name = "record not read"
+expect = "insufficient_context"
+facts = { raising_stakes = true, breakeven_win_rate = 0.524 }

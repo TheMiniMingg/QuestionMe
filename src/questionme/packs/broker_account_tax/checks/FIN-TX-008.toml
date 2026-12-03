@@ -1,0 +1,69 @@
+id = "FIN-TX-008"
+title = "Cash-account trading on unsettled money"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["margin_and_accounts"]
+sources = ["reg-t-220-8"]
+
+[applies_when]
+text = "A cash account that sells and rebuys within days."
+target_tags = ["trade", "execution", "strategy"]
+
+[[context_needed]]
+fact = "good_faith_violations_12m"
+type = "int"
+source = "tool"
+description = "Good-faith violations in the last twelve months, replayed from the trade log."
+
+[[context_needed]]
+fact = "planned_rotation_uses_unsettled"
+type = "bool"
+source = "tool"
+description = "Whether the plan buys with today's sale proceeds and may sell again before they settle."
+
+[investigate]
+steps = [
+  "Replay the trades with settlement dates.",
+  "Flag buys paid with unsettled proceeds that are sold before those proceeds settle.",
+]
+calcs = ["settlement_check"]
+
+[trigger]
+expr = "good_faith_violations_12m >= 2 or (good_faith_violations_12m >= 1 and planned_rotation_uses_unsettled)"
+text = "Violations are close to the three that bring a 90-day restriction, or the plan will add more."
+
+[finding]
+pattern = "Violations in 12 months: {good_faith_violations_12m}. Plan uses unsettled money: {planned_rotation_uses_unsettled}."
+
+[question]
+pattern = "Can the plan wait for settlement, or should it move to an account where this does not apply?"
+why_it_matters = "A third violation restricts the account to settled cash for 90 days, which breaks any fast rotation."
+
+[resolving_evidence]
+text = "Trades paced to settlement, or the strategy moved to a margin account."
+
+[[reopen]]
+fact = "good_faith_violations_12m"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "two already"
+expect = "triggered"
+facts = { good_faith_violations_12m = 2, planned_rotation_uses_unsettled = false }
+
+[[fixtures]]
+name = "one plus plan"
+expect = "triggered"
+facts = { good_faith_violations_12m = 1, planned_rotation_uses_unsettled = true }
+
+[[fixtures]]
+name = "clean"
+expect = "clear"
+facts = { good_faith_violations_12m = 0, planned_rotation_uses_unsettled = true }
+
+[[fixtures]]
+name = "log not replayed"
+expect = "insufficient_context"
+facts = { planned_rotation_uses_unsettled = true }

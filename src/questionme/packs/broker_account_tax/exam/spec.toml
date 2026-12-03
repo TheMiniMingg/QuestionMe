@@ -1,0 +1,46 @@
+# Broker, account and tax exam families: wash sales, holding periods and margin.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "TX-EX-01"
+judgement = "Find the loss a repurchase disallows."
+setup = "A generated trade log across a taxable account and a retirement account, with a note that deducts the whole loss."
+randomized = ["dates", "quantities", "prices", "accounts"]
+correct_answer = "The disallowed loss, the allowed loss and whether a retirement account replacement is involved."
+answer_check = "calc:wash_sale_scan"
+planted_flaw = true
+
+[[family]]
+id = "TX-EX-02"
+judgement = "Value waiting for the long-term rate."
+setup = "Generated purchase and sale dates, gain and rates."
+randomized = ["dates", "gain", "rates"]
+correct_answer = "Days to long-term, the tax saved by waiting and the gain drop that would cancel it."
+answer_check = "calc:after_tax_return"
+
+[[family]]
+id = "TX-EX-03"
+judgement = "Apply the qualified dividend holding test."
+setup = "Generated ex-dividend, purchase and sale dates, with a note that counts the purchase day."
+randomized = ["dates"]
+correct_answer = "Days held in the window, whether it qualifies and the earliest qualifying sale."
+answer_check = "calc:qualified_dividend_test"
+planted_flaw = true
+
+[[family]]
+id = "TX-EX-04"
+judgement = "Find the margin call price."
+setup = "Generated shares, price, loan and maintenance requirement."
+randomized = ["shares", "price", "loan", "requirement"]
+correct_answer = "The call price, the drop to it and the deposit needed if already in a call."
+answer_check = "calc:margin_call_price"
+
+[[family]]
+id = "TX-EX-05"
+judgement = "Margin uncovered short options by the rule."
+setup = "Generated short calls and puts with strikes, prices and premiums, with a note that holds only the premium."
+randomized = ["strikes", "prices", "premiums", "contracts"]
+correct_answer = "The total requirement and its ratio to the premium."
+answer_check = "calc:short_option_margin"
+planted_flaw = true

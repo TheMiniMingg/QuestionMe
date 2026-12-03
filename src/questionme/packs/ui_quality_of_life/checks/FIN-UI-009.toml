@@ -1,0 +1,79 @@
+id = "FIN-UI-009"
+title = "Numbers shown without how old they are"
+version = "0.1.0"
+severity = "high"
+kind = "missing_context"
+knowledge = ["access_and_speed"]
+sources = ["nielsen-1993"]
+
+[applies_when]
+text = "A screen that shows prices, positions or signals that refresh."
+target_tags = ["dashboard", "data", "signal"]
+
+[[context_needed]]
+fact = "shows_timestamp"
+type = "bool"
+source = "tool"
+description = "Whether the screen shows when its data was last updated."
+
+[[context_needed]]
+fact = "data_age_minutes"
+type = "float"
+source = "tool"
+description = "Age of the oldest figure on the screen at its worst recent moment."
+
+[[context_needed]]
+fact = "refresh_interval_minutes"
+type = "float"
+source = "tool"
+description = "How often the data is meant to refresh."
+
+[investigate]
+steps = [
+  "Read the screen for an update time.",
+  "Compare recent data ages with the refresh interval.",
+]
+calcs = ["freshness_history"]
+
+[trigger]
+expr = "not shows_timestamp and data_age_minutes > 2 * refresh_interval_minutes"
+text = "Figures go stale past two refresh cycles and the screen does not say so."
+
+[finding]
+pattern = "Shows a timestamp: {shows_timestamp}. Oldest data: {data_age_minutes} minutes. Refresh interval: {refresh_interval_minutes} minutes."
+
+[question]
+pattern = "When the feed stalls, what on the screen tells the reader the numbers are old?"
+why_it_matters = "A stale screen looks exactly like a quiet market, and decisions get made on it."
+
+[resolving_evidence]
+text = "An update time on the screen and a visible stale state past the refresh interval."
+
+[[reopen]]
+fact = "data_age_minutes"
+change = "relative"
+threshold = 0.5
+
+[[reopen]]
+fact = "shows_timestamp"
+change = "any"
+
+[[fixtures]]
+name = "silent stale feed"
+expect = "triggered"
+facts = { shows_timestamp = false, data_age_minutes = 45.0, refresh_interval_minutes = 5.0 }
+
+[[fixtures]]
+name = "timestamp shown"
+expect = "clear"
+facts = { shows_timestamp = true, data_age_minutes = 45.0, refresh_interval_minutes = 5.0 }
+
+[[fixtures]]
+name = "fresh"
+expect = "clear"
+facts = { shows_timestamp = false, data_age_minutes = 4.0, refresh_interval_minutes = 5.0 }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { shows_timestamp = false, refresh_interval_minutes = 5.0 }

@@ -1,0 +1,75 @@
+id = "FIN-TX-003"
+title = "Default lots relieved when others cost less tax"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["wash_sales_and_lots"]
+sources = ["irs-pub-550", "constantinides-1983"]
+
+[applies_when]
+text = "A partial sale of a position built from several purchases at different prices."
+target_tags = ["trade", "decision"]
+
+[[context_needed]]
+fact = "uses_default_method"
+type = "bool"
+source = "tool"
+description = "Whether the sale relies on the broker's default (first in, first out)."
+
+[[context_needed]]
+fact = "tax_saved_vs_fifo"
+type = "float"
+source = "tool"
+description = "Tax saved by the best lot method against first in, first out."
+
+[[context_needed]]
+fact = "sale_tax_fifo"
+type = "float"
+source = "tool"
+description = "Tax on the sale under first in, first out."
+
+[investigate]
+steps = [
+  "List the open lots with dates and costs.",
+  "Compute gain and tax for first-in, last-in and highest-cost relief.",
+]
+calcs = ["lot_relief"]
+
+[trigger]
+expr = "uses_default_method and tax_saved_vs_fifo > 0.2 * sale_tax_fifo and tax_saved_vs_fifo > 100"
+text = "Choosing lots would save more than a fifth of the tax and over 100."
+
+[finding]
+pattern = "Default method: {uses_default_method}. Saving from choosing lots: {tax_saved_vs_fifo} on tax of {sale_tax_fifo}."
+
+[question]
+pattern = "Should specific lots be named before this sale, given what the default costs?"
+why_it_matters = "Lots must be identified at the time of sale; afterwards the default applies."
+
+[resolving_evidence]
+text = "Specific lots named with the broker, or a reason to keep the default (such as preserving long-term lots)."
+
+[[reopen]]
+fact = "tax_saved_vs_fifo"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "big saving"
+expect = "triggered"
+facts = { uses_default_method = true, tax_saved_vs_fifo = 800.0, sale_tax_fifo = 2000.0 }
+
+[[fixtures]]
+name = "lots named"
+expect = "clear"
+facts = { uses_default_method = false, tax_saved_vs_fifo = 800.0, sale_tax_fifo = 2000.0 }
+
+[[fixtures]]
+name = "tiny saving"
+expect = "clear"
+facts = { uses_default_method = true, tax_saved_vs_fifo = 50.0, sale_tax_fifo = 2000.0 }
+
+[[fixtures]]
+name = "lots not read"
+expect = "insufficient_context"
+facts = { uses_default_method = true, sale_tax_fifo = 2000.0 }

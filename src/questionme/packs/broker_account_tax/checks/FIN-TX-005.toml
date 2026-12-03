@@ -1,0 +1,79 @@
+id = "FIN-TX-005"
+title = "Sixty/forty tax assumed for a contract that does not get it"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["holding_periods"]
+sources = ["usc-26-1256"]
+
+[applies_when]
+text = "A plan or estimate applies 60/40 tax treatment to an options or futures position."
+target_tags = ["options", "trade", "report"]
+
+[[context_needed]]
+fact = "assumes_1256"
+type = "bool"
+source = "tool"
+description = "Whether the estimate uses the 60/40 blended rate."
+
+[[context_needed]]
+fact = "underlying_is_single_stock_or_narrow_index"
+type = "bool"
+source = "tool"
+description = "Whether the contract is on a single stock, an ETF or a narrow-based index."
+
+[[context_needed]]
+fact = "tax_difference"
+type = "float"
+source = "tool"
+description = "Tax as short-term minus tax as a 60/40 contract on the expected gain."
+
+[investigate]
+steps = [
+  "Classify the contract's underlying (broad index, futures, single stock, ETF).",
+  "Compute the tax both ways on the expected gain.",
+]
+calcs = ["section_1256_tax"]
+
+[trigger]
+expr = "assumes_1256 and underlying_is_single_stock_or_narrow_index and tax_difference > 0"
+text = "The estimate uses 60/40 treatment for a contract on a stock, an ETF or a narrow index."
+
+[finding]
+pattern = "60/40 assumed: {assumes_1256}. Narrow underlying: {underlying_is_single_stock_or_narrow_index}. Tax understated by: {tax_difference}."
+
+[question]
+pattern = "Is this contract really a section 1256 contract, and does the trade still work at the short-term rate?"
+why_it_matters = "Options on single stocks and ETFs are taxed on the holding period, so short trades pay the full ordinary rate."
+
+[resolving_evidence]
+text = "The contract's treatment confirmed, or the estimate restated at short-term rates."
+
+[[reopen]]
+fact = "tax_difference"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
+fact = "assumes_1256"
+change = "any"
+
+[[fixtures]]
+name = "ETF options at 60/40"
+expect = "triggered"
+facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = true, tax_difference = 2000.0 }
+
+[[fixtures]]
+name = "broad index options"
+expect = "clear"
+facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = false, tax_difference = 2000.0 }
+
+[[fixtures]]
+name = "not assumed"
+expect = "clear"
+facts = { assumes_1256 = false, underlying_is_single_stock_or_narrow_index = true, tax_difference = 2000.0 }
+
+[[fixtures]]
+name = "underlying not classified"
+expect = "insufficient_context"
+facts = { assumes_1256 = true, tax_difference = 2000.0 }

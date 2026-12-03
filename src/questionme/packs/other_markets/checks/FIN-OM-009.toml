@@ -1,0 +1,58 @@
+id = "FIN-OM-009"
+title = "A liquidation price inside a normal move"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["crypto_derivatives"]
+sources = ["he-manela-ross-vonwachter-2022", "makarov-schoar-2020"]
+
+[applies_when]
+text = "A leveraged crypto derivatives position."
+target_tags = ["position", "risk", "sizing"]
+
+[[context_needed]]
+fact = "touch_probability"
+type = "float"
+source = "tool"
+description = "Chance the price touches the liquidation level within the planned holding period."
+
+[investigate]
+steps = [
+  "Compute the liquidation price from entry, leverage and maintenance margin.",
+  "Estimate the chance of touching it over the holding period from recent volatility.",
+]
+calcs = ["perp_liquidation_price", "realised_volatility"]
+
+[trigger]
+expr = "touch_probability > 0.1"
+text = "There is more than a one-in-ten chance of touching the liquidation price while the position is held."
+
+[finding]
+pattern = "Chance of touching liquidation: {touch_probability}."
+
+[question]
+pattern = "Is the leverage worth a one-in-ten or worse chance of being closed out before the thesis plays out?"
+why_it_matters = "Liquidation closes the position at the worst point and charges a fee; a brief wick on one venue is enough."
+
+[resolving_evidence]
+text = "Lower leverage or more margin, so that the chance is small over the holding period."
+
+[[reopen]]
+fact = "touch_probability"
+change = "absolute"
+threshold = 0.05
+
+[[fixtures]]
+name = "20% chance"
+expect = "triggered"
+facts = { touch_probability = 0.2 }
+
+[[fixtures]]
+name = "2% chance"
+expect = "clear"
+facts = { touch_probability = 0.02 }
+
+[[fixtures]]
+name = "volatility not read"
+expect = "insufficient_context"
+facts = {  }

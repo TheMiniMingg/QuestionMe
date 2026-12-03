@@ -1,0 +1,70 @@
+[[source]]
+key = "irs-pub-550"
+kind = "regulator"
+year = 2025
+title = "Publication 550: Investment Income and Expenses"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/publications/p550"
+
+[[source]]
+key = "irs-rev-rul-2008-5"
+kind = "regulator"
+year = 2008
+title = "Revenue Ruling 2008-5: wash sales and individual retirement accounts"
+venue = "U.S. Internal Revenue Service, Internal Revenue Bulletin 2008-3"
+
+[[source]]
+key = "usc-26-1256"
+kind = "regulator"
+year = 2024
+title = "26 U.S. Code section 1256: Section 1256 contracts marked to market"
+venue = "Legal Information Institute, Cornell Law School"
+url = "https://www.law.cornell.edu/uscode/text/26/1256"
+
+[[source]]
+key = "finra-4210"
+kind = "regulator"
+year = 2024
+title = "Rule 4210: Margin Requirements"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"
+
+[[source]]
+key = "finra-day-trading"
+kind = "regulator"
+year = 2024
+title = "Day Trading"
+venue = "Financial Industry Regulatory Authority, investor insights"
+url = "https://www.finra.org/investors/investing/investment-products/stocks/day-trading"
+
+[[source]]
+key = "reg-t-220-8"
+kind = "regulator"
+year = 2024
+title = "12 CFR 220.8: Cash account (Regulation T)"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-12/chapter-II/subchapter-A/part-220/section-220.8"
+
+[[source]]
+key = "constantinides-1983"
+kind = "paper"
+authors = ["George M. Constantinides"]
+year = 1983
+title = "Capital market equilibrium with personal tax"
+venue = "Econometrica 51(3): 611-636"
+
+[[source]]
+key = "ivkovic-poterba-weisbenner-2005"
+kind = "paper"
+authors = ["Zoran Ivković", "James Poterba", "Scott Weisbenner"]
+year = 2005
+title = "Tax-motivated trading by individual investors"
+venue = "American Economic Review 95(5): 1605-1630"
+
+[[source]]
+key = "barber-odean-2000"
+kind = "paper"
+authors = ["Brad M. Barber", "Terrance Odean"]
+year = 2000
+title = "Trading is hazardous to your wealth: The common stock investment performance of individual investors"
+venue = "Journal of Finance 55(2): 773-806"
