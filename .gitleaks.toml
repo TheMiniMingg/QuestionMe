@@ -3,7 +3,8 @@
 #
 # There is deliberately no path allowlist. Tests that need a key-shaped string
 # build it at runtime (for example "sk-ant-" + "api03-" + "x" * 40), so no
-# literal key ever sits in the repo.
+# literal key ever sits in the repo. Fake values that reached main before these
+# guards existed are listed one by one, by exact fingerprint, in .gitleaksignore.
 
 title = "QuestionMe gitleaks config"
 
@@ -16,6 +17,9 @@ description = "A QuestionMe secret set in a file (QUESTIONME_*_KEY, _TOKEN, _SEC
 regex = '''QUESTIONME_[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{12,})'''
 secretGroup = 1
 keywords = ["questionme_"]
+[[rules.allowlists]]
+description = "a snake_case name, not a value"
+regexes = ['''^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$''']
 
 [[rules]]
 id = "fred-api-key"
@@ -44,3 +48,6 @@ description = "A Mingstreet MCP or site token set in a file"
 regex = '''(?i)mingstreet[a-z0-9_\-]{0,20}(?:token|key|secret)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{16,})'''
 secretGroup = 1
 keywords = ["mingstreet"]
+[[rules.allowlists]]
+description = "a snake_case name such as the keychain entry mingstreet_token, not a value"
+regexes = ['''^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$''']
