@@ -41,7 +41,7 @@ Exam families:
 | SD-EX-01 (planted flaw) | Find the single points of failure in a generated system diagram. | `rubric:single_point_set` |
 | SD-EX-02 (planted flaw) | Spot an undeclared shared dependency between two engines. | `rubric:shared_dependency_match` |
 | SD-EX-03 | Classify feedback loops as reinforcing or balancing and say whether they settle. | `rubric:loop_polarity` |
-| SD-EX-04 (planted flaw) | Find the repeat-unsafe action in a retry path. | `calc:idempotence_test` |
+| SD-EX-04 (planted flaw) | Find the repeat-unsafe actions in a retry path. | `calc:idempotence_test` |
 | SD-EX-05 | Decide whether clock skew can reverse an ordering. | `rubric:ordering_uncertain_set` |
 
 ## Software engineering and security (`software_security@0.1.0`, domain 22)
