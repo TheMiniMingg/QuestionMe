@@ -1,0 +1,198 @@
+[[source]]
+key = "benjamini-hochberg-1995"
+kind = "paper"
+authors = ["Yoav Benjamini", "Yosef Hochberg"]
+year = 1995
+title = "Controlling the false discovery rate: A practical and powerful approach to multiple testing"
+venue = "Journal of the Royal Statistical Society, Series B 57(1): 289-300"
+
+[[source]]
+key = "holm-1979"
+kind = "paper"
+authors = ["Sture Holm"]
+year = 1979
+title = "A simple sequentially rejective multiple test procedure"
+venue = "Scandinavian Journal of Statistics 6(2): 65-70"
+
+[[source]]
+key = "harvey-liu-zhu-2016"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Yan Liu", "Heqing Zhu"]
+year = 2016
+title = "... and the cross-section of expected returns"
+venue = "Review of Financial Studies 29(1): 5-68"
+
+[[source]]
+key = "white-2000"
+kind = "paper"
+authors = ["Halbert White"]
+year = 2000
+title = "A reality check for data snooping"
+venue = "Econometrica 68(5): 1097-1126"
+
+[[source]]
+key = "bailey-lopez-de-prado-2014-dsr"
+kind = "paper"
+authors = ["David H. Bailey", "Marcos Lopez de Prado"]
+year = 2014
+title = "The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting and non-normality"
+venue = "Journal of Portfolio Management 40(5): 94-107"
+
+[[source]]
+key = "lo-2002"
+kind = "paper"
+authors = ["Andrew W. Lo"]
+year = 2002
+title = "The statistics of Sharpe ratios"
+venue = "Financial Analysts Journal 58(4): 36-52"
+
+[[source]]
+key = "newey-west-1987"
+kind = "paper"
+authors = ["Whitney K. Newey", "Kenneth D. West"]
+year = 1987
+title = "A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix"
+venue = "Econometrica 55(3): 703-708"
+
+[[source]]
+key = "hansen-hodrick-1980"
+kind = "paper"
+authors = ["Lars Peter Hansen", "Robert J. Hodrick"]
+year = 1980
+title = "Forward exchange rates as optimal predictors of future spot rates: An econometric analysis"
+venue = "Journal of Political Economy 88(5): 829-853"
+
+[[source]]
+key = "efron-1979"
+kind = "paper"
+authors = ["Bradley Efron"]
+year = 1979
+title = "Bootstrap methods: Another look at the jackknife"
+venue = "Annals of Statistics 7(1): 1-26"
+
+[[source]]
+key = "politis-romano-1994"
+kind = "paper"
+authors = ["Dimitris N. Politis", "Joseph P. Romano"]
+year = 1994
+title = "The stationary bootstrap"
+venue = "Journal of the American Statistical Association 89(428): 1303-1313"
+
+[[source]]
+key = "wilson-1927"
+kind = "paper"
+authors = ["Edwin B. Wilson"]
+year = 1927
+title = "Probable inference, the law of succession, and statistical inference"
+venue = "Journal of the American Statistical Association 22(158): 209-212"
+
+[[source]]
+key = "brown-cai-dasgupta-2001"
+kind = "paper"
+authors = ["Lawrence D. Brown", "T. Tony Cai", "Anirban DasGupta"]
+year = 2001
+title = "Interval estimation for a binomial proportion"
+venue = "Statistical Science 16(2): 101-133"
+
+[[source]]
+key = "cont-2001"
+kind = "paper"
+authors = ["Rama Cont"]
+year = 2001
+title = "Empirical properties of asset returns: Stylized facts and statistical issues"
+venue = "Quantitative Finance 1(2): 223-236"
+
+[[source]]
+key = "mandelbrot-1963"
+kind = "paper"
+authors = ["Benoit Mandelbrot"]
+year = 1963
+title = "The variation of certain speculative prices"
+venue = "Journal of Business 36(4): 394-419"
+
+[[source]]
+key = "brier-1950"
+kind = "paper"
+authors = ["Glenn W. Brier"]
+year = 1950
+title = "Verification of forecasts expressed in terms of probability"
+venue = "Monthly Weather Review 78(1): 1-3"
+
+[[source]]
+key = "tversky-kahneman-1974"
+kind = "paper"
+authors = ["Amos Tversky", "Daniel Kahneman"]
+year = 1974
+title = "Judgment under uncertainty: Heuristics and biases"
+venue = "Science 185(4157): 1124-1131"
+
+[[source]]
+key = "kelly-1956"
+kind = "paper"
+authors = ["John L. Kelly Jr."]
+year = 1956
+title = "A new interpretation of information rate"
+venue = "Bell System Technical Journal 35(4): 917-926"
+
+[[source]]
+key = "thorp-2006"
+kind = "book"
+authors = ["Edward O. Thorp"]
+year = 2006
+title = "The Kelly criterion in blackjack, sports betting and the stock market"
+venue = "Handbook of Asset and Liability Management, Volume 1 (Zenios and Ziemba, eds.), Elsevier"
+
+[[source]]
+key = "wasserstein-lazar-2016"
+kind = "paper"
+authors = ["Ronald L. Wasserstein", "Nicole A. Lazar"]
+year = 2016
+title = "The ASA statement on p-values: Context, process, and purpose"
+venue = "The American Statistician 70(2): 129-133"
+
+[[source]]
+key = "nist-sematech-handbook"
+kind = "guide"
+year = 2012
+title = "NIST/SEMATECH e-Handbook of Statistical Methods"
+url = "https://www.itl.nist.gov/div898/handbook/"
+
+[[source]]
+key = "anscombe-1973"
+kind = "paper"
+authors = ["F. J. Anscombe"]
+year = 1973
+title = "Graphs in statistical analysis"
+venue = "The American Statistician 27(1): 17-21"
+
+[[source]]
+key = "matejka-fitzmaurice-2017"
+kind = "paper"
+authors = ["Justin Matejka", "George Fitzmaurice"]
+year = 2017
+title = "Same stats, different graphs: Generating datasets with varied appearance and identical statistics through simulated annealing"
+venue = "Proceedings of the 2017 CHI Conference on Human Factors in Computing Systems: 1290-1294"
+
+[[source]]
+key = "tufte-2001"
+kind = "book"
+authors = ["Edward R. Tufte"]
+year = 2001
+title = "The Visual Display of Quantitative Information (2nd edition)"
+venue = "Graphics Press"
+
+[[source]]
+key = "simpson-1951"
+kind = "paper"
+authors = ["E. H. Simpson"]
+year = 1951
+title = "The interpretation of interaction in contingency tables"
+venue = "Journal of the Royal Statistical Society, Series B 13(2): 238-241"
+
+[[source]]
+key = "bickel-hammel-oconnell-1975"
+kind = "paper"
+authors = ["P. J. Bickel", "E. A. Hammel", "J. W. O'Connell"]
+year = 1975
+title = "Sex bias in graduate admissions: Data from Berkeley"
+venue = "Science 187(4175): 398-404"

@@ -1,0 +1,68 @@
+id = "FIN-EX-012"
+title = "Backtest fills resting orders on touch, ignoring the queue"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["hft_latency_queue"]
+sources = ["harris-2003", "hasbrouck-2007", "budish-cramton-shim-2015"]
+
+[applies_when]
+text = "A backtest or simulator uses limit orders and decides when they fill."
+target_tags = ["backtest", "execution", "simulator"]
+
+[[context_needed]]
+fact = "fills_on_touch"
+type = "bool"
+source = "tool"
+description = "Whether a resting limit order is filled as soon as the price touches its level."
+
+[[context_needed]]
+fact = "queue_or_trade_through_modelled"
+type = "bool"
+source = "tool"
+description = "Whether the simulator requires trading through the level, or models queue position ahead of the order."
+
+[investigate]
+steps = [
+  "Read the simulator's fill rule for limit orders.",
+  "Rerun with fills only on trade-through and compare results.",
+]
+calcs = ["fill_rule_sensitivity"]
+
+[trigger]
+expr = "fills_on_touch and not queue_or_trade_through_modelled"
+text = "Resting orders fill whenever the price touches them, as if first in the queue."
+
+[finding]
+pattern = "The simulator fills resting orders on touch with no queue; results with fills only on trade-through are in the evidence."
+
+[question]
+pattern = "Which fill rule matches how your orders actually fill, so the backtest can use it?"
+why_it_matters = "Orders at a price fill in time priority; filling on touch assumes you are always first, and touches without fills are often the trades that would have won."
+
+[resolving_evidence]
+text = "A fill rule calibrated to real fill rates, or trade-through fills."
+
+[[reopen]]
+fact = "fills_on_touch"
+change = "any"
+
+[[fixtures]]
+name = "fill on touch"
+expect = "triggered"
+facts = { fills_on_touch = true, queue_or_trade_through_modelled = false }
+
+[[fixtures]]
+name = "trade-through rule"
+expect = "clear"
+facts = { fills_on_touch = false }
+
+[[fixtures]]
+name = "queue modelled"
+expect = "clear"
+facts = { fills_on_touch = true, queue_or_trade_through_modelled = true }
+
+[[fixtures]]
+name = "fill rule not read"
+expect = "insufficient_context"
+facts = { queue_or_trade_through_modelled = false }

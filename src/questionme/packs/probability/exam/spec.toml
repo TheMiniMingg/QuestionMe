@@ -1,0 +1,55 @@
+# Probability exam families. Fresh numbers each run; answers checked by the
+# tested calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 16
+
+[[family]]
+id = "PS-EX-01"
+judgement = "Choose and apply a multiple-testing correction, then say which results survive."
+setup = "A generated list of 10-60 raw p-values from signals tested on the same data."
+randomized = ["number of tests", "p-values", "target error rate"]
+correct_answer = "The surviving set under Holm (family-wise) and under Benjamini-Hochberg (FDR), and which control fits a screening use."
+answer_check = "calc:multiple_testing_correction"
+
+[[family]]
+id = "PS-EX-02"
+judgement = "Read a win rate from a small sample correctly."
+setup = "Generated trade counts (5-60) with wins, average win and average loss."
+randomized = ["trades", "wins", "average win", "average loss"]
+correct_answer = "The 95% Wilson interval, the breakeven rate, and whether the interval excludes breakeven."
+answer_check = "calc:wilson_interval"
+
+[[family]]
+id = "PS-EX-03"
+judgement = "Spot overlapping windows and pick a dependence-robust test."
+setup = "A generated backtest description and series with horizon and step, plus a naive t-statistic."
+randomized = ["horizon", "step", "series"]
+correct_answer = "Overlap identified, Newey-West lags at least the overlap, and the adjusted t-statistic."
+answer_check = "calc:newey_west_tstat"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-04"
+judgement = "Judge a best-of-N Sharpe ratio."
+setup = "Generated trial count, trial Sharpe variance, sample length, skew and kurtosis for the chosen strategy."
+randomized = ["trials", "variance", "length", "skew", "kurtosis"]
+correct_answer = "The deflated Sharpe ratio probability and whether it clears 95%."
+answer_check = "calc:deflated_sharpe_ratio"
+planted_flaw = true
+
+[[family]]
+id = "PS-EX-05"
+judgement = "Separate a conditional rate from its base rate."
+setup = "A generated contingency table of signal and outcome."
+randomized = ["cell counts", "wording of the claim"]
+correct_answer = "P(outcome given signal), P(outcome), the lift, and whether the claim swapped the conditional."
+answer_check = "calc:conditional_vs_base_rate"
+
+[[family]]
+id = "PS-EX-06"
+judgement = "Say what an average or a pooled total hides."
+setup = "A generated set of trade results or a two-way table where the mean and median disagree, one trade dominates, or subgroups reverse the pooled comparison."
+randomized = ["rows", "which distortion is planted", "group sizes"]
+correct_answer = "The distortion named (spread hidden, dominant contributor, or Simpson reversal) with the recomputed median, contribution share or stratified comparison."
+answer_check = "calc:summary_statistics"
+planted_flaw = true

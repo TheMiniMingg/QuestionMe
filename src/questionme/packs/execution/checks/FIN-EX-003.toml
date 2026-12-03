@@ -1,0 +1,68 @@
+id = "FIN-EX-003"
+title = "Market orders on wide option quotes"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["costs_and_fills"]
+sources = ["investor-gov-order-types", "mayhew-2002"]
+
+[applies_when]
+text = "Orders for options are placed or recommended, by a person or an automated agent."
+target_tags = ["options", "execution", "trade"]
+
+[[context_needed]]
+fact = "instrument"
+type = "str"
+source = "tool"
+description = "option or stock."
+
+[[context_needed]]
+fact = "order_type"
+type = "str"
+source = "tool"
+description = "market, limit, stop, stop_limit."
+
+[investigate]
+steps = [
+  "Read the order instructions or the agent's order fields.",
+  "For market orders, compute the price range a fill could reach from the quote and depth at the time.",
+]
+calcs = ["spread_stats"]
+
+[trigger]
+expr = "instrument == 'option' and order_type == 'market'"
+text = "Options are bought or sold at market."
+
+[finding]
+pattern = "Option orders are sent at market; the fill range implied by the quotes at the time is in the evidence."
+
+[question]
+pattern = "What is the worst price you would accept on these contracts, so it can be set as a limit?"
+why_it_matters = "A market order on a wide option quote can fill far from the mid, especially at the open or in fast markets."
+
+[resolving_evidence]
+text = "Limit orders with a stated price range."
+
+[[reopen]]
+fact = "order_type"
+change = "any"
+
+[[fixtures]]
+name = "market buy of calls"
+expect = "triggered"
+facts = { instrument = "option", order_type = "market" }
+
+[[fixtures]]
+name = "limit order"
+expect = "clear"
+facts = { instrument = "option", order_type = "limit" }
+
+[[fixtures]]
+name = "market order on liquid stock"
+expect = "clear"
+facts = { instrument = "stock", order_type = "market" }
+
+[[fixtures]]
+name = "order type unknown"
+expect = "insufficient_context"
+facts = { instrument = "option" }

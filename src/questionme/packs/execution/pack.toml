@@ -1,0 +1,15 @@
+id = "execution"
+name = "Market structure, microstructure, high-frequency trading and execution"
+version = "0.1.0"
+domain = 17
+wave = 1
+check_prefix = "FIN-EX"
+depends_on = ["core_reasoning", "probability", "derivatives"]
+summary = """
+What happens between a decision and a fill: paper fills against real fills on
+wide option spreads, unmeasured implementation shortfall, market orders and
+opening minutes, halts and early closes, size against displayed liquidity,
+unfilled signals counted as trades, who the order trades against (wholesalers,
+market makers, payment for order flow, auctions), adverse selection, and
+high-frequency traders' speed and queue position on the other side.
+"""

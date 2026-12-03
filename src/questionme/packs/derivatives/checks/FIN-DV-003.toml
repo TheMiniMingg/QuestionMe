@@ -1,0 +1,75 @@
+id = "FIN-DV-003"
+title = "Long premium through an event without modelling volatility crush"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["events_and_probabilities", "pricing_models"]
+sources = ["patell-wolfson-1979", "dubinsky-et-al-2019", "brenner-subrahmanyam-1988"]
+
+[applies_when]
+text = "A long option or debit spread is held through a scheduled event (earnings, a drug decision, an index event) before expiry."
+target_tags = ["options", "trade", "earnings", "event"]
+
+[[context_needed]]
+fact = "long_premium"
+type = "bool"
+source = "tool"
+description = "Whether the position is net long option premium (long vega)."
+
+[[context_needed]]
+fact = "event_before_expiry"
+type = "bool"
+source = "tool"
+description = "Whether a scheduled event falls before expiry (from a public calendar)."
+
+[[context_needed]]
+fact = "post_event_iv_modelled"
+type = "bool"
+source = "tool"
+description = "Whether the trade's expected P/L uses a post-event implied volatility (from the term structure) rather than today's."
+
+[investigate]
+steps = [
+  "Find the event date and confirm it falls before expiry.",
+  "Estimate the event move priced in from the at-the-money straddle and the IV term structure.",
+  "Reprice the position after the event at the ex-event IV for a range of moves; report the move needed to break even.",
+]
+calcs = ["implied_event_move", "ex_event_iv", "scenario_grid"]
+
+[trigger]
+expr = "long_premium and event_before_expiry and not post_event_iv_modelled"
+text = "The position pays for event volatility, and its P/L estimate assumes implied volatility stays where it is."
+
+[finding]
+pattern = "This position is long premium through a scheduled event, and its expected P/L keeps today's implied volatility; the move needed to break even after the volatility drop is in the evidence."
+
+[question]
+pattern = "Does your view call for a move bigger than the one already priced in, and what makes you expect it?"
+why_it_matters = "Implied volatility falls sharply once the event passes; a correct direction with a smaller-than-priced move still loses."
+
+[resolving_evidence]
+text = "A post-event repricing with the breakeven move compared with the priced-in move, and a reason to expect a larger one."
+
+[[reopen]]
+fact = "event_before_expiry"
+change = "any"
+
+[[fixtures]]
+name = "long calls through earnings at today's IV"
+expect = "triggered"
+facts = { long_premium = true, event_before_expiry = true, post_event_iv_modelled = false }
+
+[[fixtures]]
+name = "short premium position"
+expect = "clear"
+facts = { long_premium = false, event_before_expiry = true, post_event_iv_modelled = false }
+
+[[fixtures]]
+name = "post-event IV modelled"
+expect = "clear"
+facts = { long_premium = true, event_before_expiry = true, post_event_iv_modelled = true }
+
+[[fixtures]]
+name = "event calendar not checked"
+expect = "insufficient_context"
+facts = { long_premium = true, post_event_iv_modelled = false }

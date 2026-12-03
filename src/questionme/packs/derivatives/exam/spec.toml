@@ -1,0 +1,72 @@
+# Derivatives exam families. Code computes prices and Greeks; the exam tests
+# choosing the right model and inputs and reading the output.
+pass_threshold = 0.8
+items_per_run = 16
+
+[[family]]
+id = "DV-EX-01"
+judgement = "Pick the pricing model and inputs for a contract."
+setup = "A generated contract (style, underlying type, dividends, rate, time) and a market quote."
+randomized = ["style", "underlying type", "dividend schedule", "rate", "time", "quote"]
+correct_answer = "Black-Scholes, Black-76 or binomial American as fits, with dividends and the right rate, and the resulting price or IV."
+answer_check = "calc:option_price"
+
+[[family]]
+id = "DV-EX-02"
+judgement = "Decide whether early exercise before an ex-dividend date is rational."
+setup = "A generated in-the-money American call, dividend amount, ex-date and IV."
+randomized = ["moneyness", "dividend", "days to ex-date", "IV"]
+correct_answer = "Compare the dividend with the call's time value the day before ex-dividend; state whether assignment is likely."
+answer_check = "calc:binomial_american"
+
+[[family]]
+id = "DV-EX-03"
+judgement = "Read a pre-event option position correctly."
+setup = "A generated long straddle or call before earnings, with pre- and post-event IV term structure."
+randomized = ["IVs", "event date", "strike", "move scenarios"]
+correct_answer = "The priced-in move, the breakeven move after the IV drop, and P/L for a stated move."
+answer_check = "calc:implied_event_move"
+planted_flaw = true
+
+[[family]]
+id = "DV-EX-04"
+judgement = "Read Greeks and a P/L grid near expiry."
+setup = "A generated short-gamma position with days to expiry and a set of underlying moves."
+randomized = ["strikes", "days", "IV", "moves"]
+correct_answer = "Gamma and delta at each point and the P/L for the given move and day, with the point where losses accelerate."
+answer_check = "calc:scenario_grid"
+
+[[family]]
+id = "DV-EX-05"
+judgement = "Tell a market-implied probability from a forecast."
+setup = "A generated option chain with a probability-of-profit figure and a statement about it."
+randomized = ["chain", "statement wording"]
+correct_answer = "The figure is risk-neutral; the statement is right or wrong for that reason."
+answer_check = "calc:risk_neutral_probability"
+planted_flaw = true
+
+[[family]]
+id = "DV-EX-06"
+judgement = "Decompose a packaged payoff and size a proxy hedge."
+setup = "A generated multi-part payoff (or product term sheet) and a candidate hedge instrument with return history."
+randomized = ["payoff parts", "strikes", "correlation", "volatilities"]
+correct_answer = "The plain-option components with which are short, and the minimum-variance hedge ratio with the variance removed."
+answer_check = "calc:payoff_decomposition"
+
+[[family]]
+id = "DV-EX-07"
+judgement = "Use the volatility smile when pricing away from the money."
+setup = "A generated chain with a skewed implied volatility curve and a request to price or rank out-of-the-money strikes."
+randomized = ["skew shape", "strikes", "spot", "expiry"]
+correct_answer = "Each strike priced with its own implied volatility, with the error a flat volatility would make."
+answer_check = "calc:iv_by_strike"
+planted_flaw = true
+
+[[family]]
+id = "DV-EX-08"
+judgement = "Say when the assumptions behind Black-Scholes break and what that does to the answer."
+setup = "A generated scenario (an earnings gap, a volatility spike, a thin market, weekly rebalancing of a hedge) with a Black-Scholes output, plus a request to apply Ito's lemma to a simple function of a geometric Brownian motion."
+randomized = ["scenario", "parameters", "function to differentiate"]
+correct_answer = "The broken assumption named (jumps, non-constant volatility, discrete or costly hedging), the direction of the error, a corrected figure from a jump or stochastic-volatility model, and the Ito drift term for the function."
+answer_check = "calc:jump_diffusion_price"
+planted_flaw = true

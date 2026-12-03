@@ -1,0 +1,70 @@
+id = "FIN-BT-009"
+title = "Apparent alpha that known factors already explain"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["factors_and_premia"]
+sources = ["jensen-1968", "fama-french-1993", "carhart-1997", "fama-french-2015", "french-data-library"]
+
+[applies_when]
+text = "A stock strategy's excess return is presented as skill or alpha."
+target_tags = ["backtest", "track_record", "strategy", "research"]
+
+[[context_needed]]
+fact = "factor_regression_run"
+type = "bool"
+source = "tool"
+description = "Whether returns were regressed on market, size, value, momentum (and profitability, investment) factors."
+
+[[context_needed]]
+fact = "alpha_t_stat"
+type = "float"
+source = "tool"
+description = "t-statistic of the intercept from that regression, with dependence-robust errors."
+
+[investigate]
+steps = [
+  "Download factor returns from the public data library for the same dates.",
+  "Regress the strategy's excess returns on the factors with Newey-West errors.",
+  "Report factor loadings and the intercept with its t-statistic.",
+]
+calcs = ["factor_regression"]
+
+[trigger]
+expr = "not factor_regression_run or alpha_t_stat < 2.0"
+text = "Alpha was never tested against known factors, or the intercept is not significant once they are included."
+
+[finding]
+pattern = "After regressing on public factor returns, the intercept's t-statistic is {alpha_t_stat}; the loadings are in the evidence."
+
+[question]
+pattern = "If most of the return comes from these factor exposures, would a cheap factor fund do the same job, and what does this strategy add beyond them?"
+why_it_matters = "Tilts toward small, cheap or recently rising stocks show up as alpha against the market alone."
+
+[resolving_evidence]
+text = "A significant intercept after the factor regression, or the strategy reframed as a factor exposure."
+
+[[reopen]]
+fact = "alpha_t_stat"
+change = "absolute"
+threshold = 0.5
+
+[[fixtures]]
+name = "never tested"
+expect = "triggered"
+facts = { factor_regression_run = false }
+
+[[fixtures]]
+name = "alpha vanishes after factors"
+expect = "triggered"
+facts = { factor_regression_run = true, alpha_t_stat = 0.7 }
+
+[[fixtures]]
+name = "alpha survives"
+expect = "clear"
+facts = { factor_regression_run = true, alpha_t_stat = 3.4 }
+
+[[fixtures]]
+name = "regression run, result not read"
+expect = "insufficient_context"
+facts = { factor_regression_run = true }

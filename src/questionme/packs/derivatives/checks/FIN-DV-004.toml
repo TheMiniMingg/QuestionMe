@@ -1,0 +1,69 @@
+id = "FIN-DV-004"
+title = "Calendar versus trading time is unclear across non-trading days"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["pricing_models"]
+sources = ["french-roll-1986", "hull-2021"]
+
+[applies_when]
+text = "An option's value, theta or expected P/L is projected over a holding period that includes weekends or exchange holidays."
+target_tags = ["options", "engine", "pricing"]
+
+[[context_needed]]
+fact = "non_trading_days_in_hold"
+type = "int"
+source = "tool"
+description = "Weekend days and exchange holidays inside the projected holding period (from the exchange calendar)."
+
+[[context_needed]]
+fact = "time_basis_consistent"
+type = "bool"
+source = "tool"
+description = "Whether the code uses one stated convention for time to expiry (trading days for volatility, calendar days for rates, or a documented alternative) consistently in pricing and in projections."
+
+[investigate]
+steps = [
+  "Read how time to expiry is computed in pricing and in P/L projection code.",
+  "Count non-trading days in the holding period from the exchange calendar.",
+  "Reprice with each convention in the sandbox and report the difference in projected decay.",
+]
+calcs = ["time_to_expiry", "theta_projection"]
+
+[trigger]
+expr = "non_trading_days_in_hold > 0 and not time_basis_consistent"
+text = "The holding period spans non-trading days and the code mixes or leaves unstated how they count."
+
+[finding]
+pattern = "The holding period includes {non_trading_days_in_hold} non-trading days, and pricing and projection use different or unstated time conventions; the repriced decay under each convention is in the evidence."
+
+[question]
+pattern = "Which convention should this engine follow, so that its decay estimates over weekends and holidays match how you judge these trades?"
+why_it_matters = "Most variance arrives while markets are open, so counting weekend days as full days misstates decay and implied volatility."
+
+[resolving_evidence]
+text = "One documented convention used in both pricing and projection."
+
+[[reopen]]
+fact = "time_basis_consistent"
+change = "any"
+
+[[fixtures]]
+name = "Friday entry, mixed conventions"
+expect = "triggered"
+facts = { non_trading_days_in_hold = 2, time_basis_consistent = false }
+
+[[fixtures]]
+name = "intraday hold"
+expect = "clear"
+facts = { non_trading_days_in_hold = 0, time_basis_consistent = false }
+
+[[fixtures]]
+name = "consistent convention"
+expect = "clear"
+facts = { non_trading_days_in_hold = 3, time_basis_consistent = true }
+
+[[fixtures]]
+name = "code not read"
+expect = "insufficient_context"
+facts = { non_trading_days_in_hold = 2 }

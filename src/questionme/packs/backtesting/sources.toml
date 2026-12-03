@@ -1,0 +1,175 @@
+[[source]]
+key = "bailey-et-al-2014-pseudo"
+kind = "paper"
+authors = ["David H. Bailey", "Jonathan M. Borwein", "Marcos Lopez de Prado", "Qiji Jim Zhu"]
+year = 2014
+title = "Pseudo-mathematics and financial charlatanism: The effects of backtest overfitting on out-of-sample performance"
+venue = "Notices of the American Mathematical Society 61(5): 458-471"
+
+[[source]]
+key = "bailey-et-al-2017-pbo"
+kind = "paper"
+authors = ["David H. Bailey", "Jonathan M. Borwein", "Marcos Lopez de Prado", "Qiji Jim Zhu"]
+year = 2017
+title = "The probability of backtest overfitting"
+venue = "Journal of Computational Finance 20(4): 39-69"
+
+[[source]]
+key = "lopez-de-prado-2018"
+kind = "book"
+authors = ["Marcos Lopez de Prado"]
+year = 2018
+title = "Advances in Financial Machine Learning"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "brown-et-al-1992-survivorship"
+kind = "paper"
+authors = ["Stephen J. Brown", "William Goetzmann", "Roger G. Ibbotson", "Stephen A. Ross"]
+year = 1992
+title = "Survivorship bias in performance studies"
+venue = "Review of Financial Studies 5(4): 553-580"
+
+[[source]]
+key = "elton-gruber-blake-1996"
+kind = "paper"
+authors = ["Edwin J. Elton", "Martin J. Gruber", "Christopher R. Blake"]
+year = 1996
+title = "Survivor bias and mutual fund performance"
+venue = "Review of Financial Studies 9(4): 1097-1120"
+
+[[source]]
+key = "shumway-1997"
+kind = "paper"
+authors = ["Tyler Shumway"]
+year = 1997
+title = "The delisting bias in CRSP data"
+venue = "Journal of Finance 52(1): 327-340"
+
+[[source]]
+key = "croushore-stark-2001"
+kind = "paper"
+authors = ["Dean Croushore", "Tom Stark"]
+year = 2001
+title = "A real-time data set for macroeconomists"
+venue = "Journal of Econometrics 105(1): 111-130"
+
+[[source]]
+key = "alfred"
+kind = "docs"
+year = 2026
+title = "ALFRED: Archival Federal Reserve Economic Data (vintage data)"
+venue = "Federal Reserve Bank of St. Louis"
+url = "https://alfred.stlouisfed.org/"
+
+[[source]]
+key = "sec-form-10k"
+kind = "regulator"
+year = 2026
+title = "Fast answers: Form 10-K (filing deadlines by filer status)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/fast-answers/answers-form10khtm.html"
+
+[[source]]
+key = "mclean-pontiff-2016"
+kind = "paper"
+authors = ["R. David McLean", "Jeffrey Pontiff"]
+year = 2016
+title = "Does academic research destroy stock return predictability?"
+venue = "Journal of Finance 71(1): 5-32"
+
+[[source]]
+key = "novy-marx-velikov-2016"
+kind = "paper"
+authors = ["Robert Novy-Marx", "Mihail Velikov"]
+year = 2016
+title = "A taxonomy of anomalies and their trading costs"
+venue = "Review of Financial Studies 29(1): 104-147"
+
+[[source]]
+key = "harvey-liu-2015-backtesting"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Yan Liu"]
+year = 2015
+title = "Backtesting"
+venue = "Journal of Portfolio Management 42(1): 13-28"
+
+[[source]]
+key = "arnott-harvey-markowitz-2019"
+kind = "paper"
+authors = ["Rob Arnott", "Campbell R. Harvey", "Harry Markowitz"]
+year = 2019
+title = "A backtesting protocol in the era of machine learning"
+venue = "Journal of Financial Data Science 1(1): 64-74"
+
+[[source]]
+key = "sharpe-1964"
+kind = "paper"
+authors = ["William F. Sharpe"]
+year = 1964
+title = "Capital asset prices: A theory of market equilibrium under conditions of risk"
+venue = "Journal of Finance 19(3): 425-442"
+
+[[source]]
+key = "jensen-1968"
+kind = "paper"
+authors = ["Michael C. Jensen"]
+year = 1968
+title = "The performance of mutual funds in the period 1945-1964"
+venue = "Journal of Finance 23(2): 389-416"
+
+[[source]]
+key = "fama-french-1993"
+kind = "paper"
+authors = ["Eugene F. Fama", "Kenneth R. French"]
+year = 1993
+title = "Common risk factors in the returns on stocks and bonds"
+venue = "Journal of Financial Economics 33(1): 3-56"
+
+[[source]]
+key = "carhart-1997"
+kind = "paper"
+authors = ["Mark M. Carhart"]
+year = 1997
+title = "On persistence in mutual fund performance"
+venue = "Journal of Finance 52(1): 57-82"
+
+[[source]]
+key = "fama-french-2015"
+kind = "paper"
+authors = ["Eugene F. Fama", "Kenneth R. French"]
+year = 2015
+title = "A five-factor asset pricing model"
+venue = "Journal of Financial Economics 116(1): 1-22"
+
+[[source]]
+key = "french-data-library"
+kind = "docs"
+year = 2026
+title = "Kenneth R. French Data Library (factor returns)"
+venue = "Tuck School of Business, Dartmouth College"
+url = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html"
+
+[[source]]
+key = "coval-shumway-2001"
+kind = "paper"
+authors = ["Joshua D. Coval", "Tyler Shumway"]
+year = 2001
+title = "Expected option returns"
+venue = "Journal of Finance 56(3): 983-1009"
+
+[[source]]
+key = "carr-wu-2009"
+kind = "paper"
+authors = ["Peter Carr", "Liuren Wu"]
+year = 2009
+title = "Variance risk premiums"
+venue = "Review of Financial Studies 22(3): 1311-1341"
+
+[[source]]
+key = "ilmanen-2011"
+kind = "book"
+authors = ["Antti Ilmanen"]
+year = 2011
+title = "Expected Returns: An Investor's Guide to Harvesting Market Rewards"
+venue = "John Wiley & Sons"

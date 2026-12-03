@@ -1,0 +1,64 @@
+id = "FIN-EX-008"
+title = "Unfilled signals counted as trades"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["costs_and_fills"]
+sources = ["perold-1988"]
+
+[applies_when]
+text = "A track record is built from signals or picks, some of which were placed as orders that may not have filled."
+target_tags = ["track_record", "execution", "engine"]
+
+[[context_needed]]
+fact = "signals_in_record"
+type = "int"
+source = "tool"
+description = "Signals or picks counted in the record."
+
+[[context_needed]]
+fact = "signals_never_filled"
+type = "int"
+source = "tool"
+description = "Of those, signals whose order never filled at the recorded price (or was never placed), from order history."
+
+[investigate]
+steps = [
+  "Match each signal in the record with its order and fill.",
+  "Recompute the record using filled trades only, and separately the signals that missed.",
+]
+calcs = ["filled_only_record"]
+
+[trigger]
+expr = "signals_in_record > 0 and signals_never_filled > 0"
+text = "The record counts signals that never became filled trades."
+
+[finding]
+pattern = "{signals_never_filled} of {signals_in_record} signals in the record never filled at the recorded price; the filled-only record is in the evidence."
+
+[question]
+pattern = "Which record do you want to judge this engine on: the signal record or what was actually traded, and should missed fills change how orders are priced?"
+why_it_matters = "Missed fills are often the trades that would have won; counting them overstates what was achievable."
+
+[resolving_evidence]
+text = "The filled-only record reported, and missed fills tracked as part of shortfall."
+
+[[reopen]]
+fact = "signals_never_filled"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "a third never filled"
+expect = "triggered"
+facts = { signals_in_record = 30, signals_never_filled = 10 }
+
+[[fixtures]]
+name = "all filled"
+expect = "clear"
+facts = { signals_in_record = 30, signals_never_filled = 0 }
+
+[[fixtures]]
+name = "order history not matched"
+expect = "insufficient_context"
+facts = { signals_in_record = 30 }

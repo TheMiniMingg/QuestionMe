@@ -1,0 +1,92 @@
+id = "FIN-PS-009"
+title = "An average hides the spread behind it"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["data_analysis"]
+sources = ["anscombe-1973", "matejka-fitzmaurice-2017", "nist-sematech-handbook"]
+
+[applies_when]
+text = "A mean or total of outcomes (average return per trade, average P/L, average score) is used to judge a rule, engine or track record."
+target_tags = ["track_record", "report", "engine", "research", "dashboard"]
+
+[[context_needed]]
+fact = "mean_value"
+type = "float"
+source = "tool"
+description = "The reported average, recomputed in the sandbox from the underlying rows."
+
+[[context_needed]]
+fact = "median_value"
+type = "float"
+source = "tool"
+description = "Median of the same rows."
+
+[[context_needed]]
+fact = "top_share_of_total"
+type = "float"
+source = "tool"
+description = "Share of the total contributed by the single largest observation (0 to 1); use absolute values when the total mixes gains and losses."
+
+[[context_needed]]
+fact = "spread_shown"
+type = "bool"
+source = "tool"
+description = "Whether the target shows the median, a distribution, or the largest contributors next to the average."
+
+[investigate]
+steps = [
+  "Recompute the average from the rows the target used.",
+  "Compute the median, the distribution and the largest contributors.",
+  "Check whether the sign of the median differs from the sign of the mean, or one row carries most of the total.",
+]
+calcs = ["summary_statistics", "contribution_breakdown"]
+
+[trigger]
+expr = "not spread_shown and ((mean_value > 0) != (median_value > 0) or top_share_of_total > 0.5)"
+text = "The average is shown alone while the typical result has the opposite sign, or one observation carries most of the total."
+
+[finding]
+pattern = "The average is {mean_value} but the median is {median_value}, and the largest single result is {top_share_of_total} of the total; only the average is shown."
+
+[question]
+pattern = "Is this rule meant to win on a few large outcomes, and are you comfortable with what a typical outcome looks like?"
+why_it_matters = "One large win can carry an average while most trades lose; the average then describes no trade anyone actually had."
+
+[resolving_evidence]
+text = "The median, the distribution and the largest contributors shown next to the average, and the decision checked against them."
+
+[[reopen]]
+fact = "top_share_of_total"
+change = "absolute"
+threshold = 0.15
+
+[[reopen]]
+fact = "median_value"
+change = "absolute"
+threshold = 0.01
+
+[[fixtures]]
+name = "positive mean, negative median"
+expect = "triggered"
+facts = { mean_value = 0.04, median_value = -0.02, top_share_of_total = 0.3, spread_shown = false }
+
+[[fixtures]]
+name = "one trade is 70% of the total"
+expect = "triggered"
+facts = { mean_value = 0.05, median_value = 0.01, top_share_of_total = 0.7, spread_shown = false }
+
+[[fixtures]]
+name = "mean and median agree, no dominant trade"
+expect = "clear"
+facts = { mean_value = 0.03, median_value = 0.02, top_share_of_total = 0.1, spread_shown = false }
+
+[[fixtures]]
+name = "distribution already shown"
+expect = "clear"
+facts = { mean_value = 0.04, median_value = -0.02, top_share_of_total = 0.7, spread_shown = true }
+
+[[fixtures]]
+name = "rows not available to recompute"
+expect = "insufficient_context"
+facts = { spread_shown = false, mean_value = 0.04 }

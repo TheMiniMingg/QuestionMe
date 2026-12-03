@@ -1,0 +1,75 @@
+id = "FIN-DV-009"
+title = "Spread risk assumes the legs stay together"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["exercise_and_expiry"]
+sources = ["occ-odd", "hull-2021"]
+
+[applies_when]
+text = "A multi-leg option position (vertical, iron condor, calendar, diagonal) has a short American-style leg in the money."
+target_tags = ["options", "position", "risk"]
+
+[[context_needed]]
+fact = "multi_leg"
+type = "bool"
+source = "tool"
+description = "Whether the position has more than one option leg."
+
+[[context_needed]]
+fact = "short_leg_itm"
+type = "bool"
+source = "tool"
+description = "Whether any short leg is in the money."
+
+[[context_needed]]
+fact = "assignment_case_modelled"
+type = "bool"
+source = "tool"
+description = "Whether the risk view shows the position after the short leg alone is assigned (stock plus remaining options, margin effect)."
+
+[investigate]
+steps = [
+  "Identify short legs in the money and their style.",
+  "Compute the position after single-leg assignment: stock position, remaining options, margin required.",
+  "For calendars and diagonals, note that the long leg may expire later and does not settle against the assigned stock automatically.",
+]
+calcs = ["assignment_scenario"]
+
+[trigger]
+expr = "multi_leg and short_leg_itm and not assignment_case_modelled"
+text = "A short leg is in the money and the risk view assumes the spread stays intact."
+
+[finding]
+pattern = "A short leg of this spread is in the money; the position after single-leg assignment (stock, remaining options and margin) is in the evidence."
+
+[question]
+pattern = "If only the short leg is assigned, would you exercise the long leg, sell it, or hold the stock, and does your account have the margin for the interim position?"
+why_it_matters = "Maximum loss on paper assumes both legs reach expiry together; single-leg assignment creates an interim stock position and margin need."
+
+[resolving_evidence]
+text = "A stated action for the assignment case and confirmed margin headroom."
+
+[[reopen]]
+fact = "short_leg_itm"
+change = "any"
+
+[[fixtures]]
+name = "ITM short leg of call vertical"
+expect = "triggered"
+facts = { multi_leg = true, short_leg_itm = true, assignment_case_modelled = false }
+
+[[fixtures]]
+name = "short legs out of the money"
+expect = "clear"
+facts = { multi_leg = true, short_leg_itm = false, assignment_case_modelled = false }
+
+[[fixtures]]
+name = "assignment case shown"
+expect = "clear"
+facts = { multi_leg = true, short_leg_itm = true, assignment_case_modelled = true }
+
+[[fixtures]]
+name = "moneyness not computed"
+expect = "insufficient_context"
+facts = { multi_leg = true, assignment_case_modelled = false }

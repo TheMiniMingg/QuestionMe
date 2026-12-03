@@ -1,0 +1,69 @@
+id = "FIN-BT-002"
+title = "Today's universe used for the past (survivorship)"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["universe_and_survivorship"]
+sources = ["brown-et-al-1992-survivorship", "elton-gruber-blake-1996", "shumway-1997"]
+
+[applies_when]
+text = "A backtest or study runs over a list of instruments chosen at some point in time (an index, a watch list, a screen)."
+target_tags = ["backtest", "research", "universe"]
+
+[[context_needed]]
+fact = "universe_point_in_time"
+type = "bool"
+source = "tool"
+description = "Whether membership on each date is the membership known on that date."
+
+[[context_needed]]
+fact = "delisted_included"
+type = "bool"
+source = "tool"
+description = "Whether instruments that later delisted, merged or went bankrupt are included, with their delisting returns."
+
+[investigate]
+steps = [
+  "Find where the universe list comes from and when it was built.",
+  "Check whether any instrument in the period later delisted; if none appear, the list is probably today's survivors.",
+  "Where possible, rebuild point-in-time membership from public index changes and rerun.",
+]
+calcs = ["universe_rebuild"]
+
+[trigger]
+expr = "not universe_point_in_time or not delisted_included"
+text = "The universe is not point-in-time, or names that later failed are missing."
+
+[finding]
+pattern = "The universe is point-in-time: {universe_point_in_time}. Later-delisted names included: {delisted_included}."
+
+[question]
+pattern = "Would you have picked these same names at the start of the test, without knowing which ones would still be around today?"
+why_it_matters = "Testing only survivors leaves out the failures, which inflates returns and can fake persistence."
+
+[resolving_evidence]
+text = "A point-in-time universe with delisted names and their delisting returns, and the result rerun on it."
+
+[[reopen]]
+fact = "universe_point_in_time"
+change = "any"
+
+[[fixtures]]
+name = "current index members back to 2015"
+expect = "triggered"
+facts = { universe_point_in_time = false, delisted_included = false }
+
+[[fixtures]]
+name = "point-in-time but no delisting returns"
+expect = "triggered"
+facts = { universe_point_in_time = true, delisted_included = false }
+
+[[fixtures]]
+name = "clean point-in-time universe"
+expect = "clear"
+facts = { universe_point_in_time = true, delisted_included = true }
+
+[[fixtures]]
+name = "source of universe unknown"
+expect = "insufficient_context"
+facts = { delisted_included = true }

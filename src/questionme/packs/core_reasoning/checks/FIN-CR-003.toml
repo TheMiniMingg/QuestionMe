@@ -1,0 +1,64 @@
+id = "FIN-CR-003"
+title = "A claim is contradicted by its own cited evidence"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["evidence_and_falsifiability", "assumptions"]
+sources = ["nickerson-1998-confirmation", "heuer-1999-psychology"]
+
+[applies_when]
+text = "The target states claims and cites evidence for them (a note, a report, a dashboard, a commit message, a thesis)."
+target_tags = ["decision", "research", "report", "trade"]
+
+[[context_needed]]
+fact = "claims_checked"
+type = "int"
+source = "tool"
+description = "Claims whose cited evidence was opened and read."
+
+[[context_needed]]
+fact = "claims_contradicted"
+type = "int"
+source = "tool"
+description = "Of those, claims where the cited evidence shows the opposite direction, a different size, or a different period."
+
+[investigate]
+steps = [
+  "Open the evidence each claim cites and record what it actually shows (direction, size, period).",
+  "Recompute any number the claim quotes from the evidence in the sandbox.",
+  "Note claims whose evidence is missing as unknown rather than contradicted.",
+]
+
+[trigger]
+expr = "claims_checked > 0 and claims_contradicted > 0"
+text = "At least one claim says something its own cited evidence does not show."
+
+[finding]
+pattern = "{claims_contradicted} of {claims_checked} checked claims say something their own cited evidence does not show (each listed with what the evidence says)."
+
+[question]
+pattern = "Was the decision made on the claim as written, and does it still hold on what the evidence actually shows?"
+why_it_matters = "A decision built on a misread source fails exactly where the source said it would."
+
+[resolving_evidence]
+text = "The claim corrected to match the evidence, or newer evidence that supports the claim as written."
+
+[[reopen]]
+fact = "claims_contradicted"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "one claim reversed"
+expect = "triggered"
+facts = { claims_checked = 4, claims_contradicted = 1 }
+
+[[fixtures]]
+name = "all claims match"
+expect = "clear"
+facts = { claims_checked = 4, claims_contradicted = 0 }
+
+[[fixtures]]
+name = "contradiction count unknown"
+expect = "insufficient_context"
+facts = { claims_checked = 4 }

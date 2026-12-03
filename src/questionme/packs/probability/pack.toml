@@ -1,0 +1,14 @@
+id = "probability"
+name = "Probability, statistics and data analysis"
+version = "0.1.0"
+domain = 1
+wave = 1
+check_prefix = "FIN-PS"
+depends_on = ["core_reasoning"]
+summary = """
+The statistical core every market domain uses: many signals tested at once,
+tiny samples, overlapping windows, the best of many backtests, fat tails,
+uncalibrated probabilities, ignored base rates, sizing from a point estimate,
+and analysis that misleads: averages that hide the spread, charts that distort,
+and totals that reverse inside their subgroups.
+"""

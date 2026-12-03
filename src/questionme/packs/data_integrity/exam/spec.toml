@@ -1,0 +1,47 @@
+# Data quality exam families: find the planted data problem.
+pass_threshold = 0.8
+items_per_run = 16
+
+[[family]]
+id = "DI-EX-01"
+judgement = "Find a silent feed failure in run logs."
+setup = "Generated job logs and data timestamps where every run succeeds but the data stops changing for a stretch."
+randomized = ["gap start", "gap length", "noise in logs"]
+correct_answer = "The stale stretch, its length, and that error-only alerts would miss it."
+answer_check = "calc:freshness_history"
+planted_flaw = true
+
+[[family]]
+id = "DI-EX-02"
+judgement = "Spot missing-as-zero in an aggregation."
+setup = "A generated table with missing values and a score computed with a zero default."
+randomized = ["missing pattern", "weights", "aggregation"]
+correct_answer = "Which outputs change when missing is preserved, and by how much."
+answer_check = "calc:rerun_with_missing_preserved"
+planted_flaw = true
+
+[[family]]
+id = "DI-EX-03"
+judgement = "Spot carried values shown as fresh."
+setup = "A generated display snapshot with per-value source times and one page fetch time."
+randomized = ["which values are carried", "ages"]
+correct_answer = "The carried values and their real ages."
+answer_check = "calc:carried_value_scan"
+planted_flaw = true
+
+[[family]]
+id = "DI-EX-04"
+judgement = "Find a unit or scale mismatch."
+setup = "Generated producer and consumer field definitions with sample values, one pair mismatched."
+randomized = ["fields", "which pair", "kind of mismatch"]
+correct_answer = "The mismatched field, both units and the correction factor."
+answer_check = "calc:unit_range_scan"
+planted_flaw = true
+
+[[family]]
+id = "DI-EX-05"
+judgement = "Handle time zones and early closes."
+setup = "Generated timestamps across a daylight-saving change and a schedule over a holiday week."
+randomized = ["dates", "zones", "schedule"]
+correct_answer = "Correct UTC conversions and which scheduled runs fall on closed or early-close sessions."
+answer_check = "calc:calendar_replay"

@@ -1,0 +1,76 @@
+id = "FIN-PS-005"
+title = "Normal returns assumed where tails are fat"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["distributions_and_calibration"]
+sources = ["cont-2001", "mandelbrot-1963"]
+
+[applies_when]
+text = "A risk figure, probability or band is derived from a standard deviation under a normal assumption (VaR, sigma bands, probability of touch)."
+target_tags = ["risk", "engine", "options", "research"]
+
+[[context_needed]]
+fact = "normal_assumed"
+type = "bool"
+source = "tool"
+description = "Whether the calculation assumes normally distributed returns."
+
+[[context_needed]]
+fact = "excess_kurtosis"
+type = "float"
+source = "tool"
+description = "Sample excess kurtosis of the relevant returns, computed in the sandbox."
+
+[[context_needed]]
+fact = "skewness"
+type = "float"
+source = "tool"
+description = "Sample skewness of the relevant returns, computed in the sandbox."
+
+[investigate]
+steps = [
+  "Find where the figure is computed and whether it uses a normal quantile or sigma multiple.",
+  "Compute skewness and excess kurtosis of the returns over the same horizon.",
+  "Compare the normal-model tail probability with the empirical tail frequency.",
+]
+calcs = ["moments", "empirical_tail_frequency"]
+
+[trigger]
+expr = "normal_assumed and (excess_kurtosis > 1.0 or abs(skewness) > 0.5)"
+text = "A normal model is used on returns whose kurtosis or skew is far from normal."
+
+[finding]
+pattern = "The figure assumes normal returns, but the returns show excess kurtosis {excess_kurtosis} and skew {skewness}; the historical tail frequency is in the evidence."
+
+[question]
+pattern = "Does the decision still hold if losses beyond the modelled tail happen as often as they did historically?"
+why_it_matters = "Fat tails make extreme moves far more common than a normal model says, so normal-based risk figures understate losses."
+
+[resolving_evidence]
+text = "The empirical tail frequency or a fat-tailed model compared with the normal figure, and the decision checked against the larger one."
+
+[[reopen]]
+fact = "excess_kurtosis"
+change = "absolute"
+threshold = 1.0
+
+[[fixtures]]
+name = "sigma bands on fat-tailed single stock"
+expect = "triggered"
+facts = { normal_assumed = true, excess_kurtosis = 6.2, skewness = -0.3 }
+
+[[fixtures]]
+name = "close to normal"
+expect = "clear"
+facts = { normal_assumed = true, excess_kurtosis = 0.4, skewness = 0.1 }
+
+[[fixtures]]
+name = "empirical quantiles used"
+expect = "clear"
+facts = { normal_assumed = false, excess_kurtosis = 6.2, skewness = -0.3 }
+
+[[fixtures]]
+name = "moments not computed yet"
+expect = "insufficient_context"
+facts = { normal_assumed = true }

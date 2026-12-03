@@ -1,0 +1,69 @@
+id = "FIN-EX-010"
+title = "Limit fills judged without markouts"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["market_structure", "hft_latency_queue"]
+sources = ["glosten-milgrom-1985", "brogaard-hendershott-riordan-2014", "harris-2003"]
+
+[applies_when]
+text = "Passive limit orders are used, and their fills are counted as good executions because they were at or inside the spread."
+target_tags = ["execution", "track_record"]
+
+[[context_needed]]
+fact = "passive_fills"
+type = "int"
+source = "tool"
+description = "Number of fills from resting limit orders."
+
+[[context_needed]]
+fact = "markout_measured"
+type = "bool"
+source = "tool"
+description = "Whether the price move shortly after each fill (for example 1 and 5 minutes later) was measured."
+
+[investigate]
+steps = [
+  "Identify fills from resting limit orders.",
+  "Compute markouts: the mid price a short time after each fill against the fill price, signed by side.",
+]
+calcs = ["markouts"]
+
+[trigger]
+expr = "passive_fills >= 10 and not markout_measured"
+text = "There are enough passive fills to measure adverse selection, and nobody has."
+
+[finding]
+pattern = "{passive_fills} passive fills exist and markouts were not measured; the average move after each fill is in the evidence."
+
+[question]
+pattern = "If fills mostly come just before the price moves against you, should orders rest less long or be priced differently?"
+why_it_matters = "Resting orders tend to fill when the price is moving against them, so a good-looking fill price can still be a bad trade."
+
+[resolving_evidence]
+text = "Markouts measured and order placement adjusted if they are negative."
+
+[[reopen]]
+fact = "passive_fills"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "40 passive fills, no markouts"
+expect = "triggered"
+facts = { passive_fills = 40, markout_measured = false }
+
+[[fixtures]]
+name = "too few fills"
+expect = "clear"
+facts = { passive_fills = 3, markout_measured = false }
+
+[[fixtures]]
+name = "markouts tracked"
+expect = "clear"
+facts = { passive_fills = 40, markout_measured = true }
+
+[[fixtures]]
+name = "fill types unknown"
+expect = "insufficient_context"
+facts = { markout_measured = false }

@@ -1,0 +1,69 @@
+id = "FIN-DI-003"
+title = "Rule versions change mid-series without a version stamp"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["versions_time_and_identity"]
+sources = ["sculley-et-al-2015", "breck-et-al-2017"]
+
+[applies_when]
+text = "Stored outputs (signals, scores, picks, grades) accumulate over time while the code or settings producing them change."
+target_tags = ["data", "engine", "track_record", "system"]
+
+[[context_needed]]
+fact = "rule_changes_in_window"
+type = "int"
+source = "tool"
+description = "Code or settings changes to the producer within the stored window (from git and settings history)."
+
+[[context_needed]]
+fact = "records_carry_version"
+type = "bool"
+source = "tool"
+description = "Whether each stored record carries the code or settings version that produced it."
+
+[investigate]
+steps = [
+  "Read the producer's git and settings history for the stored window.",
+  "Check the stored schema for a version, commit or settings hash field.",
+  "Where missing, infer versions from timestamps and commit times and list ambiguous records.",
+]
+
+[trigger]
+expr = "rule_changes_in_window > 0 and not records_carry_version"
+text = "The producer changed during the window and stored records do not say which version made them."
+
+[finding]
+pattern = "The producer changed {rule_changes_in_window} times in this window and records carry no version; inferred versions and ambiguous records are in the evidence."
+
+[question]
+pattern = "Should history before the latest change be kept, relabelled, or excluded when this record is used to judge the current rules?"
+why_it_matters = "Without version stamps, a mixed history is read as one rule's record and changes in behaviour cannot be traced."
+
+[resolving_evidence]
+text = "A version field on every record from now on, and past records labelled by inferred version."
+
+[[reopen]]
+fact = "rule_changes_in_window"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "four changes, no stamp"
+expect = "triggered"
+facts = { rule_changes_in_window = 4, records_carry_version = false }
+
+[[fixtures]]
+name = "no changes"
+expect = "clear"
+facts = { rule_changes_in_window = 0, records_carry_version = false }
+
+[[fixtures]]
+name = "stamped"
+expect = "clear"
+facts = { rule_changes_in_window = 4, records_carry_version = true }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { records_carry_version = false }
