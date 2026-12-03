@@ -252,12 +252,11 @@ class ModelClient:
         try:
             try:
                 response = await impl.complete(request)
-            except ModelTransportError:
+            except ModelTransportError as exc:
                 # The request may have reached the provider and been billed, so the worst
                 # case is recorded as an estimate and still counts against the caps.
-                self._store.cost_records.add(
-                    self._failed_call_record(impl, request, price, started)
-                )
+                exc.cost = self._failed_call_record(impl, request, price, started)
+                self._store.cost_records.add(exc.cost)
                 raise
             record = self._cost_record(impl, request, response, base_url)
             self._store.cost_records.add(record)
@@ -270,6 +269,10 @@ class ModelClient:
         return call
 
     # -- helpers ---------------------------------------------------------------------------
+
+    def provider(self, kind: ProviderKind) -> ModelProvider:
+        """The provider adapter for ``kind``, built on first use."""
+        return self._provider(kind)
 
     def _provider(self, kind: ProviderKind) -> ModelProvider:
         with self._provider_lock:
@@ -289,6 +292,14 @@ class ModelClient:
         if kind is ProviderKind.OPENAI_COMPATIBLE:
             return is_local_url(self._settings.provider_config(kind).base_url)
         return False
+
+    def sources_allowed(self, kind: ProviderKind, sources: Iterable[str]) -> bool:
+        """Whether content from all of ``sources`` may be sent to ``kind``."""
+        try:
+            self._check_sources(kind, sources)
+        except SourcePolicyError:
+            return False
+        return True
 
     def _check_sources(self, kind: ProviderKind, sources: Iterable[str]) -> None:
         for source in sources:

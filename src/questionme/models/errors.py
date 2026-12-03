@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from questionme.models.base import ModelError
+
+if TYPE_CHECKING:
+    from questionme.schemas import CostRecord
 
 
 class ModelTransportError(ModelError):
@@ -12,3 +17,5 @@ class ModelTransportError(ModelError):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=True)
+        self.cost: CostRecord | None = None
+        """The estimated cost record the client wrote for this call, once it has."""

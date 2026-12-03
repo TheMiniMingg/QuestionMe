@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable, Iterable
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from questionme.config.settings import ProviderKind
 from questionme.models.base import (
     Message,
     ModelError,
@@ -26,8 +28,11 @@ from questionme.models.base import (
     ModelResponse,
     cost_record_for,
 )
-from questionme.review.budget import BudgetMeter
-from questionme.schemas import QuestionProvenance, content_hash
+from questionme.models.client import ModelClient as Gateway
+from questionme.models.client import SpendCapError
+from questionme.models.errors import ModelTransportError
+from questionme.review.budget import BudgetExhaustedError, BudgetMeter
+from questionme.schemas import BudgetUsage, QuestionProvenance, content_hash
 from questionme.store import Store
 
 #: Bumped when any review prompt changes meaningfully; stored on questions as prompt_id.
@@ -42,6 +47,17 @@ class StepOutput(BaseModel):
 
 class StepError(RuntimeError):
     """A model step failed (provider error or output that never validated)."""
+
+
+class SpendCapReachedError(BudgetExhaustedError):
+    """A spend cap from the user's settings refused the call. The loop treats it as the
+    review's budget being spent: it stops with what it has found."""
+
+    def __init__(self, cause: SpendCapError, meter: BudgetMeter | None) -> None:
+        self.usage = meter.usage() if meter is not None else BudgetUsage()
+        self.budget = meter.budget if meter is not None else None  # type: ignore[assignment]
+        self.cap_error = cause
+        RuntimeError.__init__(self, str(cause))
 
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
@@ -72,6 +88,9 @@ class ModelClient:
         review_id: str | None = None,
         max_tokens: int = 4096,
         temperature: float | None = 0.0,
+        gateway: Gateway | None = None,
+        provider_kind: ProviderKind | None = None,
+        sources: Callable[[], Iterable[str]] | None = None,
     ) -> None:
         self.provider = provider
         self.model = model
@@ -80,6 +99,13 @@ class ModelClient:
         self.review_id = review_id
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self.gateway = gateway
+        """The model layer's client (``questionme.models.ModelClient``). When set, every call
+        goes through it: spend caps and source policies are checked before the call and it
+        writes the one cost record. Without it (tests), the provider is called directly."""
+        self.provider_kind = provider_kind
+        self.sources = sources
+        """Names of the sources whose content may be in the next prompt, read per call."""
         self.exact_model: str | None = None
         """The exact model version from the latest response."""
         self.calls = 0
@@ -131,6 +157,8 @@ class ModelClient:
             max_tokens=self.max_tokens,
             temperature=self.temperature,
         )
+        if self.gateway is not None:
+            return await self._call_through_gateway(purpose, request)
         try:
             response = await self.provider.complete(request)
         except ModelError as exc:
@@ -143,6 +171,33 @@ class ModelClient:
         if self.meter is not None:
             self.meter.charge_cost(record.cost_usd)
         return response
+
+    async def _call_through_gateway(self, purpose: str, request: ModelRequest) -> ModelResponse:
+        assert self.gateway is not None
+        sources = sorted(set(self.sources())) if self.sources is not None else []
+        try:
+            call = await self.gateway.complete(
+                request, provider=self.provider_kind, sources=sources
+            )
+        except SpendCapError as exc:
+            # A user spend cap stops the review the same way its own budget does: nothing
+            # more is spent, so the loop does not reopen work that would be refused again.
+            if self.meter is not None:
+                self.meter.halt(str(exc))
+            raise SpendCapReachedError(exc, self.meter) from exc
+        except ModelTransportError as exc:
+            # The provider may have billed it: the gateway recorded an estimate, so the
+            # review's meter counts it too.
+            if self.meter is not None and exc.cost is not None:
+                self.meter.charge_cost(exc.cost.cost_usd)
+            raise StepError(f"{purpose}: model call failed: {exc}") from exc
+        except ModelError as exc:  # includes SourcePolicyError: this step fails, not the review
+            raise StepError(f"{purpose}: model call failed: {exc}") from exc
+        self.calls += 1
+        self.exact_model = call.response.model
+        if self.meter is not None:
+            self.meter.charge_cost(call.cost.cost_usd)
+        return call.response
 
     def provenance(
         self,

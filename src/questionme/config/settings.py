@@ -18,7 +18,7 @@ import tempfile
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationError, field_validator, model_validator
@@ -26,6 +26,9 @@ from pydantic import Field, ValidationError, field_validator, model_validator
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
 from questionme.schemas import QMModel
+
+if TYPE_CHECKING:
+    from questionme.connectors.registry import ConnectorSettings
 
 SETTINGS_FILENAME = "settings.json"
 SETTINGS_FORMAT_VERSION = 1
@@ -199,6 +202,24 @@ class Settings(QMModel):
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources
     without a policy may go to any configured model."""
+    connectors: dict[str, Any] = Field(default_factory=dict)
+    """What the user allowed QuestionMe to read: the fields of
+    ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
+    plain data so loading settings does not import every connector; validated on load."""
+
+    @field_validator("connectors")
+    @classmethod
+    def _valid_connectors(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if not value:
+            return value
+        from questionme.connectors.registry import ConnectorSettings
+
+        return ConnectorSettings.model_validate(value).model_dump(mode="json")
+
+    def connector_settings(self) -> ConnectorSettings:
+        from questionme.connectors.registry import ConnectorSettings
+
+        return ConnectorSettings.model_validate(self.connectors)
 
     @model_validator(mode="after")
     def _compatible_needs_url(self) -> Self:
@@ -238,7 +259,7 @@ class Settings(QMModel):
     def source_policy(self, source: str) -> SourcePolicy:
         best: tuple[int, SourcePolicy] | None = None
         for key, policy in self.source_policies.items():
-            covers = source == key or source.startswith(key + "/") or source.startswith(key + ":")
+            covers = source == key or source.startswith((key + "/", key + ":", key + "@"))
             if covers and (best is None or len(key) > best[0]):
                 best = (len(key), policy)
         return best[1] if best else SourcePolicy.ANY_MODEL

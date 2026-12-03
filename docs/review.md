@@ -114,6 +114,23 @@ from an `EngineConfig`:
 | `calc`, `sandbox` | W5 `CalcRegistry` and runner | tests use two fake tested functions |
 
 The MCP server and CLI get their engine from a factory: `service.set_engine_factory(...)`,
-or `QUESTIONME_ENGINE_FACTORY=module:function` (for example in the private repo). Until a
-factory exists, `review` explains that a model provider must be set up first. W2's `setup`
-is expected to install the default factory.
+or `QUESTIONME_ENGINE_FACTORY=module:function` (for example in the private repo). Otherwise,
+once `questionme setup` has saved a model, the default factory
+(`review.engine.default_engine_factory`) is used. It builds:
+
+- one model for the whole review, from settings (`step_models["review"]`, else
+  `default_model`; per-step entries such as `frame` do not apply inside a review, because
+  the exams that switch domains on are per model), called through
+  the model layer's `ModelClient`, so the user's spend caps and source policies apply to
+  every review call and each call writes exactly one cost record;
+- the connectors the user allowed in `settings.connectors` (W4's `build_registry`), plus
+  the free-data sources (FRED, Treasury, BLS and the others; SEC EDGAR once the SEC contact
+  is set; any listed in `free_data.disabled` left out), all read-only;
+- W5's calculation registry and sandbox, and W7's packs once W7's loader is installed.
+
+Each prompt is sent with the sources it may carry: every connector that returned something
+in this review, and each locator it read (without arguments). A `never` policy on a source
+refuses the call (the step fails; a review whose target is forbidden fails with that
+reason). A user spend cap stops the review the same way its own budget does: it stops with
+reason `budget` and keeps what it found. Until a model is saved, `review` explains that a
+model provider must be set up first.

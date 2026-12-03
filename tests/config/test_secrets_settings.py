@@ -185,3 +185,32 @@ def test_corrupt_settings_file_is_a_clear_error(isolated_data_dir: Path) -> None
     settings_path().write_text("{not json")
     with pytest.raises(SettingsError, match="not valid"):
         load_settings()
+
+
+# Fake values, built at runtime so no key-shaped literal sits in the repo.
+GH_VALUE = "env-" + "gh"
+MINE_VALUE = "env-" + "mine"
+
+
+def test_lookup_by_the_name_a_setting_gives() -> None:
+    ring = MemoryKeyring()
+    ring.set_password("questionme", "mingstreet_readonly", "kc-" + "value")
+    store = SecretStore(
+        environ={"GITHUB_TOKEN": GH_VALUE, "MY_TOKEN": MINE_VALUE},
+        keyring_backend=ring,
+    )
+    assert store.lookup("GITHUB_TOKEN") == GH_VALUE
+    assert store.lookup("github_token") == GH_VALUE
+    assert store.lookup("MY_TOKEN") == MINE_VALUE
+    assert store.lookup("mingstreet_readonly") == "kc-" + "value"
+    assert store.lookup("missing") is None
+    assert store.lookup("two words") is None
+
+
+def test_connector_settings_are_validated_and_kept_plain(isolated_data_dir: Path) -> None:
+    s = Settings(connectors={"github_repos": ["owner/repo"], "web_domains": ["example.com"]})
+    save_settings(s)
+    loaded = load_settings()
+    assert loaded.connector_settings().github_repos == ["owner/repo"]
+    with pytest.raises(ValidationError):
+        Settings(connectors={"no_such_field": 1})
