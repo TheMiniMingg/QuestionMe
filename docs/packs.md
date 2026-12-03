@@ -5,8 +5,9 @@ in the roadmap's policy format, and an exam spec. Packs hold knowledge and
 checks, not ready-made questions. Code computes every number a check uses.
 
 The public packs live in `src/questionme/packs/<pack_id>/`. Private packs (for
-example Mingstreet-specific knowledge) live in a private repo and are loaded
-with `load_packs([path, ...])`; they never go in this repo.
+example Mingstreet-specific knowledge) live in a private repo and never go in
+this repo. Load them beside the built-in ones, so their `depends_on` resolves:
+`load_packs([*builtin_pack_dirs(), private_path])`.
 
 ## Layout
 

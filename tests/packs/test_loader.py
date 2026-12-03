@@ -162,3 +162,74 @@ def test_render_fills_known_and_keeps_unknown_placeholders() -> None:
     cr001 = packs["core_reasoning"].check("FIN-CR-001")
     text = cr001.render_finding({"key_assumptions": 3})
     assert "of 3 assumptions" in text and "{key_assumptions_sourced}" in text
+
+
+def test_star_and_numbered_bullets_must_cite(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    doc = root / "knowledge" / "edge_cases.md"
+    doc.write_text(doc.read_text() + "* Uncited star claim.\n1. Uncited numbered claim.\n")
+    found = [p for p in problems(root) if "uncited claim" in p]
+    assert len(found) == 2
+
+
+def test_empty_check_file_is_rejected(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    (root / "checks" / "FIN-CR-999.toml").write_text("# truncated\n")
+    assert any("empty check file" in p for p in problems(root))
+
+
+def test_manifest_name_and_summary_are_required(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    manifest = root / "pack.toml"
+    text = manifest.read_text()
+    manifest.write_text(
+        text.replace('name = "Core reasoning: logic, edge cases and assumptions"\n', "")
+    )
+    assert any("'name'" in p for p in problems(root))
+
+
+def test_same_pack_id_twice_is_rejected(tmp_path: Path) -> None:
+    a = copy_core(tmp_path / "a")
+    b = copy_core(tmp_path / "b")
+    with pytest.raises(PackError, match="declared by both"):
+        load_packs([a, b])
+
+
+def test_bad_manifest_in_load_packs_is_a_pack_error(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    manifest = root / "pack.toml"
+    manifest.write_text(manifest.read_text() + 'depends_on = "probability"\n')
+    with pytest.raises(PackError, match="depends_on"):
+        load_packs([root])
+    manifest.write_text("id = [unclosed\n")
+    with pytest.raises(PackError):
+        load_packs([root])
+    manifest.unlink()
+    with pytest.raises(PackError, match="missing"):
+        load_packs([root])
+
+
+def test_reopen_with_wrong_fact_type_is_a_typed_error() -> None:
+    from questionme.packs.loader import FactTypeError
+
+    packs = {p.id: p for p in load_packs()}
+    ps002 = packs["probability"].check("FIN-PS-002")
+    with pytest.raises(FactTypeError):
+        ps002.should_reopen({"n_outcomes": "12"}, {"n_outcomes": "20"})
+
+
+def test_private_packs_load_beside_builtin_ones(tmp_path: Path) -> None:
+    private = tmp_path / "private_pack"
+    shutil.copytree(CORE, private)
+    manifest = private / "pack.toml"
+    text = manifest.read_text().replace('id = "core_reasoning"', 'id = "private_pack"')
+    manifest.write_text(
+        text.replace('check_prefix = "FIN-CR"', 'check_prefix = "PRV-CR"')
+        + ('depends_on = ["core_reasoning"]\n')
+    )
+    for f in (private / "checks").glob("*.toml"):
+        new = f.with_name(f.name.replace("FIN-CR", "PRV-CR"))
+        new.write_text(f.read_text().replace("FIN-CR", "PRV-CR"))
+        f.unlink()
+    packs = load_packs([*builtin_pack_dirs(), private])
+    assert "private_pack" in {p.id for p in packs}

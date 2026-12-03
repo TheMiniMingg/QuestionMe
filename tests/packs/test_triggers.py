@@ -93,3 +93,17 @@ def test_type_errors_are_authoring_bugs() -> None:
 def test_bool_is_not_a_number() -> None:
     with pytest.raises(ExpressionError):
         outcome("a > 0", a=True)
+
+
+@pytest.mark.parametrize("expr", ["max(a) > 1", "min(a) > 1", "abs(a, b) > 1", "abs() > 1"])
+def test_function_arity_is_checked_at_parse(expr: str) -> None:
+    with pytest.raises(ExpressionError):
+        parse(expr)
+
+
+def test_membership_uses_the_same_type_rules_as_equality() -> None:
+    with pytest.raises(ExpressionError):
+        outcome("k in ['mid', 'last']", k=3)
+    with pytest.raises(ExpressionError):
+        outcome("flag in [1]", flag=True)
+    assert outcome("n in [1, 2.0]", n=2) is Outcome.TRIGGERED

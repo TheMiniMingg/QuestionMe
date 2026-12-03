@@ -38,6 +38,7 @@ from questionme.packs.triggers import (
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 SOURCE_KEY = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 CITATION = re.compile(r"\[@([a-z0-9][a-z0-9-]*)\]")
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
@@ -74,6 +75,14 @@ class PackError(ValueError):
         super().__init__(f"pack {pack!r} is invalid:\n  - {joined}")
 
 
+class FactTypeError(TypeError):
+    """A fact arrived with a type its check did not declare (a tool bug)."""
+
+
+def _is_number(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 @dataclass(frozen=True)
 class Source:
     key: str
@@ -107,6 +116,10 @@ class ReopenRule:
             return True  # a fact we lacked is now known
         if self.change == "any":
             return before != after
+        if not (_is_number(before) and _is_number(after)):
+            raise FactTypeError(
+                f"reopen rule on {self.fact!r} needs numbers, got {before!r} and {after!r}"
+            )
         assert isinstance(before, (int, float)) and isinstance(after, (int, float))
         delta = abs(float(after) - float(before))
         if self.change == "absolute":
@@ -329,7 +342,7 @@ def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeDoc]:
                 problems.append(f"knowledge/{f.name}: uncited claim: {bullet[:80]!r}")
             cites.update(found)
         for line in lines[1:]:
-            if not line.strip().startswith("- ") and not line.startswith("  "):
+            if not BULLET.match(line.strip()) and not line.startswith("  "):
                 cites.update(CITATION.findall(line))
         docs.append(KnowledgeDoc(f.stem, title, text, frozenset(cites)))
     return docs
@@ -341,7 +354,7 @@ def _bullets(lines: list[str]) -> list[str]:
     current: list[str] | None = None
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("- "):
+        if BULLET.match(stripped):
             if current:
                 out.append(" ".join(current))
             current = [stripped]
@@ -361,9 +374,11 @@ def _load_check(
 ) -> Check | None:
     before = len(problems)
     raw = _read_toml(path, problems)
-    if not raw:
-        return None
     where = f"checks/{path.name}"
+    if not raw:
+        if len(problems) == before:
+            problems.append(f"{where}: empty check file")
+        return None
     cid = _str(raw, "id", where, problems)
     if cid and path.stem != cid:
         problems.append(f"{where}: file name must equal id {cid!r}")
@@ -598,6 +613,8 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
     if wave not in (1, 2, 3):
         problems.append("pack.toml: wave must be 1, 2 or 3")
         wave = 0
+    name = _str(manifest, "name", "pack.toml", problems)
+    summary = _str(manifest, "summary", "pack.toml", problems)
     prefix = _str(manifest, "check_prefix", "pack.toml", problems)
     depends = (
         _strs(manifest, "depends_on", "pack.toml", problems) if "depends_on" in manifest else ()
@@ -637,11 +654,11 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
         raise PackError(pid or root.name, problems)
     return Pack(
         id=pid,
-        name=_str(manifest, "name", "pack.toml", problems),
+        name=name,
         version=version,
         domain=int(domain),
         wave=int(wave),
-        summary=_str(manifest, "summary", "pack.toml", problems),
+        summary=summary,
         check_prefix=prefix,
         depends_on=depends,
         path=root,
@@ -667,9 +684,15 @@ def load_packs(dirs: Iterable[Path | str] | None = None) -> list[Pack]:
     paths = [Path(d) for d in (dirs if dirs is not None else builtin_pack_dirs())]
     manifests: dict[str, tuple[Path, tuple[str, ...]]] = {}
     for p in paths:
-        with (p / "pack.toml").open("rb") as fh:
-            m = tomllib.load(fh)
-        manifests[str(m.get("id", p.name))] = (p, tuple(m.get("depends_on", [])))
+        problems: list[str] = []
+        m = _read_toml(p / "pack.toml", problems)
+        pid = _str(m, "id", "pack.toml", problems) if m else ""
+        deps = _strs(m, "depends_on", "pack.toml", problems) if "depends_on" in m else ()
+        if problems:
+            raise PackError(pid or p.name, [f"{p}: {msg}" for msg in problems])
+        if pid in manifests:
+            raise PackError(pid, [f"pack id {pid!r} declared by both {manifests[pid][0]} and {p}"])
+        manifests[pid] = (p, deps)
     order: list[str] = []
     visiting: set[str] = set()
 

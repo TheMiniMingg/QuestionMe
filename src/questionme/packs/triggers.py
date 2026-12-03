@@ -146,8 +146,12 @@ def _validate(node: ast.AST, names: set[str], source: str) -> None:
     elif isinstance(node, ast.Call):
         if not isinstance(node.func, ast.Name) or node.func.id not in _ALLOWED_FUNCS:
             raise ExpressionError(f"function call not allowed in {source!r}")
-        if node.keywords or not node.args:
+        if node.keywords or any(isinstance(a, ast.Starred) for a in node.args):
             raise ExpressionError(f"bad call to {node.func.id!r} in {source!r}")
+        n_args = len(node.args)
+        if (node.func.id == "abs" and n_args != 1) or (node.func.id != "abs" and n_args < 2):
+            wanted = "one argument" if node.func.id == "abs" else "two or more arguments"
+            raise ExpressionError(f"{node.func.id}() takes {wanted} in {source!r}")
         for a in node.args:
             _validate(a, names, source)
     else:
@@ -252,17 +256,24 @@ def _check_comparable(left: object, right: object, op: ast.cmpop) -> None:
     if isinstance(op, (ast.In, ast.NotIn)):
         if not isinstance(right, tuple):
             raise ExpressionError(f"'in' needs a literal list, got {right!r}")
+        for element in right:
+            _check_equality_types(left, element)
         return
     if isinstance(op, (ast.Eq, ast.NotEq)):
-        if type(left) is bool or type(right) is bool:
-            if type(left) is not type(right):
-                raise ExpressionError(f"cannot compare {left!r} with {right!r}")
-            return
-        if isinstance(left, str) != isinstance(right, str):
-            raise ExpressionError(f"cannot compare {left!r} with {right!r}")
+        _check_equality_types(left, right)
         return
     if not (_is_number(left) and _is_number(right)):
         raise ExpressionError(f"ordering needs numbers, got {left!r} and {right!r}")
+
+
+def _check_equality_types(left: object, right: object) -> None:
+    """Equality only between like kinds: bool with bool, str with str, number with number."""
+    if type(left) is bool or type(right) is bool:
+        if type(left) is not type(right):
+            raise ExpressionError(f"cannot compare {left!r} with {right!r}")
+        return
+    if isinstance(left, str) != isinstance(right, str):
+        raise ExpressionError(f"cannot compare {left!r} with {right!r}")
 
 
 @dataclass(frozen=True)
