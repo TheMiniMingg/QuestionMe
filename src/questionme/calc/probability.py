@@ -263,6 +263,11 @@ class PowerOutput(CalcOutput):
     """A non-significant result only rules out an effect the test had high power to find."""
 
 
+def _scalar(value: object) -> float:
+    """A float from a statsmodels result, which is sometimes a one-element array."""
+    return float(np.asarray(value, dtype=float).reshape(-1)[0])
+
+
 @calc("stats.power_analysis")
 def power_analysis(inputs: PowerInput) -> PowerOutput:
     """Statistical power, the minimum detectable effect and the sample size needed, so a
@@ -301,7 +306,7 @@ def power_analysis(inputs: PowerInput) -> PowerOutput:
         )
 
     pw = power_at(i.effect_size) if i.effect_size is not None else None
-    mde_std = float(
+    mde_std = _scalar(
         eng.solve_power(
             effect_size=None,
             **{nk: i.n},
@@ -320,7 +325,7 @@ def power_analysis(inputs: PowerInput) -> PowerOutput:
     need = None
     if i.effect_size is not None and std_effect(i.effect_size) != 0:
         need = math.ceil(
-            float(
+            _scalar(
                 eng.solve_power(
                     effect_size=abs(std_effect(i.effect_size)),
                     **{nk: None},
