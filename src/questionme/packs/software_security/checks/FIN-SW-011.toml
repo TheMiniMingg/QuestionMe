@@ -1,0 +1,64 @@
+id = "FIN-SW-011"
+title = "A credential can do more than its job needs"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["secrets_access_and_input"]
+sources = ["saltzer-schroeder-1975", "nist-sp-800-218"]
+
+[applies_when]
+text = "The target uses tokens, keys or service accounts (broker, data, cloud, GitHub, model API)."
+target_tags = ["code", "system", "broker", "agent", "automation"]
+
+[[context_needed]]
+fact = "credentials_reviewed"
+type = "int"
+source = "tool"
+description = "Credentials whose granted scopes and actual use were compared."
+
+[[context_needed]]
+fact = "credentials_broader_than_used"
+type = "int"
+source = "tool"
+description = "Credentials granted more than the code uses (for example write or trade scope where only read is used)."
+
+[investigate]
+steps = [
+  "List each credential and its granted scopes, where the provider lets them be read.",
+  "List the calls the code makes with it.",
+  "Mark scopes granted but never used.",
+]
+
+[trigger]
+expr = "credentials_reviewed > 0 and credentials_broader_than_used > 0"
+text = "Some credentials grant more than the code uses."
+
+[finding]
+pattern = "Credentials reviewed: {credentials_reviewed}. Broader than their use: {credentials_broader_than_used}, each with the unused scopes."
+
+[question]
+pattern = "Do you plan to use any of these extra permissions soon, or can they be removed now?"
+why_it_matters = "A leaked or misused credential can do everything it is allowed to, not just what the code does."
+
+[resolving_evidence]
+text = "Each credential reduced to the scopes its code uses."
+
+[[reopen]]
+fact = "credentials_broader_than_used"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "read job holds trade scope"
+expect = "triggered"
+facts = { credentials_reviewed = 5, credentials_broader_than_used = 1 }
+
+[[fixtures]]
+name = "least privilege"
+expect = "clear"
+facts = { credentials_reviewed = 5, credentials_broader_than_used = 0 }
+
+[[fixtures]]
+name = "scopes unreadable"
+expect = "insufficient_context"
+facts = { credentials_reviewed = 5 }

@@ -1,0 +1,65 @@
+id = "FIN-DE-003"
+title = "A cache can serve data after its source changed"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["transport_and_caching"]
+sources = ["kleppmann-2017", "beyer-et-al-2016-sre"]
+
+[applies_when]
+text = "The system caches fetched or computed data (files, memory, CDN, database tables)."
+target_tags = ["data", "pipeline", "system", "engine", "dashboard"]
+
+[[context_needed]]
+fact = "caches_reviewed"
+type = "int"
+source = "tool"
+description = "Caches found and read."
+
+[[context_needed]]
+fact = "caches_without_invalidation"
+type = "int"
+source = "tool"
+description = "Caches with no expiry or invalidation tied to the source changing, or whose hits do not carry the data's age."
+
+[investigate]
+steps = [
+  "List every cache layer.",
+  "Read expiry, invalidation and key rules for each.",
+  "Change a source in a test and see whether the cache serves the old value, and with what time.",
+]
+calcs = ["freshness_history", "carried_value_scan"]
+
+[trigger]
+expr = "caches_reviewed > 0 and caches_without_invalidation > 0"
+text = "A cache can keep serving old data with no sign of its age."
+
+[finding]
+pattern = "Caches reviewed: {caches_reviewed}. Without invalidation or age on hits: {caches_without_invalidation}, each with its longest observed staleness."
+
+[question]
+pattern = "How old can the data from each of these caches be before you would act differently on it?"
+why_it_matters = "A stale cache returns a valid-looking value; without its age, nothing downstream can tell it is old."
+
+[resolving_evidence]
+text = "Every cache with an expiry or source-version key, and its data age carried to the output."
+
+[[reopen]]
+fact = "caches_without_invalidation"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "CDN with no purge"
+expect = "triggered"
+facts = { caches_reviewed = 4, caches_without_invalidation = 1 }
+
+[[fixtures]]
+name = "all keyed by source version"
+expect = "clear"
+facts = { caches_reviewed = 4, caches_without_invalidation = 0 }
+
+[[fixtures]]
+name = "not read"
+expect = "insufficient_context"
+facts = { caches_reviewed = 4 }

@@ -1,0 +1,74 @@
+id = "FIN-DE-004"
+title = "Critical feeds depend on one provider"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["transport_and_caching"]
+sources = ["kleppmann-2017", "sculley-et-al-2015"]
+
+[applies_when]
+text = "The system uses several data feeds that are treated as separate or as confirmations of each other."
+target_tags = ["data", "pipeline", "system", "engine"]
+
+[[context_needed]]
+fact = "critical_feeds"
+type = "int"
+source = "tool"
+description = "Feeds whose loss or error would change a decision."
+
+[[context_needed]]
+fact = "critical_feeds_on_top_provider"
+type = "int"
+source = "tool"
+description = "Of those, feeds that come (directly or through a reseller) from the single most-used upstream provider."
+
+[investigate]
+steps = [
+  "List critical feeds.",
+  "Trace each to its ultimate upstream provider, including resellers and wrappers.",
+  "Count how many share the most common upstream.",
+]
+
+[trigger]
+expr = "critical_feeds >= 2 and critical_feeds_on_top_provider / critical_feeds >= 0.5"
+text = "Half or more of the critical feeds come from one upstream provider."
+
+[finding]
+pattern = "Critical feeds: {critical_feeds}. From the same upstream provider: {critical_feeds_on_top_provider}."
+
+[question]
+pattern = "Is that provider one you are willing to depend on alone, or should one of these feeds move to a second source?"
+why_it_matters = "Feeds from the same upstream fail together and repeat the same errors, so cross-checking them proves little."
+
+[resolving_evidence]
+text = "Independent providers for cross-checks, or the shared dependency stated and monitored."
+
+[[reopen]]
+fact = "critical_feeds_on_top_provider"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "critical_feeds"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "three of four via one vendor"
+expect = "triggered"
+facts = { critical_feeds = 4, critical_feeds_on_top_provider = 3 }
+
+[[fixtures]]
+name = "spread out"
+expect = "clear"
+facts = { critical_feeds = 4, critical_feeds_on_top_provider = 1 }
+
+[[fixtures]]
+name = "one feed"
+expect = "clear"
+facts = { critical_feeds = 1, critical_feeds_on_top_provider = 1 }
+
+[[fixtures]]
+name = "providers not traced"
+expect = "insufficient_context"
+facts = { critical_feeds = 4 }

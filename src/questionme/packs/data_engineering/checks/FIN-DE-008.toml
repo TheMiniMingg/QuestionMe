@@ -1,0 +1,64 @@
+id = "FIN-DE-008"
+title = "A fetch silently returns only part of the data"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["transport_and_caching"]
+sources = ["github-rest-pagination"]
+
+[applies_when]
+text = "The system reads from APIs or files that page, limit or truncate results."
+target_tags = ["data", "pipeline", "system", "engine"]
+
+[[context_needed]]
+fact = "paged_fetches"
+type = "int"
+source = "tool"
+description = "Fetches from paged, limited or truncating sources."
+
+[[context_needed]]
+fact = "fetches_that_can_truncate"
+type = "int"
+source = "tool"
+description = "Of those, fetches that do not follow every page, check a returned count, or detect a hit limit."
+
+[investigate]
+steps = [
+  "List paged or limited sources.",
+  "Read how each fetch follows pages and detects limits.",
+  "Compare fetched counts with the source's reported totals on a sample.",
+]
+
+[trigger]
+expr = "paged_fetches > 0 and fetches_that_can_truncate > 0"
+text = "Some fetches can stop at the first page or a limit without saying so."
+
+[finding]
+pattern = "Paged or limited fetches: {paged_fetches}. Able to truncate silently: {fetches_that_can_truncate}."
+
+[question]
+pattern = "If one of these returns partial data, should the run stop, or continue with the output marked incomplete?"
+why_it_matters = "A partial result looks like a complete one with fewer items, so a missing stock or a missing day is never noticed."
+
+[resolving_evidence]
+text = "Every paged fetch follows all pages and checks the count against the source's total."
+
+[[reopen]]
+fact = "fetches_that_can_truncate"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "first page only"
+expect = "triggered"
+facts = { paged_fetches = 6, fetches_that_can_truncate = 1 }
+
+[[fixtures]]
+name = "all paged"
+expect = "clear"
+facts = { paged_fetches = 6, fetches_that_can_truncate = 0 }
+
+[[fixtures]]
+name = "not read"
+expect = "insufficient_context"
+facts = { paged_fetches = 6 }

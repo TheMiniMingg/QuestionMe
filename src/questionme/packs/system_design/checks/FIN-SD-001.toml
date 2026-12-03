@@ -1,0 +1,64 @@
+id = "FIN-SD-001"
+title = "A single component can stop a critical output"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["failure_and_redundancy"]
+sources = ["cook-1998", "aws-well-architected-reliability"]
+
+[applies_when]
+text = "A system produces outputs someone relies on (signals, picks, reports, alerts, prices)."
+target_tags = ["system", "engine", "pipeline", "code", "scheduler"]
+
+[[context_needed]]
+fact = "critical_outputs_traced"
+type = "int"
+source = "tool"
+description = "Critical outputs whose dependency chain was traced end to end."
+
+[[context_needed]]
+fact = "single_points_of_failure"
+type = "int"
+source = "tool"
+description = "Components whose failure alone stops one of those outputs, with no fallback and no alert."
+
+[investigate]
+steps = [
+  "Trace each critical output back through its jobs, services, feeds, credentials and hosts.",
+  "Mark each component whose failure alone stops the output.",
+  "Check whether each has a fallback, a redundant copy, or an alert that fires when it fails.",
+]
+
+[trigger]
+expr = "critical_outputs_traced > 0 and single_points_of_failure > 0"
+text = "At least one component can stop a critical output on its own, with no fallback or alert."
+
+[finding]
+pattern = "Critical outputs traced: {critical_outputs_traced}. Components that can stop one alone, with no fallback or alert: {single_points_of_failure}. Each is listed with what it stops."
+
+[question]
+pattern = "Which of these outputs must keep running when that component fails, and which can wait until it is fixed?"
+why_it_matters = "An output with a single point of failure stops at the worst time, and without an alert nobody knows until a decision is made on missing data."
+
+[resolving_evidence]
+text = "Each critical output has a fallback, redundancy, or an alert tested by a planned failure."
+
+[[reopen]]
+fact = "single_points_of_failure"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "one feed with no fallback"
+expect = "triggered"
+facts = { critical_outputs_traced = 6, single_points_of_failure = 1 }
+
+[[fixtures]]
+name = "every critical output covered"
+expect = "clear"
+facts = { critical_outputs_traced = 6, single_points_of_failure = 0 }
+
+[[fixtures]]
+name = "not yet traced"
+expect = "insufficient_context"
+facts = { critical_outputs_traced = 6 }

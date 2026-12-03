@@ -267,11 +267,16 @@ def test_fred_transport_errors_do_not_carry_the_url() -> None:
     assert err.value.__suppress_context__
 
 
-def test_fred_needs_a_key() -> None:
+def test_fred_without_a_key_refuses_what_needs_one() -> None:
     c = FredConnector(secrets=SecretStore(environ={}, use_keyring=False), limiter=no_wait())
     assert not c.configured
-    with pytest.raises(AccessDeniedError, match="no API key"):
-        run(c.fetch("fred:QMTEST"))
+    for loc in ("fred:QMTEST/info", "fred:QMTEST@2020-04-29", "fred:QMTEST/vintages"):
+        with pytest.raises(AccessDeniedError, match="needs a FRED API key"):
+            run(c.fetch(loc))
+    with pytest.raises(AccessDeniedError, match="needs a FRED API key"):
+        run(c.fetch("fred:QMTEST?units=pch"))
+    with pytest.raises(AccessDeniedError, match="needs a FRED API key"):
+        run(c.list_items("fred:search?text=jobs"))
 
 
 def test_fred_key_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -617,13 +622,17 @@ def test_html_to_text_skips_scripts() -> None:
 
 
 def test_free_data_connectors_from_settings() -> None:
+    keyless = {"fred", "treasury", "bls", "cftc", "finra", "fedreg"}  # no sign-up needed
     none = free_data_connectors(Settings(), secrets=SecretStore(environ={}, use_keyring=False))
-    assert none == []
+    assert {c.name for c in none} == keyless
     both = free_data_connectors(
         Settings(sec_edgar=CONTACT),
         secrets=SecretStore(environ={"FRED_API_KEY": KEY}, use_keyring=False),
     )
-    assert [c.name for c in both] == ["fred", "edgar"]
+    assert [c.name for c in both if c.name not in keyless] == ["edgar"]
+    fred_c = next(c for c in both if c.name == "fred")
+    assert isinstance(fred_c, FredConnector)
+    assert fred_c.configured
 
 
 def test_free_data_connectors_join_the_connector_registry() -> None:

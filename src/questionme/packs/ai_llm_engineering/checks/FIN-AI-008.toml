@@ -1,0 +1,64 @@
+id = "FIN-AI-008"
+title = "Structured model output is used without validation"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["outputs_and_hallucination"]
+sources = ["owasp-llm-top10-2025"]
+
+[applies_when]
+text = "Code parses model output as JSON, a table, code, a query or an order."
+target_tags = ["agent", "model", "engine", "code", "pipeline"]
+
+[[context_needed]]
+fact = "structured_output_sites"
+type = "int"
+source = "tool"
+description = "Places that parse model output into structured data."
+
+[[context_needed]]
+fact = "sites_without_schema_validation"
+type = "int"
+source = "tool"
+description = "Of those, places with no schema, type and range validation, or no handling of invalid output."
+
+[investigate]
+steps = [
+  "Find each parse of model output.",
+  "Check for schema validation, types, ranges and a fallback on failure.",
+  "Feed malformed and out-of-range outputs and see what happens.",
+]
+
+[trigger]
+expr = "structured_output_sites > 0 and sites_without_schema_validation > 0"
+text = "Some parsed model output is used without being validated."
+
+[finding]
+pattern = "Structured output sites: {structured_output_sites}. Without validation: {sites_without_schema_validation}."
+
+[question]
+pattern = "When the model returns something invalid, should the step retry, skip, or stop the run?"
+why_it_matters = "Model output can be malformed or out of range; passing it on unchecked moves the failure somewhere harder to see."
+
+[resolving_evidence]
+text = "A schema with types and ranges at every parse, and a tested path for invalid output."
+
+[[reopen]]
+fact = "sites_without_schema_validation"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "json.loads then use"
+expect = "triggered"
+facts = { structured_output_sites = 5, sites_without_schema_validation = 2 }
+
+[[fixtures]]
+name = "validated"
+expect = "clear"
+facts = { structured_output_sites = 5, sites_without_schema_validation = 0 }
+
+[[fixtures]]
+name = "not read"
+expect = "insufficient_context"
+facts = { structured_output_sites = 5 }

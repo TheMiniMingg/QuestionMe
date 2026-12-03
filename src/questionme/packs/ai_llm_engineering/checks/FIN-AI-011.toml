@@ -1,0 +1,64 @@
+id = "FIN-AI-011"
+title = "Citations do not support the claims they are attached to"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["outputs_and_hallucination"]
+sources = ["ji-et-al-2023-hallucination", "lewis-et-al-2020-rag"]
+
+[applies_when]
+text = "Model output cites sources (retrieved documents, links, filings)."
+target_tags = ["agent", "model", "engine", "code", "pipeline", "research", "report"]
+
+[[context_needed]]
+fact = "citations_checked"
+type = "int"
+source = "tool"
+description = "Citations checked against the text they point to."
+
+[[context_needed]]
+fact = "unsupported_citations"
+type = "int"
+source = "tool"
+description = "Citations whose source does not contain or support the claim, or does not exist."
+
+[investigate]
+steps = [
+  "For each cited claim, open the cited source.",
+  "Check that the source exists and supports the claim.",
+  "Record unsupported or invented citations.",
+]
+
+[trigger]
+expr = "citations_checked > 0 and unsupported_citations > 0"
+text = "Some citations do not back the claim they are attached to."
+
+[finding]
+pattern = "Citations checked: {citations_checked}. Unsupported or missing sources: {unsupported_citations}, each with the claim."
+
+[question]
+pattern = "Should an answer with an unsupported citation be blocked, or shown with that claim marked?"
+why_it_matters = "A citation makes a claim look checked; an unsupported one is worse than none."
+
+[resolving_evidence]
+text = "Automatic citation checks with unsupported claims blocked or marked."
+
+[[reopen]]
+fact = "unsupported_citations"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "two invented links"
+expect = "triggered"
+facts = { citations_checked = 40, unsupported_citations = 2 }
+
+[[fixtures]]
+name = "all supported"
+expect = "clear"
+facts = { citations_checked = 40, unsupported_citations = 0 }
+
+[[fixtures]]
+name = "not checked"
+expect = "insufficient_context"
+facts = { unsupported_citations = 1 }

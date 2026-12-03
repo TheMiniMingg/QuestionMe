@@ -1,0 +1,70 @@
+id = "FIN-MO-011"
+title = "A model changed without being re-validated"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["model_risk_management"]
+sources = ["sr-11-7", "pra-ss1-23"]
+
+[applies_when]
+text = "Models, their parameters or their code change over time."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "code", "track_record"]
+
+[[context_needed]]
+fact = "material_model_changes"
+type = "int"
+source = "tool"
+description = "Changes to model logic, inputs or parameters that can move outputs materially."
+
+[[context_needed]]
+fact = "changes_revalidated"
+type = "int"
+source = "tool"
+description = "Of those, changes followed by a validation run (back-test, outcomes check or benchmark) before or soon after release."
+
+[investigate]
+steps = [
+  "List model changes from history.",
+  "Classify which can move outputs materially.",
+  "Find a validation run tied to each.",
+]
+calcs = ["results_by_version"]
+
+[trigger]
+expr = "material_model_changes > changes_revalidated"
+text = "Some material model changes went live without a validation run."
+
+[finding]
+pattern = "Material model changes: {material_model_changes}. Followed by validation: {changes_revalidated}."
+
+[question]
+pattern = "For the unvalidated changes, should their results be kept separate in the track record until checked?"
+why_it_matters = "A track record built under the old model says little about the new one, and a change can break a model that used to work."
+
+[resolving_evidence]
+text = "A validation run for each material change, and results tagged by model version."
+
+[[reopen]]
+fact = "changes_revalidated"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "material_model_changes"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "weights changed, no rerun"
+expect = "triggered"
+facts = { material_model_changes = 5, changes_revalidated = 2 }
+
+[[fixtures]]
+name = "all validated"
+expect = "clear"
+facts = { material_model_changes = 5, changes_revalidated = 5 }
+
+[[fixtures]]
+name = "history not read"
+expect = "insufficient_context"
+facts = { material_model_changes = 5 }

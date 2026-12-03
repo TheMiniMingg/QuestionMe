@@ -1,0 +1,111 @@
+[[source]]
+key = "inozemtseva-holmes-2014"
+kind = "paper"
+authors = ["Laura Inozemtseva", "Reid Holmes"]
+year = 2014
+title = "Coverage is not strongly correlated with test suite effectiveness"
+venue = "Proceedings of the 36th International Conference on Software Engineering (ICSE 2014): 435-445"
+
+[[source]]
+key = "jia-harman-2011"
+kind = "paper"
+authors = ["Yue Jia", "Mark Harman"]
+year = 2011
+title = "An analysis and survey of the development of mutation testing"
+venue = "IEEE Transactions on Software Engineering 37(5): 649-678"
+
+[[source]]
+key = "luo-et-al-2014-flaky"
+kind = "paper"
+authors = ["Qingzhou Luo", "Farah Hariri", "Lamyaa Eloussi", "Darko Marinov"]
+year = 2014
+title = "An empirical analysis of flaky tests"
+venue = "Proceedings of the 22nd ACM SIGSOFT International Symposium on Foundations of Software Engineering (FSE 2014): 643-653"
+
+[[source]]
+key = "yuan-et-al-2014"
+kind = "paper"
+authors = ["Ding Yuan", "Yu Luo", "Xin Zhuang", "Guilherme Renna Rodrigues", "Xu Zhao", "Yongle Zhang", "Pranay U. Jain", "Michael Stumm"]
+year = 2014
+title = "Simple testing can prevent most critical failures: An analysis of production failures in distributed data-intensive systems"
+venue = "11th USENIX Symposium on Operating Systems Design and Implementation (OSDI 2014): 249-265"
+
+[[source]]
+key = "meli-mcniece-reaves-2019"
+kind = "paper"
+authors = ["Michael Meli", "Matthew R. McNiece", "Bradley Reaves"]
+year = 2019
+title = "How bad can it git? Characterizing secret leakage in public GitHub repositories"
+venue = "Network and Distributed System Security Symposium (NDSS 2019)"
+
+[[source]]
+key = "saltzer-schroeder-1975"
+kind = "paper"
+authors = ["Jerome H. Saltzer", "Michael D. Schroeder"]
+year = 1975
+title = "The protection of information in computer systems"
+venue = "Proceedings of the IEEE 63(9): 1278-1308"
+
+[[source]]
+key = "ladisa-et-al-2023"
+kind = "paper"
+authors = ["Piergiorgio Ladisa", "Henrik Plate", "Matias Martinez", "Olivier Barais"]
+year = 2023
+title = "SoK: Taxonomy of attacks on open-source software supply chains"
+venue = "2023 IEEE Symposium on Security and Privacy (SP): 1509-1526"
+
+[[source]]
+key = "aghajani-et-al-2019"
+kind = "paper"
+authors = ["Emad Aghajani", "Csaba Nagy", "Olga Lucero Vega-Marquez", "Mario Linares-Vasquez", "Laura Moreno", "Gabriele Bavota", "Michele Lanza"]
+year = 2019
+title = "Software documentation issues unveiled"
+venue = "Proceedings of the 41st International Conference on Software Engineering (ICSE 2019): 1199-1210"
+
+[[source]]
+key = "owasp-top10-2021"
+kind = "guide"
+year = 2021
+title = "OWASP Top 10: 2021"
+venue = "OWASP Foundation"
+url = "https://owasp.org/Top10/"
+
+[[source]]
+key = "nist-sp-800-218"
+kind = "regulator"
+year = 2022
+title = "Secure Software Development Framework (SSDF) Version 1.1: Recommendations for Mitigating the Risk of Software Vulnerabilities (NIST SP 800-218)"
+venue = "National Institute of Standards and Technology"
+url = "https://doi.org/10.6028/NIST.SP.800-218"
+
+[[source]]
+key = "python-pickle-docs"
+kind = "docs"
+year = 2025
+title = "pickle: Python object serialization (security warning)"
+venue = "Python documentation"
+url = "https://docs.python.org/3/library/pickle.html"
+
+[[source]]
+key = "pip-secure-installs"
+kind = "docs"
+year = 2025
+title = "Secure installs (hash-checking mode)"
+venue = "pip documentation"
+url = "https://pip.pypa.io/en/stable/topics/secure-installs/"
+
+[[source]]
+key = "github-protected-branches"
+kind = "docs"
+year = 2025
+title = "About protected branches"
+venue = "GitHub Docs"
+url = "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches"
+
+[[source]]
+key = "osv-schema"
+kind = "docs"
+year = 2025
+title = "OSV: open source vulnerability database and schema"
+venue = "Open Source Security Foundation"
+url = "https://osv.dev/"

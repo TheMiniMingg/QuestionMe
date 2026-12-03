@@ -1,0 +1,58 @@
+id = "FIN-SW-007"
+title = "A secret is in the code or its history"
+version = "0.1.0"
+severity = "critical"
+kind = "data_quality"
+knowledge = ["secrets_access_and_input"]
+sources = ["meli-mcniece-reaves-2019", "nist-sp-800-218"]
+
+[applies_when]
+text = "The target is a git repository, or ships files, logs or pages others can read."
+target_tags = ["code", "system", "report", "dashboard"]
+
+[[context_needed]]
+fact = "secrets_found"
+type = "int"
+source = "tool"
+description = "Live-looking keys, tokens, passwords or connection strings found in the tree, git history, logs or published files (values never shown)."
+
+[investigate]
+steps = [
+  "Scan the working tree and full git history with a secret scanner.",
+  "Scan published pages, logs and build artefacts.",
+  "Report location and type only; never display a value.",
+]
+
+[trigger]
+expr = "secrets_found > 0"
+text = "A credential is readable where it should not be."
+
+[finding]
+pattern = "Secrets found: {secrets_found}, each with its location and type (values withheld)."
+
+[question]
+pattern = "Have these keys been rotated, or do any still work?"
+why_it_matters = "A key in git history stays readable after the file is deleted, and leaked keys in public repositories are found within seconds."
+
+[resolving_evidence]
+text = "Each key rotated and revoked, history cleaned where possible, and a pre-commit secret scan."
+
+[[reopen]]
+fact = "secrets_found"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "token in an old commit"
+expect = "triggered"
+facts = { secrets_found = 1 }
+
+[[fixtures]]
+name = "clean scan"
+expect = "clear"
+facts = { secrets_found = 0 }
+
+[[fixtures]]
+name = "history not scanned"
+expect = "insufficient_context"
+facts = {}

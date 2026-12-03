@@ -1,6 +1,8 @@
 """Shared HTTP plumbing for the free-data connectors.
 
-* GET only, to an allowlist of hosts (checked before every request, redirects included).
+* GET, to an allowlist of hosts (checked before every request, redirects included). A
+  read-only POST (:meth:`HttpGetter.query_post`) exists for the one API that takes its query
+  filters and token request that way (FINRA); it never follows redirects.
 * A per-host rate limiter shared by every connector instance in the process.
 * Retries on 429 and 5xx, honouring ``Retry-After``.
 * A cap on response size, read as a stream so a huge reply never sits in memory.
@@ -17,6 +19,7 @@ import threading
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -176,12 +179,56 @@ class HttpGetter:
             raise AccessDeniedError(f"{self.service}: {locator}: host is not allowed")
 
     async def get(
-        self, url: str, *, locator: str, params: Mapping[str, str] | None = None
+        self,
+        url: str,
+        *,
+        locator: str,
+        params: Any = None,
+        headers: Mapping[str, str] | None = None,
     ) -> tuple[httpx.Response, bytes, bool]:
         """GET ``url``; returns (response, body, truncated). Raises ConnectorError on failure.
 
         ``truncated`` is True when the body hit ``max_bytes`` and was cut there.
         """
+        return await self._send("GET", url, locator=locator, params=params, headers=headers)
+
+    async def query_post(
+        self,
+        url: str,
+        *,
+        locator: str,
+        json_body: Mapping[str, Any] | None = None,
+        params: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        auth: tuple[str, str] | None = None,
+    ) -> tuple[httpx.Response, bytes, bool]:
+        """POST a read-only query (FINRA takes its filters, and its token request, this way).
+
+        Same allowlist, limiter, retries and size cap as :meth:`get`. Redirects are never
+        followed for a POST. Nothing here changes anything at the source: the APIs that
+        need it use POST only to carry a query or to fetch an access token.
+        """
+        return await self._send(
+            "POST",
+            url,
+            locator=locator,
+            params=params,
+            headers=headers,
+            json_body=json_body,
+            auth=auth,
+        )
+
+    async def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        locator: str,
+        params: Any = None,
+        headers: Mapping[str, str] | None = None,
+        json_body: Mapping[str, Any] | None = None,
+        auth: tuple[str, str] | None = None,
+    ) -> tuple[httpx.Response, bytes, bool]:
         attempt = 0
         redirects = 0
         current = url
@@ -190,7 +237,14 @@ class HttpGetter:
             await self.limiter.wait()
             self.requests_made += 1
             try:
-                async with self._client.stream("GET", current, params=params) as resp:
+                async with self._client.stream(
+                    method,
+                    current,
+                    params=params,
+                    headers=headers,
+                    json=json_body,
+                    auth=auth,
+                ) as resp:
                     if resp.status_code in self.RETRY_STATUSES and attempt < self.retries:
                         wait = _retry_after(
                             resp.headers.get("Retry-After"), self.backoff_s * 2**attempt
@@ -198,7 +252,11 @@ class HttpGetter:
                         attempt += 1
                         await self._sleep(min(wait, self.max_wait_s))
                         continue
-                    if resp.status_code in (301, 302, 303, 307, 308) and redirects < 3:
+                    if (
+                        method == "GET"
+                        and resp.status_code in (301, 302, 303, 307, 308)
+                        and redirects < 3
+                    ):
                         loc = resp.headers.get("Location")
                         if loc:
                             current = str(resp.url.join(loc))

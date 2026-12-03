@@ -1,0 +1,74 @@
+id = "FIN-MO-006"
+title = "Overrides of the model are not recorded or scored"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["model_risk_management"]
+sources = ["sr-11-7", "dietvorst-simmons-massey-2015"]
+
+[applies_when]
+text = "People can override, skip or adjust model outputs."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "trade", "track_record"]
+
+[[context_needed]]
+fact = "overrides"
+type = "int"
+source = "tool"
+description = "Overrides, skips or manual adjustments found."
+
+[[context_needed]]
+fact = "overrides_scored"
+type = "int"
+source = "tool"
+description = "Of those, overrides recorded with the model's original output and later scored against the outcome."
+
+[investigate]
+steps = [
+  "Find overrides in logs, journals and order history.",
+  "Match each with the model's original output.",
+  "Score both against the outcome.",
+]
+
+[trigger]
+expr = "overrides > overrides_scored"
+text = "Some overrides are not recorded with what the model said, so nobody knows who was right."
+
+[finding]
+pattern = "Overrides found: {overrides}. Recorded and scored against the outcome: {overrides_scored}."
+
+[question]
+pattern = "Would you record a one-line reason when you override, so the two can be compared later?"
+why_it_matters = "Without scored overrides, trust in the model rises and falls on memorable cases rather than evidence."
+
+[resolving_evidence]
+text = "Every override logged with the model's output and a reason, and scored on a schedule."
+
+[[reopen]]
+fact = "overrides_scored"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "overrides"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "skipped picks not logged"
+expect = "triggered"
+facts = { overrides = 9, overrides_scored = 2 }
+
+[[fixtures]]
+name = "all scored"
+expect = "clear"
+facts = { overrides = 9, overrides_scored = 9 }
+
+[[fixtures]]
+name = "no overrides"
+expect = "clear"
+facts = { overrides = 0, overrides_scored = 0 }
+
+[[fixtures]]
+name = "log not read"
+expect = "insufficient_context"
+facts = { overrides = 9 }

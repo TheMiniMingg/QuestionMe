@@ -1,0 +1,80 @@
+id = "FIN-SD-009"
+title = "Events ordered by clocks closer than their skew"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["distributed_state"]
+sources = ["lamport-1978", "kleppmann-2017"]
+
+[applies_when]
+text = "The system orders or joins events from different machines, providers or processes by their timestamps (quote vs signal time, fill vs decision time)."
+target_tags = ["system", "data", "execution", "backtest", "pipeline"]
+
+[[context_needed]]
+fact = "cross_source_orderings"
+type = "int"
+source = "tool"
+description = "Places where events from different clocks are ordered or compared by timestamp."
+
+[[context_needed]]
+fact = "max_clock_skew_seconds"
+type = "float"
+source = "tool"
+description = "Largest measured or documented skew between those clocks, in seconds."
+
+[[context_needed]]
+fact = "smallest_ordering_gap_seconds"
+type = "float"
+source = "tool"
+description = "Smallest time gap the logic relies on to decide which came first, in seconds."
+
+[investigate]
+steps = [
+  "Find each comparison of timestamps from different sources.",
+  "Measure or look up the clock skew and timestamp resolution of each source.",
+  "Find the smallest gap the logic depends on (for example 'quote within 1s of the decision').",
+]
+
+[trigger]
+expr = "cross_source_orderings > 0 and max_clock_skew_seconds >= smallest_ordering_gap_seconds"
+text = "The clocks can disagree by more than the gap the logic depends on."
+
+[finding]
+pattern = "Cross-source orderings: {cross_source_orderings}. Clock skew up to {max_clock_skew_seconds}s against a smallest relied-on gap of {smallest_ordering_gap_seconds}s."
+
+[question]
+pattern = "Where the order is uncertain, should the logic assume the worse order for you, or skip the event?"
+why_it_matters = "Timestamps from different clocks cannot order events closer than their skew, so a quote can look earlier than a decision it came after."
+
+[resolving_evidence]
+text = "A single sequencer or a skew budget, with the logic treating events inside the skew as unordered."
+
+[[reopen]]
+fact = "max_clock_skew_seconds"
+change = "relative"
+threshold = 0.5
+
+[[reopen]]
+fact = "smallest_ordering_gap_seconds"
+change = "relative"
+threshold = 0.5
+
+[[fixtures]]
+name = "2s skew against a 1s rule"
+expect = "triggered"
+facts = { cross_source_orderings = 2, max_clock_skew_seconds = 2.0, smallest_ordering_gap_seconds = 1.0 }
+
+[[fixtures]]
+name = "skew well inside"
+expect = "clear"
+facts = { cross_source_orderings = 2, max_clock_skew_seconds = 0.05, smallest_ordering_gap_seconds = 1.0 }
+
+[[fixtures]]
+name = "single clock"
+expect = "clear"
+facts = { cross_source_orderings = 0, max_clock_skew_seconds = 0.0, smallest_ordering_gap_seconds = 1.0 }
+
+[[fixtures]]
+name = "skew unknown"
+expect = "insufficient_context"
+facts = { cross_source_orderings = 2, smallest_ordering_gap_seconds = 1.0 }
