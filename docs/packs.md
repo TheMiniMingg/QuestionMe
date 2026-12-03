@@ -104,6 +104,7 @@ maps each name to a tested function. Wave 1 needs these:
 
 - Markets (and the capabilities they add): [packs-wave2-markets.md](packs-wave2-markets.md)
 - Engineering, ML and modeling (domains 21, 22, 23, 25, 28, 29): [packs-wave2-engineering.md](packs-wave2-engineering.md)
+- Fixed income, macro, policy and regimes: [packs-wave2-fixed-income-macro.md](packs-wave2-fixed-income-macro.md)
 
 ## Wave 1 packs
 
@@ -232,5 +233,3 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-MN-011 | high | logic_flaw | A rate quoted in one convention used in another |
 | FIN-MN-012 | medium | assumption | A first-order approximation used for a large move |
 | FIN-MN-013 | medium | data_quality | A probability density that does not add up to one or goes negative |
-
-Wave 2 fixed income, macro, policy and regimes packs: [packs-wave2-fixed-income-macro.md](packs-wave2-fixed-income-macro.md).
