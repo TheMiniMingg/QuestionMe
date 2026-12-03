@@ -741,6 +741,9 @@ class VintageOutput(CalcOutput):
     """t-statistic of the mean revision; a large one means first releases are biased."""
     sign_changes: int
     """Periods where the first release and latest value have opposite signs."""
+    sign_change_share: float
+    """sign_changes / compared. Pass values minus a rule's threshold to get the share of
+    periods where the rule's signal flips between vintages."""
     largest_revision_period: str
 
     @computed_field
@@ -778,6 +781,7 @@ def vintage_comparison(inputs: VintageInput) -> VintageOutput:
         share_revised_up=float((rev > 0).mean()),
         revision_t_stat=t,
         sign_changes=signs,
+        sign_change_share=signs / len(rows),
         largest_revision_period=rows[k][0],
         warnings=warnings,
     )

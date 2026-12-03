@@ -1,0 +1,70 @@
+id = "FIN-MA-007"
+title = "A base effect read as a change in momentum"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["prices_growth_and_seasonality"]
+sources = ["bls-cpi-handbook"]
+
+[applies_when]
+text = "A change in a year-over-year rate (inflation, sales growth) is read as speeding up or slowing down."
+target_tags = ["macro", "inflation", "signal"]
+
+[[context_needed]]
+fact = "base_effect_share"
+type = "float"
+source = "tool"
+description = "Share of the change in the year-over-year rate explained by the month dropping out of the 12-month window."
+
+[[context_needed]]
+fact = "momentum_measure_used"
+type = "bool"
+source = "tool"
+description = "Whether the analysis also looks at a recent annualised rate (three or six months)."
+
+[investigate]
+steps = [
+  "Split the change in the year-over-year rate into the new month and the month dropping out.",
+  "Compute annualised three- and six-month rates.",
+  "Compare the story told with what the recent months show.",
+]
+calcs = ["base_effects"]
+
+[trigger]
+expr = "not momentum_measure_used and base_effect_share > 0.5"
+text = "Most of the change in the annual rate comes from the month dropping out, and no recent-momentum measure is used."
+
+[finding]
+pattern = "Share of the change from the month dropping out: {base_effect_share}. Recent annualised rate used: {momentum_measure_used}."
+
+[question]
+pattern = "Does the conclusion hold when judged by the recent annualised rate rather than the year-over-year change?"
+why_it_matters = "A big move a year ago falling out of the window changes the annual rate even when nothing changed this month."
+
+[resolving_evidence]
+text = "The change decomposed into new and dropped months, with three- or six-month annualised rates."
+
+[[reopen]]
+fact = "base_effect_share"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "annual inflation falls as last year's spike drops out"
+expect = "triggered"
+facts = { base_effect_share = 0.85, momentum_measure_used = false }
+
+[[fixtures]]
+name = "change driven by the new month"
+expect = "clear"
+facts = { base_effect_share = 0.2, momentum_measure_used = false }
+
+[[fixtures]]
+name = "momentum already checked"
+expect = "clear"
+facts = { base_effect_share = 0.85, momentum_measure_used = true }
+
+[[fixtures]]
+name = "index levels not pulled"
+expect = "insufficient_context"
+facts = { momentum_measure_used = false }

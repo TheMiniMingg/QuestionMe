@@ -1,0 +1,18 @@
+id = "politics_policy"
+name = "Politics, policy and regulation"
+version = "0.1.0"
+domain = 10
+wave = 2
+check_prefix = "FIN-PP"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+Elections, laws, rules and trade policy as risks to positions. Exposure: revenue
+tied to export controls, tariffs, drug pricing or other policy, directly or
+through key suppliers and customers, left unmeasured, and temporary measures
+modelled as permanent. Process: proposed rules treated as final, merger
+timelines that ignore an antitrust second request, and headlines acted on
+before the primary source confirms them. Pricing: binary political outcomes
+treated as certain, news traded after it is priced, option volatility through
+a political event left unmeasured, and stories about which party is good for
+markets with no evidence behind them.
+"""

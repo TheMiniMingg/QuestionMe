@@ -1,0 +1,65 @@
+id = "FIN-FI-007"
+title = "Covenant headroom smaller than a plausible earnings drop"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["capital_structure"]
+sources = ["smith-warner-1979", "chava-roberts-2008"]
+
+[applies_when]
+text = "A company in the position has loans or bonds with financial maintenance covenants (leverage or coverage tests)."
+target_tags = ["credit", "equity", "fundamentals", "capital_structure"]
+
+[[context_needed]]
+fact = "ebitda_decline_to_breach"
+type = "float"
+source = "tool"
+description = "Fall in EBITDA, as a fraction, that would breach the tightest covenant at today's debt."
+
+[[context_needed]]
+fact = "stress_ebitda_decline"
+type = "float"
+source = "tool"
+description = "A plausible stress fall in EBITDA, as a fraction: the company's or its sector's worst peak-to-trough fall in a recent downturn."
+
+[investigate]
+steps = [
+  "Read the covenant definitions and current levels from the credit agreement and filings.",
+  "Compute how far EBITDA can fall before the tightest test fails.",
+  "Compare with the company's and sector's falls in past downturns.",
+]
+calcs = ["covenant_headroom"]
+
+[trigger]
+expr = "ebitda_decline_to_breach < stress_ebitda_decline"
+text = "A downturn like a recent one would breach a covenant."
+
+[finding]
+pattern = "EBITDA fall that breaches the tightest covenant: {ebitda_decline_to_breach}. Stress fall seen in a recent downturn: {stress_ebitda_decline}."
+
+[question]
+pattern = "Does the thesis account for lenders gaining control rights, or a costly amendment, if earnings fall that far?"
+why_it_matters = "A covenant breach hands control to lenders, often brings fees, higher spreads or cuts to investment, and can be the trigger for equity losses."
+
+[resolving_evidence]
+text = "Covenant headroom under a stress case, with the amendment or waiver cost and the equity outcome if it is breached."
+
+[[reopen]]
+fact = "ebitda_decline_to_breach"
+change = "absolute"
+threshold = 0.1
+
+[[fixtures]]
+name = "thin headroom in a cyclical"
+expect = "triggered"
+facts = { ebitda_decline_to_breach = 0.12, stress_ebitda_decline = 0.35 }
+
+[[fixtures]]
+name = "ample headroom"
+expect = "clear"
+facts = { ebitda_decline_to_breach = 0.55, stress_ebitda_decline = 0.30 }
+
+[[fixtures]]
+name = "covenant levels unread"
+expect = "insufficient_context"
+facts = { stress_ebitda_decline = 0.30 }

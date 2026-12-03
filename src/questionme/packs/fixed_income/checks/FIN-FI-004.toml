@@ -1,0 +1,76 @@
+id = "FIN-FI-004"
+title = "Bond prices that are evaluated, not traded, used as live"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["credit_spreads_and_default"]
+sources = ["finra-trace", "sec-2020-rule-2a-5", "bao-pan-wang-2011"]
+
+[applies_when]
+text = "Corporate or municipal bond prices, or spreads built from them, feed a signal, mark or alert."
+target_tags = ["credit", "bonds", "data", "signal"]
+
+[[context_needed]]
+fact = "evaluated_price_share"
+type = "float"
+source = "tool"
+description = "Share of price points that are evaluated or carried, not traded that day."
+
+[[context_needed]]
+fact = "median_days_since_trade"
+type = "float"
+source = "tool"
+description = "Median days since the last reported trade for the bonds behind the signal."
+
+[[context_needed]]
+fact = "signal_horizon_days"
+type = "float"
+source = "tool"
+description = "How many days the signal is meant to lead or react within."
+
+[investigate]
+steps = [
+  "Match each price point to reported trades and flag evaluated or carried marks.",
+  "Measure how long ago each bond last traded.",
+  "Compare that staleness with the signal's horizon.",
+]
+calcs = ["quote_staleness", "carried_value_scan"]
+
+[trigger]
+expr = "evaluated_price_share > 0.5 or median_days_since_trade > signal_horizon_days"
+text = "Most prices are model marks, or the bonds last traded longer ago than the signal's horizon."
+
+[finding]
+pattern = "Evaluated or carried price share: {evaluated_price_share}. Median days since last trade: {median_days_since_trade}. Signal horizon in days: {signal_horizon_days}."
+
+[question]
+pattern = "Should this signal use traded prices only, or a market that trades daily such as CDS or bond ETFs?"
+why_it_matters = "Evaluated prices move smoothly and late; a credit signal built on them looks calm and lags exactly when credit is moving."
+
+[resolving_evidence]
+text = "The signal rebuilt from traded prices or a liquid proxy, with its lead time compared."
+
+[[reopen]]
+fact = "evaluated_price_share"
+change = "absolute"
+threshold = 0.2
+
+[[fixtures]]
+name = "mostly matrix-priced high-yield bonds"
+expect = "triggered"
+facts = { evaluated_price_share = 0.8, median_days_since_trade = 2.0, signal_horizon_days = 5.0 }
+
+[[fixtures]]
+name = "stale versus a one-day signal"
+expect = "triggered"
+facts = { evaluated_price_share = 0.3, median_days_since_trade = 4.0, signal_horizon_days = 1.0 }
+
+[[fixtures]]
+name = "liquid bonds traded daily"
+expect = "clear"
+facts = { evaluated_price_share = 0.1, median_days_since_trade = 0.5, signal_horizon_days = 5.0 }
+
+[[fixtures]]
+name = "trade history not matched"
+expect = "insufficient_context"
+facts = { evaluated_price_share = 0.2, signal_horizon_days = 5.0 }

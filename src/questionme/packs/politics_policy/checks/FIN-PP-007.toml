@@ -1,0 +1,75 @@
+id = "FIN-PP-007"
+title = "A merger timeline that ignores an antitrust second request"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["rules_process_and_timing"]
+sources = ["ftc-premerger-notification", "mitchell-pulvino-2001"]
+
+[applies_when]
+text = "A position in a target or acquirer whose payoff depends on a pending merger closing."
+target_tags = ["equity", "event", "policy", "merger"]
+
+[[context_needed]]
+fact = "second_request_issued"
+type = "bool"
+source = "tool"
+description = "Whether the antitrust agency has issued a second request (or opened an in-depth review abroad)."
+
+[[context_needed]]
+fact = "assumed_days_to_close"
+type = "float"
+source = "tool"
+description = "Days to closing the analysis assumes when it annualises the spread."
+
+[[context_needed]]
+fact = "implied_completion_probability"
+type = "float"
+source = "tool"
+description = "Probability of closing implied by the current price, the offer value and the price the target would fall back to."
+
+[investigate]
+steps = [
+  "Check filings and agency announcements for a second request or in-depth review.",
+  "Compute the deal spread's implied probability of closing and its annualised return at several closing dates.",
+  "Compare the assumed closing date with typical timelines after a second request.",
+]
+calcs = ["merger_arb"]
+
+[trigger]
+expr = "second_request_issued and assumed_days_to_close < 180 and implied_completion_probability < 0.95"
+text = "A second request is out and the price shows real doubt about the deal, but the analysis assumes it closes within six months."
+
+[finding]
+pattern = "Second request issued: {second_request_issued}. Assumed days to close: {assumed_days_to_close}. Completion probability implied by the price: {implied_completion_probability}."
+
+[question]
+pattern = "Is the trade still worth it if closing slips by six months or more, or the deal is blocked?"
+why_it_matters = "A second request adds months to the review; a longer wait cuts the annualised return, and a blocked deal sends the target back toward its pre-deal price."
+
+[resolving_evidence]
+text = "Returns under later closing dates and under a blocked deal, with the probability the price implies."
+
+[[reopen]]
+fact = "second_request_issued"
+change = "any"
+
+[[fixtures]]
+name = "spread annualised to a 90-day close after a second request"
+expect = "triggered"
+facts = { second_request_issued = true, assumed_days_to_close = 90.0, implied_completion_probability = 0.72 }
+
+[[fixtures]]
+name = "no second request"
+expect = "clear"
+facts = { second_request_issued = false, assumed_days_to_close = 90.0, implied_completion_probability = 0.9 }
+
+[[fixtures]]
+name = "longer timeline already assumed"
+expect = "clear"
+facts = { second_request_issued = true, assumed_days_to_close = 365.0, implied_completion_probability = 0.72 }
+
+[[fixtures]]
+name = "review status not checked"
+expect = "insufficient_context"
+facts = { assumed_days_to_close = 90.0, implied_completion_probability = 0.72 }

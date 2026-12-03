@@ -1,0 +1,76 @@
+id = "FIN-MA-002"
+title = "A release judged by its level, not its surprise"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["real_time_data", "policy_and_liquidity"]
+sources = ["andersen-bollerslev-diebold-vega-2003", "balduzzi-elton-green-2001", "bernanke-kuttner-2005"]
+
+[applies_when]
+text = "A market move, trade or signal is attributed to an economic release or policy decision."
+target_tags = ["macro", "event", "signal"]
+
+[[context_needed]]
+fact = "move_attributed_to_release"
+type = "bool"
+source = "tool"
+description = "Whether the analysis explains a price move or trade by the release or decision."
+
+[[context_needed]]
+fact = "consensus_compared"
+type = "bool"
+source = "tool"
+description = "Whether the release is compared with the survey consensus or market pricing beforehand."
+
+[[context_needed]]
+fact = "standardized_surprise"
+type = "float"
+source = "tool"
+description = "Actual minus consensus, divided by the historical standard deviation of surprises for that release."
+
+[investigate]
+steps = [
+  "Find the consensus forecast or market-implied expectation before the release.",
+  "Compute the surprise and standardise it by the release's historical surprise volatility.",
+  "Compare the price move with what surprises of that size usually bring.",
+]
+calcs = ["release_surprise"]
+
+[trigger]
+expr = "move_attributed_to_release and not consensus_compared and abs(standardized_surprise) < 1"
+text = "A move is put down to a release that was close to expectations, judged by its level rather than its surprise."
+
+[finding]
+pattern = "Move attributed to the release: {move_attributed_to_release}. Compared with consensus: {consensus_compared}. Standardised surprise: {standardized_surprise}."
+
+[question]
+pattern = "If the release was roughly as expected, what else could explain the move?"
+why_it_matters = "Prices already reflect the expected number; only the surprise is news, so a strong but expected figure explains little."
+
+[resolving_evidence]
+text = "The surprise against consensus or market pricing, and the move compared with typical reactions to surprises that size."
+
+[[reopen]]
+fact = "standardized_surprise"
+change = "absolute"
+threshold = 0.5
+
+[[fixtures]]
+name = "strong number, fully expected"
+expect = "triggered"
+facts = { move_attributed_to_release = true, consensus_compared = false, standardized_surprise = 0.2 }
+
+[[fixtures]]
+name = "a genuine three-sigma surprise"
+expect = "clear"
+facts = { move_attributed_to_release = true, consensus_compared = false, standardized_surprise = 3.1 }
+
+[[fixtures]]
+name = "consensus already used"
+expect = "clear"
+facts = { move_attributed_to_release = true, consensus_compared = true, standardized_surprise = 0.2 }
+
+[[fixtures]]
+name = "consensus not found"
+expect = "insufficient_context"
+facts = { move_attributed_to_release = true, consensus_compared = false }

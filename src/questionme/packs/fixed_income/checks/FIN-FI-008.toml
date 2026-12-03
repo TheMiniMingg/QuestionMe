@@ -1,0 +1,76 @@
+id = "FIN-FI-008"
+title = "Pledged insider shares that a price fall could force onto the market"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["capital_structure"]
+sources = ["sec-2006-executive-compensation-disclosure", "dou-masulis-zein-2019"]
+
+[applies_when]
+text = "A long position in a company whose directors, executives or controlling holders have pledged shares as loan collateral."
+target_tags = ["equity", "capital_structure", "risk"]
+
+[[context_needed]]
+fact = "pledged_share_of_float"
+type = "float"
+source = "tool"
+description = "Pledged insider shares as a fraction of the public float, from the latest proxy statement."
+
+[[context_needed]]
+fact = "days_of_volume_to_sell"
+type = "float"
+source = "tool"
+description = "Days of average daily volume it would take to sell the pledged shares at 20% participation."
+
+[[context_needed]]
+fact = "pledging_considered"
+type = "bool"
+source = "tool"
+description = "Whether the analysis mentions the pledged shares or forced-selling risk."
+
+[investigate]
+steps = [
+  "Read pledged-share footnotes in the beneficial ownership table of the latest proxy.",
+  "Express pledged shares as a share of float and as days of average volume.",
+  "Estimate the price fall that would trigger margin calls if loan terms are disclosed.",
+]
+calcs = ["pledged_share_risk"]
+
+[trigger]
+expr = "not pledging_considered and pledged_share_of_float > 0.02 and days_of_volume_to_sell > 5"
+text = "Insiders have pledged a meaningful share of the float, selling it would take days, and the analysis does not mention it."
+
+[finding]
+pattern = "Pledged shares as a share of float: {pledged_share_of_float}. Days of volume to sell them: {days_of_volume_to_sell}. Pledging addressed: {pledging_considered}."
+
+[question]
+pattern = "Is the position sized for a sharper fall if margin calls force insiders to sell?"
+why_it_matters = "A falling price can trigger margin calls on pledged shares, and forced sales push the price down further, deepening the drawdown."
+
+[resolving_evidence]
+text = "The pledged amount, loan terms if disclosed, and a downside case that includes forced selling."
+
+[[reopen]]
+fact = "pledged_share_of_float"
+change = "relative"
+threshold = 0.25
+
+[[fixtures]]
+name = "founder pledged a large stake"
+expect = "triggered"
+facts = { pledged_share_of_float = 0.08, days_of_volume_to_sell = 22.0, pledging_considered = false }
+
+[[fixtures]]
+name = "small pledge in a liquid stock"
+expect = "clear"
+facts = { pledged_share_of_float = 0.005, days_of_volume_to_sell = 0.3, pledging_considered = false }
+
+[[fixtures]]
+name = "already in the downside case"
+expect = "clear"
+facts = { pledged_share_of_float = 0.08, days_of_volume_to_sell = 22.0, pledging_considered = true }
+
+[[fixtures]]
+name = "volume not computed"
+expect = "insufficient_context"
+facts = { pledged_share_of_float = 0.08, pledging_considered = false }

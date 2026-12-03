@@ -1,0 +1,69 @@
+id = "FIN-MA-011"
+title = "Breakeven inflation read as the market's inflation forecast"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["prices_growth_and_seasonality"]
+sources = ["damico-kim-wei-2018", "fisher-1930"]
+
+[applies_when]
+text = "The gap between nominal and inflation-linked yields is used as expected inflation."
+target_tags = ["macro", "inflation", "rates", "forecast"]
+
+[[context_needed]]
+fact = "breakeven_used_as_forecast"
+type = "bool"
+source = "tool"
+description = "Whether breakeven inflation is used as the expected inflation rate."
+
+[[context_needed]]
+fact = "premia_adjusted"
+type = "bool"
+source = "tool"
+description = "Whether the analysis adjusts for or mentions inflation risk and liquidity premia."
+
+[investigate]
+steps = [
+  "Recompute breakeven inflation from nominal and real yields at the same maturity.",
+  "Compare it with survey and model-based estimates of expected inflation.",
+  "Check whether the analysis mentions the premia.",
+]
+calcs = ["real_nominal_conversion"]
+
+[trigger]
+expr = "breakeven_used_as_forecast and not premia_adjusted"
+text = "Breakeven inflation is treated as expected inflation with no allowance for risk or liquidity premia."
+
+[finding]
+pattern = "Breakeven used as expected inflation: {breakeven_used_as_forecast}. Premia addressed: {premia_adjusted}."
+
+[question]
+pattern = "Would the decision change if expected inflation were noticeably above or below the breakeven?"
+why_it_matters = "Breakevens include an inflation risk premium and a liquidity premium on inflation-linked bonds that has at times been large, especially in stress."
+
+[resolving_evidence]
+text = "Breakeven compared with survey and model-based inflation expectations, with the gap explained."
+
+[[reopen]]
+fact = "premia_adjusted"
+change = "any"
+
+[[fixtures]]
+name = "breakeven read straight as expected CPI"
+expect = "triggered"
+facts = { breakeven_used_as_forecast = true, premia_adjusted = false }
+
+[[fixtures]]
+name = "premia discussed"
+expect = "clear"
+facts = { breakeven_used_as_forecast = true, premia_adjusted = true }
+
+[[fixtures]]
+name = "breakeven not used as a forecast"
+expect = "clear"
+facts = { breakeven_used_as_forecast = false, premia_adjusted = false }
+
+[[fixtures]]
+name = "premia not checked"
+expect = "insufficient_context"
+facts = { breakeven_used_as_forecast = true }

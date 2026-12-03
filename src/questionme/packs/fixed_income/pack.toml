@@ -1,0 +1,18 @@
+id = "fixed_income"
+name = "Fixed income: bonds, rates, credit and capital structure"
+version = "0.1.0"
+domain = 15
+wave = 2
+check_prefix = "FIN-FI"
+depends_on = ["core_reasoning", "math_numerical"]
+summary = """
+Bonds, rates and credit, and what a company's debt means for its shares.
+Rates: risk judged from a parallel shift when the curve twists, callable and
+mortgage bonds whose duration shortens or lengthens against the holder, real
+and nominal yields mixed, carry treated as return, and bond funds treated as
+bonds that mature. Credit: spreads read as default forecasts, evaluated prices
+that lag, ratings that move after the market, and recovery assumed without
+seniority. Capital structure: maturity walls, refinancing at today's rates,
+covenant headroom, pledged insider shares, and equity priced as if the bonds
+were not signalling distress.
+"""

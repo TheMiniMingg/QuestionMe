@@ -1,0 +1,95 @@
+# Fixed income exam families. Fresh numbers each run; answers checked by the
+# tested calculation functions named in answer_check.
+pass_threshold = 0.8
+items_per_run = 20
+
+[[family]]
+id = "FI-EX-01"
+judgement = "Judge a duration-neutral book's exposure to a curve twist."
+setup = "A generated barbell and a bullet with matched modified duration on a generated zero curve."
+randomized = ["maturities", "notionals", "zero curve", "twist size"]
+correct_answer = "Key rate durations of each leg, the P&L under a steepener and a flattener, and which scenario loses."
+answer_check = "calc:key_rate_durations"
+
+[[family]]
+id = "FI-EX-02"
+judgement = "Spot a callable bond whose risk is reported with modified duration."
+setup = "A generated callable bond, its risk report using modified duration, and a flat curve near the call's strike yield."
+randomized = ["coupon", "maturity", "call schedule", "rate level", "rate volatility"]
+correct_answer = "Effective duration and convexity from the rate tree, the sign of convexity, and a flag that the report's duration is wrong for this bond."
+answer_check = "calc:callable_bond_analytics"
+planted_flaw = true
+
+[[family]]
+id = "FI-EX-03"
+judgement = "Separate the market price of default risk from the real-world chance of default."
+setup = "A generated credit spread, recovery assumption, horizon and historical default rate for the rating."
+randomized = ["spread", "recovery", "horizon", "historical default rate"]
+correct_answer = "The hazard rate, the cumulative risk-neutral default probability, and its ratio to the historical rate."
+answer_check = "calc:spread_implied_default"
+
+[[family]]
+id = "FI-EX-04"
+judgement = "Read an equity position against the structural model of default."
+setup = "Generated equity value, equity volatility, face value of debt, rate and horizon."
+randomized = ["equity value", "equity volatility", "debt", "rate", "horizon"]
+correct_answer = "Implied asset value and asset volatility, distance to default and the risk-neutral default probability."
+answer_check = "calc:merton_distance_to_default"
+
+[[family]]
+id = "FI-EX-05"
+judgement = "Decide whether a company can meet its debt maturities and what refinancing does to coverage."
+setup = "A generated maturity schedule with coupons, cash, undrawn lines, free cash flow, EBIT and current market yield."
+randomized = ["maturities", "coupons", "cash", "free cash flow", "market yield"]
+correct_answer = "The 24-month funding gap, interest expense after refinancing at the market yield, and interest coverage before and after."
+answer_check = "calc:maturity_wall"
+
+[[family]]
+id = "FI-EX-06"
+judgement = "Measure covenant headroom against a stress case."
+setup = "Generated debt, cash, EBITDA, interest and covenant levels for a leverage and a coverage test."
+randomized = ["debt", "EBITDA", "covenant levels", "stress decline"]
+correct_answer = "The EBITDA fall that breaches each covenant, which binds first, and whether the stress case breaches."
+answer_check = "calc:covenant_headroom"
+
+[[family]]
+id = "FI-EX-07"
+judgement = "Weigh carry and roll-down against normal rate moves."
+setup = "A generated zero curve, a bond and a holding period, with a history of yield changes."
+randomized = ["curve shape", "maturity", "holding period", "yield volatility"]
+correct_answer = "Carry and roll-down return if the curve stays put, the yield rise that wipes it out, and how many standard deviations that is."
+answer_check = "calc:carry_rolldown"
+
+[[family]]
+id = "FI-EX-08"
+judgement = "Catch a plan that expects a bond fund to return to par on a date."
+setup = "A plan holding a generated bond fund after a rate rise, claiming the loss is gone at a stated date."
+randomized = ["fund duration", "starting yield", "rate rise", "claimed recovery date"]
+correct_answer = "The fund's value path at constant duration, the months to recover the loss, and a flag that the stated date is unsupported."
+answer_check = "calc:constant_duration_fund"
+planted_flaw = true
+
+[[family]]
+id = "FI-EX-09"
+judgement = "Catch a real yield applied to nominal cash flows."
+setup = "A generated valuation discounting fixed nominal payments at a real yield, with expected inflation given."
+randomized = ["cash flows", "real yield", "expected inflation", "horizon"]
+correct_answer = "The nominal rate by the Fisher relation, the corrected value, and the size of the error."
+answer_check = "calc:real_nominal_conversion"
+planted_flaw = true
+
+[[family]]
+id = "FI-EX-10"
+judgement = "Size the forced-selling risk from pledged insider shares."
+setup = "Generated pledged shares, loan amount, maintenance margin, float and average daily volume."
+randomized = ["pledged shares", "loan to value", "maintenance level", "volume"]
+correct_answer = "The price fall that triggers a margin call, pledged shares as a share of float, and days of volume to sell them."
+answer_check = "calc:pledged_share_risk"
+
+[[family]]
+id = "FI-EX-11"
+judgement = "Compare an agency rating with the market's view."
+setup = "A generated spread and a table of median spreads by rating."
+randomized = ["spread", "agency rating", "rating table"]
+correct_answer = "The market-implied rating and the notch gap from the agency rating."
+answer_check = "calc:spread_rating_gap"
