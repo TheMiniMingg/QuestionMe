@@ -1,0 +1,92 @@
+id = "FIN-VA-004"
+title = "Cash flows and discount rate on different bases"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["discounted_cash_flow"]
+sources = ["damodaran-2012", "koller-goedhart-wessels-2020"]
+
+[applies_when]
+text = "A DCF of any kind."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "cash_flow_basis"
+type = "str"
+source = "tool"
+description = "'nominal' or 'real' for the forecast cash flows."
+
+[[context_needed]]
+fact = "discount_rate_basis"
+type = "str"
+source = "tool"
+description = "'nominal' or 'real' for the discount rate."
+
+[[context_needed]]
+fact = "cash_flow_currency"
+type = "str"
+source = "tool"
+description = "Currency of the forecast cash flows."
+
+[[context_needed]]
+fact = "discount_rate_currency"
+type = "str"
+source = "tool"
+description = "Currency whose rates built the discount rate."
+
+[investigate]
+steps = [
+  "Read whether forecasts include inflation and which currency they are in.",
+  "Read how the discount rate was built (which risk-free rate, which inflation).",
+]
+calcs = ["dcf_value"]
+
+[trigger]
+expr = "cash_flow_basis != discount_rate_basis or cash_flow_currency != discount_rate_currency"
+text = "Nominal and real are mixed, or cash flows are discounted at another currency's rate."
+
+[finding]
+pattern = "Cash flows: {cash_flow_basis}, {cash_flow_currency}. Discount rate: {discount_rate_basis}, {discount_rate_currency}."
+
+[question]
+pattern = "Was this mix intended, and which basis should both the cash flows and the discount rate use?"
+why_it_matters = "Discounting nominal cash flows at a real rate (or the reverse) builds the inflation gap into every year of the value."
+
+[resolving_evidence]
+text = "Cash flows and discount rate on the same inflation basis and in the same currency."
+
+[[reopen]]
+fact = "cash_flow_basis"
+change = "any"
+
+[[reopen]]
+fact = "discount_rate_basis"
+change = "any"
+
+[[reopen]]
+fact = "cash_flow_currency"
+change = "any"
+
+[[reopen]]
+fact = "discount_rate_currency"
+change = "any"
+
+[[fixtures]]
+name = "nominal at a real rate"
+expect = "triggered"
+facts = { cash_flow_basis = "nominal", discount_rate_basis = "real", cash_flow_currency = "USD", discount_rate_currency = "USD" }
+
+[[fixtures]]
+name = "euro flows at dollar rates"
+expect = "triggered"
+facts = { cash_flow_basis = "nominal", discount_rate_basis = "nominal", cash_flow_currency = "EUR", discount_rate_currency = "USD" }
+
+[[fixtures]]
+name = "consistent"
+expect = "clear"
+facts = { cash_flow_basis = "nominal", discount_rate_basis = "nominal", cash_flow_currency = "USD", discount_rate_currency = "USD" }
+
+[[fixtures]]
+name = "currency unknown"
+expect = "insufficient_context"
+facts = { cash_flow_basis = "nominal", discount_rate_basis = "nominal" }

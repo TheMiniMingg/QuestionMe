@@ -1,0 +1,15 @@
+id = "valuation"
+name = "Valuation"
+version = "0.1.0"
+domain = 13
+wave = 3
+check_prefix = "FIN-VA"
+depends_on = ["core_reasoning", "probability", "math_numerical", "fundamentals"]
+summary = """
+How a valuation hides its weak points: a terminal value doing most of the work, terminal
+growth near or above the discount rate, a value that swings with interest rates, cash
+flows and discount rates on different bases, claims left out between enterprise and
+equity value, per-share value on basic shares, a price that implies growth the company
+has never had, peers compared on raw multiples, a discount rate on book weights or a
+noisy beta, and a single target with no scenarios.
+"""

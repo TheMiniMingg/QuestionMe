@@ -1,0 +1,73 @@
+id = "FIN-VA-006"
+title = "Value per share on basic shares"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["equity_bridge"]
+sources = ["fasb-asc-260"]
+
+[applies_when]
+text = "A per-share value for a company with options, restricted stock or convertibles."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "uses_basic_shares"
+type = "bool"
+source = "tool"
+description = "Whether the model divides by basic shares."
+
+[[context_needed]]
+fact = "dilution_effect"
+type = "float"
+source = "tool"
+description = "Value per diluted share over value per basic share, minus one."
+
+[investigate]
+steps = [
+  "Count options (treasury stock method), restricted stock and in-the-money convertibles.",
+  "Recompute value per diluted share.",
+]
+calcs = ["ev_bridge"]
+
+[trigger]
+expr = "uses_basic_shares and dilution_effect < -0.02"
+text = "The model uses basic shares and dilution cuts value per share by more than 2%."
+
+[finding]
+pattern = "Model uses basic shares: {uses_basic_shares}. Effect of dilution on value per share: {dilution_effect}."
+
+[question]
+pattern = "Does the upside survive once every option, award and convertible is counted?"
+why_it_matters = "Those claims are paid in shares; dividing by basic shares hands their value to existing holders."
+
+[resolving_evidence]
+text = "Value per diluted share from the latest share count and award tables."
+
+[[reopen]]
+fact = "dilution_effect"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "uses_basic_shares"
+change = "any"
+
+[[fixtures]]
+name = "basic shares, 6% dilution"
+expect = "triggered"
+facts = { uses_basic_shares = true, dilution_effect = -0.06 }
+
+[[fixtures]]
+name = "diluted already"
+expect = "clear"
+facts = { uses_basic_shares = false, dilution_effect = -0.06 }
+
+[[fixtures]]
+name = "little dilution"
+expect = "clear"
+facts = { uses_basic_shares = true, dilution_effect = -0.005 }
+
+[[fixtures]]
+name = "awards not counted yet"
+expect = "insufficient_context"
+facts = { uses_basic_shares = true }

@@ -1,0 +1,45 @@
+# Sector exam families: concentration, operating leverage and the cycle.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "SI-EX-01"
+judgement = "Test a claim that the customer base is well diversified."
+setup = "A generated list of customers' revenue against total revenue, with a management claim of diversification."
+randomized = ["customers", "revenue"]
+correct_answer = "The top customer's share, the Herfindahl index of the named customers, and the number at or above 10%."
+answer_check = "calc:concentration"
+planted_flaw = true
+
+[[family]]
+id = "SI-EX-02"
+judgement = "Size the profit lost with a customer."
+setup = "Generated revenue, operating income, the customer's revenue and its contribution margin."
+randomized = ["revenue", "income", "customer revenue", "margin", "savings"]
+correct_answer = "Operating income after the loss and its relative change."
+answer_check = "calc:revenue_at_risk"
+
+[[family]]
+id = "SI-EX-03"
+judgement = "Read operating leverage from the cost structure."
+setup = "Generated revenue, variable and fixed costs, and a revenue change."
+randomized = ["revenue", "costs", "change"]
+correct_answer = "The degree of operating leverage and the operating income change."
+answer_check = "calc:operating_leverage"
+
+[[family]]
+id = "SI-EX-04"
+judgement = "Spot a valuation on peak-cycle margins."
+setup = "A generated margin history ending at a high or ordinary margin, with current revenue."
+randomized = ["margins", "revenue"]
+correct_answer = "The current margin's percentile, normalised earnings and whether the margin is at a peak."
+answer_check = "calc:margin_cycle"
+planted_flaw = true
+
+[[family]]
+id = "SI-EX-05"
+judgement = "Pick the peer whose business actually matches."
+setup = "Generated segment mixes for a company and several peers."
+randomized = ["segments", "mixes", "peers"]
+correct_answer = "The closest peer, the weakest peer and the mean overlap."
+answer_check = "calc:segment_overlap"

@@ -20,6 +20,7 @@ from typing import Any
 from questionme.calc import (  # noqa: F401 - importing registers the functions
     backtest,
     data_quality,
+    equities,  # wave 3: fundamentals, valuation, flows, sectors, currency (W13)
     execution,
     fixed_income,
     linalg,

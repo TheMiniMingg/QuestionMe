@@ -1,0 +1,89 @@
+id = "FIN-FS-002"
+title = "Trend followers near a signal flip against the position"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["systematic_flows"]
+sources = ["moskowitz-ooi-pedersen-2012", "hurst-ooi-pedersen-2017"]
+
+[applies_when]
+text = "A position in a liquid index, future or large stock that trend followers trade."
+target_tags = ["position", "flow", "risk"]
+
+[[context_needed]]
+fact = "position_direction"
+type = "str"
+source = "tool"
+description = "'long' or 'short'."
+
+[[context_needed]]
+fact = "net_trend_signal"
+type = "float"
+source = "tool"
+description = "Mean trend signal across standard lookbacks, -1 to +1."
+
+[[context_needed]]
+fact = "nearest_flip_distance"
+type = "float"
+source = "tool"
+description = "Smallest move (as a decimal) that flips a lookback's signal tomorrow."
+
+[investigate]
+steps = [
+  "Compute time-series momentum signals at 1, 3, 6 and 12 month lookbacks.",
+  "Find the price at which each would flip tomorrow and its distance from the last close.",
+]
+calcs = ["trend_signal"]
+
+[trigger]
+expr = "nearest_flip_distance < 0.03 and ((position_direction == 'long' and net_trend_signal > 0) or (position_direction == 'short' and net_trend_signal < 0))"
+text = "The position runs with the trend and a signal flips within 3% of the last close."
+
+[finding]
+pattern = "Position: {position_direction}. Net trend signal: {net_trend_signal}. Distance to the nearest flip: {nearest_flip_distance}."
+
+[question]
+pattern = "What happens to the position if trend followers flip near that level and trade against it?"
+why_it_matters = "Trend followers that helped the move become sellers (or buyers) together once the signal flips."
+
+[resolving_evidence]
+text = "A stop or hedge set with the flip levels in mind, or a position size that tolerates the reversal."
+
+[[reopen]]
+fact = "nearest_flip_distance"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
+fact = "net_trend_signal"
+change = "absolute"
+threshold = 0.25
+
+[[reopen]]
+fact = "position_direction"
+change = "any"
+
+[[fixtures]]
+name = "long, flip 1% away"
+expect = "triggered"
+facts = { position_direction = "long", net_trend_signal = 0.5, nearest_flip_distance = 0.01 }
+
+[[fixtures]]
+name = "short with the trend"
+expect = "triggered"
+facts = { position_direction = "short", net_trend_signal = -1.0, nearest_flip_distance = 0.02 }
+
+[[fixtures]]
+name = "flip far away"
+expect = "clear"
+facts = { position_direction = "long", net_trend_signal = 1.0, nearest_flip_distance = 0.08 }
+
+[[fixtures]]
+name = "against the trend"
+expect = "clear"
+facts = { position_direction = "long", net_trend_signal = -0.5, nearest_flip_distance = 0.01 }
+
+[[fixtures]]
+name = "signals not computed"
+expect = "insufficient_context"
+facts = { position_direction = "long" }

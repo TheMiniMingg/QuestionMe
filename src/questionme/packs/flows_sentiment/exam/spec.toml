@@ -1,0 +1,53 @@
+# Flows exam families: size the mechanical buyers and sellers, and date the data.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "FS-EX-01"
+judgement = "Size volatility-target selling after a volatility jump."
+setup = "Generated assets under volatility-target management, target, realised volatility before and after, and daily volume."
+randomized = ["assets", "target", "volatilities", "volume"]
+correct_answer = "The change in exposure and its size in days of volume."
+answer_check = "calc:vol_target_flow"
+
+[[family]]
+id = "FS-EX-02"
+judgement = "Size a fixed-weight fund's period-end rebalance."
+setup = "A generated fund with a target stock weight, a rebalancing band and returns since the last rebalance."
+randomized = ["assets", "weights", "returns", "band"]
+correct_answer = "The drifted weight, whether it rebalances and the stock flow."
+answer_check = "calc:rebalance_flow"
+
+[[family]]
+id = "FS-EX-03"
+judgement = "Find where trend followers flip."
+setup = "A generated daily price path and standard lookbacks."
+randomized = ["prices", "lookbacks"]
+correct_answer = "The net signal, the lookback closest to flipping and the distance to its flip price."
+answer_check = "calc:trend_signal"
+
+[[family]]
+id = "FS-EX-04"
+judgement = "Check a claim that buybacks will support the stock next week."
+setup = "Generated quarter end, earnings date, check date, blackout policy and whether a pre-set plan exists."
+randomized = ["dates", "policy", "plan"]
+correct_answer = "Whether the date is in the blackout, whether discretionary buying is paused, and the days until the window reopens."
+answer_check = "calc:buyback_blackout"
+planted_flaw = true
+
+[[family]]
+id = "FS-EX-05"
+judgement = "Size leveraged ETF rebalancing at the close."
+setup = "Generated leveraged and inverse ETFs on one index with assets and the day's return."
+randomized = ["funds", "leverage", "assets", "return"]
+correct_answer = "The fund with the largest rebalance and its dollar amount."
+answer_check = "calc:leveraged_etf_rebalance_flow"
+
+[[family]]
+id = "FS-EX-06"
+judgement = "Date positioning reports in a backtest."
+setup = "Generated positioning reports with as-of and publication dates and a decision date."
+randomized = ["reports", "dates", "age limits"]
+correct_answer = "How many reports were used before publication and how many were stale."
+answer_check = "calc:report_lag"
+planted_flaw = true

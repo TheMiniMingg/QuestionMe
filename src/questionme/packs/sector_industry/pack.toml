@@ -1,0 +1,15 @@
+id = "sector_industry"
+name = "Sector and industry dynamics"
+version = "0.1.0"
+domain = 16
+wave = 3
+check_prefix = "FIN-SI"
+depends_on = ["core_reasoning", "probability", "backtesting", "fundamentals"]
+summary = """
+How a company's industry position hides risk: revenue concentrated in a few customers, a
+single-source supplier, earnings forecast without operating leverage, peak-cycle margins
+treated as normal, input costs that are neither hedged nor passed on, 'peers' that do
+not share the business mix, a company-specific thesis on a stock that moves with its
+sector, stock building up in the channel, and the loss of a large customer modelled as a
+revenue hit only.
+"""
