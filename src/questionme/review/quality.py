@@ -165,6 +165,7 @@ class QualityGates:
         untrusted_texts: Callable[[], Sequence[str]] | None = None,
         calc_refs: Callable[[], set[str]] | None = None,
         may_reinvestigate: Callable[[str], bool] | None = None,
+        reinvestigated: Callable[[str], bool] | None = None,
     ) -> None:
         self.store = store
         self.self_answer = self_answer
@@ -172,6 +173,8 @@ class QualityGates:
         self._untrusted = untrusted_texts or (lambda: ())
         self._calc_refs = calc_refs or set
         self._may_reinvestigate = may_reinvestigate or (lambda _hid: False)
+        # Whether a hypothesis was already sent back once (if not, the budget stopped it).
+        self._reinvestigated = reinvestigated or (lambda _hid: True)
 
     async def screen(
         self, ctx: ReviewContext, gate: GateAssessment, candidates: Sequence[Question]
@@ -337,20 +340,17 @@ class QualityGates:
                         result.reinvestigate[hyp.id] = plan
                         log(QualityGate.SELF_ANSWERABLE, GateAction.REINVESTIGATE, q, plan)
                         continue
+                    if self._reinvestigated(hyp.id):
+                        what = f"Tried after a self-answer check: {plan}"
+                        why = "investigated again already; kept with what was tried listed"
+                    else:
+                        # Never claim a look that did not happen (the budget ran out first).
+                        what = f"Not tried, the review's budget was spent first: {plan}"
+                        why = "budget spent before its tools could try; kept, marked not tried"
                     q = q.model_copy(
-                        update={
-                            "checked": [
-                                *q.checked,
-                                CheckedItem(what=f"Tried after a self-answer check: {plan}"[:1000]),
-                            ]
-                        }
+                        update={"checked": [*q.checked, CheckedItem(what=what[:1000])]}
                     )
-                    log(
-                        QualityGate.SELF_ANSWERABLE,
-                        GateAction.REWORKED,
-                        q,
-                        "investigated again already; kept with what was tried listed",
-                    )
+                    log(QualityGate.SELF_ANSWERABLE, GateAction.REWORKED, q, why)
             seen_texts.add(key)
             result.accepted.append(q)
         return result

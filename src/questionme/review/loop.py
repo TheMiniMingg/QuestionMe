@@ -581,6 +581,7 @@ class ReviewLoop:
                 self._bounces[hid] < engine.settings.max_reinvestigations
                 and not engine.meter.exhausted
             ),
+            reinvestigated=lambda hid: self._bounces[hid] > 0,
         )
 
     async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:

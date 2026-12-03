@@ -367,6 +367,25 @@ def test_self_answerable_question_goes_back_to_investigation() -> None:
         assert any("Tried after a self-answer check" in c.what for c in q.checked)
 
 
+def test_self_answerable_question_kept_on_a_spent_budget_says_it_was_not_tried() -> None:
+    budget = ReviewBudget(max_tool_calls=1)
+    meter = BudgetMeter(budget)
+    gen = StubGenerator([lambda t: [hyp(t, "config unknown")]])
+    inv = StubInvestigator({}, meter=meter)
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(generators=[gen], investigator=inv, meter=meter, self_answer=PlanOnce()),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert inv.order == ["config unknown"]  # no second look: the budget was spent
+        (q,) = [store.questions.require(i) for i in review.question_ids]
+        notes = [c.what for c in q.checked]
+        assert not any(n.startswith("Tried after") for n in notes)
+        assert any(n.startswith("Not tried, the review's budget was spent") for n in notes)
+
+
 def test_domains_without_a_passed_exam_stay_off() -> None:
     gen = StubGenerator(
         [lambda t: [hyp(t, "deriv issue", domains=[Domain.DERIVATIVES]), hyp(t, "core issue")]]
