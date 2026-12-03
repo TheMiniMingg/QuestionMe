@@ -102,3 +102,97 @@ def test_reviews_lists_and_shows(factory) -> None:
     review_id = listed.output.split()[0]
     shown = cli("reviews", review_id)
     assert "Questions (" in shown.output
+
+
+def test_respond_by_the_number_in_the_last_list(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    cli("review", TRACKER, "--kind", "engine", "--tag", "engine")
+    listed = cli("questions")
+    assert listed.exit_code == 0, listed.output
+    assert "\n  1. qst_" in listed.output
+    assert "questionme respond 1 up" in listed.output
+    with Store.open() as store:
+        first, second = (
+            q.id for q in service.list_questions(store, status=QuestionStatus.OPEN)[:2]
+        )
+    out = cli("respond", "2", "up")
+    assert out.exit_code == 0, out.output
+    with Store.open() as store:
+        assert store.questions.require(second).status is QuestionStatus.ADDRESSED_NO_ACTION
+        assert store.questions.require(first).status is QuestionStatus.OPEN
+    # Numbers keep meaning the list you saw, and a number past it is refused.
+    assert cli("respond", "9", "up").exit_code != 0
+    # A unique part of an id works too.
+    out = cli("respond", first[-8:], "good")
+    assert out.exit_code == 0, out.output
+    with Store.open() as store:
+        assert store.questions.require(first).quality.value == "good"
+
+
+def test_accept_all_proposals_at_once(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--json")
+    view = json.loads(result.output[result.output.index("{") :])
+    ids = [q["id"] for q in view["questions"]]
+    with Store.open() as store:
+        for qid in ids:
+            service.respond(
+                store,
+                qid,
+                ResponseKind.THUMBS_UP,
+                responder=Actor(kind=ActorKind.ASSISTANT, name="claude"),
+            )
+    out = cli("respond", "--accept", "all")
+    assert out.exit_code == 0, out.output
+    assert out.output.count("Accepted thumbs_up") == len(ids)
+    with Store.open() as store:
+        assert not service.pending_proposals(store)
+    assert "No proposed responses" in cli("respond", "--accept", "all").output
+
+
+def test_accept_all_never_overrides_the_users_own_later_answer(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    result = cli("review", TRACKER, "--kind", "engine", "--json")
+    view = json.loads(result.output[result.output.index("{") :])
+    first, second = (q["id"] for q in view["questions"][:2])
+    claude = Actor(kind=ActorKind.ASSISTANT, name="claude")
+    with Store.open() as store:
+        # A stale proposal: the user answered the question themselves afterwards.
+        service.respond(store, first, ResponseKind.THUMBS_UP, responder=claude)
+        service.respond(store, first, ResponseKind.THUMBS_DOWN, responder=Actor.user("me"))
+        # Two proposals on one question: only the newest counts.
+        service.respond(store, second, ResponseKind.THUMBS_UP, responder=claude)
+        service.respond(store, second, ResponseKind.GOOD_QUESTION, responder=claude)
+        pending = service.pending_proposals(store)
+        assert [(p.question_id, p.kind) for p in pending] == [(second, ResponseKind.GOOD_QUESTION)]
+    out = cli("respond", "--accept", "all")
+    assert out.exit_code == 0, out.output
+    assert out.output.count("Accepted") == 1
+    with Store.open() as store:
+        assert store.questions.require(first).status is QuestionStatus.ADDRESSED_NEEDS_WORK
+        mine = [
+            r for r in store.responses.find(question_id=first) if r.responder.kind is ActorKind.USER
+        ]
+        assert [r.kind for r in mine] == [ResponseKind.THUMBS_DOWN]
+
+
+def test_an_id_part_made_only_of_digits_is_not_taken_for_a_list_number() -> None:
+    from questionme.interfaces.cli.commands.review import resolve_question_ref
+
+    qid = "qst_01KFAKE00000000005259598"
+
+    class Questions:
+        def get(self, ref: str):
+            return object() if ref == qid else None
+
+    class FakeStore:
+        questions = Questions()
+
+        def fetchall(self, sql: str, params: tuple[str, ...]):
+            frag = params[0].strip("%")
+            return [(qid,)] if frag in qid else []
+
+    assert resolve_question_ref(FakeStore(), "05259598") == qid

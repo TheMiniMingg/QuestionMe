@@ -15,8 +15,11 @@ from __future__ import annotations
 import hmac
 import html
 import ipaddress
+import json
+import os
 import secrets
 import threading
+import time
 from collections.abc import Callable
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -74,6 +77,11 @@ class WebApp:
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         self._open_store = open_store or Store.open
+        self.last_seen = time.monotonic()
+
+    def touch(self) -> None:
+        """A request came in (for the idle timer)."""
+        self.last_seen = time.monotonic()
 
     # -- auth -------------------------------------------------------------------------
 
@@ -321,6 +329,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         # -- GET ------------------------------------------------------------------------
 
         def do_GET(self) -> None:
+            app.touch()
             if not self._host_ok():
                 self._send(HTTPStatus.FORBIDDEN, "Wrong host.")
                 return
@@ -358,6 +367,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         # -- POST -----------------------------------------------------------------------
 
         def do_POST(self) -> None:
+            app.touch()
             if not self._host_ok() or not app.login_ok(self._cookie()):
                 self._send(HTTPStatus.FORBIDDEN, "Not allowed.")
                 return
@@ -402,3 +412,81 @@ def make_server(host: str = "127.0.0.1", port: int = 0, app: WebApp | None = Non
         hosts.add(f"localhost:{real_port}")
     server.RequestHandlerClass = make_handler(app, hosts)
     return server, app, f"http://{host}:{real_port}/login?t={app.session}"
+
+
+# --------------------------------------------------------------------------------------
+# Running in the background (``questionme open``)
+# --------------------------------------------------------------------------------------
+
+STATE_FILE = "web.json"
+
+
+def state_path(base: Any = None) -> Any:
+    from questionme.config.paths import data_dir
+
+    return (base or data_dir()) / STATE_FILE
+
+
+def write_state(url: str, base: Any = None) -> None:
+    """Remember the running page (pid and login link) so ``questionme open`` reuses it. The
+    file is private to you (0600) and lives in the data folder, like the database."""
+    path = state_path(base)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump({"pid": os.getpid(), "url": url}, fh)
+
+
+def clear_state(base: Any = None) -> None:
+    path = state_path(base)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("pid") == os.getpid():
+            path.unlink()
+    except (OSError, ValueError):
+        return
+
+
+def running_url(base: Any = None, *, timeout_s: float = 1.0) -> str | None:
+    """The login link of a page that is running and answering, if there is one."""
+    import urllib.error
+    import urllib.request
+
+    path = state_path(base)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        pid, url = int(data["pid"]), str(data["url"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return None
+    parts = urlsplit(url)
+    if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost"):
+        return None
+    probe = f"http://{parts.netloc}/"
+    # Straight to this computer: a proxy from the environment must not answer for it.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(probe, timeout=timeout_s):  # loopback only (checked above)
+            pass
+    except urllib.error.HTTPError:
+        return url  # 403 without the cookie: it is ours and it is up
+    except (OSError, ValueError):
+        return None
+    return url
+
+
+def serve_until_idle(server: Any, app: WebApp, idle_seconds: float | None) -> None:
+    """Serve until Ctrl+C, or until no request has come in for ``idle_seconds``."""
+    if idle_seconds:
+
+        def watch() -> None:
+            while True:
+                time.sleep(min(30.0, idle_seconds / 4))
+                if time.monotonic() - app.last_seen > idle_seconds:
+                    server.shutdown()
+                    return
+
+        threading.Thread(target=watch, name="questionme-web-idle", daemon=True).start()
+    server.serve_forever()

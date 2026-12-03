@@ -1,0 +1,40 @@
+"""``questionme doctor``: one screen that says what works and how to fix what does not."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+import typer
+
+
+def register(app: typer.Typer) -> None:
+    app.command("doctor")(doctor)
+
+
+def doctor(
+    online: Annotated[
+        bool, typer.Option("--online", help="Also make one read from Mingstreet.")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+) -> None:
+    """Check the model, key, Mingstreet, Claude, the scheduler and notifications."""
+    import json
+
+    from questionme.onboarding.doctor import Context, run_checks, worst
+
+    checks = run_checks(Context(online=online))
+    if as_json:
+        typer.echo(
+            json.dumps(
+                [
+                    {"name": c.name, "state": c.state, "detail": c.detail, "fix": c.fix}
+                    for c in checks
+                ],
+                indent=2,
+            )
+        )
+    else:
+        for check in checks:
+            typer.echo(check.line())
+    if worst(checks) == "fail":
+        raise typer.Exit(1)

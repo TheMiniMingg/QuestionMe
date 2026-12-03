@@ -6,31 +6,41 @@ QuestionMe found against an answer key before you point it at anything of your o
 
 Everything below runs on your own machine. macOS first; Linux works too.
 
-## 1. Install
+## 1. Install and set up
 
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```sh
-git clone https://github.com/TheMiniMingg/QuestionMe
-cd QuestionMe
-uv sync
-uv run questionme info        # where your data lives (always outside git)
-```
-
-The commands below are written as `questionme ...`. From the clone, run them as
-`uv run questionme ...`.
-
-## 2. Choose a model
-
-```sh
+uv tool install git+https://github.com/TheMiniMingg/QuestionMe   # or: clone, then `uv sync`
 questionme setup
 ```
 
-Setup asks only for what it cannot find out itself: which provider, and the key if it is
-not already in your environment or keychain. Keys go in the macOS keychain, never in a
-file. It also sets spend caps (per review, per month, per call) that every model call is
-checked against. No data-source sign-ups are needed: the free public sources work without
-keys (`questionme setup --more-keys` adds optional ones for higher limits).
+(From a clone, run commands as `uv run questionme ...`.)
+
+`questionme setup` is the only setup command. It asks only for what it cannot find out
+itself, usually just your model key, and then:
+
+- stores the key in the system keychain (never a file), with spend caps per review, per
+  month and per call;
+- connects Mingstreet when you use it: the address comes from Claude Code if it has it,
+  and you sign in once in the browser (the token stays in the keychain and refreshes on
+  its own);
+- adds QuestionMe to Claude Code (for every project) and to the Claude desktop app;
+- installs the background scheduler (morning digest, Top Picks follow-ups, sweeps);
+- on macOS, offers to install `terminal-notifier` so a notification click opens your
+  questions;
+- offers to take the exams in the background (see step 3);
+- ends with a health check.
+
+Run it again whenever you like: every step notices what is already done. No data-source
+sign-ups are needed (`questionme setup --more-keys` adds optional ones for higher limits).
+Each step has a flag to skip it (`--no-mingstreet`, `--no-claude`, `--no-schedule`,
+`--no-exams`); `--yes` never asks anything.
+
+```sh
+questionme doctor            # what works, and the one command that fixes what does not
+questionme doctor --online   # also makes one read from Mingstreet
+```
 
 To try the plumbing offline with no key at all, use `questionme setup --yes --provider
 mock`. The mock model asks nothing useful; it is there for tests and demos.
@@ -94,17 +104,24 @@ questions. The backtest example also runs on its own: `python backtest.py` in th
 
 ## 7. Respond
 
+The quickest ways, in order:
+
+- **In Claude:** say what you think ("thumbs up on the first one, dismiss the second, it
+  doesn't apply"). The app shows a small form to confirm, and your click records it.
+- **On the page:** `questionme open` (or click a notification) and tap.
+- **In the terminal:**
+
 ```sh
-questionme questions
-questionme respond <question id> up        # addressed, no action needed
-questionme respond <question id> down      # addressed, needs work
-questionme respond <question id> good      # good question
-questionme respond <question id> dismiss --reason "..."
+questionme questions                  # numbered, most severe first
+questionme respond 1 up               # addressed, no action needed
+questionme respond 2 down             # addressed, needs work
+questionme respond 3 good             # good question
+questionme respond 4 dismiss --reason "..."
+questionme respond --accept all       # accept every answer Claude proposed
 ```
 
-Your responses tune what QuestionMe asks next time. From Claude, add the MCP server
-(`claude mcp add questionme -- questionme mcp`) and ask it to review things there; see
-[review.md](review.md).
+Your responses tune what QuestionMe asks next time. See [review.md](review.md) for the
+MCP tools.
 
 ## Recommended minimum model
 

@@ -1,0 +1,346 @@
+"""``questionme doctor``: is everything that runs in the background actually working?
+
+Each check reads stored state and files; nothing is changed. ``online=True`` also makes one
+read from Mingstreet. A check that is not OK names the one command that fixes it.
+"""
+
+from __future__ import annotations
+
+import plistlib
+import shutil
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Literal
+
+State = Literal["ok", "warn", "fail", "off"]
+
+MARK: dict[State, str] = {"ok": "✓", "warn": "!", "fail": "✗", "off": "-"}
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    state: State
+    detail: str
+    fix: str | None = None
+
+    def line(self) -> str:
+        text = f"{MARK[self.state]} {self.name}: {self.detail}"
+        return f"{text}\n    → {self.fix}" if self.fix else text
+
+
+@dataclass
+class Context:
+    """What the checks share; tests replace the pieces."""
+
+    base: Path | None = None
+    settings: Any = None
+    secrets: Any = None
+    home: Path | None = None
+    platform: str = field(default_factory=lambda: sys.platform)
+    now: datetime | None = None
+    online: bool = False
+    claude_code: Callable[[], tuple[bool, list[str] | None]] | None = None
+
+
+def run_checks(ctx: Context | None = None) -> list[Check]:
+    ctx = ctx or Context()
+    out: list[Check] = []
+    for check in (
+        _data_folder,
+        _model,
+        _model_key,
+        _reviews,
+        _exams,
+        _mingstreet,
+        _claude,
+        _scheduler,
+        _notifications,
+        _waiting,
+    ):
+        try:
+            found = check(ctx)
+        except Exception as exc:  # a broken check must not hide the others
+            found = Check(check.__name__.strip("_"), "warn", f"could not check: {exc}")
+        if found is not None:
+            out.append(found)
+    return out
+
+
+def worst(checks: list[Check]) -> State:
+    states = {c.state for c in checks}
+    for state in ("fail", "warn"):
+        if state in states:
+            return state  # type: ignore[return-value]
+    return "ok"
+
+
+# --------------------------------------------------------------------------------------
+# Checks
+# --------------------------------------------------------------------------------------
+
+
+def _data_folder(ctx: Context) -> Check:
+    from questionme.config.paths import UnsafeLocationError, data_dir
+
+    try:
+        folder = ctx.base or data_dir()
+    except UnsafeLocationError as exc:
+        return Check("Data folder", "fail", str(exc), "set QUESTIONME_DATA_DIR outside any repo")
+    ctx.base = folder
+    return Check("Data folder", "ok", f"{folder} (outside every git repository)")
+
+
+def _settings(ctx: Context) -> Any:
+    if ctx.settings is None:
+        from questionme.config.settings import load_settings
+
+        ctx.settings = load_settings(ctx.base)
+    return ctx.settings
+
+
+def _secrets(ctx: Context) -> Any:
+    if ctx.secrets is None:
+        from questionme.config.secrets import SecretStore
+
+        ctx.secrets = SecretStore()
+    return ctx.secrets
+
+
+def _model(ctx: Context) -> Check:
+    from questionme.config.settings import ProviderKind, SettingsError
+
+    try:
+        settings = _settings(ctx)
+    except SettingsError as exc:
+        return Check("Model", "fail", str(exc), "questionme setup")
+    choice = settings.default_model
+    if choice is None:
+        return Check("Model", "fail", "no model chosen yet", "questionme setup")
+    if choice.provider is ProviderKind.MOCK:
+        return Check(
+            "Model",
+            "warn",
+            "mock (for tests and demos: it asks nothing useful)",
+            "questionme setup --provider anthropic",
+        )
+    return Check("Model", "ok", f"{choice.provider.value} / {choice.model}")
+
+
+def _model_key(ctx: Context) -> Check | None:
+    from questionme.config.secrets import SecretSource
+    from questionme.config.settings import PROVIDER_SECRET
+
+    choice = _settings(ctx).default_model
+    if choice is None:
+        return None
+    name = PROVIDER_SECRET.get(choice.provider)
+    if name is None:
+        return None
+    found = _secrets(ctx).get(name)
+    if found is None:
+        optional = choice.provider.value in ("anthropic", "openai_compatible")
+        return Check(
+            "Model key",
+            "warn" if optional else "fail",
+            "none stored"
+            + (" (fine if you signed in another way or the server needs none)" if optional else ""),
+            None if optional else "questionme setup --replace-key",
+        )
+    if found.source is SecretSource.ENV:
+        return Check(
+            "Model key",
+            "warn",
+            f"only in {found.where}: background reviews and Claude's apps start without "
+            "your shell's environment, so they cannot see it",
+            f'echo "${found.env_var}" | questionme setup --key-stdin',
+        )
+    return Check("Model key", "ok", "in the system keychain")
+
+
+def _reviews(ctx: Context) -> Check:
+    from questionme.review.service import EngineUnavailableError, get_engine_factory
+
+    try:
+        get_engine_factory()
+    except EngineUnavailableError as exc:
+        return Check("Reviews", "fail", str(exc).split(". ")[0] + ".", "questionme setup")
+    return Check("Reviews", "ok", "can run")
+
+
+def _exams(ctx: Context) -> Check | None:
+    from questionme.review.loop import is_version_of
+    from questionme.store import Store
+
+    settings = _settings(ctx)
+    if settings.default_model is None:
+        return None
+    try:
+        choice = settings.model_for("review")
+    except Exception:
+        return None
+    with Store.open(ctx.base) as store:
+        passed = {
+            r.domain
+            for r in store.exam_results.find(provider=choice.provider.value)
+            if r.passed and is_version_of(r.model, choice.model)
+        }
+    if not passed:
+        return Check(
+            "Exams",
+            "warn",
+            "your model has passed no domain's exam yet, and reviews skip every domain "
+            "until it does (the coverage line lists what was skipped)",
+            "questionme exams run",
+        )
+    return Check("Exams", "ok", f"{len(passed)} domain(s) switched on (`questionme exams`)")
+
+
+def _mingstreet(ctx: Context) -> Check:
+    import asyncio
+
+    from questionme.onboarding import mingstreet
+
+    settings = _settings(ctx)
+    if not mingstreet.supported(settings):
+        return Check(
+            "Mingstreet",
+            "off",
+            "this version cannot keep connectors in settings yet; scheduled sweeps and "
+            "Top Picks follow-ups are off",
+        )
+    cfg = mingstreet.current(settings)
+    if cfg is None:
+        return Check(
+            "Mingstreet",
+            "off",
+            "not connected: scheduled sweeps and Top Picks follow-ups are off",
+            "questionme setup --mingstreet-url <its MCP address>",
+        )
+    host = cfg.url or cfg.command or "?"
+    if not mingstreet.signed_in(cfg):
+        return Check("Mingstreet", "fail", f"{host}: not signed in", "questionme setup")
+    if not ctx.online:
+        return Check("Mingstreet", "ok", f"{host}, signed in (`questionme doctor --online` reads)")
+    try:
+        status = asyncio.run(mingstreet.check(cfg))
+    except Exception as exc:
+        return Check("Mingstreet", "fail", f"{host}: {exc}", "questionme setup")
+    return Check("Mingstreet", "ok", f"{host}: {status}")
+
+
+def _claude(ctx: Context) -> Check:
+    from questionme.onboarding import claude
+
+    code = ctx.claude_code or (lambda: claude.claude_code_registration())
+    in_code, argv = code()
+    desktop_installed, in_desktop = claude.desktop_registration(
+        claude.desktop_config_path(ctx.home, ctx.platform)
+    )
+    want = claude.server_argv()
+    where: list[str] = []
+    stale: list[str] = []
+    if in_code:
+        (where if argv in (None, want) else stale).append("Claude Code")
+    if in_desktop:
+        where.append("the Claude desktop app")
+    elif desktop_installed and claude.desktop_mentions(
+        claude.desktop_config_path(ctx.home, ctx.platform)
+    ):
+        stale.append("the Claude desktop app")
+    if stale:
+        return Check(
+            "Claude",
+            "warn",
+            f"{' and '.join(stale)} start(s) a different QuestionMe install",
+            "questionme setup",
+        )
+    if where:
+        return Check("Claude", "ok", "added to " + " and ".join(where))
+    return Check(
+        "Claude",
+        "warn",
+        "QuestionMe is not added to Claude, so you cannot ask for reviews or answer there",
+        "questionme setup",
+    )
+
+
+def _scheduler(ctx: Context) -> Check:
+    from questionme.schedule.health import SCHEDULER_STATE, TICK_LATE, _ago
+    from questionme.schedule.install import installed, launchd_path
+    from questionme.schedule.jobs import state_get
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    path = installed(home=ctx.home, platform=ctx.platform)
+    if path is None:
+        return Check(
+            "Scheduler",
+            "warn",
+            "not installed: no morning digest, no follow-ups",
+            "questionme setup (or `questionme schedule install`)",
+        )
+    if ctx.platform == "darwin":
+        try:
+            plist = plistlib.loads(launchd_path(ctx.home).read_bytes())
+            python = Path(plist["ProgramArguments"][0])
+        except (OSError, ValueError, KeyError, IndexError):
+            python = None
+        if python is not None and not python.exists():
+            return Check(
+                "Scheduler",
+                "fail",
+                f"installed, but it runs {python}, which no longer exists",
+                "questionme schedule install",
+            )
+    now = ctx.now or utcnow()
+    with Store.open(ctx.base) as store:
+        last = state_get(store, SCHEDULER_STATE, "last_tick")
+    if not last:
+        return Check("Scheduler", "warn", "installed, has not run yet (it runs every 5 minutes)")
+    when = datetime.fromisoformat(last)
+    if now - when > TICK_LATE:
+        return Check(
+            "Scheduler",
+            "warn",
+            f"installed, last ran {_ago(now - when)} (asleep, or not loaded)",
+            "questionme schedule install",
+        )
+    return Check("Scheduler", "ok", f"running, last ran {_ago(now - when)}")
+
+
+def _notifications(ctx: Context) -> Check:
+    from questionme.schedule.settings import load_schedule_settings
+
+    settings = load_schedule_settings(ctx.base)
+    n = settings.notifications
+    if not n.desktop:
+        return Check("Notifications", "off", "desktop notifications are off (files only)")
+    quiet = f", quiet {n.quiet_start} to {n.quiet_end}" if n.quiet_start and n.quiet_end else ""
+    if ctx.platform == "darwin" and shutil.which("terminal-notifier") is None:
+        return Check(
+            "Notifications",
+            "warn",
+            f"on{quiet}; clicking one opens nothing",
+            "brew install terminal-notifier (a click then opens your questions)",
+        )
+    return Check("Notifications", "ok", f"on{quiet}; only critical items and follow-ups pop up")
+
+
+def _waiting(ctx: Context) -> Check:
+    from questionme.review.service import pending_proposals
+    from questionme.schemas import QuestionStatus
+    from questionme.store import Store
+
+    with Store.open(ctx.base) as store:
+        open_q = store.questions.count(status=QuestionStatus.OPEN.value)
+        proposals = len(pending_proposals(store))
+    if not open_q and not proposals:
+        return Check("Waiting for you", "ok", "nothing")
+    parts = [f"{open_q} open question(s)"]
+    if proposals:
+        parts.append(f"{proposals} answer(s) Claude proposed for you to confirm")
+    return Check("Waiting for you", "ok", ", ".join(parts), "questionme open")

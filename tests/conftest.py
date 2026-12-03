@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -56,4 +57,19 @@ def isolated_data_dir(
     monkeypatch.setenv("QUESTIONME_NO_KEYRING", "1")
     for var in SECRET_ENV_VARS:
         monkeypatch.delenv(var, raising=False)
+    # Never change the machine's real Claude apps, scheduler agent or Homebrew: setup's
+    # system steps find nothing to change (tests of those steps pass fakes explicitly).
+    monkeypatch.setenv("HOME", str(base / "home"))
+    monkeypatch.setattr("questionme.onboarding.claude.find_claude_cli", _no_claude)
+    monkeypatch.setattr("questionme.schedule.install._run", _refused)
+    monkeypatch.setattr("questionme.onboarding.steps._run", _refused)
+    monkeypatch.setattr("questionme.onboarding.steps.brew_can_install_notifier", lambda: False)
     return base / "data"
+
+
+def _no_claude(home: Path | None = None) -> None:
+    return None
+
+
+def _refused(argv: object) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(argv, 1, "", "not run in tests")  # type: ignore[arg-type]

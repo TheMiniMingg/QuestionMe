@@ -1,0 +1,118 @@
+"""Registering QuestionMe with Claude Code and the Claude desktop app."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+from questionme.onboarding import claude as cl
+from questionme.onboarding.install import ephemeral_install, questionme_argv
+
+
+class FakeClaude:
+    """A stand-in for the `claude` CLI that keeps one registry of MCP servers."""
+
+    def __init__(self, registered: list[str] | None = None) -> None:
+        self.registered = registered
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        argv = list(argv)
+        self.calls.append(argv)
+        sub = argv[1:3]
+        if sub == ["mcp", "get"]:
+            if self.registered is None:
+                return subprocess.CompletedProcess(argv, 1, "", "No MCP server found")
+            out = (
+                "questionme:\n  Scope: User config\n  Type: stdio\n"
+                f"  Command: {self.registered[0]}\n  Args: {' '.join(self.registered[1:])}\n"
+            )
+            return subprocess.CompletedProcess(argv, 0, out, "")
+        if sub == ["mcp", "remove"]:
+            self.registered = None
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if sub == ["mcp", "add"]:
+            self.registered = argv[argv.index("--") + 1 :]
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        raise AssertionError(argv)
+
+
+def test_claude_code_gets_this_install_for_every_project() -> None:
+    fake = FakeClaude()
+    reg = cl.register_claude_code(claude="/usr/local/bin/claude", run=fake)
+    assert reg.state == "added"
+    add = fake.calls[-1]
+    assert add[:6] == ["/usr/local/bin/claude", "mcp", "add", "--scope", "user", "questionme"]
+    assert fake.registered == [*questionme_argv(), "mcp"]
+    assert Path(questionme_argv()[0]).is_absolute()  # launchd and apps have no shell PATH
+    again = cl.register_claude_code(claude="/usr/local/bin/claude", run=fake)
+    assert again.state == "already"
+    assert not any(c[1:3] == ["mcp", "add"] for c in fake.calls[len(fake.calls) - 1 :])
+
+
+def test_an_entry_pointing_at_an_old_install_is_replaced() -> None:
+    fake = FakeClaude(["/old/venv/bin/questionme", "mcp"])
+    reg = cl.register_claude_code(claude="claude", run=fake)
+    assert reg.state == "updated"
+    assert fake.registered == [*questionme_argv(), "mcp"]
+
+
+def test_no_claude_cli_is_reported_not_failed(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(cl.shutil, "which", lambda name: None)
+    monkeypatch.setattr(cl, "find_claude_cli", lambda home=None: None)
+    reg = cl.register_claude_code()
+    assert reg.state == "not_installed"
+    assert not reg.ok
+
+
+def test_desktop_config_gets_one_entry_and_keeps_everything_else(tmp_path) -> None:
+    path = tmp_path / "Claude" / "claude_desktop_config.json"
+    path.parent.mkdir()
+    path.write_text(
+        json.dumps(
+            {
+                "mcpServers": {"other": {"command": "x"}, "questionme": {"env": {"A": "1"}}},
+                "theme": "dark",
+            }
+        )
+    )
+    path.chmod(0o640)
+    reg = cl.register_claude_desktop(path)
+    assert reg.state == "updated"
+    data = json.loads(path.read_text())
+    assert data["theme"] == "dark"
+    assert data["mcpServers"]["other"] == {"command": "x"}
+    entry = data["mcpServers"]["questionme"]
+    assert [entry["command"], *entry["args"]] == [*questionme_argv(), "mcp"]
+    assert entry["env"] == {"A": "1"}
+    assert path.stat().st_mode & 0o777 == 0o640
+    assert cl.register_claude_desktop(path).state == "already"
+    assert cl.desktop_registration(path) == (True, True)
+
+
+def test_desktop_app_not_installed_or_unreadable_config_is_left_alone(tmp_path) -> None:
+    missing = tmp_path / "nope" / "claude_desktop_config.json"
+    assert cl.register_claude_desktop(missing).state == "not_installed"
+    assert not missing.parent.exists()
+    broken = tmp_path / "Claude" / "claude_desktop_config.json"
+    broken.parent.mkdir()
+    broken.write_text("{ not json")
+    reg = cl.register_claude_desktop(broken)
+    assert reg.state == "failed"
+    assert broken.read_text() == "{ not json"
+
+
+def test_a_fresh_desktop_config_is_private(tmp_path) -> None:
+    path = tmp_path / "Claude" / "claude_desktop_config.json"
+    path.parent.mkdir()
+    assert cl.register_claude_desktop(path).state == "added"
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_uvx_environments_count_as_ephemeral() -> None:
+    assert ephemeral_install("/Users/x/.cache/uv/archive-v0/abc/bin/python")
+    assert ephemeral_install("/Users/x/Library/Caches/uv/builds-v0/.tmp/bin/python")
+    assert not ephemeral_install("/Users/x/.local/share/uv/tools/questionme/bin/python")
+    assert not ephemeral_install("/Users/x/code/QuestionMe/.venv/bin/python")

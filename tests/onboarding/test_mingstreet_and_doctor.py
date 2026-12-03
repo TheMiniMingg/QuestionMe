@@ -1,0 +1,203 @@
+"""Connecting Mingstreet from setup, and the doctor's checks."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Sequence
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+
+from questionme.config.settings import ModelChoice, ProviderKind, Settings, check_no_secrets
+from questionme.connectors import ConnectorSettings
+from questionme.connectors.mingstreet import READ_TOOLS
+from questionme.onboarding import doctor, mingstreet
+from questionme.onboarding.claude import server_argv
+from questionme.schedule.health import SCHEDULER_STATE
+from questionme.schedule.jobs import state_set
+from questionme.schemas import utcnow
+from questionme.store import Store
+
+LIST_OUTPUT = """Checking MCP server health...
+
+claude.ai Gmail: https://gmail.mcp.claude.com/mcp - ✓ Connected
+claude.ai Mingstreet: https://fake-mingstreet.example/mcp - ✓ Connected
+questionme: /x/bin/questionme mcp - ✓ Connected
+"""
+
+
+class WithConnectors(Settings):
+    """Settings as they are once connectors are kept in them (plain data, like main's)."""
+
+    connectors: dict[str, Any] = Field(default_factory=dict)
+
+    def connector_settings(self) -> ConnectorSettings:
+        return ConnectorSettings.model_validate(self.connectors)
+
+
+def lister(output: str, code: int = 0):
+    def run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        assert list(argv)[1:] == ["mcp", "list"]
+        return subprocess.CompletedProcess(argv, code, output, "")
+
+    return run
+
+
+def test_the_address_is_found_in_claude_code_not_asked_for() -> None:
+    url = mingstreet.detect_url(claude="claude", run=lister(LIST_OUTPUT))
+    assert url == "https://fake-mingstreet.example/mcp"
+    assert mingstreet.detect_url(claude="claude", run=lister("no servers\n")) is None
+    assert mingstreet.detect_url(claude="claude", run=lister(LIST_OUTPUT, code=1)) is None
+
+
+def test_setup_adds_mingstreet_with_oauth_and_the_read_preset() -> None:
+    s = mingstreet.with_mingstreet(WithConnectors(), "https://fake-mingstreet.example/mcp")
+    cfg = mingstreet.current(s)
+    assert cfg is not None
+    assert cfg.auth == "oauth"
+    assert cfg.header_secrets == {}
+    assert cfg.allowed_tools == list(READ_TOOLS)
+    assert "get_trade_instructions" not in cfg.allowed_tools
+    # The settings hold no secret, only the address and the allowlist.
+    check_no_secrets(s)
+
+
+def test_a_narrowed_allowlist_and_other_servers_are_kept() -> None:
+    first = mingstreet.with_mingstreet(WithConnectors(), "https://fake-mingstreet.example/mcp")
+    conn = first.connector_settings()
+    cfg = mingstreet.current(first)
+    assert cfg is not None
+    narrowed = cfg.model_copy(update={"allowed_tools": ["get_data_health"]})
+    other = cfg.model_copy(update={"name": "other", "url": "https://other.example/mcp"})
+    conn = conn.model_copy(update={"mcp_servers": [narrowed, other]})
+    s = first.model_copy(update={"connectors": conn.model_dump(mode="json")})
+    again = mingstreet.with_mingstreet(s, "https://fake-mingstreet.example/v2/mcp")
+    servers = {x.name: x for x in again.connector_settings().mcp_servers}
+    assert servers["mingstreet"].allowed_tools == ["get_data_health"]
+    assert servers["mingstreet"].url == "https://fake-mingstreet.example/v2/mcp"
+    assert "other" in servers
+
+
+def test_rerunning_setup_keeps_a_header_key_and_custom_fields() -> None:
+    first = mingstreet.with_mingstreet(WithConnectors(), "https://fake-mingstreet.example/mcp")
+    cfg = mingstreet.current(first)
+    assert cfg is not None
+    keyed = cfg.model_copy(
+        update={
+            "auth": "none",
+            "header_secrets": {"Authorization": "MINGSTREET_MCP_AUTH"},
+            "timeout_seconds": 120.0,
+        }
+    )
+    conn = first.connector_settings().model_copy(update={"mcp_servers": [keyed]})
+    s = first.model_copy(update={"connectors": conn.model_dump(mode="json")})
+    again = mingstreet.current(mingstreet.with_mingstreet(s, keyed.url or ""))
+    assert again is not None
+    assert again.auth == "none"  # still uses the header key, no browser sign-in
+    assert again.header_secrets == {"Authorization": "MINGSTREET_MCP_AUTH"}
+    assert again.timeout_seconds == 120.0
+
+
+def test_an_http_address_that_is_not_local_is_refused() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="https"):
+        mingstreet.with_mingstreet(WithConnectors(), "http://fake-mingstreet.example/mcp")
+
+
+def _ctx(tmp: Path, settings: Any, **kw: Any) -> doctor.Context:
+    return doctor.Context(
+        settings=settings,
+        home=tmp,
+        platform="linux",
+        claude_code=kw.pop("claude_code", lambda: (False, None)),
+        **kw,
+    )
+
+
+def _by_name(checks: list[doctor.Check]) -> dict[str, doctor.Check]:
+    return {c.name: c for c in checks}
+
+
+def test_doctor_names_one_fix_for_each_problem(tmp_path: Path) -> None:
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    checks = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert checks["Model"].state == "warn"
+    assert checks["Mingstreet"].state == "off"
+    assert "sweeps" in checks["Mingstreet"].detail
+    assert checks["Claude"].state == "warn"
+    assert checks["Claude"].fix == "questionme setup"
+    assert checks["Scheduler"].state == "warn"
+    for check in checks.values():
+        if check.state in ("warn", "fail"):
+            assert check.fix or check.name in ("Model key",), check
+
+
+def test_doctor_sees_claude_the_scheduler_and_a_stale_registration(tmp_path: Path) -> None:
+    from questionme.onboarding.claude import desktop_config_path
+    from questionme.schedule import install as inst
+
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    for name, text in inst.systemd_units().items():
+        (inst.systemd_dir(tmp_path)).mkdir(parents=True, exist_ok=True)
+        (inst.systemd_dir(tmp_path) / name).write_text(text)
+    with Store.open() as store:
+        state_set(store, SCHEDULER_STATE, "last_tick", utcnow().isoformat())
+    ok = _by_name(
+        doctor.run_checks(_ctx(tmp_path, settings, claude_code=lambda: (True, server_argv())))
+    )
+    assert ok["Claude"].state == "ok"
+    assert ok["Scheduler"].state == "ok"
+
+    stale = _by_name(
+        doctor.run_checks(
+            _ctx(tmp_path, settings, claude_code=lambda: (True, ["/old/bin/questionme", "mcp"]))
+        )
+    )
+    assert stale["Claude"].state == "warn"
+    assert "different QuestionMe install" in stale["Claude"].detail
+
+    with Store.open() as store:
+        state_set(store, SCHEDULER_STATE, "last_tick", (utcnow() - timedelta(hours=3)).isoformat())
+    late = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert late["Scheduler"].state == "warn"
+    assert "3 h ago" in late["Scheduler"].detail
+
+    desktop = desktop_config_path(tmp_path, "linux")
+    desktop.parent.mkdir(parents=True)
+    desktop.write_text(json.dumps({"mcpServers": {"questionme": {"command": "/old/q"}}}))
+    stale_desktop = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert stale_desktop["Claude"].state == "warn"
+
+
+def test_doctor_flags_a_key_only_the_shell_can_see(tmp_path: Path) -> None:
+    from questionme.config.secrets import SecretStore
+
+    settings = WithConnectors(
+        default_model=ModelChoice(provider=ProviderKind.OPENAI, model="fake-model")
+    )
+    secrets = SecretStore(environ={"OPENAI_API_KEY": "fake-not-a-real-key"}, use_keyring=False)
+    checks = _by_name(doctor.run_checks(_ctx(tmp_path, settings, secrets=secrets)))
+    key = checks["Model key"]
+    assert key.state == "warn"
+    assert "environment" in key.detail
+    assert key.fix is not None
+    assert "--key-stdin" in key.fix
+    assert "fake-not-a-real-key" not in key.detail + key.fix
+
+
+def test_doctor_reports_mingstreet_sign_in_state(tmp_path: Path, monkeypatch) -> None:
+    settings = mingstreet.with_mingstreet(
+        WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")),
+        "https://fake-mingstreet.example/mcp",
+    )
+    monkeypatch.setattr(mingstreet, "signed_in", lambda cfg: False)
+    out = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert out["Mingstreet"].state == "fail"
+    assert out["Mingstreet"].fix == "questionme setup"
+    monkeypatch.setattr(mingstreet, "signed_in", lambda cfg: True)
+    out = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert out["Mingstreet"].state == "ok"
