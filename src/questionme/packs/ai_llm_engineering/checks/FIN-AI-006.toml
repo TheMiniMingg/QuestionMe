@@ -1,0 +1,69 @@
+id = "FIN-AI-006"
+title = "A model judges quality without being checked against people"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["evaluation_and_judging"]
+sources = ["zheng-et-al-2023-judge"]
+
+[applies_when]
+text = "A language model grades, ranks or filters outputs (LLM-as-judge)."
+target_tags = ["model", "agent", "research", "pipeline"]
+
+[[context_needed]]
+fact = "judge_decisions_used"
+type = "int"
+source = "tool"
+description = "Decisions or scores from a model judge that are acted on."
+
+[[context_needed]]
+fact = "judge_items_checked_by_people"
+type = "int"
+source = "tool"
+description = "Items where the judge's verdict was compared with a person's label."
+
+[investigate]
+steps = [
+  "Find where judge scores are used.",
+  "Count items with both a judge verdict and a human label.",
+  "Test for position and length bias by swapping order and padding answers.",
+]
+
+[trigger]
+expr = "judge_decisions_used > 0 and judge_items_checked_by_people < 30"
+text = "A model judge is trusted with too few checks against people."
+
+[finding]
+pattern = "Judge decisions acted on: {judge_decisions_used}. Judge verdicts compared with a person's label: {judge_items_checked_by_people}."
+
+[question]
+pattern = "Would you label a small sample yourself so the judge's agreement with you can be measured?"
+why_it_matters = "Model judges favour certain positions, longer answers and their own outputs; agreement with people has to be measured before their scores mean anything."
+
+[resolving_evidence]
+text = "At least 30 items with both judge and human labels, agreement reported, and bias swaps passing."
+
+[[reopen]]
+fact = "judge_items_checked_by_people"
+change = "absolute"
+threshold = 10
+
+[[fixtures]]
+name = "never checked"
+expect = "triggered"
+facts = { judge_decisions_used = 500, judge_items_checked_by_people = 0 }
+
+[[fixtures]]
+name = "checked on 80"
+expect = "clear"
+facts = { judge_decisions_used = 500, judge_items_checked_by_people = 80 }
+
+[[fixtures]]
+name = "judge not used"
+expect = "clear"
+facts = { judge_decisions_used = 0, judge_items_checked_by_people = 0 }
+
+[[fixtures]]
+name = "labels not counted"
+expect = "insufficient_context"
+facts = { judge_decisions_used = 500 }

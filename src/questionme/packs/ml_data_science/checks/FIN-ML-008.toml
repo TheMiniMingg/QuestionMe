@@ -1,0 +1,74 @@
+id = "FIN-ML-008"
+title = "The reported score is the one used to pick the model"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["leakage_and_splits"]
+sources = ["cawley-talbot-2010"]
+
+[applies_when]
+text = "Several model configurations were tried and one was chosen."
+target_tags = ["model", "signal", "engine", "research", "forecast", "research", "backtest"]
+
+[[context_needed]]
+fact = "configurations_tried"
+type = "int"
+source = "tool"
+description = "Configurations, feature sets or hyperparameter settings tried."
+
+[[context_needed]]
+fact = "reported_on_selection_data"
+type = "bool"
+source = "tool"
+description = "The reported score was measured on the same data used to choose the configuration."
+
+[investigate]
+steps = [
+  "Count configurations tried from logs, notebooks or search code.",
+  "Find which data selected the winner and which produced the reported score.",
+  "Re-score the winner on untouched data, or with nested cross-validation.",
+]
+calcs = ["probability_of_backtest_overfitting"]
+
+[trigger]
+expr = "configurations_tried > 1 and reported_on_selection_data"
+text = "The reported score is the winning score on the data used to choose the winner."
+
+[finding]
+pattern = "Configurations tried: {configurations_tried}. Reported score measured on the selection data: {reported_on_selection_data}; the untouched-data score is listed beside it."
+
+[question]
+pattern = "Which score should be shown as this model's expected performance from now on?"
+why_it_matters = "The best of many tries on the same data is biased upward by the selection itself, more so the more configurations were tried."
+
+[resolving_evidence]
+text = "A score on data untouched by selection, or nested cross-validation."
+
+[[reopen]]
+fact = "configurations_tried"
+change = "relative"
+threshold = 1.0
+
+[[reopen]]
+fact = "reported_on_selection_data"
+change = "any"
+
+[[fixtures]]
+name = "grid search then same CV score"
+expect = "triggered"
+facts = { configurations_tried = 240, reported_on_selection_data = true }
+
+[[fixtures]]
+name = "untouched test set"
+expect = "clear"
+facts = { configurations_tried = 240, reported_on_selection_data = false }
+
+[[fixtures]]
+name = "single configuration"
+expect = "clear"
+facts = { configurations_tried = 1, reported_on_selection_data = true }
+
+[[fixtures]]
+name = "logs missing"
+expect = "insufficient_context"
+facts = { reported_on_selection_data = true }

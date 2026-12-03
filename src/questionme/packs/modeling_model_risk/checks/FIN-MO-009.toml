@@ -1,0 +1,65 @@
+id = "FIN-MO-009"
+title = "The same inputs do not give the same output"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["stability_and_reproducibility"]
+sources = ["sandve-et-al-2013", "goldberg-1991"]
+
+[applies_when]
+text = "A model or calculation is run repeatedly on stored inputs (re-runs, audits, replays)."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "code", "replay"]
+
+[[context_needed]]
+fact = "reruns"
+type = "int"
+source = "tool"
+description = "Re-runs on identical inputs and code."
+
+[[context_needed]]
+fact = "reruns_outside_tolerance"
+type = "int"
+source = "tool"
+description = "Re-runs whose outputs differ beyond a stated numerical tolerance (unseeded randomness, unpinned libraries, order-dependent sums, the current time)."
+
+[investigate]
+steps = [
+  "Re-run on identical inputs and code, several times.",
+  "Diff outputs with a tolerance suited to floating point.",
+  "Trace differences to seeds, library versions, parallel order or clock reads.",
+]
+calcs = ["idempotence_test", "monte_carlo_error"]
+
+[trigger]
+expr = "reruns > 0 and reruns_outside_tolerance > 0"
+text = "Identical inputs give different outputs beyond rounding."
+
+[finding]
+pattern = "Re-runs: {reruns}. Outside tolerance: {reruns_outside_tolerance}, each with its cause."
+
+[question]
+pattern = "If a re-run disagrees with a published result, which should stand?"
+why_it_matters = "A result that cannot be reproduced cannot be checked or audited, and the disagreement may be large enough to change a decision."
+
+[resolving_evidence]
+text = "Seeds, versions and inputs recorded, and re-runs matching within tolerance."
+
+[[reopen]]
+fact = "reruns_outside_tolerance"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "unseeded simulation"
+expect = "triggered"
+facts = { reruns = 10, reruns_outside_tolerance = 4 }
+
+[[fixtures]]
+name = "reproducible"
+expect = "clear"
+facts = { reruns = 10, reruns_outside_tolerance = 0 }
+
+[[fixtures]]
+name = "not re-run"
+expect = "insufficient_context"
+facts = { reruns_outside_tolerance = 1 }

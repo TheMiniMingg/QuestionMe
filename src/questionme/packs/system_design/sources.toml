@@ -1,0 +1,106 @@
+[[source]]
+key = "parnas-1972"
+kind = "paper"
+authors = ["David L. Parnas"]
+year = 1972
+title = "On the criteria to be used in decomposing systems into modules"
+venue = "Communications of the ACM 15(12): 1053-1058"
+
+[[source]]
+key = "conway-1968"
+kind = "paper"
+authors = ["Melvin E. Conway"]
+year = 1968
+title = "How do committees invent?"
+venue = "Datamation 14(4): 28-31"
+
+[[source]]
+key = "cook-1998"
+kind = "paper"
+authors = ["Richard I. Cook"]
+year = 1998
+title = "How complex systems fail"
+venue = "Cognitive Technologies Laboratory, University of Chicago"
+url = "https://how.complexsystems.fail/"
+
+[[source]]
+key = "dean-barroso-2013"
+kind = "paper"
+authors = ["Jeffrey Dean", "Luiz Andre Barroso"]
+year = 2013
+title = "The tail at scale"
+venue = "Communications of the ACM 56(2): 74-80"
+
+[[source]]
+key = "lamport-1978"
+kind = "paper"
+authors = ["Leslie Lamport"]
+year = 1978
+title = "Time, clocks, and the ordering of events in a distributed system"
+venue = "Communications of the ACM 21(7): 558-565"
+
+[[source]]
+key = "nygard-2018"
+kind = "book"
+authors = ["Michael T. Nygard"]
+year = 2018
+title = "Release It! Design and Deploy Production-Ready Software (2nd edition)"
+venue = "Pragmatic Bookshelf"
+
+[[source]]
+key = "hohpe-woolf-2003"
+kind = "book"
+authors = ["Gregor Hohpe", "Bobby Woolf"]
+year = 2003
+title = "Enterprise Integration Patterns: Designing, Building, and Deploying Messaging Solutions"
+venue = "Addison-Wesley"
+
+[[source]]
+key = "meadows-2008"
+kind = "book"
+authors = ["Donella H. Meadows"]
+year = 2008
+title = "Thinking in Systems: A Primer"
+venue = "Chelsea Green Publishing"
+
+[[source]]
+key = "sterman-2000"
+kind = "book"
+authors = ["John D. Sterman"]
+year = 2000
+title = "Business Dynamics: Systems Thinking and Modeling for a Complex World"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "leveson-2011"
+kind = "book"
+authors = ["Nancy G. Leveson"]
+year = 2011
+title = "Engineering a Safer World: Systems Thinking Applied to Safety"
+venue = "MIT Press"
+
+[[source]]
+key = "brooker-2019-backoff"
+kind = "guide"
+authors = ["Marc Brooker"]
+year = 2019
+title = "Timeouts, retries, and backoff with jitter"
+venue = "Amazon Builders' Library"
+url = "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+
+[[source]]
+key = "aws-well-architected-reliability"
+kind = "docs"
+year = 2024
+title = "AWS Well-Architected Framework: Reliability Pillar"
+venue = "Amazon Web Services"
+url = "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html"
+
+[[source]]
+key = "fowler-2014-circuit-breaker"
+kind = "guide"
+authors = ["Martin Fowler"]
+year = 2014
+title = "CircuitBreaker"
+venue = "martinfowler.com"
+url = "https://martinfowler.com/bliki/CircuitBreaker.html"

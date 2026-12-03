@@ -1,0 +1,69 @@
+id = "FIN-MO-003"
+title = "No benchmark or challenger for a model"
+version = "0.1.0"
+severity = "medium"
+kind = "alternative"
+knowledge = ["model_risk_management"]
+sources = ["sr-11-7", "cont-2006"]
+
+[applies_when]
+text = "A model's output is used where another reasonable model could give a different answer."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision"]
+
+[[context_needed]]
+fact = "models_in_use"
+type = "int"
+source = "tool"
+description = "Models whose outputs are used in decisions."
+
+[[context_needed]]
+fact = "models_with_challenger"
+type = "int"
+source = "tool"
+description = "Of those, models whose outputs are compared with a benchmark or challenger model on the same inputs."
+
+[investigate]
+steps = [
+  "For each model, choose a reasonable alternative (a simpler model, a different method, a market quote).",
+  "Run both on the same inputs.",
+  "Report where they disagree enough to change the decision.",
+]
+
+[trigger]
+expr = "models_in_use > models_with_challenger"
+text = "Some models are never compared with an alternative."
+
+[finding]
+pattern = "Models in use: {models_in_use}. Compared with a challenger: {models_with_challenger}; where a challenger was run, disagreements that change the decision are listed."
+
+[question]
+pattern = "Where the two models disagree enough to change the decision, which one should win, or should the system abstain?"
+why_it_matters = "Different plausible models can give different values from the same inputs; without a challenger, that spread is invisible model risk."
+
+[resolving_evidence]
+text = "A challenger run for each model, with disagreements reported."
+
+[[reopen]]
+fact = "models_with_challenger"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "models_in_use"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "single model"
+expect = "triggered"
+facts = { models_in_use = 4, models_with_challenger = 1 }
+
+[[fixtures]]
+name = "all challenged"
+expect = "clear"
+facts = { models_in_use = 4, models_with_challenger = 4 }
+
+[[fixtures]]
+name = "not checked"
+expect = "insufficient_context"
+facts = { models_in_use = 4 }

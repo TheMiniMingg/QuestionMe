@@ -1,0 +1,75 @@
+id = "FIN-SD-007"
+title = "External calls without timeouts or backoff"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["failure_and_redundancy"]
+sources = ["nygard-2018", "brooker-2019-backoff", "fowler-2014-circuit-breaker"]
+
+[applies_when]
+text = "The system calls external services, data providers, brokers or model APIs."
+target_tags = ["system", "pipeline", "code", "automation", "agent"]
+
+[[context_needed]]
+fact = "external_calls"
+type = "int"
+source = "tool"
+description = "Distinct external call sites found in the code."
+
+[[context_needed]]
+fact = "calls_without_timeout"
+type = "int"
+source = "tool"
+description = "Call sites with no timeout (or an unbounded default)."
+
+[[context_needed]]
+fact = "retry_loops_without_backoff"
+type = "int"
+source = "tool"
+description = "Retry loops with no limit, no backoff or no jitter."
+
+[investigate]
+steps = [
+  "Find every external call site and the client library defaults it relies on.",
+  "Record the timeout, retry limit, backoff and jitter at each.",
+  "Check for a circuit breaker or a shared deadline on the whole run.",
+]
+
+[trigger]
+expr = "external_calls > 0 and calls_without_timeout + retry_loops_without_backoff > 0"
+text = "Some external calls can hang forever or retry without limit."
+
+[finding]
+pattern = "External call sites: {external_calls}. Without a timeout: {calls_without_timeout}. Retry loops without limit or backoff: {retry_loops_without_backoff}."
+
+[question]
+pattern = "How long can each of these runs wait on a provider before its result is no longer useful to you?"
+why_it_matters = "A call with no timeout can hang a scheduled job past the moment it mattered, and retries without backoff can turn a provider's blip into an outage or a rate-limit ban."
+
+[resolving_evidence]
+text = "Every external call has a timeout set from the job's deadline, and retries are capped with backoff and jitter."
+
+[[reopen]]
+fact = "calls_without_timeout"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "retry_loops_without_backoff"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "default client with no timeout"
+expect = "triggered"
+facts = { external_calls = 9, calls_without_timeout = 2, retry_loops_without_backoff = 0 }
+
+[[fixtures]]
+name = "all bounded"
+expect = "clear"
+facts = { external_calls = 9, calls_without_timeout = 0, retry_loops_without_backoff = 0 }
+
+[[fixtures]]
+name = "retry loops not read"
+expect = "insufficient_context"
+facts = { external_calls = 9, calls_without_timeout = 0 }

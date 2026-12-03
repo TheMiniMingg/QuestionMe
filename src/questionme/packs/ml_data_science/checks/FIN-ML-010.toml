@@ -1,0 +1,65 @@
+id = "FIN-ML-010"
+title = "Features are computed differently live than in training"
+version = "0.1.0"
+severity = "high"
+kind = "data_quality"
+knowledge = ["drift_and_feedback"]
+sources = ["breck-et-al-2017", "polyzotis-et-al-2019"]
+
+[applies_when]
+text = "A model trained offline runs on features computed live."
+target_tags = ["model", "signal", "engine", "research", "forecast", "pipeline", "code"]
+
+[[context_needed]]
+fact = "features_compared"
+type = "int"
+source = "tool"
+description = "Features recomputed by the training code on live inputs and compared with the live values."
+
+[[context_needed]]
+fact = "features_mismatched"
+type = "int"
+source = "tool"
+description = "Features whose live value differs from the training-code value beyond rounding."
+
+[investigate]
+steps = [
+  "Find the training and live code paths for each feature.",
+  "Recompute a sample of live rows with the training code.",
+  "Compare value by value.",
+]
+calcs = ["table_recompute"]
+
+[trigger]
+expr = "features_compared > 0 and features_mismatched > 0"
+text = "Some features differ between the training code and the live code."
+
+[finding]
+pattern = "Features compared: {features_compared}. Mismatched between training and live: {features_mismatched}, each with an example row."
+
+[question]
+pattern = "Should the live path be switched to the training code for these features, or the model retrained on the live definitions?"
+why_it_matters = "A model fed features computed another way is running on inputs it never learned from, with no error raised."
+
+[resolving_evidence]
+text = "One shared feature code path, or a scheduled comparison with zero mismatches."
+
+[[reopen]]
+fact = "features_mismatched"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "window off by one day live"
+expect = "triggered"
+facts = { features_compared = 12, features_mismatched = 1 }
+
+[[fixtures]]
+name = "identical"
+expect = "clear"
+facts = { features_compared = 12, features_mismatched = 0 }
+
+[[fixtures]]
+name = "not compared"
+expect = "insufficient_context"
+facts = { features_mismatched = 1 }

@@ -1,0 +1,16 @@
+id = "ai_llm_engineering"
+name = "AI and LLM engineering"
+version = "0.1.0"
+domain = 23
+wave = 2
+check_prefix = "FIN-AI"
+depends_on = ["core_reasoning", "probability"]
+summary = """
+How systems built on language models fail: model output used as fact,
+untrusted text steering a model that can act, evaluation items leaking into
+prompts or tuning, models or prompts changing unannounced, self-improving
+loops scored on their own data, model judges never checked against people,
+one sample of a varying answer treated as final, unvalidated structured
+output, loops with no budget cap, changing facts answered from model memory,
+unsupported citations, and stated confidence read as a probability.
+"""

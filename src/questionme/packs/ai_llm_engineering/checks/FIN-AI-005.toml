@@ -1,0 +1,69 @@
+id = "FIN-AI-005"
+title = "A self-improving loop is scored on its own data"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["evaluation_and_judging"]
+sources = ["manheim-garrabrant-2018", "shumailov-et-al-2024"]
+
+[applies_when]
+text = "A system tunes its prompts, rules, weights or examples using its own past outputs or scores."
+target_tags = ["agent", "model", "engine", "strategy"]
+
+[[context_needed]]
+fact = "self_tuning_loops"
+type = "int"
+source = "tool"
+description = "Loops that change the system based on its own outputs or scores."
+
+[[context_needed]]
+fact = "loops_judged_on_held_out_data"
+type = "int"
+source = "tool"
+description = "Of those, loops whose improvements are judged on data the loop never tuned on."
+
+[investigate]
+steps = [
+  "Find every place the system updates itself from its own results.",
+  "Check what data each update is judged on.",
+  "Compare improvement on tuning data with improvement on held-out data.",
+]
+
+[trigger]
+expr = "self_tuning_loops > loops_judged_on_held_out_data"
+text = "A loop judges its own improvements on the data it tuned on."
+
+[finding]
+pattern = "Self-tuning loops: {self_tuning_loops}. Judged on held-out data: {loops_judged_on_held_out_data}."
+
+[question]
+pattern = "Would you accept slower improvement in exchange for keeping some data the loop never sees?"
+why_it_matters = "A loop scored on its own data improves the score, not the system; Goodhart's law and model collapse are the usual end points."
+
+[resolving_evidence]
+text = "Each loop's changes judged on held-out data, with tuning and held-out scores reported side by side."
+
+[[reopen]]
+fact = "loops_judged_on_held_out_data"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "self_tuning_loops"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "prompt tuned on its own picks"
+expect = "triggered"
+facts = { self_tuning_loops = 2, loops_judged_on_held_out_data = 1 }
+
+[[fixtures]]
+name = "all held out"
+expect = "clear"
+facts = { self_tuning_loops = 2, loops_judged_on_held_out_data = 2 }
+
+[[fixtures]]
+name = "not traced"
+expect = "insufficient_context"
+facts = { self_tuning_loops = 2 }

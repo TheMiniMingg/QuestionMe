@@ -49,7 +49,13 @@ from questionme.review.base import (
 from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.review.gate import GateAssessment, assess
 from questionme.review.llm import StepError
-from questionme.review.quality import QualityGates, Screening, SelfAnswerCheck, normalize_text
+from questionme.review.quality import (
+    QualityGate,
+    QualityGates,
+    Screening,
+    SelfAnswerCheck,
+    normalize_text,
+)
 from questionme.review.tools import ToolBox
 from questionme.schemas import (
     SETTLED_STATUSES,
@@ -176,6 +182,8 @@ class LoopReport(QMModel):
     """Screened questions held back by the attention budget."""
     tool_calls: list[dict[str, object]] = Field(default_factory=list)
     unanswerable: dict[str, str] = Field(default_factory=dict)
+    presentations_dropped: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why the question's chart, table or other format was refused."""
     memory: dict[str, Any] | None = None
     """What memory carried over, marked stale, deduplicated or reopened."""
 
@@ -596,6 +604,12 @@ class ReviewLoop:
                 self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
+        dropped = getattr(engine.asker, "presentations_dropped", None)
+        if isinstance(dropped, dict):
+            self.report.presentations_dropped = {str(k): str(v) for k, v in dropped.items()}
+        for entry in self.report.screening:  # and the ones the quality gate took off
+            if entry.gate is QualityGate.PRESENTATION and entry.hypothesis_id:
+                self.report.presentations_dropped[entry.hypothesis_id] = entry.reason[:500]
         unanswerable = getattr(engine.asker, "unanswerable", None)
         if isinstance(unanswerable, dict):
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}

@@ -1,0 +1,69 @@
+id = "FIN-SD-003"
+title = "Decisions with no feedback from outcomes"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["feedback_and_control"]
+sources = ["meadows-2008", "sterman-2000"]
+
+[applies_when]
+text = "A system makes repeated decisions (picks, signals, sizes, alerts) under rules that could be adjusted."
+target_tags = ["engine", "system", "strategy", "decision", "model"]
+
+[[context_needed]]
+fact = "decision_types"
+type = "int"
+source = "tool"
+description = "Kinds of decision the system makes repeatedly."
+
+[[context_needed]]
+fact = "decision_types_with_outcome_feedback"
+type = "int"
+source = "tool"
+description = "Of those, kinds whose outcomes are measured and compared with what the rule expected, on a schedule."
+
+[investigate]
+steps = [
+  "List each kind of repeated decision and the rule behind it.",
+  "Find where, if anywhere, outcomes are recorded against what the rule expected.",
+  "Check whether those results reach whoever (or whatever) adjusts the rule.",
+]
+
+[trigger]
+expr = "decision_types > decision_types_with_outcome_feedback"
+text = "Some kinds of decision are made with no measured feedback from their outcomes."
+
+[finding]
+pattern = "Repeated decision types: {decision_types}. Types whose outcomes are measured against expectations: {decision_types_with_outcome_feedback}."
+
+[question]
+pattern = "For the decisions without feedback, what result would tell you the rule has stopped working?"
+why_it_matters = "A linear design keeps running a rule after it stops working, because nothing compares results with what the rule expected."
+
+[resolving_evidence]
+text = "Each kind of decision has outcomes recorded against expectations and a scheduled review of the gap."
+
+[[reopen]]
+fact = "decision_types_with_outcome_feedback"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "decision_types"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "picks never scored"
+expect = "triggered"
+facts = { decision_types = 3, decision_types_with_outcome_feedback = 1 }
+
+[[fixtures]]
+name = "all scored"
+expect = "clear"
+facts = { decision_types = 3, decision_types_with_outcome_feedback = 3 }
+
+[[fixtures]]
+name = "feedback not traced"
+expect = "insufficient_context"
+facts = { decision_types = 3 }

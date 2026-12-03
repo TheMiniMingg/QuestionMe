@@ -1,0 +1,317 @@
+"""Worked example or scenario grid: a calculation's inputs and outputs, the result marked."""
+
+from __future__ import annotations
+
+import html
+from typing import Any
+
+from pydantic import Field
+
+from questionme.present import style
+from questionme.present.data import (
+    DataSources,
+    PresentationError,
+    as_number,
+    as_scalar,
+)
+from questionme.present.formats.base import (
+    FormatHandler,
+    RequestModel,
+    Resolved,
+    SpecModel,
+    register,
+)
+
+MAX_ITEMS = 12
+MAX_GRID = 15
+
+Cell = str | float | int | bool | None
+
+
+class GridCellRequest(RequestModel):
+    row: int = Field(ge=0)
+    col: int = Field(ge=0)
+
+
+class GridRequest(RequestModel):
+    path: str
+    """Path (in the same result) to a list of rows of numbers."""
+    rows: str | None = None
+    """Path to the row labels (for example the prices)."""
+    columns: str | None = None
+    """Path to the column labels (for example the dates)."""
+    row_label: str = Field(default="", max_length=40)
+    column_label: str = Field(default="", max_length=40)
+    mark: list[GridCellRequest] = Field(default_factory=list, max_length=6)
+
+
+class WorkedRequest(RequestModel):
+    ref: str
+    inputs: list[str] | None = None
+    """Input keys to show (default: up to 12 scalar inputs)."""
+    outputs: list[str] | None = None
+    """Output keys to show (default: up to 12 scalar outputs)."""
+    mark: list[str] = Field(default_factory=list, max_length=4)
+    """Output keys the question is about."""
+    grid: GridRequest | None = None
+
+
+class Item(SpecModel):
+    key: str
+    value: Cell
+    marked: bool = False
+
+
+class Grid(SpecModel):
+    row_label: str
+    column_label: str
+    row_values: list[Cell]
+    column_values: list[Cell]
+    cells: list[list[float | None]]
+    marked: list[tuple[int, int]]
+
+
+class WorkedSpec(SpecModel):
+    source: str
+    """Calculation function (or fetched locator) the example comes from."""
+    calculated: bool
+    inputs: list[Item]
+    outputs: list[Item]
+    grid: Grid | None = None
+
+
+def _fmt(v: Cell) -> str:
+    if v is None:
+        return "—"
+    if isinstance(v, float):
+        return f"{v:,.6g}"
+    return str(v)
+
+
+def _items(record: Any, keys: list[str] | None, marks: set[str]) -> list[Item]:
+    if not isinstance(record, dict):
+        return []
+    if keys is None:
+        keys = [k for k, v in record.items() if not isinstance(v, dict | list)]
+    if len(keys) > MAX_ITEMS:  # keep every marked key, then the others in order
+        marked = [k for k in keys if k in marks]
+        if len(marked) > MAX_ITEMS:
+            raise PresentationError(f"too many marked keys to show (limit {MAX_ITEMS})")
+        room = MAX_ITEMS - len(marked)
+        others = [k for k in keys if k not in marks][:room]
+        keys = [k for k in keys if k in marked or k in others]
+    out: list[Item] = []
+    for k in keys:
+        if k not in record:
+            raise PresentationError(f"no key {k!r} in the result")
+        out.append(Item(key=k, value=as_scalar(record[k], limit=60), marked=k in marks))
+    return out
+
+
+class WorkedExampleHandler(FormatHandler):
+    name = "worked_example"
+    label = "Worked example or scenario grid"
+    when = (
+        "The question turns on a calculation: show its inputs and outputs with the result in "
+        "question marked, or a grid of outcomes (P/L over price and date, a parameter sweep) "
+        "with the cells in question marked."
+    )
+    request_help = (
+        '{"ref": calc ref (or a fetched item for a grid), "inputs": [key]|null, "outputs": '
+        '[key]|null, "mark": [output keys in question], "grid": null | {"path": path to rows '
+        'of numbers, "rows": path to row labels|null, "columns": path to column labels|null, '
+        '"row_label": str, "column_label": str, "mark": [{"row": i, "col": j}]}}'
+    )
+    request_model = WorkedRequest
+    spec_model = WorkedSpec
+
+    def resolve(self, request: Any, data: DataSources) -> Resolved:
+        req: WorkedRequest = request
+        root = data.root(req.ref)
+        source = data.source(req.ref)
+        calculated = data.is_calc(req.ref)
+        outputs_root = root.get("outputs") if calculated else root.get("data")
+        inputs_root = root.get("inputs") if calculated else None
+        missing = [
+            k for k in req.mark if not isinstance(outputs_root, dict) or k not in outputs_root
+        ]
+        if missing:
+            raise PresentationError(f"marked output {missing[0]!r} is not in the result")
+        inputs = _items(inputs_root, req.inputs, set())
+        outputs = _items(outputs_root, req.outputs, set(req.mark))
+        for k in req.mark:
+            if k not in {o.key for o in outputs}:
+                outputs.append(
+                    Item(key=k, value=as_scalar(outputs_root[k], limit=60), marked=True)  # type: ignore[index]
+                )
+        grid = self._grid(req.grid, data, req.ref) if req.grid else None
+        if not (req.mark or (grid and grid.marked)):
+            raise PresentationError("a worked example must mark an output or grid cell")
+        spec = WorkedSpec(
+            source=source.title or source.ref,
+            calculated=calculated,
+            inputs=inputs,
+            outputs=outputs,
+            grid=grid,
+        )
+        return Resolved(spec=spec, refs=[source.ref])
+
+    @staticmethod
+    def _grid(req: GridRequest, data: DataSources, ref: str) -> Grid:
+        rows = data.select(ref, req.path)
+        if not isinstance(rows, list) or not rows or not all(isinstance(r, list) for r in rows):
+            raise PresentationError("a grid must be a list of rows")
+        if len(rows) > MAX_GRID or max(len(r) for r in rows) > MAX_GRID:
+            raise PresentationError(f"a grid shows at most {MAX_GRID} by {MAX_GRID} cells")
+        cells = [[as_number(v) for v in r] for r in rows]
+        width = max(len(r) for r in cells)
+        cells = [r + [None] * (width - len(r)) for r in cells]
+        row_values = data.select(ref, req.rows) if req.rows else list(range(1, len(cells) + 1))
+        col_values = data.select(ref, req.columns) if req.columns else list(range(1, width + 1))
+        if not isinstance(row_values, list) or len(row_values) != len(cells):
+            raise PresentationError("grid row labels do not match its rows")
+        if not isinstance(col_values, list) or len(col_values) != width:
+            raise PresentationError("grid column labels do not match its columns")
+        marked = []
+        for m in req.mark:
+            if m.row >= len(cells) or m.col >= width:
+                raise PresentationError(f"grid cell {m.row},{m.col} is outside the grid")
+            marked.append((m.row, m.col))
+        return Grid(
+            row_label=req.row_label,
+            column_label=req.column_label,
+            row_values=[as_scalar(v, limit=20) for v in row_values],
+            column_values=[as_scalar(v, limit=20) for v in col_values],
+            cells=cells,
+            marked=marked,
+        )
+
+    def describe(self, spec: Any) -> str:
+        s: WorkedSpec = spec
+        kind = (
+            "Worked example from the tested calculation" if s.calculated else "Worked example from"
+        )
+        lines = [f"{kind} {s.source}."]
+        if s.inputs:
+            lines.append(
+                "Inputs: " + "; ".join(f"{i.key} = {_fmt(i.value)}" for i in s.inputs) + "."
+            )
+        if s.outputs:
+            lines.append(
+                "Outputs: "
+                + "; ".join(
+                    f"{'>> ' if o.marked else ''}{o.key} = {_fmt(o.value)}" for o in s.outputs
+                )
+                + "."
+            )
+        if s.grid:
+            g = s.grid
+            lines.append(
+                f"Grid of {len(g.cells)} {g.row_label or 'rows'} by "
+                f"{len(g.cells[0])} {g.column_label or 'columns'}."
+            )
+            for r, c in g.marked:
+                lines.append(
+                    f"Marked cell: {g.row_label or 'row'} {_fmt(g.row_values[r])}, "
+                    f"{g.column_label or 'column'} {_fmt(g.column_values[c])} = "
+                    f"{_fmt(g.cells[r][c])}."
+                )
+        return "\n".join(lines)
+
+    def model_texts(self, spec: Any) -> list[str]:
+        s: WorkedSpec = spec
+        return [s.grid.row_label, s.grid.column_label] if s.grid else []
+
+    def size(self, spec: Any) -> tuple[float, float]:
+        s: WorkedSpec = spec
+        if s.grid:
+            return (min(12.0, 2.0 + 0.8 * len(s.grid.cells[0])), 1.4 + 0.42 * len(s.grid.cells))
+        return (8.0, 0.3 * (len(s.inputs) + len(s.outputs) + 1))
+
+    def draw(self, spec: Any, fig: Any) -> None:
+        s: WorkedSpec = spec
+        ax = fig.add_subplot(111)
+        if s.grid:
+            self._draw_grid(s.grid, ax)
+            return
+        ax.axis("off")
+        rows = [["Input", i.key, _fmt(i.value)] for i in s.inputs] + [
+            ["Output", o.key, _fmt(o.value)] for o in s.outputs
+        ]
+        table = ax.table(
+            cellText=[[a, style.short(b, 30), style.short(c, 24)] for a, b, c in rows],
+            colLabels=["", "", style.short(s.source, 30)],
+            loc="upper center",
+            bbox=(0.0, 0.0, 1.0, 1.0),
+            cellLoc="left",
+            colWidths=[0.16, 0.46, 0.38],
+        )
+        table.auto_set_font_size(False)
+        table.set_fontsize(9)
+        marked_rows = {len(s.inputs) + i + 1 for i, o in enumerate(s.outputs) if o.marked}
+        for (r, _c), cell in table.get_celld().items():
+            cell.set_edgecolor(style.GRID)
+            if r == 0:
+                cell.set_text_props(fontweight="bold")
+                cell.set_facecolor(style.NEUTRAL_FILL)
+            elif r in marked_rows:
+                cell.set_facecolor(style.MARK_FILL)
+                cell.set_text_props(fontweight="bold")
+
+    @staticmethod
+    def _draw_grid(g: Grid, ax: Any) -> None:
+        import numpy as np
+        from matplotlib.colors import TwoSlopeNorm
+        from matplotlib.patches import Rectangle
+
+        values = np.array([[np.nan if v is None else v for v in r] for r in g.cells], dtype=float)
+        finite = values[np.isfinite(values)]
+        lo, hi = (float(finite.min()), float(finite.max())) if finite.size else (0.0, 1.0)
+        if lo < 0 < hi:
+            norm: Any = TwoSlopeNorm(vmin=lo, vcenter=0.0, vmax=hi)
+            cmap = "RdBu"
+        else:
+            norm = None
+            cmap = "Blues"
+        ax.imshow(values, cmap=cmap, norm=norm, aspect="auto", alpha=0.55)
+        for r, row in enumerate(g.cells):
+            for c, v in enumerate(row):
+                ax.text(
+                    c,
+                    r,
+                    _fmt(v),
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color=style.TEXT,
+                    fontweight="bold" if (r, c) in g.marked else "normal",
+                )
+        for r, c in g.marked:
+            ax.add_patch(
+                Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False, edgecolor=style.MARK, linewidth=3)
+            )
+        ax.set_xticks(range(len(g.column_values)), [_fmt(v) for v in g.column_values], fontsize=8)
+        ax.set_yticks(range(len(g.row_values)), [_fmt(v) for v in g.row_values], fontsize=8)
+        ax.set_xlabel(g.column_label, color=style.TEXT_2, fontsize=9)
+        ax.set_ylabel(g.row_label, color=style.TEXT_2, fontsize=9)
+        ax.tick_params(length=0, colors=style.TEXT_2)
+        for side in ax.spines.values():
+            side.set_visible(False)
+
+    def html(self, spec: Any) -> str | None:
+        s: WorkedSpec = spec
+        if s.grid:
+            return None
+        rows = "".join(
+            f'<tr class="{"markrow" if getattr(i, "marked", False) else ""}"><th>{kind}</th>'
+            f"<td>{html.escape(i.key)}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
+            for kind, items in (("Input", s.inputs), ("Output", s.outputs))
+            for i in items
+        )
+        return (
+            f'<table class="qm-table"><thead><tr><th colspan="3">{html.escape(s.source)}'
+            f"</th></tr></thead><tbody>{rows}</tbody></table>"
+        )
+
+
+register(WorkedExampleHandler())

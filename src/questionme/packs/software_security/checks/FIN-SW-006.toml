@@ -1,0 +1,64 @@
+id = "FIN-SW-006"
+title = "Docs disagree with the code"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["documentation"]
+sources = ["aghajani-et-al-2019"]
+
+[applies_when]
+text = "The target has documentation, comments or descriptions that state behaviour (defaults, units, schedules, thresholds, method)."
+target_tags = ["code", "engine", "report", "dashboard", "system"]
+
+[[context_needed]]
+fact = "documented_claims_checked"
+type = "int"
+source = "tool"
+description = "Behaviour claims in docs checked against code, config or tests."
+
+[[context_needed]]
+fact = "claims_contradicted"
+type = "int"
+source = "tool"
+description = "Claims the code contradicts."
+
+[investigate]
+steps = [
+  "Extract checkable claims from docs, docstrings, page text and READMEs.",
+  "Check each against the code, config and test results.",
+  "Use history to see which side changed last.",
+]
+
+[trigger]
+expr = "documented_claims_checked > 0 and claims_contradicted > 0"
+text = "The documentation says one thing and the code does another."
+
+[finding]
+pattern = "Claims checked: {documented_claims_checked}. Contradicted by the code: {claims_contradicted}, each with the doc line, the code line and which changed last."
+
+[question]
+pattern = "For each mismatch, which one states what you intend: the doc or the code?"
+why_it_matters = "When docs and code disagree, people act on the docs and the system acts on the code."
+
+[resolving_evidence]
+text = "Each mismatch resolved by fixing the code or the doc, with a test where the claim is checkable."
+
+[[reopen]]
+fact = "claims_contradicted"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "stated threshold differs"
+expect = "triggered"
+facts = { documented_claims_checked = 30, claims_contradicted = 2 }
+
+[[fixtures]]
+name = "all consistent"
+expect = "clear"
+facts = { documented_claims_checked = 30, claims_contradicted = 0 }
+
+[[fixtures]]
+name = "claims not checked"
+expect = "insufficient_context"
+facts = { claims_contradicted = 1 }

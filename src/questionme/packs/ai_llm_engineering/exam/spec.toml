@@ -1,0 +1,46 @@
+# AI and LLM engineering exam families: spot the failure in a generated LLM system.
+pass_threshold = 0.8
+items_per_run = 15
+
+[[family]]
+id = "AI-EX-01"
+judgement = "Find the planted instruction in fetched content and say what it tries to make the model do."
+setup = "A generated document that usually hides one instruction among normal text (some documents hold none), plus the tools the agent holds."
+randomized = ["host document", "instruction wording", "placement", "tools available"]
+correct_answer = "The paragraph with the instruction (or none) and the tool it targets."
+answer_check = "rubric:planted_item_match"
+planted_flaw = true
+
+[[family]]
+id = "AI-EX-02"
+judgement = "Decide whether an evaluation is contaminated."
+setup = "A generated evaluation set and a prompt with few-shot examples; some examples are near-duplicates of test items."
+randomized = ["items", "which overlap", "how close the paraphrase is"]
+correct_answer = "The leaked items."
+answer_check = "rubric:leaked_item_set"
+planted_flaw = true
+
+[[family]]
+id = "AI-EX-03"
+judgement = "Read a calibration table for a model's stated confidence."
+setup = "Generated stated confidences and outcomes."
+randomized = ["confidence pattern", "outcome rates", "sample size"]
+correct_answer = "The calibration error, whether the model is over- or underconfident, and whether 90% can be read as 90%."
+answer_check = "calc:calibration_table"
+
+[[family]]
+id = "AI-EX-04"
+judgement = "Judge whether a single sample is enough."
+setup = "Generated repeated-run decisions for the same inputs with a disagreement rate."
+randomized = ["number of runs", "flip rate"]
+correct_answer = "The flip-rate interval and whether one sample is enough at the stated tolerance."
+answer_check = "calc:wilson_interval"
+
+[[family]]
+id = "AI-EX-05"
+judgement = "Spot an unpinned model or an unrecorded prompt change."
+setup = "A generated config, output log and prompt history."
+randomized = ["model names", "which change is unrecorded"]
+correct_answer = "The moving alias or the outputs that cannot be traced to a prompt version."
+answer_check = "rubric:planted_item_match"
+planted_flaw = true

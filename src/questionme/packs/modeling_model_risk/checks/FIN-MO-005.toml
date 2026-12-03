@@ -1,0 +1,70 @@
+id = "FIN-MO-005"
+title = "A chain of models passes on point values only"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["assumptions_and_sensitivity"]
+sources = ["saltelli-et-al-2020", "sr-11-7"]
+
+[applies_when]
+text = "The output of one model is the input to another (a forecast feeding a pricer feeding a sizer)."
+target_tags = ["model", "engine", "pricing", "risk", "simulation", "decision", "pipeline", "sizing"]
+
+[[context_needed]]
+fact = "chain_links"
+type = "int"
+source = "tool"
+description = "Model-to-model links in the chain."
+
+[[context_needed]]
+fact = "links_passing_uncertainty"
+type = "int"
+source = "tool"
+description = "Of those, links that pass on a distribution, interval or error estimate, not just a point value."
+
+[investigate]
+steps = [
+  "Draw the chain from raw inputs to the final decision.",
+  "Record what each link passes on.",
+  "Propagate input uncertainty through the chain by simulation and compare the final spread with what is shown.",
+]
+calcs = ["monte_carlo_error"]
+
+[trigger]
+expr = "chain_links > links_passing_uncertainty"
+text = "Somewhere in the chain, uncertainty is dropped and a point value passed on."
+
+[finding]
+pattern = "Model-to-model links: {chain_links}. Passing on uncertainty: {links_passing_uncertainty}; the propagated spread of the final output is reported."
+
+[question]
+pattern = "Would the final decision change if it were judged on the propagated range rather than the point value?"
+why_it_matters = "Each model's error feeds the next; a final number built from point values looks far more certain than it is."
+
+[resolving_evidence]
+text = "Uncertainty propagated through every link, and the final decision judged against it."
+
+[[reopen]]
+fact = "links_passing_uncertainty"
+change = "absolute"
+threshold = 1
+
+[[reopen]]
+fact = "chain_links"
+change = "absolute"
+threshold = 1
+
+[[fixtures]]
+name = "forecast to pricer to sizer"
+expect = "triggered"
+facts = { chain_links = 2, links_passing_uncertainty = 0 }
+
+[[fixtures]]
+name = "distributions passed"
+expect = "clear"
+facts = { chain_links = 2, links_passing_uncertainty = 2 }
+
+[[fixtures]]
+name = "links not read"
+expect = "insufficient_context"
+facts = { chain_links = 2 }
