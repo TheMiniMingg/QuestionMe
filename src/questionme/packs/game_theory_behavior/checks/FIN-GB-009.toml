@@ -1,0 +1,64 @@
+id = "FIN-GB-009"
+title = "Stops placed on round numbers"
+version = "0.1.0"
+severity = "low"
+kind = "edge_case"
+knowledge = ["gains_losses_and_reference_points", "other_side_and_crowding"]
+sources = ["osler-2003", "brunnermeier-pedersen-2005"]
+
+[applies_when]
+text = "Stop orders are set for positions."
+target_tags = ["trade", "exits", "execution", "behavior"]
+
+[[context_needed]]
+fact = "share_at_round_numbers"
+type = "float"
+source = "tool"
+description = "Share of stop levels within tolerance of a round number."
+
+[[context_needed]]
+fact = "expected_share_by_chance"
+type = "float"
+source = "tool"
+description = "Share expected by chance at the same tolerance."
+
+[investigate]
+steps = [
+  "Collect stop levels.",
+  "Count those at round numbers and compare with chance at the same tolerance.",
+]
+calcs = ["anchor_scan"]
+
+[trigger]
+expr = "share_at_round_numbers > 0.2 and share_at_round_numbers > 2 * expected_share_by_chance"
+text = "Stops sit on round numbers at more than twice the rate chance would give."
+
+[finding]
+pattern = "Share of stops at round numbers: {share_at_round_numbers}; expected by chance: {expected_share_by_chance}."
+
+[question]
+pattern = "Many of your stops sit where everyone else's do; would a level just beyond the cluster protect the position better?"
+why_it_matters = "Stops cluster at round numbers, so prices can run through them as orders trigger together, filling stops at worse prices."
+
+[resolving_evidence]
+text = "Stops set from the stock's own volatility or levels, placed away from obvious clusters."
+
+[[reopen]]
+fact = "share_at_round_numbers"
+change = "relative"
+threshold = 0.3
+
+[[fixtures]]
+name = "round-number stops"
+expect = "triggered"
+facts = { share_at_round_numbers = 0.6, expected_share_by_chance = 0.1 }
+
+[[fixtures]]
+name = "chance level"
+expect = "clear"
+facts = { share_at_round_numbers = 0.12, expected_share_by_chance = 0.1 }
+
+[[fixtures]]
+name = "stops not collected"
+expect = "insufficient_context"
+facts = { expected_share_by_chance = 0.1 }

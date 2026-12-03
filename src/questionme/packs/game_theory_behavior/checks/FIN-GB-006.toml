@@ -1,0 +1,65 @@
+id = "FIN-GB-006"
+title = "Risk raised while under water"
+version = "0.1.0"
+severity = "high"
+kind = "assumption"
+knowledge = ["gains_losses_and_reference_points"]
+sources = ["thaler-johnson-1990", "kahneman-tversky-1979"]
+
+[applies_when]
+text = "A sizing record with the account's equity path is available."
+target_tags = ["sizing", "risk", "behavior", "journal", "engine"]
+
+[[context_needed]]
+fact = "trades_in_drawdown"
+type = "int"
+source = "tool"
+description = "Trades opened while equity was below its previous peak."
+
+[[context_needed]]
+fact = "risk_ratio_in_drawdown"
+type = "float"
+source = "tool"
+description = "Mean risk per trade in drawdown divided by mean risk at the peak."
+
+[investigate]
+steps = [
+  "Replay equity trade by trade.",
+  "Split trades by whether the account was below its peak when they were opened.",
+  "Compare average risk per trade.",
+]
+calcs = ["risk_after_outcomes"]
+
+[trigger]
+expr = "trades_in_drawdown >= 10 and risk_ratio_in_drawdown > 1.2"
+text = "Average risk per trade is more than 20% higher in drawdowns than at the peak."
+
+[finding]
+pattern = "Risk in drawdown vs at the peak: {risk_ratio_in_drawdown}x over {trades_in_drawdown} trades."
+
+[question]
+pattern = "Risk per trade rises while the account is below its peak; is that a rule, or trying to win the loss back?"
+why_it_matters = "Raising risk to get back to break-even deepens drawdowns and is the pattern prospect theory predicts in losses."
+
+[resolving_evidence]
+text = "A sizing rule that cuts or holds risk in drawdowns, and a record that follows it."
+
+[[reopen]]
+fact = "risk_ratio_in_drawdown"
+change = "relative"
+threshold = 0.15
+
+[[fixtures]]
+name = "doubling down"
+expect = "triggered"
+facts = { trades_in_drawdown = 25, risk_ratio_in_drawdown = 1.6 }
+
+[[fixtures]]
+name = "flat sizing"
+expect = "clear"
+facts = { trades_in_drawdown = 25, risk_ratio_in_drawdown = 1.0 }
+
+[[fixtures]]
+name = "sizes not replayed"
+expect = "insufficient_context"
+facts = { trades_in_drawdown = 25 }

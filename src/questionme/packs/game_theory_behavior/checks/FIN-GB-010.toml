@@ -1,0 +1,64 @@
+id = "FIN-GB-010"
+title = "A plan that ignores how others will respond"
+version = "0.1.0"
+severity = "medium"
+kind = "missing_context"
+knowledge = ["other_side_and_crowding"]
+sources = ["nash-1950", "brunnermeier-pedersen-2005", "shleifer-vishny-1997"]
+
+[applies_when]
+text = "A plan's payoff depends on other traders' actions (squeezes, breakouts, crowded exits, auctions, liquidity)."
+target_tags = ["trade", "strategy", "game", "risk"]
+
+[[context_needed]]
+fact = "depends_on_others"
+type = "bool"
+source = "tool"
+description = "Whether the payoff depends on what other traders do."
+
+[[context_needed]]
+fact = "others_incentives_considered"
+type = "bool"
+source = "tool"
+description = "Whether the plan states what the other side is likely to do and why it pays them."
+
+[investigate]
+steps = [
+  "Name the other players and their choices.",
+  "Write down payoffs for each combination.",
+  "Find the equilibria and check the plan holds in them.",
+]
+calcs = ["nash_equilibrium"]
+
+[trigger]
+expr = "depends_on_others and not others_incentives_considered"
+text = "The payoff depends on others' actions and their incentives are not considered."
+
+[finding]
+pattern = "Depends on others: {depends_on_others}; their incentives considered: {others_incentives_considered}."
+
+[question]
+pattern = "What will the other traders most likely do once they see this, and does the plan still pay if they do what is best for them?"
+why_it_matters = "A plan that only works if others act against their own interest fails when they don't."
+
+[resolving_evidence]
+text = "The other side's best response worked out, and a plan that holds in the likely equilibrium."
+
+[[reopen]]
+fact = "others_incentives_considered"
+change = "any"
+
+[[fixtures]]
+name = "squeeze plan, no game"
+expect = "triggered"
+facts = { depends_on_others = true, others_incentives_considered = false }
+
+[[fixtures]]
+name = "considered"
+expect = "clear"
+facts = { depends_on_others = true, others_incentives_considered = true }
+
+[[fixtures]]
+name = "not assessed"
+expect = "insufficient_context"
+facts = { depends_on_others = true }

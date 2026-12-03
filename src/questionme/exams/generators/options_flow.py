@@ -11,7 +11,8 @@ def sign_the_prints(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     mid = round(rng.uniform(0.8, 12.0), 2)
     half = round(max(0.05, mid * rng.uniform(0.02, 0.08)), 2)
-    at_mid_share = rng.uniform(0.2, 0.7)
+    at_mid_share = rng.uniform(0.1, 0.5)
+    buy_share = rng.uniform(0.5, 1.0)
     trades = []
     last = mid
     for _ in range(rng.randint(8, 16)):
@@ -19,7 +20,7 @@ def sign_the_prints(ctx: GenContext) -> ItemDraft:
         u = rng.random()
         if u < at_mid_share:
             price = round((bid + ask) / 2, 4)
-        elif u < at_mid_share + (1 - at_mid_share) * rng.uniform(0.3, 0.7):
+        elif u < at_mid_share + (1 - at_mid_share) * buy_share:
             price = ask if rng.random() < 0.6 else round(ask - 0.01, 2)
         else:
             price = bid if rng.random() < 0.6 else round(bid + 0.01, 2)

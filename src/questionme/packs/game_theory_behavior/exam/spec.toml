@@ -1,0 +1,46 @@
+# Game theory and behavior exam families: value prospects, measure the disposition effect, solve the game, find anchors, catch risk changes.
+pass_threshold = 0.8
+items_per_run = 10
+
+[[family]]
+id = "GB-EX-01"
+judgement = "Value a gamble with cumulative prospect theory and compare with expected value."
+setup = "A generated two- or three-outcome trade with gains and losses."
+randomized = ["outcomes", "probabilities"]
+correct_answer = "The expected value, the prospect value and whether a prospect-theory trader would take it."
+answer_check = "calc:prospect_value"
+
+[[family]]
+id = "GB-EX-02"
+judgement = "Measure the disposition effect in a record of sales."
+setup = "Generated counts of realized and paper gains and losses on sale days."
+randomized = ["counts"]
+correct_answer = "The proportions of gains and losses realized, their difference and its z-statistic."
+answer_check = "calc:disposition_effect"
+planted_flaw = true
+
+[[family]]
+id = "GB-EX-03"
+judgement = "Solve a two-trader game."
+setup = "A generated 2x2 game between two traders (for example, hold or exit a crowded position)."
+randomized = ["payoffs", "labels"]
+correct_answer = "The pure equilibria, or the mixing probabilities when there is none."
+answer_check = "calc:nash_equilibrium"
+
+[[family]]
+id = "GB-EX-04"
+judgement = "Find exits anchored to entry prices and round numbers."
+setup = "Generated stops and targets with entry prices, some planted at the entry price or round numbers."
+randomized = ["levels", "entries", "share anchored"]
+correct_answer = "The share of levels at entry prices and at round numbers against chance."
+answer_check = "calc:anchor_scan"
+planted_flaw = true
+
+[[family]]
+id = "GB-EX-05"
+judgement = "Catch risk raised in drawdowns or after gains."
+setup = "A generated sequence of trades with risk and result, with risk planted to rise in drawdowns or after wins."
+randomized = ["trades", "pattern"]
+correct_answer = "Risk in drawdown relative to at the peak, and after wins relative to after losses."
+answer_check = "calc:risk_after_outcomes"
+planted_flaw = true
