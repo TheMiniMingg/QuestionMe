@@ -99,7 +99,11 @@ class MacNotifier:
     name = "desktop"
 
     def __init__(self, terminal_notifier: str | None = None) -> None:
-        self.terminal_notifier = terminal_notifier or shutil.which("terminal-notifier")
+        self.terminal_notifier = (
+            terminal_notifier
+            if terminal_notifier is not None
+            else shutil.which("terminal-notifier")
+        )  # "" turns it off
 
     def send(
         self,
