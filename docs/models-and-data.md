@@ -87,6 +87,14 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 `questionme costs` shows spend by model for this month (or `--month 2026-11`, `--all`,
 `--review <id>`) and the most recent calls with their cost.
 
+## Connectors in settings
+
+`settings.json` also holds what QuestionMe may read, under `connectors` (the fields of
+`ConnectorSettings`: files roots, git repositories, GitHub repositories, web domains and MCP
+servers). It holds the names of secrets, never secrets: a name such as `GITHUB_TOKEN` or
+`github_token` is read in the usual order, and any other name is read from the environment
+variable of that name, then from the keychain item of that name under `questionme`.
+
 ## Export, import and backup
 
 ```sh

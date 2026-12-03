@@ -219,6 +219,37 @@ class SecretStore:
         _register_with_redactor(raw)
         return FoundSecret(name, SecretStr(raw), SecretSource.KEYCHAIN)
 
+    def lookup(self, name: str) -> str | None:
+        """A secret by the name a setting gives (for connectors that name their token).
+
+        ``name`` may be a known secret (``github_token``) or one of its environment
+        variables (``GITHUB_TOKEN``), read in the usual order; any other name is read from
+        the environment variable of that name, then from the keychain item of that name
+        under the ``questionme`` service.
+        """
+        name = name.strip()
+        if not name or len(name) > 200 or any(c.isspace() for c in name):
+            return None
+        for known, variables in ENV_VARS.items():
+            if name.lower() == known.value or name in variables:
+                found = self.get(known)
+                return found.value.get_secret_value() if found is not None else None
+        raw = self._environ.get(name)
+        if raw and raw.strip():
+            _register_with_redactor(raw.strip())
+            return raw.strip()
+        backend = self._keyring()
+        if backend is None:
+            return None
+        try:
+            raw = backend.get_password(KEYRING_SERVICE, name)
+        except Exception:
+            return None
+        if not raw:
+            return None
+        _register_with_redactor(raw)
+        return raw
+
     def require(self, name: SecretName) -> SecretStr:
         found = self.get(name)
         if found is None:

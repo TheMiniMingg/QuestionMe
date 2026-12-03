@@ -79,9 +79,24 @@ def get_engine_factory() -> EngineFactory:
         if not callable(factory):
             raise EngineUnavailableError(f"{spec} is not callable")
         return cast(EngineFactory, factory)
+    from questionme.config.settings import SettingsError, load_settings
+
+    try:
+        settings = load_settings()
+    except SettingsError as exc:
+        raise EngineUnavailableError(f"Your settings could not be read: {exc}") from exc
+    try:
+        settings.model_for("review")
+        configured = True
+    except SettingsError:
+        configured = False
+    if configured:
+        from questionme.review.engine import default_engine_factory
+
+        return default_engine_factory
     raise EngineUnavailableError(
         "No model provider is set up yet, so QuestionMe cannot run a review. Run "
-        "`questionme setup` once the model layer is installed, or set "
+        "`questionme setup`, or set "
         f"{ENGINE_FACTORY_ENV} to a factory (see docs/review.md)."
     )
 

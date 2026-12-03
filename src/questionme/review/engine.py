@@ -11,15 +11,29 @@ Other workstreams plug in here:
 
 from __future__ import annotations
 
+import importlib
+import logging
+import posixpath
 import threading
+import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from questionme.connectors.base import Connector
+from questionme.config.secrets import SecretStore
+from questionme.config.settings import ProviderKind, Settings
+from questionme.connectors.base import (
+    AccessDeniedError,
+    Connector,
+    ConnectorInfo,
+    FetchedItem,
+    ItemRef,
+)
 from questionme.memory.hooks import MemoryHooks
 from questionme.memory.reopen import ReopenCheck
 from questionme.models.base import ModelProvider
+from questionme.models.client import ModelClient as Gateway
 from questionme.packs.base import Pack
 from questionme.review.base import HypothesisGenerator
 from questionme.review.budget import BudgetMeter
@@ -40,6 +54,8 @@ from questionme.sandbox.base import CalcRegistry, SandboxRunner
 from questionme.schemas import Review
 from questionme.store import Store
 
+log = logging.getLogger(__name__)
+
 
 @dataclass
 class EngineConfig:
@@ -57,6 +73,11 @@ class EngineConfig:
     """Only switch on domains whose exam the model has passed (Roadmap v3 competence gate)."""
     settings: LoopSettings = field(default_factory=LoopSettings)
     log_dir: Path | None = None
+    gateway: Gateway | None = None
+    """The model layer's client. When set, every model call goes through it, so the user's
+    spend caps and source policies apply and it writes the cost records."""
+    provider_kind: ProviderKind | None = None
+    """Which configured provider ``provider`` is (needed with ``gateway``)."""
     memory: bool = True
     """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
 
@@ -70,15 +91,36 @@ def build_engine(
 ) -> ReviewEngine:
     """A fresh engine for one review run (components hold per-run state)."""
     meter = BudgetMeter(review.budget)
+    connectors: Sequence[Connector] = config.connectors
+    target_sources: list[str] = []
+    if config.gateway is not None:
+        if config.provider_kind is None:
+            raise ValueError("EngineConfig.gateway needs provider_kind")
+        gateway, kind = config.gateway, config.provider_kind
+        # Content a source policy keeps from this model is never read, so it can never end
+        # up in a prompt; the gateway still checks every call as a second line.
+        connectors = [
+            PolicyGuard(c, lambda srcs: gateway.sources_allowed(kind, srcs)) for c in connectors
+        ]
+        target = store.targets.get(review.target_id)
+        if target is not None:
+            target_sources = policy_sources(target.locator)
     toolbox = ToolBox(
-        config.connectors,
+        connectors,
         calc=config.calc,
         sandbox=config.sandbox,
         meter=meter,
         model_code=config.model_code,
     )
     client = ModelClient(
-        config.provider, config.model, store=store, meter=meter, review_id=review.id
+        config.provider,
+        config.model,
+        store=store,
+        meter=meter,
+        review_id=review.id,
+        gateway=config.gateway,
+        provider_kind=config.provider_kind,
+        sources=lambda: [*target_sources, *sources_read(toolbox)],
     )
     index = PackIndex(config.packs)
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
@@ -118,6 +160,193 @@ def build_engine(
         log_dir=config.log_dir or store.path.parent / "review-logs",
         memory=memory,
     )
+
+
+def _source_of(locator: str) -> str:
+    """A locator as a source name: without its arguments."""
+    return locator.split("?", 1)[0]
+
+
+def policy_sources(locator: str) -> list[str]:
+    """The names a source policy may be keyed by for ``locator``.
+
+    Different spellings of the same content must meet the same policy, so paths are
+    normalised (``a/../b`` is ``b``), and a ``git:`` or ``github:`` locator also names its
+    repository and the file path inside it without the ``@ref``. ``file:///x`` is
+    ``file:/x``, and ``mingstreet:`` targets are read through ``mcp:mingstreet``.
+    """
+    base = _source_of(locator).strip()
+    out = [base]
+    scheme, sep, rest = base.partition(":")
+    if not sep:
+        return out
+    if scheme == "file":
+        path = rest[2:] if rest.startswith("///") else rest
+        out.append(f"file:{posixpath.normpath(path)}")
+    elif scheme in ("git", "github"):
+        repo, at, after = rest.partition("@")
+        repo = posixpath.normpath(repo) if scheme == "git" else repo.rstrip("/")
+        out.append(f"{scheme}:{repo}")
+        if at:
+            _, colon, path = after.partition(":")
+            if colon and path:
+                out.append(f"{scheme}:{posixpath.normpath(posixpath.join(repo, path))}")
+    elif scheme == "mingstreet":
+        out.append("mcp:mingstreet")
+    return list(dict.fromkeys(out))
+
+
+class PolicyGuard:
+    """A read-only connector wrapper that refuses what a source policy keeps from the model.
+
+    Only the four read methods of the connector protocol are exposed.
+    """
+
+    def __init__(self, inner: Connector, allowed: Callable[[list[str]], bool]) -> None:
+        self._inner = inner
+        self._allowed = allowed
+
+    def _ok(self, locator: str) -> bool:
+        return self._allowed([self._inner.name, *policy_sources(locator)])
+
+    def _refuse(self, locator: str) -> AccessDeniedError:
+        return AccessDeniedError(
+            f"{_source_of(locator)} is not read: a source policy in your settings keeps it "
+            "from this model"
+        )
+
+    @property
+    def name(self) -> str:
+        return self._inner.name
+
+    def info(self) -> ConnectorInfo:
+        return self._inner.info()
+
+    def can_read(self, locator: str) -> bool:
+        return self._inner.can_read(locator) and self._ok(locator)
+
+    async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
+        if not self._ok(locator):
+            raise self._refuse(locator)
+        refs = await self._inner.list_items(locator, limit=limit)
+        return [r for r in refs if self._ok(r.locator)]
+
+    async def fetch(self, locator: str) -> FetchedItem:
+        if not self._ok(locator):
+            raise self._refuse(locator)
+        item = await self._inner.fetch(locator)
+        # Checked again against where the content really came from (a redirect, say).
+        if item.source.locator != locator and not self._ok(item.source.locator):
+            raise self._refuse(item.source.locator)
+        return item
+
+
+def sources_read(toolbox: ToolBox) -> list[str]:
+    """Where the content in the next prompt may have come from: each connector that
+    returned something, and each locator it read (without arguments), so a source policy
+    on a whole connector (``mcp:mingstreet``) or on one tool of it
+    (``mcp:mingstreet/get_journal``) both match."""
+    out: set[str] = set()
+    for call in toolbox.calls:
+        if not call.ok or call.connector is None:
+            continue
+        out.add(call.connector)
+        if call.locator:
+            out.update(policy_sources(call.locator))
+    return sorted(out)
+
+
+def default_engine_factory(
+    store: Store, review: Review, cancel_event: threading.Event | None = None
+) -> ReviewEngine:
+    """The engine ``questionme setup`` configures: the model from the user's settings,
+    called through the model layer, with every connector, calculation and pack installed.
+
+    Packs are the built-in ones from W7's loader (none if a build ships without it).
+    """
+    from questionme.config.secrets import SecretStore
+    from questionme.config.settings import load_settings
+    from questionme.connectors.registry import build_registry
+    from questionme.models.registry import build_client
+
+    settings = load_settings()
+    choice = settings.model_for("review")
+    secrets = SecretStore()
+    gateway = _shared_gateway(store, settings, lambda: build_client(store, settings, secrets))
+    connectors: list[Connector] = list(
+        build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
+    )
+    connectors += _free_data(settings, secrets)
+    calc, sandbox = _calc(settings)
+    return build_engine(
+        store,
+        review,
+        EngineConfig(
+            provider=gateway.provider(choice.provider),
+            model=choice.model,
+            connectors=connectors,
+            packs=_optional_packs(),
+            calc=calc,
+            sandbox=sandbox,
+            gateway=gateway,
+            provider_kind=choice.provider,
+            model_code=settings.sandbox.model_code,
+        ),
+        cancel_event=cancel_event,
+    )
+
+
+_GATEWAYS: weakref.WeakKeyDictionary[Store, dict[str, Gateway]] = weakref.WeakKeyDictionary()
+_GATEWAYS_LOCK = threading.Lock()
+
+
+def _shared_gateway(store: Store, settings: Settings, build: Callable[[], Gateway]) -> Gateway:
+    """One model-layer client per store and settings, shared by every review in this
+    process, so reviews running at once see each other's reserved spend."""
+    key = settings.model_dump_json()
+    with _GATEWAYS_LOCK:
+        per_store = _GATEWAYS.setdefault(store, {})
+        if key not in per_store:
+            per_store.clear()  # settings changed: older clients are not used again
+            per_store[key] = build()
+        return per_store[key]
+
+
+def _optional(module: str, attr: str) -> Any:
+    """``module.attr`` when that workstream is installed, else ``None``. A module that is
+    installed but fails to import is logged, not mistaken for a missing one."""
+    try:
+        loaded = importlib.import_module(module)
+    except ModuleNotFoundError as exc:
+        if exc.name is not None and module.startswith(exc.name):
+            return None
+        log.warning("could not load %s: %s", module, exc)
+        return None
+    except ImportError as exc:
+        log.warning("could not load %s: %s", module, exc)
+        return None
+    return getattr(loaded, attr, None)
+
+
+def _free_data(settings: Settings, secrets: SecretStore) -> list[Connector]:
+    """The free-data sources (keyless ones always, SEC EDGAR once its contact is set),
+    minus any listed in ``free_data.disabled``; read-only like every connector."""
+    from questionme.connectors.free_data import free_data_connectors
+
+    return list(free_data_connectors(settings, secrets=secrets))
+
+
+def _calc(settings: Settings) -> tuple[CalcRegistry, SandboxRunner]:
+    """Tested calculations, and the sandbox; model-written code only if the user allows it."""
+    from questionme.calc import registry
+    from questionme.sandbox import default_runner
+
+    return registry(), default_runner(allow_model_code=settings.sandbox.model_code)
+
+
+def _optional_packs() -> list[Pack]:
+    load = _optional("questionme.packs.loader", "load_packs")
+    return list(load()) if load is not None else []
 
 
 def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:
