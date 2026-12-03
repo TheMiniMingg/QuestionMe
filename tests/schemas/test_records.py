@@ -288,3 +288,14 @@ def test_renamed_domain_slugs_still_load() -> None:
     assert DomainHolder.model_validate_json(stored).domain is Domain.FIXED_INCOME_CREDIT
     with pytest.raises(ValueError, match="not a valid Domain"):
         Domain("no_such_domain")
+
+
+def test_review_can_stop_for_missing_context() -> None:
+    """The understanding gate may hold the loop and ask a clarifying question instead."""
+    t = target()
+    r = review(t)
+    done = Review.model_validate(
+        {**r.model_dump(), "status": ReviewStatus.DONE, "stop_reason": StopReason.NEEDS_CONTEXT}
+    )
+    assert done.stop_reason is StopReason.NEEDS_CONTEXT
+    assert StopReason("needs_context") is StopReason.NEEDS_CONTEXT
