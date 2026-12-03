@@ -81,7 +81,7 @@ Tests and examples use generated fake data only.
   without looking like real quotes.
 - Never write a key-shaped literal, even a fake one. Build it at runtime, for
   example `"sk-ant-" + "api03-" + "x" * 40`. There is deliberately no gitleaks
-  path allowlist, so nothing can hide behind one. The two fake values that
+  path allowlist, so nothing can hide behind one. The fake values that
   reached `main` before the guards existed are listed by exact fingerprint
   (commit, file, rule and line) in `.gitleaksignore`. Editing those lines
   makes the scan fail again, so fix the test rather than adding a new entry.
