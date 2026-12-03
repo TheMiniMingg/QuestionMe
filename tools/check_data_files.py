@@ -57,7 +57,9 @@ LARGE_FILE_EXEMPT = frozenset({"uv.lock"})
 # Built by concatenation so this file does not carry the marker itself.
 PRIVATE_MARKER = "questionme" + ":" + "private"
 _PRIVATE_MARKER_LINE = re.compile(
-    rb"^[ \t]*(?:#|//|--|;|<!--|/\*|\*)?[ \t]*" + re.escape(PRIVATE_MARKER.encode()) + rb"[ \t]*(?:-->|\*/)?[ \t]*\r?$",
+    rb"^[ \t]*(?:#|//|--|;|<!--|/\*|\*)?[ \t]*"
+    + re.escape(PRIVATE_MARKER.encode())
+    + rb"[ \t]*(?:-->|\*/)?[ \t]*\r?$",
     re.MULTILINE,
 )
 
@@ -140,7 +142,9 @@ NOT_TICKERS = frozenset(
 PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*\.\d{1,6}$")
 # In a column already labelled as a price, whole numbers count too.
 LABELLED_PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?$")
-TICKER_COLUMNS = frozenset({"symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock"})
+TICKER_COLUMNS = frozenset(
+    {"symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock"}
+)
 PRICE_COLUMNS = frozenset(
     {
         "price", "close", "open", "high", "low", "last", "bid", "ask", "mark",
@@ -232,8 +236,12 @@ def _json_market_records(docs: Iterable[object]) -> str | None:
     for doc in docs:
         for obj in _walk_json(doc):
             keys = {_norm_key(str(k)): v for k, v in obj.items()}
-            tickers = [v for k, v in keys.items() if k in TICKER_COLUMNS and is_real_looking_ticker(v)]
-            prices = [v for k, v in keys.items() if k in PRICE_COLUMNS and is_price(v, labelled=True)]
+            tickers = [
+                v for k, v in keys.items() if k in TICKER_COLUMNS and is_real_looking_ticker(v)
+            ]
+            prices = [
+                v for k, v in keys.items() if k in PRICE_COLUMNS and is_price(v, labelled=True)
+            ]
             if tickers and prices:
                 return f"a record pairs ticker {tickers[0]!s} with a price"
             # {"AAPL": 190.12, "MSFT": 411.3, ...}
@@ -313,7 +321,13 @@ def check_blob(
         )
 
     if size > max_any_kb * 1024 and path not in LARGE_FILE_EXEMPT:
-        problems.append(Problem(path, f"is {size // 1024} KB, over the {max_any_kb} KB limit for any file", move_hint))
+        problems.append(
+            Problem(
+                path,
+                f"is {size // 1024} KB, over the {max_any_kb} KB limit for any file",
+                move_hint,
+            )
+        )
 
     head = b""
     data: bytes | None = None
@@ -329,7 +343,8 @@ def check_blob(
             Problem(
                 path,
                 f"carries the '{PRIVATE_MARKER}' marker of the private companion repo",
-                "This file belongs in the private repo (for example questionme-mingstreet), not the public one.",
+                "This file belongs in the private repo (for example questionme-mingstreet), "
+                "not the public one.",
             )
         )
 
@@ -348,7 +363,10 @@ def check_blob(
         if size > max_data_kb * 1024:
             problems.append(
                 Problem(
-                    path, f"is a {suffix} data file of {size // 1024} KB, over the {max_data_kb} KB limit", move_hint
+                    path,
+                    f"is a {suffix} data file of {size // 1024} KB, "
+                    f"over the {max_data_kb} KB limit",
+                    move_hint,
                 )
             )
         elif data is not None:
@@ -358,14 +376,16 @@ def check_blob(
                     Problem(
                         path,
                         f"looks like real market data: {reason}",
-                        f"{move_hint} Fake tickers start with FAKE, DEMO, TEST or ZZ (for example ZZA).",
+                        f"{move_hint} Fake tickers start with FAKE, DEMO, TEST or ZZ "
+                        "(for example ZZA).",
                     )
                 )
     return problems
 
 
 def _git(*args: str) -> bytes:
-    return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+    # Fixed argv, no shell; "git" from PATH is what the user's own git hooks run.
+    return subprocess.run(["git", *args], check=True, capture_output=True).stdout  # noqa: S603, S607
 
 
 def _repo_root() -> Path:
@@ -411,7 +431,15 @@ def check_commits(rev_range: str, **limits: int) -> list[Problem]:
         # Merge commits are diffed against their first parent, so a file that
         # only appears in a merge (a conflict fix, an "evil merge") is checked.
         out = _git(
-            "diff-tree", "--no-commit-id", "--root", "-r", "-z", "-m", "--first-parent", "--diff-filter=AMRC", commit
+            "diff-tree",
+            "--no-commit-id",
+            "--root",
+            "-r",
+            "-z",
+            "-m",
+            "--first-parent",
+            "--diff-filter=AMRC",
+            commit,
         ).decode()
         fields = out.split("\0")
         i = 0
@@ -433,7 +461,9 @@ def check_commits(rev_range: str, **limits: int) -> list[Problem]:
             seen.add((path, blob))
             size = int(_git("cat-file", "-s", blob).decode().strip())
             found = check_blob(path, size, lambda b=blob: _git("cat-file", "blob", b), **limits)
-            problems += [Problem(p.path, f"{p.reason} (in commit {commit[:10]})", p.hint) for p in found]
+            problems += [
+                Problem(p.path, f"{p.reason} (in commit {commit[:10]})", p.hint) for p in found
+            ]
     return problems
 
 
@@ -441,7 +471,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--all", action="store_true", help="check every file tracked by git")
-    group.add_argument("--commits", metavar="RANGE", help="check every file changed in each commit of RANGE")
+    group.add_argument(
+        "--commits", metavar="RANGE", help="check every file changed in each commit of RANGE"
+    )
     parser.add_argument("--max-data-kb", type=int, default=DEFAULT_MAX_DATA_KB)
     parser.add_argument("--max-any-kb", type=int, default=DEFAULT_MAX_ANY_KB)
     parser.add_argument("paths", nargs="*")

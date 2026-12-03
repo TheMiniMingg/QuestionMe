@@ -37,7 +37,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD_FILES = (".pre-commit-config.yaml", ".gitleaks.toml", ".gitignore", "tools/check_data_files.py")
+GUARD_FILES = (
+    ".pre-commit-config.yaml",
+    ".gitleaks.toml",
+    ".gitignore",
+    "tools/check_data_files.py",
+)
 
 _GIT_ENV = {
     "GIT_AUTHOR_NAME": "guard-selftest",
@@ -52,7 +57,7 @@ def _run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     # Never let a real global hook or template leak into the scratch repo.
     env.pop("GIT_DIR", None)
     env.pop("GIT_WORK_TREE", None)
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)  # noqa: S603
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -76,7 +81,9 @@ def plant_key(repo: Path) -> list[str]:
 
 def plant_csv(repo: Path) -> list[str]:
     symbols = ["AA" + "PL", "MS" + "FT", "NV" + "DA", "SP" + "Y", "TS" + "LA"]
-    rows = ["symbol,date,close"] + [f"{s},2026-11-{20 + i},{150.5 + 7 * i:.2f}" for i, s in enumerate(symbols)]
+    rows = ["symbol,date,close"] + [
+        f"{s},2026-11-{20 + i},{150.5 + 7 * i:.2f}" for i, s in enumerate(symbols)
+    ]
     path = repo / "examples" / "quotes.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(rows) + "\n")
@@ -131,7 +138,16 @@ def ci_blocks(repo: Path, base: str, paths: list[str]) -> tuple[bool, str]:
     stage(repo, paths)
     _git(repo, "commit", "-q", "--no-verify", "-m", "plant")
     gitleaks = _run(
-        ["gitleaks", "git", "--config", ".gitleaks.toml", "--redact", "--no-banner", f"--log-opts={base}..HEAD", "."],
+        [
+            "gitleaks",
+            "git",
+            "--config",
+            ".gitleaks.toml",
+            "--redact",
+            "--no-banner",
+            f"--log-opts={base}..HEAD",
+            ".",
+        ],
         repo,
     )
     data = _run([sys.executable, "tools/check_data_files.py", "--commits", f"{base}..HEAD"], repo)
@@ -153,7 +169,9 @@ PLANTS: dict[str, Callable[[Path], list[str]]] = {
 
 def run_layer(name: str, layer: Layer, workdir: Path, verbose: bool) -> bool:
     ok = True
-    cases: list[tuple[str, Callable[[Path], list[str]], bool]] = [("clean change", clean_change, False)]
+    cases: list[tuple[str, Callable[[Path], list[str]], bool]] = [
+        ("clean change", clean_change, False)
+    ]
     cases += [(label, plant, True) for label, plant in PLANTS.items()]
     for label, plant, should_block in cases:
         case_dir = Path(tempfile.mkdtemp(dir=workdir))
@@ -171,7 +189,9 @@ def run_layer(name: str, layer: Layer, workdir: Path, verbose: bool) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Prove the privacy guards block planted keys and data.")
+    parser = argparse.ArgumentParser(
+        description="Prove the privacy guards block planted keys and data."
+    )
     parser.add_argument("--layer", choices=["pre-commit", "ci", "all"], default="all")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args(argv)

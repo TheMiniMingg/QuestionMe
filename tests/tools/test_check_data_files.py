@@ -23,10 +23,16 @@ TOOL = REPO_ROOT / "tools" / "check_data_files.py"
 
 def _load_tool() -> ModuleType:
     spec = importlib.util.spec_from_file_location("check_data_files", TOOL)
-    assert spec and spec.loader
+    assert spec
+    assert spec.loader
     module = importlib.util.module_from_spec(spec)
     sys.modules["check_data_files"] = module
-    spec.loader.exec_module(module)
+    # Don't leave a tools/__pycache__ behind: tests must not write inside the repo.
+    previous, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
     return module
 
 
@@ -43,7 +49,9 @@ def real_quotes_csv(rows: int = 5) -> str:
     symbols = ["AA" + "PL", "MS" + "FT", "NV" + "DA", "SP" + "Y", "TS" + "LA", "AM" + "D"]
     lines = ["symbol,date,close,volume"]
     for i in range(rows):
-        lines.append(f"{symbols[i % len(symbols)]},2026-11-{10 + i:02d},{190.25 + i:.2f},{1000 + i}")
+        lines.append(
+            f"{symbols[i % len(symbols)]},2026-11-{10 + i:02d},{190.25 + i:.2f},{1000 + i}"
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -52,7 +60,17 @@ def real_quotes_csv(rows: int = 5) -> str:
 
 @pytest.mark.parametrize(
     "name",
-    ["questionme.db", "store.sqlite", "x.sqlite3", "a.parquet", "b.feather", "c.pkl", "d.duckdb", "e.xlsx", "f.npz"],
+    [
+        "questionme.db",
+        "store.sqlite",
+        "x.sqlite3",
+        "a.parquet",
+        "b.feather",
+        "c.pkl",
+        "d.duckdb",
+        "e.xlsx",
+        "f.npz",
+    ],
 )
 def test_database_and_binary_data_files_are_blocked(name: str) -> None:
     assert any("database or binary data" in r for r in check(f"src/{name}", b"\x00\x01"))
@@ -105,7 +123,9 @@ def test_secret_files_are_blocked_everywhere(path: str) -> None:
     assert any("secret or credentials" in r for r in check(path, "x=1\n"))
 
 
-@pytest.mark.parametrize("path", [".env.example", "config/settings.toml.template", "id_ed25519.pub", "keys.md"])
+@pytest.mark.parametrize(
+    "path", [".env.example", "config/settings.toml.template", "id_ed25519.pub", "keys.md"]
+)
 def test_templates_and_public_keys_pass(path: str) -> None:
     assert check(path, "QUESTIONME_MODEL=mock\n") == []
 
@@ -147,7 +167,9 @@ def test_fake_tickers_pass_anywhere() -> None:
 
 
 def test_non_market_csv_passes() -> None:
-    csv_text = "id,name,score\n1,alpha,0.91\n2,beta,0.87\n3,gamma,0.50\nUSD,EUR,1.08\nCALL,PUT,2.50\n"
+    csv_text = (
+        "id,name,score\n1,alpha,0.91\n2,beta,0.87\n3,gamma,0.50\nUSD,EUR,1.08\nCALL,PUT,2.50\n"
+    )
     assert check("tests/data/scores.csv", csv_text) == []
 
 
@@ -210,7 +232,9 @@ def _git(repo: Path, *args: str) -> str:
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@example.invalid",
     }
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=env).stdout
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=env
+    ).stdout
 
 
 @pytest.fixture
@@ -224,7 +248,9 @@ def repo(tmp_path: Path) -> Path:
 
 
 def run_tool(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(TOOL), *args], cwd=repo, capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(TOOL), *args], cwd=repo, capture_output=True, text=True
+    )
 
 
 def test_cli_passes_clean_files_and_blocks_bad_ones(repo: Path) -> None:
@@ -240,7 +266,9 @@ def test_cli_resolves_paths_from_a_subdirectory(repo: Path) -> None:
     sub = repo / "pkg"
     sub.mkdir()
     (sub / ".env").write_text("A=1\n")
-    result = subprocess.run([sys.executable, str(TOOL), ".env"], cwd=sub, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, str(TOOL), ".env"], cwd=sub, capture_output=True, text=True
+    )
     assert result.returncode == 1
     assert "pkg/.env" in result.stderr
 
@@ -264,7 +292,8 @@ def test_cli_commits_catches_a_file_added_then_deleted(repo: Path) -> None:
     assert run_tool(repo, "--all").returncode == 0  # gone from HEAD...
     result = run_tool(repo, "--commits", f"{base}..HEAD")
     assert result.returncode == 1  # ...but still in the pushed history
-    assert "quotes.csv" in result.stderr and "in commit" in result.stderr
+    assert "quotes.csv" in result.stderr
+    assert "in commit" in result.stderr
 
 
 def test_cli_commits_handles_renames_and_the_root_commit(repo: Path) -> None:
@@ -286,14 +315,23 @@ def test_json_with_a_byte_order_mark_is_still_checked() -> None:
     assert any("real market data" in r for r in check("x.json", doc.encode("utf-8")))
 
 
-@pytest.mark.parametrize("name", ["store.duckdb.wal", "q.csv.gz", "dump.zip", "x.tar", "a.7z", "b.zst", "c.xz"])
+@pytest.mark.parametrize(
+    "name", ["store.duckdb.wal", "q.csv.gz", "dump.zip", "x.tar", "a.7z", "b.zst", "c.xz"]
+)
 def test_wal_files_and_archives_are_blocked(name: str) -> None:
     assert check(f"data/{name}", b"\x00\x01\x02")
 
 
 @pytest.mark.parametrize(
     "head",
-    [b"\x1f\x8b\x08\x00", b"PK\x03\x04", b"BZh91AY&SY", b"\xfd7zXZ\x00", b"\x28\xb5\x2f\xfd", b"7z\xbc\xaf\x27\x1c"],
+    [
+        b"\x1f\x8b\x08\x00",
+        b"PK\x03\x04",
+        b"BZh91AY&SY",
+        b"\xfd7zXZ\x00",
+        b"\x28\xb5\x2f\xfd",
+        b"7z\xbc\xaf\x27\x1c",
+    ],
     ids=["gzip", "zip", "bzip2", "xz", "zstd", "7z"],
 )
 def test_archives_are_detected_by_content(head: bytes) -> None:

@@ -124,14 +124,21 @@ them.
 ## Log redaction for code that handles secrets
 
 ```python
-from questionme.privacy import install_log_redaction, register_secret, redact, redact_obj
+from questionme.privacy import install_log_redaction, redact, redact_obj, register_secret
 
-install_log_redaction()        # once at start-up: every log record, from any library
-register_secret(api_key)       # right after reading a key from the Keychain or env
-redact(text)                   # strings: keys, auth headers, URL credentials,
-                               #   api_key= params, emails, home-folder user names
-redact_obj(payload)            # dicts/lists: values under api_key, token, password,
-                               #   authorization... keys are replaced whole
+# Once at start-up: redacts every log record, from any library.
+install_log_redaction()
+
+# Right after reading a key from the Keychain or the environment.
+register_secret(api_key)
+
+# Strings: keys, auth headers, cookies, URL credentials, api_key= params,
+# emails and home-folder user names.
+safe_text = redact(text)
+
+# Dicts and lists: values under api_key, token, password, authorization and
+# similar keys (camelCase too) are replaced whole.
+safe_payload = redact_obj(payload)
 ```
 
 `find_secrets(text)` lists secret-like values with their positions, for checks

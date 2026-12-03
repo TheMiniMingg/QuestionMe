@@ -86,7 +86,9 @@ PROVIDER_CASES = [
 @pytest.mark.parametrize(
     ("secret", "kind"),
     PROVIDER_CASES,
-    ids=[f"{kind}-{i}" for i, (_, kind) in enumerate(PROVIDER_CASES)],  # keep key text out of test IDs
+    ids=[
+        f"{kind}-{i}" for i, (_, kind) in enumerate(PROVIDER_CASES)
+    ],  # keep key text out of test IDs
 )
 def test_provider_keys_are_redacted(secret: str, kind: str) -> None:
     text = f"calling model with {secret} now"
@@ -161,12 +163,16 @@ def test_url_credentials_and_query_parameters() -> None:
 )
 def test_secret_assignments_are_redacted(line: str) -> None:
     out = redact(line)
-    assert BODY not in out and FRED not in out
+    assert BODY not in out
+    assert FRED not in out
     assert "[REDACTED:" in out
 
 
 def test_token_counts_and_cost_fields_survive() -> None:
-    line = '{"input_tokens": 1200, "output_tokens": 340, "max_tokens": 4096, "cost_usd": 0.0123, "model": "x-1"}'
+    line = (
+        '{"input_tokens": 1200, "output_tokens": 340, "max_tokens": 4096, '
+        '"cost_usd": 0.0123, "model": "x-1"}'
+    )
     assert redact(line) == line
 
 
@@ -183,11 +189,18 @@ def test_home_directory_paths_lose_the_user_name() -> None:
     assert redact("/Users/" + "minime/Library/Application Support/questionme") == (
         "/Users/<user>/Library/Application Support/questionme"
     )
-    assert redact("/home/" + "someone/.local/share/questionme") == "/home/<user>/.local/share/questionme"
+    assert (
+        redact("/home/" + "someone/.local/share/questionme")
+        == "/home/<user>/.local/share/questionme"
+    )
     assert redact("C:\\Users\\" + "someone\\AppData") == "C:\\Users\\<user>\\AppData"
     home = str(Path.home())
     if home not in ("/", ""):
-        assert redact(home + "/notes.txt") in ("~/notes.txt", "/Users/<user>/notes.txt", "/home/<user>/notes.txt")
+        assert redact(home + "/notes.txt") in (
+            "~/notes.txt",
+            "/Users/<user>/notes.txt",
+            "/home/<user>/notes.txt",
+        )
     assert redact("/Users/" + "x/y", paths=False) == "/Users/x/y"
 
 
@@ -206,7 +219,10 @@ def test_short_or_empty_registered_secrets_are_ignored() -> None:
 
 
 def test_redaction_is_idempotent_and_keeps_the_specific_kind() -> None:
-    text = f"api_key={ANTHROPIC} Authorization: Bearer {OPENAI} https://u:{'p' + BODY}@h/ ?token={BODY}"
+    text = (
+        f"api_key={ANTHROPIC} Authorization: Bearer {OPENAI} "
+        f"https://u:{'p' + BODY}@h/ ?token={BODY}"
+    )
     once = redact(text)
     assert redact(once) == once
     assert placeholder("anthropic_key") in once
@@ -214,7 +230,10 @@ def test_redaction_is_idempotent_and_keeps_the_specific_kind() -> None:
 
 
 def test_plain_text_is_left_alone() -> None:
-    text = "Top pick AAPL call, strike 200, delta 0.42, cost $3.10; commit 3f2a9c1d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9c"
+    text = (
+        "Top pick AAPL call, strike 200, delta 0.42, cost $3.10; "
+        "commit 3f2a9c1d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9c"
+    )
     assert redact(text) == text
     assert redact("") == ""
 
@@ -279,12 +298,16 @@ def log_capture() -> Iterator[tuple[logging.Logger, list[str]]]:
         logger.removeHandler(handler)
 
 
-def test_log_messages_and_arguments_are_redacted(log_capture: tuple[logging.Logger, list[str]]) -> None:
+def test_log_messages_and_arguments_are_redacted(
+    log_capture: tuple[logging.Logger, list[str]],
+) -> None:
     logger, lines = log_capture
     logger.info("calling %s with key %s", "https://x/?api_key=" + FRED, ANTHROPIC)
     logger.info({"headers": {"x-api-key": OPENAI}})
     joined = "\n".join(lines)
-    assert FRED not in joined and ANTHROPIC not in joined and OPENAI not in joined
+    assert FRED not in joined
+    assert ANTHROPIC not in joined
+    assert OPENAI not in joined
     assert placeholder("anthropic_key") in joined
 
 
@@ -321,7 +344,9 @@ def test_records_from_other_libraries_are_redacted_by_the_factory() -> None:
     assert FRED not in lines[0]
 
 
-def test_bad_format_arguments_do_not_leak_or_crash(log_capture: tuple[logging.Logger, list[str]]) -> None:
+def test_bad_format_arguments_do_not_leak_or_crash(
+    log_capture: tuple[logging.Logger, list[str]],
+) -> None:
     logger, lines = log_capture
     logger.info("only one slot %s", ANTHROPIC, "extra")
     assert lines
@@ -347,10 +372,20 @@ def test_redacting_formatter_wraps_another_formatter() -> None:
 
 def test_camel_case_secret_keys_are_redacted_whole() -> None:
     token = "abcd1234" + "efgh5678"
-    data = {"accessToken": token, "clientSecret": "zzzz" + "qqqq1111", "refreshToken": "r1", "maxTokens": 9}
+    data = {
+        "accessToken": token,
+        "clientSecret": "zzzz" + "qqqq1111",
+        "refreshToken": "r1",
+        "maxTokens": 9,
+    }
     out = redact_obj(data)
     secret = placeholder("secret_value")
-    assert out == {"accessToken": secret, "clientSecret": secret, "refreshToken": secret, "maxTokens": 9}
+    assert out == {
+        "accessToken": secret,
+        "clientSecret": secret,
+        "refreshToken": secret,
+        "maxTokens": 9,
+    }
 
 
 def test_camel_case_assignments_in_text_are_redacted() -> None:
@@ -379,7 +414,8 @@ def test_short_numeric_and_spaced_secret_values_are_redacted(line: str, leak: st
 
 def test_cookies_and_schemeless_authorization_are_redacted() -> None:
     out = redact("Cookie: session=abcdef123456; theme=dark")
-    assert "abcdef123456" not in out and out.startswith("Cookie: ")
+    assert "abcdef123456" not in out
+    assert out.startswith("Cookie: ")
     out = redact("Set-Cookie: sid=zyx987654321; Path=/; HttpOnly")
     assert "zyx987654321" not in out
     out = redact("Authorization: plainTokenValue123")
@@ -403,4 +439,5 @@ def test_empty_quoted_secret_does_not_swallow_the_rest_of_the_line() -> None:
     line = '{"token": "", "user": "bob", "note": "ok"}'
     assert redact(line, emails=False) == line
     out = redact("password=\"it's long\" next='kept'")
-    assert "it's long" not in out and "next='kept'" in out
+    assert "it's long" not in out
+    assert "next='kept'" in out

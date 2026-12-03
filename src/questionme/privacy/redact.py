@@ -87,7 +87,9 @@ def _rule(
 
 
 # Words that name a secret in "name = value" text and in mapping keys.
-_SECRET_WORD = r"(?:api[_\-]?key|apikey|secret|token|passw(?:or)?d|passphrase|private[_\-]?key|credential)s?"
+_KEY_NAME_WORDS = (
+    r"(?:api[_\-]?key|apikey|secret|token|passw(?:or)?d|passphrase|private[_\-]?key|credential)s?"
+)
 # Keys that contain "token" but hold counts or settings, not credentials.
 _NON_SECRET_KEY_NAME = re.compile(
     r"(?i)(?:^|[_\-.])(?:max|min|input|output|prompt|completion|cached|cache|total|"
@@ -114,7 +116,8 @@ def _keep_assignment(match: re.Match[str]) -> bool:
 _SECRET_RULES: tuple[_Rule, ...] = (
     _rule(
         "private_key",
-        r"-----BEGIN[A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|\Z)",
+        r"-----BEGIN[A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----.*?"
+        r"(?:-----END[A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----|\Z)",
         flags=re.DOTALL,
     ),
     _rule("anthropic_key", r"\bsk-ant-[A-Za-z0-9_\-]{16,}"),
@@ -173,7 +176,7 @@ _SECRET_RULES: tuple[_Rule, ...] = (
     # A quoted value is removed up to its closing quote, spaces included.
     _rule(
         "secret_value",
-        r"(?i)(?P<name>\b[A-Za-z0-9_\-]*" + _SECRET_WORD + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=]\s*"
+        r"(?i)(?P<name>\b[A-Za-z0-9_\-]*" + _KEY_NAME_WORDS + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=]\s*"
         r"(?P<q>[\"'])" + _NOT_REDACTED + r"(?P<value>(?:(?!(?P=q))[^\r\n])+)(?P=q)",
         group="value",
         keep=_keep_assignment,
@@ -182,7 +185,7 @@ _SECRET_RULES: tuple[_Rule, ...] = (
     _rule(
         "secret_value",
         r"(?i)(?P<name>\b[A-Za-z0-9_\-]*"
-        + _SECRET_WORD
+        + _KEY_NAME_WORDS
         + r"[A-Za-z0-9_\-]*)[\"']?\s*[:=][ \t]*"
         + _NOT_REDACTED
         + r"(?P<value>[^\s\"',;}{\[\]]+)",
