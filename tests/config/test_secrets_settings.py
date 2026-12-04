@@ -183,8 +183,36 @@ def test_source_policy_prefix_matching() -> None:
 def test_corrupt_settings_file_is_a_clear_error(isolated_data_dir: Path) -> None:
     isolated_data_dir.mkdir(parents=True)
     settings_path().write_text("{not json")
-    with pytest.raises(SettingsError, match="not valid"):
+    with pytest.raises(SettingsError, match="not valid") as caught:
         load_settings()
+    # `questionme setup` reads the same file, so the error says how to get out of it.
+    assert "move it aside" in str(caught.value)
+
+
+@pytest.mark.parametrize("kind", ["not_utf8", "a_folder"])
+def test_unreadable_settings_file_is_a_clear_error(isolated_data_dir: Path, kind: str) -> None:
+    isolated_data_dir.mkdir(parents=True)
+    if kind == "not_utf8":
+        settings_path().write_bytes(b'{"format_version": 1, "x": "\xff"}')
+    else:
+        settings_path().mkdir()
+    with pytest.raises(SettingsError, match="could not be read") as caught:
+        load_settings()
+    assert "questionme setup" in str(caught.value)
+
+
+def test_setup_with_a_broken_settings_file_says_how_to_recover(isolated_data_dir: Path) -> None:
+    from typer.testing import CliRunner
+
+    from questionme.interfaces.cli.app import build_app
+
+    isolated_data_dir.mkdir(parents=True)
+    settings_path().write_bytes(b"\xff\xfe")
+    result = CliRunner().invoke(
+        build_app(plugins=False), ["setup", "--yes", "--provider", "mock", "--no-schedule"]
+    )
+    assert result.exit_code == 2, result.output
+    assert "move it aside" in result.output
 
 
 # Fake values, built at runtime so no key-shaped literal sits in the repo.

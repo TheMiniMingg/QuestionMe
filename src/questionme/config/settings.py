@@ -270,16 +270,26 @@ def settings_path(base: Path | None = None) -> Path:
 
 
 def load_settings(base: Path | None = None) -> Settings:
-    """Settings from the data folder, or defaults when none are saved yet."""
+    """Settings from the data folder, or defaults when none are saved yet.
+
+    A file that cannot be read or parsed is a :class:`SettingsError` that says how to get
+    out of it: ``questionme setup`` reads the same file, so it cannot repair it in place.
+    """
     path = settings_path(base)
+    fix = (
+        f"\nFix the file by hand, or move it aside (for example to {path.name}.broken) and "
+        "run `questionme setup` to write a new one."
+    )
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SettingsError(f"{path} could not be read ({type(exc).__name__}).{fix}") from exc
     try:
         return Settings.model_validate_json(raw)
     except ValidationError as exc:
-        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}") from exc
+        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}{fix}") from exc
 
 
 def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:
