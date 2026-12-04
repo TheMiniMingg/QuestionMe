@@ -51,6 +51,7 @@ from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.review.gate import GateAssessment, assess
 from questionme.review.llm import StepError
 from questionme.review.quality import (
+    GateAction,
     QualityGate,
     QualityGates,
     Screening,
@@ -172,6 +173,9 @@ class LoopSettings:
     max_new_hypotheses_per_iteration: int = 8
     max_reinvestigations: int = 1
     """How many times a hypothesis can be sent back to investigation by the self-answer gate."""
+    open_reasoning_slots: int = 3
+    """Of the new hypotheses an iteration takes, how many are kept for open reasoning (the
+    model's own, target-specific ones) when pack checks alone would fill the cap."""
 
 
 class LoopReport(QMModel):
@@ -346,8 +350,16 @@ class ReviewLoop:
                 if generate:
                     proposals: list[Hypothesis] = []
                     for generator in engine.generators:
+                        # Each generator sees what the ones before it proposed this
+                        # iteration (pack checks first), so open reasoning does not
+                        # re-propose a pack check's concern in its own words.
+                        view = (
+                            ctx.model_copy(update={"hypotheses": [*ctx.hypotheses, *proposals]})
+                            if proposals
+                            else ctx
+                        )
                         try:
-                            proposals.extend(await generator.propose(ctx))
+                            proposals.extend(await generator.propose(view))
                         except StepError as exc:
                             log.warning("hypothesis generator failed: %s", exc)
                     for h in self._accept_new(ctx, proposals, number):
@@ -417,7 +429,24 @@ class ReviewLoop:
                 )
             )
         accepted = sorted(accepted, key=lambda h: _severity_rank(h.stake_severity))
-        return accepted[: self.engine.settings.max_new_hypotheses_per_iteration]
+        cap = self.engine.settings.max_new_hypotheses_per_iteration
+        if len(accepted) <= cap:
+            return accepted
+        # Pack checks cut by the cap are offered again next iteration; open reasoning cut
+        # here is lost. Without a share of its own it lost every tie to the pack checks
+        # (proposed first), so the target-specific hypotheses were never investigated.
+        own = [
+            h
+            for h in accepted
+            if (h.provenance is None or not h.provenance.check_id)
+            and h.stake_severity is not Severity.INFO
+        ]
+        chosen = {h.id for h in own[: min(self.engine.settings.open_reasoning_slots, cap)]}
+        for h in accepted:
+            if len(chosen) >= cap:
+                break
+            chosen.add(h.id)
+        return [h for h in accepted if h.id in chosen]
 
     async def _investigate_one(self, ctx: ReviewContext, h: Hypothesis) -> bool:
         engine = self.engine
@@ -597,18 +626,30 @@ class ReviewLoop:
             priorities=engine.priorities,
             sharpener=engine.sharpener,
             may_sharpen=lambda: not engine.meter.exhausted,
+            calc_numbers=(lambda refs: _tested_numbers(toolbox, refs)) if toolbox else None,
         )
 
     async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:
         engine = self.engine
         gates = self._gates()
         assert self.report is not None
+        # Questions screened in an earlier pass are kept: a later pass asks only about the
+        # hypotheses sent back to investigation (and any the second look added), so a failed
+        # or refused later ask never loses what the first pass wrote, and nothing is paid
+        # for twice.
+        kept: list[Question] = []
+        asked_ids: set[str] = set()
         while True:
             self._check_cancel(ctx.review.id)
             gate = self._gate(ctx)
             if gate.holds_loop:
                 return await self._finish_clarifying(ctx, gate, stop=stop)
-            asked = [h for h in ctx.askable_hypotheses() if h.stake_severity is not Severity.INFO]
+            asked = [
+                h
+                for h in ctx.askable_hypotheses()
+                if h.stake_severity is not Severity.INFO and h.id not in asked_ids
+            ]
+            asked_ids.update(h.id for h in asked)
             try:
                 candidates = await engine.asker.ask(ctx, asked) if asked else []
             except (StepError, BudgetExhaustedError) as exc:
@@ -617,9 +658,11 @@ class ReviewLoop:
             candidates = [self._complete_question(ctx, q) for q in candidates]
             screened = await gates.screen(ctx, gate, candidates)
             self.report.screening.extend(screened.log)
+            kept = self._merge_screened(kept, screened.accepted)
             if screened.reinvestigate and stop is not StopReason.USER_CANCELLED:
                 for hid, plan in screened.reinvestigate.items():
                     self._reopen(ctx, hid, plan)
+                    asked_ids.discard(hid)
                 again = await self._iterate(ctx, generate=False)
                 # A budget or iteration-cap stop stays on record: the short second look
                 # after it does not make the review one that ran to completion.
@@ -639,7 +682,7 @@ class ReviewLoop:
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}
             for hid, reason in self.report.unanswerable.items():
                 self._note_unknown(ctx, hid, reason)
-        accepted, plan = self._remember(ctx, screened.accepted)
+        accepted, plan = self._remember(ctx, kept)
         # A reopened question asks for attention like a new one, so it counts against the
         # same budget (a critical, evidence-backed one still always surfaces).
         reopening = plan.reopening() if plan is not None else []
@@ -650,6 +693,28 @@ class ReviewLoop:
             plan.hold_reopens({q.id for q in shown if q.id in reopen_ids})
             shown = [q for q in shown if q.id not in reopen_ids]
         return self._finish(ctx, stop, shown, plan)
+
+    def _merge_screened(self, kept: Sequence[Question], new: Sequence[Question]) -> list[Question]:
+        """Questions kept from earlier passes plus this pass's, without a word-for-word repeat."""
+        assert self.report is not None
+        out = list(kept)
+        seen = {normalize_text(q.text) for q in out}
+        for q in new:
+            key = normalize_text(q.text)
+            if key in seen:
+                self.report.screening.append(
+                    Screening(
+                        gate=QualityGate.NOVELTY,
+                        action=GateAction.DROPPED,
+                        hypothesis_id=q.hypothesis_id,
+                        question_text=q.text[:1000],
+                        reason="duplicate within this review",
+                    )
+                )
+                continue
+            seen.add(key)
+            out.append(q)
+        return out
 
     def _remember(
         self, ctx: ReviewContext, accepted: Sequence[Question]
@@ -763,6 +828,22 @@ class ReviewLoop:
             # must not read "checked, nothing material" (its pack checks were still queued).
             touched = {d for h in ctx.hypotheses for d in h.domains}
             extra_off = [d for d in ctx.domains if d not in touched]
+        # Not finished either: a material hypothesis still open when the review stopped (never
+        # settled or asked), or a pack check that applies but was never proposed. Its domain
+        # was only partly looked at, so it must not read "checked, nothing material".
+        unfinished = {
+            d
+            for h in ctx.hypotheses
+            if h.status is HypothesisStatus.OPEN and h.stake_severity is not Severity.INFO
+            for d in h.domains
+        }
+        for generator in self.engine.generators:
+            pending = getattr(generator, "pending_domains", None)
+            if callable(pending):
+                found = pending(ctx)
+                if isinstance(found, set | frozenset | list | tuple):
+                    unfinished |= {d for d in found if isinstance(d, Domain)}
+        extra_off += [d for d in ctx.domains if d in unfinished and d not in extra_off]
         cov = coverage(ctx, shown, extra_not_inspected=extra_off)
         return self._save_review(
             ctx.review,
@@ -850,6 +931,21 @@ def is_version_of(exact: str, configured: str) -> bool:
         return exact == MOCK_MODEL_VERSION
     dated = r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2})"
     return re.fullmatch(re.escape(configured) + dated, exact) is not None
+
+
+def _tested_numbers(toolbox: ToolBox, refs: Sequence[str]) -> set[str]:
+    """Numbers shown by the outputs of the tested calculations ``refs`` name. Model-written
+    code is left out: its numbers reach a question only as figures labelled as such."""
+    from questionme.review.quality import output_numbers
+    from questionme.sandbox.base import CodeOrigin
+
+    out: set[str] = set()
+    for ref in refs:
+        result = toolbox.calc_results.get(ref)
+        if result is None or not result.outputs or result.origin is CodeOrigin.MODEL_WRITTEN:
+            continue
+        out |= output_numbers(result.outputs)
+    return out
 
 
 def _unique[T](items: Sequence[T]) -> list[T]:

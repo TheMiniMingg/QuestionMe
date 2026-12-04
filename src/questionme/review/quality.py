@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
@@ -166,6 +166,36 @@ def _allowed_numbers(texts: Iterable[str]) -> set[str]:
     return allowed
 
 
+def output_numbers(outputs: Mapping[str, object]) -> set[str]:
+    """The numbers a calculation's outputs show, in the forms a question may write them."""
+    forms: list[str] = []
+    for value in outputs.values():
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            continue
+        if isinstance(value, float) and value != value:  # NaN
+            continue
+        forms.append(str(value))
+        if isinstance(value, float):
+            forms.append(f"{value:.4g}")
+        else:
+            forms.append(f"{value:,}")
+    return _allowed_numbers(forms)
+
+
+def _text_problem(q: Question, untrusted: Sequence[str], allowed: set[str]) -> str | None:
+    """Why the untrusted-text or numbers gate would drop ``q``'s wording, if it would."""
+    fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
+    joined = "\n".join(fields)
+    found = looks_like_instructions(joined) or copied_span(joined, untrusted)
+    if found:
+        return f"instruction-like or copied fetched text: {found!r}"
+    shown = [n for f in fields for n in numbers_in(f)]
+    stray = [n for n in shown if n not in allowed and n.lstrip("-") not in allowed]
+    if stray:
+        return f"numbers no tested calculation or cited source produced: {stray[:5]}"
+    return None
+
+
 def _figure_numbers(question: Question) -> set[str]:
     allowed: set[str] = set()
     for fig in question.figures:
@@ -248,8 +278,11 @@ class QualityGates:
         priorities: Sequence[Priority] = (),
         sharpener: Sharpener | None = None,
         may_sharpen: Callable[[], bool] | None = None,
+        calc_numbers: Callable[[Sequence[str]], set[str]] | None = None,
     ) -> None:
         self.store = store
+        # Calculation ref -> the numbers its outputs show (tested functions only).
+        self._calc_numbers = calc_numbers or (lambda _refs: set())
         self.priorities = list(priorities)
         self.sharpener = sharpener
         self._may_sharpen = may_sharpen or (lambda: True)
@@ -351,7 +384,15 @@ class QualityGates:
                 continue
             # specificity (before grounding, so a rewrite passes every later gate) ----------
             if q.kind is not QuestionKind.CLARIFYING:
-                q = await self._sharpen(ctx, hyp, q, log)
+
+                def text_problem(cand: Question, hyp: Hypothesis | None = hyp) -> str | None:
+                    allowed = context_numbers | self._numbers_for(cand, hyp, ctx)
+                    return _text_problem(cand, untrusted, allowed)
+
+                sharpened = await self._sharpen(ctx, hyp, q, log, text_problem)
+                if sharpened is not q and self.priorities:
+                    sharpened = self._apply_priorities(sharpened, log)  # may name one now
+                q = sharpened
             # grounding (before the text checks, so they also screen the premise it adds) -
             if q.kind is not QuestionKind.CLARIFYING:
                 cited = [e for e in q.evidence_ids if e in evidence_ids]
@@ -396,14 +437,7 @@ class QualityGates:
                 )
                 continue
             # numbers ------------------------------------------------------------------
-            allowed = context_numbers | _figure_numbers(q)
-            if hyp is not None and hyp.provenance is not None and hyp.provenance.check_id:
-                # A pack check's statement is its trigger text (reviewed pack content), and
-                # the grounding gate puts it in the premise: its thresholds are not made up.
-                allowed |= _allowed_numbers([hyp.statement])
-            for ev in ctx.evidence:
-                if ev.id in q.evidence_ids:
-                    allowed |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
+            allowed = context_numbers | self._numbers_for(q, hyp, ctx)
             shown = [n for f in fields for n in numbers_in(f)]
             stray = [n for n in shown if n not in allowed and n.lstrip("-") not in allowed]
             if stray:
@@ -457,12 +491,33 @@ class QualityGates:
             result.accepted.append(q)
         return result
 
+    def _numbers_for(self, q: Question, hyp: Hypothesis | None, ctx: ReviewContext) -> set[str]:
+        """Numbers ``q`` may show besides the target's own: its figures, a pack check's
+        thresholds, the excerpts of the sources it cites, and the outputs of the tested
+        calculations it cites (code computed those, so a count such as "47 trades" may be
+        named in the text)."""
+        allowed = _figure_numbers(q)
+        if hyp is not None and hyp.provenance is not None and hyp.provenance.check_id:
+            # A pack check's statement is its trigger text (reviewed pack content), and
+            # the grounding gate puts it in the premise: its thresholds are not made up.
+            allowed |= _allowed_numbers([hyp.statement])
+        refs: list[str] = []
+        for ev in ctx.evidence:
+            if ev.id in q.evidence_ids:
+                allowed |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
+                if ev.verification is not None:
+                    refs.append(ev.verification.check_ref)
+        if refs:
+            allowed |= self._calc_numbers(refs)
+        return allowed
+
     async def _sharpen(
         self,
         ctx: ReviewContext,
         hyp: Hypothesis | None,
         q: Question,
         note: Callable[[QualityGate, GateAction, Question, str], None],
+        text_problem: Callable[[Question], str | None] | None = None,
     ) -> Question:
         problems = specificity_problems(q)
         if not problems:
@@ -480,6 +535,17 @@ class QualityGates:
         if better is None or _vagueness(better) >= _vagueness(q):
             note(QualityGate.SPECIFICITY, GateAction.FLAGGED, q, f"no better wording: {why}")
             return q
+        # A rewrite must never cost the question: one that a later gate would drop (a number
+        # no calculation produced, copied fetched text) is refused and the original kept.
+        problem = text_problem(better) if text_problem else None
+        if problem and not (text_problem and text_problem(q)):
+            note(
+                QualityGate.SPECIFICITY,
+                GateAction.FLAGGED,
+                q,
+                f"rewrite refused ({problem}); kept as written: {why}",
+            )
+            return q
         note(QualityGate.SPECIFICITY, GateAction.REWORKED, better, f"rewritten: {why}")
         return better
 
@@ -494,7 +560,8 @@ class QualityGates:
         )
         if not hits:
             return q
-        names = [p.name for p in hits]
+        # A rewrite is screened again: keep what the first look found too.
+        names = list(dict.fromkeys([*q.priorities, *(p.name for p in hits)]))
         raised = floor(q.severity, hits)
         update: dict[str, object] = {"priorities": names}
         if raised is not q.severity:

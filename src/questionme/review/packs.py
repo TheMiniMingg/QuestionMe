@@ -45,6 +45,7 @@ from questionme.schemas import (
     Hypothesis,
     HypothesisKind,
     HypothesisStatus,
+    QuestionCategory,
     QuestionProvenance,
     Severity,
     VerificationMethod,
@@ -58,6 +59,18 @@ _KIND_MAP = {
     "missing_context": HypothesisKind.UNKNOWN,
     "alternative": HypothesisKind.BLIND_SPOT,
     "contradiction": HypothesisKind.CONTRADICTION,
+}
+
+
+#: The label a check's questions carry, by check kind (as the pack loader maps them).
+_CHECK_CATEGORY = {
+    "logic_flaw": QuestionCategory.LOGIC_FLAW,
+    "edge_case": QuestionCategory.EDGE_CASE,
+    "assumption": QuestionCategory.ASSUMPTION,
+    "data_quality": QuestionCategory.DATA_INTEGRITY,
+    "missing_context": QuestionCategory.MISSING_CONTEXT,
+    "alternative": QuestionCategory.ALTERNATIVE,
+    "contradiction": QuestionCategory.LOGIC_FLAW,
 }
 
 
@@ -202,21 +215,30 @@ class PackCheckGenerator:
         self.max_checks = max_checks
         self.cleared: set[str] = set()
         """Checks that hold with no facts at all, so are never worth proposing."""
+        self.declined: set[str] = set()
+        """Checks the model said do not apply to this target (not offered to it again)."""
+        self.chosen: dict[str, Domain | None] = {}
+        """Checks that apply, by id, with their domain (proposed or still waiting)."""
 
     async def propose(self, ctx: ReviewContext) -> list[Hypothesis]:
         # A check counts as proposed only once the loop has accepted its hypothesis, so a
         # check cut by the per-iteration cap is offered again next iteration.
         taken = {h.provenance.check_id for h in ctx.hypotheses if h.provenance is not None}
+        skip = taken | self.cleared | self.declined
         candidates = [
-            (p, c)
-            for p, c in self.index.for_domains(ctx.domains)
-            if str(_get(c, "id")) not in taken and str(_get(c, "id")) not in self.cleared
+            (p, c) for p, c in self.index.for_domains(ctx.domains) if str(_get(c, "id")) not in skip
         ]
         if not candidates:
             return []
         candidates = self._by_tags(ctx, candidates)
         if self.client is not None and len(candidates) > 1:
-            candidates = await self._select(ctx, candidates)
+            offered = candidates
+            candidates = await self._select(ctx, offered)
+            if candidates:  # an empty pick is more likely a slip than "none apply": ask again
+                picked = {str(_get(c, "id")) for _p, c in candidates}
+                self.declined |= {str(_get(c, "id")) for _p, c in offered} - picked
+        for p, c in candidates:
+            self.chosen.setdefault(str(_get(c, "id")), pack_domain(p))
         candidates.sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))
         hypotheses: list[Hypothesis] = []
         for pack, check in candidates[: self.max_checks]:
@@ -249,6 +271,16 @@ class PackCheckGenerator:
                 )
             )
         return hypotheses
+
+    def pending_domains(self, ctx: ReviewContext) -> set[Domain]:
+        """Domains with a check that applies but was never proposed (the review stopped
+        first), so they cannot be reported as checked with nothing material."""
+        taken = {h.provenance.check_id for h in ctx.hypotheses if h.provenance is not None}
+        return {
+            d
+            for cid, d in self.chosen.items()
+            if d is not None and cid not in taken and cid not in self.cleared
+        }
 
     def _by_tags(
         self, ctx: ReviewContext, pcs: list[tuple[Pack, object]]
@@ -386,6 +418,23 @@ class PackEvaluator:
             for f in fact_specs(found[1])
             if f.source == "tool" and _missing_value(facts.get(f.name))
         ]
+
+    def check_categories(self, hypothesis: Hypothesis) -> list[QuestionCategory]:
+        """The labels a question from this hypothesis's pack check carries (its kind)."""
+        found = self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)
+        if found is None:
+            return []
+        check = found[1]
+        out: list[QuestionCategory] = []
+        for c in _get(check, "categories", ()) or ():
+            try:
+                out.append(QuestionCategory(getattr(c, "value", c)))
+            except ValueError:
+                continue
+        if not out:
+            kind = _CHECK_CATEGORY.get(str(_get(check, "kind", "")))
+            out = [kind] if kind else []
+        return out
 
     def question_hint(self, hypothesis: Hypothesis) -> str | None:
         found = self.index.check(hypothesis.provenance.check_id if hypothesis.provenance else None)

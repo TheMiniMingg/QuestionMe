@@ -33,7 +33,7 @@ from typing import Any
 from questionme.memory.reopen import OPEN_LIKE, Action, Decision, ReopenCheck, decide
 from questionme.memory.similarity import SAME_QUESTION, fingerprint, question_similarity
 from questionme.memory.staleness import StaleReport, changed_items, propagate
-from questionme.review.base import ReviewContext
+from questionme.review.base import AnsweredBefore, ReviewContext
 from questionme.schemas import (
     ClaimKind,
     ClaimProvenance,
@@ -51,6 +51,15 @@ from questionme.schemas import (
 from questionme.store import Store, VersionConflictError
 
 log = logging.getLogger(__name__)
+
+#: Statuses the user's own taps leave a question in once it is answered.
+ANSWERED = (
+    QuestionStatus.ADDRESSED_NO_ACTION,
+    QuestionStatus.ADDRESSED_NEEDS_WORK,
+    QuestionStatus.DISMISSED,
+)
+#: How many answered questions the hypothesis step is shown (newest first).
+ANSWERED_LIMIT = 30
 
 FactsFor = Callable[[str], Mapping[str, Any] | None]
 """Hypothesis id -> facts a pack check established for it in this run."""
@@ -139,7 +148,41 @@ class MemoryHooks:
         if ctx.review.resumed_from:
             self._resume(ctx, ctx.review.resumed_from)
         self._prior_context(ctx)
+        self._answered_before(ctx)
         return ctx
+
+    def _answered_before(self, ctx: ReviewContext) -> None:
+        """What the user already answered about this target, newest first, so open
+        reasoning does not raise it again in new words (dedup only catches near-verbatim
+        rewordings). Open and deferred questions are left out: proposing those again is
+        what carries them forward with fresh numbers."""
+        answered = [
+            q
+            for q in self.store.questions.find(
+                target_id=ctx.target.id, status=[s.value for s in ANSWERED]
+            )
+            if q.review_id != ctx.review.id and q.follow_up_of is None
+        ]
+        answered.sort(key=lambda q: q.updated_at, reverse=True)
+        out: list[AnsweredBefore] = []
+        for q in answered[:ANSWERED_LIMIT]:
+            reason = None
+            if q.status is QuestionStatus.DISMISSED:
+                mine = [
+                    r
+                    for r in self.store.responses.find(question_id=q.id, kind="dismiss")
+                    if not r.is_proposal and r.reason
+                ]
+                reason = mine[-1].reason if mine else None
+            out.append(
+                AnsweredBefore(
+                    text=q.text,
+                    status=q.status.value,
+                    reason=reason,
+                    changed=q.stale_since is not None,
+                )
+            )
+        ctx.answered_before = out
 
     def _prior_context(self, ctx: ReviewContext) -> None:
         have_ids = {c.id for c in ctx.claims}

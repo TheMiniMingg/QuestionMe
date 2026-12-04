@@ -134,7 +134,8 @@ def render(
             parts.append(f"checked and clear {_domain_list(cov.checked_clear)}")
         if cov.not_inspected:
             parts.append(
-                f"not inspected {_domain_list(cov.not_inspected)} (exam not passed by this model)"
+                f"not inspected or not finished {_domain_list(cov.not_inspected)} (no passed "
+                "exam for this model, or the review's budget ran out first)"
             )
         if parts:
             lines += ["", "Coverage: " + "; ".join(parts) + "."]

@@ -155,7 +155,11 @@ def build_engine(
         investigator=investigator,
         evaluator=RoutingEvaluator(pack_eval, model_eval),
         asker=ModelAsker(
-            client, toolbox, question_hint=pack_eval.question_hint, priorities=config.priorities
+            client,
+            toolbox,
+            question_hint=pack_eval.question_hint,
+            priorities=config.priorities,
+            check_categories=pack_eval.check_categories,
         ),
         meter=meter,
         toolbox=toolbox,
