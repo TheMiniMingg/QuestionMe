@@ -229,7 +229,6 @@ authors = ["Carlo Acerbi", "Dirk Tasche"]
 year = 2002
 title = "On the coherence of expected shortfall"
 venue = "Journal of Banking and Finance 26(7): 1487-1503"
-url = "https://arxiv.org/abs/cond-mat/0104295"
 
 [[source]]
 key = "oic-theta"

@@ -141,15 +141,6 @@ venue = "Management Science 52(7): 1015-1030"
 url = "https://www.hbs.edu/ris/Publication%20Files/05-016.pdf"
 
 [[source]]
-key = "amershi-et-al-2019"
-kind = "paper"
-authors = ["Saleema Amershi", "Andrew Begel", "Christian Bird", "Robert DeLine", "Harald Gall", "Ece Kamar", "Nachiappan Nagappan", "Besmira Nushi", "Thomas Zimmermann"]
-year = 2019
-title = "Software engineering for machine learning: A case study"
-venue = "ICSE 2019, Software Engineering in Practice"
-url = "https://www.microsoft.com/research/publication/software-engineering-for-machine-learning-a-case-study/"
-
-[[source]]
 key = "maccormack-baldwin-rusnak-2012"
 kind = "paper"
 authors = ["Alan MacCormack", "Carliss Y. Baldwin", "John Rusnak"]
@@ -234,14 +225,6 @@ year = 2012
 title = "Spanner: Google's globally-distributed database"
 venue = "10th USENIX Symposium on Operating Systems Design and Implementation (OSDI 12)"
 url = "https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett"
-
-[[source]]
-key = "aws-sqs-at-least-once"
-kind = "docs"
-year = 2026
-title = "Amazon SQS at-least-once delivery"
-venue = "Amazon Simple Queue Service Developer Guide"
-url = "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html"
 
 [[source]]
 key = "stripe-idempotent-requests"

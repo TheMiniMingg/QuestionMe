@@ -1,10 +1,10 @@
 id = "FIN-FI-013"
 title = "A bond ETF assumed to sell at its asset value in a sell-off"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["duration_convexity_and_options"]
-sources = ["haddad-moreira-muir-2021", "bao-pan-wang-2011"]
+sources = ["haddad-moreira-muir-2021", "bao-pan-wang-2011", "sec-credit-markets-covid-2020"]
 
 [applies_when]
 text = "A bond ETF or closed-end fund serves as a liquidity reserve, hedge or exit in a stress plan."
@@ -40,7 +40,7 @@ pattern = "Exit valued at NAV: {exit_at_nav_assumed}. Worst historical discount 
 
 [question]
 pattern = "Is the stress plan still adequate if the fund can only be sold well below its stated value?"
-why_it_matters = "In a sell-off the bonds inside a fund stop trading and are marked by models; the ETF price falls first, so selling it realises a discount the NAV does not show."
+why_it_matters = "In a sell-off a bond ETF can trade well below its NAV, which rests on evaluated prices of bonds that rarely trade; selling the ETF then realises a discount the NAV does not show."
 
 [resolving_evidence]
 text = "The stress exit valued at the fund's worst historical discount."
