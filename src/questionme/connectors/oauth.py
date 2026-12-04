@@ -67,15 +67,45 @@ class KeychainKeyValue:
         self._store.delete_raw(account)
 
 
+def same_server(a: str, b: str) -> bool:
+    """Whether two MCP server addresses are the same (case of the host and a trailing
+    slash aside)."""
+    pa, pb = urlsplit(a.strip()), urlsplit(b.strip())
+    return (
+        pa.scheme.lower() == pb.scheme.lower()
+        and (pa.hostname or "").lower() == (pb.hostname or "").lower()
+        and pa.port == pb.port
+        and pa.path.rstrip("/") == pb.path.rstrip("/")
+        and pa.query == pb.query
+    )
+
+
+def same_origin(a: str, b: str) -> bool:
+    """Whether two addresses share scheme, host and port."""
+    pa, pb = urlsplit(a.strip()), urlsplit(b.strip())
+    return (
+        pa.scheme.lower() == pb.scheme.lower()
+        and (pa.hostname or "").lower() == (pb.hostname or "").lower()
+        and pa.port == pb.port
+    )
+
+
 class TokenStore:
     """The MCP SDK's token storage, kept in a :class:`KeyValue` under the server's name.
 
     It also keeps when the access token expires, so a token loaded later is refreshed before
     it is used instead of being sent, refused, and answered with a new browser sign-in.
+
+    With ``url``, tokens and the client registration are tied to that server address: ones
+    saved for another address read as signed out, so changing a server's address never sends
+    the old server's token to the new one. (Tokens saved before this was kept carry no
+    address: they are used only on the host they signed in to, and the next refresh saves
+    the address with them.)
     """
 
-    def __init__(self, server: str, kv: KeyValue) -> None:
+    def __init__(self, server: str, kv: KeyValue, *, url: str | None = None) -> None:
         self.server = server
+        self.url = url
         self._kv = kv
         self.discovered: Callable[[], dict[str, Any]] | None = None
         """Set by :func:`build_auth`: the authorization server details found during sign-in,
@@ -99,10 +129,34 @@ class TokenStore:
             return None
         return data if isinstance(data, dict) else None
 
+    def _bound(self, data: dict[str, Any] | None, key: str = "url") -> dict[str, Any] | None:
+        """``data`` if it was saved for this store's server address (or carries none)."""
+        if data is None or self.url is None:
+            return data
+        saved = data.get(key)
+        if isinstance(saved, str):
+            return data if same_server(saved, self.url) else None
+        # Saved before the address was kept: the server it signed in to still names itself
+        # in the details found at sign-in. A different host is another server.
+        server = data.get("server")
+        resource = server.get("resource") if isinstance(server, dict) else None
+        named = resource.get("resource") if isinstance(resource, dict) else None
+        if isinstance(named, str) and not same_origin(named, self.url):
+            return None
+        return data
+
+    def _tokens(self) -> dict[str, Any] | None:
+        return self._bound(self._load(self._tokens_key))
+
+    def for_another_server(self) -> bool:
+        """True when tokens are kept for a different address than this store's ``url``."""
+        data = self._load(self._tokens_key)
+        return data is not None and self._bound(data) is None
+
     async def get_tokens(self) -> OAuthToken | None:
         from mcp.shared.auth import OAuthToken
 
-        data = self._load(self._tokens_key)
+        data = self._tokens()
         if data is None or not isinstance(data.get("token"), dict):
             return None
         try:
@@ -113,18 +167,18 @@ class TokenStore:
         return token
 
     def expires_at(self) -> float | None:
-        data = self._load(self._tokens_key)
+        data = self._tokens()
         value = data.get("expires_at") if data else None
         return float(value) if isinstance(value, int | float) else None
 
     def server_details(self) -> dict[str, Any]:
         """The authorization server details saved at sign-in (empty if none)."""
-        data = self._load(self._tokens_key)
+        data = self._tokens()
         found = data.get("server") if data else None
         return found if isinstance(found, dict) else {}
 
     async def set_tokens(self, tokens: OAuthToken) -> None:
-        previous = self._load(self._tokens_key) or {}
+        previous = self._tokens() or {}
         if not tokens.refresh_token:
             # Many servers leave the refresh token out of a refresh answer: the old one
             # still works, and dropping it would force a new browser sign-in.
@@ -134,18 +188,20 @@ class TokenStore:
                 tokens = tokens.model_copy(update={"refresh_token": old_refresh})
         expires = time.time() + tokens.expires_in if tokens.expires_in else None
         server = (self.discovered() if self.discovered else {}) or previous.get("server") or {}
-        payload = {
+        payload: dict[str, Any] = {
             "token": tokens.model_dump(mode="json"),
             "expires_at": expires,
             "server": server,
         }
+        if self.url is not None:
+            payload["url"] = self.url
         _redact(tokens.access_token, tokens.refresh_token)
         self._kv.set(self._tokens_key, json.dumps(payload))
 
     async def get_client_info(self) -> OAuthClientInformationFull | None:
         from mcp.shared.auth import OAuthClientInformationFull
 
-        data = self._load(self._client_key)
+        data = self._bound(self._load(self._client_key), "questionme_url")
         if data is None:
             return None
         try:
@@ -154,10 +210,13 @@ class TokenStore:
             return None
 
     async def set_client_info(self, client_info: OAuthClientInformationFull) -> None:
-        self._kv.set(self._client_key, client_info.model_dump_json(exclude_none=True))
+        data = client_info.model_dump(mode="json", exclude_none=True)
+        if self.url is not None:
+            data["questionme_url"] = self.url  # ignored by the SDK; read by _bound
+        self._kv.set(self._client_key, json.dumps(data))
 
     def signed_in(self) -> bool:
-        data = self._load(self._tokens_key)
+        data = self._tokens()
         token = data.get("token") if data else None
         return isinstance(token, dict) and bool(token.get("access_token"))
 
@@ -281,7 +340,7 @@ def _restore_server(context: Any, details: dict[str, Any]) -> None:
 
 def background_auth(config: McpServerConfig) -> httpx.Auth:
     """The auth background reads use: keychain tokens, refreshed as needed, no browser."""
-    return build_auth(config, TokenStore(config.name, KeychainKeyValue()))
+    return build_auth(config, TokenStore(config.name, KeychainKeyValue(), url=config.url))
 
 
 # --------------------------------------------------------------------------------------
@@ -350,7 +409,9 @@ class CallbackServer:
             raise ConnectorError("sign-in timed out: nothing came back from the browser")
         code, state, error = self._result
         if error or not code:
-            raise ConnectorError(f"sign-in was refused: {error or 'no code'}")
+            # Whatever opened the callback URL wrote ``error``: show it as plain text only.
+            shown = "".join(c for c in (error or "") if c.isprintable())[:200]
+            raise ConnectorError(f"sign-in was refused: {shown or 'no code'}")
         return code, state
 
     async def wait(self) -> tuple[str, str | None]:
@@ -371,7 +432,9 @@ async def sign_in(
     server offers that QuestionMe may call (a check that the session works)."""
     from questionme.connectors.mcp_client import McpConnector
 
-    store = TokenStore(config.name, kv or KeychainKeyValue())
+    store = TokenStore(config.name, kv or KeychainKeyValue(), url=config.url)
+    if store.for_another_server():
+        store.forget()  # a sign-in for another address: never sent to this one
     with CallbackServer(port) as callback:
 
         async def redirect(url: str) -> None:

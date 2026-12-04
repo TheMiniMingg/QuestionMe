@@ -419,7 +419,7 @@ class ToolBox:
                 sources.append(
                     src.model_copy(
                         update={
-                            "excerpt": text[:EXCERPT_CHARS] if text else src.excerpt,
+                            "excerpt": evidence_excerpt(item, text),
                             "content_hash": src.content_hash
                             or (content_hash(text) if text else None),
                         }
@@ -467,6 +467,23 @@ class ToolBox:
             sources=sources,
             verification=verification,
         )
+
+
+def evidence_excerpt(item: FetchedItem, text: str, limit: int = EXCERPT_CHARS) -> str | None:
+    """What the review keeps of a fetched item to show the model and check numbers against.
+
+    The start of the content, led by the connector's own excerpt when it chose one rather
+    than just cutting the content: the free-data sources put the latest values there, while
+    a long series starts with its oldest rows and its metadata, so the start alone would
+    never show the values a question is about.
+    """
+    own = item.source.excerpt
+    if not text:
+        return own
+    if not own or text.startswith(own):
+        return text[:limit]
+    lead = own[: limit // 2].rstrip()
+    return f"{lead}\n---\n{text}"[:limit]
 
 
 def item_text(item: FetchedItem) -> str:

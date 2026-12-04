@@ -8,6 +8,7 @@ token lives in the keychain (``connectors.oauth``). The read allowlist is the pr
 
 from __future__ import annotations
 
+import contextlib
 import re
 import subprocess
 from collections.abc import Callable, Sequence
@@ -97,9 +98,19 @@ def signed_in(cfg: McpServerConfig) -> bool:
     if cfg.auth != "oauth":
         return True
     try:
-        return TokenStore(cfg.name, KeychainKeyValue()).signed_in()
+        return TokenStore(cfg.name, KeychainKeyValue(), url=cfg.url).signed_in()
     except Exception:
         return False
+
+
+def forget_sign_in(cfg: McpServerConfig) -> None:
+    """Drop the stored sign-in for ``cfg``'s server name (its address changed): the old
+    server's token must never be sent to a new address."""
+    from questionme.connectors.oauth import KeychainKeyValue, TokenStore
+
+    # Nothing stored, or no keychain: nothing to forget.
+    with contextlib.suppress(Exception):
+        TokenStore(cfg.name, KeychainKeyValue()).forget()
 
 
 async def check(cfg: McpServerConfig) -> str:

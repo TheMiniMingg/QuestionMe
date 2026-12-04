@@ -207,6 +207,11 @@ so when it is missing. The key is sent only as the query parameter FRED requires
 scrubbed from errors and from httpx's request log; it never appears in a locator or
 citation. Limit: 120 requests a minute.
 
+The keyless CSV is a public download, not FRED's API, and it is less steady: since about
+mid-2026 FRED has refused keyless downloads of some series (HTTP 403) and has answered
+others with a maintenance page. QuestionMe reports either as such, with the fix. If FRED
+reads fail on your machine, the free key moves them to the API.
+
 | Locator | Returns |
 | --- | --- |
 | `fred:GDP` | The series as it is today, with metadata |

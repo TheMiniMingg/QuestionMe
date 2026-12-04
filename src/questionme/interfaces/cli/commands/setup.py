@@ -430,8 +430,10 @@ def setup(
     sec = settings.sec_edgar
     name = sec_name or (sec.name if sec else None)
     email = sec_email or (sec.email if sec else None)
+    from_git = False
     if name is None or email is None:
         git_name, git_email = git_identity()
+        from_git = bool((name is None and git_name) or (email is None and git_email))
         name = name or git_name
         email = email or git_email
     if interactive and not (name and email):
@@ -444,6 +446,13 @@ def setup(
         except ValueError as exc:
             typer.echo(f"SEC contact not saved: {exc}", err=True)
             raise typer.Exit(2) from exc
+        if from_git:
+            # It leaves this computer with every EDGAR request, so say where it came from.
+            typer.echo(
+                f"SEC contact: {sec.name} <{sec.email}>, from your git settings. SEC EDGAR "
+                "receives it with every lookup (the SEC asks automated clients for one). "
+                "Change it with --sec-name and --sec-email."
+            )
     else:
         sec = None
         typer.echo("SEC contact: not set (EDGAR lookups stay off until it is).")
@@ -677,6 +686,12 @@ def _connect_mingstreet(
         save_settings(updated, base, known_secrets=secrets.known_values())
     cfg = ms.current(updated)
     assert cfg is not None
+    if existing is not None and existing.url and cfg.url:
+        from questionme.connectors.oauth import same_server
+
+        if not same_server(existing.url, cfg.url):
+            # The sign-in belongs to the old address; never send its token to the new one.
+            ms.forget_sign_in(cfg)
     if not ms.signed_in(cfg):
         if not interactive:
             typer.echo(

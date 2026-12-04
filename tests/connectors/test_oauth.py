@@ -6,6 +6,7 @@ real server is contacted.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
@@ -276,3 +277,90 @@ def test_later_refreshes_reach_a_separate_sign_in_server_and_keep_the_refresh_to
         saved = json.loads(kv.data["oauth:fake:tokens"])
         assert saved["token"]["refresh_token"] == "refresh-1"
     assert not any(r.endswith("fake-mcp.example/token") for r in server.requests)
+
+
+# -- tokens belong to one server address (focused audit, data and privacy) -------------------
+
+
+def _record_auth_headers(seen: list[tuple[str, str | None]]):
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.host, request.headers.get("Authorization")))
+        return httpx.Response(200, json={"ok": True})
+
+    return answer
+
+
+def test_a_token_saved_for_one_address_is_never_sent_to_another() -> None:
+    kv = _signed_in_kv(expired=False)
+    kv.data["oauth:fake:tokens"] = json.dumps(
+        {**json.loads(kv.data["oauth:fake:tokens"]), "url": URL}
+    )
+    moved = McpServerConfig(
+        name="fake", transport="http", url="https://other-host.example/mcp", auth="oauth"
+    )
+    store = TokenStore("fake", kv, url=moved.url)
+    assert not store.signed_in()
+    assert store.for_another_server()
+    seen: list[tuple[str, str | None]] = []
+
+    async def call() -> None:
+        auth = build_auth(moved, store)
+        async with httpx.AsyncClient(
+            auth=auth, transport=httpx.MockTransport(_record_auth_headers(seen))
+        ) as http:
+            await http.get(moved.url or "")
+
+    anyio.run(call)
+    assert seen == [("other-host.example", None)]  # no bearer token for the new host
+
+
+def test_the_same_address_keeps_its_sign_in_and_saves_the_address_on_refresh() -> None:
+    server = FakeAuthServer()
+    server.valid = set()
+    kv = _signed_in_kv(expired=True)  # saved before addresses were kept: no "url"
+    store = TokenStore("fake", kv, url=URL + "/")  # a trailing slash is the same address
+    assert store.signed_in()
+    assert anyio.run(get, build_auth(config(), store), server).status_code == 200
+    saved = json.loads(kv.data["oauth:fake:tokens"])
+    assert saved["url"] == URL + "/"
+    assert TokenStore("fake", kv, url=URL).signed_in()
+    assert not TokenStore("fake", kv, url="https://fake-mcp.example/other").signed_in()
+
+
+def test_a_token_saved_before_addresses_were_kept_stays_on_the_host_it_signed_in_to() -> None:
+    kv = _signed_in_kv(expired=False)
+    legacy = json.loads(kv.data["oauth:fake:tokens"])
+    legacy["server"] = {"resource": {"resource": URL, "authorization_servers": [URL]}}
+    kv.data["oauth:fake:tokens"] = json.dumps(legacy)
+    assert TokenStore("fake", kv, url=URL).signed_in()
+    assert TokenStore("fake", kv, url="https://FAKE-mcp.example/mcp/v2").signed_in()
+    elsewhere = TokenStore("fake", kv, url="https://other-host.example/mcp")
+    assert not elsewhere.signed_in()
+    assert elsewhere.for_another_server()
+
+
+def test_a_client_registration_is_tied_to_its_address() -> None:
+    from mcp.shared.auth import OAuthClientInformationFull
+    from pydantic import AnyUrl
+
+    kv = DictKV()
+    info = OAuthClientInformationFull(
+        client_id="client-1", redirect_uris=[AnyUrl("http://127.0.0.1:33418/callback")]
+    )
+    anyio.run(TokenStore("fake", kv, url=URL).set_client_info, info)
+    assert anyio.run(TokenStore("fake", kv, url=URL).get_client_info) is not None
+    assert anyio.run(TokenStore("fake", kv).get_client_info) is not None
+    other = TokenStore("fake", kv, url="https://other-host.example/mcp")
+    assert anyio.run(other.get_client_info) is None
+
+
+def test_a_refused_sign_in_shows_the_callback_text_without_control_characters() -> None:
+    port = free_port()
+    with CallbackServer(port) as callback:
+        bad = "access_denied%1b%5d52%3bc%3bZXZpbA%07"
+        with contextlib.suppress(urllib.error.HTTPError):
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/callback?error={bad}", timeout=5)
+        with pytest.raises(Exception, match="sign-in was refused") as info:
+            callback.wait_blocking(5)
+    assert "\x1b" not in str(info.value)
+    assert "\x07" not in str(info.value)
