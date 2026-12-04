@@ -32,7 +32,7 @@ calcs = ["override_analysis", "edge_interval"]
 [trigger]
 expr = "overrides_with_counterfactual >= 10 and value_added_upper < 0"
 text = "With ten or more scored overrides, even the upper end of the interval for override value is negative."
-basis = "Design choice: ten scored overrides before the interval on override value means much."
+basis = "Design choice: 10 scored overrides before the interval on override value means much."
 
 [finding]
 pattern = "Scored overrides: {overrides_with_counterfactual}; upper 95% bound on value added per override: {value_added_upper}."

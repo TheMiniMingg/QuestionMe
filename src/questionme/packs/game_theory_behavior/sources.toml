@@ -233,3 +233,21 @@ year = 2010
 title = "Limits of arbitrage"
 venue = "Annual Review of Financial Economics 2: 251-275"
 url = "https://ideas.repec.org/a/anr/refeco/v2y2010p251-275.html"
+
+[[source]]
+key = "tirole-1982"
+kind = "paper"
+authors = ["Jean Tirole"]
+year = 1982
+title = "On the possibility of speculation under rational expectations"
+venue = "Econometrica 50(5)"
+url = "https://www.econometricsociety.org/publications/econometrica/1982/09/01/possibility-speculation-under-rational-expectations"
+
+[[source]]
+key = "harbaugh-krause-vesterlund-2010"
+kind = "paper"
+authors = ["William T. Harbaugh", "Kate Krause", "Lise Vesterlund"]
+year = 2010
+title = "The fourfold pattern of risk attitudes in choice and pricing tasks"
+venue = "Economic Journal 120(545): 595-611"
+url = "https://ideas.repec.org/a/ecj/econjl/v120y2010i545p595-611.html"

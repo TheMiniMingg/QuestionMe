@@ -33,7 +33,7 @@ calcs = ["structural_break_test"]
 [trigger]
 expr = "break_p_value < 0.05 and not break_handled"
 text = "The relationship differs significantly before and after a break, and the model pools the two periods."
-basis = "Design choice: the conventional 5% significance level for the break test."
+basis = "Design choice: the conventional 5% (0.05) significance level for the break test."
 
 [finding]
 pattern = "Break test p-value: {break_p_value}. Break handled in the model: {break_handled}."

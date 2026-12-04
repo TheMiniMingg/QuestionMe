@@ -39,7 +39,7 @@ calcs = ["spread_implied_default"]
 [trigger]
 expr = "abs(recovery_assumed - historical_recovery_for_seniority) > 0.15 and abs(loss_change_share) > 0.25"
 text = "The recovery assumption is far from history for this seniority, and correcting it moves expected loss by more than a quarter."
-basis = "Design choice: a recovery assumption 15 points from history that moves expected loss by more than a quarter."
+basis = "Design choice: a recovery assumption more than 15 points (0.15) from history that moves expected loss by more than a quarter (0.25)."
 
 [finding]
 pattern = "Assumed recovery: {recovery_assumed}. Historical recovery for this seniority: {historical_recovery_for_seniority}. Change in expected loss at the historical figure: {loss_change_share}."

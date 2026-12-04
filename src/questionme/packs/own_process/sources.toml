@@ -152,3 +152,12 @@ year = 2026
 title = "Glossary of forecast verification metrics"
 venue = "NOAA National Weather Service, Office of Water Prediction (undated; read 2026)"
 url = "https://www.weather.gov/media/owp/oh/rfcdev/docs/Glossary_Forecast_Verification_Metrics.pdf"
+
+[[source]]
+key = "mitchell-russo-pennington-1989"
+kind = "paper"
+authors = ["Deborah J. Mitchell", "J. Edward Russo", "Nancy Pennington"]
+year = 1989
+title = "Back to the future: Temporal perspective in the explanation of events"
+venue = "Journal of Behavioral Decision Making 2(1): 25-38"
+url = "https://doi.org/10.1002/bdm.3960020103"

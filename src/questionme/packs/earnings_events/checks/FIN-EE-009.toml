@@ -1,6 +1,6 @@
 id = "FIN-EE-009"
-title = "A peer's or customer's announcement before exit is ignored"
-version = "0.1.0"
+title = "A related company's announcement before exit is ignored"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["drift_and_read_through"]

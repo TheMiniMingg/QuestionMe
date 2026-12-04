@@ -32,7 +32,7 @@ calcs = ["quote_staleness", "dealer_gamma_exposure"]
 [trigger]
 expr = "decision_uses_open_interest and volume_to_open_interest > 0.5"
 text = "Today's volume is more than half of the open interest the decision relies on."
-basis = "Design choice: volume over half the open interest means the open interest figure may have changed materially by its next daily update."
+basis = "Design choice: volume over half (0.5) the open interest means the open interest figure may have changed materially by its next daily update."
 
 [finding]
 pattern = "Today's volume as a share of this morning's open interest: {volume_to_open_interest}."

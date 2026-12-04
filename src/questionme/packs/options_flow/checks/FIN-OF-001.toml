@@ -33,7 +33,7 @@ calcs = ["trade_side_classification"]
 [trigger]
 expr = "flow_read_directional and share_classified < 0.8"
 text = "The cited flow is read as buying or selling, but more than a fifth of its volume cannot be signed."
-basis = "Design choice: more than a fifth of volume unsigned is too much to read the rest as the net direction."
+basis = "Design choice: more than a fifth of volume unsigned (under 0.8 classified) is too much to read the rest as the net direction."
 
 [finding]
 pattern = "Share of the cited volume with a known side: {share_classified}."

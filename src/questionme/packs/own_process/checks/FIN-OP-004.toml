@@ -33,7 +33,7 @@ calcs = ["decision_quality"]
 [trigger]
 expr = "reviews_disagreeing >= 5 and reviews_following_outcome_share > 0.6"
 text = "When result and reasoning disagree, reviews mostly grade the result."
-basis = "Design choice: at least five reviews where outcome and reasoning disagree, with over 60% of them grading the outcome; fewer than five such cases is too few to call a habit."
+basis = "Design choice: at least 5 reviews where outcome and reasoning disagree, with over 60% (0.6) of them grading the outcome; fewer than five such cases is too few to call a habit."
 
 [finding]
 pattern = "Reviews where outcome and process disagree: {reviews_disagreeing}; share of those graded by the outcome: {reviews_following_outcome_share}."

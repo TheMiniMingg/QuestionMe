@@ -39,7 +39,7 @@ calcs = ["merger_arb"]
 [trigger]
 expr = "second_request_issued and assumed_days_to_close < 180 and implied_completion_probability < 0.95"
 text = "A second request is out and the price shows real doubt about the deal, but the analysis assumes it closes within six months."
-basis = "Design choice: closing assumed within 180 days after a second request, while the price implies under 95% odds of completion."
+basis = "Design choice: closing assumed within 180 days after a second request, while the price implies under 95% (0.95) odds of completion."
 
 [finding]
 pattern = "Second request issued: {second_request_issued}. Assumed days to close: {assumed_days_to_close}. Completion probability implied by the price: {implied_completion_probability}."

@@ -32,7 +32,7 @@ steps = [
 [trigger]
 expr = "critical_feeds >= 2 and critical_feeds_on_top_provider / critical_feeds >= 0.5"
 text = "Half or more of the critical feeds come from one upstream provider."
-basis = "Design choice: with two or more critical feeds and half of them on one provider, a single outage takes out most of the critical data."
+basis = "Design choice: with 2 or more critical feeds and half of them (a share of 0.5 or more) on one provider, a single outage takes out most of the critical data."
 
 [finding]
 pattern = "Critical feeds: {critical_feeds}. From the same upstream provider: {critical_feeds_on_top_provider}."

@@ -33,7 +33,7 @@ calcs = ["base_effects"]
 [trigger]
 expr = "not momentum_measure_used and base_effect_share > 0.5"
 text = "Most of the change in the annual rate comes from the month dropping out, and no recent-momentum measure is used."
-basis = "Design choice: more than half the change in the annual rate coming from the month that dropped out."
+basis = "Design choice: more than half (0.5) the change in the annual rate coming from the month that dropped out."
 
 [finding]
 pattern = "Share of the change from the month dropping out: {base_effect_share}. Recent annualised rate used: {momentum_measure_used}."

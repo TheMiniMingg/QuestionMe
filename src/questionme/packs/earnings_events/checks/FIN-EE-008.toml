@@ -38,7 +38,7 @@ calcs = ["dealer_gamma_exposure", "distance_in_expected_moves"]
 [trigger]
 expr = "days_to_monthly_expiry <= 5 and distance_to_max_oi_strike < 0.02 and max_oi_strike_share > 0.1"
 text = "Within five days of monthly expiry, spot sits within 2% of a strike holding over a tenth of open interest."
-basis = "Design choice: the last five trading days before monthly expiry, spot within 2% of a strike, and that strike holding over a tenth of open interest approximate the setting where [@ni-pearson-poteshman-2005] found prices clustering at strikes on expiration dates."
+basis = "Design choice: the last five trading days before monthly expiry, spot within 2% (0.02) of a strike, and that strike holding over a tenth (0.1) of open interest approximate the setting where [@ni-pearson-poteshman-2005] found prices clustering at strikes on expiration dates."
 
 [finding]
 pattern = "Days to monthly expiry: {days_to_monthly_expiry}; distance to the largest open-interest strike: {distance_to_max_oi_strike}; that strike's share of open interest: {max_oi_strike_share}."

@@ -33,7 +33,7 @@ calcs = ["book_exposure", "theta_projection"]
 [trigger]
 expr = "book_decay_share_per_day > 0.002 and not decay_limit_defined"
 text = "The book pays more than 0.2% of equity a day in time decay and nothing tracks the total."
-basis = "Design choice: time decay over 0.2% of equity a day, about half of equity a year over 252 trading days, with no limit tracking it."
+basis = "Design choice: time decay over 0.2% (0.002) of equity a day, about half of equity a year over 252 trading days, with no limit tracking it."
 
 [finding]
 pattern = "Book time decay: {book_decay_share_per_day} of equity per day; total decay limit or report: {decay_limit_defined}."

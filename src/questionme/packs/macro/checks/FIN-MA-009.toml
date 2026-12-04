@@ -39,7 +39,7 @@ calcs = ["real_nominal_conversion"]
 [trigger]
 expr = "series_basis == 'nominal' and read_as_real and inflation > 0.01"
 text = "Nominal growth is read as real while inflation over the period exceeds 1%."
-basis = "Design choice: inflation over 1% for the period is enough to change a real-growth reading."
+basis = "Design choice: inflation over 1% (0.01) for the period is enough to change a real-growth reading."
 
 [finding]
 pattern = "Series basis: {series_basis}. Read as real growth: {read_as_real}. Inflation over the period: {inflation}."

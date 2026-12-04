@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["cycles_and_recession_signals"]
-sources = ["estrella-mishkin-1998", "bauer-mertens-2018", "engstrom-sharpe-2019", "nber-business-cycle-dating"]
+sources = ["estrella-mishkin-1998", "bauer-mertens-2018", "engstrom-sharpe-2019", "nber-business-cycle-dating", "bauer-mertens-2018-recessions"]
 
 [applies_when]
 text = "A position or forecast relies on a yield-curve inversion or another recession signal."

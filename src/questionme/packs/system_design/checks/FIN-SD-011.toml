@@ -33,7 +33,7 @@ calcs = ["empirical_tail_frequency"]
 [trigger]
 expr = "fan_out > 1 and share_of_runs_over_deadline > 0.01"
 text = "More than 1% of runs miss their deadline because they wait on many calls."
-basis = "When a request fans out, the slowest call sets its latency, so the per-call 99th percentile becomes common: with 100 calls that are each slow 1% of the time, 63% of requests are slow [@dean-barroso-2013]. Over 1% of runs past the deadline is a design choice matching that 99th-percentile framing."
+basis = "When a request fans out, the slowest call sets its latency, so the per-call 99th percentile becomes common: with 100 calls that are each slow 1% of the time, 63% of requests are slow [@dean-barroso-2013]. Over 1% (0.01) of runs past the deadline is a design choice matching that 99th-percentile framing."
 
 [finding]
 pattern = "Calls per run: {fan_out}. Runs finishing after the deadline: {share_of_runs_over_deadline} of runs."

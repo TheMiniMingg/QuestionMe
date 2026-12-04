@@ -1,10 +1,10 @@
 id = "FIN-EE-002"
 title = "A plan relies on an estimated event date"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["earnings_moves_and_options"]
-sources = ["ball-brown-1968", "savor-wilson-2016"]
+sources = ["savor-wilson-2016"]
 
 [applies_when]
 text = "A trade is timed around an earnings or corporate event date."

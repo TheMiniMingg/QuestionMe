@@ -33,7 +33,7 @@ calcs = ["vintage_comparison"]
 [trigger]
 expr = "not uses_vintage_data and sign_change_share > 0.1"
 text = "The test uses revised data, and more than one in ten signals would have come out differently on the data known at the time."
-basis = "Design choice: more than one signal in ten that comes out differently on the data known at the time."
+basis = "Design choice: more than one signal in ten (0.1) that comes out differently on the data known at the time."
 
 [finding]
 pattern = "Uses point-in-time vintages: {uses_vintage_data}. Share of signal dates that flip on first-release data: {sign_change_share}."

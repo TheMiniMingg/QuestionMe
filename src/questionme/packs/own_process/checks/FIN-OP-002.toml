@@ -33,7 +33,7 @@ calcs = ["override_analysis"]
 [trigger]
 expr = "overrides_total > 0 and overrides_with_counterfactual < 0.8 * overrides_total"
 text = "Fewer than 80% of overrides have a recorded result for what the rule would have done."
-basis = "Design choice: fewer than 80% of overrides with a recorded result for the rule."
+basis = "Design choice: fewer than 80% (0.8) of overrides with a recorded result for the rule."
 
 [finding]
 pattern = "Overrides: {overrides_total}; with the rule's counterfactual result recorded: {overrides_with_counterfactual}."

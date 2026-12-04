@@ -33,7 +33,7 @@ calcs = ["event_study", "conditional_vs_base_rate"]
 [trigger]
 expr = "mapping_evidence in ['none', 'anecdote'] or (mapping_evidence == 'study' and n_historical_episodes < 5)"
 text = "The link from outcome to price rests on a story, or on a study of fewer than five episodes."
-basis = "Design choice: a story or anecdote is never enough, and a study needs at least five episodes. Market evidence (the asset moving as the outcome's odds move) is exempt from the count, because a single event gives many observations as the odds change."
+basis = "Design choice: a story or anecdote is never enough, and a study needs at least 5 episodes. Market evidence (the asset moving as the outcome's odds move) is exempt from the count, because a single event gives many observations as the odds change."
 
 [finding]
 pattern = "Evidence for the link: {mapping_evidence}. Comparable episodes: {n_historical_episodes}."

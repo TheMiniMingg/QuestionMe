@@ -169,3 +169,12 @@ year = 2025
 title = "Hope at a reasonable price: Customer use of limit orders in the 0DTE market"
 venue = "SEC Division of Economic and Risk Analysis working paper (March 2025)"
 url = "https://www.sec.gov/files/dera-hope-reasonable-prc-2503.pdf"
+
+[[source]]
+key = "hendershott-khan-riordan-2023"
+kind = "paper"
+authors = ["Terrence Hendershott", "Saad Ali Khan", "Ryan Riordan"]
+year = 2023
+title = "Option auctions"
+venue = "Working paper, ASSA 2023 annual meeting"
+url = "https://www.aeaweb.org/conference/2023/program/paper/dkNeRhZB"

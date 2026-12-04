@@ -33,7 +33,7 @@ calcs = ["prospect_value", "risk_neutral_probability"]
 [trigger]
 expr = "payoff_probability < 0.1 and expected_value_per_dollar < 0"
 text = "A long-shot trade with negative expected value."
-basis = "Design choice: a payoff probability under 10% marks a long shot, and any negative expected value is enough."
+basis = "Design choice: a payoff probability under 10% (0.1) marks a long shot, and any negative expected value is enough."
 
 [finding]
 pattern = "Payoff probability: {payoff_probability}; expected value per dollar: {expected_value_per_dollar}."

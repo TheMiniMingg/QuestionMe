@@ -39,7 +39,7 @@ calcs = ["stress_replay", "scenario_grid", "var_es"]
 [trigger]
 expr = "short_premium_share_of_risk > 0.3 and (average_monthly_profit <= 0 or -worst_pnl > 12 * average_monthly_profit)"
 text = "Short premium is a large share of risk, and one crash would erase more than a year of average profit, or the book has no average profit at all."
-basis = "Design choice: short premium over 30% of risk, and a crash loss over 12 months of average profit. A book with zero or negative average profit counts too: the crash loss then comes on top of a losing record, and a ratio to a negative profit would hide it."
+basis = "Design choice: short premium over 30% (0.3) of risk, and a crash loss over 12 months of average profit. A book with zero or negative average profit counts too: the crash loss then comes on top of a losing record, and a ratio to a negative profit would hide it."
 
 [finding]
 pattern = "Short premium share of risk: {short_premium_share_of_risk}; replayed crash P&L: {worst_pnl}; average monthly profit: {average_monthly_profit}."

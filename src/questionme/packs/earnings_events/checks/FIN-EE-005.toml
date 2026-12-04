@@ -1,6 +1,6 @@
 id = "FIN-EE-005"
 title = "Index rebalance demand ignored"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["index_lockup_and_supply"]
@@ -32,7 +32,7 @@ calcs = ["supply_demand_shock"]
 [trigger]
 expr = "index_change_pending and days_of_volume > 1"
 text = "A pending index change requires more than a day of volume from index funds."
-basis = "Design choice: more than one day of average volume is where index demand becomes a material share of trading around the effective date."
+basis = "Design choice: index trading of more than 1 day of average volume is enough to ask about the effective date."
 
 [finding]
 pattern = "Index change pending: {index_change_pending}; required index trading: {days_of_volume} days of volume."

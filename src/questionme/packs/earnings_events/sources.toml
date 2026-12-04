@@ -136,3 +136,11 @@ year = 2006
 title = "Volume, opinion divergence, and returns: A study of post-earnings announcement drift"
 venue = "Journal of Accounting Research 44(1): 85-112"
 url = "https://www.biz.uiowa.edu/faculty/jgarfinkel/pubs/drift_JAR.pdf"
+
+[[source]]
+key = "investor-gov-stop-orders"
+kind = "regulator"
+year = 2026
+title = "Investor Bulletin: Stop, Stop-Limit, and Trailing Stop Orders"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop"

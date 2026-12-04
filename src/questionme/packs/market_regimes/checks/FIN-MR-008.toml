@@ -39,7 +39,7 @@ calcs = ["factor_regression", "realised_volatility", "stress_replay"]
 [trigger]
 expr = "momentum_exposure and market_return_24m < 0 and market_vol_annual > 0.25"
 text = "The book carries momentum after a two-year market fall while volatility is high, the state in which momentum has crashed."
-basis = "The bear-state test is the one in [@daniel-moskowitz-2016]: the market's cumulative return over the past 24 months is negative; momentum crashed when markets rebounded from such states while volatility was high. The 25% annual volatility cut-off is a design choice standing in for their high-volatility state."
+basis = "The bear-state test is the one in [@daniel-moskowitz-2016]: the market's cumulative return over the past 24 months is negative; momentum crashed when markets rebounded from such states while volatility was high. The 25% (0.25) annual volatility cut-off is a design choice standing in for their high-volatility state."
 
 [finding]
 pattern = "Momentum exposure: {momentum_exposure}. Market return over 24 months: {market_return_24m}. Market volatility: {market_vol_annual}."

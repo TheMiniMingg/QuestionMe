@@ -39,7 +39,7 @@ calcs = ["real_nominal_conversion", "rate_conversion"]
 [trigger]
 expr = "rate_basis != cash_flow_basis and abs(value_error_share) > 0.02"
 text = "A real rate is applied to nominal cash flows or the reverse, and the mismatch moves the value by more than 2%."
-basis = "Design choice: a real/nominal mismatch that moves value by more than 2% is material for a valuation."
+basis = "Design choice: a real/nominal mismatch that moves value by more than 2% (0.02) is material for a valuation."
 
 [finding]
 pattern = "Rate basis: {rate_basis}. Cash flow basis: {cash_flow_basis}. Value change after converting: {value_error_share}."

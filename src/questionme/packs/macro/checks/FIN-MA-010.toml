@@ -33,7 +33,7 @@ calcs = ["wilson_interval", "effective_sample_size"]
 [trigger]
 expr = "n_independent_episodes < 10 and not uncertainty_shown"
 text = "The claim rests on fewer than ten episodes and shows no uncertainty."
-basis = "Design choice: fewer than ten independent episodes is too few to estimate a hit rate with useful precision."
+basis = "Design choice: fewer than 10 independent episodes is too few to estimate a hit rate with useful precision."
 
 [finding]
 pattern = "Independent episodes: {n_independent_episodes}. Uncertainty shown: {uncertainty_shown}."

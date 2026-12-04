@@ -39,7 +39,7 @@ calcs = ["window_sensitivity", "results_by_version"]
 [trigger]
 expr = "refits_compared > 0 and unstable_parameters > 0.05 * parameters_tested"
 text = "More parameters jump between fits than chance alone would produce."
-basis = "Design choice: more unstable parameters than the 5% that a two-standard-error test flags by chance; with many parameters, one or two crossing the line is expected noise."
+basis = "Design choice: more unstable parameters than the 5% (0.05) that a two-standard-error test flags by chance; with many parameters, one or two crossing the line is expected noise."
 
 [finding]
 pattern = "Fits compared: {refits_compared}. Parameters tested: {parameters_tested}. Parameters whose change exceeds twice its standard error, or that fail a stability test: {unstable_parameters}."

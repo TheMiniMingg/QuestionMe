@@ -33,7 +33,7 @@ calcs = ["net_liquidity"]
 [trigger]
 expr = "not liquidity_considered and abs(reserve_change_share) > 0.05"
 text = "Reserves are set to move by more than 5% over the horizon and the view does not mention it."
-basis = "Design choice: a reserve change of more than 5% over the horizon is large enough to be worth stating in a rates or liquidity view."
+basis = "Design choice: a reserve change of more than 5% (0.05) over the horizon is large enough to be worth stating in a rates or liquidity view."
 
 [finding]
 pattern = "Projected change in reserves over the horizon: {reserve_change_share}. Liquidity addressed: {liquidity_considered}."

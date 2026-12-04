@@ -33,7 +33,7 @@ calcs = ["book_exposure", "risk_contribution"]
 [trigger]
 expr = "same_bet_underlyings > 0 and largest_underlying_share > 0.25"
 text = "Two or more engines hold the same underlying in the same direction, and the largest underlying is over a quarter of the book."
-basis = "Design choice: the largest underlying above a quarter of the book."
+basis = "Design choice: the largest underlying above a quarter (0.25) of the book."
 
 [finding]
 pattern = "Same-direction bets across engines: {same_bet_underlyings} underlyings; largest underlying: {largest_underlying_share} of the book's absolute delta."

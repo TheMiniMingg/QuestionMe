@@ -41,7 +41,7 @@ calcs = ["merton_distance_to_default", "bond_risk"]
 [trigger]
 expr = "not credit_view_considered and (bond_spread_bp >= 1000 or distance_to_default < 1.5)"
 text = "Bonds trade at a distressed spread (1,000bp or more over Treasuries) or the structural model puts default close, and the equity case does not address it."
-basis = "Distressed means a spread of 1,000bp or more over Treasuries [@altman-jha-2003]. Price is not used: a bond whose coupon was set when rates were lower trades well below par with no credit stress at all. A distance to default under 1.5 standard deviations is a design choice."
+basis = "Distressed means a spread of 1,000bp (1000) or more over Treasuries [@altman-jha-2003]. Price is not used: a bond whose coupon was set when rates were lower trades well below par with no credit stress at all. A distance to default under 1.5 standard deviations is a design choice."
 
 [finding]
 pattern = "Widest senior bond spread: {bond_spread_bp}bp. Distance to default: {distance_to_default}. Credit view addressed: {credit_view_considered}."

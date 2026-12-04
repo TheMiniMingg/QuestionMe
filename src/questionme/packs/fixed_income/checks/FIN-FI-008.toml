@@ -39,7 +39,7 @@ calcs = ["pledged_share_risk"]
 [trigger]
 expr = "not pledging_considered and pledged_share_of_float > 0.02 and days_of_volume_to_sell > 5"
 text = "Insiders have pledged a meaningful share of the float, selling it would take days, and the analysis does not mention it."
-basis = "Design choice: pledges over 2% of the float that would take more than five days of volume to sell are large enough for a forced sale to move the price."
+basis = "Design choice: pledges over 2% (0.02) of the float that would take more than 5 days of volume to sell are large enough for a forced sale to move the price."
 
 [finding]
 pattern = "Pledged shares as a share of float: {pledged_share_of_float}. Days of volume to sell them: {days_of_volume_to_sell}. Pledging addressed: {pledging_considered}."
