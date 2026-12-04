@@ -93,7 +93,7 @@ def status(
     from questionme.schedule.calendar import MarketCalendar
     from questionme.schedule.health import compute
     from questionme.schedule.install import installed
-    from questionme.schedule.jobs import all_jobs
+    from questionme.schedule.jobs import all_jobs, unknown_job_names
     from questionme.schedule.settings import load_schedule_settings
     from questionme.schemas import utcnow
     from questionme.store import Store
@@ -126,11 +126,12 @@ def status(
                     ),
                 }
             )
+    unknown = unknown_job_names(settings)
     payload = {
         "installed": str(installed()) if installed() else None,
         "health": health.line(),
         "paused": health.paused.line() if health.paused is not None else None,
-        "notices": health.notices(),
+        "notices": [*health.notices(), *([unknown] if unknown else [])],
         "jobs": jobs,
     }
     if as_json:
@@ -202,7 +203,7 @@ def run_cmd(
 def jobs_cmd() -> None:
     """List every scheduled job, built in or added by a plugin."""
     from questionme.i18n import tr
-    from questionme.schedule.jobs import all_jobs
+    from questionme.schedule.jobs import all_jobs, unknown_job_names
     from questionme.schedule.settings import load_schedule_settings
 
     settings = load_schedule_settings()
@@ -213,6 +214,9 @@ def jobs_cmd() -> None:
         name = job.name.ljust(columns)
         typer.echo(f"[{state}] {name} {job.cadence_for(settings).describe()}")
         typer.echo(f"      {tr(job.description)}")
+    unknown = unknown_job_names(settings, jobs)
+    if unknown:
+        typer.echo(f"\n{unknown}")
 
 
 # --------------------------------------------------------------------------------------
@@ -230,9 +234,13 @@ def digest(
 
     with Store.open() as store:
         if now:
+            from questionme.schedule.jobs import JobError
             from questionme.schedule.runner import run_now
 
-            run_now(store, "morning_digest")
+            try:
+                run_now(store, "morning_digest")
+            except JobError as exc:
+                raise typer.BadParameter(str(exc)) from exc
         latest = last_digest(store)
     if latest is None:
         typer.echo(
