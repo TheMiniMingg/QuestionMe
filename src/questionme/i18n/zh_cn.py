@@ -893,6 +893,7 @@ MESSAGES: dict[str, str] = {
     "Waiting for you": "等你处理",
     "could not check: {error}": "无法检查：{error}",
     "Thresholds": "阈值",
+    "Source policies": "数据源规则",
     "all at the pack defaults (`questionme thresholds list`)": (
         "全部使用知识包的默认值（`questionme thresholds list`）"
     ),
@@ -1980,6 +1981,17 @@ MESSAGES: dict[str, str] = {
     "the pause). A review you start yourself (`questionme review`) still runs.": (
         "QuestionMe {pause}，因此不运行任何定时任务，手动运行也不行（`questionme resume` "
         "可结束暂停）。你自己发起的评审（`questionme review`）仍会运行。"
+    ),
+    # Source policies that name no source (questionme doctor)
+    "{names} in source_policies name no source QuestionMe reads here, so they keep nothing "
+    "from the model": (
+        "source_policies 中的 {names} 不对应 QuestionMe 在这里读取的任何数据源，"
+        "因此不会对模型隐瞒任何内容"
+    ),
+    "Fix the names in settings.json: a source is file:, git:, github:, https:, mcp:<server> "
+    "(one you set up) or a free-data source such as fred": (
+        "请修改 settings.json 中的名称：数据源可以是 file:、git:、github:、https:、"
+        "mcp:<服务器>（须是你已设置的）或免费数据源（如 fred）"
     ),
     # A misspelt job name under "enabled" in schedule.json
     "{name} (did you mean {match}?)": "{name}（是不是想写 {match}？）",

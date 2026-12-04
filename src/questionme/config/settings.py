@@ -233,6 +233,12 @@ class FreeDataSettings(QMModel):
         return sorted(set(value))
 
 
+#: The kinds of source a ``source_policies`` key can name (the part before ``:``).
+POLICY_SCHEMES = frozenset(
+    {"file", "git", "github", "mcp", "mingstreet", "http", "https", "alfred", *FREE_DATA_NAMES}
+)
+
+
 class SourcePolicy(StrEnum):
     """Whether content from a source may be sent to a model."""
 
@@ -409,6 +415,19 @@ class Settings(QMModel):
             choices.setdefault(key, choice)
         order = sorted(counts, key=lambda k: -counts[k])  # stable: ties keep step order
         return [choices[k] for k in order]
+
+    def unmatched_source_policies(self) -> list[str]:
+        """Keys of ``source_policies`` that name no source QuestionMe can read here: an
+        unknown kind of source, or an MCP server that is not set up. Such a policy keeps
+        nothing back, so content it was meant to protect goes to any model."""
+        servers = {s.name for s in self.connector_settings().mcp_servers}
+        out = []
+        for key in self.source_policies:
+            scheme, _, rest = key.partition(":")
+            server = rest.split("/", 1)[0].split("@", 1)[0]
+            if scheme not in POLICY_SCHEMES or (scheme == "mcp" and rest and server not in servers):
+                out.append(key)
+        return out
 
     def source_policy(self, source: str) -> SourcePolicy:
         best: tuple[int, SourcePolicy] | None = None

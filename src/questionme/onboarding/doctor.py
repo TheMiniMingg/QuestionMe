@@ -50,6 +50,7 @@ NAMES = (
     N_("Waiting for you"),
     N_("Watching"),
     N_("Trade reading"),
+    N_("Source policies"),
 )
 
 
@@ -79,6 +80,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _reviews,
         _exams,
         _thresholds,
+        _source_policies,
         _mingstreet,
         _watching,
         _claude,
@@ -437,6 +439,35 @@ def _thresholds(ctx: Context) -> Check:
         tr(
             "{count} changed from the pack defaults (`questionme thresholds list --changed`)",
             count=count,
+        ),
+    )
+
+
+def _source_policies(ctx: Context) -> Check | None:
+    """Shown only when there are policies: a key that names no source protects nothing."""
+    settings = _settings(ctx)
+    if not settings.source_policies:
+        return None
+    unmatched = settings.unmatched_source_policies()
+    if unmatched:
+        return Check(
+            "Source policies",
+            "warn",
+            tr(
+                "{names} in source_policies name no source QuestionMe reads here, so they keep "
+                "nothing from the model",
+                names=list_sep().join(unmatched),
+            ),
+            tr(
+                "Fix the names in settings.json: a source is file:, git:, github:, https:, "
+                "mcp:<server> (one you set up) or a free-data source such as fred"
+            ),
+        )
+    return Check(
+        "Source policies",
+        "ok",
+        list_sep().join(
+            f"{key} {policy.value}" for key, policy in sorted(settings.source_policies.items())
         ),
     )
 

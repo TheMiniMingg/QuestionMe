@@ -104,7 +104,8 @@ def show(ctx: typer.Context) -> None:
         value = _value(limit, settings, schedule)
         line = f"  {name:<{width}}  {pad(_shown(limit, value), 9)} {tr(limit.what)}"
         if name == "monthly":
-            line += tr("; {spent} spent so far", spent=f"${spent:.2f}")
+            shown = f"${spent:.4f}" if 0 < spent < Decimal("0.01") else f"${spent:.2f}"
+            line += tr("; {spent} spent so far", spent=shown)
         typer.echo(line)
     typer.echo("")
     typer.echo(tr("Change one: `questionme caps set monthly 20`"))

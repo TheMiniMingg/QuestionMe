@@ -14,6 +14,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    from questionme.privacy import install_log_redaction
+
+    # launchd and systemd write this log to a file: keys, tokens, emails and home folder
+    # names are taken out of every line first (docs/privacy.md).
+    install_log_redaction()
     from questionme.schedule.runner import tick
     from questionme.store import Store
 
