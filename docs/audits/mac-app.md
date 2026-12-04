@@ -50,3 +50,16 @@ was rebased on it and `app-state` now reads `mingstreet.offered()` directly.
 | # | Finding | Severity | Fix |
 | --- | --- | --- | --- |
 | 1 | With bytecode compiled at install, the page still took 35.8 s to print its link in CI: Python's HTTP server looks up the host's full name when it binds (`socket.getfqdn`), which can wait on the network. The same wait hit `questionme open` and `questionme web` in Terminal. | High | The page's server skips the lookup (it never used the name); a test fails if it is called. |
+| 2 | The screenshots had no Health tab or failure screen, so neither had been looked at in Chinese. | Low | Both are drawn now, with sample doctor output in each language. |
+| 3 | The Settings window kept the title of the language the app started in. | Low | The title follows a language change. |
+| 4 | Settings, Model named the model in use by QuestionMe's internal provider id (`openai_compatible / deepseek-flash`). | Low | By the service: "DeepSeek · deepseek-flash", or the address's host for another service. |
+| 5 | The guide described the windows without showing any. | Low | docs/mac-app.md shows setup, Costs and Background; the Chinese README section shows the Chinese setup step. |
+
+Every screen was read in both languages (34 pictures, 3 of them dark): setup steps 1 to 4,
+installing, the failure screen, each Settings tab, the status line and the menu. The text
+fits in both languages, the Chinese uses the command line's words, and dark mode is
+readable. In CI the page now prints its link 0.8 s after starting (it was 35.8 s), and the
+self-test passes from install to the questions page.
+
+A temporary workflow step printed the pictures into the CI log for this audit (artifact
+downloads are blocked here); it was removed before merging.

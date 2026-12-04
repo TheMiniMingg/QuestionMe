@@ -138,7 +138,9 @@ struct ModelTab: View {
         Form {
             if let current = model.details?.model {
                 Section(tr("Now")) {
-                    LabeledContent(tr("Model"), value: "\(current.provider) / \(current.model)")
+                    LabeledContent(tr("Model"), value: SetupDraft.Service.label(
+                        provider: current.provider, baseURL: current.baseUrl, model: current.model
+                    ))
                     LabeledContent(tr("API key"), value: keyText(current.key))
                     if current.priceKnown == false {
                         Text(tr("QuestionMe has no price for this model, so it counts every call at the highest rate. Enter its prices below."))

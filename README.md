@@ -576,7 +576,10 @@ QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你
 
 有两种安装方式，装好的是同一个 QuestionMe。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。
 
-**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题，所有设置都在一处：模型和密钥、花费上限、语言和后台运行。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。
+**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题，所有设置都在一处：模型和密钥、花费上限、语言和后台运行。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
+
+<img src="docs/images/mac-app/setup-model-zh.png" alt="设置第 2 步：模型服务商、模型和 API 密钥" width="560">
+
 
 **终端，适用于 macOS 或 Linux。** 在终端里粘贴下面这一行：
 

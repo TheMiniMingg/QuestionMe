@@ -47,6 +47,8 @@ The window shows each step as it happens:
 2. **Setup.** Pick your model service, paste your key, choose your spending limits, and
    choose what runs in the background. The key goes straight into your keychain; it is
    never written to a file or shown again.
+
+   <img src="images/mac-app/setup-model.png" alt="Setup, step 2: the model service, model and API key" width="600">
 3. **Your questions.** The main window shows the same page as `questionme open`: your
    questions, their evidence and the places they point at. Links to other sites open in
    your browser, "open in the editor" opens VS Code or Cursor at the line, and a link to a
@@ -69,6 +71,8 @@ command you would type, so the app and the terminal never disagree.
 | Background | Background work on or off, pausing for a while, adding QuestionMe to Claude, the capability exams with their cost estimate | `questionme schedule`, `pause`, `resume`, `exams` |
 | Health | A full check with one fix for each problem | `questionme doctor` |
 | About | Versions, the data folder, checking for updates, reinstalling and uninstalling | `questionme --version`, `uninstall` |
+
+<img src="images/mac-app/settings-costs.png" alt="Settings, Costs: spending this month and each limit" width="420"> <img src="images/mac-app/settings-background.png" alt="Settings, Background: background work, pause, Claude and the exams" width="420">
 
 The menu bar item shows how many questions are waiting, and lets you open QuestionMe,
 pause or resume, and see this month's spending. You can hide it in General.

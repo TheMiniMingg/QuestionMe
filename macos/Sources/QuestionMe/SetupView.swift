@@ -58,6 +58,15 @@ final class SetupDraft: ObservableObject {
 
         var isLocal: Bool { self == .ollama || self == .lmstudio }
 
+        /// How Settings names the model in use: the service's name, or the address's host
+        /// for a service the form does not know ("DeepSeek · deepseek-flash").
+        static func label(provider: String, baseURL: String?, model: String) -> String {
+            let service = matching(provider: provider, baseURL: baseURL)
+            let host = baseURL.flatMap { URL(string: $0)?.host }
+            let name = service == .other ? (host ?? provider) : service.name
+            return "\(name) · \(model)"
+        }
+
         /// A model to start from, where QuestionMe or the service has an obvious one.
         /// DeepSeek's price is not built into QuestionMe, so it comes with it: dollars per
         /// million tokens at peak hours, read from api-docs.deepseek.com on 2026-12-04.
