@@ -79,14 +79,22 @@ enum SelfTest {
         )
         try check(report.schema == AppState.supportedSchema, "report schema \(report.schema)")
         try check(!report.isConfigured, "a new data folder is not set up yet")
+        let banner = await runner.run(command, CLI.version).output
+        try check(
+            Installer.version(fromBanner: banner) == Version(report.version ?? ""),
+            "questionme --version names the same version as the report", banner
+        )
 
         // The setup window's request, with the mock model (no key, no network).
         let request = SetupRequest(
             provider: "mock", model: "mock", language: "zh-CN", reviewCap: "1.50", monthlyCap: "20",
             claude: false, schedule: false, mingstreet: false, check: true
         )
-        _ = try await run(request.arguments)
+        let setup = try await run(request.arguments)
+        // The public app never mentions Mingstreet (it comes with the private add-on).
+        try check(!setup.output.contains("Mingstreet"), "setup says nothing about Mingstreet", setup.output)
         report = try await state(full: true)
+        try check(report.mingstreet?.offered == false, "Mingstreet is not offered without the add-on")
         try check(report.isConfigured, "setup saved the model")
         try check(report.model?.provider == "mock", "the model is the mock one")
         try check(report.language == "zh-CN", "the language is Chinese")
@@ -120,6 +128,11 @@ enum SelfTest {
             mingstreet: false, check: true
         )
         try check(!save.arguments.contains("not-a-real-key"), "the key is not in the arguments")
+
+        // The private add-on's Sign in button: the command is there, and refuses politely
+        // while Mingstreet is not connected.
+        let signIn = await runner.run(command, CLI.mingstreetSignIn)
+        try check(signIn.status == 2, "app-sign-in waits for Mingstreet to be connected", signIn.output)
 
         // Settings > Health.
         let doctor = await runner.run(command, CLI.doctor)

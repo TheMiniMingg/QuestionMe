@@ -8,7 +8,7 @@ signal(SIGPIPE, SIG_IGN)
 let arguments = CommandLine.arguments
 if arguments.contains("--self-test") {
     // CI: install QuestionMe the way the app does, set it up with the mock model and run
-    // every command the app uses, without a window (macos/README.md).
+    // every command the app uses, without a window (docs/mac-app.md, "Building it yourself").
     exit(SelfTest.run())
 } else if let index = arguments.firstIndex(of: "--snapshots"), index + 1 < arguments.count {
     // CI: pictures of each screen in both languages, from sample data.
