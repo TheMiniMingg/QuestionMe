@@ -100,3 +100,10 @@ jobs:
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"
           "$HOME/.local/bin/questionme" --version | tee /dev/stderr | grep -q "installed from a local folder"
           "$HOME/.local/bin/questionme" info
+      - name: With --yes, setup runs even without a terminal
+        run: |
+          export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-yes"
+          QUESTIONME_NO_SETUP="" QUESTIONME_SOURCE="$GITHUB_WORKSPACE" sh install.sh \
+            --yes --provider mock --no-schedule --no-claude --no-mingstreet </dev/null \
+            | tee "$RUNNER_TEMP/yes.log"
+          grep -q "Health check" "$RUNNER_TEMP/yes.log"
