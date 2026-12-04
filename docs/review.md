@@ -62,7 +62,9 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    **priority**, materiality, **specificity**, grounding, untrusted text, numbers, novelty
    and **self-answerable**. A
-   question its own tools could answer goes **back to investigation** instead of to you;
+   question its own tools could answer goes **back to investigation** instead of to you
+   (the self-answer check sees the evidence the question rests on and an outline of
+   everything the review read, so an answer already sitting in a read counts too);
    after that second look only the questions sent back are written again, and the others
    are kept as they were. Each question carries one to three labels (edge case, logic flaw,
    assumption, data integrity, timing, risk, execution, process, missing context,

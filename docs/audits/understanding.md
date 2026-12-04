@@ -86,3 +86,18 @@ data-health read.
 | 3 | Medium | **A source's own staleness warning could be folded away.** When a wide record had to be folded to its top level, `warnings: ["STALE_SOURCE: saved 220 hours ago."]` became `[1 items]`. | `as_of`, `warnings`, `limitations` and `errors` at a record's top level are never folded, and come first when fields have to be left out. |
 
 `PROMPT_VERSION` is `w6.7`. Tests: `tests/review/test_understanding_audit_r3.py`.
+
+## Round 4: never ask what it can answer itself
+
+Baseline: round 3. Followed every path by which a candidate question reaches the user: the
+evaluator's "only the user can answer" reason, pack facts its tools should establish (sent
+back by `tool_fact_gaps`, now including counts, round 1), the self-answer check, and the
+clarifying question at the start. Exams were read for what they test (generated items with
+answer keys computed by tested code, on both calculations and reasoning); the earlier
+focused audits cover their design, and nothing new was found there.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | **The self-answer check judged blind.** It saw the question, its hypothesis, what was checked and the tool list, but not the evidence the question rests on nor what the review had read. It could not tell a question whose answer sits in a read the review already holds (in the replay, "was the expected gain negative at entry?" when the record held `ev` -0.9%) from one only the user can answer, and could not name which read to look at again. | It sees the cited evidence (up to 2,000 characters each) and the outline of every read, and is told to answer "tools can" when the evidence already answers the question (naming where) or when a read, a part of it not yet looked at, or a calculation on it would settle it. The plan goes back to investigation as before. |
+
+`PROMPT_VERSION` is `w6.8`. Tests: `tests/review/test_understanding_audit_r4.py`.
