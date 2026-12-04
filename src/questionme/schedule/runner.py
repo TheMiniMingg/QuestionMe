@@ -51,6 +51,7 @@ from questionme.schedule.jobs import (
     JobError,
     JobResult,
     all_jobs,
+    for_this_install,
     state_get,
     state_set,
 )
@@ -388,6 +389,11 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
         if store.job_runs.get(JobRun.stable_id_for(job.name, s)) is None
     ]
     if slots and not rt.connected(job.needs_source):
+        if not for_this_install([job], rt.base):
+            # A Mingstreet job where Mingstreet is not offered: nothing is recorded, so
+            # nothing about it ever shows (see `for_this_install`).
+            state_set(store, job.name, "_last_seen", rt.now.isoformat())
+            return
         # Not set up is not a failure: record the slots as skipped, tell nobody, and let
         # `questionme doctor` and `schedule status` say what would switch the job on.
         why = tr("{source} is not connected (run `questionme setup`)", source=job.needs_source)
@@ -709,7 +715,8 @@ async def _run_now(
     notifier: Notifier | None = None,
     base: Path | None = None,
 ) -> JobRun:
-    job = next((j for j in (jobs or all_jobs()) if j.name == job_name), None)
+    shown = jobs or for_this_install(all_jobs(), base)
+    job = next((j for j in shown if j.name == job_name), None)
     if job is None:
         raise JobError(tr("no job named {name}", name=repr(job_name)))
     settings = settings or load_schedule_settings(base)

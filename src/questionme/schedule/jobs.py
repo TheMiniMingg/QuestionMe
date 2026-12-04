@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from importlib import metadata
+from pathlib import Path
 from typing import Any
 
 from questionme.connectors.base import FetchedItem
@@ -183,7 +184,7 @@ class JobContext:
             raise SourceUnavailableError(
                 tr(
                     "no connectors are configured, so scheduled sweeps cannot read anything. "
-                    "Add the Mingstreet MCP server to your connector settings."
+                    "Add the MCP server they read to your connector settings."
                 )
             )
         return await self.fetcher(locator)
@@ -343,6 +344,20 @@ def unknown_job_names(settings: ScheduleSettings, jobs: Iterable[Job] | None = N
         "`questionme schedule jobs` lists the names.",
         names=list_sep().join(named),
     )
+
+
+def for_this_install(jobs: Iterable[Job], base: Path | None = None) -> list[Job]:
+    """``jobs`` as this install shows them: the ones that read Mingstreet are left out
+    unless Mingstreet is offered here (connected, or its private add-on installed). It is
+    one person's site, so nobody else sees its jobs listed or skipped."""
+    from questionme.onboarding import mingstreet
+
+    jobs = list(jobs)
+    if not any(job.needs_source == mingstreet.SOURCE for job in jobs):
+        return jobs
+    if mingstreet.offered_here(base):
+        return jobs
+    return [job for job in jobs if job.needs_source != mingstreet.SOURCE]
 
 
 def all_jobs(*, plugins: bool = True) -> list[Job]:

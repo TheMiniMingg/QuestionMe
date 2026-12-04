@@ -1465,9 +1465,10 @@ MESSAGES: dict[str, str] = {
     " (trading days only)": "（仅交易日）",
     "{when} {zone}, {days}": "{days} {zone} {when}",
     "notify-send is not installed": "未安装 notify-send",
-    "no connectors are configured, so scheduled sweeps cannot read anything. Add the "
-    "Mingstreet MCP server to your connector settings.": (
-        "没有配置任何连接器，所以定时扫描读不到任何内容。请把 Mingstreet MCP 服务器加入连接器设置。"
+    "no connectors are configured, so scheduled sweeps cannot read anything. Add the MCP "
+    "server they read to your connector settings.": (
+        "没有配置任何连接器，所以定时扫描读不到任何内容。"
+        "请把它们要读取的 MCP 服务器加入连接器设置。"
     ),
     "Daily cap of {count} scheduled reviews reached; {name} was not reviewed.": (
         "已达到每天 {count} 次定时评审的上限；{name} 未被评审。"

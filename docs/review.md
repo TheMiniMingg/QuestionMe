@@ -112,7 +112,7 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   by code because a model cannot tell the present date. The steps that propose, plan,
   judge and ask are told that data describes its own moment, not the present, and that
   data older than the decision needed is a problem in itself. A source's own `as_of`,
-  `warnings` (Mingstreet's `STALE_SOURCE`) and `limitations` are never folded away. A
+  `warnings` (such as a `STALE_SOURCE` flag) and `limitations` are never folded away. A
   replay dates its reads at the replayed moment, so ages there are the ages then.
 - **No repeats.** Evidence shown once in a prompt is not shown again for the next
   hypothesis; it says "same content as shown above".
@@ -457,7 +457,7 @@ questionme hook on|off|status                    # the optional Claude Code hook
 A target can be named the way people write it; it is stored in the form the connectors read.
 A local path becomes `file:/abs/path` (or `git:/abs/path` for a git checkout), a GitHub URL or
 `owner/repo` becomes `github:owner/repo` (with `/pull/N` for a pull request), and `mcp:...`,
-`mingstreet:...` and other web URLs are kept as given.
+a site preset's own locators and other web URLs are kept as given.
 
 ## Plugging in the other workstreams
 

@@ -120,6 +120,10 @@ jobs:
         run: |
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-yes"
           QUESTIONME_NO_SETUP="" QUESTIONME_SOURCE="$GITHUB_WORKSPACE" sh install.sh \
-            --yes --provider mock --no-schedule --no-claude --no-mingstreet </dev/null \
+            --yes --provider mock --no-schedule --no-claude </dev/null \
             | tee "$RUNNER_TEMP/yes.log"
           grep -q "Health check" "$RUNNER_TEMP/yes.log"
+          # The public install never brings up Mingstreet (its owner's private add-on does).
+          if grep -qi "mingstreet" "$RUNNER_TEMP/yes.log"; then
+            echo "the public install mentions Mingstreet"; exit 1
+          fi

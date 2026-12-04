@@ -440,8 +440,7 @@ def check_blob(
             Problem(
                 path,
                 f"carries the '{PRIVATE_MARKER}' marker of the private companion repo",
-                "This file belongs in the private repo (for example questionme-mingstreet), "
-                "not the public one.",
+                "This file belongs in your private companion repo, not the public one.",
             )
         )
 

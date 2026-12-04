@@ -7,10 +7,10 @@ this page, which are there to catch mistakes.
 | What | Where it lives | Seen by git? |
 | --- | --- | --- |
 | Core code, generic packs, generated fake test data, examples | This public repo | Yes, public |
-| Your settings (no secrets), private pack knowledge, real-data evals | Your private companion repo (for example `questionme-mingstreet`), which installs this package and is never a fork | Yes, private only |
+| Your settings (no secrets), private pack knowledge, real-data evals | Your private companion repo (for example `questionme-private`), which installs this package and is never a fork | Yes, private only |
 | Database of questions and answers, snapshots, logs, cache, backups | The QuestionMe data folder outside every repo (`~/Library/Application Support/questionme` on macOS) | No |
 | Broker trades you let QuestionMe read (off until you turn it on) | `trades/` in the same data folder; your export files stay where you saved them | No |
-| Model key, GitHub token, Mingstreet token, FRED key, broker API keys | macOS Keychain or environment variables; GitHub Actions secrets in CI | No |
+| Model key, GitHub token, MCP sign-in tokens, FRED key, broker API keys | macOS Keychain or environment variables; GitHub Actions secrets in CI | No |
 
 ## The backstops
 
@@ -20,7 +20,7 @@ this page, which are there to catch mistakes.
    and push:
    - [gitleaks](https://github.com/gitleaks/gitleaks) with its default rules
      plus `.gitleaks.toml` (Anthropic, OpenAI, GitHub, FRED, `QUESTIONME_*`
-     and Mingstreet tokens);
+     and MCP sign-in tokens);
    - `detect-private-key`, a 1 MB large-file limit and merge-conflict markers;
    - `tools/check_data_files.py` (below).
 3. **CI** (`.github/workflows/guards.yml`) runs the same scanners on every

@@ -111,7 +111,7 @@ def test_the_same_failure_is_told_once_a_day_not_at_every_slot() -> None:
 
 def test_a_job_whose_source_is_not_connected_is_skipped_without_a_notice() -> None:
     calls = Calls()
-    j = job(calls, needs_source="mcp:mingstreet", notify_on_failure=True, needs_reviews=True)
+    j = job(calls, needs_source="mcp:fake-site", notify_on_failure=True, needs_reviews=True)
     with Store.open() as store:
         run_tick(store, at(9, 1), [j])  # no fetcher passed: settings have no connectors
         assert calls.slots == []
@@ -119,6 +119,36 @@ def test_a_job_whose_source_is_not_connected_is_skipped_without_a_notice() -> No
         assert run.status is JobRunStatus.SKIPPED
         assert "questionme setup" in (run.summary or "")
         assert store.deliveries.find(kind="notice") == []
+
+
+def test_a_mingstreet_job_leaves_no_trace_where_mingstreet_is_not_offered(monkeypatch) -> None:
+    """Mingstreet is one person's site. Where it is not connected and its add-on is not
+    installed, its jobs record nothing at all, so `schedule status` and the health line
+    never name it. With the add-on, a skipped run is recorded as for any other source."""
+    from questionme.onboarding import mingstreet
+
+    calls = Calls()
+    j = job(calls, needs_source=mingstreet.SOURCE, notify_on_failure=True, needs_reviews=True)
+    with Store.open() as store:
+        run_tick(store, at(9, 1), [j])
+        assert calls.slots == []
+        assert store.job_runs.find(job="demo") == []
+        assert store.deliveries.find(kind="notice") == []
+        monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)
+        run_tick(store, at(12, 1), [j])
+        (run,) = store.job_runs.find(job="demo")
+        assert run.status is JobRunStatus.SKIPPED
+
+
+def test_the_built_in_mingstreet_jobs_are_the_ones_left_out() -> None:
+    from questionme.onboarding import mingstreet
+    from questionme.schedule.jobs import builtin_jobs, for_this_install
+
+    needing = {j.name for j in builtin_jobs() if j.needs_source == mingstreet.SOURCE}
+    assert needing == {"decision_sweep", "top_picks"}
+    shown = {j.name for j in for_this_install(builtin_jobs())}
+    assert not needing & shown
+    assert "morning_digest" in shown
 
 
 def test_a_broken_connector_setting_is_a_failure_not_a_quiet_skip(monkeypatch) -> None:
