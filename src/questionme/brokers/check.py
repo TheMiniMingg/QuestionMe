@@ -139,6 +139,23 @@ def _usd(value: float | Decimal | None) -> str:
     return money(Decimal(str(value)))
 
 
+#: How the plan-and-fill comparison names its rows and the words in them.
+_TERMS_LABELS = {
+    "symbol": N_("Symbol"),
+    "side": N_("Side"),
+    "right": N_("Call or put"),
+    "strike": N_("Strike"),
+    "expiry": N_("Expiry"),
+    "quantity": N_("Quantity"),
+    "price": N_("Price"),
+    "cost": N_("Cost"),
+    "buy": N_("Buy"),
+    "sell": N_("Sell"),
+    "call": N_("Call"),
+    "put": N_("Put"),
+}
+
+
 def _when(dt: datetime, time_known: bool = True) -> str:
     local = dt.astimezone(MARKET_TZ)
     if not time_known:
@@ -1749,6 +1766,7 @@ def record(
                                         "ref": calc.ref,
                                         "path": "outputs.filled",
                                     },
+                                    "labels": {k: tr(v) for k, v in _TERMS_LABELS.items()},
                                 },
                             ),
                             DataSources(calcs={calc.ref: calc}, evidence=evidence),

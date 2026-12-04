@@ -132,6 +132,19 @@ class SelfAnswerCheck(Protocol):
 
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?\b")
 _TIME = re.compile(r"\b\d{1,2}:\d{2}(?:\s?[AaPp][Mm])?\b")
+#: Dates and clock times written the Chinese way, which name a moment, not a quantity, just
+#: as "September 5" or "9:30" do in English: "2026年12月4日", "9 月份", "11 月 5 日",
+#: "下午 4 点", "9 点 30 分". "3 个月" (a duration) and "下跌 50 点" (index points) stay
+#: numbers: a month needs no 个 and is not a tenor (3 月期), and a clock time needs a time of
+#: day before it or minutes, 半 or 整 after it.
+_ZH_DATE = re.compile(
+    r"(?:\d{4}\s*年\s*)?(?<!\d)(?:1[0-2]|0?[1-9])\s*月(?!期)(?:\s*份)?"
+    r"(?:\s*(?:3[01]|[12]\d|0?[1-9])\s*[日号])?"
+)
+_ZH_CLOCK = re.compile(
+    r"(?:(?:上午|下午|早上|晚上|凌晨|中午|傍晚)\s*(?:[01]?\d|2[0-4])\s*[点时](?:\s*[0-5]?\d\s*分|半|整)?)"
+    r"|(?:(?<!\d)(?:[01]?\d|2[0-4])\s*[点时]\s*(?:[0-5]?\d\s*分|半|整))"
+)
 #: A letter, digit or underscore that is not Chinese: a number glued to one is part of a
 #: name ("v2", "x86"), while Chinese is written without spaces ("回撤为25%" shows 25).
 _WORDCH = rf"[^\W{CJK}]"
@@ -195,6 +208,7 @@ def numbers_in(text: str) -> list[str]:
     quantity (a percentage, a multiple or an amount of money)."""
     text = text.translate(_FULL_WIDTH)
     stripped = _TIME.sub(" ", _DATE.sub(" ", text))
+    stripped = _ZH_CLOCK.sub(" ", _ZH_DATE.sub(" ", stripped))
     found: list[str] = []
     for match in _NUMBER.finditer(stripped):
         token = match.group(0)

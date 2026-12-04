@@ -44,6 +44,9 @@ class ComparisonRequest(RequestModel):
     """Which keys to compare, in order (default: keys both sides share)."""
     highlight: list[str] | None = None
     """Keys the question is about (default: the keys whose values differ)."""
+    labels: dict[str, str] | None = None
+    """Names to show for keys and for text values ("strike" -> "Strike price", "put" ->
+    "Put"), for data whose keys are field names. The data itself is unchanged."""
 
 
 class ComparisonRow(SpecModel):
@@ -60,6 +63,13 @@ class ComparisonSpec(SpecModel):
     left_label: str
     right_label: str
     rows: list[ComparisonRow]
+    labels: dict[str, str] = Field(default_factory=dict)
+
+    def shown(self, value: Cell) -> str:
+        """A key or cell as it is shown: its label when it has one."""
+        if isinstance(value, str) and value in self.labels:
+            return self.labels[value]
+        return _fmt(value)
 
 
 def _fmt(v: Cell) -> str:
@@ -73,7 +83,7 @@ def _fmt(v: Cell) -> str:
 def _delta(r: ComparisonRow) -> str:
     if r.delta is not None:
         return _fmt(r.delta)
-    return "differs" if r.differs else "same"
+    return tr("differs") if r.differs else tr("same")
 
 
 def _as_record(value: Any) -> dict[str, Any]:
@@ -141,7 +151,10 @@ class ComparisonHandler(FormatHandler):
                     break
                 keep.add(i)
             rows = [r for i, r in enumerate(rows) if i in keep]
-        spec = ComparisonSpec(left_label=req.left.label, right_label=req.right.label, rows=rows)
+        labels = {str(k)[:60]: str(v)[:60] for k, v in (req.labels or {}).items() if str(v).strip()}
+        spec = ComparisonSpec(
+            left_label=req.left.label, right_label=req.right.label, rows=rows, labels=labels
+        )
         refs = [data.canonical(req.left.ref), data.canonical(req.right.ref)]
         return Resolved(spec=spec, refs=list(dict.fromkeys(refs)))
 
@@ -163,11 +176,11 @@ class ComparisonHandler(FormatHandler):
                 lines.append(
                     tr(
                         "Marked: {key}: {left} {left_value}, {right} {right_value}{delta}.",
-                        key=r.key,
+                        key=s.shown(r.key),
                         left=s.left_label,
-                        left_value=_fmt(r.left),
+                        left_value=s.shown(r.left),
                         right=s.right_label,
-                        right_value=_fmt(r.right),
+                        right_value=s.shown(r.right),
                         delta=delta,
                     )
                 )
@@ -178,7 +191,7 @@ class ComparisonHandler(FormatHandler):
 
     def model_texts(self, spec: Any) -> list[str]:
         s: ComparisonSpec = spec
-        return [s.left_label, s.right_label]
+        return [s.left_label, s.right_label, *s.labels.values()]
 
     def size(self, spec: Any) -> tuple[float, float]:
         s: ComparisonSpec = spec
@@ -190,9 +203,9 @@ class ComparisonHandler(FormatHandler):
         ax.axis("off")
         cells = [
             [
-                style.short(r.key, 28),
-                style.short(_fmt(r.left), 20),
-                style.short(_fmt(r.right), 20),
+                style.short(s.shown(r.key), 28),
+                style.short(s.shown(r.left), 20),
+                style.short(s.shown(r.right), 20),
                 _delta(r),
             ]
             for r in s.rows
@@ -219,8 +232,8 @@ class ComparisonHandler(FormatHandler):
     def html(self, spec: Any) -> str:
         s: ComparisonSpec = spec
         rows = "".join(
-            f'<tr class="{"markrow" if r.marked else ""}"><th>{html.escape(r.key)}</th>'
-            f"<td>{html.escape(_fmt(r.left))}</td><td>{html.escape(_fmt(r.right))}</td>"
+            f'<tr class="{"markrow" if r.marked else ""}"><th>{html.escape(s.shown(r.key))}</th>'
+            f"<td>{html.escape(s.shown(r.left))}</td><td>{html.escape(s.shown(r.right))}</td>"
             f"<td>{html.escape(_delta(r))}</td></tr>"
             for r in s.rows
         )
