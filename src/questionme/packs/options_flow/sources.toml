@@ -101,3 +101,71 @@ authors = ["Guido Baltussen", "Zhi Da", "Sten Lammers", "Martin Martens"]
 year = 2021
 title = "Hedging demand and market intraday momentum"
 venue = "Journal of Financial Economics 142(1): 377-403"
+
+[[source]]
+key = "shum-hejazi-haryanto-rodier-2016"
+kind = "paper"
+authors = ["Pauline Shum", "Walid Hejazi", "Edgar Haryanto", "Arthur Rodier"]
+year = 2016
+title = "Intraday share price volatility and leveraged ETF rebalancing"
+venue = "Review of Finance 20(6): 2379-2409"
+url = "https://econpapers.repec.org/RePEc:oup:revfin:v:20:y:2016:i:6:p:2379-2409"
+
+[[source]]
+key = "jurkatis-2020"
+kind = "paper"
+authors = ["Simon Jurkatis"]
+year = 2020
+title = "Inferring trade directions in fast markets"
+venue = "Bank of England Staff Working Paper No. 896"
+url = "https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2020/inferring-trade-directions-in-fast-markets.pdf"
+
+[[source]]
+key = "chordia-subrahmanyam-tong-2014"
+kind = "paper"
+authors = ["Tarun Chordia", "Avanidhar Subrahmanyam", "Qing Tong"]
+year = 2014
+title = "Have capital market anomalies attenuated in the recent era of high liquidity and trading activity?"
+venue = "Journal of Accounting and Economics 58(1): 41-58"
+url = "https://econpapers.repec.org/RePEc:eee:jaecon:v:58:y:2014:i:1:p:41-58"
+
+[[source]]
+key = "occ-understanding-greeks-2023"
+kind = "guide"
+year = 2023
+title = "Understanding the Greeks (investor-education slides)"
+venue = "The Options Clearing Corporation / Options Industry Council, hosted by Fidelity"
+url = "https://fidelity.com/bin-public/060_www_fidelity_com/documents/learning-center/understanding-greeks-OIC-slides.pdf"
+
+[[source]]
+key = "cme-options-delta"
+kind = "guide"
+year = 2026
+title = "Options Delta - The Greeks"
+venue = "CME Group education course"
+url = "https://www.cmegroup.com/education/courses/option-greeks/options-delta-the-greeks.html"
+
+[[source]]
+key = "oic-general-faq"
+kind = "guide"
+year = 2026
+title = "FAQ: General information (open interest reporting)"
+venue = "Options Industry Council"
+url = "https://prd-web.optionseducation.org/referencelibrary/faq/general-information"
+
+[[source]]
+key = "oic-open-interest-2025"
+kind = "guide"
+year = 2025
+title = "Open Interest: Why It Matters"
+venue = "Options Industry Council"
+url = "https://www.optionseducation.org/news/open-interest-why-it-matters"
+
+[[source]]
+key = "fu-li-musto-pearson-2025"
+kind = "paper"
+authors = ["Lei Fu", "Su Li", "David K. Musto", "Neil D. Pearson"]
+year = 2025
+title = "Hope at a reasonable price: Customer use of limit orders in the 0DTE market"
+venue = "SEC Division of Economic and Risk Analysis working paper (March 2025)"
+url = "https://www.sec.gov/files/dera-hope-reasonable-prc-2503.pdf"

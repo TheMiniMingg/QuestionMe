@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["dividends_and_expiry"]
-sources = ["ni-pearson-poteshman-2005", "stoll-whaley-1987"]
+sources = ["ni-pearson-poteshman-2005", "golez-jackwerth-2012"]
 
 [applies_when]
 text = "A position's thesis depends on the price moving away from a level during an option expiry week."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["volume_and_information", "dealer_positioning"]
-sources = ["hull-2021", "ni-pearson-poteshman-2005"]
+sources = ["hull-2021", "oic-general-faq", "oic-open-interest-2025"]
 
 [applies_when]
 text = "An intraday decision uses open interest, gamma levels or max-pain strikes."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["trade_side", "volume_and_information"]
-sources = ["lakonishok-et-al-2007", "lee-ready-1991"]
+sources = ["lakonishok-et-al-2007", "savickas-wilson-2003"]
 
 [applies_when]
 text = "A single option print is cited as a directional bet."

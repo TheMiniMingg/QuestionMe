@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["dividends_and_expiry"]
-sources = ["elton-gruber-1970", "kalay-1982", "hull-2021"]
+sources = ["boyd-jagannathan-1994", "investor-gov-ex-dividend", "elton-gruber-1970", "kalay-1982", "hull-2021"]
 
 [applies_when]
 text = "A price target, stop or option value spans an ex-dividend date."

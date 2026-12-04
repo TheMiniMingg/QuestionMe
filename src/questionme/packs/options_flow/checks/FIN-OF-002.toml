@@ -40,7 +40,7 @@ pattern = "Read as new positions: {flow_read_as_new_positions}; open interest di
 
 [question]
 pattern = "Open interest did not rise after this volume, so what shows these trades opened positions rather than closed old ones?"
-why_it_matters = "Closing trades say little about new views; the research that found information in option volume used opening trades only."
+why_it_matters = "Closing trades mix in exits and say less about new views; the research that found the most information in option volume used opening purchases."
 
 [resolving_evidence]
 text = "The next day's open interest change, or open/close data, showing the volume opened positions."

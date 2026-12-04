@@ -101,3 +101,38 @@ authors = ["Avner Kalay"]
 year = 1982
 title = "The ex-dividend day behavior of stock prices: A re-examination of the clientele effect"
 venue = "Journal of Finance 37(4): 1059-1070"
+
+[[source]]
+key = "golez-jackwerth-2012"
+kind = "paper"
+authors = ["Benjamin Golez", "Jens Carsten Jackwerth"]
+year = 2012
+title = "Pinning in the S&P 500 futures"
+venue = "Journal of Financial Economics 106(3): 566-585"
+url = "https://ideas.repec.org/a/eee/jfinec/v106y2012i3p566-585.html"
+
+[[source]]
+key = "boyd-jagannathan-1994"
+kind = "paper"
+authors = ["John H. Boyd", "Ravi Jagannathan"]
+year = 1994
+title = "Ex-dividend price behavior of common stocks"
+venue = "Review of Financial Studies 7(4): 711-741"
+url = "https://minneapolisfed.org/research/staff-reports/exdividend-price-behavior-of-common-stocks"
+
+[[source]]
+key = "investor-gov-ex-dividend"
+kind = "regulator"
+year = 2026
+title = "Ex-Dividend Dates: When Are You Entitled to Stock and Cash Dividends"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and"
+
+[[source]]
+key = "garfinkel-sokobin-2006"
+kind = "paper"
+authors = ["Jon A. Garfinkel", "Jonathan Sokobin"]
+year = 2006
+title = "Volume, opinion divergence, and returns: A study of post-earnings announcement drift"
+venue = "Journal of Accounting Research 44(1): 85-112"
+url = "https://www.biz.uiowa.edu/faculty/jgarfinkel/pubs/drift_JAR.pdf"
