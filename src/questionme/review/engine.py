@@ -99,15 +99,20 @@ def build_engine(
     meter = BudgetMeter(review.budget)
     connectors: Sequence[Connector] = config.connectors
     target_sources: list[str] = []
+    allowed: Callable[[Sequence[str]], bool] | None = None
+    carried: set[str] = set()  # sources of content carried from earlier reviews
     if config.gateway is not None:
         if config.provider_kind is None:
             raise ValueError("EngineConfig.gateway needs provider_kind")
         gateway, kind = config.gateway, config.provider_kind
+
         # Content a source policy keeps from this model is never read, so it can never end
         # up in a prompt; the gateway still checks every call as a second line.
-        connectors = [
-            PolicyGuard(c, lambda srcs: gateway.sources_allowed(kind, srcs)) for c in connectors
-        ]
+        def _allowed(srcs: Sequence[str]) -> bool:
+            return gateway.sources_allowed(kind, srcs)
+
+        allowed = _allowed
+        connectors = [PolicyGuard(c, _allowed) for c in connectors]
         target = store.targets.get(review.target_id)
         if target is not None:
             target_sources = policy_sources(target.locator)
@@ -126,7 +131,7 @@ def build_engine(
         review_id=review.id,
         gateway=config.gateway,
         provider_kind=config.provider_kind,
-        sources=lambda: [*target_sources, *sources_read(toolbox)],
+        sources=lambda: [*target_sources, *sources_read(toolbox), *sorted(carried)],
     )
     index = PackIndex(config.packs)
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
@@ -147,10 +152,15 @@ def build_engine(
             store,
             facts_for=lambda hid: pack_eval.facts.get(hid),
             reopen_rule_for=_reopen_rule(index),
+            allowed=allowed,
         )
         if config.memory
         else None
     )
+    if memory is not None:
+        # What memory carries in from earlier reviews is declared like what this review
+        # reads, so the model layer checks it against the source policies too.
+        carried = memory.carried_sources
     return ReviewEngine(
         framer=ModelFramer(client, toolbox, store=store),
         generators=generators,

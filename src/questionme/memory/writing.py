@@ -21,7 +21,7 @@ questions QuestionMe opened itself are left out. Code chooses and counts everyth
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from questionme.memory.measures import CHANGED_MY_DECISION
 from questionme.review.base import DismissNote, ValuedQuestion, ValuedShape, WritingNotes
@@ -43,8 +43,17 @@ VALUED_SHOWN = 5
 DISMISSALS_SHOWN = 8
 
 
-def writing_notes(store: Store, target_id: str, claims: Sequence[Claim]) -> WritingNotes:
-    """What the user's own answers and taps say about writing questions for ``target_id``."""
+def writing_notes(
+    store: Store,
+    target_id: str,
+    claims: Sequence[Claim],
+    *,
+    keep: Callable[[Question], bool] | None = None,
+) -> WritingNotes:
+    """What the user's own answers and taps say about writing questions for ``target_id``.
+
+    ``keep`` leaves out the text of questions whose content may not reach this review's
+    model (a source policy on what they were built from); they still count in the shape."""
     answers = sorted(
         (
             c
@@ -65,6 +74,16 @@ def writing_notes(store: Store, target_id: str, claims: Sequence[Claim]) -> Writ
             q = store.questions.get(qid)
             questions[qid] = q if q is not None and q.follow_up_of is None else None
         return questions[qid]
+
+    shown: dict[str, bool] = {}
+
+    def show(q: Question) -> bool:
+        """Whether this question's text may be shown (other targets' never are)."""
+        if q.target_id != target_id:
+            return False
+        if q.id not in shown:
+            shown[q.id] = keep is None or keep(q)
+        return shown[q.id]
 
     valued: list[tuple[Question, list[str]]] = []
     dismissed: list[DismissNote] = []
@@ -88,7 +107,7 @@ def writing_notes(store: Store, target_id: str, claims: Sequence[Claim]) -> Writ
                 dismissed.append(
                     DismissNote(
                         reason=(r.reason or "")[:500],
-                        question=q.text if q.target_id == target_id else None,
+                        question=q.text if show(q) else None,
                     )
                 )
         if q.id in seen:
@@ -98,11 +117,12 @@ def writing_notes(store: Store, target_id: str, claims: Sequence[Claim]) -> Writ
         if because:
             valued.append((q, because))
 
-    here = [
-        ValuedQuestion(text=q.text, why_it_matters=q.why_it_matters[:600], because=because)
-        for q, because in valued
-        if q.target_id == target_id
-    ][:VALUED_SHOWN]
+    here: list[ValuedQuestion] = []
+    for q, because in valued:
+        if len(here) < VALUED_SHOWN and show(q):
+            here.append(
+                ValuedQuestion(text=q.text, why_it_matters=q.why_it_matters[:600], because=because)
+            )
     return WritingNotes(
         your_answers=[c.statement[:600] for c in answers[:ANSWERS_SHOWN]],
         valued_here=here,
