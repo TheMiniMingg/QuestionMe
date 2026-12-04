@@ -39,6 +39,7 @@ piped with `--key-stdin` replaces the stored one.
 | Model keys, optional data keys, tokens | Keychain (service `questionme`) or environment variables | Never |
 | Settings (no secrets) | `settings.json` in the data folder | Exports and backups; bundles get only its shape |
 | Records, cost log | `questionme.db` in the data folder | Exports and backups; bundles get counts and structure |
+| Broker trades you imported, the Webull sign-in token | `trades/` in the data folder | Never |
 
 Secrets are read in this order: `QUESTIONME_<NAME>` (for example
 `QUESTIONME_ANTHROPIC_API_KEY`), then the provider's usual variable (`ANTHROPIC_API_KEY`,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import plistlib
 import zipfile
@@ -84,6 +85,43 @@ def test_archive_never_contains_the_database_file_or_secrets(tmp_path: Path) -> 
         blob = b"".join(zf.read(n) for n in names)
     assert not any(n.endswith(".db") or "-wal" in n for n in names)
     assert b"fake-secret-value-123" not in blob
+
+
+def test_broker_trades_and_sign_in_stay_in_the_data_folder(tmp_path: Path) -> None:
+    """Roadmap coverage audit, round 2: exports and backups copied ``trades/`` whole,
+    the broker sign-in token included, so a backup folder synced to the cloud held it and
+    ``questionme trades forget`` left copies behind."""
+    src, dst = tmp_path / "a", tmp_path / "b"
+    _fill(src)
+    token = src / "trades" / "webull-token" / "webull"
+    token.mkdir(parents=True)
+    (token / "token.json").write_text('{"access_token": "FAKE-SIGN-IN-TOKEN"}')
+    (src / "trades" / "trades.db").write_bytes(b"FAKE trades")
+    (src / "sandbox" / "run-1").mkdir(parents=True)
+    (src / "sandbox" / "run-1" / "main.py").write_text("print('FAKE')")
+    result = write_archive(tmp_path / "x.zip", base=src)
+    with zipfile.ZipFile(result.path) as zf:
+        names = zf.namelist()
+        blob = b"".join(zf.read(n) for n in names)
+    assert not [n for n in names if "trades" in n or "sandbox" in n]
+    assert b"FAKE-SIGN-IN-TOKEN" not in blob
+    assert b"FAKE trades" not in blob
+
+    # An archive made before they were left out is still restored, without them.
+    old = tmp_path / "old.zip"
+    with zipfile.ZipFile(result.path) as zf, zipfile.ZipFile(old, "w") as out:
+        manifest = json.loads(zf.read("manifest.json"))
+        for name in zf.namelist():
+            if name != "manifest.json":
+                out.writestr(name, zf.read(name))
+        member = b'{"access_token": "FAKE-SIGN-IN-TOKEN"}'
+        rel = "trades/webull-token/webull/token.json"
+        out.writestr(f"files/{rel}", member)
+        manifest["files"][rel] = hashlib.sha256(member).hexdigest()
+        out.writestr("manifest.json", json.dumps(manifest))
+    report = import_archive(old, base=dst)
+    assert report.total_added
+    assert not (dst / "trades").exists()
 
 
 def test_conflicts_keep_the_local_copy_or_stop_everything(tmp_path: Path) -> None:
