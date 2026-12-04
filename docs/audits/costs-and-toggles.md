@@ -123,3 +123,95 @@ gave the review a $0.40 budget (round 1's fix, now merged).
   `keep`.
 * Every model call outside the review loop (exams, setup's test call, the PR check) goes
   through the model layer.
+
+## Round 4: trade reading, free data, privacy, and an end-to-end run
+
+A script drove the CLI in a scratch data folder with the mock model and checked 13 effects:
+the setup and `caps set review` budgets reach the review, a step model is used and billed
+under its own name, a monthly cap stops a review, `schedule run` and `digest --now` are
+refused while paused and work after `resume`, a misspelt job or sweep source is named, a
+policy that names no source is named by `doctor`, the language switch changes `caps`, and
+trade reading is off on a new install. All 13 pass.
+
+### Fixed
+
+| # | Sev | Where | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 15 | Low | Cap refusals | A call refused by a cap said "Raise the cap in settings or lower max_tokens", which names no command and a setting a user cannot change. | Each cap says how to raise it: `questionme caps set call`, `caps set monthly` (or wait for the next month), or for a review's budget `caps set review`, `caps set scheduled-review` or the PR check's `max_cost_usd`. |
+
+### Checked, no change needed
+
+* Trade reading is off until `questionme trades enable`, which asks first; `disable` stops
+  `trade_check` touching anything, `forget` deletes what was read, and `trade_check` calls no
+  model and sends through the shared delivery path, so quiet hours and `desktop: false`
+  hold (`tests/brokers/test_opt_in.py`).
+* URL keys (FRED, IBKR Flex) are masked in the HTTP library's request log wherever it runs.
+* `questionme export` and backups leave out `logs/`; `questionme bundle` redacts.
+* The SEC EDGAR contact taken from git settings is announced at setup, with how to change it.
+* Every place that creates a review was listed (the CLI, Claude's two tools, scheduled jobs,
+  the PR check, replays); each now gets a budget from the matching cap.
+
+## Settings matrix
+
+Every setting and switch, where you change it, what reads it, and the tests that set it and
+check the effect. Round 5 runs all of these again on the merged code.
+
+### Spend
+
+| Setting | Change it with | Read by | Checked by |
+| --- | --- | --- | --- |
+| `spend.monthly_usd` | `caps set monthly`, `setup --monthly-cap` | model layer, before every call, across programs | `tests/review/test_model_gateway.py`, `tests/test_costs_toggles_audit.py`, `tests/interfaces/cli/test_caps_cli.py` |
+| `spend.per_review_usd` | `caps set review`, `setup --review-cap` | every review you start (CLI, Claude) | `tests/test_costs_toggles_audit.py` |
+| `spend.per_call_usd` | `caps set call` | model layer | `tests/review/test_model_gateway.py` |
+| `review_cost_usd` (schedule.json) | `caps set scheduled-review` | scheduled reviews; a job may ask for less | `tests/test_costs_toggles_audit.py`, `tests/interfaces/cli/test_caps_cli.py` |
+| `max_reviews_per_day` (schedule.json) | `caps set reviews-per-day` | `queue_review` | `tests/schedule/test_builtin_jobs.py` |
+| `max_running_reviews` (schedule.json) | `schedule.json` | the tick's review starter | `tests/schedule/test_toggles_audit.py` |
+| `prices` | `models set --price-in --price-out`, `setup --price-in --price-out` | worst-case checks and cost records | `tests/models/test_pricing.py`, `tests/review/test_step_models.py` |
+| PR check `max_cost_usd`, `price_in`, `price_out` | `questionme-pr-check.toml` | the PR check, through the model layer | `tests/test_costs_toggles_audit.py`, `tests/prcheck` |
+
+### Models
+
+| Setting | Change it with | Read by | Checked by |
+| --- | --- | --- | --- |
+| `default_model`, `step_models` | `setup`, `models set`, `models reset` | every review engine, exams | `tests/review/test_step_models.py` |
+| `providers.*` (base URL, timeout, retries) | `setup --base-url`, `models set --base-url` | provider adapters, spend reservations | `tests/models/test_providers.py`, `tests/models/test_client.py` |
+| `sandbox.model_code` | `settings.json` | engine and sandbox | `tests/review/test_model_code_tool.py` |
+
+### What questions look like
+
+| Setting | Change it with | Read by | Checked by |
+| --- | --- | --- | --- |
+| `display.language` | `settings set language`, `setup --language`, the web page | every command, the digest, notifications, the web page | `tests/i18n`, `tests/config/test_display.py`, `tests/interfaces/test_web_settings.py` |
+| `display.question_language` | `settings set question-language` | the question-writing steps, trade checks | `tests/config/test_display.py`, `tests/brokers/test_trades_chinese.py` |
+| Theme, font, size, spacing, width, contrast, details | `settings set`, the web page | the web page, per request | `tests/interfaces/test_web_settings.py` |
+| `priorities` | `settings.json` | engine, quality gate, digest ranking, trade checks | `tests/config/test_priorities.py`, `tests/review/test_quality.py` |
+| `question_style` | `settings.json` | question-writing prompts | `tests/review/test_focused_review_loop_pass2.py` |
+| `thresholds` | `thresholds set`, `thresholds reset` | packs in every review, `doctor` | `tests/packs/test_thresholds.py`, `tests/interfaces/cli/test_thresholds_cli.py` |
+
+### What QuestionMe may read and send
+
+| Setting | Change it with | Read by | Checked by |
+| --- | --- | --- | --- |
+| `connectors.*` allowlists | `setup`, `examples copy`, `settings.json` | the connector registry | `tests/connectors` |
+| `source_policies` | `settings.json` | model layer, the policy guard, `doctor` | `tests/review/test_focused_data_privacy.py`, `tests/review/test_step_models.py`, `tests/test_settings_toggles_audit.py` |
+| `free_data.disabled` | `settings.json` | the engine's free-data sources | `tests/connectors/free_data` |
+| `sec_edgar` | `setup --sec-name --sec-email` | SEC EDGAR requests | `tests/connectors/free_data` |
+| `trades.*` (off by default) | `trades enable`, `disable`, `forget`, `plans` | trade reading and `trade_check` | `tests/brokers/test_opt_in.py` |
+| Log redaction | always on in the scheduler and MCP server | their logs | `tests/privacy`, `tests/test_settings_toggles_audit.py` |
+
+### Schedule
+
+| Setting | Change it with | Read by | Checked by |
+| --- | --- | --- | --- |
+| `questionme pause` (`--days`, `--hours`, `--stop-running`), `resume` | the commands | every tick, `schedule run`, `digest --now`, `doctor` | `tests/schedule/test_pause.py`, `tests/schedule/test_toggles_audit.py` |
+| `enabled.<job>` | `schedule.json` | every tick; unknown names named by `schedule jobs`, `status`, `doctor` | `tests/schedule/test_runner.py`, `tests/schedule/test_toggles_audit.py` |
+| `schedule install`, `uninstall` | the commands | launchd or systemd | `tests/schedule/test_install_and_cli.py` |
+| `digest.*` | `schedule.json` | the digest | `tests/schedule/test_delivery_digest.py` |
+| `notifications.*` | `schedule.json` | every delivery and push | `tests/schedule/test_delivery_digest.py`, `tests/schedule/test_toggles_audit.py` |
+| `top_picks.*` | `schedule.json` | the Top Picks job | `tests/schedule/test_builtin_jobs.py`, `tests/schedule/test_toggles_audit.py` |
+| `sweep.*` | `schedule.json` | the decision sweep | `tests/schedule/test_builtin_jobs.py`, `tests/schedule/test_toggles_audit.py` |
+| `postmortem.*` | `schedule.json` | sweeps and postmortems | `tests/schedule/test_builtin_jobs.py`, `tests/schedule/test_toggles_audit.py` |
+| `learning.*`, learning approvals | `schedule.json`, `learning approve`, `apply`, `revert` | the learning report, ranking | `tests/schedule/test_learning.py` |
+| `extra_closures` | `schedule.json` | the market calendar | `tests/schedule/test_calendar_cadence.py` |
+| `watch` (`--no-changes`, `--no-weekly`, `--min-hours`), `unwatch` | the commands | the watch jobs | `tests/schedule/test_watch.py` |
+| Backups (`folder`, `every_hours`, `keep`) | `setup --backup-dir`, `backup schedule`, `unschedule` | the backup job | `tests/data/test_archive_backup.py` |
