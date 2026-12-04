@@ -226,7 +226,8 @@ class ComparisonHandler(FormatHandler):
         )
         return (
             f'<table class="qm-table"><thead><tr><th></th><th>{html.escape(s.left_label)}</th>'
-            f"<th>{html.escape(s.right_label)}</th><th>Difference</th></tr></thead>"
+            f"<th>{html.escape(s.right_label)}</th><th>{html.escape(tr('Difference'))}</th>"
+            "</tr></thead>"
             f"<tbody>{rows}</tbody></table>"
         )
 

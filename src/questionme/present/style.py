@@ -50,6 +50,16 @@ def font_families() -> list[str]:
     return [FONT, *(name for name in CJK_FONTS if name in installed)]
 
 
+MONO_FONT = "DejaVu Sans Mono"
+
+
+def mono_families() -> list[str]:
+    """A monospace font, then the installed Chinese fallbacks: code with a Chinese comment
+    or string would otherwise draw its Chinese as empty boxes (``monospace`` alone has no
+    fallback)."""
+    return [MONO_FONT, *font_families()[1:]]
+
+
 def base_axes(ax: Axes) -> None:
     """Recessive axes: no top/right spines, light grid, secondary text ink."""
     ax.set_facecolor(SURFACE)

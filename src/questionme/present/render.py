@@ -11,7 +11,7 @@ import logging
 import threading
 from typing import Any
 
-from questionme.i18n import N_, item_sep, tr
+from questionme.i18n import N_, ZH_CN, current, item_sep, term, tr
 from questionme.present.formats import get_handler
 from questionme.schemas import Presentation
 
@@ -25,9 +25,20 @@ _LOCK = threading.Lock()
 DPI = 144
 
 
+#: English names that read better than the format's slug ("shown as a code excerpt").
+_FORMAT_NAMES = {"code": "code excerpt", "worked_example": "worked example"}
+
+
+def format_name(fmt: str) -> str:
+    """A format as words to read: "code excerpt", "worked example" (Chinese: 代码片段...)."""
+    if current() == ZH_CN:
+        return term(fmt)
+    return _FORMAT_NAMES.get(fmt, fmt.replace("_", " "))
+
+
 def describe(p: Presentation) -> str:
     """Plain-text form: title, the description and where the data came from."""
-    lines = [f"[{p.format.replace('_', ' ')}] {p.title}", p.description]
+    lines = [f"[{format_name(p.format)}] {p.title}", p.description]
     if p.sources:
         sources = item_sep().join(
             tr(
@@ -55,7 +66,7 @@ def can_draw(p: Presentation) -> bool:
     return True
 
 
-def _figure(p: Presentation) -> Any:
+def _figure(p: Presentation, *, titled: bool = True) -> Any:
     from matplotlib.figure import Figure
 
     from questionme.present import style
@@ -65,14 +76,18 @@ def _figure(p: Presentation) -> Any:
     spec = handler.parse_spec(p.spec)
     width, height = handler.size(spec)
     fig = Figure(
-        figsize=(width, height + 0.4), dpi=DPI, facecolor=style.SURFACE, layout="constrained"
+        figsize=(width, height + (0.4 if titled else 0.1)),
+        dpi=DPI,
+        facecolor=style.SURFACE,
+        layout="constrained",
     )
     handler.draw(spec, fig)
-    style.title(fig, style.short(p.title, 90))
+    if titled:
+        style.title(fig, style.short(p.title, 90))
     return fig
 
 
-def _save(p: Presentation, fmt: str) -> bytes | None:
+def _save(p: Presentation, fmt: str, *, titled: bool = True) -> bytes | None:
     if not can_draw(p):
         return None
     import matplotlib as mpl
@@ -93,7 +108,7 @@ def _save(p: Presentation, fmt: str) -> bytes | None:
                 }
             ),
         ):
-            fig = _figure(p)
+            fig = _figure(p, titled=titled)
             FigureCanvasAgg(fig)
             buf = io.BytesIO()
             fig.savefig(buf, format=fmt, facecolor=fig.get_facecolor(), metadata=_metadata(fmt))
@@ -117,9 +132,13 @@ def png(p: Presentation) -> bytes | None:
     return _save(p, "png")
 
 
-def svg(p: Presentation) -> str | None:
-    """SVG text (fonts as text, no scripts), or ``None`` when it cannot be drawn."""
-    raw = _save(p, "svg")
+def svg(p: Presentation, *, titled: bool = True) -> str | None:
+    """SVG text (fonts as text, no scripts), or ``None`` when it cannot be drawn.
+
+    ``titled=False`` leaves the title out of the picture, for pages that already show it
+    as a heading right above it.
+    """
+    raw = _save(p, "svg", titled=titled)
     return raw.decode("utf-8") if raw is not None else None
 
 

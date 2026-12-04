@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import Field
 
-from questionme.i18n import item_sep, tr
+from questionme.i18n import N_, item_sep, tr
 from questionme.present import style
 from questionme.present.data import (
     DataSources,
@@ -233,19 +233,36 @@ class WorkedExampleHandler(FormatHandler):
 
     def size(self, spec: Any) -> tuple[float, float]:
         s: WorkedSpec = spec
+        items = len(s.inputs) + len(s.outputs)
+        table = 0.3 * (items + 1) if items else 0.0
         if s.grid:
-            return (min(12.0, 2.0 + 0.8 * len(s.grid.cells[0])), 1.4 + 0.42 * len(s.grid.cells))
-        return (8.0, 0.3 * (len(s.inputs) + len(s.outputs) + 1))
+            width = min(12.0, 2.0 + 0.8 * len(s.grid.cells[0]))
+            return (max(width, 6.0) if items else width, 1.4 + 0.42 * len(s.grid.cells) + table)
+        return (8.0, table)
 
     def draw(self, spec: Any, fig: Any) -> None:
         s: WorkedSpec = spec
+        items = len(s.inputs) + len(s.outputs)
+        if s.grid and items:
+            # Both: the inputs and outputs (a marked output must never be left out), then
+            # the grid.
+            top, bottom = fig.subplots(
+                2, 1, height_ratios=[0.3 * (items + 1), 1.4 + 0.42 * len(s.grid.cells)]
+            )
+            self._draw_items(s, top)
+            self._draw_grid(s.grid, bottom)
+            return
         ax = fig.add_subplot(111)
         if s.grid:
             self._draw_grid(s.grid, ax)
             return
+        self._draw_items(s, ax)
+
+    @staticmethod
+    def _draw_items(s: WorkedSpec, ax: Any) -> None:
         ax.axis("off")
-        rows = [["Input", i.key, _fmt(i.value)] for i in s.inputs] + [
-            ["Output", o.key, _fmt(o.value)] for o in s.outputs
+        rows = [[tr(KIND_INPUT), i.key, _fmt(i.value)] for i in s.inputs] + [
+            [tr(KIND_OUTPUT), o.key, _fmt(o.value)] for o in s.outputs
         ]
         table = ax.table(
             cellText=[[a, style.short(b, 30), style.short(c, 24)] for a, b, c in rows],
@@ -309,18 +326,58 @@ class WorkedExampleHandler(FormatHandler):
 
     def html(self, spec: Any) -> str | None:
         s: WorkedSpec = spec
+        parts: list[str] = []
+        if s.inputs or s.outputs:
+            rows = "".join(
+                f'<tr class="{"markrow" if i.marked else ""}"><th>{html.escape(tr(kind))}</th>'
+                f"<td>{html.escape(i.key)}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
+                for kind, items in ((KIND_INPUT, s.inputs), (KIND_OUTPUT, s.outputs))
+                for i in items
+            )
+            parts.append(
+                f'<table class="qm-table"><thead><tr><th colspan="3">{html.escape(s.source)}'
+                f"</th></tr></thead><tbody>{rows}</tbody></table>"
+            )
         if s.grid:
-            return None
-        rows = "".join(
-            f'<tr class="{"markrow" if getattr(i, "marked", False) else ""}"><th>{kind}</th>'
-            f"<td>{html.escape(i.key)}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
-            for kind, items in (("Input", s.inputs), ("Output", s.outputs))
-            for i in items
+            parts.append(_grid_html(s.grid))
+        return "".join(parts)
+
+
+KIND_INPUT = N_("Input")
+KIND_OUTPUT = N_("Output")
+
+
+def _heat(value: float | None, scale: float) -> str:
+    """A light background for a grid cell: blue for gains, red for losses, stronger with
+    size. Translucent, so it reads on the light and the dark page alike."""
+    if value is None or scale <= 0:
+        return ""
+    alpha = round(0.08 + 0.3 * min(1.0, abs(value) / scale), 2)
+    rgb = "37,125,224" if value >= 0 else "236,70,71"
+    return f' style="background: rgba({rgb},{alpha})"'
+
+
+def _grid_html(g: Grid) -> str:
+    finite = [abs(v) for row in g.cells for v in row if v is not None]
+    scale = max(finite) if finite else 0.0
+    marked = set(g.marked)
+    corner = html.escape(" \\ ".join(x for x in (g.row_label, g.column_label) if x))
+    head = "".join(f"<th>{html.escape(_fmt(v))}</th>" for v in g.column_values)
+    body = "".join(
+        f"<tr><th>{html.escape(_fmt(g.row_values[r]))}</th>"
+        + "".join(
+            f'<td class="mark"><b>{html.escape(_fmt(v))}</b></td>'
+            if (r, c) in marked
+            else f"<td{_heat(v, scale)}>{html.escape(_fmt(v))}</td>"
+            for c, v in enumerate(row)
         )
-        return (
-            f'<table class="qm-table"><thead><tr><th colspan="3">{html.escape(s.source)}'
-            f"</th></tr></thead><tbody>{rows}</tbody></table>"
-        )
+        + "</tr>"
+        for r, row in enumerate(g.cells)
+    )
+    return (
+        f'<table class="qm-table qm-grid"><thead><tr><th>{corner}</th>{head}</tr></thead>'
+        f"<tbody>{body}</tbody></table>"
+    )
 
 
 register(WorkedExampleHandler())

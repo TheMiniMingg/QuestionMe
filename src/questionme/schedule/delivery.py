@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -263,7 +264,70 @@ def write_file(
 # --------------------------------------------------------------------------------------
 
 
-def question_block(store: Store, q: Question, number: int) -> str:
+#: Lines of a presentation's text version shown in a digest or notification file.
+VISUAL_TEXT_LINES = 14
+_BACKTICKS = re.compile(r"`+")
+
+
+def _fence(text: str) -> str:
+    """A code fence longer than any run of backticks in ``text``, so quoted data (a code
+    line, a cell) can never close it and turn into Markdown."""
+    longest = max((len(run) for run in _BACKTICKS.findall(text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def visual_lines(q: Question, base: Path | None = None) -> list[str]:
+    """A question's chart, table or other format in a Markdown delivery: what it is, its
+    text version (quoted), and a link to the page with the picture."""
+    p = q.presentation
+    if p is None:
+        return []
+    from questionme.config.paths import UnsafeLocationError
+    from questionme.present import files
+    from questionme.present.build import data_text
+    from questionme.present.render import format_name
+
+    lines = [
+        "   - "
+        + tr(
+            "Shown as a {format}: {title}",
+            format=format_name(p.format),
+            title=_short(p.title, 160),
+        )
+    ]
+    text = clean(data_text(p), 6000).splitlines()
+    if p.mark_note:
+        text.append(tr("Marked: {note}", note=_short(p.mark_note, 300)))
+    if len(text) > VISUAL_TEXT_LINES:
+        more = len(text) - VISUAL_TEXT_LINES + 1
+        text = [
+            *text[: VISUAL_TEXT_LINES - 1],
+            tr("… {count} more line(s) on the page", count=more),
+        ]
+    body = "\n".join(text)
+    fence = _fence(body)
+    lines += [f"     {fence}", *(f"     {t}" for t in text), f"     {fence}"]
+    try:
+        written = files.write_visuals(q, base)
+    except (OSError, UnsafeLocationError) as exc:
+        log.warning("could not write the picture for %s: %s", q.id, exc)
+        written = None
+    show = f"`questionme show {q.id} --open`"
+    if written is not None:
+        lines.append(
+            "   - "
+            + tr(
+                "Picture: [open the page]({url}) or {command}",
+                url=written.html_url,
+                command=show,
+            )
+        )
+    else:
+        lines.append("   - " + tr("Picture: {command}", command=show))
+    return lines
+
+
+def question_block(store: Store, q: Question, number: int, *, base: Path | None = None) -> str:
     target = store.targets.get(q.target_id)
     labels = " · ".join(
         [
@@ -300,6 +364,7 @@ def question_block(store: Store, q: Question, number: int) -> str:
         lines.append("   - " + tr("Figures (computed): {figures}", figures=figs))
     if q.reopens:
         lines.append("   - " + tr("Reopened: {reason}", reason=_short(q.reopens[-1].reason, 200)))
+    lines += visual_lines(q, base)
     lines.append(
         "   - "
         + tr(
@@ -529,7 +594,7 @@ def flush_pending(
             q.severity is Severity.CRITICAL for q in shown
         )
         body_lines = [f"# {delivery.title}", ""]
-        body_lines += [question_block(store, q, i) for i, q in enumerate(shown, 1)]
+        body_lines += [question_block(store, q, i, base=base) for i, q in enumerate(shown, 1)]
         if len(questions) > len(shown):
             body_lines += [
                 "",
@@ -603,7 +668,7 @@ def push_critical(
     lines = [
         f"# {delivery.title}",
         "",
-        *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
+        *(question_block(store, q, i, base=base) for i, q in enumerate(fresh, 1)),
     ]
     if more > 0:
         lines += [
@@ -695,7 +760,7 @@ def push_data_problems(
             "Bad data feeds every decision made on it, so these are sent as soon as they are found."
         ),
         "",
-        *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
+        *(question_block(store, q, i, base=base) for i, q in enumerate(fresh, 1)),
     ]
     if more > 0:
         lines += [

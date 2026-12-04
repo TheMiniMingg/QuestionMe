@@ -195,5 +195,5 @@ def test_cli_show_writes_files_and_prints_the_text_version(isolated_data_dir: Pa
     assert f"{rv.id}.html" in page.output
     assert runner.invoke(app, ["show"]).exit_code != 0
     listed = runner.invoke(app, ["questions", "--review", rv.id])
-    assert "shown as a code:" in listed.output
+    assert "shown as a code excerpt:" in listed.output
     assert f"questionme show {q.id}" in listed.output

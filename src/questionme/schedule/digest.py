@@ -130,7 +130,7 @@ def build_and_send(
     lines = [f"# {title}", "", tr("**Health.** {line}", line=health.line()), ""]
     if shown:
         lines += [tr("## Questions ({count})", count=len(shown)), ""]
-        lines += [question_block(store, q, i) for i, q in enumerate(shown, 1)]
+        lines += [question_block(store, q, i, base=base) for i, q in enumerate(shown, 1)]
         if held:
             lines += [
                 "",
