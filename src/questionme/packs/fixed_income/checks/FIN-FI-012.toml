@@ -40,7 +40,7 @@ pattern = "Instrument: {instrument_type}. Plan assumes a return to par on a date
 
 [question]
 pattern = "Should the plan use the fund's duration and current yield to estimate recovery time instead?"
-why_it_matters = "Most bond funds keep rolling into new bonds, so they never mature; it recovers a rate loss through higher reinvestment yield over roughly its duration, not on a fixed date."
+why_it_matters = "Most bond funds keep rolling into new bonds, so they never mature; such a fund recovers a rate loss through higher reinvestment yield over roughly its duration, not on a fixed date."
 
 [resolving_evidence]
 text = "A recovery estimate from the fund's duration and yield, or a switch to individual bonds or a target-maturity fund if the date matters."
