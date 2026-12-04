@@ -68,6 +68,11 @@ def test_exams_run_and_status_with_the_mock_model() -> None:
     ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
     assert ran.exit_code == 0, ran.output
     assert "own_process" in ran.output
+    # Exams count toward the monthly cap, so the run says where the month stands and what
+    # each exam cost (the mock's made-up price rounds to $0.00).
+    assert "Model spend this month: $0.00 of your $50.00 cap" in ran.output
+    assert ". Cost $0.00" in next(x for x in ran.output.splitlines() if "own_process" in x)
+    assert "Spent $0.00." in ran.output
     with Store.open() as store:
         results = store.exam_results.find(provider="mock")
         assert len(results) == 1
@@ -94,6 +99,8 @@ def test_exam_results_count_for_the_mock_name_setup_saves() -> None:
     line = next(x for x in status.output.splitlines() if "own_process" in x)
     assert "not taken" not in line
     assert "2, needs" in line
+    # Two items are a try-out: they are shown, but only a full run can pass.
+    assert "a try-out: only a full run of" in line
 
 
 def test_exams_run_rejects_unknown_packs_and_can_be_declined() -> None:

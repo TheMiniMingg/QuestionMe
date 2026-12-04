@@ -49,6 +49,36 @@ LOCAL_SERVERS = (
 )
 
 
+def ollama_context_note(url: str | None) -> str | None:
+    """Advice for Ollama on this machine, whose default context is too small for reviews.
+
+    Ollama's docs (docs.ollama.com/context-length, checked 2026-12-04): "< 24 GiB VRAM: 4k
+    context", "Tasks which require large context like web search, agents, and coding tools
+    should be set to at least 64000 tokens", and the OpenAI-compatible API "does not have a
+    way of setting the context size". A review step's prompt plus its 8,192 tokens of output
+    room does not fit in 4k, so the prompt would be cut short.
+    """
+    from urllib.parse import urlsplit
+
+    from questionme.models.pricing import is_local_url
+
+    if not url or not is_local_url(url):
+        return None
+    try:
+        port = urlsplit(url).port
+    except ValueError:
+        return None
+    if port != 11434:
+        return None
+    return (
+        "  Note: Ollama gives models a 4k-token context on computers with less than 24 GiB of "
+        "GPU memory, too small for a review step's prompt and answer. Raise it to at least "
+        "64000, Ollama's advice for agents and coding tools: start Ollama with "
+        "`OLLAMA_CONTEXT_LENGTH=64000 ollama serve`, or use the context length slider in the "
+        "Ollama app's settings."
+    )
+
+
 def detect_local_servers(timeout_s: float = 0.4) -> list[tuple[str, str, list[str]]]:
     """Local OpenAI-compatible servers that answer right now: (name, base_url, models)."""
     import json
@@ -309,6 +339,9 @@ def setup(
         except ValueError as exc:
             typer.echo(f"Invalid server URL: {exc}", err=True)
             raise typer.Exit(2) from exc
+        note = ollama_context_note(url)
+        if note:
+            typer.echo(note)
     elif base_url is not None:
         try:
             providers[provider] = settings.provider_config(provider).model_copy(
@@ -806,7 +839,8 @@ def _background_steps(
     notifier = steps.clickable_notifications(install=install_notifier)
     if notifier is not None:
         results.append(notifier)
-    to_take = steps.exams_to_take(settings, base) if exams is not False else 0
+    todo = steps.exams_to_take(settings, base) if exams is not False else {}
+    to_take = sum(todo.values())
     if to_take:
         take = exams
         if take is None and interactive:
@@ -816,7 +850,7 @@ def _background_steps(
                 default=True,
             )
         if take:
-            results.append(steps.start_exams_in_background(base))
+            results.append(steps.start_exams_in_background(todo, base))
         else:
             results.append(
                 steps.StepResult("Exams", False, "not taken yet: `questionme exams run`")

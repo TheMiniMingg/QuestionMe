@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from questionme.config.settings import ProviderKind
 from questionme.models.base import (
+    CONTEXT_FULL,
+    DECLINED,
     STEP_MAX_TOKENS,
     TRUNCATED,
     Message,
@@ -130,6 +132,14 @@ class ModelClient:
                     ),
                 ]
             response = await self._call(purpose, system, messages, schema)
+            if response.parsed is None and response.stop_reason in DECLINED:
+                # Re-asking with "that output was invalid" cannot change a refusal or a
+                # provider's filter, so the step fails at once and says why.
+                raise StepError(f"{purpose}: the model declined to answer ({response.stop_reason})")
+            if response.parsed is None and response.stop_reason == CONTEXT_FULL:
+                raise StepError(
+                    f"{purpose}: the prompt and answer filled the model's context window"
+                )
             if response.stop_reason in TRUNCATED and response.parsed is None:
                 # Thinking models count their thinking against max_tokens, so a long think
                 # can cut the answer off. Ask once more with room to finish, not "invalid".

@@ -65,6 +65,28 @@ def test_setup_check_says_when_the_server_answers_under_another_name(
     assert "--model mock-router-auto" in result.output
 
 
+@pytest.mark.parametrize(
+    ("url", "noted"),
+    [
+        ("http://localhost:11434/v1", True),
+        ("http://127.0.0.1:11434/v1", True),
+        ("http://localhost:1234/v1", False),  # LM Studio
+        ("https://ollama.example.com:11434/v1", False),  # not this machine's Ollama
+    ],
+)
+def test_setup_says_how_to_give_ollama_enough_context(
+    keyring: MemoryKeyring, isolated_data_dir: Path, url: str, noted: bool
+) -> None:
+    # Ollama's default context is 4k tokens below 24 GiB of GPU memory, and the
+    # OpenAI-compatible API cannot raise it, so setup says how.
+    result = invoke(
+        "setup", "--yes", "--provider", "openai_compatible", "--base-url", url,
+        "--model", "llama3.3", "--price-in", "0", "--price-out", "0",
+    )  # fmt: skip
+    assert result.exit_code == 0, result.output
+    assert ("OLLAMA_CONTEXT_LENGTH=64000" in result.output) is noted
+
+
 def test_setup_stores_a_piped_key_in_the_keychain_never_in_settings(
     keyring: MemoryKeyring, isolated_data_dir: Path
 ) -> None:
