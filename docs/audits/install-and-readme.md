@@ -129,3 +129,27 @@ removing it.
 | 4 | Low | Uninstall | With no Claude desktop app, `uninstall` said "QuestionMe was not added" where setup and doctor say "not installed here". | It says "not installed here". |
 | 5 | Low | Respond | After `questionme questions` printed "No questions.", `respond 1 up` said to run `questionme questions` first, which had just been done. | It says the last list was empty, or how many it had. |
 | 6 | Low | CI | Round 2's PR failed lint: its Chinese example numbers use full-width punctuation. | The example tests may hold Chinese punctuation, like the other Chinese tests. |
+
+## Round 5: the final sweep
+
+Run after the other five audits had merged their last rounds (25 pull requests since round
+1), on `main` with rounds 1 to 4 on top.
+
+### Checked and working
+
+- The first run in Chinese, from the one-line install with `--yes --language zh-CN` and no
+  terminal through setup, `doctor --online`, `questions`, `respond`, `show` and
+  `uninstall`: every line is in Chinese apart from commands, paths and the click library's
+  `Invalid value:` prefix.
+- The same first run in English, then the README's quick start on the final tree.
+- All 255 `questionme` commands in the README and the guides exist with the flags they
+  name, and every link and anchor resolves.
+- The full suite, ruff, ruff format and pyright pass.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | README | The README said nothing about what the other audits added today, including the answer to "take me to the line this question is about": every question's "where to look" (file and line, page, data series), the context page on the local web page and the editor link. Nor did it mention the preview before a review, review scope, turning packs or checks off, packs of your own, replaying one of your own reviews, `questionme delete` or the Claude Code hook. | All of these are in the English and the Chinese sections, each with its command. |
+| 2 | Low | Setup | With no Claude app installed, setup's step line gave only a `claude mcp add` command (which needs Claude Code) while doctor said to use the command line or `questionme open`. | Setup says the same as doctor, and keeps the `claude mcp add` line for a Claude Code that setup cannot find. |
+| 3 | Low | Release | The version was still 0.1.2, the same as the release the one-line install gives, which predates everything since #42. | Version 0.2.0, and the pinned install lines name `v0.2.0`, which is published from `main` once this merges (MiniMe's choice on 2026-12-04). |

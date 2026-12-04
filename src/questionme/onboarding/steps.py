@@ -68,8 +68,11 @@ def register_with_claude() -> list[StepResult]:
                 "Claude",
                 False,
                 tr(
-                    "neither Claude Code nor the Claude desktop app was found; add QuestionMe "
-                    "later with `claude mcp add --scope user questionme -- {argv}`",
+                    "neither Claude Code nor the Claude desktop app was found, so use "
+                    "QuestionMe from the command line or its web page (`questionme open`). "
+                    "After installing one, run `questionme setup` again; for Claude Code "
+                    "installed where setup cannot see it: "
+                    "`claude mcp add --scope user questionme -- {argv}`",
                     argv=" ".join(claude.server_argv()),
                 ),
             )

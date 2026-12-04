@@ -901,10 +901,13 @@ MESSAGES: dict[str, str] = {
     "{path} could not be read ({error}); left it unchanged": "无法读取 {path}（{error}）；未作改动",
     "{path} is not a JSON object": "{path} 不是 JSON 对象",
     "could not write {path}: {error}": "无法写入 {path}：{error}",
-    "neither Claude Code nor the Claude desktop app was found; add QuestionMe later with "
+    "neither Claude Code nor the Claude desktop app was found, so use QuestionMe from the "
+    "command line or its web page (`questionme open`). After installing one, run "
+    "`questionme setup` again; for Claude Code installed where setup cannot see it: "
     "`claude mcp add --scope user questionme -- {argv}`": (
-        "没有找到 Claude Code 或 Claude 桌面应用；之后可以用 "
-        "`claude mcp add --scope user questionme -- {argv}` 添加 QuestionMe"
+        "没有找到 Claude Code 或 Claude 桌面应用，所以请在命令行或网页（`questionme open`）中"
+        "使用 QuestionMe。安装其中一个之后，再运行一次 `questionme setup`；如果 Claude Code "
+        "装在设置找不到的地方，可以用 `claude mcp add --scope user questionme -- {argv}` 添加"
     ),
     "runs every 5 minutes in the background and catches up after sleep (digest 08:45 ET on "
     "trading days; only critical items pop up)": (
