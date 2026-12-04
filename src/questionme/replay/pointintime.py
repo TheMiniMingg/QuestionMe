@@ -1,0 +1,626 @@
+"""Point-in-time reads: what a source looked like at a past moment, and nothing later.
+
+A replay pretends it is a past moment (the *cutoff*). Every read goes through
+:class:`PointInTimeConnector`, which wraps an ordinary read-only connector and applies one
+:class:`AsOfRule` per kind of read:
+
+* **No rule, no read.** A locator that no rule covers is refused. Live quotes, health pages
+  and anything else that only exists "now" cannot be rebuilt, so the review is told they are
+  not available rather than shown today's values.
+* **Arguments are clipped.** A rule can rewrite a call's arguments, for example to ask for
+  the archived file of the cutoff day, or to read a journal only up to that day. A call that
+  asks for a later day is refused.
+* **Payloads are filtered.** A rule can drop rows that were written after the cutoff and
+  fields that hold later state (marks, exits, outcomes). Rows without a date are dropped.
+* **A final leak scan fails closed.** After the rule has run, every date in the payload is
+  checked. Anything later than the cutoff, outside the keys a rule marks as forward-looking
+  by nature (an option expiry, a scheduled report), refuses the whole item and names where
+  the date was. Dates are found as ISO values (``2026-11-24``, ``2026-11-24T20:33:00Z``),
+  inside longer strings too, and as US short dates (``11/24/26``). Epoch numbers are not
+  dates to the scan; a rule must drop fields that hold them.
+
+Each item says how it was rebuilt (:class:`Provenance`): ``dated`` (the source answered for
+the past moment itself, such as a daily archive; its own ``as_of`` must not be later than the
+cutoff), ``rebuilt`` (a current file filtered down to what existed then; fields that were
+filled in later by newer code can still slip through, so reports count these reads) or
+``static`` (reference content that does not change with time).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum
+from typing import Any
+
+from questionme.connectors._common import make_item
+from questionme.connectors.base import (
+    AccessDeniedError,
+    Connector,
+    ConnectorInfo,
+    FetchedItem,
+    ItemRef,
+)
+from questionme.connectors.mcp_client import AS_OF_KEYS, mcp_locator, parse_mcp_locator
+
+Json = Any
+Transform = Callable[[Json, datetime], Json]
+ArgsRewrite = Callable[[dict[str, Any], datetime], dict[str, Any]]
+
+#: Keys that only say when an answer was produced; always removed from replayed payloads.
+VOLATILE_KEYS: frozenset[str] = frozenset({"generated_at", "generatedAt"})
+
+
+class Provenance(StrEnum):
+    DATED = "dated"
+    REBUILT = "rebuilt"
+    STATIC = "static"
+
+
+class NotAsOfError(AccessDeniedError):
+    """The read cannot be answered as of the replay's cutoff, so it is refused."""
+
+
+# --------------------------------------------------------------------------------------
+# Dates
+# --------------------------------------------------------------------------------------
+
+_ISO = re.compile(
+    r"(?<![0-9])((?:19|20)\d{2})-(\d{2})-(\d{2})"
+    r"(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?(?![0-9])"
+)
+_US_SHORT = re.compile(r"(?<![0-9/])(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})(?![0-9/])")
+
+
+def as_utc(value: datetime | date) -> datetime:
+    """A date or datetime as an aware UTC datetime. A bare date is the start of its day."""
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    return datetime.combine(value, time.min, tzinfo=UTC)
+
+
+def _iso_match(m: re.Match[str]) -> tuple[datetime, bool] | None:
+    """(moment, has_time) for an ISO match, or None if it is not a real date."""
+    year, month, day, hh, mm, ss, tz = m.groups()
+    try:
+        d = date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+    if hh is None:
+        return as_utc(d), False
+    text = f"{year}-{month}-{day}T{hh}:{mm}:{ss or '00'}"
+    if tz:
+        text += "+00:00" if tz == "Z" else (tz if ":" in tz else f"{tz[:3]}:{tz[3:]}")
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return as_utc(moment), True
+
+
+def dates_in(text: str) -> list[tuple[datetime, bool]]:
+    """Every date found in ``text``: (moment, has_time). US short dates have no time."""
+    found: list[tuple[datetime, bool]] = []
+    for m in _ISO.finditer(text):
+        parsed = _iso_match(m)
+        if parsed is not None:
+            found.append(parsed)
+    for m in _US_SHORT.finditer(text):
+        month, day, year = (int(g) for g in m.groups())
+        year = year + 2000 if year < 100 else year
+        try:
+            found.append((as_utc(date(year, month, day)), False))
+        except ValueError:
+            continue
+    return found
+
+
+def is_after(moment: datetime, has_time: bool, cutoff: datetime) -> bool:
+    """Whether a date found in data is later than the cutoff.
+
+    A bare date counts from the start of its day, so the cutoff's own day passes: the day
+    existed at the cutoff. Rules must drop same-day rows written after the cutoff by their
+    timestamps.
+    """
+    if has_time:
+        return moment > cutoff
+    return moment.date() > cutoff.date()
+
+
+def first_moment(value: object) -> datetime | None:
+    """The first date in a value (string), as UTC; None if it holds none."""
+    if not isinstance(value, str):
+        return None
+    m = _ISO.search(value)
+    if not m:
+        return None
+    parsed = _iso_match(m)
+    return parsed[0] if parsed else None
+
+
+@dataclass(frozen=True)
+class Leak:
+    path: str
+    value: str
+
+
+def scan_for_leaks(
+    data: Json, cutoff: datetime, *, future_keys: frozenset[str] = frozenset()
+) -> list[Leak]:
+    """Every value in ``data`` that holds a date later than ``cutoff``.
+
+    Keys listed in ``future_keys`` (and everything under them) are skipped: they are dates
+    that point forward by nature, such as an option's expiry. Dict keys are checked too.
+    """
+    leaks: list[Leak] = []
+
+    def walk(node: Json, path: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                child = f"{path}.{key}" if path else str(key)
+                if str(key) in future_keys:
+                    continue
+                if any(is_after(m, t, cutoff) for m, t in dates_in(str(key))):
+                    leaks.append(Leak(child, str(key)[:200]))
+                walk(value, child)
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                walk(value, f"{path}.{i}" if path else str(i))
+        elif isinstance(node, str) and any(is_after(m, t, cutoff) for m, t in dates_in(node)):
+            leaks.append(Leak(path or "$", node[:200]))
+
+    walk(data, "")
+    return leaks
+
+
+# --------------------------------------------------------------------------------------
+# Rules
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AsOfRule:
+    """How one kind of read is answered as of a past moment.
+
+    ``source`` is the locator without arguments (``mcp:mingstreet/get_journal``, or a
+    prefix such as ``file:/data/archive/``); ``when`` narrows an MCP rule to calls whose
+    arguments have these values (``{"feature_id": "picks", "dataset": "runs"}``). The most
+    specific matching rule wins (the longest ``source``, then the most ``when`` keys).
+    """
+
+    source: str
+    provenance: Provenance
+    when: Mapping[str, Any] = field(default_factory=dict)
+    args: ArgsRewrite | None = None
+    transform: Transform | None = None
+    future_keys: frozenset[str] = frozenset()
+    note: str = ""
+
+    def matches(self, base: str, arguments: Mapping[str, Any]) -> bool:
+        if self.source.endswith("/") or self.source.endswith(":"):
+            ok = base.startswith(self.source)
+        else:
+            ok = base == self.source
+        return ok and all(arguments.get(k) == v for k, v in self.when.items())
+
+    @property
+    def specificity(self) -> tuple[int, int]:
+        return (len(self.source), len(self.when))
+
+
+def _split(locator: str) -> tuple[str, dict[str, Any], bool]:
+    """(locator without arguments, arguments, is_mcp)."""
+    if locator.startswith("mcp:"):
+        loc = parse_mcp_locator(locator)
+        base = mcp_locator(loc.server, loc.tool)
+        return base, dict(loc.arguments or {}), True
+    return locator.split("?", 1)[0], {}, False
+
+
+def _join(base: str, arguments: Mapping[str, Any], is_mcp: bool, original: str) -> str:
+    if not is_mcp:
+        return original
+    loc = parse_mcp_locator(base)
+    return mcp_locator(loc.server, loc.tool, dict(arguments) or None)
+
+
+def find_rule(rules: Sequence[AsOfRule], locator: str) -> AsOfRule | None:
+    base, arguments, _ = _split(locator)
+    found = [r for r in rules if r.matches(base, arguments)]
+    if not found:
+        return None
+    return max(found, key=lambda r: r.specificity)
+
+
+# -- argument rewrites -----------------------------------------------------------------
+
+
+def day_of(cutoff: datetime) -> str:
+    return cutoff.astimezone(UTC).date().isoformat()
+
+
+def clip_day(arg: str = "date") -> ArgsRewrite:
+    """A per-day dataset: default to the cutoff day; refuse a later day."""
+
+    def rewrite(arguments: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+        out = dict(arguments)
+        given = out.get(arg)
+        if given in (None, ""):
+            out[arg] = day_of(cutoff)
+            return out
+        try:
+            asked = date.fromisoformat(str(given))
+        except ValueError as exc:
+            raise NotAsOfError(f"{arg}={given!r} is not a YYYY-MM-DD day") from exc
+        if asked > cutoff.astimezone(UTC).date():
+            raise NotAsOfError(f"{arg}={given} is after the replay moment ({day_of(cutoff)})")
+        return out
+
+    return rewrite
+
+
+def clip_until(until: str = "until", since: str | None = "since") -> ArgsRewrite:
+    """A history read: ``until`` never later than the cutoff day; ``since`` not after it."""
+
+    def rewrite(arguments: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+        out = dict(arguments)
+        last = cutoff.astimezone(UTC).date()
+        if since and out.get(since) not in (None, ""):
+            try:
+                start = date.fromisoformat(str(out[since]))
+            except ValueError as exc:
+                raise NotAsOfError(f"{since}={out[since]!r} is not a YYYY-MM-DD day") from exc
+            if start > last:
+                raise NotAsOfError(f"{since}={start} is after the replay moment ({last})")
+        given = out.get(until)
+        if given not in (None, ""):
+            try:
+                asked = date.fromisoformat(str(given))
+            except ValueError as exc:
+                raise NotAsOfError(f"{until}={given!r} is not a YYYY-MM-DD day") from exc
+            last = min(last, asked)
+        out[until] = last.isoformat()
+        return out
+
+    return rewrite
+
+
+def refuse_args(*names: str) -> ArgsRewrite:
+    """Refuse calls that pass any of these arguments (they would read later state)."""
+
+    def rewrite(arguments: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+        bad = [n for n in names if arguments.get(n) not in (None, "", False)]
+        if bad:
+            raise NotAsOfError(f"argument(s) {', '.join(bad)} cannot be answered for a past moment")
+        return dict(arguments)
+
+    return rewrite
+
+
+def chain_args(*rewrites: ArgsRewrite) -> ArgsRewrite:
+    def rewrite(arguments: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+        for r in rewrites:
+            arguments = r(arguments, cutoff)
+        return arguments
+
+    return rewrite
+
+
+# -- payload transforms ----------------------------------------------------------------
+
+
+def _get(node: Json, path: str) -> Json:
+    for part in path.split(".") if path else []:
+        if isinstance(node, dict):
+            node = node.get(part)
+        elif isinstance(node, list) and part.lstrip("-").isdigit():
+            idx = int(part)
+            node = node[idx] if -len(node) <= idx < len(node) else None
+        else:
+            return None
+    return node
+
+
+def _set(node: Json, path: str, value: Json) -> None:
+    parts = path.split(".")
+    parent = _get(node, ".".join(parts[:-1]))
+    if isinstance(parent, dict) and parts[-1] in parent:
+        parent[parts[-1]] = value
+
+
+def row_moment(row: Json, keys: Sequence[str]) -> datetime | None:
+    """The first of ``keys`` that holds a date, as UTC."""
+    if not isinstance(row, dict):
+        return None
+    for key in keys:
+        moment = first_moment(row.get(key))
+        if moment is not None:
+            return moment
+    return None
+
+
+def _row_is_after(
+    row: Json, keys: Sequence[str], cutoff: datetime, *, day_ends: bool = False
+) -> bool | None:
+    if not isinstance(row, dict):
+        return None
+    for key in keys:
+        value = row.get(key)
+        if isinstance(value, str):
+            found = dates_in(value)
+            if found:
+                moment, has_time = found[0]
+                if day_ends and not has_time:
+                    # Known only once its day is over (a daily close, a daily index value).
+                    return moment + timedelta(days=1) > cutoff
+                return is_after(moment, has_time, cutoff)
+    return None
+
+
+def keep_rows(path: str, *date_keys: str, day_ends: bool = False) -> Transform:
+    """Keep the rows of the list at ``path`` dated at or before the cutoff.
+
+    A row's date is the first of ``date_keys`` it has. Rows with none (including trim
+    placeholders) are dropped: a row that cannot be placed in time is not shown. With
+    ``day_ends``, a row dated by a bare day (a daily bar, a daily index value) counts as
+    known only at the end of that day (UTC), so the moment's own unfinished day is dropped.
+    """
+
+    def transform(data: Json, cutoff: datetime) -> Json:
+        rows = _get(data, path)
+        if isinstance(rows, list):
+            _set(
+                data,
+                path,
+                [
+                    r
+                    for r in rows
+                    if _row_is_after(r, date_keys, cutoff, day_ends=day_ends) is False
+                ],
+            )
+        return data
+
+    return transform
+
+
+def drop_keys(*keys: str) -> Transform:
+    """Remove these keys wherever they appear (later marks, exits, outcomes)."""
+    names = frozenset(keys)
+
+    def transform(data: Json, cutoff: datetime) -> Json:
+        def walk(node: Json) -> Json:
+            if isinstance(node, dict):
+                return {k: walk(v) for k, v in node.items() if k not in names}
+            if isinstance(node, list):
+                return [walk(v) for v in node]
+            return node
+
+        return walk(data)
+
+    return transform
+
+
+def only_keys(path: str, *keys: str) -> Transform:
+    """Keep only ``keys`` in each row of the list (or the dict) at ``path``: an allowlist,
+    safer than :func:`drop_keys` when later code may add new fields."""
+    allowed = frozenset(keys)
+
+    def transform(data: Json, cutoff: datetime) -> Json:
+        node = _get(data, path)
+        if isinstance(node, list):
+            _set(
+                data,
+                path,
+                [
+                    {k: v for k, v in r.items() if k in allowed} if isinstance(r, dict) else r
+                    for r in node
+                ],
+            )
+        elif isinstance(node, dict):
+            for k in [k for k in node if k not in allowed]:
+                del node[k]
+        return data
+
+    return transform
+
+
+def chain(*transforms: Transform) -> Transform:
+    def transform(data: Json, cutoff: datetime) -> Json:
+        for t in transforms:
+            data = t(data, cutoff)
+        return data
+
+    return transform
+
+
+# --------------------------------------------------------------------------------------
+# The connector
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Refusal:
+    locator: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class ServedRead:
+    locator: str
+    """What the review asked for."""
+    read: str
+    """What was read from the source (arguments clipped)."""
+    provenance: Provenance
+    as_of: datetime | None
+
+
+def _payload_as_of(data: Json) -> datetime | None:
+    scopes = [data] if isinstance(data, dict) else []
+    if isinstance(data, dict):
+        for key in ("results", "data", "meta", "result"):
+            if isinstance(data.get(key), dict):
+                scopes.append(data[key])
+    for scope in scopes:
+        for key in AS_OF_KEYS:
+            moment = first_moment(scope.get(key))
+            if moment is not None:
+                return moment
+    return None
+
+
+def _stamp_as_of(data: Json, cutoff: datetime) -> None:
+    """Rewrite the payload's own as_of keys to the cutoff (for rebuilt items)."""
+    stamp = cutoff.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    scopes = [data] if isinstance(data, dict) else []
+    if isinstance(data, dict):
+        for key in ("results", "data", "meta", "result"):
+            if isinstance(data.get(key), dict):
+                scopes.append(data[key])
+    for scope in scopes:
+        for key in AS_OF_KEYS:
+            if isinstance(scope.get(key), str):
+                scope[key] = stamp
+
+
+class PointInTimeConnector:
+    """A read-only connector that answers only as of ``cutoff`` (see the module docs).
+
+    It exposes only the four read methods of the connector protocol. Every refusal and
+    every served read is recorded in :attr:`refusals` and :attr:`served` for the replay
+    report.
+    """
+
+    def __init__(self, inner: Connector, cutoff: datetime, rules: Sequence[AsOfRule]) -> None:
+        if cutoff.tzinfo is None:
+            raise ValueError("the cutoff must be timezone-aware")
+        self._inner = inner
+        self.cutoff = cutoff.astimezone(UTC)
+        self._rules = list(rules)
+        self.refusals: list[Refusal] = []
+        self.served: list[ServedRead] = []
+
+    @property
+    def name(self) -> str:
+        return self._inner.name
+
+    def info(self) -> ConnectorInfo:
+        inner = self._inner.info()
+        return inner.model_copy(
+            update={
+                "description": f"{inner.description} Replay: answers only as of "
+                f"{self.cutoff.isoformat()}; later data is refused."
+            }
+        )
+
+    def can_read(self, locator: str) -> bool:
+        # Claimed whenever the inner connector can read it, so an uncovered read is refused
+        # with a reason the review can see, instead of looking like a missing connector.
+        return self._inner.can_read(locator)
+
+    async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
+        refs = await self._inner.list_items(locator, limit=limit)
+        return [r for r in refs if find_rule(self._rules, r.locator) is not None]
+
+    def _refuse(self, locator: str, reason: str) -> NotAsOfError:
+        self.refusals.append(Refusal(locator, reason))
+        return NotAsOfError(
+            f"not available as of the replay moment {self.cutoff.isoformat()}: {reason}"
+        )
+
+    async def fetch(self, locator: str) -> FetchedItem:
+        try:
+            base, arguments, is_mcp = _split(locator)
+        except AccessDeniedError as exc:
+            raise self._refuse(locator, str(exc)) from exc
+        rule = find_rule(self._rules, locator)
+        if rule is None:
+            raise self._refuse(locator, f"{base} has no point-in-time rule, so it is not read")
+        if rule.args is not None:
+            try:
+                arguments = rule.args(dict(arguments), self.cutoff)
+            except NotAsOfError as exc:
+                raise self._refuse(locator, str(exc)) from exc
+        read = _join(base, arguments, is_mcp, locator)
+        item = await self._inner.fetch(read)
+        return self._filter(locator, read, rule, item)
+
+    def _filter(self, locator: str, read: str, rule: AsOfRule, item: FetchedItem) -> FetchedItem:
+        data: Json = copy.deepcopy(item.data) if item.data is not None else None
+        if data is None:
+            text = item.text or ""
+            try:
+                data = json.loads(text)
+            except ValueError:
+                data = None
+            if data is None or not isinstance(data, (dict, list)):
+                return self._filter_text(locator, read, rule, item, text)
+        data = drop_keys(*VOLATILE_KEYS)(data, self.cutoff)
+        own = _payload_as_of(data) or item.source.as_of
+        provenance = rule.provenance
+        if provenance is Provenance.DATED:
+            if own is None:
+                raise self._refuse(locator, "the source does not say when its answer is from")
+            if own > self.cutoff:
+                # An archive that runs past the moment (the moment's own day, say) is only
+                # usable if the rule filters it down; it then counts as rebuilt.
+                if rule.transform is None:
+                    raise self._refuse(
+                        locator, f"the source answered as of {own.isoformat()}, after the moment"
+                    )
+                provenance = Provenance.REBUILT
+        if rule.transform is not None:
+            try:
+                data = rule.transform(data, self.cutoff)
+            except NotAsOfError as exc:  # a rule that cannot place the answer in time
+                raise self._refuse(locator, str(exc)) from exc
+        as_of = own
+        if provenance is Provenance.REBUILT:
+            _stamp_as_of(data, self.cutoff)
+            as_of = self.cutoff
+        elif provenance is Provenance.STATIC and own is not None and own > self.cutoff:
+            _stamp_as_of(data, self.cutoff)
+            as_of = None
+        leaks = scan_for_leaks(data, self.cutoff, future_keys=rule.future_keys)
+        if leaks:
+            shown = "; ".join(f"{leak.path}={leak.value[:60]!r}" for leak in leaks[:3])
+            raise self._refuse(
+                locator, f"{len(leaks)} value(s) dated after the moment remain ({shown})"
+            )
+        self.served.append(ServedRead(locator, read, provenance, as_of))
+        return make_item(
+            kind=item.source.kind,
+            locator=read,
+            raw=json.dumps(data, indent=1, ensure_ascii=False, default=str),
+            title=item.source.title,
+            as_of=as_of,
+            media_type="application/json",
+            data=data if isinstance(data, (dict, list)) else None,
+            truncated=item.truncated,
+        )
+
+    def _filter_text(
+        self, locator: str, read: str, rule: AsOfRule, item: FetchedItem, text: str
+    ) -> FetchedItem:
+        if rule.provenance is Provenance.DATED and (
+            item.source.as_of is None or item.source.as_of > self.cutoff
+        ):
+            raise self._refuse(locator, "the source does not show it is from before the moment")
+        later = [m for m, t in dates_in(text) if is_after(m, t, self.cutoff)]
+        if later:
+            raise self._refuse(locator, f"the text names {len(later)} date(s) after the moment")
+        self.served.append(ServedRead(locator, read, rule.provenance, item.source.as_of))
+        return make_item(
+            kind=item.source.kind,
+            locator=read,
+            raw=text,
+            title=item.source.title,
+            as_of=item.source.as_of
+            if item.source.as_of is None or item.source.as_of <= self.cutoff
+            else None,
+            media_type=item.media_type,
+            truncated=item.truncated,
+        )
