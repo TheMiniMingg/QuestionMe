@@ -180,6 +180,10 @@ def backup_run(
     except (BackupError, ArchiveError, UnsafeLocationError) as exc:
         typer.echo(f"Backup failed: {exc}", err=True)
         raise typer.Exit(1) from exc
+    except OSError as exc:  # a file in the way, no permission, a full disk
+        where = f" {exc.filename}" if exc.filename else ""
+        typer.echo(f"Backup failed: cannot write to{where} ({exc.strerror or exc}).", err=True)
+        raise typer.Exit(1) from exc
     if result.export is None:
         typer.echo(f"No backup needed: {result.skipped_reason}")
         return

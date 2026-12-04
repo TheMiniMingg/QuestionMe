@@ -1,6 +1,6 @@
 id = "FIN-OF-004"
 title = "Flow compared by premium or contracts instead of delta"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["dealer_positioning"]
@@ -38,7 +38,7 @@ text = "A directional call rests on premium or contract totals rather than delta
 pattern = "Flow is totalled by {flow_measure}, not delta."
 
 [question]
-pattern = "Weighted by delta, does the flow still point the same way as the premium or contract totals?"
+pattern = "Should this flow be read by share-equivalent delta from now on, and does the trade still stand if the delta total points the other way?"
 why_it_matters = "Premium paid for far out-of-the-money options buys little delta, so premium or contract totals can point the opposite way from the exposure."
 
 [resolving_evidence]

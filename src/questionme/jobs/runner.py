@@ -16,7 +16,7 @@ import logging
 import threading
 from datetime import timedelta
 
-from questionme.review.loop import ReviewLoop
+from questionme.review.loop import ReviewLoop, ReviewStateError
 from questionme.review.service import EngineFactory
 from questionme.schemas import Review, ReviewStatus, utcnow
 from questionme.store import Store, VersionConflictError
@@ -171,6 +171,12 @@ class JobRunner:
             try:
                 engine = self.factory(self.store, review, cancel)
                 return await ReviewLoop(self.store, engine).run(review.id)
+            except ReviewStateError:
+                latest = self.store.reviews.get(review.id)
+                if latest is not None and latest.status is ReviewStatus.CANCELLED:
+                    return latest  # cancelled (Ctrl+C) while its engine was being built
+                log.exception("review %s could not start", review.id)
+                return latest
             except Exception as exc:
                 log.exception("review %s could not start", review.id)
                 try:

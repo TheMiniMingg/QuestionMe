@@ -54,6 +54,8 @@ _BIDI = {
 }
 # Unicode "tag" characters (U+E0000..U+E007F) can carry invisible ASCII text.
 _TAG_RANGE = range(0xE0000, 0xE0080)
+#: Every hidden or reordering character above, for a fast ``re.sub``.
+HIDDEN_CHARS = re.compile("[" + "".join(sorted(_INVISIBLE | _BIDI)) + "\U000e0000-\U000e007f]")
 
 
 @dataclass(frozen=True)

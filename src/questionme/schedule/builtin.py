@@ -21,7 +21,7 @@ from questionme.schedule.cadence import daily, monthly
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import Job, JobContext, JobResult
 from questionme.schedule.settings import ScheduleSettings
-from questionme.schedule.sweeps import pop_digest_sections, run_sweep
+from questionme.schedule.sweeps import clear_digest_sections, digest_sections, run_sweep
 from questionme.schedule.top_picks import run_top_picks
 from questionme.schemas import Delivery, DeliveryKind, JobRunStatus
 
@@ -30,6 +30,9 @@ async def run_digest(ctx: JobContext) -> JobResult:
     from questionme.schedule.delivery import NullNotifier
     from questionme.schedule.digest import build_and_send
 
+    # The sweeps' sections are cleared only once the digest is out: a digest that fails
+    # leaves them for the next one instead of losing them.
+    sections = digest_sections(ctx.store)
     sent = build_and_send(
         ctx.store,
         ctx.settings,
@@ -37,8 +40,9 @@ async def run_digest(ctx: JobContext) -> JobResult:
         now=ctx.now,
         job_run_id=ctx.run.id,
         base=ctx.base,
-        extra_sections=pop_digest_sections(ctx.store),
+        extra_sections=sections,
     )
+    clear_digest_sections(ctx.store, sections)
     ctx.deliveries.append(sent.id)
     return JobResult(summary=f"digest with {len(sent.question_ids)} question(s): {sent.path}")
 

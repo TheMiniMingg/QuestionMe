@@ -243,7 +243,7 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
     error: str | None = None
     result: JobResult | None = None
     try:
-        if job.needs_reviews:
+        if job.needs_reviews and job.engine_check_first:
             from questionme.review.service import get_engine_factory
 
             get_engine_factory()  # fail before the job records anything it cannot review
@@ -589,6 +589,9 @@ async def tick_async(
             if only is not None and job.name != only:
                 continue
             if not job.enabled(settings):
+                # Slots that pass while a job is off are not missed: when it is switched
+                # back on it starts from now, as on a fresh install.
+                state_set(store, job.name, "_last_seen", now.isoformat())
                 continue
             try:
                 await run_job(rt, job, report)
@@ -633,15 +636,25 @@ async def _run_now(
         raise JobError(f"no job named {job_name!r}")
     settings = settings or load_schedule_settings(base)
     now = now or utcnow()
+    sources: frozenset[str] | None = None
+    if fetcher is None:
+        fetcher, sources = default_source()
     rt = Runtime(
         store,
         settings,
         MarketCalendar(settings.extra_closures),
         notifier or default_notifier(settings.notifications),
-        fetcher if fetcher is not None else default_fetcher(),
+        fetcher,
         base,
         now,
+        sources=sources,
     )
+    if not rt.connected(job.needs_source):
+        # As the tick does: not set up is not a failure, so nothing is recorded or told.
+        raise JobError(
+            f"{job.name} needs {job.needs_source}, which is not connected yet; "
+            "connect it with `questionme setup`"
+        )
     run = store.job_runs.add(
         JobRun.for_slot(
             job.name,

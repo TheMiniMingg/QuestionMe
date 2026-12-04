@@ -1,6 +1,6 @@
 id = "FIN-MR-003"
 title = "A stock-bond hedge that assumes the correlation stays negative"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["correlation_and_volatility"]
@@ -44,7 +44,7 @@ text = "The hedge relies on a negative correlation that history shows has turned
 pattern = "Relies on bonds offsetting stocks: {relies_on_negative_stock_bond_correlation}. Highest rolling one-year correlation in history: {max_rolling_correlation}. Joint-loss scenario tested: {positive_correlation_tested}."
 
 [question]
-pattern = "How large is the loss if stocks and bonds fall together, as they have when inflation was the main risk?"
+pattern = "Is the portfolio sized for a period when stocks and bonds fall together, as they have when inflation was the main risk?"
 why_it_matters = "The stock-bond correlation has changed sign over the decades; when inflation drives markets, bonds and stocks can fall at the same time and the hedge fails."
 
 [resolving_evidence]

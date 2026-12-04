@@ -22,6 +22,7 @@ from questionme.schemas import (
 from questionme.store import (
     LATEST_VERSION,
     AppendOnlyError,
+    DatabaseDamagedError,
     DuplicateRecordError,
     RecordNotFoundError,
     SchemaTooNewError,
@@ -85,6 +86,27 @@ def test_refuses_a_database_from_a_newer_questionme(isolated_data_dir: Path) -> 
         s.execute(f"PRAGMA user_version = {LATEST_VERSION + 1}")
     with pytest.raises(SchemaTooNewError):
         Store.open()
+
+
+def test_a_damaged_database_is_refused_with_a_clear_error_and_left_as_is(
+    isolated_data_dir: Path,
+) -> None:
+    # Sweep 2: a damaged or truncated file raised a bare sqlite3.DatabaseError ("file is not
+    # a database") and leaked the connection.
+    with Store.open() as s:
+        for i in range(300):
+            s.targets.add(target(f"/tmp/fake-{i}"))
+        s.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    db = isolated_data_dir / "questionme.db"
+    with db.open("r+b") as fh:
+        fh.truncate(db.stat().st_size // 2)
+    with pytest.raises(DatabaseDamagedError, match="questionme import"):
+        Store.open()
+    junk = b"not a database at all" * 100
+    db.write_bytes(junk)
+    with pytest.raises(DatabaseDamagedError, match="cannot be read"):
+        Store.open()
+    assert db.read_bytes() == junk  # nothing was overwritten
 
 
 def test_refuses_a_data_folder_inside_a_git_repo(tmp_path: Path) -> None:

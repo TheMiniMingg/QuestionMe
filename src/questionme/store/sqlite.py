@@ -73,6 +73,10 @@ class AppendOnlyError(StoreError):
     """Responses, exam results and cost records are never updated in place."""
 
 
+class DatabaseDamagedError(StoreError):
+    """The database file is damaged, truncated or not a SQLite database."""
+
+
 class SchemaTooNewError(StoreError):
     """The database was written by a newer QuestionMe than this one."""
 
@@ -302,15 +306,33 @@ def connect(path: Path) -> sqlite3.Connection:
         isolation_level=None,  # we manage transactions explicitly
         check_same_thread=False,
     )
-    conn.row_factory = sqlite3.Row
-    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
-    mode = conn.execute("PRAGMA journal_mode = WAL").fetchone()[0]
-    if str(mode).lower() != "wal":
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        mode = conn.execute("PRAGMA journal_mode = WAL").fetchone()[0]
+        if str(mode).lower() != "wal":
+            raise StoreError(f"could not switch {path} to WAL mode (got {mode!r})")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA foreign_keys = ON")
+    except BaseException as exc:
         conn.close()
-        raise StoreError(f"could not switch {path} to WAL mode (got {mode!r})")
-    conn.execute("PRAGMA synchronous = NORMAL")
-    conn.execute("PRAGMA foreign_keys = ON")
+        raise _damaged(path, exc) from exc
     return conn
+
+
+def _damaged(path: Path, exc: BaseException) -> BaseException:
+    """A clear error for a database file SQLite cannot read (damaged, truncated, not SQLite).
+
+    Busy and locked errors (``OperationalError``) and our own errors pass through unchanged.
+    """
+    if type(exc) is sqlite3.DatabaseError:
+        return DatabaseDamagedError(
+            f"{path} cannot be read as a QuestionMe database ({exc}). Nothing was changed. "
+            "Move the file aside (keep it: it may be recoverable with `sqlite3 .recover`), "
+            "then restore an export or backup with `questionme import`, or start with an empty "
+            "data folder."
+        )
+    return exc
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
@@ -397,9 +419,12 @@ class Store:
         conn = connect(path)
         try:
             migrate(conn)
-        except BaseException:
+        except BaseException as exc:
             conn.close()
-            raise
+            damaged = _damaged(path, exc)
+            if damaged is exc:
+                raise
+            raise damaged from exc
         return cls(conn, path)
 
     def close(self) -> None:

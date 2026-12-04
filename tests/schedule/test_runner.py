@@ -199,6 +199,31 @@ def test_disabled_jobs_do_not_run() -> None:
         assert rec.slots == []
 
 
+def test_switching_a_job_back_on_does_not_report_the_days_it_was_off_as_missed() -> None:
+    # Sweep 2: a disabled job kept its old `_last_seen`, so switching it back on recorded
+    # every slot of up to 14 days as missed ("the computer was asleep or off") with a notice.
+    rec = Recorder()
+    j = job(run=rec, catch_up=timedelta(hours=1))
+    off = ScheduleSettings(enabled={"demo": False})
+    with Store.open() as store:
+        run_tick(store, at(8, 0), [j])
+        for day in range(1, 7):  # the scheduler kept ticking while the job was off
+            tick(
+                store,
+                now=at(8, 0, THU + timedelta(days=day)),
+                settings=off,
+                jobs=[j],
+                notifier=NullNotifier(),
+                fetcher=None,
+                launcher=lambda rid: None,
+            )
+        report = run_tick(store, at(9, 10, THU + timedelta(days=6)), [j])
+        assert not report.missed
+        assert store.job_runs.count(job="demo", status="missed") == 0
+        assert store.deliveries.count(kind=DeliveryKind.NOTICE.value) == 0
+        assert rec.slots == [at(9, 0, THU + timedelta(days=6))]
+
+
 def test_first_look_runs_a_slot_that_just_passed() -> None:
     rec = Recorder()
     with Store.open() as store:
@@ -274,6 +299,16 @@ def test_a_job_that_queues_reviews_fails_clearly_without_a_model() -> None:
         assert store.deliveries.find(
             kind=DeliveryKind.NOTICE.value, status=DeliveryStatus.PENDING.value
         )
+
+
+def test_watch_jobs_with_nothing_watched_do_not_fail_without_a_model() -> None:
+    from questionme.schedule.watch import CHANGE_TRIGGERS, WEEKLY_DEEP_REVIEW
+
+    with Store.open() as store:
+        for j in (CHANGE_TRIGGERS, WEEKLY_DEEP_REVIEW):
+            run_now(store, j.name, jobs=[j], fetcher=None, notifier=NullNotifier())
+            (run,) = store.job_runs.find(job=j.name)
+            assert run.status is JobRunStatus.SKIPPED, run.error
 
 
 def test_many_missed_slots_make_one_notice_and_urgent_notices_wait_out_quiet_hours() -> None:

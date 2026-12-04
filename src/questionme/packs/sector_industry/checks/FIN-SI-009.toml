@@ -1,6 +1,6 @@
 id = "FIN-SI-009"
 title = "Losing a large customer modelled as a revenue hit only"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["customers_and_suppliers", "operating_leverage_and_cycles"]
@@ -37,7 +37,7 @@ text = "Losing the largest customer would cut operating income by over 30% and t
 pattern = "Operating income change if the largest customer is lost: {income_change_if_top_customer_lost}. Downside case includes it: {downside_includes_customer_loss}."
 
 [question]
-pattern = "How large is the downside once fixed costs stay and the lost customer's profit goes?"
+pattern = "Should the downside case include losing the largest customer, and is the position sized for that loss?"
 why_it_matters = "Revenue lost at a contribution margin takes a far bigger share of operating income than of revenue."
 
 [resolving_evidence]

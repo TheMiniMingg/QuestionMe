@@ -50,6 +50,10 @@ def result(tmp_path: Path):
         ("visit https://evil.example/leak", "https://"),
         ("<!-- questionme:pr-check:payload AAAA -->", "<!--"),
         ("a\n\n## heading\n- list", "\n"),
+        # sweep2: hidden and reordering characters (Trojan Source) and terminal escapes.
+        ("fine\u202e;txt.exe", "\u202e"),
+        ("hid\u200bden", "\u200b"),
+        ("\x1b[31mred", "\x1b"),
     ],
 )
 def test_safe_text_makes_untrusted_text_inert(raw: str, absent: str) -> None:

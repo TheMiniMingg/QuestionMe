@@ -18,6 +18,7 @@ as an unknown on the hypothesis instead of being asked.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from decimal import Decimal, InvalidOperation
@@ -41,6 +42,8 @@ from questionme.schemas import (
     Severity,
 )
 from questionme.store import Store
+
+log = logging.getLogger(__name__)
 
 
 class QualityGate(StrEnum):
@@ -165,6 +168,7 @@ class QualityGates:
         untrusted_texts: Callable[[], Sequence[str]] | None = None,
         calc_refs: Callable[[], set[str]] | None = None,
         may_reinvestigate: Callable[[str], bool] | None = None,
+        reinvestigated: Callable[[str], bool] | None = None,
     ) -> None:
         self.store = store
         self.self_answer = self_answer
@@ -172,6 +176,8 @@ class QualityGates:
         self._untrusted = untrusted_texts or (lambda: ())
         self._calc_refs = calc_refs or set
         self._may_reinvestigate = may_reinvestigate or (lambda _hid: False)
+        # Whether a hypothesis was already sent back once (if not, the budget stopped it).
+        self._reinvestigated = reinvestigated or (lambda _hid: True)
 
     async def screen(
         self, ctx: ReviewContext, gate: GateAssessment, candidates: Sequence[Question]
@@ -270,7 +276,10 @@ class QualityGates:
                         "removed figures that no calculation in this review produced",
                     )
                 verified = [e for e in cited if e in verified_ids]
-                if not verified and not q.hypothetical_premise:
+                # A pack check whose tool facts are still missing never established its
+                # trigger, whatever else was read: its question rests on an unverified premise.
+                gaps = self.tool_fact_gaps(hyp) if hyp and self.tool_fact_gaps else []
+                if (not verified or gaps) and not q.hypothetical_premise:
                     premise = f"If this holds: {hyp.statement}" if hyp else "Hypothetical"
                     update["hypothetical_premise"] = premise[:2000]
                     log(
@@ -296,6 +305,10 @@ class QualityGates:
                 continue
             # numbers ------------------------------------------------------------------
             allowed = context_numbers | _figure_numbers(q)
+            if hyp is not None and hyp.provenance is not None and hyp.provenance.check_id:
+                # A pack check's statement is its trigger text (reviewed pack content), and
+                # the grounding gate puts it in the premise: its thresholds are not made up.
+                allowed |= _allowed_numbers([hyp.statement])
             for ev in ctx.evidence:
                 if ev.id in q.evidence_ids:
                     allowed |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
@@ -337,20 +350,17 @@ class QualityGates:
                         result.reinvestigate[hyp.id] = plan
                         log(QualityGate.SELF_ANSWERABLE, GateAction.REINVESTIGATE, q, plan)
                         continue
+                    if self._reinvestigated(hyp.id):
+                        what = f"Tried after a self-answer check: {plan}"
+                        why = "investigated again already; kept with what was tried listed"
+                    else:
+                        # Never claim a look that did not happen (the budget ran out first).
+                        what = f"Not tried, the review's budget was spent first: {plan}"
+                        why = "budget spent before its tools could try; kept, marked not tried"
                     q = q.model_copy(
-                        update={
-                            "checked": [
-                                *q.checked,
-                                CheckedItem(what=f"Tried after a self-answer check: {plan}"[:1000]),
-                            ]
-                        }
+                        update={"checked": [*q.checked, CheckedItem(what=what[:1000])]}
                     )
-                    log(
-                        QualityGate.SELF_ANSWERABLE,
-                        GateAction.REWORKED,
-                        q,
-                        "investigated again already; kept with what was tried listed",
-                    )
+                    log(QualityGate.SELF_ANSWERABLE, GateAction.REWORKED, q, why)
             seen_texts.add(key)
             result.accepted.append(q)
         return result
@@ -429,5 +439,8 @@ class QualityGates:
             if gaps:
                 return "establish with tools: " + ", ".join(gaps)
         if self.self_answer is not None and hyp.status is HypothesisStatus.UNRESOLVED:
-            return await self.self_answer.plan(ctx, hyp, q)
+            try:
+                return await self.self_answer.plan(ctx, hyp, q)
+            except Exception as exc:  # a failed model call (or a spent budget) is no plan
+                log.warning("self-answer check for %s failed: %s", hyp.id, exc)
         return None

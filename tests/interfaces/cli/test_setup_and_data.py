@@ -179,6 +179,11 @@ def test_export_import_backup_bundle_and_costs(
     result = invoke("backup", "run", "--to", str(tmp_path / "backups"))
     assert result.exit_code == 0, result.output
     assert "Backed up 2 records" in result.output
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("x")
+    result = invoke("backup", "run", "--to", str(blocker))  # was a FileExistsError traceback
+    assert result.exit_code == 1, result.output
+    assert "Backup failed: cannot write to" in result.output
 
     result = invoke("bundle", "--out", str(tmp_path / "bundle.zip"))
     assert result.exit_code == 0, result.output

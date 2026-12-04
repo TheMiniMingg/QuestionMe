@@ -1,6 +1,6 @@
 id = "FIN-OM-006"
 title = "Stakes raised on a record too short to tell skill"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["testing_an_edge"]
@@ -43,7 +43,7 @@ text = "Stakes go up while the record cannot rule out a losing win rate."
 pattern = "Raising stakes: {raising_stakes}. Lower bound of win rate: {win_rate_lower_bound}. Break-even: {breakeven_win_rate}."
 
 [question]
-pattern = "How many more bets would the record need before its worst plausible win rate still breaks even?"
+pattern = "Should stakes stay flat until the record's worst plausible win rate clears break-even?"
 why_it_matters = "A short winning run is consistent with no edge; sizing up on it raises the chance of ruin."
 
 [resolving_evidence]

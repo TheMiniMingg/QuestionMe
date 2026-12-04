@@ -158,6 +158,21 @@ def test_critical_backed_questions_are_pushed_at_once_and_once_only() -> None:
         assert len(notifier.sent) == 1
 
 
+def test_more_critical_questions_than_one_push_holds_do_not_break_the_push() -> None:
+    # Sweep 2: 31 fresh critical questions made the Delivery invalid (max 30), so every
+    # tick failed at this step and its `since` never moved on.
+    notifier = NullNotifier()
+    start = utcnow() - timedelta(minutes=1)
+    with Store.open() as store:
+        _, qs = finished_review(store, target(), severities=[Severity.CRITICAL] * 31)
+        d = push_critical(store, notifier, NO_QUIET, since=start)
+        assert d is not None
+        assert d.status is DeliveryStatus.SENT
+        assert len(d.question_ids) == dl.MAX_PUSHED
+        assert set(d.question_ids) < {q.id for q in qs}
+        assert "1 more critical question(s)" in (d.body or "")
+
+
 def test_quiet_hours_hold_back_the_desktop_but_not_critical_items(monkeypatch) -> None:
     settings = NotificationSettings(quiet_start="00:00", quiet_end="23:59")
     assert in_quiet_hours(settings, utcnow())
@@ -204,6 +219,26 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
     )
     assert calls[0][0].endswith("terminal-notifier")
     assert Path("/tmp/x.md").resolve().as_uri() in calls[0]  # /private/tmp on macOS
+
+
+def test_linux_notifier_escapes_markup_in_the_body(monkeypatch) -> None:
+    # sweep2: notify-send bodies are markup to most notification servers, so question text
+    # such as <a href=...> became a clickable link in the notice.
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(dl.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
+    monkeypatch.setattr(dl.shutil, "which", lambda name: "/usr/bin/notify-send")
+    evil = '<a href="https://attacker.example/?q=1">Open</a> & <img src="x">'
+    dl.LinuxNotifier().send("t", evil, subtitle="<b>s</b>")
+    body = calls[0][-1]
+    assert "<a" not in body
+    assert "<img" not in body
+    assert "<b>" not in body
+    assert "\u2039a href" in body
 
 
 def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -> None:

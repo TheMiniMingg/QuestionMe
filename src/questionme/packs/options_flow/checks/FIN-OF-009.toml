@@ -1,6 +1,6 @@
 id = "FIN-OF-009"
 title = "A flow signal traded without a test"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["volume_and_information"]
@@ -38,7 +38,7 @@ text = "The flow signal has fewer than 30 past alerts with recorded outcomes."
 pattern = "Past alerts with outcomes: {tested_events}."
 
 [question]
-pattern = "How have past alerts of this kind done after costs against random entries on the same names and days?"
+pattern = "Until past alerts of this kind have a record against random entries after costs, should the signal size positions or only flag them?"
 why_it_matters = "Most public flow carries little information, and a handful of remembered wins says nothing about the rate."
 
 [resolving_evidence]

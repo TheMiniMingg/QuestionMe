@@ -20,6 +20,7 @@ from questionme.prcheck.payload import (
     block,
     fit,
 )
+from questionme.review.untrusted import clean
 from questionme.schemas import DOMAIN_INFO, Domain, Question, Severity
 
 _WORD_JOINER = "⁠"
@@ -28,7 +29,7 @@ _MD_SPECIAL = re.compile(r"([\\`*_\[\]()!|~>])")
 
 def safe_text(text: str, limit: int = 1000) -> str:
     """One line of untrusted text, made inert for GitHub Markdown."""
-    text = " ".join(text.split())
+    text = " ".join(clean(text).split())  # no hidden, reordering or control characters
     if len(text) > limit:
         text = text[: limit - 3] + "..."
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -44,7 +45,7 @@ def safe_text(text: str, limit: int = 1000) -> str:
 def code_text(text: str, limit: int = 200) -> str:
     """Untrusted text for inside a code span: no backticks, no line breaks, no escapes
     (GitHub shows backslashes inside code spans literally)."""
-    text = " ".join(text.replace("`", "'").split())
+    text = " ".join(clean(text).replace("`", "'").split())
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 

@@ -136,6 +136,8 @@ class AdjustedOutput(CalcOutput):
     gap_share_total: float | None
     """Total gap / |total adjusted|: the share of adjusted earnings the adjustments make."""
     recurring_categories: list[str]
+    recurring_category_count: int
+    """How many categories recur (the count checks compare; the list names them)."""
     recurring_adjustment_share: float | None
     """Share of all upward adjustments that come from recurring categories."""
     excludes_sbc: bool
@@ -182,6 +184,7 @@ def adjusted_vs_reported(inputs: AdjustedInput) -> AdjustedOutput:
         gap_total=adj - rep,
         gap_share_total=(adj - rep) / abs(adj) if adj != 0 else None,
         recurring_categories=recurring,
+        recurring_category_count=len(recurring),
         recurring_adjustment_share=(
             sum(up_by_cat.get(c, 0.0) for c in recurring) / up_total if up_total > 0 else None
         ),

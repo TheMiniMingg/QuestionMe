@@ -341,9 +341,7 @@ class McpConnector:
             own = _own_error(exc)
             if own is not None:
                 raise own from None
-            raise ConnectorError(
-                f"MCP server {self.config.name} failed: {type(exc).__name__}"
-            ) from exc
+            raise ConnectorError(_failure(self.config.name, exc)) from exc
 
     # -- Connector protocol -------------------------------------------------------------
 
@@ -487,6 +485,29 @@ class McpReader:
             media_type="application/json",
             data=rows,
         )
+
+
+def _failure(server: str, exc: BaseException) -> str:
+    """Why a session failed, by error type only (an error's text may come from the server).
+
+    The MCP SDK wraps transport errors in task-group exception groups; the one inside is
+    what says whether the network, the address or the sign-in is the problem.
+    """
+    while isinstance(exc, BaseExceptionGroup) and len(exc.exceptions) == 1:
+        exc = exc.exceptions[0]
+    name = type(exc).__name__
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        hint = " (sign in again with `questionme setup`)" if code in (401, 403) else ""
+        return f"MCP server {server} answered HTTP {code}{hint}"
+    if isinstance(exc, httpx.TimeoutException):
+        return f"MCP server {server} did not answer in time ({name})"
+    if isinstance(exc, httpx.TransportError):
+        return (
+            f"MCP server {server} could not be reached ({name}): check the network "
+            "connection and the server's address in settings"
+        )
+    return f"MCP server {server} failed: {name}"
 
 
 def _own_error(exc: BaseException) -> ConnectorError | None:

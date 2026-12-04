@@ -195,6 +195,11 @@ def rare_event(ctx: GenContext) -> ItemDraft:
         "stats.conditional_vs_base_rate",
         {"both": tp, "condition_only": fp, "outcome_only": fn, "neither": tn},
     )
+    lo, diff = out["difference_lower"], out["difference"]
+    if lo is not None and diff is not None and abs(lo) < 0.15 * (diff - lo):
+        # Within about 0.3 standard errors of zero, the interval method chosen
+        # (Wald, Newcombe, exact) decides the flag; keep draws where it does not.
+        raise ExamGenerationError("interval bound too close to zero")
     return ItemDraft(
         prompt=(
             "A model flags days before a large move. Its confusion matrix on held-out days is "
@@ -223,7 +228,10 @@ def rare_event(ctx: GenContext) -> ItemDraft:
             flag(
                 "beats_base_rate",
                 bool(out["difference_lower"] is not None and out["difference_lower"] > 0),
-                describe="true if flagged days move more often than unflagged days (95% level)",
+                describe=(
+                    "true if flagged days move more often than unflagged days (lower end of "
+                    "the 95% normal-approximation interval for the difference above 0)"
+                ),
             ),
         ],
     )

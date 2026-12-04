@@ -509,3 +509,46 @@ def test_pattern_day_trader_applies_the_six_percent_test() -> None:
     assert out["flagged"] is False
     quiet = {d: 10 for d in busy}
     assert run("account.pattern_day_trader", {**base, "total_trades": quiet})["flagged"] is True
+
+
+def test_wash_sale_rest_of_the_same_purchase_is_not_a_replacement() -> None:
+    # Rev. Rul. 56-602: selling part of one purchase at a loss within 30 days of buying it
+    # is not a wash sale on account of the shares kept from that purchase.
+    trades = [
+        {"date": "2025-01-02", "symbol": "X", "side": "buy", "quantity": 200, "price": 50},
+        {"date": "2025-01-10", "symbol": "X", "side": "sell", "quantity": 100, "price": 40},
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["total_loss"] == pytest.approx(1000)
+    assert out["disallowed_loss"] == 0
+    assert out["wash_sales"] == 0
+    # A separate purchase inside the window still washes the loss.
+    trades.insert(
+        1, {"date": "2025-01-05", "symbol": "X", "side": "buy", "quantity": 100, "price": 45}
+    )
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["disallowed_loss"] == pytest.approx(1000)
+
+
+def test_wash_sale_from_two_purchases_is_still_washed_by_the_second() -> None:
+    # Selling across two purchases: the newer one, bought inside the window, still
+    # replaces shares sold from the older one.
+    trades = [
+        {"date": "2025-01-02", "symbol": "X", "side": "buy", "quantity": 100, "price": 50},
+        {"date": "2025-03-02", "symbol": "X", "side": "buy", "quantity": 100, "price": 40},
+        {"date": "2025-03-10", "symbol": "X", "side": "sell", "quantity": 110, "price": 30},
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["total_loss"] == pytest.approx(2100)
+    assert out["disallowed_loss"] > 0
+    assert out["wash_sales"] == 1
+
+
+def test_pattern_day_trader_warns_once_finra_replaced_the_rule() -> None:
+    before = ex("account.pattern_day_trader")
+    assert before["warnings"] == []
+    after = run(
+        "account.pattern_day_trader",
+        {**EXAMPLES["account.pattern_day_trader"], "as_of": "2026-06-04"},
+    )
+    assert any("26-10" in w for w in after["warnings"])

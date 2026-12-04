@@ -1,6 +1,6 @@
 id = "FIN-OF-007"
 title = "Unusual volume judged against a short baseline"
-version = "0.1.0"
+version = "0.1.1"
 severity = "low"
 kind = "data_quality"
 knowledge = ["volume_and_information"]
@@ -37,7 +37,7 @@ text = "Volume is called unusual against fewer than 20 sessions."
 pattern = "Baseline length: {baseline_days} trading days."
 
 [question]
-pattern = "Against a longer baseline that includes past earnings and expiry weeks, is this volume still unusual?"
+pattern = "Should alerts be judged against a baseline that covers past earnings and expiry weeks before volume is called unusual?"
 why_it_matters = "Option volume swings with expiries, events and the stock's own volume; a short baseline makes ordinary days look unusual."
 
 [resolving_evidence]

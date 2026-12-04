@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -277,6 +278,39 @@ def test_missing_http_secret_fails_without_contacting_anyone() -> None:
     with pytest.raises(ConnectorError, match="not set"):
         asyncio.run(conn.fetch(mcp_locator("remote", "get_feature", {"feature_id": "x"})))
     assert conn.info().sends_content_to == ["mcp.invalid"]
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (httpx.ConnectError("no route"), "could not be reached (ConnectError)"),
+        (httpx.ReadTimeout("slow"), "did not answer in time"),
+        (
+            httpx.HTTPStatusError(
+                "denied",
+                request=httpx.Request("POST", "https://mcp.invalid/mcp"),
+                response=httpx.Response(401),
+            ),
+            "HTTP 401 (sign in again",
+        ),
+        (RuntimeError("server text"), "failed: RuntimeError"),
+    ],
+)
+def test_a_session_failure_names_its_cause(error: Exception, expected: str) -> None:
+    # Network down: the SDK wraps the transport error in an exception group, and the
+    # message used to say only "failed: ExceptionGroup".
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def broken():  # type: ignore[no-untyped-def]
+        raise BaseExceptionGroup("unhandled errors in a TaskGroup", [error])
+        yield
+
+    conn = McpConnector(config(), session_factory=broken)
+    with pytest.raises(ConnectorError) as caught:
+        asyncio.run(conn.fetch(mcp_locator("fake", "get_feature", {"feature_id": "x"})))
+    assert expected in str(caught.value)
+    assert "server text" not in str(caught.value)  # the error's own text is not repeated
 
 
 def test_stdio_server_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:

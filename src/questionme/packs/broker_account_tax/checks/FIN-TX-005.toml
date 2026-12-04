@@ -1,6 +1,6 @@
 id = "FIN-TX-005"
 title = "Sixty/forty tax assumed for a contract that does not get it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["holding_periods"]
@@ -43,7 +43,7 @@ text = "The estimate uses 60/40 treatment for a contract on a stock, an ETF or a
 pattern = "60/40 assumed: {assumes_1256}. Narrow underlying: {underlying_is_single_stock_or_narrow_index}. Tax understated by: {tax_difference}."
 
 [question]
-pattern = "Is this contract really a section 1256 contract, and does the trade still work at the short-term rate?"
+pattern = "Does this contract really get the futures tax treatment the estimate assumes, and does the trade still work at the short-term rate?"
 why_it_matters = "Options on single stocks and ETFs are taxed on the holding period, so short trades pay the full ordinary rate."
 
 [resolving_evidence]

@@ -96,6 +96,10 @@ class Job:
     """Tell the user at once (desktop) when a run fails or is missed, not only in the digest."""
     needs_reviews: bool = False
     """The job queues reviews, so it fails clearly when no model is set up."""
+    engine_check_first: bool = True
+    """With ``needs_reviews``: check for a model before the job runs. Off for jobs that often
+    have nothing to review (watch jobs with no watched target): they check when they queue one,
+    so a user who watches nothing and has no model set up does not get a failure every tick."""
     needs_source: str | None = None
     """A connector the job reads, such as ``mcp:mingstreet``. While it is not connected the
     job's slots are recorded as skipped, quietly: not set up is not a failure."""

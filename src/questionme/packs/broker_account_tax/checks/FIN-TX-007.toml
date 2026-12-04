@@ -1,10 +1,10 @@
 id = "FIN-TX-007"
 title = "A day-trading plan that trips the pattern day trader rule"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["margin_and_accounts"]
-sources = ["finra-day-trading", "finra-4210"]
+sources = ["finra-day-trading", "finra-4210", "finra-rn-26-10"]
 
 [applies_when]
 text = "A strategy or journal that opens and closes positions the same day in a margin account."
@@ -26,6 +26,7 @@ description = "Margin account equity."
 steps = [
   "Count day trades in rolling five-business-day windows.",
   "Compare equity with the 25,000 minimum.",
+  "Note that FINRA replaced the rule from 2026-06-04 and brokers may phase in until 2027-10-20.",
 ]
 calcs = ["pattern_day_trader"]
 
@@ -37,8 +38,8 @@ text = "Four or more day trades in five business days with equity under 25,000."
 pattern = "Most day trades in five days: {max_day_trades_in_five_days}. Equity: {account_equity}."
 
 [question]
-pattern = "What happens to the strategy when the account is restricted from day trading for 90 days?"
-why_it_matters = "The flag freezes day trading until equity is restored, which can strand open trades."
+pattern = "If this broker still applies the pattern day trader rule, which FINRA has replaced with intraday margin standards during a phase-in, what happens to the strategy if the account is restricted from day trading for ninety days?"
+why_it_matters = "The flag freezes day trading until equity is restored, which can strand open trades. FINRA replaced the rule from 2026-06-04, and brokers may keep it until 2027-10-20."
 
 [resolving_evidence]
 text = "Equity above the minimum, a cash account with settled funds, or a slower trade rate."

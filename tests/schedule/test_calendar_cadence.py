@@ -126,3 +126,21 @@ def test_latest_slot_within_a_lookback() -> None:
         2026, 12, 7, 8, 45, tzinfo=MARKET_TZ
     )
     assert cadence.latest(now.replace(hour=8), CAL, lookback=timedelta(hours=3)) is None
+
+
+@pytest.mark.parametrize("bad", ["3:30pm", "25:00", "08:60", "noon"])
+def test_a_bad_job_time_is_refused_when_the_settings_are_read(tmp_path, bad: str) -> None:
+    # Sweep 2: a bad sweep or Top Picks time used to load fine, then failed that job at
+    # every tick (no notice) and made `schedule status` crash.
+    from questionme.schedule.settings import (
+        ScheduleSettingsError,
+        load_schedule_settings,
+        schedule_settings_path,
+    )
+
+    path = schedule_settings_path(tmp_path)
+    path.write_text(f'{{"sweep": {{"times": ["08:15", "{bad}"]}}}}', encoding="utf-8")
+    with pytest.raises(ScheduleSettingsError, match="time of day"):
+        load_schedule_settings(tmp_path)
+    path.write_text('{"top_picks": {"times": ["11:00", "9", "3:05"]}}', encoding="utf-8")
+    assert load_schedule_settings(tmp_path).top_picks.times == ["11:00", "09:00", "03:05"]

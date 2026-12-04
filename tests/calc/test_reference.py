@@ -155,6 +155,16 @@ def test_no_arbitrage_flags_planted_butterfly() -> None:
     assert below.inputs_outside_bounds == 1
 
 
+def test_no_arbitrage_american_put_spread_bound_is_not_discounted() -> None:
+    # Deep in the money, both American puts are worth exercise value: 50 and 60.
+    q = {"spot": 50, "time_to_expiry": 1.0, "rate": 0.05, "option_type": "put"}
+    amer = [{**q, "style": "american", "strike": 100, "price": 50.0},
+            {**q, "style": "american", "strike": 110, "price": 60.0}]  # fmt: skip
+    assert run("options.no_arbitrage_bounds", quotes=amer).vertical_violations == 0
+    euro = [{**v, "style": "european"} for v in amer]
+    assert run("options.no_arbitrage_bounds", quotes=euro).vertical_violations == 1
+
+
 def test_taylor_error_grows_with_move() -> None:
     leg = {"kind": "call", "quantity": -10, "strike": 100, "time_to_expiry": 0.1, "vol": 0.3,
            "entry_price": 4.0}  # fmt: skip

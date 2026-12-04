@@ -1,6 +1,6 @@
 id = "FIN-IO-005"
 title = "Running costs that outgrow the budget"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["cost_and_expiry"]
@@ -11,10 +11,16 @@ text = "A system with usage-based costs (compute, data, model calls)."
 target_tags = ["system", "pipeline", "agent"]
 
 [[context_needed]]
-fact = "first_month_over_budget"
+fact = "month_over_budget_or_beyond"
 type = "int"
 source = "tool"
 description = "Month (1 = this month) in which projected cost first passes the budget at recent growth; the horizon plus one if it never does within it."
+
+[[context_needed]]
+fact = "months_projected"
+type = "int"
+source = "tool"
+description = "How many months the projection covers."
 
 [investigate]
 steps = [
@@ -24,11 +30,11 @@ steps = [
 calcs = ["cost_projection"]
 
 [trigger]
-expr = "first_month_over_budget <= 7"
+expr = "month_over_budget_or_beyond <= 7 and month_over_budget_or_beyond <= months_projected"
 text = "At recent growth the monthly cost passes the budget within six months."
 
 [finding]
-pattern = "First month over budget: {first_month_over_budget}."
+pattern = "First month over budget: {month_over_budget_or_beyond}. Months projected: {months_projected}."
 
 [question]
 pattern = "Which item drives the growth, and what will be cut or capped before the budget is passed?"
@@ -38,24 +44,29 @@ why_it_matters = "Usage costs compound quietly; the bill arrives after the money
 text = "A cap or alert per item, or a budget raised on purpose."
 
 [[reopen]]
-fact = "first_month_over_budget"
+fact = "month_over_budget_or_beyond"
 change = "absolute"
 threshold = 2
 
 [[fixtures]]
 name = "over in month 5"
 expect = "triggered"
-facts = { first_month_over_budget = 5 }
+facts = { month_over_budget_or_beyond = 5, months_projected = 12 }
 
 [[fixtures]]
 name = "over now"
 expect = "triggered"
-facts = { first_month_over_budget = 1 }
+facts = { month_over_budget_or_beyond = 1, months_projected = 12 }
 
 [[fixtures]]
 name = "not within two years"
 expect = "clear"
-facts = { first_month_over_budget = 25 }
+facts = { month_over_budget_or_beyond = 25, months_projected = 24 }
+
+[[fixtures]]
+name = "within budget for the whole year projected"
+expect = "clear"
+facts = { month_over_budget_or_beyond = 13, months_projected = 12 }
 
 [[fixtures]]
 name = "costs not read"

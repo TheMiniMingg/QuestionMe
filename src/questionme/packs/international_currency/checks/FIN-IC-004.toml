@@ -1,6 +1,6 @@
 id = "FIN-IC-004"
 title = "Earnings that swing with exchange rates, unmentioned"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["currency_returns_and_hedging"]
@@ -37,7 +37,7 @@ text = "A 10% currency move changes operating income by over 10% and the thesis 
 pattern = "Operating income change for a 10% stronger reporting currency: {income_change_for_10pct_move}. Thesis mentions currency: {thesis_mentions_currency}."
 
 [question]
-pattern = "How does the earnings forecast change if the reporting currency moves 10% either way?"
+pattern = "Should the thesis and the position allow for this currency effect on operating income, or is the exposure meant to be carried?"
 why_it_matters = "When revenue and costs sit in different currencies, translation alone can move profit more than the business does."
 
 [resolving_evidence]

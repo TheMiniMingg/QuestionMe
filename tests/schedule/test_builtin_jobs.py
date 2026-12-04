@@ -574,3 +574,30 @@ def test_a_manual_top_picks_run_follows_up_on_the_latest_run_instead_of_waiting(
         assert r.status is JobRunStatus.DONE, r.error
         assert "11:00 ET" in (r.summary or "")
         assert len(store.reviews.find()) == 1
+
+
+def test_a_digest_that_fails_keeps_the_sweep_sections_for_the_next_one(monkeypatch) -> None:
+    # Sweep 2: the digest cleared the sweeps' sections before it was built, so a digest that
+    # failed (a full disk, a broken file) lost them for good.
+    from questionme.schedule import digest
+    from questionme.schedule.builtin import MORNING_DIGEST
+    from questionme.schedule.jobs import state_set
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("No space left on device")
+
+    with Store.open() as store:
+        run(store, at(8, 40), [MORNING_DIGEST], FakeSource({}))
+        sections = {"Postmortems": ["FAKE postmortem line"]}
+        state_set(store, SCHEDULER_STATE, "digest_sections", sections)
+        real = digest.build_and_send
+        monkeypatch.setattr(digest, "build_and_send", broken)
+        run(store, at(8, 46), [MORNING_DIGEST], FakeSource({}))
+        (failed,) = store.job_runs.find(job="morning_digest")
+        assert failed.status is JobRunStatus.FAILED
+        assert state_get(store, SCHEDULER_STATE, "digest_sections", {}) == sections
+        monkeypatch.setattr(digest, "build_and_send", real)
+        run(store, at(8, 46, THU + timedelta(days=1)), [MORNING_DIGEST], FakeSource({}))
+        (sent,) = store.deliveries.find(kind=DeliveryKind.DIGEST.value)
+        assert "FAKE postmortem line" in (sent.body or "")
+        assert state_get(store, SCHEDULER_STATE, "digest_sections", {}) == {}

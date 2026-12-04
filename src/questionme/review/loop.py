@@ -132,9 +132,10 @@ class ExamPolicy:
     """Switches on only the domains whose exam the reasoning model has passed.
 
     Exam results are stored per exact model version. ``model`` may be the configured name;
-    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD`` or
-    ``<model>@YYYYMMDD``) also counts, but a different model whose name merely starts with
-    it does not. Passes on the public items and on the private held-out items both count.
+    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD``,
+    ``<model>@YYYYMMDD`` or ``<model>-YYYY-MM-DD``) also counts, but a different model whose
+    name merely starts with it does not. Passes on the public items and on the private
+    held-out items both count.
     """
 
     def __init__(self, store: Store, provider: str, model: str, *, required: bool = True) -> None:
@@ -254,6 +255,11 @@ class ReviewLoop:
             return self._finish_cancelled(review_id, ctx)
         except BudgetExhaustedError as exc:  # spent before the loop could start
             return self._fail(review_id, f"budget spent before the target was mapped: {exc}")
+        except StepError as exc:
+            # An expected failure (the model is unreachable, refused or answered nonsense):
+            # its message says what happened, so no traceback.
+            log.warning("review %s failed: %s", review_id, exc)
+            return self._fail(review_id, f"{type(exc).__name__}: {exc}")
         except Exception as exc:
             log.exception("review %s failed", review_id)
             return self._fail(review_id, f"{type(exc).__name__}: {exc}")
@@ -346,7 +352,7 @@ class ReviewLoop:
                             material = True
                 for h in ctx.open_hypotheses():
                     self._check_cancel(ctx.review.id)
-                    engine.meter.ensure_available()
+                    engine.meter.ensure_loop_available()
                     if await self._investigate_one(ctx, h):
                         changed.append(h.id)
                         if h.stake_severity is not Severity.INFO:
@@ -367,7 +373,7 @@ class ReviewLoop:
             )
             self.store.review_iterations.add(iteration)
             ctx.iterations.append(iteration)
-            if exhausted or engine.meter.exhausted:
+            if exhausted or engine.meter.loop_exhausted:
                 return StopReason.BUDGET
             reason = engine.stop_rule.should_stop(ctx, iteration)
             if reason is not None:
@@ -573,8 +579,9 @@ class ReviewLoop:
             calc_refs=(lambda: set(toolbox.calc_results)) if toolbox else None,
             may_reinvestigate=lambda hid: (
                 self._bounces[hid] < engine.settings.max_reinvestigations
-                and not engine.meter.exhausted
+                and not engine.meter.loop_exhausted
             ),
+            reinvestigated=lambda hid: self._bounces[hid] > 0,
         )
 
     async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:
@@ -600,7 +607,11 @@ class ReviewLoop:
             if screened.reinvestigate and stop is not StopReason.USER_CANCELLED:
                 for hid, plan in screened.reinvestigate.items():
                     self._reopen(ctx, hid, plan)
-                stop = await self._iterate(ctx, generate=False)
+                again = await self._iterate(ctx, generate=False)
+                # A budget or iteration-cap stop stays on record: the short second look
+                # after it does not make the review one that ran to completion.
+                if stop is not StopReason.BUDGET:
+                    stop = again
                 self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
@@ -731,6 +742,11 @@ class ReviewLoop:
                 remembered = self.engine.memory.finish(ctx, plan or _empty_plan())
                 carried, reopened = remembered.carried_ids, remembered.reopened_ids
         extra_off: list[Domain] = []
+        if stop is StopReason.BUDGET:
+            # Cut short: a domain nothing was even proposed for was never looked at, so it
+            # must not read "checked, nothing material" (its pack checks were still queued).
+            touched = {d for h in ctx.hypotheses for d in h.domains}
+            extra_off = [d for d in ctx.domains if d not in touched]
         cov = coverage(ctx, shown, extra_not_inspected=extra_off)
         return self._save_review(
             ctx.review,
@@ -804,10 +820,20 @@ class ReviewLoop:
 
 
 def is_version_of(exact: str, configured: str) -> bool:
-    """True when ``exact`` is ``configured`` itself or a dated snapshot of it."""
+    """True when ``exact`` is ``configured`` itself or a dated snapshot of it.
+
+    Dated snapshots are ``<model>-YYYYMMDD`` and ``<model>@YYYYMMDD`` (Anthropic, Vertex) and
+    ``<model>-YYYY-MM-DD`` (OpenAI answers ``gpt-4o`` with ``gpt-4o-2024-08-06``), the same
+    suffixes the price table accepts.
+    """
     if exact == configured:
         return True
-    return re.fullmatch(re.escape(configured) + r"[-@]\d{8}", exact) is not None
+    from questionme.models.mock import MOCK_ALIASES, MOCK_MODEL_VERSION
+
+    if configured in MOCK_ALIASES:  # `setup --provider mock` saves "mock"
+        return exact == MOCK_MODEL_VERSION
+    dated = r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2})"
+    return re.fullmatch(re.escape(configured) + dated, exact) is not None
 
 
 def _unique[T](items: Sequence[T]) -> list[T]:

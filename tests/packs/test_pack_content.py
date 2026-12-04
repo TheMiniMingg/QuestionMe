@@ -122,3 +122,12 @@ def test_check_result_matches_the_contract() -> None:
     assert result.outcome is CheckOutcome.INSUFFICIENT_CONTEXT
     assert result.check_id == check.id
     assert result.missing_facts
+
+
+def test_question_patterns_show_no_numbers() -> None:
+    """A question may show only numbers a calculation or a cited source produced; the
+    numbers gate drops a question that copies a number from its pack pattern."""
+    from questionme.review.quality import numbers_in
+
+    offenders = [c.id for _p, c in CHECKS if numbers_in(c.question_pattern)]
+    assert offenders == []

@@ -156,6 +156,7 @@ def run_cmd(
     """Run one job now, outside its schedule (reviews it queues start on the next tick)."""
     from questionme.schedule.jobs import JobError
     from questionme.schedule.runner import run_now, tick
+    from questionme.schemas import JobRunStatus
     from questionme.store import Store
 
     with Store.open() as store:
@@ -165,6 +166,8 @@ def run_cmd(
             raise typer.BadParameter(str(exc)) from exc
         typer.echo(f"{run.job}: {run.status.value}. {run.summary or run.error or ''}".strip())
         tick(store, only="__none__")  # deliver and start queued reviews now
+    if run.status is JobRunStatus.FAILED:
+        raise typer.Exit(code=1)
 
 
 @schedule_app.command("jobs")

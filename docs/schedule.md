@@ -27,6 +27,11 @@ The agent's file holds no secret. It copies only `QUESTIONME_DATA_DIR`,
 launchd, and scheduled reviews will fail with a notice saying so. `questionme doctor` warns
 about such a key before it bites.
 
+On Linux the timer is a systemd **user** unit: it needs a user session bus (`systemctl --user`
+fails over plain SSH without one), and it stops when you log out unless lingering is on
+(`loginctl enable-linger $USER`). If `schedule install` showed an error, `questionme schedule
+status` will keep saying the scheduler has not run.
+
 ## Quiet by default
 
 QuestionMe runs while you work on something else, so it interrupts only when it has

@@ -41,7 +41,16 @@ def web(
 
     from questionme.interfaces.web import clear_state, make_server, serve_until_idle, write_state
 
-    server, app, url = make_server("127.0.0.1", port)
+    try:
+        server, app, url = make_server("127.0.0.1", port)
+    except OSError as exc:  # the port is taken (often by another `questionme web`)
+        typer.echo(
+            f"Cannot listen on port {port} ({exc.strerror or type(exc).__name__}). "
+            "Pick another with --port, leave --port out for a free one, or reuse a running "
+            "page with `questionme open`.",
+            err=True,
+        )
+        raise typer.Exit(code=2) from exc
     typer.echo("QuestionMe web page, on this computer only. Open this link (it holds your")
     typer.echo(f"session, so do not share it):\n\n  {url}\n\nPress Ctrl+C to stop.")
     # If this fails, `questionme open` starts another page instead of reusing this one.
@@ -58,17 +67,41 @@ def web(
         clear_state()
 
 
+#: How long ``questionme open`` waits for a background page's link when it must print it.
+LINK_WAIT_SECONDS = 10.0
+
+
+def _has_browser() -> bool:
+    import webbrowser
+
+    try:
+        webbrowser.get()
+    except webbrowser.Error:
+        return False
+    return True
+
+
+def _print_link(url: str) -> None:
+    typer.echo(
+        "No browser was found here. Open this link in one on this computer (it holds your "
+        f"session, so do not share it):\n\n  {url}"
+    )
+
+
 def open_page() -> None:
     """Open your questions in the browser (starts the page in the background if needed)."""
     import subprocess
+    import time
     import webbrowser
 
     from questionme.interfaces.web import running_url
 
     url = running_url()
     if url is not None:
-        webbrowser.open(url)
-        typer.echo("Opened the QuestionMe page.")
+        if webbrowser.open(url):
+            typer.echo("Opened the QuestionMe page.")
+        else:
+            _print_link(url)
         return
     from questionme.onboarding.install import questionme_argv
 
@@ -82,3 +115,14 @@ def open_page() -> None:
         close_fds=True,
     )
     typer.echo("Opening the QuestionMe page (it stops by itself after 30 minutes unused).")
+    if _has_browser():
+        return
+    # No browser (a server, an SSH session): nothing would open, so print the link.
+    deadline = time.monotonic() + LINK_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        url = running_url()
+        if url is not None:
+            _print_link(url)
+            return
+        time.sleep(0.2)
+    typer.echo("The page did not start in time; run `questionme web` to start it here.")

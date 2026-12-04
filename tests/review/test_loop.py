@@ -367,6 +367,86 @@ def test_self_answerable_question_goes_back_to_investigation() -> None:
         assert any("Tried after a self-answer check" in c.what for c in q.checked)
 
 
+def test_self_answerable_question_kept_on_a_spent_budget_says_it_was_not_tried() -> None:
+    budget = ReviewBudget(max_tool_calls=1)
+    meter = BudgetMeter(budget)
+    gen = StubGenerator([lambda t: [hyp(t, "config unknown")]])
+    inv = StubInvestigator({}, meter=meter)
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(generators=[gen], investigator=inv, meter=meter, self_answer=PlanOnce()),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert inv.order == ["config unknown"]  # no second look: the budget was spent
+        (q,) = [store.questions.require(i) for i in review.question_ids]
+        notes = [c.what for c in q.checked]
+        assert not any(n.startswith("Tried after") for n in notes)
+        assert any(n.startswith("Not tried, the review's budget was spent") for n in notes)
+
+
+def test_the_loop_leaves_budget_for_asking() -> None:
+    """Spending the whole budget on investigation left no money for the ask call: the
+    review ended with unresolved hypotheses and no question at all."""
+    budget = ReviewBudget(max_cost_usd=Decimal("1.00"))
+    meter = BudgetMeter(budget)
+
+    class CostlyInvestigator(StubInvestigator):
+        async def investigate(self, ctx: ReviewContext, hypothesis: Hypothesis) -> list[Evidence]:
+            meter.ensure_model_available()
+            meter.charge_cost(Decimal("0.45"))  # one investigation's model calls
+            return await super().investigate(ctx, hypothesis)
+
+    class MeteredAsker(StubAsker):
+        async def ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
+            meter.ensure_model_available()  # the ask step is a model call too
+            return await super().ask(ctx, hypotheses)
+
+    gen = StubGenerator([lambda t: [hyp(t, f"issue {c}") for c in "abc"]])
+    inv = CostlyInvestigator({})
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(generators=[gen], investigator=inv, asker=MeteredAsker(), meter=meter),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert len(inv.order) == 2  # the third would eat the share kept for asking
+        assert len(review.question_ids) == 2
+        assert review.budget_used.cost_usd <= budget.max_cost_usd
+
+
+def test_a_spent_tool_call_allowance_does_not_block_writing_questions() -> None:
+    meter = BudgetMeter(ReviewBudget(max_tool_calls=1))
+    meter.charge_tool_call()
+    assert meter.exhausted
+    assert meter.loop_exhausted
+    meter.ensure_model_available()  # a model call is not a tool call
+
+
+def test_a_domain_never_reached_before_the_budget_ran_out_is_not_checked_clear() -> None:
+    budget = ReviewBudget(max_tool_calls=1)
+    meter = BudgetMeter(budget)
+    gen = StubGenerator([lambda t: [hyp(t, "core issue")]])
+    inv = StubInvestigator({}, meter=meter)
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                framer=StubFramer(domains=[Domain.CORE_REASONING, Domain.DERIVATIVES]),
+                generators=[gen],
+                investigator=inv,
+                meter=meter,
+            ),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert review.coverage is not None
+        assert Domain.DERIVATIVES in review.coverage.not_inspected
+        assert Domain.DERIVATIVES not in review.coverage.checked_clear
+
+
 def test_domains_without_a_passed_exam_stay_off() -> None:
     gen = StubGenerator(
         [lambda t: [hyp(t, "deriv issue", domains=[Domain.DERIVATIVES]), hyp(t, "core issue")]]
@@ -488,6 +568,40 @@ def test_reinvestigated_hypothesis_left_open_is_still_asked() -> None:
         assert len(review.question_ids) == 1
 
 
+def test_an_iteration_cap_stop_survives_the_second_look() -> None:
+    counter = iter(range(100))
+    gen = StubGenerator([(lambda t: [hyp(t, f"h{next(counter)}")]) for _ in range(10)])
+
+    def decide(h: Hypothesis, ev: Sequence[Evidence]) -> tuple[HypothesisStatus, list[str]]:
+        return (HypothesisStatus.OPEN if ev else HypothesisStatus.UNRESOLVED), []
+
+    looked: set[str] = set()
+
+    def second_look(statement: str) -> Callable[[Target], list[Evidence]]:
+        def make(t: Target) -> list[Evidence]:
+            if statement in looked:  # the self-answer pass finds something, not enough
+                return [verified_evidence(t, "partial")]
+            looked.add(statement)
+            return []
+
+        return make
+
+    inv = StubInvestigator({f"h{i}": second_look(f"h{i}") for i in range(10)})
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                generators=[gen],
+                investigator=inv,
+                evaluator=StubEvaluator(decide),
+                self_answer=PlanOnce(),
+                settings=LoopSettings(max_iterations=2),
+            ),
+        )
+        assert review.iterations == 3  # the cap, then one second look
+        assert review.stop_reason is StopReason.BUDGET
+
+
 def test_failed_tool_calls_are_not_new_evidence() -> None:
     gen = StubGenerator([lambda t: [hyp(t, "unreadable")]])
     inv = StubInvestigator({"unreadable": lambda t: [unverified_evidence(t, "call failed")]})
@@ -529,6 +643,11 @@ def test_exam_counts_dated_snapshots_but_not_other_models() -> None:
     assert is_version_of("stub-1@20261203", "stub-1")
     assert not is_version_of("stub-1-1-20261203", "stub-1")
     assert not is_version_of("stub-1-mini", "stub-1")
+    # OpenAI names its snapshots with a dashed date: asking for `gpt-4o` is answered by
+    # `gpt-4o-2024-08-06`, and that exam must count for the configured `gpt-4o`.
+    assert is_version_of("gpt-6.2-sol-2026-11-20", "gpt-6.2-sol")
+    assert not is_version_of("gpt-6.2-sol-mini-2026-11-20", "gpt-6.2-sol")
+    assert not is_version_of("gpt-6.2-sol-2026-11", "gpt-6.2-sol")
     with Store.open() as store:
         pass_exams(store, Domain.DERIVATIVES, model="stub-1-1-20261203")
         assert not ExamPolicy(store, "mock", "stub-1").passed(Domain.DERIVATIVES)

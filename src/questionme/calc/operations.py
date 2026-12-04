@@ -130,7 +130,8 @@ class WashSaleOutput(CalcOutput):
 def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
     """Flag losses disallowed because the same security was bought within the window
     before or after the sale, in any account. Each replacement share is used once, and the
-    disallowed loss is added to its basis (except in tax-deferred accounts)."""
+    disallowed loss is added to its basis (except in tax-deferred accounts). Shares left
+    from the same purchase as the shares sold are not replacements (Rev. Rul. 56-602)."""
     order = sorted(range(len(inputs.trades)), key=lambda i: (inputs.trades[i].date, i))
     trades = [inputs.trades[i] for i in order]
     deferred = {a.lower() for a in inputs.tax_deferred_accounts}
@@ -158,6 +159,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             )
         left = t.quantity
         basis = 0.0
+        sold_from: set[int] = set()
         for lot in lots[key]:
             if left <= 1e-12:
                 break
@@ -165,6 +167,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             basis += take * lot[2]
             lot[1] -= take
             left -= take
+            sold_from.add(int(lot[0]))
         lots[key] = [lot for lot in lots[key] if lot[1] > 1e-12]
         loss = basis - t.quantity * t.price
         if loss <= 0:
@@ -179,6 +182,12 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             if need <= 1e-12:
                 break
             if b.side != "buy" or b.symbol != t.symbol or not lo <= b.date <= hi:
+                continue
+            if sold_from == {j}:
+                # Rev. Rul. 56-602: the rest of the purchase the sold shares came from is
+                # not a replacement for them. A sale drawn from several purchases is matched
+                # as a whole (the loss is averaged per share), so each purchase can still
+                # replace shares sold from the others.
                 continue
             add = 0.0 if b.account.lower() in deferred else per_share
             took = 0.0
@@ -539,9 +548,17 @@ class PdtOutput(CalcOutput):
     """More day trades allowed in the current window before the flag."""
 
 
+_PDT_REPLACED = date(2026, 6, 4)
+"""Effective date of FINRA Regulatory Notice 26-10, which replaced the PDT rule."""
+
+
 @calc("account.pattern_day_trader")
 def pattern_day_trader(inputs: PdtInput) -> PdtOutput:
-    """Rolling five-business-day day-trade count against the pattern day trader rule."""
+    """Rolling five-business-day day-trade count against the pattern day trader rule.
+
+    The defaults are FINRA's pre-2026 rule (4 day trades in 5 business days, $25,000
+    minimum). A warning is added for ``as_of`` on or after 2026-06-04, when Notice 26-10
+    replaced it."""
     hol = set(inputs.holidays)
     counts = Counter(inputs.day_trades)
     for d in counts:
@@ -569,12 +586,21 @@ def pattern_day_trader(inputs: PdtInput) -> PdtOutput:
     upto = [k for k, d in enumerate(days) if d <= inputs.as_of]
     now = sum(per_day[k] for k in upto[-5:]) if upto else 0
     flagged = any(pattern(k) for k in windows)
+    warnings = []
+    if inputs.as_of >= _PDT_REPLACED:
+        warnings.append(
+            "FINRA Regulatory Notice 26-10 replaced the pattern day trader rule (the day-trade "
+            "count and the $25,000 minimum) with intraday margin standards from 2026-06-04; "
+            "brokers may phase in until 2027-10-20, so check whether this broker still "
+            "applies the old rule."
+        )
     return PdtOutput(
         max_in_five_days=best,
         flagged=flagged,
         restricted=flagged and inputs.account_equity < inputs.minimum_equity,
         count_in_window_now=now,
         day_trades_left=max(inputs.threshold - 1 - now, 0),
+        warnings=warnings,
     )
 
 
@@ -1216,6 +1242,11 @@ class CostProjectionOutput(CalcOutput):
     final_month: float
     first_month_over_budget: int | None
     """1-based month; None if never over (or no budget)."""
+    month_over_budget_or_beyond: int | None
+    """``first_month_over_budget``, or ``months + 1`` when the budget holds over the whole
+    projection, so "never within the horizon" is a value a check can compare (None with
+    no budget)."""
+    months_projected: int
     largest_item_final: str
     largest_item_share_final: float
 
@@ -1238,6 +1269,14 @@ def cost_projection(inputs: CostProjectionInput) -> CostProjectionOutput:
         total=sum(totals),
         final_month=totals[-1],
         first_month_over_budget=over,
+        month_over_budget_or_beyond=(
+            None
+            if inputs.monthly_budget is None
+            else over
+            if over is not None
+            else inputs.months + 1
+        ),
+        months_projected=inputs.months,
         largest_item_final=top,
         largest_item_share_final=last[top] / totals[-1] if totals[-1] > 0 else 0.0,
     )

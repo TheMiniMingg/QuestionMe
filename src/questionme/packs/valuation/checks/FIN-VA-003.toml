@@ -1,6 +1,6 @@
 id = "FIN-VA-003"
 title = "A value that swings with interest rates, with no word on rates"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["discounted_cash_flow"]
@@ -37,7 +37,7 @@ text = "A one-point rise in the discount rate cuts the value by more than 15% an
 pattern = "Value change for a one-point rise in the discount rate: {change_for_one_point_rise}. Thesis mentions rates: {thesis_mentions_rates}."
 
 [question]
-pattern = "How does the case hold up if long-term rates or the equity risk premium rise by a point?"
+pattern = "Should the thesis say how it holds up if long-term rates or the equity risk premium rise, given how much the value depends on the discount rate?"
 why_it_matters = "Long-duration stocks behave like long bonds; a thesis about the company can be overwhelmed by a move in rates."
 
 [resolving_evidence]

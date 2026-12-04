@@ -172,6 +172,9 @@ def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
     for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):
         assert safe_back(bad) == "/"
+    # sweep2: a line break would split the Location header; non-ASCII made it fail to send.
+    for bad in ("/reviews/x\r\nSet-Cookie: a=b", "/reviews/\u00e9", "/reviews/x\ty"):
+        assert safe_back(bad) == "/"
 
 
 # --------------------------------------------------------------------------------------
@@ -225,3 +228,57 @@ def test_a_page_started_by_open_stops_when_idle() -> None:
         assert done.wait(5)
     finally:
         server.server_close()
+
+
+def test_open_prints_the_link_when_there_is_no_browser(monkeypatch) -> None:
+    # On a machine with no browser (a server, an SSH session) `questionme open` used to
+    # say "Opening..." and nothing else: the page ran for 30 minutes with no way to it.
+    import subprocess
+    import webbrowser
+
+    from typer.testing import CliRunner
+
+    from questionme.interfaces import web as web_mod
+    from questionme.interfaces.cli.app import build_app
+
+    def no_browser(*args: object, **kwargs: object) -> object:
+        raise webbrowser.Error("could not locate runnable browser")
+
+    url = "http://127.0.0.1:9/login?t=FAKE-TOKEN"
+    monkeypatch.setattr(webbrowser, "get", no_browser)
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: False)
+    started: list[object] = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append(a))
+    calls = iter([None, None, url])
+    monkeypatch.setattr(web_mod, "running_url", lambda *a, **k: next(calls, url))
+
+    result = CliRunner().invoke(build_app(plugins=False), ["open"])
+    assert result.exit_code == 0, result.output
+    assert started  # the page was started in the background
+    assert url in result.output
+    assert "No browser" in result.output
+
+    # A page already running, and still no browser: the link again, not "Opened".
+    monkeypatch.setattr(web_mod, "running_url", lambda *a, **k: url)
+    result = CliRunner().invoke(build_app(plugins=False), ["open"])
+    assert url in result.output
+    assert "Opened" not in result.output
+
+
+def test_web_on_a_taken_port_is_a_message_not_a_traceback() -> None:
+    import socket
+
+    from typer.testing import CliRunner
+
+    from questionme.interfaces.cli.app import build_app
+
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        result = CliRunner().invoke(
+            build_app(plugins=False), ["web", "--no-open", "--port", str(port)]
+        )
+    assert result.exit_code == 2, result.output
+    assert f"Cannot listen on port {port}" in result.output
+    assert not isinstance(result.exception, OSError)

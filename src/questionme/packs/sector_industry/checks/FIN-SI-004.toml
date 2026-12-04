@@ -1,6 +1,6 @@
 id = "FIN-SI-004"
 title = "Peak-cycle margins treated as normal"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["operating_leverage_and_cycles"]
@@ -43,7 +43,7 @@ text = "A cyclical company at or above the 90th percentile of its own margin his
 pattern = "Cyclical: {is_cyclical}. Current margin percentile in its history: {margin_percentile}. Valued on current earnings: {values_on_current_earnings}."
 
 [question]
-pattern = "What is the company worth at an average-cycle margin, and why should this cycle stay high?"
+pattern = "Why should margins stay near the top of their cycle, and should the value rest on average-cycle earnings instead?"
 why_it_matters = "Margins revert; a multiple on peak earnings values the best year as if it were permanent."
 
 [resolving_evidence]

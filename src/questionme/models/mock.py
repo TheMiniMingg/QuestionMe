@@ -25,6 +25,8 @@ from questionme.models.structured import example_for, parse_structured
 from questionme.schemas import JSONValue
 
 MOCK_MODEL_VERSION = "mock-1.0.0"
+MOCK_ALIASES = frozenset({"mock", "mock-latest"})
+"""Model names that the mock answers as :data:`MOCK_MODEL_VERSION`."""
 MOCK_PRICING = MOCK_PRICE.base
 
 
@@ -73,7 +75,7 @@ class MockProvider:
         return MOCK_PRICING if model.startswith("mock-") else None
 
     def model_version(self, requested: str) -> str:
-        if requested in {"mock", "mock-latest"}:
+        if requested in MOCK_ALIASES:
             return MOCK_MODEL_VERSION
         if requested.startswith("mock-"):
             return requested

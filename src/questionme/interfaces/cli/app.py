@@ -97,9 +97,19 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Console-script entry point."""
+    """Console-script entry point.
+
+    A data folder that cannot be used is a setup problem with its own clear message, so it
+    is printed as that message, not as a traceback, from whichever command met it.
+    """
+    from questionme.config.paths import DataFolderError, UnsafeLocationError
+
     app = build_app()
-    app(args=argv if argv is not None else sys.argv[1:], prog_name="questionme")
+    try:
+        app(args=argv if argv is not None else sys.argv[1:], prog_name="questionme")
+    except (UnsafeLocationError, DataFolderError) as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise SystemExit(2) from None
 
 
 if __name__ == "__main__":  # pragma: no cover

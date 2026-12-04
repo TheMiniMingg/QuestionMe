@@ -56,7 +56,8 @@ def question_view(q: Question, *, detail: bool = True) -> dict[str, Any]:
         "domains": [d.value for d in q.domains],
         "hypothetical_premise": clean(q.hypothetical_premise) if q.hypothetical_premise else None,
         "figures": [
-            {"label": clean(f.label), "value": f.value, "calc_ref": f.calc_ref} for f in q.figures
+            {"label": clean(f.label), "value": clean(f.value), "calc_ref": f.calc_ref}
+            for f in q.figures
         ],
         "review_id": q.review_id,
         "target_id": q.target_id,
@@ -104,7 +105,8 @@ def finding_view(f: Finding) -> dict[str, Any]:
         "domains": [d.value for d in f.domains],
         "evidence_ids": list(f.evidence_ids),
         "figures": [
-            {"label": clean(x.label), "value": x.value, "calc_ref": x.calc_ref} for x in f.figures
+            {"label": clean(x.label), "value": clean(x.value), "calc_ref": x.calc_ref}
+            for x in f.figures
         ],
     }
 
@@ -116,7 +118,7 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
         "status": review.status.value,
         "target": {
             "id": review.target_id,
-            "name": target.name if target else None,
+            "name": clean(target.name) if target else None,
             "kind": target.kind.value if target else None,
             "gate_state": target.gate_state.value if target else None,
         },

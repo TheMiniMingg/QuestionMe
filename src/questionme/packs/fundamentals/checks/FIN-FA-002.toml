@@ -1,6 +1,6 @@
 id = "FIN-FA-002"
 title = "Buybacks counted as returning cash while they only absorb dilution"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["stock_pay_and_dilution"]
@@ -43,7 +43,7 @@ text = "Buybacks used over 20% of free cash flow and the share count still did n
 pattern = "Buybacks / free cash flow: {buyback_share_of_fcf}. Change in diluted shares over the window: {share_count_change}."
 
 [question]
-pattern = "How much of the buyback yield you count actually shrinks the share count, rather than absorbing shares issued as pay?"
+pattern = "Should the buyback still count as a return to holders where it mostly absorbs shares issued as pay?"
 why_it_matters = "Buybacks that only offset grants are the cash cost of pay, not a return to holders."
 
 [resolving_evidence]

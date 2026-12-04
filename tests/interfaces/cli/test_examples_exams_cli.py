@@ -84,6 +84,18 @@ def test_exams_run_and_status_with_the_mock_model() -> None:
     assert "not taken" not in after.output.split("own_process", 1)[1].splitlines()[0]
 
 
+def test_exam_results_count_for_the_mock_name_setup_saves() -> None:
+    # `questionme setup --provider mock` saves the model as "mock"; the mock answers as
+    # "mock-1.0.0". A run must then show as taken, not "not taken" again.
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+    assert ran.exit_code == 0, ran.output
+    status = invoke("exams")
+    line = next(x for x in status.output.splitlines() if "own_process" in x)
+    assert "not taken" not in line
+    assert "2, needs" in line
+
+
 def test_exams_run_rejects_unknown_packs_and_can_be_declined() -> None:
     use_mock_model()
     bad = invoke("exams", "run", "no_such_pack", "--yes")
