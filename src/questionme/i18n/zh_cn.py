@@ -393,6 +393,8 @@ MESSAGES: dict[str, str] = {
         "还有 {count} 次评审在进行中；它们的问题会放进下一期晨报。"
     ),
     "{count} review(s) failed: {errors}": "{count} 次评审失败：{errors}",
+    "{count} review(s) finished with a failed step, so they may have missed something: "
+    "{errors}": "{count} 次评审虽已完成，但有步骤失败，可能遗漏了内容：{errors}",
     "unknown error": "未知错误",
     "{count} more in the next digest.": "另有 {count} 个将放进下一期晨报。",
     " (+{count} more)": "（另有 {count} 个）",
@@ -1589,6 +1591,25 @@ MESSAGES: dict[str, str] = {
         "没有 OpenAI 密钥。请运行 `questionme setup`，或设置 OPENAI_API_KEY。"
     ),
     "review {id} is {status}; start a new one": "评审 {id} 的状态是“{status}”，请开始一次新的评审",
+    "proposing concerns": "提出疑点",
+    "investigating a concern": "调查疑点",
+    "evaluating a concern": "评估疑点",
+    "writing questions": "撰写问题",
+    "the budget ran out first: {error}": "预算先用完了：{error}",
+    "the model wrote no question for it": "模型没有为它写出问题",
+    "the model wrote no question": "模型没有写出问题",
+    "proposing concerns failed, so parts of the target were not looked at": (
+        "提出疑点这一步失败了，所以评审对象有部分内容没有检查到"
+    ),
+    "{count} concern(s) it found have no question because writing one failed: {concerns}": (
+        "发现的 {count} 个疑点因为撰写问题失败，没有对应的问题：{concerns}"
+    ),
+    "some concerns were judged without the investigation or check they needed": (
+        "部分疑点没有经过所需的调查或检查就做了判断"
+    ),
+    "Incomplete: {parts}. What failed: {failed}. Review again.": (
+        "未完成：{parts}。失败的步骤：{failed}。请重新评审。"
+    ),
     "{path} is not valid schedule settings:": "{path} 不是有效的定时任务设置：",
     "Refusing to save schedule settings: a value looks like a key or token.": (
         "拒绝保存定时任务设置：有一个值看起来像密钥或令牌。"
@@ -1719,6 +1740,7 @@ MESSAGES: dict[str, str] = {
     "Found: {summary}": "已查明：{summary}",
     "Looked for a way to check it with its tools: {note}": ("尝试过用自己的工具核查：{note}"),
     "An answer from you.": "需要你的回答。",
+    "If this holds: {statement}": "假如以下情况属实：{statement}",
     "Its tools established the problem (see what was checked); what to do about it is the "
     "user's judgement.": (
         "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"

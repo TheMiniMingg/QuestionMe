@@ -1171,7 +1171,10 @@ class ModelAsker:
             # whole review, taking every other question with it).
             premise = clean(q.hypothetical_premise, 2000).strip() if q.hypothetical_premise else ""
             if not premise and not h.evidence_ids:
-                premise = clean(f"If this holds: {h.statement}", 2000)
+                premise = clean(
+                    tr_in(self.language, "If this holds: {statement}", statement=h.statement),
+                    2000,
+                )
             figures: list[Figure] = []
             for f in q.figures:
                 result = results.get(f.calc_ref)

@@ -509,8 +509,12 @@ def flush_pending(
             )
         if incomplete:
             notes.append(
-                f"{len(incomplete)} review(s) finished with a failed step, so they may have "
-                "missed something: " + "; ".join(_short(r.error or "", 160) for r in incomplete[:3])
+                tr(
+                    "{count} review(s) finished with a failed step, so they may have missed "
+                    "something: {errors}",
+                    count=len(incomplete),
+                    errors=item_sep().join(_short(r.error or "", 160) for r in incomplete[:3]),
+                )
             )
         if not shown and not failed_reviews and not incomplete:
             _save(
