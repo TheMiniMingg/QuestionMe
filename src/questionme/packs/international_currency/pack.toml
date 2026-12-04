@@ -1,6 +1,6 @@
 id = "international_currency"
 name = "International and currency"
-version = "0.1.0"
+version = "0.2.0"
 domain = 18
 wave = 3
 check_prefix = "FIN-IC"

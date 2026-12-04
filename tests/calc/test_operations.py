@@ -27,6 +27,7 @@ def test_wash_sale_disallows_the_replaced_shares_across_accounts() -> None:
     assert out["total_loss"] == 1000
     assert out["disallowed_loss"] == pytest.approx(600)
     assert out["allowed_loss"] == pytest.approx(400)
+    assert out["disallowed_share"] == pytest.approx(0.6)
     assert out["cross_account_wash_sales"] == 1
     assert out["warnings"]
 
@@ -61,6 +62,7 @@ def test_lot_relief_compares_methods() -> None:
     rows = {r["method"]: r for r in out["rows"]}
     assert rows["fifo"]["long_term_gain"] == 1000
     assert rows["fifo"]["tax"] == pytest.approx(200)
+    assert out["sale_tax_fifo"] == pytest.approx(200)
     assert rows["hifo"]["short_term_gain"] == -250
     assert out["tax_saved_vs_fifo"] == pytest.approx(200)
 
@@ -165,6 +167,19 @@ def test_settlement_flags_a_good_faith_violation() -> None:
     assert ok["good_faith_violations"] == 0
 
 
+def test_settlement_counts_violations_in_the_trailing_twelve_months() -> None:
+    """A broker's limit looks back twelve months from today; an old cluster of violations
+    shows in the worst window but no longer counts."""
+    out = ex("account.settlement_check")
+    assert out["violations_in_last_12_months"] == 1
+    later = run(
+        "account.settlement_check",
+        {**EXAMPLES["account.settlement_check"], "as_of": "2027-06-01"},
+    )
+    assert later["max_violations_in_12_months"] == 1
+    assert later["violations_in_last_12_months"] == 0
+
+
 def test_settlement_counts_unfunded_buys() -> None:
     out = run(
         "account.settlement_check",
@@ -235,6 +250,20 @@ def test_perp_funding_sign_follows_the_side() -> None:
     assert long["funding_paid"] == pytest.approx(0.0012 * 50_000)
     assert short["funding_paid"] == pytest.approx(-long["funding_paid"])
     assert long["annualized_rate"] == pytest.approx(0.0002 * 3 * 365)
+    # The side-signed rate: a short receives what longs pay.
+    assert long["annualized_cost_to_side"] == pytest.approx(long["annualized_rate"])
+    assert short["annualized_cost_to_side"] == pytest.approx(-long["annualized_rate"])
+
+
+def test_prediction_market_variance_fee_rounds_up_per_order() -> None:
+    """A 0.07 x C x P x (1 - P) fee at 50 cents: one contract pays 1.75 cents rounded up to 2;
+    100 contracts pay exactly $1.75, so 1.75 cents each."""
+    base = {"price": 0.5, "probability": 0.55, "days_to_resolution": 30, "variance_fee_rate": 0.07}
+    one = run("betting.prediction_market_return", base)
+    many = run("betting.prediction_market_return", {**base, "contracts": 100})
+    assert one["fee_per_contract_total"] == pytest.approx(0.02)
+    assert many["fee_per_contract_total"] == pytest.approx(0.0175)
+    assert one["breakeven_probability"] == pytest.approx(0.52)
 
 
 def test_liquidation_price_long_and_short() -> None:

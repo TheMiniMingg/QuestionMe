@@ -1,6 +1,6 @@
 id = "FIN-IC-003"
 title = "A depositary receipt priced away from its shares"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["cross_listings"]
@@ -11,7 +11,7 @@ text = "A signal, valuation or trade uses a depositary receipt's price."
 target_tags = ["data", "signal", "trade"]
 
 [[context_needed]]
-fact = "receipt_premium"
+fact = "premium"
 type = "float"
 source = "tool"
 description = "Receipt price over ordinary price x shares per receipt x exchange rate, minus one."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["adr_parity"]
 
 [trigger]
-expr = "abs(receipt_premium) > 0.03 or not ratio_verified"
+expr = "abs(premium) > 0.03 or not ratio_verified"
 text = "The receipt is more than 3% from parity, or the ratio was never verified."
 
 [finding]
-pattern = "Receipt premium to parity: {receipt_premium}. Ratio verified: {ratio_verified}."
+pattern = "Receipt premium to parity: {premium}. Ratio verified: {ratio_verified}."
 
 [question]
 pattern = "Is the gap real and tradable, or does it come from a wrong ratio, a stale home price or a missed ratio change?"
@@ -44,7 +44,7 @@ why_it_matters = "Ratios change and home prices go stale; a wrong parity creates
 text = "The ratio from the depositary and simultaneous prices showing the gap."
 
 [[reopen]]
-fact = "receipt_premium"
+fact = "premium"
 change = "absolute"
 threshold = 0.01
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "8% premium"
 expect = "triggered"
-facts = { receipt_premium = 0.08, ratio_verified = true }
+facts = { premium = 0.08, ratio_verified = true }
 
 [[fixtures]]
 name = "ratio unchecked"
 expect = "triggered"
-facts = { receipt_premium = 0.0, ratio_verified = false }
+facts = { premium = 0.0, ratio_verified = false }
 
 [[fixtures]]
 name = "at parity"
 expect = "clear"
-facts = { receipt_premium = 0.004, ratio_verified = true }
+facts = { premium = 0.004, ratio_verified = true }
 
 [[fixtures]]
 name = "premium not computed"

@@ -1,6 +1,6 @@
 id = "FIN-OM-002"
 title = "Parlays whose margin compounds"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["odds_and_margins"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Whether the plan or record includes parlays."
 
 [[context_needed]]
-fact = "parlay_house_edge"
+fact = "house_edge"
 type = "float"
 source = "tool"
 description = "1 - fair probability x offered parlay odds, from margin-free leg probabilities."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["parlay_pricing", "implied_probability"]
 
 [trigger]
-expr = "uses_parlays and parlay_house_edge > 0.1"
+expr = "uses_parlays and house_edge > 0.1"
 text = "The parlays carry a house edge above 10%."
 
 [finding]
-pattern = "Uses parlays: {uses_parlays}. House edge on the parlay: {parlay_house_edge}."
+pattern = "Uses parlays: {uses_parlays}. House edge on the parlay: {house_edge}."
 
 [question]
 pattern = "Does the model's edge on each leg add up to more than the margin the parlay charges?"
@@ -44,24 +44,24 @@ why_it_matters = "Each leg's margin multiplies; a three-leg parlay at standard p
 text = "Expected value positive after the compounded margin, or single bets instead."
 
 [[reopen]]
-fact = "parlay_house_edge"
+fact = "house_edge"
 change = "absolute"
 threshold = 0.03
 
 [[fixtures]]
 name = "three-leg parlay"
 expect = "triggered"
-facts = { uses_parlays = true, parlay_house_edge = 0.18 }
+facts = { uses_parlays = true, house_edge = 0.18 }
 
 [[fixtures]]
 name = "singles only"
 expect = "clear"
-facts = { uses_parlays = false, parlay_house_edge = 0.18 }
+facts = { uses_parlays = false, house_edge = 0.18 }
 
 [[fixtures]]
 name = "boosted price"
 expect = "clear"
-facts = { uses_parlays = true, parlay_house_edge = 0.02 }
+facts = { uses_parlays = true, house_edge = 0.02 }
 
 [[fixtures]]
 name = "legs not priced"

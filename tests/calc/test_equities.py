@@ -26,6 +26,14 @@ def test_sbc_dilution_counts_buybacks_that_only_offset_pay() -> None:
     assert out["sbc_share_of_fcf"] == pytest.approx(65 / 250)
     assert out["buybacks_to_sbc"] == pytest.approx(90 / 65)
     assert out["buybacks_absorbed_by_dilution"] is True
+    assert out["buyback_share_of_fcf"] == pytest.approx(90 / 250)
+    # Yearly by default; quarters compound to a year.
+    assert out["net_dilution_per_year"] == pytest.approx(out["net_dilution_per_period"])
+    q = run(
+        "fundamentals.sbc_dilution",
+        {**EXAMPLES["fundamentals.sbc_dilution"], "periods_per_year": 4},
+    )
+    assert q["net_dilution_per_year"] == pytest.approx(1.04**2 - 1)
 
 
 def test_adjusted_vs_reported_finds_recurring_one_offs() -> None:
@@ -34,9 +42,29 @@ def test_adjusted_vs_reported_finds_recurring_one_offs() -> None:
     assert out["reported_total"] == 210
     assert out["adjusted_total"] == 290
     assert out["gap_share_total"] == pytest.approx(80 / 290)
-    assert out["recurring_categories"] == ["restructuring", "stock_based_compensation"]
-    assert out["recurring_adjustment_share"] == pytest.approx(1.0)
+    # Stock pay recurs every quarter but is never claimed as one-time, so only
+    # restructuring counts (8 of the 20 added back each quarter).
+    assert out["recurring_categories"] == ["restructuring"]
+    assert out["recurring_adjustment_share"] == pytest.approx(0.4)
     assert out["excludes_sbc"] is True
+
+
+def test_amortization_and_label_spelling_do_not_make_a_one_off_recur() -> None:
+    periods = [
+        {
+            "label": f"Q{i}",
+            "reported": 10,
+            "adjustments": [
+                {"category": "Amortization of acquired intangibles", "amount": 5},
+                {"category": ["Litigation", "litigation", "LITIGATION"][i % 3], "amount": 1},
+            ],
+        }
+        for i in range(4)
+    ]
+    out = run("fundamentals.adjusted_vs_reported", {"periods": periods})
+    # Amortization is not presented as one-time; litigation recurs however it is spelled.
+    assert out["recurring_categories"] == ["litigation"]
+    assert out["recurring_adjustment_share"] == pytest.approx(4 / 24)
 
 
 def test_accruals_ratio_uses_average_assets() -> None:
@@ -323,6 +351,25 @@ def test_ownership_wedge() -> None:
 def test_withholding() -> None:
     out = run("fx.dividend_withholding", EXAMPLES["fx.dividend_withholding"])
     assert out["net_yield"] == pytest.approx(0.04 * 0.85 - 0.03 / 25)
+
+
+def test_withholding_counts_only_what_cannot_be_credited_as_lost() -> None:
+    """35% withheld, 15% treaty rate, $0.03 fee on a $25 receipt (Treas. Reg. 1.901-2(e)(2):
+    only tax up to the treaty rate is creditable)."""
+    base = EXAMPLES["fx.dividend_withholding"]
+    fee = 0.03 / 25
+    filed = run("fx.dividend_withholding", base)
+    assert filed["yield_lost_after_credit"] == pytest.approx(fee)
+    unfiled = run("fx.dividend_withholding", {**base, "reclaim_filed": False})
+    assert unfiled["effective_withholding"] == pytest.approx(0.35)
+    assert unfiled["yield_lost_after_credit"] == pytest.approx(0.04 * 0.20 + fee)
+    ira = run("fx.dividend_withholding", {**base, "tax_advantaged_account": True})
+    assert ira["credit_usable"] is False
+    assert ira["yield_lost_after_credit"] == pytest.approx(0.04 * 0.15 + fee)
+    short_hold = run("fx.dividend_withholding", {**base, "credit_holding_period_met": False})
+    assert short_hold["share_of_yield_lost_after_credit"] == pytest.approx(
+        ira["share_of_yield_lost_after_credit"]
+    )
 
 
 def test_session_overlap_on_a_us_dst_gap_day() -> None:

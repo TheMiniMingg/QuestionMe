@@ -1,6 +1,6 @@
 id = "FIN-SI-007"
 title = "A company-specific thesis on a stock that moves with its sector"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "alternative"
 knowledge = ["peers_and_industry_returns"]
@@ -11,10 +11,10 @@ text = "A single-stock position held for a company-specific reason."
 target_tags = ["position", "trade", "research"]
 
 [[context_needed]]
-fact = "sector_r_squared"
+fact = "r_squared"
 type = "float"
 source = "tool"
-description = "Share of the stock's return variance explained by its sector index."
+description = "Share of the stock's return variance explained by its sector index (a regression on that one factor)."
 
 [[context_needed]]
 fact = "thesis_is_company_specific"
@@ -30,11 +30,11 @@ steps = [
 calcs = ["factor_regression"]
 
 [trigger]
-expr = "thesis_is_company_specific and sector_r_squared > 0.6"
+expr = "thesis_is_company_specific and r_squared > 0.6"
 text = "Over 60% of the stock's variance is sector moves, while the thesis is about the company."
 
 [finding]
-pattern = "Variance explained by the sector: {sector_r_squared}. Thesis is company-specific: {thesis_is_company_specific}."
+pattern = "Variance explained by the sector: {r_squared}. Thesis is company-specific: {thesis_is_company_specific}."
 
 [question]
 pattern = "Would a position hedged against the sector express your view better than the stock alone?"
@@ -44,7 +44,7 @@ why_it_matters = "When the sector drives most of the stock's moves, the company-
 text = "A sector hedge sized from the regression, or a thesis that includes the sector view."
 
 [[reopen]]
-fact = "sector_r_squared"
+fact = "r_squared"
 change = "absolute"
 threshold = 0.1
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "sector stock"
 expect = "triggered"
-facts = { sector_r_squared = 0.75, thesis_is_company_specific = true }
+facts = { r_squared = 0.75, thesis_is_company_specific = true }
 
 [[fixtures]]
 name = "idiosyncratic stock"
 expect = "clear"
-facts = { sector_r_squared = 0.3, thesis_is_company_specific = true }
+facts = { r_squared = 0.3, thesis_is_company_specific = true }
 
 [[fixtures]]
 name = "sector thesis"
 expect = "clear"
-facts = { sector_r_squared = 0.75, thesis_is_company_specific = false }
+facts = { r_squared = 0.75, thesis_is_company_specific = false }
 
 [[fixtures]]
 name = "not regressed"

@@ -1,6 +1,6 @@
 id = "FIN-OM-006"
 title = "Stakes raised on a record too short to tell skill"
-version = "0.1.1"
+version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["testing_an_edge"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether stakes are being raised because of the record."
 
 [[context_needed]]
-fact = "win_rate_lower_bound"
+fact = "observed_lower"
 type = "float"
 source = "tool"
-description = "Lower 95% bound of the win rate."
+description = "Lower 95% (Wilson) bound of the observed win rate."
 
 [[context_needed]]
 fact = "breakeven_win_rate"
@@ -36,11 +36,11 @@ steps = [
 calcs = ["wilson_interval", "breakeven_win_rate"]
 
 [trigger]
-expr = "raising_stakes and win_rate_lower_bound < breakeven_win_rate"
+expr = "raising_stakes and observed_lower < breakeven_win_rate"
 text = "Stakes go up while the record cannot rule out a losing win rate."
 
 [finding]
-pattern = "Raising stakes: {raising_stakes}. Lower bound of win rate: {win_rate_lower_bound}. Break-even: {breakeven_win_rate}."
+pattern = "Raising stakes: {raising_stakes}. Lower bound of win rate: {observed_lower}. Break-even: {breakeven_win_rate}."
 
 [question]
 pattern = "Should stakes stay flat until the record's worst plausible win rate clears break-even?"
@@ -50,24 +50,24 @@ why_it_matters = "A short winning run is consistent with no edge; sizing up on i
 text = "Stakes held until the interval clears break-even, or sized for the lower bound."
 
 [[reopen]]
-fact = "win_rate_lower_bound"
+fact = "observed_lower"
 change = "absolute"
 threshold = 0.02
 
 [[fixtures]]
 name = "hot streak"
 expect = "triggered"
-facts = { raising_stakes = true, win_rate_lower_bound = 0.47, breakeven_win_rate = 0.524 }
+facts = { raising_stakes = true, observed_lower = 0.47, breakeven_win_rate = 0.524 }
 
 [[fixtures]]
 name = "clears break-even"
 expect = "clear"
-facts = { raising_stakes = true, win_rate_lower_bound = 0.55, breakeven_win_rate = 0.524 }
+facts = { raising_stakes = true, observed_lower = 0.55, breakeven_win_rate = 0.524 }
 
 [[fixtures]]
 name = "stakes unchanged"
 expect = "clear"
-facts = { raising_stakes = false, win_rate_lower_bound = 0.47, breakeven_win_rate = 0.524 }
+facts = { raising_stakes = false, observed_lower = 0.47, breakeven_win_rate = 0.524 }
 
 [[fixtures]]
 name = "record not read"

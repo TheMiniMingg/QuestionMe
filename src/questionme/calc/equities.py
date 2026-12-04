@@ -52,6 +52,8 @@ class SbcDilutionInput(CalcInput):
     periods: list[SharePeriod] = Field(min_length=2, max_length=200)
     """Oldest first. The first period sets the share-count base; totals of pay, cash flow and
     buybacks cover the periods after it."""
+    periods_per_year: float = Field(default=1.0, gt=0, le=12)
+    """1 for yearly periods, 4 for quarters: converts per-period dilution to a yearly rate."""
 
 
 class SbcDilutionOutput(CalcOutput):
@@ -59,6 +61,8 @@ class SbcDilutionOutput(CalcOutput):
     """Diluted shares, last over first, minus one."""
     net_dilution_per_period: float
     """Geometric average change in diluted shares per period (positive = dilution)."""
+    net_dilution_per_year: float
+    """The same rate compounded to a year with ``periods_per_year``."""
     sbc_total: float
     free_cash_flow_total: float
     fcf_after_sbc: float
@@ -66,6 +70,8 @@ class SbcDilutionOutput(CalcOutput):
     sbc_share_of_fcf: float | None
     """Stock-based pay / free cash flow (None when free cash flow is not positive)."""
     buyback_total: float
+    buyback_share_of_fcf: float | None
+    """Buyback spending / free cash flow (None when free cash flow is not positive)."""
     buybacks_to_sbc: float | None
     buybacks_absorbed_by_dilution: bool
     """True when money was spent on buybacks and the share count still did not fall."""
@@ -86,11 +92,13 @@ def sbc_dilution(inputs: SbcDilutionInput) -> SbcDilutionOutput:
     return SbcDilutionOutput(
         share_count_change=last / first - 1,
         net_dilution_per_period=(last / first) ** (1 / n) - 1,
+        net_dilution_per_year=(last / first) ** (inputs.periods_per_year / n) - 1,
         sbc_total=sbc,
         free_cash_flow_total=fcf,
         fcf_after_sbc=fcf - sbc,
         sbc_share_of_fcf=sbc / fcf if fcf > 0 else None,
         buyback_total=bb,
+        buyback_share_of_fcf=bb / fcf if fcf > 0 else None,
         buybacks_to_sbc=_ratio(bb, sbc),
         buybacks_absorbed_by_dilution=bb > 0 and last >= first,
         warnings=["Free cash flow is not positive over the window."] if fcf <= 0 else [],
@@ -117,6 +125,18 @@ class AdjustedInput(CalcInput):
     sbc_categories: list[str] = Field(
         default_factory=lambda: ["stock_based_compensation"], max_length=20
     )
+    ongoing_categories: list[str] = Field(
+        default_factory=lambda: [
+            "amortization_of_intangibles",
+            "amortization_of_intangible_assets",
+            "amortization_of_acquired_intangibles",
+            "amortization_of_acquired_intangible_assets",
+        ],
+        max_length=20,
+    )
+    """Adjustments the company does not call one-time (labels compared loosely). They and
+    the stock-pay categories never count as recurring 'one-time' charges, since they recur
+    by nature and are not claimed otherwise."""
 
 
 class AdjustedRow(CalcRecord):
@@ -136,6 +156,8 @@ class AdjustedOutput(CalcOutput):
     gap_share_total: float | None
     """Total gap / |total adjusted|: the share of adjusted earnings the adjustments make."""
     recurring_categories: list[str]
+    """Categories presented as one-time that appear in ``recurring_min_periods`` or more
+    periods (stock pay and ``ongoing_categories`` are left out)."""
     recurring_category_count: int
     """How many categories recur (the count checks compare; the list names them)."""
     recurring_adjustment_share: float | None
@@ -164,12 +186,16 @@ def adjusted_vs_reported(inputs: AdjustedInput) -> AdjustedOutput:
                 gap_share=gap / abs(adj) if adj != 0 else None,
             )
         )
-        for cat in {a.category for a in p.adjustments}:
+        for cat in {_norm_label(a.category) for a in p.adjustments}:
             seen[cat] = seen.get(cat, 0) + 1
         for a in p.adjustments:
             if a.amount > 0:
-                up_by_cat[a.category] = up_by_cat.get(a.category, 0.0) + a.amount
-    recurring = sorted(c for c, k in seen.items() if k >= inputs.recurring_min_periods)
+                key = _norm_label(a.category)
+                up_by_cat[key] = up_by_cat.get(key, 0.0) + a.amount
+    not_one_time = {_norm_label(c) for c in [*inputs.sbc_categories, *inputs.ongoing_categories]}
+    recurring = sorted(
+        c for c, k in seen.items() if k >= inputs.recurring_min_periods and c not in not_one_time
+    )
     up_total = sum(up_by_cat.values())
     rep = sum(r.reported for r in rows)
     adj = sum(r.adjusted for r in rows)
@@ -1318,7 +1344,8 @@ class ConcentrationInput(CalcInput):
     total: float | None = Field(default=None, gt=0)
     """Total the items are part of (revenue, spend). Defaults to their sum."""
     threshold: float = Field(default=0.10, gt=0, lt=1)
-    """Share at or above which an item is material (10% = SEC major-customer disclosure)."""
+    """Share at or above which an item is material (10% is the line at which ASC 280 requires
+    a company to disclose revenue from a single customer)."""
 
 
 class ConcentrationOutput(CalcOutput):
@@ -1817,26 +1844,41 @@ class WithholdingInput(CalcInput):
     """Rate the paying country withholds at source."""
     reclaimable_to_rate: float | None = Field(default=None, ge=0, lt=1)
     """Treaty rate the excess can be reclaimed down to, if the holder files."""
+    reclaim_filed: bool = True
+    """Whether the excess over the treaty rate is reclaimed (only matters with a treaty rate)."""
     adr_fee_per_share: float = Field(default=0.0, ge=0)
     price: float | None = Field(default=None, gt=0)
     tax_advantaged_account: bool = False
     """Foreign tax credits cannot be used in a tax-advantaged account."""
+    credit_holding_period_met: bool = True
+    """US credit needs the shares held over 15 days in the 31 days starting 15 days before
+    the ex-date (IRC 901(k)); a shorter hold gets no credit."""
 
 
 class WithholdingOutput(CalcOutput):
     effective_withholding: float
     net_yield: float
+    """Cash yield received: after withholding and fees, before any US credit."""
     yield_lost: float
     share_of_yield_lost: float | None
     credit_usable: bool
+    yield_lost_after_credit: float
+    """Yield lost for good: withholding the account cannot credit (all of it in a
+    tax-advantaged account, anything above the treaty rate elsewhere) plus fees."""
+    share_of_yield_lost_after_credit: float | None
 
 
 @calc("fx.dividend_withholding")
 def dividend_withholding(inputs: WithholdingInput) -> WithholdingOutput:
     """Dividend yield after foreign withholding tax and depositary fees."""
     rate = inputs.withholding_rate
-    if inputs.reclaimable_to_rate is not None:
-        rate = min(rate, inputs.reclaimable_to_rate)
+    treaty = inputs.reclaimable_to_rate
+    if treaty is not None and inputs.reclaim_filed:
+        rate = min(rate, treaty)
+    # Only tax up to the treaty rate is creditable: an amount the holder could reclaim is
+    # not a tax paid (Treas. Reg. 1.901-2(e)(2)).
+    usable = not inputs.tax_advantaged_account and inputs.credit_holding_period_met
+    creditable = (min(rate, treaty) if treaty is not None else rate) if usable else 0.0
     fee_yield = 0.0
     if inputs.adr_fee_per_share:
         if inputs.price is None:
@@ -1844,17 +1886,25 @@ def dividend_withholding(inputs: WithholdingInput) -> WithholdingOutput:
         fee_yield = inputs.adr_fee_per_share / inputs.price
     net = inputs.gross_yield * (1 - rate) - fee_yield
     lost = inputs.gross_yield - net
+    lost_after = inputs.gross_yield * (rate - creditable) + fee_yield
+    warnings = []
+    if treaty is not None and inputs.reclaim_filed and inputs.withholding_rate > treaty:
+        warnings.append("The reclaim needs paperwork with the paying country and can take years.")
+    if usable and creditable > 0:
+        warnings.append(
+            "The credit assumes enough US tax on foreign income to absorb it (the IRC 904 "
+            "limit); a holder with little US tax may not use it all."
+        )
+    g = inputs.gross_yield
     return WithholdingOutput(
         effective_withholding=rate,
         net_yield=net,
         yield_lost=lost,
-        share_of_yield_lost=lost / inputs.gross_yield if inputs.gross_yield > 0 else None,
-        credit_usable=not inputs.tax_advantaged_account and rate > 0,
-        warnings=(
-            ["The reclaim needs paperwork with the paying country and can take years."]
-            if inputs.reclaimable_to_rate is not None
-            else []
-        ),
+        share_of_yield_lost=lost / g if g > 0 else None,
+        credit_usable=usable and rate > 0,
+        yield_lost_after_credit=lost_after,
+        share_of_yield_lost_after_credit=lost_after / g if g > 0 else None,
+        warnings=warnings,
     )
 
 

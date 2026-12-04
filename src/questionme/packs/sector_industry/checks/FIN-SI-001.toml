@@ -1,6 +1,6 @@
 id = "FIN-SI-001"
 title = "A large share of revenue from one or two customers"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["customers_and_suppliers"]
@@ -11,16 +11,16 @@ text = "A position in a company that sells to a small number of large customers.
 target_tags = ["research", "stock", "risk"]
 
 [[context_needed]]
-fact = "top_customer_share"
+fact = "top1_share"
 type = "float"
 source = "tool"
 description = "Largest customer's share of revenue."
 
 [[context_needed]]
-fact = "customers_above_10pct"
+fact = "above_threshold"
 type = "int"
 source = "tool"
-description = "Customers at or above 10% of revenue."
+description = "Customers at or above 10% of revenue (the calculation's default threshold)."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["concentration"]
 
 [trigger]
-expr = "top_customer_share >= 0.2 or customers_above_10pct >= 2"
+expr = "top1_share >= 0.2 or above_threshold >= 2"
 text = "One customer is at least 20% of revenue, or two or more are at least 10%."
 
 [finding]
-pattern = "Largest customer's share of revenue: {top_customer_share}. Customers at or above 10%: {customers_above_10pct}."
+pattern = "Largest customer's share of revenue: {top1_share}. Customers at or above 10%: {above_threshold}."
 
 [question]
 pattern = "What happens to the case if the largest customer cuts orders, brings the work in-house or renegotiates price?"
@@ -44,31 +44,31 @@ why_it_matters = "A concentrated customer base hands customers pricing power, an
 text = "Contract length and terms, the customer's own plans, or a downside case that removes the customer."
 
 [[reopen]]
-fact = "top_customer_share"
+fact = "top1_share"
 change = "absolute"
 threshold = 0.05
 
 [[reopen]]
-fact = "customers_above_10pct"
+fact = "above_threshold"
 change = "absolute"
 threshold = 1
 
 [[fixtures]]
 name = "one customer at 35%"
 expect = "triggered"
-facts = { top_customer_share = 0.35, customers_above_10pct = 1 }
+facts = { top1_share = 0.35, above_threshold = 1 }
 
 [[fixtures]]
 name = "two at 12%"
 expect = "triggered"
-facts = { top_customer_share = 0.12, customers_above_10pct = 2 }
+facts = { top1_share = 0.12, above_threshold = 2 }
 
 [[fixtures]]
 name = "spread out"
 expect = "clear"
-facts = { top_customer_share = 0.06, customers_above_10pct = 0 }
+facts = { top1_share = 0.06, above_threshold = 0 }
 
 [[fixtures]]
 name = "disclosure not read"
 expect = "insufficient_context"
-facts = { customers_above_10pct = 1 }
+facts = { above_threshold = 1 }

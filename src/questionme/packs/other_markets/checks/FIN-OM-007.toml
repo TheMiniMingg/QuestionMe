@@ -1,6 +1,6 @@
 id = "FIN-OM-007"
 title = "A stake above the Kelly fraction"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["testing_an_edge"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Stake as a share of the bankroll."
 
 [[context_needed]]
-fact = "kelly_fraction"
+fact = "full_kelly"
 type = "float"
 source = "tool"
-description = "Kelly fraction from the model probability and the offered odds."
+description = "Full Kelly fraction from the model probability and the offered odds."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["kelly_fraction", "ruin_probability"]
 
 [trigger]
-expr = "stake_fraction > kelly_fraction"
+expr = "stake_fraction > full_kelly"
 text = "The stake is larger than the full Kelly fraction."
 
 [finding]
-pattern = "Stake: {stake_fraction}. Kelly fraction: {kelly_fraction}."
+pattern = "Stake: {stake_fraction}. Kelly fraction: {full_kelly}."
 
 [question]
 pattern = "Given the model probability is itself uncertain, why stake more than the size that maximises growth?"
@@ -49,24 +49,24 @@ change = "relative"
 threshold = 0.2
 
 [[reopen]]
-fact = "kelly_fraction"
+fact = "full_kelly"
 change = "relative"
 threshold = 0.2
 
 [[fixtures]]
 name = "double Kelly"
 expect = "triggered"
-facts = { stake_fraction = 0.1, kelly_fraction = 0.05 }
+facts = { stake_fraction = 0.1, full_kelly = 0.05 }
 
 [[fixtures]]
 name = "half Kelly"
 expect = "clear"
-facts = { stake_fraction = 0.025, kelly_fraction = 0.05 }
+facts = { stake_fraction = 0.025, full_kelly = 0.05 }
 
 [[fixtures]]
 name = "no edge"
 expect = "triggered"
-facts = { stake_fraction = 0.02, kelly_fraction = 0.0 }
+facts = { stake_fraction = 0.02, full_kelly = 0.0 }
 
 [[fixtures]]
 name = "odds missing"

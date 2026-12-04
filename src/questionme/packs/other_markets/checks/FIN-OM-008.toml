@@ -1,6 +1,6 @@
 id = "FIN-OM-008"
 title = "Perpetual funding left out of the plan"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["crypto_derivatives"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Whether the expected return leaves funding out."
 
 [[context_needed]]
-fact = "annualized_funding_cost"
+fact = "annualized_cost_to_side"
 type = "float"
 source = "tool"
 description = "Funding the position's side has paid recently, annualised (negative if it earned)."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["perp_funding"]
 
 [trigger]
-expr = "plan_ignores_funding and annualized_funding_cost > 0.1"
+expr = "plan_ignores_funding and annualized_cost_to_side > 0.1"
 text = "The position's side has been paying more than 10% a year in funding and the plan leaves it out."
 
 [finding]
-pattern = "Funding left out: {plan_ignores_funding}. Annualised funding cost: {annualized_funding_cost}."
+pattern = "Funding left out: {plan_ignores_funding}. Annualised funding cost: {annualized_cost_to_side}."
 
 [question]
 pattern = "Does the expected move still pay after the funding this side has been paying, for as long as the trade is held?"
@@ -44,24 +44,24 @@ why_it_matters = "Crowded sides pay funding every few hours; over weeks it can e
 text = "Funding included in the plan, a shorter holding, or spot instead of the perpetual."
 
 [[reopen]]
-fact = "annualized_funding_cost"
+fact = "annualized_cost_to_side"
 change = "absolute"
 threshold = 0.05
 
 [[fixtures]]
 name = "crowded long"
 expect = "triggered"
-facts = { plan_ignores_funding = true, annualized_funding_cost = 0.22 }
+facts = { plan_ignores_funding = true, annualized_cost_to_side = 0.22 }
 
 [[fixtures]]
 name = "earning funding"
 expect = "clear"
-facts = { plan_ignores_funding = true, annualized_funding_cost = -0.05 }
+facts = { plan_ignores_funding = true, annualized_cost_to_side = -0.05 }
 
 [[fixtures]]
 name = "already in plan"
 expect = "clear"
-facts = { plan_ignores_funding = false, annualized_funding_cost = 0.22 }
+facts = { plan_ignores_funding = false, annualized_cost_to_side = 0.22 }
 
 [[fixtures]]
 name = "rates not pulled"

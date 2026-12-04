@@ -1,6 +1,6 @@
 id = "FIN-OM-003"
 title = "Same-game legs priced as independent"
-version = "0.1.1"
+version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["odds_and_margins"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether two or more legs come from one game or event."
 
 [[context_needed]]
-fact = "leg_outcome_correlation"
+fact = "pearson"
 type = "float"
 source = "tool"
-description = "Historical correlation between the legs' outcomes."
+description = "Historical correlation between the legs' outcomes (Pearson, on the two outcome series)."
 
 [[context_needed]]
 fact = "model_assumes_independence"
@@ -36,11 +36,11 @@ steps = [
 calcs = ["correlation", "parlay_pricing"]
 
 [trigger]
-expr = "legs_from_same_game and model_assumes_independence and abs(leg_outcome_correlation) > 0.15"
+expr = "legs_from_same_game and model_assumes_independence and abs(pearson) > 0.15"
 text = "Correlated same-game legs are multiplied as if independent."
 
 [finding]
-pattern = "Same game: {legs_from_same_game}. Correlation: {leg_outcome_correlation}. Independence assumed: {model_assumes_independence}."
+pattern = "Same game: {legs_from_same_game}. Correlation: {pearson}. Independence assumed: {model_assumes_independence}."
 
 [question]
 pattern = "With the legs priced as correlated, is the parlay still the bet you want, or would the legs be better taken one by one?"
@@ -50,24 +50,24 @@ why_it_matters = "Positive correlation makes the combination likelier than the p
 text = "A joint probability that uses the correlation, compared with the offered price."
 
 [[reopen]]
-fact = "leg_outcome_correlation"
+fact = "pearson"
 change = "absolute"
 threshold = 0.1
 
 [[fixtures]]
 name = "correlated legs"
 expect = "triggered"
-facts = { legs_from_same_game = true, leg_outcome_correlation = 0.4, model_assumes_independence = true }
+facts = { legs_from_same_game = true, pearson = 0.4, model_assumes_independence = true }
 
 [[fixtures]]
 name = "joint model"
 expect = "clear"
-facts = { legs_from_same_game = true, leg_outcome_correlation = 0.4, model_assumes_independence = false }
+facts = { legs_from_same_game = true, pearson = 0.4, model_assumes_independence = false }
 
 [[fixtures]]
 name = "different games"
 expect = "clear"
-facts = { legs_from_same_game = false, leg_outcome_correlation = 0.4, model_assumes_independence = true }
+facts = { legs_from_same_game = false, pearson = 0.4, model_assumes_independence = true }
 
 [[fixtures]]
 name = "correlation unknown"

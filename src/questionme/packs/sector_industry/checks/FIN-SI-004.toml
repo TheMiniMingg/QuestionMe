@@ -1,6 +1,6 @@
 id = "FIN-SI-004"
 title = "Peak-cycle margins treated as normal"
-version = "0.1.1"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["operating_leverage_and_cycles"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Whether the company's margins have moved with an industry cycle."
 
 [[context_needed]]
-fact = "margin_percentile"
+fact = "percentile"
 type = "float"
 source = "tool"
 description = "Share of past margins at or below the current one."
@@ -36,11 +36,11 @@ steps = [
 calcs = ["margin_cycle"]
 
 [trigger]
-expr = "is_cyclical and margin_percentile >= 0.9 and values_on_current_earnings"
+expr = "is_cyclical and percentile >= 0.9 and values_on_current_earnings"
 text = "A cyclical company at or above the 90th percentile of its own margin history, valued on current earnings."
 
 [finding]
-pattern = "Cyclical: {is_cyclical}. Current margin percentile in its history: {margin_percentile}. Valued on current earnings: {values_on_current_earnings}."
+pattern = "Cyclical: {is_cyclical}. Current margin percentile in its history: {percentile}. Valued on current earnings: {values_on_current_earnings}."
 
 [question]
 pattern = "Why should margins stay near the top of their cycle, and should the value rest on average-cycle earnings instead?"
@@ -50,7 +50,7 @@ why_it_matters = "Margins revert; a multiple on peak earnings values the best ye
 text = "A valuation on normalised earnings, or a structural reason margins have stepped up."
 
 [[reopen]]
-fact = "margin_percentile"
+fact = "percentile"
 change = "absolute"
 threshold = 0.1
 
@@ -61,17 +61,17 @@ change = "any"
 [[fixtures]]
 name = "record margins"
 expect = "triggered"
-facts = { is_cyclical = true, margin_percentile = 0.95, values_on_current_earnings = true }
+facts = { is_cyclical = true, percentile = 0.95, values_on_current_earnings = true }
 
 [[fixtures]]
 name = "normalised already"
 expect = "clear"
-facts = { is_cyclical = true, margin_percentile = 0.95, values_on_current_earnings = false }
+facts = { is_cyclical = true, percentile = 0.95, values_on_current_earnings = false }
 
 [[fixtures]]
 name = "mid-cycle"
 expect = "clear"
-facts = { is_cyclical = true, margin_percentile = 0.5, values_on_current_earnings = true }
+facts = { is_cyclical = true, percentile = 0.5, values_on_current_earnings = true }
 
 [[fixtures]]
 name = "history not pulled"

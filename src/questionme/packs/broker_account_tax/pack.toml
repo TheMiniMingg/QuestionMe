@@ -1,6 +1,6 @@
 id = "broker_account_tax"
 name = "Broker, account and tax"
-version = "0.1.0"
+version = "0.2.0"
 domain = 19
 wave = 3
 check_prefix = "FIN-TX"
