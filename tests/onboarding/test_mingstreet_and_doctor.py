@@ -364,7 +364,7 @@ def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: P
     add(exams[1], passed=False)
     failed = exams_line()
     assert failed.state == "warn"
-    assert "took 2 exam(s) and passed none" in failed.detail
+    assert "took 2 exam(s) so far and passed none" in failed.detail
     assert failed.fix is not None
     assert "stronger model" in failed.fix
 

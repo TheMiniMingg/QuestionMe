@@ -229,7 +229,7 @@ def _exams(ctx: Context) -> Check | None:
         return Check(
             "Exams",
             "warn",
-            f"your model took {len({r.domain for r in mine})} exam(s) and passed none, so "
+            f"your model took {len({r.domain for r in mine})} exam(s) so far and passed none, so "
             "reviews skip every domain; `questionme exams` shows the scores, and the end of "
             "`questionme exams run` says when the answers could not be read",
             "questionme exams run (fresh questions), or a stronger model: questionme setup",
