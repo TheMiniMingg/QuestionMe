@@ -17,8 +17,8 @@ first real-model exam results are still to come.
 
 These come from the three example projects that ship with QuestionMe: made-up companies and
 fake data, with problems planted on purpose (see
-[Try it on an example](#try-it-on-an-example)). Each problem and every number below is
-real: QuestionMe's own tested calculations find it in those files. The wording is a sample,
+[Try it on an example](#try-it-on-an-example)). Each problem below is really in those files,
+and every number is computed from them (a test checks each one). The wording is a sample,
 since the review model writes each question.
 
 > **1. backtest.py scores each stock on a quarter's EPS growth from the day the quarter
