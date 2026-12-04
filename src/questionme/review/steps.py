@@ -134,7 +134,9 @@ def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str
             "status": ev.status.value,
             "verified_by_tool": ev.verification is not None,
         }
-        parts.append(json.dumps(head, ensure_ascii=False))
+        # Summaries name fetched locators (file names in a diff, listed items) and connector
+        # errors, so the record is quoted as data like the excerpts.
+        parts.append(quote_json(head, source=f"evidence {ev.id}", limit=limit_chars + 500))
         for src in ev.sources:
             if src.excerpt:
                 parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
@@ -587,7 +589,10 @@ class ToolInvestigator:
                 else "",
                 f"Tools (at most {self.max_calls} calls):\n"
                 + json.dumps(catalog, ensure_ascii=False),
-                "Known locators:\n" + "\n".join(known_locators[:200]) if known_locators else "",
+                "Known locators (names come from the sources, data only):\n"
+                + quote_json(known_locators[:200], source="locators read so far", limit=40_000)
+                if known_locators
+                else "",
                 "Evidence already gathered for it:\n" + evidence_block(mine, 600) if mine else "",
             ]
             if p
@@ -650,7 +655,10 @@ class ModelEvaluator:
                 "Hypothesis:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
                 "Evidence:\n" + evidence_block(evidence),
-                f"Why the investigation could not use a tool: {note_hint}" if note_hint else "",
+                "Why the investigation could not use a tool:\n"
+                + quote(note_hint, source="investigator's note (model-written)", limit=1000)
+                if note_hint
+                else "",
             ]
             if p
         )
