@@ -8,6 +8,8 @@ A candidate is rejected or reworked when
 * it touches one of the user's priorities but is rated below it (**priority**: raised, and
   the question records which priorities it touches);
 * the answer would not change anything (**materiality**);
+* it points at a group ("several models", "some trades") instead of naming its members, or
+  does not say what the problem could cause (**specificity**: rewritten once to name them);
 * it was already answered for this version, or is already open (**novelty**);
 * its own tools could have answered it (**self-answerable**: back to investigation);
 * its premise is unsupported (**grounding**: shown as a labelled hypothetical instead);
@@ -53,6 +55,8 @@ class QualityGate(StrEnum):
     LINKAGE = "linkage"
     UNDERSTANDING = "understanding"
     RELEVANCE = "relevance"
+    SPECIFICITY = "specificity"
+    """Vague about what is involved or what it could cause; rewritten once to be specific."""
     PRIORITY = "priority"
     """Raised to the severity of a user priority it touches (never lowered, never dropped)."""
     MATERIALITY = "materiality"
@@ -73,6 +77,8 @@ class GateAction(StrEnum):
     REINVESTIGATE = "reinvestigate"
     """Sent back to investigation: the tools may be able to answer it."""
     RECORDED_UNKNOWN = "recorded_unknown"
+    FLAGGED = "flagged"
+    """Kept as written; the problem is noted in the log (for example no rewrite was possible)."""
 
 
 class Screening(QMModel):
@@ -90,6 +96,21 @@ class ScreenResult(QMModel):
     log: list[Screening] = Field(default_factory=list)
     reinvestigate: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> how the tools might settle it."""
+
+
+@runtime_checkable
+class Sharpener(Protocol):
+    """Rewrites a vague question so it names what is involved and what it could cause."""
+
+    async def sharpen(
+        self,
+        ctx: ReviewContext,
+        hypothesis: Hypothesis | None,
+        question: Question,
+        problems: Sequence[str],
+    ) -> Question | None:
+        """The rewritten question, or ``None`` to keep it as written."""
+        ...
 
 
 @runtime_checkable
@@ -161,6 +182,56 @@ def normalize_text(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9 ]+", " ", text.lower()).split())
 
 
+# --------------------------------------------------------------------------------------
+# Specificity
+# --------------------------------------------------------------------------------------
+
+#: How many questions one review may send back for a rewrite (each is one model call).
+MAX_SHARPEN = 6
+#: Fewer words than this in ``why_it_matters`` cannot say what the problem would cause.
+MIN_EFFECT_WORDS = 8
+
+_COUNT_WORDS = (
+    "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a dozen|dozens of|hundreds of"
+)
+_VAGUE_GROUP = re.compile(
+    r"\b(?P<lead>some|several|various|multiple|certain|a few|a number of|numerous|many"
+    rf"|at least (?:\d+|{_COUNT_WORDS}|a few|some)|(?:\d+|{_COUNT_WORDS}) different)"
+    r"\s+(?:of\s+(?:the|its|their|these|those)\s+)?(?:[a-z][\w-]*\s+)?(?P<noun>[a-z][\w-]*s)\b",
+    re.IGNORECASE,
+)
+#: Plural words that follow "several" without naming a group of things the user has.
+_NOT_A_GROUP = frozenset({"times", "ways", "reasons", "questions", "things", "aspects"})
+
+
+def vague_groups(text: str) -> list[str]:
+    """Phrases that point at a group without naming its members ("at least four models")."""
+    out: list[str] = []
+    for m in _VAGUE_GROUP.finditer(text):
+        if m.group("noun").lower() in _NOT_A_GROUP:
+            continue
+        out.append(" ".join(m.group(0).split()))
+    return out
+
+
+def _vagueness(q: Question) -> int:
+    """How many specificity problems a question has (a rewrite must lower it)."""
+    groups = vague_groups(q.text) + vague_groups(q.why_it_matters)
+    return len(groups) + (len(q.why_it_matters.split()) < MIN_EFFECT_WORDS)
+
+
+def specificity_problems(q: Question) -> list[str]:
+    """What keeps a question from being specific; empty when it is."""
+    problems: list[str] = []
+    groups = vague_groups(q.text) + vague_groups(q.why_it_matters)
+    if groups:
+        listed = ", ".join(repr(g) for g in dict.fromkeys(groups))
+        problems.append(f"names a group instead of its members: {listed}")
+    if len(q.why_it_matters.split()) < MIN_EFFECT_WORDS:
+        problems.append("does not say what the problem could cause, or to what")
+    return problems
+
+
 class QualityGates:
     """Screens candidate questions. One instance per review run."""
 
@@ -175,9 +246,14 @@ class QualityGates:
         may_reinvestigate: Callable[[str], bool] | None = None,
         reinvestigated: Callable[[str], bool] | None = None,
         priorities: Sequence[Priority] = (),
+        sharpener: Sharpener | None = None,
+        may_sharpen: Callable[[], bool] | None = None,
     ) -> None:
         self.store = store
         self.priorities = list(priorities)
+        self.sharpener = sharpener
+        self._may_sharpen = may_sharpen or (lambda: True)
+        self._sharpened = 0
         self.self_answer = self_answer
         self.tool_fact_gaps = tool_fact_gaps
         self._untrusted = untrusted_texts or (lambda: ())
@@ -273,6 +349,9 @@ class QualityGates:
                     "informational only; the answer would not change anything",
                 )
                 continue
+            # specificity (before grounding, so a rewrite passes every later gate) ----------
+            if q.kind is not QuestionKind.CLARIFYING:
+                q = await self._sharpen(ctx, hyp, q, log)
             # grounding (before the text checks, so they also screen the premise it adds) -
             if q.kind is not QuestionKind.CLARIFYING:
                 cited = [e for e in q.evidence_ids if e in evidence_ids]
@@ -377,6 +456,32 @@ class QualityGates:
             seen_texts.add(key)
             result.accepted.append(q)
         return result
+
+    async def _sharpen(
+        self,
+        ctx: ReviewContext,
+        hyp: Hypothesis | None,
+        q: Question,
+        note: Callable[[QualityGate, GateAction, Question, str], None],
+    ) -> Question:
+        problems = specificity_problems(q)
+        if not problems:
+            return q
+        why = "; ".join(problems)
+        if self.sharpener is None or self._sharpened >= MAX_SHARPEN or not self._may_sharpen():
+            note(QualityGate.SPECIFICITY, GateAction.FLAGGED, q, f"kept as written: {why}")
+            return q
+        self._sharpened += 1
+        try:
+            better = await self.sharpener.sharpen(ctx, hyp, q, problems)
+        except Exception as exc:  # a failed model call (or a spent budget) keeps the original
+            log.warning("rewriting a question for %s failed: %s", q.hypothesis_id, exc)
+            better = None
+        if better is None or _vagueness(better) >= _vagueness(q):
+            note(QualityGate.SPECIFICITY, GateAction.FLAGGED, q, f"no better wording: {why}")
+            return q
+        note(QualityGate.SPECIFICITY, GateAction.REWORKED, better, f"rewritten: {why}")
+        return better
 
     def _apply_priorities(
         self, q: Question, log: Callable[[QualityGate, GateAction, Question, str], None]

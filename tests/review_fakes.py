@@ -97,6 +97,9 @@ DEFAULTS: dict[str, Handler] = {
         "evidence_ids": [],
     },
     "extract_facts": lambda r: {"facts": []},
+    # Keeps the question as written (an empty rewrite is refused), so scripted reviews only
+    # change where a test scripts a rewrite.
+    "sharpen": lambda r: {"text": "", "why_it_matters": ""},
     "ask": lambda r: {
         "questions": [
             {

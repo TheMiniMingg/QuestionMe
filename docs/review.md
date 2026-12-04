@@ -37,14 +37,31 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 6. **Ask.** Only unresolved, consequential hypotheses and triggered pack checks become
    questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
-   **priority**, materiality, grounding, untrusted text, numbers, novelty and
-   **self-answerable**. A
+   **priority**, materiality, **specificity**, grounding, untrusted text, numbers, novelty
+   and **self-answerable**. A
    question its own tools could answer goes **back to investigation** instead of to you.
    The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
    and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
    is kept for a constructive question.
 7. **Respond and remember.** Responses are stored from the first question. Only your own
    taps change a question; anything an assistant sends is a proposal.
+
+## Specific questions
+
+A question is only quick to act on when it says exactly what is involved and what could go
+wrong. The ask step is told to name the models, trades, rules, engines, files, fields, dates
+and sources as the evidence names them, to show a long list as a table, and to say in "why
+it matters" what the problem could cause. Code then checks every question:
+
+- It points at a group without naming its members ("several models", "some of the trades",
+  "at least four grade models").
+- Its "why it matters" is too short to say what the problem would cause.
+
+A question with either problem goes back to the model once (the `sharpen` step), along with
+the evidence it cites. The rewrite is kept only if it is more specific than the original, and
+it then passes every later gate, numbers included. If no better wording comes back, the
+question is kept as written and the problem is noted in the review's transparency log. A
+review rewrites at most 6 questions, and none once its budget is spent.
 
 ## Your priorities
 
@@ -105,6 +122,7 @@ and not inspected (for example because the model has not passed that domain's ex
 | Read-only | the toolbox refuses connectors with write-like methods |
 | Only exam-passed domains | `ExamPolicy` switches on domains with a passed exam for the model |
 | Spend caps | `BudgetMeter` refuses calls once the review's budget is spent |
+| Questions name what is involved | the specificity gate sends a question that points at a group ("several models", "at least four trades") or does not say what it could cause back to the model once to name the members and the effect; a rewrite is kept only if it is more specific, at most 6 per review |
 | Your priorities set the floor | the priority gate raises a question touching one of your `priorities` to its `min_severity` (never lowers); `config/priorities.py` |
 
 The transparency log for each review (every tool call, every gate decision, questions held

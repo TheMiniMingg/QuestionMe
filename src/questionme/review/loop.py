@@ -55,6 +55,7 @@ from questionme.review.quality import (
     QualityGates,
     Screening,
     SelfAnswerCheck,
+    Sharpener,
     normalize_text,
 )
 from questionme.review.tools import ToolBox
@@ -214,6 +215,8 @@ class ReviewEngine:
     """Memory across reviews: resume, stale propagation, prior answers, dedup and reopens."""
     priorities: Sequence[Priority] = ()
     """The user's priorities: hypotheses and questions touching one are raised to its severity."""
+    sharpener: Sharpener | None = None
+    """Rewrites a vague question once so it names what is involved and what it could cause."""
 
 
 class ReviewLoop:
@@ -592,6 +595,8 @@ class ReviewLoop:
             ),
             reinvestigated=lambda hid: self._bounces[hid] > 0,
             priorities=engine.priorities,
+            sharpener=engine.sharpener,
+            may_sharpen=lambda: not engine.meter.exhausted,
         )
 
     async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:

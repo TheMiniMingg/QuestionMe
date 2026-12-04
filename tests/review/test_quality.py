@@ -62,7 +62,7 @@ def q(
         "target_id": ctx.target.id,
         "hypothesis_id": h.id,
         "text": text,
-        "why_it_matters": "It decides whether the edge is real.",
+        "why_it_matters": "It decides whether the edge in the backtest survives real fills.",
         "what_would_resolve": "Broker fill records.",
         "severity": Severity.HIGH,
         "domains": [Domain.CORE_REASONING],
@@ -405,3 +405,112 @@ def test_no_priorities_leave_severity_as_judged() -> None:
     [accepted] = screen(ctx, [q(ctx, h, severity=Severity.LOW)]).accepted
     assert accepted.severity is Severity.LOW
     assert accepted.priorities == []
+
+
+# -- specificity ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("The 47 trades come from at least four grade models.", ["at least four grade models"]),
+        ("Several engines read the same feed.", ["Several engines"]),
+        ("Some of the trades closed early.", ["Some of the trades"]),
+        ("Two different models scored it.", ["Two different models"]),
+        ("It failed several times last week.", []),
+        ("Which of the signed-flow and iv-rule models scored NKE?", []),
+        ("Is some risk acceptable?", []),
+    ],
+)
+def test_vague_groups_are_spotted(text: str, found: list[str]) -> None:
+    from questionme.review.quality import vague_groups
+
+    assert vague_groups(text) == found
+
+
+class _Sharpener:
+    def __init__(self, text: str | None, why: str = "", fail: bool = False) -> None:
+        self.text, self.why, self.fail = text, why, fail
+        self.calls: list[list[str]] = []
+
+    async def sharpen(self, ctx, hypothesis, question, problems):  # type: ignore[no-untyped-def]
+        self.calls.append(list(problems))
+        if self.fail:
+            raise RuntimeError("model down")
+        if self.text is None:
+            return None
+        return question.model_copy(
+            update={"text": self.text, "why_it_matters": self.why or question.why_it_matters}
+        )
+
+
+VAGUE = "Do several grade models in the pooled record hide weak ones?"
+NAMED = "Do the sector-growth and iv-rule grade models, 0 wins in 7, sit inside the pooled record?"
+
+
+def test_a_vague_question_is_rewritten_to_name_the_members() -> None:
+    ctx, h = make_ctx()
+    sharpener = _Sharpener("Do the sector-growth and iv-rule grade models hide weak results?")
+    result = screen(ctx, [q(ctx, h, text=VAGUE)], sharpener=sharpener)
+    [accepted] = result.accepted
+    assert accepted.text.startswith("Do the sector-growth and iv-rule")
+    assert sharpener.calls == [["names a group instead of its members: 'several grade models'"]]
+    rewritten = [s for s in result.log if s.gate is QualityGate.SPECIFICITY]
+    assert [s.action for s in rewritten] == [GateAction.REWORKED]
+
+
+def test_a_question_that_says_nothing_about_effects_is_sent_for_a_rewrite() -> None:
+    ctx, h = make_ctx()
+    sharpener = _Sharpener(
+        "How did real fills compare?",
+        why="If fills ran worse than model mids, every exit was priced off a better number "
+        "than the trade got, so the engine's record overstates its edge.",
+    )
+    result = screen(ctx, [q(ctx, h, why_it_matters="It matters.")], sharpener=sharpener)
+    [accepted] = result.accepted
+    assert accepted.why_it_matters.startswith("If fills ran worse")
+    assert "does not say what the problem could cause" in sharpener.calls[0][0]
+
+
+@pytest.mark.parametrize(
+    ("sharpener", "reason"),
+    [
+        (None, "kept as written"),
+        (_Sharpener(None), "no better wording"),
+        (_Sharpener("Do several models and some trades hide weak ones?"), "no better wording"),
+        (_Sharpener("x", fail=True), "no better wording"),
+    ],
+)
+def test_a_question_is_kept_when_no_better_wording_comes_back(
+    sharpener: _Sharpener | None, reason: str
+) -> None:
+    ctx, h = make_ctx()
+    result = screen(ctx, [q(ctx, h, text=VAGUE)], sharpener=sharpener)
+    [accepted] = result.accepted
+    assert accepted.text == VAGUE
+    [flag] = [s for s in result.log if s.gate is QualityGate.SPECIFICITY]
+    assert flag.action is GateAction.FLAGGED
+    assert flag.reason.startswith(reason)
+
+
+def test_rewrites_are_capped_per_review_and_stop_when_the_budget_is_spent() -> None:
+    from questionme.review.quality import MAX_SHARPEN
+
+    ctx, h = make_ctx()
+    sharpener = _Sharpener("Do the sector-growth and iv-rule grade models hide weak results?")
+    many = [q(ctx, h, text=f"{VAGUE} ({i})") for i in range(MAX_SHARPEN + 2)]
+    screen(ctx, many, sharpener=sharpener)
+    assert len(sharpener.calls) == MAX_SHARPEN
+
+    spent = _Sharpener("Do the sector-growth and iv-rule grade models hide weak results?")
+    screen(ctx, [q(ctx, h, text=VAGUE)], sharpener=spent, may_sharpen=lambda: False)
+    assert spent.calls == []
+
+
+def test_a_specific_question_is_left_alone() -> None:
+    ctx, h = make_ctx()
+    sharpener = _Sharpener("anything")
+    result = screen(ctx, [q(ctx, h, text=NAMED.replace("0 wins in 7, ", ""))], sharpener=sharpener)
+    assert result.accepted
+    assert sharpener.calls == []
+    assert not [s for s in result.log if s.gate is QualityGate.SPECIFICITY]

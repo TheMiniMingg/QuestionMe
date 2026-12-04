@@ -48,6 +48,7 @@ from questionme.review.steps import (
     ModelFramer,
     ModelHypothesisGenerator,
     ModelSelfAnswerCheck,
+    ModelSharpener,
     ToolInvestigator,
 )
 from questionme.review.tools import ToolBox
@@ -159,6 +160,7 @@ def build_engine(
         meter=meter,
         toolbox=toolbox,
         self_answer=ModelSelfAnswerCheck(client, toolbox),
+        sharpener=ModelSharpener(client),
         clarifier=ModelClarifier(client),
         exam_policy=ExamPolicy(
             store, config.provider.name, config.model, required=config.require_exams
