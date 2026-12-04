@@ -105,6 +105,7 @@ local model on a Mac gets, and what leaves the machine. Pass 1's fixes were chec
 | `.localhost` | Names under `.localhost` count as this machine for `local_only` sources, as RFC 6761 reserves them. A resolver that answered them otherwise would defeat that; it needs the user to set such a URL. |
 | JSON-mode fallback | Any 400 or 422 from an `openai_compatible` server on a schema request is retried once in JSON mode, including one about prompt length: one wasted call before the error. |
 | Retry room near the end of a budget | A cut-off answer's retry with twice the room can be fitted back down to 4,096 tokens near the end of a review's budget (sweep 4's floor), so it may not help there. |
+| PR check | The GitHub PR check calls its provider directly, not through the model client, so it has no worst-case check before a call (the review's meter stops after the budget is spent, so it can go over by one call), no cost for a call lost in transit, and a model with no known price is costed at $0, where the client would use the high fallback. On Claude, as the private repo's check is set up, only the one-call overshoot applies (about $0.20 on Opus 5.5 against its $1). An `openai_compatible` PR-check model would need a price in the check's config before its budget could limit spend, which the config cannot take yet. |
 
 ### Pass 1 checked again
 
