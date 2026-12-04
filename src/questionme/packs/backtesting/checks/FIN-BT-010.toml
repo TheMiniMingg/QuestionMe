@@ -1,13 +1,13 @@
 id = "FIN-BT-010"
 title = "A risk premium mistaken for skill"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["factors_and_premia"]
 sources = ["carr-wu-2009", "coval-shumway-2001", "ilmanen-2011"]
 
 [applies_when]
-text = "A strategy earns steady returns by selling options, selling volatility, harvesting carry, or providing liquidity, and its record is short or calm."
+text = "A strategy earns steady returns by selling options, selling volatility, harvesting carry, or providing liquidity, its record is short or calm, and the returns are credited as skill or edge."
 target_tags = ["backtest", "track_record", "options", "strategy"]
 
 [[context_needed]]
@@ -15,6 +15,12 @@ fact = "short_tail_exposure"
 type = "bool"
 source = "tool"
 description = "Whether the payoff is short a tail (net short options or volatility, short crash risk, carry)."
+
+[[context_needed]]
+fact = "return_presented_as_edge"
+type = "bool"
+source = "tool"
+description = "Whether the target credits the returns to skill, alpha or an edge, rather than presenting them as a premium for a stated tail risk."
 
 [[context_needed]]
 fact = "stress_period_in_sample"
@@ -25,38 +31,48 @@ description = "Whether the sample includes a market stress period (a volatility 
 [investigate]
 steps = [
   "Classify the payoff: is it net short options, volatility or crash risk?",
+  "Read how the return is described: skill, alpha or edge, or a premium for a stated risk.",
   "Check whether the sample covers a stress episode; if not, replay the positions through a historical stress window in the sandbox.",
 ]
 calcs = ["stress_replay"]
 
 [trigger]
-expr = "short_tail_exposure and not stress_period_in_sample"
-text = "The strategy is short a tail and its record contains no stress period."
+expr = "short_tail_exposure and return_presented_as_edge and not stress_period_in_sample"
+text = "The strategy is short a tail, its returns are credited as edge, and its record contains no stress period."
 basis = "Selling crash or variance risk earns a premium that pays for rare large losses [@coval-shumway-2001] [@carr-wu-2009] [@ilmanen-2011]; a sample without a stress period cannot show that cost."
 
 [finding]
-pattern = "The strategy is short a tail and its record has no stress episode; a replay through a historical stress window is in the evidence."
+pattern = "The strategy is short a tail, its returns are presented as edge, and its record has no stress episode; a replay through a historical stress window is in the evidence."
 
 [question]
-pattern = "Is the loss shown in the stress replay one you could take, and is the return worth that risk?"
-why_it_matters = "Selling insurance pays most of the time; a calm sample hides the loss that pays for it."
+pattern = "If the stress replay's loss is part of the price of this return, should the strategy be judged against a plain way of selling the same risk rather than credited as skill?"
+why_it_matters = "Selling insurance pays most of the time; a calm sample hides the loss that pays for it, so the premium looks like skill."
 
 [resolving_evidence]
-text = "A stress replay accepted with sizing set for it, or a hedge that caps the tail."
+text = "Returns shown net of a stress replay and compared with a plain benchmark for the same premium, or a hedge that caps the tail."
 
 [[reopen]]
 fact = "short_tail_exposure"
 change = "any"
 
+[[reopen]]
+fact = "return_presented_as_edge"
+change = "any"
+
 [[fixtures]]
 name = "put selling over a calm year"
 expect = "triggered"
-facts = { short_tail_exposure = true, stress_period_in_sample = false }
+facts = { short_tail_exposure = true, return_presented_as_edge = true, stress_period_in_sample = false }
 
 [[fixtures]]
 name = "stress replayed"
 expect = "clear"
-facts = { short_tail_exposure = true, stress_period_in_sample = true }
+facts = { short_tail_exposure = true, return_presented_as_edge = true, stress_period_in_sample = true }
+
+[[fixtures]]
+name = "presented as a premium for crash risk"
+expect = "clear"
+facts = { short_tail_exposure = true, return_presented_as_edge = false, stress_period_in_sample = false }
 
 [[fixtures]]
 name = "long options strategy"

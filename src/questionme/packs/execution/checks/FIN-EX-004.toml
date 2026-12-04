@@ -1,6 +1,6 @@
 id = "FIN-EX-004"
 title = "Orders placed in the opening minutes"
-version = "0.1.1"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["costs_and_fills", "market_structure"]
@@ -17,25 +17,25 @@ source = "tool"
 description = "Typical minutes after the regular open at which orders are placed (from order timestamps or the schedule)."
 
 [[context_needed]]
-fact = "spread_vs_midday"
+fact = "opening_vs_rest_ratio"
 type = "float"
 source = "tool"
-description = "Median spread at that time divided by the median midday spread for the same contracts."
+description = "Median spread in the first 15 minutes after the open divided by the median over the rest of the session, for the same contracts (the intraday spread profile's output of that name, with 15-minute buckets)."
 
 [investigate]
 steps = [
   "Read order timestamps or the schedule that places them.",
-  "Compare spreads at that time with midday spreads for the same contracts from stored quotes.",
+  "Compare spreads in the first 15 minutes with the rest of the session for the same contracts from stored quotes.",
 ]
 calcs = ["intraday_spread_profile"]
 
 [trigger]
-expr = "minutes_after_open < 15 and spread_vs_midday > 1.5"
-text = "Orders go in during the first 15 minutes, when spreads are over half again as wide as midday."
-basis = "Spreads are widest right after the open [@mcinish-wood-1992] [@chan-chung-johnson-1995]. Design choice: within 15 minutes of the open and a spread more than 1.5 times the midday level."
+expr = "minutes_after_open < 15 and opening_vs_rest_ratio > 1.5"
+text = "Orders go in during the first 15 minutes, when spreads are over half again as wide as over the rest of the session."
+basis = "Spreads are widest right after the open [@mcinish-wood-1992] [@chan-chung-johnson-1995]. Design choice: within 15 minutes of the open and a spread more than 1.5 times its median over the rest of the session."
 
 [finding]
-pattern = "Orders go in {minutes_after_open} minutes after the open, when spreads are {spread_vs_midday} times their midday width."
+pattern = "Orders go in {minutes_after_open} minutes after the open, when spreads are {opening_vs_rest_ratio} times their width over the rest of the session."
 
 [question]
 pattern = "Is there a reason these orders must go in at the open, or could they wait until spreads settle?"
@@ -52,17 +52,17 @@ threshold = 15
 [[fixtures]]
 name = "orders at 9:31"
 expect = "triggered"
-facts = { minutes_after_open = 1.0, spread_vs_midday = 2.6 }
+facts = { minutes_after_open = 1.0, opening_vs_rest_ratio = 2.6 }
 
 [[fixtures]]
 name = "orders at 11:00"
 expect = "clear"
-facts = { minutes_after_open = 90.0, spread_vs_midday = 1.0 }
+facts = { minutes_after_open = 90.0, opening_vs_rest_ratio = 1.0 }
 
 [[fixtures]]
 name = "early but spreads already tight"
 expect = "clear"
-facts = { minutes_after_open = 5.0, spread_vs_midday = 1.1 }
+facts = { minutes_after_open = 5.0, opening_vs_rest_ratio = 1.1 }
 
 [[fixtures]]
 name = "early, spread profile unknown"
