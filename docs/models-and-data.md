@@ -67,12 +67,12 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   server URLs. When an `openai_compatible` server refuses a `json_schema` response format
   (DeepSeek's API takes only `json_object`), the provider retries once in JSON mode with
   the schema written into the system prompt, and keeps using JSON mode for that server.
-- **Which model.** `default_model` in settings, and `step_models` keyed by purpose or a
-  prefix ending in `:`. A review uses one model for every step, `step_models["review"]`
-  (else the default), and `exams run` examines that same model, because a pass switches
-  domains on only for the model that took the exam; per-step entries such as `exam:` or
-  `frame` do not apply. A provider is set up on first use, so one missing its key fails only
-  the calls routed to it.
+- **Which model.** `default_model` in settings, and `step_models`: `review` for every
+  step of a review, `review:<step>` for one step (see [A model per step](#a-model-per-step)),
+  or another purpose or a prefix ending in `:`. `exams run` examines every model a review
+  uses, because a pass switches domains on only for the model that took the exam; an entry
+  such as `exam:` does not apply. A provider is set up on first use, so one missing its key
+  fails only the calls routed to it.
 - **Endpoints.** Anthropic and OpenAI calls go to their official endpoints unless
   settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored. An
   `openai_compatible` server never gets `OPENAI_API_KEY`, nor the `OpenAI-Organization` and
@@ -147,6 +147,56 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 
 `questionme costs` shows spend by model for this month (or `--month 2026-11`, `--all`,
 `--review <id>`) and the most recent calls with their cost.
+
+
+## A model per step
+
+Every review runs the same steps, and each uses the review model unless you give it one of
+its own. A cheaper model for the steps that read and look things up, and your strongest
+for the steps that judge and write, can cut what a review costs:
+
+| Step | What it does |
+| --- | --- |
+| `frame` | reads the target and maps what it claims |
+| `select_checks` | picks which knowledge-pack checks apply |
+| `hypothesize` | proposes what could be wrong or assumed |
+| `investigate` | plans the read-only lookups that test each concern |
+| `extract_facts` | pulls the numbers a pack check needs from what was read |
+| `evaluate` | judges whether the evidence settles a concern |
+| `ask` | writes the questions |
+| `self_answer` | checks whether QuestionMe could answer a question itself |
+| `sharpen` | rewrites a vague question to name what is involved |
+| `clarify` | words a question when the target itself is unclear |
+
+```
+questionme models                                         # each step's model and this month's cost
+questionme models set investigate anthropic claude-haiku-5-5
+questionme models set ask openai gpt-6.2-astra            # asks for the OpenAI key if none is stored
+questionme models set extract_facts openai_compatible deepseek-flash \
+    --base-url https://api.deepseek.com --price-in 0.30 --price-out 1.20  # DeepSeek's peak price
+questionme models set review anthropic claude-sonnet-5-5  # every step without its own
+questionme models reset investigate                       # back to the review model
+questionme models reset --all
+```
+
+They are saved in settings as `step_models["review:<step>"]`; a misspelt step is refused.
+
+- **Exams cover every model.** A review inspects a topic only when every model it uses has
+  passed that topic's exam, so adding a model that has not taken the exams switches topics
+  off until it does: `questionme exams run` takes them for each model, each only the ones it
+  has not passed, and `questionme exams` lists each model's. A model that fails a topic's
+  exam keeps that topic off for every review, whichever step it does.
+- **Source policies cover every model.** What one step reads reaches the prompts of later
+  steps, so a source is read only when every model the review uses may see it: a
+  `local_only` source is not read in a review that sends any step to a hosted model.
+- **Keys and prices.** `models set` asks for a provider's key when none is stored (or reads
+  it with `--key-stdin`), and warns when QuestionMe has no price for the model; without one
+  its calls are costed at the provider's highest rate and most go over the per-call cap.
+  `questionme doctor` checks the key of every provider your reviews use.
+- **Spend.** Caps, budgets and cost records work the same whatever model a step uses.
+  `questionme costs` lists spend by model and by step.
+- **The PR check** names its one model in `questionme-pr-check.toml`
+  ([pr-check.md](pr-check.md)), so it can use another provider than your reviews.
 
 ## Connectors in settings
 

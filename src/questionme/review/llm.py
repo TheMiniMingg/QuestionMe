@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -79,8 +80,19 @@ def parse_json_text(text: str) -> object:
         return json.loads(stripped[start:])
 
 
+@dataclass(frozen=True)
+class StepRoute:
+    """The model one review step uses instead of the review's (``review:<step>`` in
+    ``step_models``)."""
+
+    provider: ModelProvider
+    model: str
+    provider_kind: ProviderKind | None = None
+
+
 class ModelClient:
-    """One provider and model, bound to one review's store, meter and id."""
+    """A review's model calls, bound to its store, meter and id: the review's provider and
+    model, or a step's own (``routes``, keyed by step purpose)."""
 
     def __init__(
         self,
@@ -95,6 +107,7 @@ class ModelClient:
         gateway: Gateway | None = None,
         provider_kind: ProviderKind | None = None,
         sources: Callable[[], Iterable[str]] | None = None,
+        routes: Mapping[str, StepRoute] | None = None,
     ) -> None:
         self.provider = provider
         self.model = model
@@ -110,9 +123,20 @@ class ModelClient:
         self.provider_kind = provider_kind
         self.sources = sources
         """Names of the sources whose content may be in the next prompt, read per call."""
+        self.routes = dict(routes or {})
+        """Steps that use a model of their own, keyed by purpose (``ask``, ``investigate``)."""
         self.exact_model: str | None = None
         """The exact model version from the latest response."""
+        self.exact_models: dict[str, str] = {}
+        """The exact model version from each step's latest response."""
         self.calls = 0
+
+    def route(self, purpose: str) -> StepRoute:
+        """The provider and model ``purpose`` is sent to."""
+        own = self.routes.get(purpose)
+        if own is not None:
+            return own
+        return StepRoute(self.provider, self.model, self.provider_kind)
 
     async def structured[T: StepOutput](
         self, purpose: str, *, system: str, prompt: str, output: type[T]
@@ -171,8 +195,9 @@ class ModelClient:
     ) -> ModelResponse:
         if self.meter is not None:
             self.meter.ensure_model_available()
+        route = self.route(purpose)
         request = ModelRequest(
-            model=self.model,
+            model=route.model,
             purpose=purpose,
             system=system,
             messages=messages,
@@ -182,27 +207,33 @@ class ModelClient:
             temperature=self.temperature,
         )
         if self.gateway is not None:
-            return await self._call_through_gateway(purpose, request)
+            return await self._call_through_gateway(purpose, request, route)
         try:
-            response = await self.provider.complete(request)
+            response = await route.provider.complete(request)
         except ModelError as exc:
             raise StepError(f"{purpose}: model call failed: {exc}") from exc
-        self.calls += 1
-        self.exact_model = response.model
-        record = cost_record_for(self.provider, request, response)
+        self._answered(purpose, response.model)
+        record = cost_record_for(route.provider, request, response)
         if self.store is not None:
             self.store.cost_records.add(record)
         if self.meter is not None:
             self.meter.charge_cost(record.cost_usd)
         return response
 
-    async def _call_through_gateway(self, purpose: str, request: ModelRequest) -> ModelResponse:
+    def _answered(self, purpose: str, exact: str) -> None:
+        self.calls += 1
+        self.exact_model = exact
+        self.exact_models[purpose] = exact
+
+    async def _call_through_gateway(
+        self, purpose: str, request: ModelRequest, route: StepRoute
+    ) -> ModelResponse:
         assert self.gateway is not None
         sources = sorted(set(self.sources())) if self.sources is not None else []
         try:
-            request = self.gateway.fit_to_review_budget(request, provider=self.provider_kind)
+            request = self.gateway.fit_to_review_budget(request, provider=route.provider_kind)
             call = await self.gateway.complete(
-                request, provider=self.provider_kind, sources=sources
+                request, provider=route.provider_kind, sources=sources
             )
         except SpendCapError as exc:
             # A user spend cap stops the review the same way its own budget does: nothing
@@ -223,8 +254,7 @@ class ModelClient:
             raise StepError(f"{purpose}: model call failed: {exc}") from exc
         except ModelError as exc:  # includes SourcePolicyError: this step fails, not the review
             raise StepError(f"{purpose}: model call failed: {exc}") from exc
-        self.calls += 1
-        self.exact_model = call.response.model
+        self._answered(purpose, call.response.model)
         if self.meter is not None:
             self.meter.charge_cost(call.cost.cost_usd)
         return call.response
@@ -237,9 +267,10 @@ class ModelClient:
         pack_refs: list[str] | None = None,
         check_id: str | None = None,
     ) -> QuestionProvenance:
+        route = self.route(purpose)
         return QuestionProvenance(
-            provider=self.provider.name,
-            model=self.exact_model or self.model,
+            provider=route.provider.name,
+            model=self.exact_models.get(purpose) or route.model,
             pack_refs=sorted(set(pack_refs or [])),
             check_id=check_id,
             prompt_id=f"{purpose}@{PROMPT_VERSION}",

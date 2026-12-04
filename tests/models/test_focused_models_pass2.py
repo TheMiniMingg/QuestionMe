@@ -150,6 +150,8 @@ def test_setup_takes_only_the_exams_not_passed_yet(monkeypatch: pytest.MonkeyPat
         return None
 
     monkeypatch.setattr(steps.subprocess, "Popen", popen)
-    steps.start_exams_in_background(todo)
+    steps.start_exams_in_background()
     argv = started[0]
-    assert argv[argv.index("run") + 1 :] == ["--yes", *todo]
+    # Without pack ids, `exams run` takes only what each review model has not passed
+    # (tests/interfaces/cli/test_examples_exams_cli.py checks that it skips the rest).
+    assert argv[argv.index("run") + 1 :] == ["--yes"]

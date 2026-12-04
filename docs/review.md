@@ -277,11 +277,13 @@ or `QUESTIONME_ENGINE_FACTORY=module:function` (for example in the private repo)
 once `questionme setup` has saved a model, the default factory
 (`review.engine.default_engine_factory`) is used. It builds:
 
-- one model for the whole review, from settings (`step_models["review"]`, else
-  `default_model`; per-step entries such as `frame` do not apply inside a review, because
-  the exams that switch domains on are per model), called through
-  the model layer's `ModelClient`, so the user's spend caps and source policies apply to
-  every review call and each call writes exactly one cost record;
+- the review model from settings (`step_models["review"]`, else `default_model`), and a
+  model of its own for each step settings name (`step_models["review:<step>"]`, set with
+  `questionme models set`), all called through the model layer's `ModelClient`, so the
+  user's spend caps and source policies apply to every review call and each call writes
+  exactly one cost record. A domain is switched on only when every model the review uses
+  has passed its exam, and a source is read only when every one of those models may see
+  it, because what one step reads reaches later steps' prompts;
 - the connectors the user allowed in `settings.connectors` (W4's `build_registry`), plus
   the free-data sources (FRED, Treasury, BLS and the others; SEC EDGAR once the SEC contact
   is set; any listed in `free_data.disabled` left out), all read-only;

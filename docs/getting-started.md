@@ -52,7 +52,8 @@ questionme exams run    # take the ones not passed yet (one model call per quest
 ```
 
 A review only inspects a domain, such as backtesting or your own trading process, once the
-review model has passed that domain's exam. The exams are generated fresh each run with
+review model has passed that domain's exam (and every other model you gave a review step
+with `questionme models set`). The exams are generated fresh each run with
 answers computed by code, and they test judgement: picking the right calculation and
 inputs, and reading what comes out. Results are saved per exact model version, so switching
 models means taking them again. A topic is on while all of its full runs score the pass

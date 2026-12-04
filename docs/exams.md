@@ -123,5 +123,9 @@ real model run on the user's own machine with their own key; tests use the mock 
   run can switch it off. Each exact version (a dated snapshot, say) is pooled on its own.
   Runs shorter than the exam (`exams run --items N`) are try-outs and never count; held-out
   runs count with the rest.
+- **Every model a review uses.** When review steps have models of their own
+  (`questionme models set`, [models-and-data.md](models-and-data.md#a-model-per-step)), a
+  review inspects a topic only when each of those models has it on. `exams run` takes the
+  exams for each of them, each model only the ones it has not passed.
 - Results recorded before exams had a fingerprint have none, and no longer count.
 

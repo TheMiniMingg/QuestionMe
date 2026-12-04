@@ -13,6 +13,9 @@ Two parts:
   on every computer with the same QuestionMe, and a comment-only edit to one of those
   files also asks for a new run. A calculation's own helpers and its input and output models are
   not included.
+* **Every model a review uses.** A review whose steps use several models
+  (``review:<step>`` in ``step_models``) inspects a topic only when each of them has it on
+  (:func:`on_for_all`); each model's runs are pooled on their own.
 * **Runs are pooled.** Every full-length run of one exact model version on the current exam
   counts, the failed ones too: the topic is on while the pooled score (all right answers
   over all questions) is at or above the pass mark. A lucky run no longer switches a topic
@@ -349,6 +352,18 @@ def on_for(store: Any, provider: str, model: str, exams: Mapping[Domain, ExamInf
     return {d for d, s in standings(rows, model, exams).items() if s.passed}
 
 
+def on_for_all(
+    store: Any, models: Sequence[tuple[str, str]], exams: Mapping[Domain, ExamInfo]
+) -> set[Domain]:
+    """The topics among ``exams`` switched on for every one of ``models`` (provider, model):
+    what a review that uses all of them inspects."""
+    out: set[Domain] | None = None
+    for provider, model in models:
+        on = on_for(store, provider, model, exams)
+        out = on if out is None else out & on
+    return out or set()
+
+
 def builtin_exams() -> dict[Domain, ExamInfo]:
     """:func:`current_exams` of the installed packs (empty when none load)."""
     try:
@@ -366,6 +381,7 @@ __all__ = [
     "current_exams",
     "exam_version",
     "on_for",
+    "on_for_all",
     "standing",
     "standings",
 ]
