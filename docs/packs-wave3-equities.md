@@ -4,9 +4,9 @@ Five packs cover how company accounts, valuations, mechanical flows, industry st
 
 | Pack | Domain | Prefix | Checks | Exam families | Depends on |
 |---|---|---|---|---|---|
-| `fundamentals@0.3.0` | 12 | FIN-FA | 10 | 5 | core_reasoning, probability, data_integrity |
-| `valuation@0.3.0` | 13 | FIN-VA | 10 | 5 | core_reasoning, probability, math_numerical, fundamentals |
-| `flows_sentiment@0.3.0` | 14 | FIN-FS | 9 | 6 | core_reasoning, probability, backtesting, execution, earnings_events |
+| `fundamentals@0.4.0` | 12 | FIN-FA | 10 | 5 | core_reasoning, probability, data_integrity |
+| `valuation@0.4.0` | 13 | FIN-VA | 11 | 5 | core_reasoning, probability, math_numerical, fundamentals |
+| `flows_sentiment@0.4.0` | 14 | FIN-FS | 9 | 6 | core_reasoning, probability, backtesting, execution, earnings_events |
 | `sector_industry@0.3.0` | 16 | FIN-SI | 9 | 5 | core_reasoning, probability, backtesting, fundamentals |
 | `international_currency@0.3.0` | 18 | FIN-IC | 9 | 5 | core_reasoning, probability, data_integrity, execution, fundamentals |
 
@@ -51,7 +51,7 @@ capabilities that name them:
 | `dividend_withholding` | `fx.dividend_withholding` | Dividend yield after foreign withholding tax and depositary fees. |
 | `session_overlap` | `fx.session_overlap` | How long two markets are open at the same time on a date, in UTC, with daylight saving and holidays: a receipt that trades while its home market is shut trades on stale prices. |
 
-## Fundamentals and accounting (`fundamentals@0.3.0`, domain 12)
+## Fundamentals and accounting (`fundamentals@0.4.0`, domain 12)
 
 How reported numbers mislead: stock-based pay treated as free, buybacks that only absorb dilution, adjusted earnings far above reported ones, 'one-time' charges that recur, profit running ahead of cash, receivables or inventory outgrowing sales, growth bought through acquisitions or lent by currency, manipulation red flags left unscreened, a cash runway shorter than the plan, and adjusted-metric definitions that change between periods.
 
@@ -76,9 +76,9 @@ How reported numbers mislead: stock-based pay treated as free, buybacks that onl
 | FA-EX-04 | yes | Spot receivables outgrowing sales. | `calc:working_capital_trends` |
 | FA-EX-05 |  | Screen two years of statements for manipulation. | `calc:beneish_m_score` |
 
-## Valuation (`valuation@0.3.0`, domain 13)
+## Valuation (`valuation@0.4.0`, domain 13)
 
-How a valuation hides its weak points: a terminal value doing most of the work, terminal growth near or above the discount rate, a value that swings with interest rates, cash flows and discount rates on different bases, claims left out between enterprise and equity value, per-share value on basic shares, a price that implies growth the company has never had, peers compared on raw multiples, a discount rate on book weights or a noisy beta, and a single target with no scenarios.
+How a valuation hides its weak points: a terminal value doing most of the work, terminal growth near or above the discount rate, a value that swings with interest rates, cash flows and discount rates on different bases, claims left out between enterprise and equity value, per-share value on basic shares, a price that implies growth the company has never had, peers compared on raw multiples, a discount rate on book weights or a noisy beta, a single target with no scenarios, and terminal growth with no reinvestment to pay for it.
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -92,6 +92,7 @@ How a valuation hides its weak points: a terminal value doing most of the work, 
 | FIN-VA-008 | medium | logic_flaw | Peers compared on raw multiples despite different growth and returns |
 | FIN-VA-009 | medium | data_quality | A discount rate on book weights or a noisy beta |
 | FIN-VA-010 | medium | missing_context | A single target price with no scenarios |
+| FIN-VA-011 | high | logic_flaw | Terminal growth with no reinvestment to pay for it |
 
 | Exam family | Planted flaw | Judgement | Answer check |
 |---|---|---|---|
@@ -101,7 +102,7 @@ How a valuation hides its weak points: a terminal value doing most of the work, 
 | VA-EX-04 | yes | Fix an equity bridge that leaves out claims and dilution. | `calc:ev_bridge` |
 | VA-EX-05 |  | Compare peers on what their fundamentals justify. | `calc:justified_multiple` |
 
-## Flows, sentiment and positioning (`flows_sentiment@0.3.0`, domain 14)
+## Flows, sentiment and positioning (`flows_sentiment@0.4.0`, domain 14)
 
 How mechanical flows and stale positioning data catch a trade out: volatility-target funds selling into a volatility jump, trend followers near a signal flip, month- and quarter-end rebalancing against the position, buyback support assumed during a blackout or from an authorisation that is not being spent, leveraged ETF rebalancing at the close, positioning reports older than they look or used before they were published, sentiment extremes used as signals without a tested base rate, and forced flows read as news.
 

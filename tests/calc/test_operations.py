@@ -385,6 +385,27 @@ def test_expiry_scan() -> None:
     assert out["expired"] == 1
     assert out["expiring_soon"] == 1
     assert out["soonest"] == "broker token"
+    assert out["overdue_renewals"] == 0  # nothing renews automatically
+
+
+def test_expiry_scan_sees_an_automatic_renewal_that_did_not_run() -> None:
+    # A 45-day certificate should renew about two-thirds of the way through (Let's Encrypt).
+    items = [
+        {"name": "on time", "issued": "2026-11-25", "expires": "2027-01-09", "auto_renews": True},
+        {"name": "stuck", "issued": "2026-10-28", "expires": "2026-12-12", "auto_renews": True},
+        {"name": "manual", "issued": "2026-10-28", "expires": "2026-12-12"},
+    ]
+    out = run("ops.expiry_scan", {"items": items, "as_of": "2026-12-04"})
+    assert out["overdue_renewals"] == 1  # 8 of 45 days left is under a quarter
+    undated = run(
+        "ops.expiry_scan",
+        {
+            "items": [{"name": "k", "expires": "2026-12-12", "auto_renews": True}],
+            "as_of": "2026-12-04",
+        },
+    )
+    assert undated["overdue_renewals"] is None
+    assert undated["warnings"]
 
 
 # --- display ---------------------------------------------------------------------------

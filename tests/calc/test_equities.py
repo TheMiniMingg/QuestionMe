@@ -133,6 +133,37 @@ def test_dcf_gordon_terminal_value() -> None:
     assert out["terminal_share"] == pytest.approx(10 / 11)
 
 
+def test_dcf_growth_must_be_paid_for_by_reinvestment() -> None:
+    base = {"cash_flows": [100, 105], "discount_rate": 0.09, "terminal_growth": 0.03}
+    assert run("valuation.dcf", base)["growth_paid_for"] is None
+    # g = reinvestment rate x return on new capital (Damodaran; Mauboussin and Callahan).
+    paid = run(
+        "valuation.dcf",
+        {**base, "terminal_reinvestment_rate": 0.25, "terminal_return_on_capital": 0.12},
+    )
+    assert paid["growth_paid_for"] == pytest.approx(0.03)
+    assert paid["unfunded_growth"] == pytest.approx(0.0, abs=1e-12)
+    assert not any("pays for" in w for w in paid["warnings"])
+    unpaid = run(
+        "valuation.dcf",
+        {**base, "terminal_reinvestment_rate": 0.0, "terminal_return_on_capital": 0.12},
+    )
+    assert unpaid["unfunded_growth"] == pytest.approx(0.03)
+    assert any("pays for" in w for w in unpaid["warnings"])
+    # An exit multiple's implied growth is held to the same test.
+    multiple = run(
+        "valuation.dcf",
+        {
+            "cash_flows": [100],
+            "discount_rate": 0.1,
+            "terminal_multiple": 11,
+            "terminal_reinvestment_rate": 0.0,
+            "terminal_return_on_capital": 0.1,
+        },
+    )
+    assert multiple["unfunded_growth"] == pytest.approx(0.1 / 12)
+
+
 def test_dcf_refuses_growth_at_the_rate() -> None:
     with pytest.raises(CalcError):
         run("valuation.dcf", {"cash_flows": [100], "discount_rate": 0.05, "terminal_growth": 0.05})

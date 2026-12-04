@@ -1163,6 +1163,15 @@ class ModelAsker:
             if not q.answerable:
                 self.unanswerable[h.id] = clean(q.unanswerable_reason or "no way to answer it", 500)
                 continue
+            text = clean(q.text, 1000).strip()
+            if not text:
+                continue  # no question written; the loop asks for it again
+            # A question about something no tool verified rests on a premise. Left out by the
+            # model, it is the concern itself, labelled (one missing premise used to fail the
+            # whole review, taking every other question with it).
+            premise = clean(q.hypothetical_premise, 2000).strip() if q.hypothetical_premise else ""
+            if not premise and not h.evidence_ids:
+                premise = clean(f"If this holds: {h.statement}", 2000)
             figures: list[Figure] = []
             for f in q.figures:
                 result = results.get(f.calc_ref)
@@ -1188,14 +1197,14 @@ class ModelAsker:
                 except PresentationError as exc:
                     self.presentations_dropped[h.id] = clean(str(exc), 500)
                     log.info("presentation for %s dropped: %s", h.id, exc)
-            questions.append(
-                Question(
+            try:
+                question = Question(
                     id=Question.make_id(),
                     target_id=ctx.target.id,
                     review_id=ctx.review.id,
                     hypothesis_id=h.id,
                     kind=QuestionKind(q.kind),
-                    text=clean(q.text, 1000),
+                    text=text,
                     why_it_matters=clean(q.why_it_matters, 2000) or h.stake,
                     what_would_resolve=clean(q.what_would_resolve, 2000)
                     or tr_in(self.language, "An answer from you."),
@@ -1207,9 +1216,7 @@ class ModelAsker:
                     ),
                     domains=h.domains,
                     severity=question_severity(h, q.severity),
-                    hypothetical_premise=clean(q.hypothetical_premise, 2000)
-                    if q.hypothetical_premise
-                    else None,
+                    hypothetical_premise=premise or None,
                     evidence_ids=list(h.evidence_ids),
                     figures=figures,
                     checked=checked_items(
@@ -1230,7 +1237,12 @@ class ModelAsker:
                     ),
                     presentation=presentation,
                 )
-            )
+            except ValidationError as exc:
+                # One malformed question is skipped (the loop asks for it again), never the
+                # reason every other question of the review is lost.
+                log.warning("the question written for %s is not valid: %s", h.id, exc)
+                continue
+            questions.append(question)
         return questions
 
 

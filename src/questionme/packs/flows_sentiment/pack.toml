@@ -1,6 +1,6 @@
 id = "flows_sentiment"
 name = "Flows, sentiment and positioning"
-version = "0.3.0"
+version = "0.4.0"
 domain = 14
 wave = 3
 check_prefix = "FIN-FS"

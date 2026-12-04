@@ -1,6 +1,6 @@
 id = "FIN-TX-008"
 title = "Cash-account trading on unsettled money"
-version = "0.2.0"
+version = "0.4.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["margin_and_accounts"]
@@ -30,9 +30,9 @@ steps = [
 calcs = ["settlement_check"]
 
 [trigger]
-expr = "violations_in_last_12_months >= 2 or (violations_in_last_12_months >= 1 and planned_rotation_uses_unsettled)"
-text = "Violations are close to the three that bring a 90-day restriction, or the plan will add more."
-basis = "Design choice: 2 violations in the trailing 12 months, or 1 with a plan that adds more, is close to the point where a broker can freeze the account for 90 days [@investor-gov-cash-accounts] [@reg-t-220-8]."
+expr = "violations_in_last_12_months >= 2 or planned_rotation_uses_unsettled"
+text = "Violations are close to the three that bring a 90-day restriction, or the plan sells before its money settles."
+basis = "Design choice: 2 violations in the trailing 12 months is one short of the three that usually bring a 90-day settled-cash-only restriction, and a plan that buys with sale proceeds and sells before they settle adds a violation each time, so it is asked about before the first one [@investor-gov-cash-accounts] [@reg-t-220-8]."
 
 [finding]
 pattern = "Violations in 12 months: {violations_in_last_12_months}. Plan uses unsettled money: {planned_rotation_uses_unsettled}."
@@ -49,22 +49,31 @@ fact = "violations_in_last_12_months"
 change = "absolute"
 threshold = 1
 
+[[reopen]]
+fact = "planned_rotation_uses_unsettled"
+change = "any"
+
 [[fixtures]]
 name = "two already"
 expect = "triggered"
 facts = { violations_in_last_12_months = 2, planned_rotation_uses_unsettled = false }
 
 [[fixtures]]
-name = "one plus plan"
+name = "clean record, plan sells before settlement"
 expect = "triggered"
-facts = { violations_in_last_12_months = 1, planned_rotation_uses_unsettled = true }
+facts = { violations_in_last_12_months = 0, planned_rotation_uses_unsettled = true }
 
 [[fixtures]]
-name = "clean"
+name = "one past violation, plan waits for settlement"
 expect = "clear"
-facts = { violations_in_last_12_months = 0, planned_rotation_uses_unsettled = true }
+facts = { violations_in_last_12_months = 1, planned_rotation_uses_unsettled = false }
+
+[[fixtures]]
+name = "plan unknown, two already"
+expect = "triggered"
+facts = { violations_in_last_12_months = 2 }
 
 [[fixtures]]
 name = "log not replayed"
 expect = "insufficient_context"
-facts = { planned_rotation_uses_unsettled = true }
+facts = { planned_rotation_uses_unsettled = false }

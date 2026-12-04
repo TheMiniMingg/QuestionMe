@@ -1,14 +1,20 @@
 id = "FIN-FA-008"
 title = "Manipulation red flags left unscreened"
-version = "0.1.0"
+version = "0.4.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["red_flags"]
-sources = ["beneish-1999", "beneish-lee-nichols-2013", "beneish-aaii-2023", "dechow-sloan-sweeney-1996", "tradingview-m-score", "investing-m-score"]
+sources = ["beneish-1999", "beneish-lee-nichols-2013", "beneish-aaii-2023", "dechow-sloan-sweeney-1996", "tradingview-m-score", "investing-m-score", "cbiz-m-score-2023", "maniatis-2022"]
 
 [applies_when]
-text = "A position or thesis relies on a company's reported financial statements."
+text = "A position or thesis relies on a company's reported financial statements. Banks, insurers and other financial firms are left out: Beneish built the score without them."
 target_tags = ["research", "stock", "position"]
+
+[[context_needed]]
+fact = "is_financial_firm"
+type = "bool"
+source = "tool"
+description = "Whether the company is a bank, insurer or other financial firm (from its industry code)."
 
 [[context_needed]]
 fact = "m_score"
@@ -24,9 +30,9 @@ steps = [
 calcs = ["beneish_m_score"]
 
 [trigger]
-expr = "m_score > -1.78"
-text = "The M-score is above -1.78, the cut-off in Beneish (1999)."
-basis = "The cut-off of -1.78 is Beneish's own threshold for a likely manipulator [@beneish-1999] [@beneish-aaii-2023], also used by [@tradingview-m-score]. Some secondary sources quote -2.22 [@investing-m-score], a lower cut-off that flags more firms."
+expr = "not is_financial_firm and m_score > -1.78"
+text = "The M-score of a non-financial company is above -1.78, the cut-off in Beneish (1999)."
+basis = "The cut-off of -1.78 is Beneish's own threshold for a likely manipulator [@beneish-1999] [@beneish-aaii-2023], also used by [@tradingview-m-score]. Some secondary sources quote -2.22 [@investing-m-score], a lower cut-off that flags more firms. Financial firms are left out because Beneish's sample excluded them [@cbiz-m-score-2023] [@maniatis-2022]."
 
 [finding]
 pattern = "Beneish M-score: {m_score} (cut-off -1.78)."
@@ -43,15 +49,29 @@ fact = "m_score"
 change = "absolute"
 threshold = 0.3
 
+[[reopen]]
+fact = "is_financial_firm"
+change = "any"
+
 [[fixtures]]
 name = "high score"
 expect = "triggered"
-facts = { m_score = -1.2 }
+facts = { is_financial_firm = false, m_score = -1.2 }
 
 [[fixtures]]
 name = "normal score"
 expect = "clear"
-facts = { m_score = -2.6 }
+facts = { is_financial_firm = false, m_score = -2.6 }
+
+[[fixtures]]
+name = "bank with a high score"
+expect = "clear"
+facts = { is_financial_firm = true, m_score = -1.2 }
+
+[[fixtures]]
+name = "industry not checked"
+expect = "insufficient_context"
+facts = { m_score = -1.2 }
 
 [[fixtures]]
 name = "statements not read"

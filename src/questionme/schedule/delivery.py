@@ -487,6 +487,8 @@ def flush_pending(
         limit = delivery.max_questions or 3
         shown = questions[:limit]
         failed_reviews = [r for r in reviews if r.status is ReviewStatus.FAILED]
+        # Finished, but a step failed: what it shows may not be all there is.
+        incomplete = [r for r in reviews if r.status is ReviewStatus.DONE and r.error]
         notes: list[str] = []
         if unfinished:
             notes.append(
@@ -505,7 +507,12 @@ def flush_pending(
                     ),
                 )
             )
-        if not shown and not failed_reviews:
+        if incomplete:
+            notes.append(
+                f"{len(incomplete)} review(s) finished with a failed step, so they may have "
+                "missed something: " + "; ".join(_short(r.error or "", 160) for r in incomplete[:3])
+            )
+        if not shown and not failed_reviews and not incomplete:
             _save(
                 store,
                 delivery,

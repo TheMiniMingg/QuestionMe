@@ -561,6 +561,12 @@ class DcfInput(CalcInput):
     terminal_multiple: float | None = Field(default=None, gt=0)
     """Exit multiple of the final year's cash flow, instead of a growth rate."""
     mid_year: bool = False
+    terminal_reinvestment_rate: float | None = Field(default=None, ge=-1, le=2)
+    """Share of after-tax operating profit reinvested after the forecast (net capital spending
+    plus the rise in working capital, over after-tax operating profit). Optional: with
+    ``terminal_return_on_capital`` it gives the growth the reinvestment pays for."""
+    terminal_return_on_capital: float | None = Field(default=None, gt=-1, lt=5)
+    """Return on new invested capital assumed after the forecast."""
 
     @model_validator(mode="after")
     def _one_terminal(self) -> DcfInput:
@@ -581,6 +587,12 @@ class DcfOutput(CalcOutput):
     """Terminal value / final-year cash flow."""
     implied_terminal_growth: float | None
     """Growth rate a given exit multiple implies (Gordon model, inverted)."""
+    growth_paid_for: float | None
+    """Terminal reinvestment rate x return on new capital: the growth the reinvestment can
+    pay for (None unless both are given)."""
+    unfunded_growth: float | None
+    """Terminal growth (stated or implied) minus ``growth_paid_for``: growth the model books
+    without the reinvestment to pay for it (None unless both are given)."""
 
 
 def _dcf(cfs: list[float], r: float, g: float | None, mult: float | None, mid: bool):
@@ -624,9 +636,21 @@ def dcf(inputs: DcfInput) -> DcfOutput:
     growth = g if g is not None else implied_g
     if growth is not None and growth > 0.04:
         warnings.append(
-            f"Terminal growth of {growth:.1%} is above long-run nominal economic growth; "
-            "no company can outgrow the economy forever."
+            f"Terminal growth of {growth:.1%} is above 4%, more than long-run nominal growth "
+            "in most developed economies; no company can outgrow the economy forever, so "
+            "compare it with the risk-free rate of the model's currency."
         )
+    paid_for = unfunded = None
+    rr, roc = inputs.terminal_reinvestment_rate, inputs.terminal_return_on_capital
+    if rr is not None and roc is not None and growth is not None:
+        paid_for = rr * roc
+        unfunded = growth - paid_for
+        if unfunded > 0.01:
+            warnings.append(
+                f"Terminal growth of {growth:.1%} is more than the {paid_for:.1%} that "
+                "reinvestment at the assumed return pays for (growth = reinvestment rate x "
+                "return on new capital)."
+            )
     if last <= 0:
         warnings.append("The final-year cash flow is not positive, so the terminal value is not.")
     return DcfOutput(
@@ -637,6 +661,8 @@ def dcf(inputs: DcfInput) -> DcfOutput:
         terminal_share=pv_tv / ev if ev > 0 else None,
         implied_exit_multiple=tv / last if last != 0 else None,
         implied_terminal_growth=implied_g,
+        growth_paid_for=paid_for,
+        unfunded_growth=unfunded,
         warnings=warnings,
     )
 

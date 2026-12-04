@@ -47,6 +47,7 @@ from questionme.review.base import (
     ReviewContext,
     StopRule,
     Verdict,
+    by_stake,
 )
 from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.review.gate import GateAssessment, assess
@@ -88,6 +89,10 @@ if TYPE_CHECKING:
     from questionme.memory.hooks import MemoryHooks, MemoryPlan
 
 log = logging.getLogger(__name__)
+
+#: Extra calls the ask step may make to recover questions a failed or partial answer lost
+#: (a failed batch is tried again in halves; skipped concerns are asked once more).
+ASK_RETRIES = 4
 
 
 class ReviewCancelledError(RuntimeError):
@@ -210,6 +215,11 @@ class LoopReport(QMModel):
     """Hypothesis id -> why the question's chart, table or other format was refused."""
     memory: dict[str, Any] | None = None
     """What memory carried over, marked stale, deduplicated or reopened."""
+    step_failures: list[str] = Field(default_factory=list)
+    """Model steps that failed (errored, refused, filled the context window or did not
+    validate). The review went on without them and says so in its ``error``."""
+    unwritten: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why no question could be written for it."""
 
 
 @dataclass
@@ -251,6 +261,7 @@ class ReviewLoop:
         self.engine = engine
         self._attempts: Counter[str] = Counter()
         self._bounces: Counter[str] = Counter()
+        self._generation_failed = False
         self.report: LoopReport | None = None
 
     # -- public -------------------------------------------------------------------------
@@ -391,7 +402,10 @@ class ReviewLoop:
                         try:
                             proposals.extend(await generator.propose(view))
                         except StepError as exc:
-                            log.warning("hypothesis generator failed: %s", exc)
+                            # Nothing it would have proposed was looked at, so no domain of
+                            # this review can read "checked, nothing material".
+                            self._step_failed("proposing concerns", exc)
+                            self._generation_failed = True
                     for h in self._accept_new(ctx, proposals, number):
                         self.store.hypotheses.add(h)
                         ctx.hypotheses.append(h)
@@ -484,7 +498,7 @@ class ReviewLoop:
         try:
             gathered = await engine.investigator.investigate(ctx, h)
         except StepError as exc:
-            log.warning("investigation of %s failed: %s", h.id, exc)
+            self._step_failed("investigating a concern", exc)
             gathered = []
         for ev in gathered:
             if ev.target_id != ctx.target.id or self.store.evidence.get(ev.id) is not None:
@@ -506,6 +520,7 @@ class ReviewLoop:
         try:
             verdict = await engine.evaluator.evaluate(ctx, h, mine)
         except StepError as exc:
+            self._step_failed("evaluating a concern", exc)
             verdict = Verdict(
                 hypothesis_id=h.id,
                 status=HypothesisStatus.OPEN,
@@ -680,11 +695,7 @@ class ReviewLoop:
                 if h.stake_severity is not Severity.INFO and h.id not in asked_ids
             ]
             asked_ids.update(h.id for h in asked)
-            try:
-                candidates = await engine.asker.ask(ctx, asked) if asked else []
-            except (StepError, BudgetExhaustedError) as exc:
-                log.warning("asking failed: %s", exc)
-                candidates = []
+            candidates = await self._ask(ctx, asked) if asked else []
             candidates = [self._complete_question(ctx, q) for q in candidates]
             screened = await gates.screen(ctx, gate, candidates)
             self.report.screening.extend(screened.log)
@@ -723,6 +734,92 @@ class ReviewLoop:
             plan.hold_reopens({q.id for q in shown if q.id in reopen_ids})
             shown = [q for q in shown if q.id not in reopen_ids]
         return self._finish(ctx, stop, shown, plan)
+
+    def _step_failed(self, step: str, exc: Exception) -> None:
+        """Record a failed model step: the review goes on, and its result says so."""
+        assert self.report is not None
+        log.warning("%s failed: %s", step, exc)
+        line = f"{step}: {exc}"[:500]
+        if line not in self.report.step_failures:
+            self.report.step_failures.append(line)
+
+    async def _ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
+        """Questions for ``hypotheses``, without one failed answer losing all of them.
+
+        Every question is written in one call, so a refusal, an answer cut off at its length
+        limit or a full context window (often caused by one concern, or by how many there are)
+        lost them all. A failed call is tried again in halves, and a concern the model skipped
+        is asked once more on its own, within :data:`ASK_RETRIES` extra calls. What still has
+        no question is recorded (``LoopReport.unwritten``) and named in the review's result.
+        """
+        assert self.report is not None
+        asker = self.engine.asker
+        batches = [list(hypotheses)]
+        retries = 0
+        retried_skips = False
+        out: list[Question] = []
+        while batches:
+            batch = batches.pop(0)
+            try:
+                got = await asker.ask(ctx, batch)
+            except BudgetExhaustedError as exc:
+                self._step_failed("writing questions", exc)
+                for h in [h for b in [batch, *batches] for h in b]:
+                    self.report.unwritten[h.id] = f"the budget ran out first: {exc}"[:500]
+                break
+            except StepError as exc:
+                if len(batch) > 1 and retries + 2 <= ASK_RETRIES:
+                    retries += 2
+                    log.info("writing %d questions failed; trying again in halves", len(batch))
+                    half = len(batch) // 2
+                    batches += [batch[:half], batch[half:]]
+                    continue
+                self._step_failed("writing questions", exc)
+                for h in batch:
+                    self.report.unwritten[h.id] = str(exc)[:500]
+                continue
+            out += got
+            answered = {q.hypothesis_id for q in got} | set(getattr(asker, "unanswerable", {}))
+            for hid in answered:
+                if hid:
+                    self.report.unwritten.pop(hid, None)
+            skipped = [h for h in batch if h.id not in answered]
+            if not skipped:
+                continue
+            if not retried_skips and retries < ASK_RETRIES:
+                retried_skips = True
+                retries += 1
+                batches.append(skipped)
+                continue
+            for h in skipped:
+                self.report.unwritten[h.id] = "the model wrote no question for it"
+        return out
+
+    def _incomplete_note(self, ctx: ReviewContext, shown: Sequence[Question]) -> str | None:
+        """What a failed step left undone, for the review's ``error``. ``None`` if nothing."""
+        assert self.report is not None
+        if not self.report.step_failures and not self.report.unwritten:
+            return None
+        parts: list[str] = []
+        if self._generation_failed:
+            parts.append("proposing concerns failed, so parts of the target were not looked at")
+        shown_for = {q.hypothesis_id for q in shown}
+        lost = [
+            h
+            for h in by_stake(ctx.hypotheses)
+            if h.id in self.report.unwritten
+            and h.id not in shown_for
+            and h.stake_severity is not Severity.INFO
+        ]
+        if lost:
+            parts.append(
+                f"{len(lost)} concern(s) it found have no question because writing one failed: "
+                + "; ".join(f"[{h.stake_severity.value}] {h.statement[:200]}" for h in lost[:5])
+            )
+        if not parts:
+            parts.append("some concerns were judged without the investigation or check they needed")
+        failed = "; ".join(self.report.step_failures[:3]) or "the model wrote no question"
+        return (f"Incomplete: {'. '.join(parts)}. What failed: {failed}. Review again.")[:4000]
 
     def _merge_screened(self, kept: Sequence[Question], new: Sequence[Question]) -> list[Question]:
         """Questions kept from earlier passes plus this pass's, without a word-for-word repeat."""
@@ -875,11 +972,19 @@ class ReviewLoop:
                 found = pending(ctx)
                 if isinstance(found, set | frozenset | list | tuple):
                     unfinished |= {d for d in found if isinstance(d, Domain)}
+        if self._generation_failed:
+            # What a failed step would have proposed was never looked at.
+            unfinished |= set(ctx.domains)
         extra_off += [d for d in ctx.domains if d in unfinished and d not in extra_off]
         cov = coverage(ctx, shown, extra_not_inspected=extra_off)
+        # A failed step is named in the result. With nothing to show as well, the review
+        # failed: "done" with no questions would read as nothing found, and a schedule would
+        # stay silent (it reports failed reviews and suppresses empty ones).
+        note = self._incomplete_note(ctx, shown)
         return self._save_review(
             ctx.review,
-            status=ReviewStatus.DONE,
+            status=ReviewStatus.FAILED if note and not shown else ReviewStatus.DONE,
+            error=note,
             finished_at=utcnow(),
             iterations=len(ctx.iterations),
             budget_used=self.engine.meter.usage(),

@@ -191,3 +191,11 @@ year = 2014
 title = "The effects of interactive latency on exploratory visual analysis"
 venue = "IEEE Transactions on Visualization and Computer Graphics 20(12): 2122-2131 (doi 10.1109/TVCG.2014.2346452)"
 url = "https://idl.cs.washington.edu/files/2014-Latency-InfoVis.pdf"
+
+[[source]]
+key = "w3c-g183"
+kind = "docs"
+year = 2023
+title = "Technique G183: Using a contrast ratio of at least 3:1 to distinguish inline text links from surrounding text"
+venue = "World Wide Web Consortium, Techniques for WCAG 2.2"
+url = "https://www.w3.org/WAI/WCAG22/Techniques/general/G183"
