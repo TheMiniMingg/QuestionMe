@@ -454,8 +454,8 @@ def _source_policies(ctx: Context) -> Check | None:
             "Source policies",
             "warn",
             tr(
-                "{names} in source_policies name no source QuestionMe reads here, so they keep "
-                "nothing from the model",
+                "source_policies has keys that name no source QuestionMe reads here, so they "
+                "keep nothing from the model: {names}",
                 names=list_sep().join(unmatched),
             ),
             tr(

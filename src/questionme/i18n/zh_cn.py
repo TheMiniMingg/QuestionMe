@@ -1983,10 +1983,10 @@ MESSAGES: dict[str, str] = {
         "可结束暂停）。你自己发起的评审（`questionme review`）仍会运行。"
     ),
     # Source policies that name no source (questionme doctor)
-    "{names} in source_policies name no source QuestionMe reads here, so they keep nothing "
-    "from the model": (
-        "source_policies 中的 {names} 不对应 QuestionMe 在这里读取的任何数据源，"
-        "因此不会对模型隐瞒任何内容"
+    "source_policies has keys that name no source QuestionMe reads here, so they keep "
+    "nothing from the model: {names}": (
+        "source_policies 中有些键不对应 QuestionMe 在这里读取的任何数据源，"
+        "因此不会对模型隐瞒任何内容：{names}"
     ),
     "Fix the names in settings.json: a source is file:, git:, github:, https:, mcp:<server> "
     "(one you set up) or a free-data source such as fred": (
