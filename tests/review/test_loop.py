@@ -386,6 +386,28 @@ def test_self_answerable_question_kept_on_a_spent_budget_says_it_was_not_tried()
         assert any(n.startswith("Not tried, the review's budget was spent") for n in notes)
 
 
+def test_a_domain_never_reached_before_the_budget_ran_out_is_not_checked_clear() -> None:
+    budget = ReviewBudget(max_tool_calls=1)
+    meter = BudgetMeter(budget)
+    gen = StubGenerator([lambda t: [hyp(t, "core issue")]])
+    inv = StubInvestigator({}, meter=meter)
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                framer=StubFramer(domains=[Domain.CORE_REASONING, Domain.DERIVATIVES]),
+                generators=[gen],
+                investigator=inv,
+                meter=meter,
+            ),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert review.coverage is not None
+        assert Domain.DERIVATIVES in review.coverage.not_inspected
+        assert Domain.DERIVATIVES not in review.coverage.checked_clear
+
+
 def test_domains_without_a_passed_exam_stay_off() -> None:
     gen = StubGenerator(
         [lambda t: [hyp(t, "deriv issue", domains=[Domain.DERIVATIVES]), hyp(t, "core issue")]]

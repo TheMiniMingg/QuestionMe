@@ -738,6 +738,11 @@ class ReviewLoop:
                 remembered = self.engine.memory.finish(ctx, plan or _empty_plan())
                 carried, reopened = remembered.carried_ids, remembered.reopened_ids
         extra_off: list[Domain] = []
+        if stop is StopReason.BUDGET:
+            # Cut short: a domain nothing was even proposed for was never looked at, so it
+            # must not read "checked, nothing material" (its pack checks were still queued).
+            touched = {d for h in ctx.hypotheses for d in h.domains}
+            extra_off = [d for d in ctx.domains if d not in touched]
         cov = coverage(ctx, shown, extra_not_inspected=extra_off)
         return self._save_review(
             ctx.review,
