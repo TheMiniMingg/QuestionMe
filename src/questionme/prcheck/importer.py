@@ -28,6 +28,7 @@ from questionme.prcheck.payload import PayloadError, PRCheckPayload, extract
 from questionme.prcheck.run import CI_ACTOR
 from questionme.review.service import resolve_target
 from questionme.review.untrusted import clean as clean_text
+from questionme.review.untrusted import looks_like_instructions
 from questionme.schemas import (
     QualitySignal,
     Question,
@@ -124,6 +125,23 @@ def import_payload(store: Store, payload: PRCheckPayload) -> ImportReport:
                 continue
             if q.hypothesis_id is not None and q.hypothesis_id not in hyp_ids:
                 report.rejected.append(f"question {q.id} links a hypothesis it does not carry")
+                continue
+            # The same gate a local review applies: a payload is untrusted, and its questions
+            # reach an assistant through the MCP server.
+            phrase = looks_like_instructions(
+                "\n".join(
+                    [
+                        q.text,
+                        q.why_it_matters,
+                        q.what_would_resolve,
+                        q.hypothetical_premise or "",
+                        q.why_tools_cannot_answer,
+                        *(c.what for c in q.checked),
+                    ]
+                )
+            )
+            if phrase:
+                report.rejected.append(f"question {q.id} carries instruction-like text")
                 continue
             clean = q.model_copy(
                 update={
