@@ -138,7 +138,9 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   step's schema is rewritten for it; the answer is still checked against the full schema.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
-  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`. A policy also covers what a review
+  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`. A key that names no source (a
+  typo, or an MCP server that is not set up) keeps nothing back, so `questionme doctor`
+  names it. A policy also covers what a review
   carries in from earlier ones (questions you answered, your answers, resumed work): an item
   built from a source the policy keeps from this model is left out. Policies cover what a
   review sends to its model. Questions you read through QuestionMe's MCP server go to the

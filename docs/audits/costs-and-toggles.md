@@ -86,3 +86,40 @@ had no test of their own (`critical_at_once`, `desktop`, `include_watch`,
   string), so a digest follows `questionme settings language`.
 * Cancelled scheduled reviews still count toward `reviews-per-day`; the cap counts reviews
   queued, as documented.
+
+## Round 3: settings.json switches
+
+Each field of `settings.json` was traced to the code that reads it, then set with the CLI in
+a scratch data folder and checked against a mock review: `questionme models set frame mock
+mock-2` sent only the frame step to mock-2 (its cost record says so), `settings set
+question-language zh-CN` reached the question-writing prompt, and `setup --review-cap 0.40`
+gave the review a $0.40 budget (round 1's fix, now merged).
+
+### Fixed
+
+| # | Sev | Setting | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 12 | Medium | `source_policies` | A key that names no source (`"mcp:mingstret"`, `"fredd"`, or an MCP server that is not set up) matched nothing, so the content it was meant to keep from cloud models went to them, with no sign. | `questionme doctor` has a Source policies line: it lists the policies, and warns with the keys that name no source and what a source name looks like. |
+| 13 | Low | Log redaction | docs/privacy.md says logs are redacted, but `install_log_redaction()` was never called. The scheduler's log (`logs/scheduler.log`) and the MCP server's (kept by the Claude app) were written unredacted; only URL keys were masked in the HTTP library's request log. | Both programs install it at start-up. Tests show a key-shaped value logged in each is replaced. |
+| 14 | Nit | `questionme caps` | Spend under a cent showed as "$0.00 spent so far". | Shown to four places ($0.0042). |
+
+### Checked, no change needed
+
+* `step_models` and `default_model`: every review entry point (CLI, Claude's tools, the
+  scheduler's workers) builds its engine from settings per review, so a change takes effect
+  at the next review without a restart; a misspelt step is refused when the file is read;
+  exams cover every model a review uses.
+* `providers.*.timeout_s` and `max_retries` reach the provider adapters and size the spend
+  reservation (round 1).
+* `prices` overrides are used for the worst-case check and the cost record alike.
+* `thresholds`, `priorities`, `question_style`, `display.question_language` and
+  `sandbox.model_code` reach the engine (`default_engine_factory`), the trade checks and the
+  digest ranking; the web page reads `display` on every request.
+* `free_data.disabled` is validated against the source names and filters the engine's
+  connectors.
+* `connectors.*` allowlists: a target the settings do not allow gets a note before the review
+  runs; `examples copy` adds its folder.
+* `backup.every_hours` and `keep`: the hourly job backs up only when due and keeps the newest
+  `keep`.
+* Every model call outside the review loop (exams, setup's test call, the PR check) goes
+  through the model layer.

@@ -722,7 +722,12 @@ def _find_target(store: Store, locator: str) -> str | None:
 
 def main() -> None:
     """Run the server on stdio (what Claude Code and Claude Desktop use)."""
+    from questionme.privacy import install_log_redaction
+
     logging.basicConfig(level=logging.WARNING)
+    # Its log ends up in the Claude app's own log files: keys, tokens, emails and home
+    # folder names are taken out first (docs/privacy.md).
+    install_log_redaction()
     set_language(EN)  # what Claude reads stays English; it answers in the user's language
     create_server().run("stdio")
 
