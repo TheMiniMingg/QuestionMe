@@ -40,13 +40,19 @@ def detect_url(*, claude: str | None = None, run: Runner = _run) -> str | None:
         return None
     if out.returncode != 0:
         return None
+    found: list[tuple[int, str]] = []
     for line in out.stdout.splitlines():
         if SERVER_NAME not in line.lower():
             continue
-        found = _URL.search(line)
-        if found:
-            return found.group(0).rstrip(".,;:")
-    return None
+        url = _URL.search(line)
+        if url is None:
+            continue
+        # A server named exactly Mingstreet wins over one that only has the word in its
+        # name (``mingstreet-dev``) or its address.
+        name = line.split(": ", 1)[0].strip().lower().removeprefix("claude.ai ").strip()
+        rank = 0 if name == SERVER_NAME else 1 if SERVER_NAME in name else 2
+        found.append((rank, url.group(0).rstrip(".,;:")))
+    return min(found, key=lambda f: f[0])[1] if found else None
 
 
 def supported(settings: Any) -> bool:

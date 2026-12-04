@@ -16,8 +16,8 @@ server, a dictionary in place of the keychain), and the official endpoints and l
 checked on the web. No keys were used. The cloud container reaches none of the government
 data hosts, so no live read was possible; the first live check is the first run on the Mac.
 
-Baseline: main at `d357010`, rebased onto `c35760c` before merge. ruff, ruff format and
-pyright clean. After the pass 1 fixes: 4548 tests passed and 3 skipped (macOS only) on Linux.
+Baseline: main at `d357010`, rebased onto `30a3e6e` before merge. ruff, ruff format and
+pyright clean. After the pass 1 fixes: 4587 tests passed and 3 skipped (macOS only) on Linux.
 
 ## Pass 1: fixed
 
@@ -25,7 +25,7 @@ Severity is the impact on a user before the fix.
 
 | # | Sev | Area | Finding | Fix |
 | --- | --- | --- | --- | --- |
-| 1 | High | Mingstreet sign-in | The sign-in was saved under the server's name only (`oauth:mingstreet:tokens`), not its address. Changing the address (`questionme setup --mingstreet-url`, the address found in `claude mcp list`, or an edit to settings) kept the saved sign-in, and the next read sent the Mingstreet bearer token to the new host. Reproduced with a fake: a read of `https://other-host.example/mcp` carried `Bearer access-1`. Address detection takes the first `claude mcp list` line that contains "mingstreet", so a second server with that word in its name was enough. | Tokens and the client registration are saved with the address they belong to, and ones saved for another address read as signed out (scheme, host, port, path and query compared; host case and a trailing slash ignored). Sign-ins saved before this carry no address: they are used only on the host the sign-in itself named (`resource` in the details found at sign-in, when the server published one), and the next refresh saves the address. Setup forgets the sign-in when the address changes, and `sign_in` drops a sign-in kept for another address before starting. |
+| 1 | High | Mingstreet sign-in | The sign-in was saved under the server's name only (`oauth:mingstreet:tokens`), not its address. Changing the address (`questionme setup --mingstreet-url`, the address found in `claude mcp list`, or an edit to settings) kept the saved sign-in, and the next read sent the Mingstreet bearer token to the new host. Reproduced with a fake: a read of `https://other-host.example/mcp` carried `Bearer access-1`. Address detection takes the first `claude mcp list` line that contains "mingstreet", so a second server with that word in its name was enough. | Tokens and the client registration are saved with the address they belong to, and ones saved for another address read as signed out (scheme, host, port, path and query compared; host case and a trailing slash ignored). Sign-ins saved before this carry no address: they are used only on the site the sign-in itself named (`resource` in the details found at sign-in, when the server published one; the same host or a subdomain), and the next refresh saves the address. Setup forgets the sign-in when the address changes, and `sign_in` drops a sign-in kept for another address before starting. Detection prefers a server named exactly Mingstreet. |
 | 2 | High | Data freshness | The review kept only the first 1,500 characters of a fetched item as its evidence excerpt, and that excerpt is all the model and the numbers gate see. The free data sources write their newest values into their own excerpt (FRED's last five observations, EDGAR's latest facts), but the review replaced it with the start of the content, which for a series is metadata and its oldest rows. A ten-year yield read as of today showed the model January 2025 values, and a question quoting the latest value could fail the numbers check. | `evidence_excerpt` leads with the connector's own excerpt when it chose one, then the start of the content, within the same 1,500 characters (no change when the content already starts with the excerpt, as files and MCP reads do). The evidence record also states each source's `data_as_of`, so stale data reads as stale. |
 | 3 | Low | Free data (FRED) | FRED's keyless CSV, the default route, has refused some series since about May 2026 (HTTP 403, whatever the user agent) and answered others with a 200 maintenance page (sources below). QuestionMe said "HTTP 403" with no cause or fix. | A 401 or 403 says FRED refused the keyless download and that a free key moves reads to the API (`questionme setup --more-keys`). A web page instead of CSV says the series is missing or FRED is down or refusing, with the same fix. `docs/calc.md` and `docs/free-data.md` say so. |
 | 4 | Low | Privacy | Setup fills the SEC EDGAR contact from git's name and email, and both go to the SEC in the User-Agent of every EDGAR request, without the user being told. | Setup says the contact came from git, that the SEC receives it with every lookup, and how to change it. `docs/free-data.md` says the same. |
@@ -39,6 +39,23 @@ latest values; no repeat when content starts with its excerpt),
 `tests/connectors/free_data/test_keyless.py` (FRED 403 and maintenance page),
 `tests/interfaces/cli/test_setup_and_data.py` (SEC contact notice, sign-in dropped on a new
 address), `tests/connectors/test_files.py` (the new secret names).
+
+### Audit of the fixes
+
+Read back after the PR was opened, with these corrections before merge:
+
+- The fallback for sign-ins saved before addresses were kept first compared exact hosts. If
+  Mingstreet's resource metadata names a subdomain of the MCP address (or the reverse), a
+  sign-in made before this fix would have read as signed out and scheduled reads would have
+  stopped until the next `questionme setup`. It now accepts the same site (same host, or
+  one a subdomain of the other) and still refuses an unrelated host, including look-alikes
+  such as `mingstreet.app.evil.example`. Mingstreet's metadata could not be read from the
+  cloud, so this was chosen to be safe either way.
+- `claude mcp list` detection still took the first line mentioning "mingstreet". It now
+  prefers a server named exactly Mingstreet (with or without the `claude.ai` prefix), then
+  one with the word in its name, then in its address.
+- Checked that replay cannot leak through the new excerpt: replay rebuilds every item it
+  serves from the filtered data, so the excerpt is never the live connector's.
 
 ## Pass 1: checked and sound
 

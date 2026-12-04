@@ -80,13 +80,15 @@ def same_server(a: str, b: str) -> bool:
     )
 
 
-def same_origin(a: str, b: str) -> bool:
-    """Whether two addresses share scheme, host and port."""
+def same_site(a: str, b: str) -> bool:
+    """Whether two addresses are on the same site: same scheme, and the same host or one a
+    subdomain of the other (``api.example.com`` and ``example.com``)."""
     pa, pb = urlsplit(a.strip()), urlsplit(b.strip())
+    ha, hb = (pa.hostname or "").lower(), (pb.hostname or "").lower()
     return (
-        pa.scheme.lower() == pb.scheme.lower()
-        and (pa.hostname or "").lower() == (pb.hostname or "").lower()
-        and pa.port == pb.port
+        bool(ha and hb)
+        and pa.scheme.lower() == pb.scheme.lower()
+        and (ha == hb or ha.endswith("." + hb) or hb.endswith("." + ha))
     )
 
 
@@ -99,7 +101,7 @@ class TokenStore:
     With ``url``, tokens and the client registration are tied to that server address: ones
     saved for another address read as signed out, so changing a server's address never sends
     the old server's token to the new one. (Tokens saved before this was kept carry no
-    address: they are used only on the host they signed in to, and the next refresh saves
+    address: they are used only on the site they signed in to, and the next refresh saves
     the address with them.)
     """
 
@@ -137,11 +139,11 @@ class TokenStore:
         if isinstance(saved, str):
             return data if same_server(saved, self.url) else None
         # Saved before the address was kept: the server it signed in to still names itself
-        # in the details found at sign-in. A different host is another server.
+        # in the details found at sign-in. Another site is another server.
         server = data.get("server")
         resource = server.get("resource") if isinstance(server, dict) else None
         named = resource.get("resource") if isinstance(resource, dict) else None
-        if isinstance(named, str) and not same_origin(named, self.url):
+        if isinstance(named, str) and not same_site(named, self.url):
             return None
         return data
 

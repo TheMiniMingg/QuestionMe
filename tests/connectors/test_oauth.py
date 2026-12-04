@@ -334,9 +334,11 @@ def test_a_token_saved_before_addresses_were_kept_stays_on_the_host_it_signed_in
     kv.data["oauth:fake:tokens"] = json.dumps(legacy)
     assert TokenStore("fake", kv, url=URL).signed_in()
     assert TokenStore("fake", kv, url="https://FAKE-mcp.example/mcp/v2").signed_in()
-    elsewhere = TokenStore("fake", kv, url="https://other-host.example/mcp")
-    assert not elsewhere.signed_in()
-    assert elsewhere.for_another_server()
+    assert TokenStore("fake", kv, url="https://api.fake-mcp.example/mcp").signed_in()
+    for other in ("https://other-host.example/mcp", "https://fake-mcp.example.evil.example/"):
+        elsewhere = TokenStore("fake", kv, url=other)
+        assert not elsewhere.signed_in()
+        assert elsewhere.for_another_server()
 
 
 def test_a_client_registration_is_tied_to_its_address() -> None:
