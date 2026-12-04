@@ -946,6 +946,59 @@ class ModelAsker:
 # --------------------------------------------------------------------------------------
 
 
+class SharpenOut(StepOutput):
+    text: str
+    why_it_matters: str
+    what_would_resolve: str = ""
+
+
+class ModelSharpener:
+    """Rewrites a vague question to name what is involved and what it could cause."""
+
+    def __init__(self, client: ModelClient) -> None:
+        self.client = client
+
+    async def sharpen(
+        self,
+        ctx: ReviewContext,
+        hypothesis: Hypothesis | None,
+        question: Question,
+        problems: Sequence[str],
+    ) -> Question | None:
+        cited = [e for e in ctx.evidence if e.id in question.evidence_ids]
+        prompt = "\n\n".join(
+            p
+            for p in [
+                target_header(ctx.review, ctx.target),
+                "What is wrong with it: " + "; ".join(problems),
+                "Candidate question:\n"
+                + quote_json(
+                    {
+                        "text": question.text,
+                        "why_it_matters": question.why_it_matters,
+                        "what_would_resolve": question.what_would_resolve,
+                    },
+                    source="candidate question (model-written)",
+                ),
+                "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis")
+                if hypothesis
+                else "",
+                "Evidence it cites:\n" + evidence_block(cited, 1200) if cited else "",
+            ]
+            if p
+        )
+        out = await self.client.structured(
+            "sharpen", system=prompts.SHARPEN, prompt=prompt, output=SharpenOut
+        )
+        text, why = clean(out.text, 1000).strip(), clean(out.why_it_matters, 2000).strip()
+        if not text or not why:
+            return None
+        resolve = clean(out.what_would_resolve, 2000).strip() or question.what_would_resolve
+        return question.model_copy(
+            update={"text": text, "why_it_matters": why, "what_would_resolve": resolve}
+        )
+
+
 class SelfAnswerOut(StepOutput):
     tools_can_answer: bool
     plan: str = ""

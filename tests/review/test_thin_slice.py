@@ -234,3 +234,41 @@ def test_priorities_reach_the_model_and_set_the_severity_floor() -> None:
         data_hyps = [h for h in hyps if Domain.DATA_SYSTEMS_INTEGRITY in h.domains]
         assert data_hyps
         assert all(h.stake_severity is Severity.CRITICAL for h in data_hyps)
+
+
+def test_a_vague_question_is_rewritten_before_it_reaches_the_user() -> None:
+    from review_fakes import Handler
+
+    handlers: dict[str, Handler] = tracker_handlers()
+    ask = handlers["ask"]
+
+    def vague_ask(request):  # type: ignore[no-untyped-def]
+        out = dict(ask(request))
+        first = dict(out["questions"][0])
+        first["text"] = "Did several feeds go stale before the run?"
+        out["questions"] = [first, *out["questions"][1:]]
+        return out
+
+    handlers["ask"] = vague_ask
+    handlers["sharpen"] = lambda r: {
+        "text": "Did the prices feed and the volume feed go stale before the run?",
+        "why_it_matters": "A stale feed makes the tracker score yesterday's market as today's, "
+        "so its picks rest on numbers that no longer hold.",
+        "what_would_resolve": "The feeds' last update times on the run date.",
+    }
+    provider = ScriptedProvider(handlers)
+    with Store.open() as store:
+        ready_store(store)
+        review, _engine = run_tracker(store, provider)
+        assert review.status is ReviewStatus.DONE, review.error
+
+        assert len(provider.prompts("sharpen")) == 1
+        assert "several feeds" in provider.prompts("sharpen")[0]
+        texts = [store.questions.require(i).text for i in review.question_ids]
+        assert "Did the prices feed and the volume feed go stale before the run?" in texts
+        assert not any("several feeds" in t for t in texts)
+
+        log_file = store.path.parent / "review-logs" / f"{review.id}.json"
+        screening = json.loads(log_file.read_text())["screening"]
+        reworked = [s for s in screening if s["gate"] == "specificity"]
+        assert [s["action"] for s in reworked] == ["reworked"]
