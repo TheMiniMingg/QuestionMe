@@ -205,7 +205,7 @@ def test_pause_and_resume_commands() -> None:
     assert status["paused"].startswith("paused until")
     assert "paused until" in status["health"]
 
-    assert "--days or --hours" in cli("pause", "--days", "1", "--hours", "2").output
+    assert "not both" in cli("pause", "--days", "1", "--hours", "2").output
 
     resumed = cli("resume")
     assert resumed.exit_code == 0, resumed.output
