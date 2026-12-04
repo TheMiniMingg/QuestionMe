@@ -58,7 +58,7 @@ enum SelfTest {
         }
 
         func state(full: Bool = false) async throws -> AppState {
-            let result = await runner.run(command, Commands.appState(full: full))
+            let result = await runner.run(command, CLI.appState(full: full))
             guard let report = AppState.decode(result.output) else {
                 throw Failure(description: "app-state gave no report:\n\(result.output)")
             }
@@ -95,22 +95,22 @@ enum SelfTest {
         try check(report.providers?.count == 3, "the full report lists the providers")
 
         // Settings > Costs.
-        _ = try await run(Commands.setCap(.monthly, nil))
-        _ = try await run(Commands.setCap(.reviewsPerDay, "3"))
+        _ = try await run(CLI.setCap(.monthly, nil))
+        _ = try await run(CLI.setCap(.reviewsPerDay, "3"))
         report = try await state()
         try check(report.spend?.limits.monthly == nil, "no monthly limit")
         try check(report.spend?.limits.reviewsPerDay == 3, "three scheduled reviews a day")
 
         // Settings > General, then back.
-        _ = try await run(Commands.setLanguage("en"))
+        _ = try await run(CLI.setLanguage("en"))
         report = try await state()
         try check(report.language == "en", "the language is English again")
 
         // The menu bar's pause and resume.
-        _ = try await run(Commands.pause(days: 1))
+        _ = try await run(CLI.pause(days: 1))
         report = try await state()
         try check(report.isPaused, "paused for a day")
-        _ = try await run(Commands.resume)
+        _ = try await run(CLI.resume)
         report = try await state()
         try check(!report.isPaused, "resumed")
 
@@ -122,7 +122,7 @@ enum SelfTest {
         try check(!save.arguments.contains("not-a-real-key"), "the key is not in the arguments")
 
         // Settings > Health.
-        let doctor = await runner.run(command, Commands.doctor)
+        let doctor = await runner.run(command, CLI.doctor)
         try check(!doctor.output.isEmpty, "questionme doctor prints its checks")
 
         // The exams start in the background, writing to a log.

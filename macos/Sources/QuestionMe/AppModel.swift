@@ -126,7 +126,7 @@ final class AppModel: ObservableObject {
 
     func readState(full: Bool = false, online: Bool = false) async -> AppState? {
         guard let runner, let command else { return nil }
-        let result = await runner.run(command, Commands.appState(full: full, online: online))
+        let result = await runner.run(command, CLI.appState(full: full, online: online))
         return AppState.decode(result.output)
     }
 
@@ -183,7 +183,7 @@ final class AppModel: ObservableObject {
         guard ((details ?? state)?.exams?.questionsToTake ?? 1) > 0 else { return }
         let log = URL(fileURLWithPath: dir).appendingPathComponent("logs/exams.log")
         do {
-            try runner.launchDetached(command, Commands.examsRun, logFile: log)
+            try runner.launchDetached(command, CLI.examsRun, logFile: log)
             examsStarted = true
         } catch {
             lastTitle = tr("Take the exams")
@@ -197,23 +197,23 @@ final class AppModel: ObservableObject {
         let old = lang
         lang = new
         guard state?.isConfigured == true else { return }  // setup saves it
-        let result = await run(Commands.setLanguage(new.rawValue), title: tr("Change the language"))
+        let result = await run(CLI.setLanguage(new.rawValue), title: tr("Change the language"))
         if !result.succeeded { lang = old }
         page.reloadToken += 1
     }
 
     func pause(days: Int?) async {
-        await run(Commands.pause(days: days), title: tr("Pause"))
+        await run(CLI.pause(days: days), title: tr("Pause"))
     }
 
     func resume() async {
-        await run(Commands.resume, title: tr("Resume"))
+        await run(CLI.resume, title: tr("Resume"))
     }
 
     func runDoctor() async {
         guard let runner, let command else { return }
         busy = tr("Checking")
-        doctorOutput = await runner.run(command, Commands.doctor).output
+        doctorOutput = await runner.run(command, CLI.doctor).output
         busy = nil
     }
 
@@ -252,7 +252,7 @@ final class AppModel: ObservableObject {
     /// Removes what setup added (scheduler, Claude entries), then the command, then the app.
     /// The data folder and keychain items stay, as `questionme uninstall` says.
     func uninstall() async {
-        let removed = await run(Commands.uninstall, title: tr("Uninstall QuestionMe"), full: false)
+        let removed = await run(CLI.uninstall, title: tr("Uninstall QuestionMe"), full: false)
         guard removed.succeeded else { return }
         page.stop()
         if let host, let runner, let uv = Installer.findUV(in: host) {

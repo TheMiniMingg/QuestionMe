@@ -150,7 +150,7 @@ struct QuestionsPage: View {
             StatusStrip()
             Divider()
             if let url = page.url {
-                WebView(url: url, reloadToken: page.reloadToken, pendingPath: $page.pendingPath) {
+                PageWebView(url: url, reloadToken: page.reloadToken, pendingPath: $page.pendingPath) {
                     restart()
                 }
             } else if let problem = page.problem {

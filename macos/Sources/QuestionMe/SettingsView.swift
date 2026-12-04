@@ -201,8 +201,8 @@ struct ModelTab: View {
 
 struct CostsTab: View {
     @EnvironmentObject var model: AppModel
-    @State private var values: [Commands.Limit: String] = [:]
-    @State private var off: [Commands.Limit: Bool] = [:]
+    @State private var values: [CLI.Limit: String] = [:]
+    @State private var off: [CLI.Limit: Bool] = [:]
     @State private var loaded: AppState.Limits?
 
     var body: some View {
@@ -243,7 +243,7 @@ struct CostsTab: View {
         .onChange(of: model.state?.spend?.limits) { _ in load() }
     }
 
-    @ViewBuilder private func row(_ limit: Commands.Limit, _ title: String) -> some View {
+    @ViewBuilder private func row(_ limit: CLI.Limit, _ title: String) -> some View {
         HStack {
             Text(title)
             Spacer()
@@ -263,7 +263,7 @@ struct CostsTab: View {
         }
     }
 
-    private func current(_ limit: Commands.Limit, _ l: AppState.Limits) -> String? {
+    private func current(_ limit: CLI.Limit, _ l: AppState.Limits) -> String? {
         switch limit {
         case .monthly: return l.monthly
         case .review: return l.review
@@ -276,7 +276,7 @@ struct CostsTab: View {
     private func load() {
         guard let limits = model.state?.spend?.limits, limits != loaded else { return }
         loaded = limits
-        for limit in Commands.Limit.allCases {
+        for limit in CLI.Limit.allCases {
             let value = current(limit, limits)
             values[limit] = value ?? ""
             off[limit] = limit.canBeOff && value == nil
@@ -284,10 +284,10 @@ struct CostsTab: View {
     }
 
     /// What would change: limit -> new value (nil: no limit).
-    private var changes: [(Commands.Limit, String?)] {
+    private var changes: [(CLI.Limit, String?)] {
         guard let loaded else { return [] }
-        var out: [(Commands.Limit, String?)] = []
-        for limit in Commands.Limit.allCases {
+        var out: [(CLI.Limit, String?)] = []
+        for limit in CLI.Limit.allCases {
             let new: String? = (off[limit] ?? false) ? nil : (values[limit] ?? "").trimmed
             let old = current(limit, loaded)
             let same: Bool
@@ -318,7 +318,7 @@ struct CostsTab: View {
     private func save() async {
         for (limit, value) in changes {
             let clean = value.flatMap { limit.isCount ? Amount.count($0) : Amount.dollars($0) }
-            let result = await model.run(Commands.setCap(limit, clean), title: tr("Save limits"), full: false)
+            let result = await model.run(CLI.setCap(limit, clean), title: tr("Save limits"), full: false)
             if !result.succeeded { break }
         }
         loaded = nil
@@ -352,11 +352,11 @@ struct BackgroundTab: View {
                     Spacer()
                     if model.details?.scheduler?.installed == true {
                         Button(tr("Turn off")) {
-                            Task { await model.run(Commands.schedulerOff, title: tr("Turn off background work")) }
+                            Task { await model.run(CLI.schedulerOff, title: tr("Turn off background work")) }
                         }
                     } else {
                         Button(tr("Turn on")) {
-                            Task { await model.run(Commands.schedulerOn, title: tr("Turn on background work")) }
+                            Task { await model.run(CLI.schedulerOn, title: tr("Turn on background work")) }
                         }
                     }
                 }
@@ -383,7 +383,7 @@ struct BackgroundTab: View {
                     Spacer()
                     if let claude = model.details?.claude, claude.anyInstalled, !claude.registeredEverywhere {
                         Button(tr("Add to Claude")) {
-                            Task { await model.run(Commands.addToClaude, title: tr("Add QuestionMe to Claude")) }
+                            Task { await model.run(CLI.addToClaude, title: tr("Add QuestionMe to Claude")) }
                         }
                     }
                 }
@@ -400,7 +400,7 @@ struct BackgroundTab: View {
                 Text(tr("Before a review covers a topic, your model passes a short exam on it, once per model. Until then, reviews skip that topic."))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(tr("Show exam results")) {
-                    Task { await model.run(Commands.examsStatus, title: tr("Exam results"), full: false) }
+                    Task { await model.run(CLI.examsStatus, title: tr("Exam results"), full: false) }
                 }
             }
             if model.details?.mingstreet?.offered == true, let ms = model.details?.mingstreet {

@@ -2,7 +2,7 @@ import Foundation
 
 /// The command lines the app runs. The app changes nothing itself: every change goes through
 /// the same `questionme` command a person would type, so the rules live in one place.
-public enum Commands {
+public enum CLI {
     public static func appState(full: Bool = false, online: Bool = false) -> [String] {
         var args = ["app-state"]
         if full { args.append("--full") }

@@ -135,11 +135,11 @@ final class CommandsTests: XCTestCase {
     }
 
     func testLimitsAndPause() {
-        XCTAssertEqual(Commands.setCap(.monthly, nil), ["caps", "set", "monthly", "none"])
-        XCTAssertEqual(Commands.setCap(.scheduledReview, "0.50"), ["caps", "set", "scheduled-review", "0.50"])
-        XCTAssertEqual(Commands.pause(days: 7), ["pause", "--days", "7"])
-        XCTAssertEqual(Commands.pause(days: nil), ["pause"])
-        XCTAssertEqual(Commands.appState(full: true, online: true), ["app-state", "--full", "--online"])
+        XCTAssertEqual(CLI.setCap(.monthly, nil), ["caps", "set", "monthly", "none"])
+        XCTAssertEqual(CLI.setCap(.scheduledReview, "0.50"), ["caps", "set", "scheduled-review", "0.50"])
+        XCTAssertEqual(CLI.pause(days: 7), ["pause", "--days", "7"])
+        XCTAssertEqual(CLI.pause(days: nil), ["pause"])
+        XCTAssertEqual(CLI.appState(full: true, online: true), ["app-state", "--full", "--online"])
     }
 
     func testAmounts() {

@@ -23,7 +23,7 @@ final class PageServer: ObservableObject {
         problem = nil
         let process = Process()
         process.executableURL = command
-        process.arguments = Commands.webPage
+        process.arguments = CLI.webPage
         process.environment = environment
         let pipe = Pipe()
         process.standardOutput = pipe
@@ -85,7 +85,7 @@ final class PageServer: ObservableObject {
 
 /// The page, in a web view. Links that leave the page (GitHub, an editor link to a line of
 /// code) open in their own app instead.
-struct WebView: NSViewRepresentable {
+struct PageWebView: NSViewRepresentable {
     let url: URL
     let reloadToken: Int
     @Binding var pendingPath: String?
@@ -123,12 +123,12 @@ struct WebView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        var parent: WebView
+        var parent: PageWebView
         var loaded: URL?
         var token = 0
         var loggedIn = false
 
-        init(_ parent: WebView) { self.parent = parent }
+        init(_ parent: PageWebView) { self.parent = parent }
 
         func showPending(in view: WKWebView) {
             guard loggedIn, let path = parent.pendingPath else { return }
