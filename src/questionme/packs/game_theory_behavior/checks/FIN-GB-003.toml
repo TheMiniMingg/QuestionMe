@@ -39,11 +39,11 @@ basis = "Design choice: at least 30 sales, and z above 1.96 (5% two-sided), the 
 pattern = "Disposition z-statistic: {disposition_z} over {realizations_counted} sales."
 
 [question]
-pattern = "Your exits sell winners much more readily than losers; what rule decides when a losing position is closed?"
+pattern = "Your exits sell winners much more readily than losers; is that asymmetry a deliberate, tested part of the exit rule, or does it come from reluctance to take losses?"
 why_it_matters = "Holding losers and cutting winners lowers returns when prices trend, and it means exits follow feelings about the entry price."
 
 [resolving_evidence]
-text = "An exit rule that does not depend on whether the position is up or down, and a record that follows it."
+text = "An exit rule whose asymmetry between winners and losers, if any, is deliberate and tested against a symmetric alternative, and a record that follows it."
 
 [[reopen]]
 fact = "disposition_z"

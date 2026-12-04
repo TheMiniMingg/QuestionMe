@@ -25,7 +25,7 @@ description = "Mean risk on trades after a winning trade divided by mean risk af
 [investigate]
 steps = [
   "Pair each trade with the result of the one before.",
-  "Compare average risk after wins and after losses.",
+  "Express each trade's risk as a share of equity before it, so a fixed-fraction rule (which risks more money after wins) does not look like house money, and compare the averages after wins and after losses.",
 ]
 calcs = ["risk_after_outcomes"]
 

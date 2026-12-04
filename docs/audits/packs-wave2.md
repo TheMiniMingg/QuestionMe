@@ -94,3 +94,30 @@ MR-005).
 | --- | --- | --- |
 | FIN-MA-006 | The trigger text said 15bp was "less than a quarter of a typical move"; 15bp is 60% of a standard 25bp step. | "less than 15bp, well under one standard 25bp policy step". |
 | FIN-MA-004 | The investigation projected "the Fed's balance sheet runoff". Runoff is no longer the plan: in December 2025 the FOMC judged reserves ample and the New York Fed has bought Treasury bills ("reserve management purchases", $40 billion a month from mid-December) to keep them there (New York Fed Teller Window, 2026-03-31). | Projects "the Fed's balance sheet plan: runoff, or reserve management purchases of bills". |
+
+## Pass 3: understanding
+
+Does each check test what it means to test? For every check, the question was where it
+fires on a legitimate case, where it stays quiet on a real one, and whether the facts it
+reads mean what the trigger assumes. Fixes, with a fixture for each case that used to go
+wrong:
+
+| Check | What went wrong | Fix |
+| --- | --- | --- |
+| FIN-ML-007 | Fired on perfectly calibrated models. Expected calibration error is biased upward on small samples: simulated with the `calibration_table` calculation (400 runs, 10 equal-width bins), a calibrated model averages 0.10 at 100 outcomes and 0.046 at 500, so "error above 0.05" fired on most calibrated models scored on a few hundred outcomes. | Also requires the error to exceed sampling noise: error squared times n above 3.6 (that is, error above 0.6 times the square root of 10/n, above the simulated 95th percentile at every n from 30 to 1,000). Reads `n` from the calibration table; investigation fixes 10 equal-width bins. |
+| FIN-AI-012 | Same problem with a 0.1 cut: a calibrated model averages 0.14 at 50 outcomes. | Same noise condition on the calibration branch; the "fewer than 50 outcomes" branch stays. |
+| FIN-OP-011 | "Ten points above the hit rate over 20 calls" fired on noise (at 20 calls the hit rate's 95% interval is about ±20 points) and missed a real 8-point gap over 200 calls. | Fires when stated confidence is more than 5 points above the hit rate and above the upper end of the hit rate's 95% Wilson interval (`upper` from `wilson_interval`). |
+| FIN-EE-003 | The ratio is only right if the implied move is an expected absolute move. Passing the event's standard deviation (also an output of `implied_event_move`) inflates it by about 1.25, exactly the trigger. It also fired on two or three past events. | The fact and steps say to use `event_move_expected_abs` (or the straddle price over spot), not the standard deviation; requires at least 8 past events (`n` from `historical_event_moves`); the basis says the gap is a prompt, not proof, since the mean of 8 to 12 moves has a standard error of about a quarter of itself. |
+| FIN-FI-009 | "Bond price under 80" flags low-coupon bonds that trade below par because rates rose, with no credit stress. | Uses the spread over Treasuries (yield to worst for callables), distressed at 1,000bp or more, the definition in Altman and Jha (2003, NYU working paper, read; source added). |
+| FIN-PR-007 | "Crash loss in months of average profit" goes negative when average profit is zero or negative, so a losing short-premium book came out clear. | Uses the crash P&L (`worst_pnl` from `stress_replay`) and average monthly profit directly, and treats zero or negative average profit as a fire, with no division. |
+| FIN-MO-008 | Compared each parameter's change with one fit's standard error (the change between two independent fits has about 1.4 times that error; overlapping windows less), and fired on one crossing among dozens of parameters, which chance gives. | Describes the error of the change, and fires only when more than 5% of the parameters tested cross. |
+| FIN-MA-003 | Fired when revisions were larger than the surprise in the same direction, which only strengthens the reading. | Fires only when revisions run against the headline (or the headline was in line). |
+| FIN-PP-010 | Market evidence (the asset moving with the outcome's odds) was held to the five-episode count, though one election night gives many observations. | The count applies to studies only. |
+| FIN-GB-002 | Long puts counted as a short, though their loss is capped at the premium, so a squeeze cannot run them over a stop. | Counts only short stock and short uncovered calls. |
+| FIN-GB-006, FIN-GB-008 | Risk compared in money: a fixed-fraction sizing rule risks more money after wins (looks like house money) and less in drawdowns (hides a larger fraction). | Steps compare risk as a share of equity before each trade. |
+| FIN-GB-011 | The payoff probability could come from option prices; under the risk-neutral measure a fairly priced option's expected value is about zero by construction, so the check could only ever see the spread. | Uses a real-world probability from history, compared with the option-implied one, net of spread and fees. |
+| FIN-GB-003 | Asked "what rule decides when a losing position is closed?", which a rule-based engine with deliberately asymmetric exits answers trivially. | Asks whether the asymmetry is a deliberate, tested part of the rule; resolved by a test against a symmetric alternative. |
+
+Waiting on the math audit: FIN-OP-004 gates on all reviews, so one graded disagreeing review
+out of twenty gives a share of 1.0 and fires. The math audit is adding `reviews_disagreeing`
+to `process.decision_quality`; the check moves to it once that merges.

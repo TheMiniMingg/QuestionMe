@@ -20,23 +20,29 @@ description = "Consecutive fits compared."
 fact = "unstable_parameters"
 type = "int"
 source = "tool"
-description = "Parameters that move between fits by more than twice their standard error, or fail a stability test."
+description = "Parameters whose change between consecutive fits is more than twice the standard error of that change (about 1.4 times one fit's standard error for fits on separate data, less when the fitting windows overlap), or that fail a stability test with an unknown break date."
+
+[[context_needed]]
+fact = "parameters_tested"
+type = "int"
+source = "tool"
+description = "Parameters compared across the fits."
 
 [investigate]
 steps = [
-  "Compare parameters across consecutive fits with their standard errors.",
+  "Compare parameters across consecutive fits against the standard error of each change, allowing for overlap between the fitting windows.",
   "Run a parameter stability test with an unknown break date.",
   "Check whether decisions change because of the parameter moves.",
 ]
 calcs = ["window_sensitivity", "results_by_version"]
 
 [trigger]
-expr = "refits_compared > 0 and unstable_parameters > 0"
-text = "Some parameters jump between fits by more than their own estimation error."
-basis = "Design choice: a parameter that moves between fits by more than its own estimation error."
+expr = "refits_compared > 0 and unstable_parameters > 0.05 * parameters_tested"
+text = "More parameters jump between fits than chance alone would produce."
+basis = "Design choice: more unstable parameters than the 5% that a two-standard-error test flags by chance; with many parameters, one or two crossing the line is expected noise."
 
 [finding]
-pattern = "Fits compared: {refits_compared}. Parameters moving more than twice their standard error, or failing a stability test: {unstable_parameters}."
+pattern = "Fits compared: {refits_compared}. Parameters tested: {parameters_tested}. Parameters whose change exceeds twice its standard error, or that fail a stability test: {unstable_parameters}."
 
 [question]
 pattern = "Do you believe these parameters really changed, or should they be smoothed or held fixed between fits?"
@@ -53,14 +59,19 @@ threshold = 1
 [[fixtures]]
 name = "weights swing monthly"
 expect = "triggered"
-facts = { refits_compared = 12, unstable_parameters = 3 }
+facts = { refits_compared = 12, parameters_tested = 5, unstable_parameters = 3 }
 
 [[fixtures]]
 name = "stable"
 expect = "clear"
-facts = { refits_compared = 12, unstable_parameters = 0 }
+facts = { refits_compared = 12, parameters_tested = 5, unstable_parameters = 0 }
+
+[[fixtures]]
+name = "two of forty, as chance would give"
+expect = "clear"
+facts = { refits_compared = 12, parameters_tested = 40, unstable_parameters = 2 }
 
 [[fixtures]]
 name = "errors not computed"
 expect = "insufficient_context"
-facts = { refits_compared = 12 }
+facts = { refits_compared = 12, parameters_tested = 5 }

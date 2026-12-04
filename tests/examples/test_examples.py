@@ -140,11 +140,13 @@ def test_trade_journal_planted_issues() -> None:
     won = [1 if float(r["pnl_usd"]) > 0 else 0 for r in journal]
     table = calc("stats.calibration_table", probabilities=stated, outcomes=won, bins=5)
     assert table["n"] == len(journal)
+    hits = calc("stats.wilson_interval", successes=sum(won), trials=len(won))
     assert triggered(
         "FIN-OP-011",
         n=table["n"],
         mean_stated_probability=sum(stated) / len(stated),
         base_rate=sum(won) / len(won),
+        upper=hits["upper"],
     )
 
     no_plan = sum(1 for r in journal if not r["exit_plan"].strip())

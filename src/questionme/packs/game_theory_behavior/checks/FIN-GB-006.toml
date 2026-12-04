@@ -26,7 +26,7 @@ description = "Mean risk per trade in drawdown divided by mean risk at the peak.
 steps = [
   "Replay equity trade by trade.",
   "Split trades by whether the account was below its peak when they were opened.",
-  "Compare average risk per trade.",
+  "Express each trade's risk as a share of equity before it, so a fixed-fraction rule's smaller dollar risk in a drawdown does not hide a larger fraction, and compare the averages.",
 ]
 calcs = ["risk_after_outcomes"]
 

@@ -37,9 +37,9 @@ steps = [
 calcs = ["release_surprise"]
 
 [trigger]
-expr = "not revisions_considered and abs(net_prior_revision) > abs(headline_surprise)"
-text = "Revisions to earlier months outweigh the headline surprise, and the reading ignores them."
-basis = "Design choice: no margin; revisions larger than the headline surprise are enough to ask."
+expr = "not revisions_considered and headline_surprise * net_prior_revision <= 0 and abs(net_prior_revision) > abs(headline_surprise)"
+text = "Revisions to earlier months run against the headline surprise and outweigh it, and the reading ignores them."
+basis = "Design choice: revisions in the opposite direction to the headline surprise (or with an in-line headline) and larger than it, so the release's net news has the opposite sign to the headline. Revisions in the same direction only strengthen the reading."
 
 [finding]
 pattern = "Headline surprise: {headline_surprise}. Net revision to prior months: {net_prior_revision}. Revisions addressed: {revisions_considered}."
@@ -60,6 +60,16 @@ threshold = 0.5
 name = "beat by 40k, prior months cut by 110k"
 expect = "triggered"
 facts = { headline_surprise = 40.0, net_prior_revision = -110.0, revisions_considered = false }
+
+[[fixtures]]
+name = "in-line headline, prior months cut by 90k"
+expect = "triggered"
+facts = { headline_surprise = 0.0, net_prior_revision = -90.0, revisions_considered = false }
+
+[[fixtures]]
+name = "beat with even larger upward revisions"
+expect = "clear"
+facts = { headline_surprise = 40.0, net_prior_revision = 110.0, revisions_considered = false }
 
 [[fixtures]]
 name = "small revisions"

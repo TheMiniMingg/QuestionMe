@@ -20,23 +20,29 @@ description = "Whether the position is net long premium ('long') or net short pr
 fact = "implied_to_historical_ratio"
 type = "float"
 source = "tool"
-description = "Event move implied by the options divided by the mean absolute move on past event days."
+description = "The options' implied event move, as an expected absolute move, divided by the mean absolute move on past event days (historical_event_moves' implied_to_historical_ratio). The implied move must be the expected absolute move (implied_event_move's event_move_expected_abs, or the at-the-money straddle price over spot), not the standard deviation, which is about 1.25 times larger."
+
+[[context_needed]]
+fact = "n"
+type = "int"
+source = "tool"
+description = "Past event days in the comparison (historical_event_moves' n)."
 
 [investigate]
 steps = [
-  "Extract the implied event move from the straddle or from the front and back expiries.",
-  "Collect past event-day moves for the stock.",
+  "Extract the implied event move as an expected absolute move: event_move_expected_abs from the front and back expiries, or the at-the-money straddle price over spot.",
+  "Collect at least two years of past event-day moves for the stock.",
   "Compare the implied move with their mean absolute size.",
 ]
 calcs = ["historical_event_moves", "implied_event_move", "expected_move"]
 
 [trigger]
-expr = "(premium_side == 'long' and implied_to_historical_ratio > 1.25) or (premium_side == 'short' and implied_to_historical_ratio < 0.8)"
-text = "Buying an event move at least 25% richer than history, or selling one at least 20% cheaper."
-basis = "Design choice: options priced 25% richer than the historical move (for a buyer) or 20% cheaper, the reciprocal of 1.25 (for a seller), is a gap large enough to matter given the noise in a short event history."
+expr = "n >= 8 and ((premium_side == 'long' and implied_to_historical_ratio > 1.25) or (premium_side == 'short' and implied_to_historical_ratio < 0.8))"
+text = "Over at least eight past events, buying an event move at least 25% richer than history, or selling one at least 20% cheaper."
+basis = "Design choice: at least 8 past events (two years of quarterly reports), and options priced 25% richer than the historical move for a buyer, or 20% cheaper (the reciprocal of 1.25) for a seller. With 8 to 12 events the mean absolute move has a standard error of roughly a quarter of itself or more, so the gap is a prompt to justify the price, not proof of mispricing."
 
 [finding]
-pattern = "Premium side: {premium_side}; implied event move is {implied_to_historical_ratio} times the mean past event-day move."
+pattern = "Premium side: {premium_side}; implied event move is {implied_to_historical_ratio} times the mean of {n} past event-day moves."
 
 [question]
 pattern = "What do you expect this announcement to do that past announcements did not, to justify the price you are paying or the premium you are accepting?"
@@ -57,22 +63,27 @@ change = "any"
 [[fixtures]]
 name = "buying a rich straddle"
 expect = "triggered"
-facts = { premium_side = "long", implied_to_historical_ratio = 1.6 }
+facts = { premium_side = "long", implied_to_historical_ratio = 1.6, n = 12 }
 
 [[fixtures]]
 name = "selling a cheap one"
 expect = "triggered"
-facts = { premium_side = "short", implied_to_historical_ratio = 0.6 }
+facts = { premium_side = "short", implied_to_historical_ratio = 0.6, n = 12 }
 
 [[fixtures]]
 name = "buying a cheap one"
 expect = "clear"
-facts = { premium_side = "long", implied_to_historical_ratio = 0.9 }
+facts = { premium_side = "long", implied_to_historical_ratio = 0.9, n = 12 }
 
 [[fixtures]]
 name = "selling a rich one"
 expect = "clear"
-facts = { premium_side = "short", implied_to_historical_ratio = 1.4 }
+facts = { premium_side = "short", implied_to_historical_ratio = 1.4, n = 12 }
+
+[[fixtures]]
+name = "four past events are too few to judge"
+expect = "clear"
+facts = { premium_side = "long", implied_to_historical_ratio = 1.6, n = 4 }
 
 [[fixtures]]
 name = "no history"
