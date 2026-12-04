@@ -527,11 +527,18 @@ class DensityPoint(CalcRecord):
 class ImpliedDensityOutput(CalcOutput):
     points: list[DensityPoint]
     density_integral: float
-    """Probability mass between the first and last interior strikes."""
+    """Total probability of the implied distribution: the interior mass plus both tail
+    masses, each tail counted only when it is not negative. It is 1 for quotes that respect
+    the vertical-spread bounds, and moves away from 1 when a tail comes out negative. Mass
+    outside the quoted strikes is not missing: the outer slopes price it."""
+    interior_mass: float
+    """Probability mass between the first and last slope midpoints (the strikes' grid):
+    what a density read only on the quoted strikes integrates to."""
     prob_below_range: float
     prob_above_range: float
     total_probability: float
-    """Interior mass plus both tails (should be 1)."""
+    """Interior mass plus both tails with their signs. Always 1 up to rounding, because the
+    tails are defined as what the interior leaves; use ``density_integral`` to test."""
     min_density_ratio: float
     negative_density_strikes: list[float]
     butterfly_violations: int
@@ -570,13 +577,21 @@ def implied_density(inputs: ImpliedDensityInput) -> ImpliedDensityOutput:
             f"The density is negative at {len(negs)} strikes: butterfly arbitrage in the quotes."
         )
     total = interior + below + above
+    mass = interior + max(below, 0.0) + max(above, 0.0)
+    if below + above > 0.05:
+        warnings.append(
+            f"{below + above:.0%} of the probability lies outside the quoted strikes: a density "
+            "read only on these strikes integrates to "
+            f"{interior:.3f}, and probabilities from it miss the tails."
+        )
     if below < -1e-9 or above < -1e-9:
         warnings.append(
             "A tail probability is negative: call prices break the vertical-spread bound."
         )
     return ImpliedDensityOutput(
         points=pts,
-        density_integral=interior,
+        density_integral=mass,
+        interior_mass=interior,
         prob_below_range=below,
         prob_above_range=above,
         total_probability=total,

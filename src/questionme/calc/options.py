@@ -56,12 +56,16 @@ def bsm(
     carry: float,
     vol: float,
     kind: OptionType,
+    futures: bool = False,
 ) -> dict[str, float]:
     """Price and Greeks under generalized BSM with cost of carry ``carry`` (b).
 
     b = r - q for a stock with dividend yield q, b = 0 for an option on a future (Black-76),
     b = r - r_f for currency options. Rho is with respect to ``rate`` holding the dividend
-    yield fixed (so for b = 0, the futures case, rho = -t * price).
+    yield (or foreign rate) fixed, so b moves with r. Pass ``futures=True`` for an option on
+    a future or forward, where the underlying price does not move with r and rho is
+    -t * price. A zero carry alone does not mean a future: a stock whose dividend yield
+    equals the rate also has b = 0, and its rho is the stock formula.
     """
     is_call = kind == "call"
     if t <= 0 or vol <= 0:
@@ -104,7 +108,7 @@ def bsm(
             decay + (carry - rate) * spot * carry_disc * _N(-d1) + rate * strike * disc * _N(-d2)
         )
         prob_itm = _N(-d2)
-    if carry == 0.0:
+    if futures:
         rho = -t * price  # futures option: the forward does not move with r
     elif is_call:
         rho = t * strike * disc * _N(d2)
@@ -251,7 +255,7 @@ class Black76Input(CalcInput):
 def black76(inputs: Black76Input) -> GreeksOutput:
     """European option on a future or forward (Black 1976). Delta is per unit of forward."""
     i = inputs
-    g = bsm(i.forward, i.strike, i.time_to_expiry, i.rate, 0.0, i.vol, i.option_type)
+    g = bsm(i.forward, i.strike, i.time_to_expiry, i.rate, 0.0, i.vol, i.option_type, futures=True)
     return _greeks_out(g, i.forward, i.strike, i.option_type)
 
 

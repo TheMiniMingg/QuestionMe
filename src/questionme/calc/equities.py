@@ -573,9 +573,11 @@ def _dcf(cfs: list[float], r: float, g: float | None, mult: float | None, mid: b
         if mult is None:  # pragma: no cover - validated
             raise CalcError("no terminal assumption")
         tv = last * mult
-    # The terminal value is the value at the end of year n of flows that, under the mid-year
+    # A growth (Gordon) terminal value is the value of flows that, under the mid-year
     # convention, also arrive mid-year: discount it on the same timing as the flows before it.
-    pv_tv = tv / (1 + r) ** (n - shift)
+    # An exit multiple prices a sale at the end of year n, so it is discounted a full n years
+    # either way (Rosenbaum and Pearl, *Investment Banking*, ch. 3).
+    pv_tv = tv / (1 + r) ** (n - shift if g is not None else n)
     return pv, tv, pv_tv
 
 

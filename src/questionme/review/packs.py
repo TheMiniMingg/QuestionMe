@@ -37,6 +37,7 @@ from questionme.review.quality import numbers_in
 from questionme.review.steps import claim_lines, evidence_block, target_header
 from questionme.review.tools import ToolBox
 from questionme.review.untrusted import clean
+from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
     DOMAIN_BY_NUMBER,
     Domain,
@@ -369,6 +370,9 @@ class PackEvaluator:
         """Hypothesis id -> facts established so far."""
         self.fact_evidence: dict[str, dict[str, str]] = {}
         """Hypothesis id -> fact name -> evidence id that established it."""
+        self.model_written_facts: dict[str, set[str]] = {}
+        """Hypothesis id -> facts that came from a model-written calculation, so a finding
+        that rests on one says so (tested calculations are not labelled)."""
 
     def handles(self, hypothesis: Hypothesis) -> bool:
         return (
@@ -407,10 +411,12 @@ class PackEvaluator:
         specs = {f.name: f for f in fact_specs(check)}
         facts = dict(self.facts.get(hypothesis.id, {}))
         sources = dict(self.fact_evidence.get(hypothesis.id, {}))
-        self._facts_from_calcs(evidence, specs, facts, sources)
+        model_written = set(self.model_written_facts.get(hypothesis.id, set()))
+        self._facts_from_calcs(evidence, specs, facts, sources, model_written)
         await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources)
         self.facts[hypothesis.id] = facts
         self.fact_evidence[hypothesis.id] = sources
+        self.model_written_facts[hypothesis.id] = model_written
         try:
             outcome, missing = _outcome(check.evaluate(facts))  # pyright: ignore[reportAttributeAccessIssue]
         except (ExpressionError, TypeError) as exc:
@@ -434,6 +440,9 @@ class PackEvaluator:
                 summary = f"{check_id} triggered: {trigger}"
             else:
                 summary = f"{check_id} checked and clear: {_get(check, 'title', '')}"
+            from_code = sorted(n for n in model_written if n in facts)
+            if from_code:
+                summary += f" (from a model-written calculation: {', '.join(from_code)})"
             return Verdict(
                 hypothesis_id=hypothesis.id,
                 status=status,
@@ -480,6 +489,7 @@ class PackEvaluator:
         specs: Mapping[str, FactSpecView],
         facts: dict[str, object],
         sources: dict[str, str],
+        model_written: set[str] | None = None,
     ) -> None:
         if self.toolbox is None:
             return
@@ -498,6 +508,11 @@ class PackEvaluator:
                     continue
                 facts[name] = fitted
                 sources[name] = ev.id
+                if model_written is not None:
+                    if result.origin is CodeOrigin.MODEL_WRITTEN:
+                        model_written.add(name)
+                    else:
+                        model_written.discard(name)
 
     async def _facts_from_model(
         self,

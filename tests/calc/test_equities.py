@@ -392,6 +392,17 @@ def test_mid_year_discounts_terminal_value_on_the_same_timing() -> None:
     assert mid["terminal_share"] == pytest.approx(end["terminal_share"])
 
 
+def test_mid_year_exit_multiple_is_discounted_a_full_n_years() -> None:
+    # Focused audit: an exit multiple prices a sale at the end of year n, so the mid-year
+    # convention moves the flows half a year earlier but not the terminal value.
+    base = {"cash_flows": [100] * 5, "discount_rate": 0.1, "terminal_multiple": 12}
+    end = run("valuation.dcf", base)
+    mid = run("valuation.dcf", {**base, "mid_year": True})
+    assert mid["pv_terminal"] == pytest.approx(1200 / 1.1**5)
+    assert mid["pv_terminal"] == pytest.approx(end["pv_terminal"])
+    assert mid["pv_explicit"] == pytest.approx(end["pv_explicit"] * 1.1**0.5)
+
+
 def test_leverage_between_zero_and_one_is_refused() -> None:
     with pytest.raises(ValueError, match="above 1 or negative"):
         run("flows.leveraged_etf_rebalance", {"aum": 1e9, "leverage": 0.5, "index_return": 0.02})
