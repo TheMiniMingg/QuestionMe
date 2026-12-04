@@ -1,6 +1,6 @@
 id = "core_reasoning"
 name = "Core reasoning: logic, edge cases and assumptions"
-version = "0.2.0"
+version = "0.3.0"
 domain = 0
 wave = 1
 check_prefix = "FIN-CR"

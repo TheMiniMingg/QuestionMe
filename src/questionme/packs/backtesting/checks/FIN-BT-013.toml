@@ -1,0 +1,68 @@
+id = "FIN-BT-013"
+title = "Short positions assume free and always-available borrow"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["costs_and_baselines"]
+sources = ["sec-reg-sho-key-points", "davolio-2002", "drechsler-drechsler-2016"]
+
+[applies_when]
+text = "A backtest or plan holds short stock positions, including the short leg of a long-short or pairs strategy."
+target_tags = ["backtest", "strategy", "position", "portfolio"]
+
+[[context_needed]]
+fact = "has_short_stock_positions"
+type = "bool"
+source = "tool"
+description = "Whether the strategy holds short stock positions."
+
+[[context_needed]]
+fact = "borrow_costs_modelled"
+type = "bool"
+source = "tool"
+description = "Whether borrowing fees, availability (locates) and recalls are modelled for the short positions."
+
+[investigate]
+steps = [
+  "Find the short positions and how their returns are computed.",
+  "Look for a borrow-fee input, a hard-to-borrow filter or a locate check.",
+]
+
+[trigger]
+expr = "has_short_stock_positions and not borrow_costs_modelled"
+text = "The strategy shorts stock with no borrowing fee, availability or recall in the model."
+basis = "A short sale needs shares the broker can borrow [@sec-reg-sho-key-points]; fees are high for a minority of stocks and loans can be recalled [@davolio-2002], and anomaly returns concentrated in costly-to-short stocks shrink after fees [@drechsler-drechsler-2016]. Any unmodelled short position asks."
+
+[finding]
+pattern = "Short stock positions are held and no borrowing fee, availability or recall is modelled."
+
+[question]
+pattern = "The short side assumes borrowing is free and always available. How much of the result comes from stocks that are hard or costly to borrow?"
+why_it_matters = "The stocks that look best to short are often the costliest to borrow, so ignoring fees and recalls overstates the short side most where it seems strongest."
+
+[resolving_evidence]
+text = "Borrow fees and availability applied to the short leg, with the result rerun."
+
+[[reopen]]
+fact = "borrow_costs_modelled"
+change = "any"
+
+[[fixtures]]
+name = "long-short with free borrow"
+expect = "triggered"
+facts = { has_short_stock_positions = true, borrow_costs_modelled = false }
+
+[[fixtures]]
+name = "long only"
+expect = "clear"
+facts = { has_short_stock_positions = false }
+
+[[fixtures]]
+name = "fees modelled"
+expect = "clear"
+facts = { has_short_stock_positions = true, borrow_costs_modelled = true }
+
+[[fixtures]]
+name = "borrow model not inspected"
+expect = "insufficient_context"
+facts = { has_short_stock_positions = true }

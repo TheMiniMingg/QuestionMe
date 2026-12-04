@@ -862,3 +862,19 @@ authors = ["Eric Vittinghoff", "Charles E. McCulloch"]
 year = 2007
 title = "Relaxing the rule of ten events per variable in logistic and Cox regression"
 venue = "American Journal of Epidemiology 165(6): 710-718"
+
+[[source]]
+key = "gelman-loken-2014"
+kind = "paper"
+authors = ["Andrew Gelman", "Eric Loken"]
+year = 2014
+title = "The statistical crisis in science"
+venue = "American Scientist 102(6): 460-465"
+
+[[source]]
+key = "simmons-nelson-simonsohn-2011"
+kind = "paper"
+authors = ["Joseph P. Simmons", "Leif D. Nelson", "Uri Simonsohn"]
+year = 2011
+title = "False-positive psychology: Undisclosed flexibility in data collection and analysis allows presenting anything as significant"
+venue = "Psychological Science 22(11): 1359-1366"

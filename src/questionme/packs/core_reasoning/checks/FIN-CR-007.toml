@@ -1,0 +1,68 @@
+id = "FIN-CR-007"
+title = "A thesis needs several things to all go right"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["judgement_traps"]
+sources = ["tversky-kahneman-1983", "kahneman-2011-thinking", "blitzstein-hwang-2019"]
+
+[applies_when]
+text = "A trade thesis, forecast or plan rests on a chain of events or conditions that must all hold."
+target_tags = ["trade", "forecast", "research", "decision"]
+
+[[context_needed]]
+fact = "required_conditions"
+type = "int"
+source = "tool"
+description = "How many separate events or conditions the thesis needs to hold for it to pay off (for example: earnings beat, guidance raised, sector rotates, volatility falls)."
+
+[[context_needed]]
+fact = "joint_probability_stated"
+type = "bool"
+source = "tool"
+description = "Whether the thesis states, or the plan computes, the probability that all of its conditions hold together."
+
+[investigate]
+steps = [
+  "List each event or condition the thesis says must happen for the trade to work.",
+  "Look for a stated probability of the whole chain, or of each step with how they combine.",
+]
+
+[trigger]
+expr = "required_conditions >= 3 and not joint_probability_stated"
+text = "The thesis needs several conditions to all hold, and nothing states how likely the whole chain is."
+basis = "Detailed scenarios feel more likely while each added condition makes them less likely, and the joint probability of independent steps is the product of their probabilities [@tversky-kahneman-1983] [@kahneman-2011-thinking] [@blitzstein-hwang-2019]. Design choice: 3 or more required conditions, where the product falls well below any single step."
+
+[finding]
+pattern = "The thesis needs {required_conditions} conditions to hold together and states no probability for the whole chain."
+
+[question]
+pattern = "This thesis needs several things to all go right. What is the chance they all happen together, and is the trade still worth it at that chance?"
+why_it_matters = "Each added condition makes a story more convincing and less likely; sizing as if the whole chain were as likely as one step overbets."
+
+[resolving_evidence]
+text = "A joint probability for the conditions, or a plan that pays off when only some of them hold."
+
+[[reopen]]
+fact = "required_conditions"
+change = "any"
+
+[[fixtures]]
+name = "four-step thesis with no joint probability"
+expect = "triggered"
+facts = { required_conditions = 4, joint_probability_stated = false }
+
+[[fixtures]]
+name = "two conditions"
+expect = "clear"
+facts = { required_conditions = 2, joint_probability_stated = false }
+
+[[fixtures]]
+name = "joint probability stated"
+expect = "clear"
+facts = { required_conditions = 5, joint_probability_stated = true }
+
+[[fixtures]]
+name = "conditions not counted"
+expect = "insufficient_context"
+facts = { joint_probability_stated = false }

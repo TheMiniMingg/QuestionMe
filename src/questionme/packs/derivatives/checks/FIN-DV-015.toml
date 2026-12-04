@@ -1,0 +1,68 @@
+id = "FIN-DV-015"
+title = "AM-settled index options held into settlement without a plan for the gap"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["exercise_and_expiry"]
+sources = ["cboe-index-options-guide", "cboe-soq-settlement", "cme-am-pm-expirations", "cboe-spxo-notice-2026"]
+
+[applies_when]
+text = "A position holds AM-settled index options (standard monthly SPX, AM-settled weeklies) near expiration."
+target_tags = ["options", "position", "risk", "trade"]
+
+[[context_needed]]
+fact = "am_settled_into_expiry"
+type = "bool"
+source = "tool"
+description = "Whether the position holds AM-settled index options that will still be open after their last trading day."
+
+[[context_needed]]
+fact = "settlement_gap_planned"
+type = "bool"
+source = "tool"
+description = "Whether the plan accounts for settlement on expiration morning's opening prices: closing or rolling on the last trading day, or sizing for an overnight gap."
+
+[investigate]
+steps = [
+  "Check each index option's settlement style and last trading day from its symbol and contract terms.",
+  "Look for an exit or roll scheduled before the last trading day, or a stated tolerance for an overnight gap.",
+]
+
+[trigger]
+expr = "am_settled_into_expiry and not settlement_gap_planned"
+text = "AM-settled index options will be held past their last trade into a settlement value set at the next open, with no plan for the gap."
+basis = "AM-settled index options stop trading the day before expiration and settle on the components' opening prices, which can differ sharply from the prior close [@cboe-index-options-guide] [@cboe-soq-settlement] [@cme-am-pm-expirations]. Any such position held without a plan asks."
+
+[finding]
+pattern = "AM-settled index options are held past their last trading day and no plan for the settlement gap was found."
+
+[question]
+pattern = "These index options settle on expiration morning's opening prices after their last trade the day before. Should they be closed or rolled on the last trading day, or are you comfortable carrying the overnight gap?"
+why_it_matters = "Between the last trade and the opening settlement nothing can be adjusted, and the settlement value can land outside anything seen in the prior session."
+
+[resolving_evidence]
+text = "A close or roll scheduled for the last trading day, or a stated and sized tolerance for the settlement gap."
+
+[[reopen]]
+fact = "am_settled_into_expiry"
+change = "any"
+
+[[fixtures]]
+name = "standard SPX held into settlement"
+expect = "triggered"
+facts = { am_settled_into_expiry = true, settlement_gap_planned = false }
+
+[[fixtures]]
+name = "PM-settled or closed before"
+expect = "clear"
+facts = { am_settled_into_expiry = false }
+
+[[fixtures]]
+name = "roll planned for the last trading day"
+expect = "clear"
+facts = { am_settled_into_expiry = true, settlement_gap_planned = true }
+
+[[fixtures]]
+name = "plan not read"
+expect = "insufficient_context"
+facts = { am_settled_into_expiry = true }

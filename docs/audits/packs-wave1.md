@@ -95,3 +95,55 @@ once it was stated precisely. Eight claims were reworded to what the sources sup
 changed in 2025 and 2026 were brought up to date (rows 11 and 12).
 Pack versions: core_reasoning, derivatives, backtesting, data_integrity, execution and
 math_numerical 0.2.0; probability 0.3.0.
+
+## Pass 2: depth, the traps each topic was missing
+
+Pass 2 asked, for each pack, which mistakes an experienced practitioner would look for
+that the pack could not yet recognise. Each addition follows the pass 1 rules: at least
+two independent sources per claim, and a stated basis for every new trigger. Market rules
+were read on the regulator's or exchange's own pages in December 2026; classic papers and
+books were checked against their bibliographic records.
+
+### What was added
+
+| Pack | New knowledge | New checks |
+| --- | --- | --- |
+| core_reasoning | A new note, `judgement_traps`: outcome bias, hindsight bias, the conjunction fallacy (five steps at 80% each come to about 33%), regression to the mean, Goodhart's law, sunk cost and escalation, anchoring, confounding, survivorship in evidence, and overconfident ranges. | FIN-CR-007: a thesis needs three or more conditions to hold and states no joint probability. |
+| execution | The short-sale price test (Rule 201: a 10% fall from the prior close restricts short sales at or below the bid for the rest of that day and the next, and the restriction carries into extended hours); T+1 settlement since May 28, 2024; extended-hours risks (FINRA Rule 2265) and 23-hour exchange trading, where a trade after 8:00 p.m. generally carries the next day's trade date; the 2024 half-cent tick and lower access-fee cap, deferred again in June 2026 to November 2027. | FIN-EX-013: short sales with no handling of the price test. FIN-EX-014: orders outside regular hours with regular-hours rules. |
+| derivatives | AM settlement of standard SPX options (last trade the day before, settlement on the opening quotation, which can fall outside the day's range) and Cboe's new AM-settled weeklies; European exercise and cash settlement of index options; put-call parity for hard-to-borrow stocks; sticky strike against sticky delta; the variance risk premium. | FIN-DV-015: AM-settled index options held into settlement with no plan for the gap. |
+| backtesting | Same-bar fills (a signal from a bar's close cannot trade at that close); borrowing fees, locates and recalls for short positions; price against total return; variance drain and leveraged-fund decay. | FIN-BT-011: fills at the price the signal was computed from. FIN-BT-012: strategy and benchmark count dividends differently. FIN-BT-013: short positions with free, always-available borrow. |
+| data_integrity | Ticker changes and reuse, joins on permanent identifiers, and vendor errors around delistings; event time against processing time for late data. | FIN-DI-012: late records counted in the period they arrived. |
+| math_numerical | Cancellation in the one-pass variance formula (Welford); log-sum-exp overflow; summation error growth with Kahan and pairwise summation; seeds and independent parallel random streams; randomised quasi-Monte Carlo for an error estimate. | None: these are knowledge for existing checks and exams. |
+| probability | Choices made after seeing the data inflate false positives as multiple tests do (forking paths). The block bootstrap was already covered. | None. |
+
+FIN-DI-005's basis cited the data validation paper (Breck et al. 2019) for corporate
+actions, which it does not discuss; it now cites Ince and Porter (2006) on vendor data
+errors around such events (check 0.1.1).
+
+### Precision notes
+
+* The overnight trade-date rule (a trade after 8:00 p.m. Eastern generally carries the
+  next calendar day's trade date) is stated only on FINRA's investor page; the rest of
+  that bullet is corroborated by NYSE Arca's memo.
+* Rule 201's trigger counts only regular-hours trades, but the restriction applies
+  whenever quotes are disseminated, including extended hours (SEC staff FAQ 2.1).
+* The new AM-settled weekly SPX series (SPXO) was read from a Cboe notice whose text was
+  partly summarised by the fetch tool; the bullet names the series without its dates.
+* Cboe's SPX specification page refuses automated reads, so SPX settlement rests on
+  Cboe's index options guide and SOQ methodology and CME's AM/PM explainer.
+* Pass 2 did not add a check for the ordinary bootstrap on dependent data: FIN-PS-003
+  and the existing block-bootstrap note cover it.
+
+### Provenance by pack (after pass 2)
+
+| Pack | Claims (pass 1 → 2) | Claims with 2+ independent sources | Sources | Checks |
+| --- | --- | --- | --- | --- |
+| core_reasoning | 15 → 25 | 25 | 18 → 37 | 6 → 7 |
+| probability | 89 → 90 | 90 | 108 → 110 | 25 |
+| derivatives | 41 → 46 | 46 | 37 → 47 | 14 → 15 |
+| backtesting | 27 → 31 | 31 | 36 → 43 | 10 → 13 |
+| data_integrity | 17 → 19 | 19 | 28 → 30 | 11 → 12 |
+| execution | 26 → 31 | 31 | 41 → 51 | 12 → 14 |
+| math_numerical | 46 → 50 | 50 | 43 → 51 | 13 |
+
+Pack versions: probability 0.4.0, the other six 0.3.0.
