@@ -572,3 +572,12 @@ year = 2002
 title = "Bond Risk Premia"
 venue = "NBER Working Paper 9178"
 url = "https://www.nber.org/papers/w9178"
+
+[[source]]
+key = "ilmanen-1995"
+kind = "guide"
+authors = ["Antti Ilmanen"]
+year = 1995
+title = "Convexity Bias and the Yield Curve (Understanding the Yield Curve, part 5)"
+venue = "Practitioner research report using Salomon Brothers Treasury data; read in a 2018 bilingual repost"
+url = "https://www.cnblogs.com/xuruilong100/p/8519517.html"
