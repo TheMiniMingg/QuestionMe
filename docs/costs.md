@@ -9,7 +9,7 @@ without a model.
 
 | What | When | Model calls |
 | --- | --- | --- |
-| A review you start (`questionme review`, Claude, the web page) | when you ask | one review |
+| A review you start (`questionme review`, or asking Claude) | when you ask | one review |
 | Scheduled reviews | only when something new happens (below) | one review each |
 | Exams | once per model, then when an exam changes | about 435 short questions per model |
 | The PR check on GitHub | each pull request it is installed on | one review per push, on the key in that repo's secrets |
@@ -32,7 +32,10 @@ A quiet market week can cost close to nothing. A busy week with many new trades 
 ## Limits that are on from the start
 
 Every limit is checked **before** a call, against that call's worst case, so a cap is never
-overshot.
+overshot. Calls running at the same time count against each other while they run, even from
+separate programs (Claude's connection, the scheduler and a review started in the terminal),
+so they cannot add up past a cap either. A review that is interrupted (the computer slept or
+the program stopped) and picks up again later gets only what was left of its budget.
 
 | Limit | Default | Change it with |
 | --- | --- | --- |
@@ -42,10 +45,14 @@ overshot.
 | Per scheduled review | $1.00 | `questionme caps set scheduled-review 0.50` |
 | Scheduled reviews queued per day | 20 | `questionme caps set reviews-per-day 5` (over it, items wait for the digest) |
 | Scheduled reviews at once | 2 | `max_running_reviews` in `schedule.json` |
-| Per pull request (PR check) | $1.00 | `max_cost_usd` in `questionme-pr-check.toml` |
+| Per pull request (PR check) | $1.00 | `max_cost_usd` in `questionme-pr-check.toml` (a model it has no price for also needs `price_in` and `price_out`, see [pr-check.md](pr-check.md)) |
 
 `questionme caps` shows them all with this month's spend. The first three are kept in
 `settings.json` under `spend`, the next three in `schedule.json`.
+
+Before a review you start, its preview shows an estimated cost next to the cap it cannot
+pass and this month's spend, and asks before it runs (see "What a review covers, and a
+preview before it starts" in [review.md](review.md)).
 
 At the monthly cap, the review running stops where it is and nothing more is spent until the
 month turns over (or you raise the cap). `questionme caps set monthly none` removes the
@@ -53,17 +60,22 @@ monthly cap.
 
 ## What it is likely to cost
 
-**These are estimates.** They come from the code's call pattern and Mingstreet's recent
-activity, not from a measured month. Prices were taken from the providers' own pages on
-2026-12-04 and change; check
+**These are estimates.** The size of a review was measured once, on a replay of a past
+Mingstreet review with every knowledge pack (2026-12-04, someone answering each step as the
+model): 73 model calls reading about 470,000 tokens, most of it the `investigate` step (29
+calls, each listing the tested calculations it may use). The number of reviews comes from
+Mingstreet's recent activity, not from a measured month. Prices were taken from the
+providers' own pages on 2026-12-04 and change; check
 [Anthropic](https://docs.anthropic.com/en/docs/about-claude/pricing),
 [OpenAI](https://openai.com/api/pricing/) and
 [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) before relying on them.
 
 Assumptions:
 
-* A scheduled review makes about 12 to 25 model calls, reading 40,000 to 200,000 tokens in
-  all and writing 8,000 to 30,000.
+* A review makes about 40 to 80 model calls, reading 150,000 to 500,000 tokens in all and
+  writing 10,000 to 30,000. A review of Mingstreet with every pack is near the top; a small
+  target with few concerns is near the bottom. Depth (`--depth quick` or `deep`) changes
+  how many questions you see, not this.
 * Mingstreet produces about 15 to 50 scheduled reviews a month; 30 is the middle guess.
   Mingstreet had about 50 trades from mid-September to early December, about 5 new
   positions in November and no journal entries since November 1.
@@ -73,14 +85,24 @@ Assumptions:
 
 | Review model (price per million tokens in / out) | One review | A month on the default schedule | Exams, once |
 | --- | --- | --- | --- |
-| Claude Opus 5.5 ($4 / $20) | $0.30 to $1.40 (scheduled ones stop at $1) | about $18 (range $5 to $50) | about $3.70 |
-| Claude Sonnet 5.5 ($2 / $10) | $0.15 to $0.70 | about $9 | about $1.85 |
-| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.01 to $0.04 | under $2 | about $0.10 |
-| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.02 to $0.10 | $1 to $2 | about $0.25 |
+| Claude Opus 5.5 ($4 / $20) | $0.80 to $2.60 (scheduled ones stop at $1, yours at $2) | about $30 (range $15 to $50) | about $3.70 |
+| Claude Sonnet 5.5 ($2 / $10) | $0.40 to $1.30 (scheduled ones stop at $1) | about $25 (range $6 to $50) | about $1.85 |
+| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.02 to $0.07 | about $1.50 | about $0.10 |
+| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.06 to $0.19 | about $4 (range $1 to $10) | about $0.25 |
 
-The top of the Opus range is the default $50 monthly cap, not a forecast. On top of the
-schedule, count up to $2 for each review you start yourself and up to $1 for each pull
-request the PR check reads.
+The top of the Opus and Sonnet ranges is the default $50 monthly cap, not a forecast. On top
+of the schedule, count up to $2 for each review you start yourself and up to $1 for each
+pull request the PR check reads.
+
+**On Opus 5.5 most scheduled reviews will reach their $1 budget.** A review that reaches
+its budget stops investigating and still writes its questions (a fifth of the budget is
+kept for that), so you get questions, but some concerns may go unchecked.
+`questionme caps` counts the reviews of the last 30 days that a limit stopped early, and
+why. To let them finish, either give them more
+(`questionme caps set scheduled-review 3`) or make the busiest step cheaper
+(`questionme models set investigate anthropic claude-sonnet-5-5`, see
+[Ways to spend less](#ways-to-spend-less)). A review also stops at 15 minutes or 200 tool
+calls; those two are fixed.
 
 A cheaper model asks worse questions, and a model has to pass a topic's exam before reviews
 inspect that topic (see [exams.md](exams.md)). A cheap model that fails an exam saves money
@@ -91,7 +113,7 @@ by skipping the topic, which is not what you want. Check `questionme exams` afte
 ```sh
 questionme costs               # this month by model (--month 2026-11 for another)
 questionme models              # each review step's model and what it cost this month
-questionme caps                # every limit, and this month's spend against the cap
+questionme caps                # every limit, this month's spend, and reviews a limit stopped early
 questionme schedule status     # the health line, with the same spend
 ```
 
@@ -132,16 +154,22 @@ From the biggest saving to the smallest:
    * `"top_picks": {"times": ["11:00"]}` for one Top Picks follow-up a day;
    * `"sweep": {"times": ["08:15"], "sources": ["journal", "trades"]}` to sweep once a day
      and only for the sources you care about;
-   * `"postmortem": {"engine_loss_pct": -40}` for fewer postmortems.
+   * `"postmortem": {"engine_loss_pct": -40}` for fewer postmortem reviews (a loss past
+     `log_problem_loss_pct`, -25% by default, is still logged as a problem, which costs
+     nothing).
 
 5. **Switch off jobs you don't want.** In `schedule.json`, `"enabled": {"top_picks": false,
-   "weekly_deep_review": false}`. `questionme schedule jobs` lists the names. Slots that pass
-   while a job is off are not reported as missed.
+   "weekly_deep_review": false}`. `questionme schedule jobs` lists the names, and names one
+   in `enabled` that matches no job (a typo switches nothing off). Slots that pass while a
+   job is off are not reported as missed.
 
 6. **Watch fewer targets.** `questionme unwatch <target>` stops its change reviews and its
    Saturday deep review.
 
-7. **Quicker reviews you start yourself.** `questionme review <target> --depth quick`.
+7. **Narrower reviews.** `questionme review <target> --skip-domain valuation` or `--only
+   'src/engine/*'` leaves a review less to read and check, and `questionme settings set
+   skip-domains ...` does it for every review. (`--depth quick` shows fewer questions but
+   costs about the same.)
 
 ## Turning QuestionMe off
 
@@ -163,8 +191,9 @@ doctor` can say it is paused, but nothing is swept, no digest is written and no 
 review starts. Pausing cancels the scheduled reviews still waiting to start. One already
 running finishes within its own budget, unless you add `--stop-running`. When you resume,
 each job starts from that moment; what it would have run while paused is skipped, not
-reported as missed. Reviews you start yourself still run while paused, and so do scheduled
-backups, which call no model.
+reported as missed. A scheduled job cannot be run by hand while paused either (`questionme
+schedule run`, `questionme digest --now`). Reviews you start yourself still run while
+paused, and so do scheduled backups, which call no model.
 
 ### Removing it completely
 

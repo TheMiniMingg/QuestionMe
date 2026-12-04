@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
@@ -186,7 +186,25 @@ def tr(text: str, /, **values: object) -> str:
     """``text`` in the current language, with ``values`` filled in (``str.format`` names)."""
     lang = current()
     out = catalog(lang).get(text, text) if lang != EN else text
-    return out.format(**values) if values else out
+    if not values:
+        return out
+    out = out.format(**values)
+    return tidy_spacing(out) if lang == ZH_CN else out
+
+
+#: A single space with Chinese (or full-width punctuation) on both sides. Chinese puts a
+#: space between Chinese and Latin letters or digits, never between two Chinese characters.
+_CJK_GAP = re.compile("(?<=[　-〿＀-￯㐀-䶿一-鿿豈-﫿]) (?=[　-〿＀-￯㐀-䶿一-鿿豈-﫿])")
+
+
+def tidy_spacing(text: str) -> str:
+    """``text`` without the single spaces a template left between two Chinese characters.
+
+    A template such as ``"{when} 开仓的 {contract} 成本为"`` spaces its placeholders for the
+    usual value (a date or a ticker), so a value that begins or ends in Chinese ("…美东时间",
+    "…看跌期权") would show ``期权 成本``. Wider gaps (two spaces, used to line up columns)
+    are kept."""
+    return _CJK_GAP.sub("", text)
 
 
 def trc(context: str, text: str, /, **values: object) -> str:
@@ -304,6 +322,12 @@ def item_sep() -> str:
     return "；" if current() == ZH_CN else "; "
 
 
+def join_sentences(items: Iterable[str]) -> str:
+    """Sentences joined into one line with :func:`item_sep`, each without its own full stop
+    (no "。；" or ".; " between them)."""
+    return item_sep().join(i.removesuffix("。").removesuffix(".") for i in items)
+
+
 def system_language() -> str | None:
     """The computer's language, if it is a supported one (a default for setup to offer)."""
     for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
@@ -340,19 +364,20 @@ _WEEKDAYS_ZH = "一二三四五六日"
 
 
 def fmt_day(day: date) -> str:
-    """A day to read: ``Fri 04 Dec 2026``, or ``2026年12月4日 周五``."""
+    """A day to read: ``Fri 04 Dec 2026``, or ``2026年12月4日周五``."""
     if current() == ZH_CN:
-        return f"{day.year}年{day.month}月{day.day}日 周{_WEEKDAYS_ZH[day.weekday()]}"
+        return f"{day.year}年{day.month}月{day.day}日周{_WEEKDAYS_ZH[day.weekday()]}"
     return day.strftime("%a %d %b %Y")
 
 
 def fmt_market_time(moment: datetime) -> str:
     """A time in US market hours (New York): ``Fri 04 Dec 09:30 ET``, or
-    ``12月4日 周五 09:30（美东时间）``."""
+    ``美东时间 12月4日周五 09:30`` (the zone named first, so it reads right inside
+    brackets)."""
     from zoneinfo import ZoneInfo
 
     local = moment.astimezone(ZoneInfo("America/New_York"))
     if current() == ZH_CN:
         weekday = _WEEKDAYS_ZH[local.weekday()]
-        return f"{local.month}月{local.day}日 周{weekday} {local:%H:%M}（美东时间）"
+        return f"美东时间 {local.month}月{local.day}日周{weekday} {local:%H:%M}"
     return local.strftime("%a %d %b %H:%M ET")

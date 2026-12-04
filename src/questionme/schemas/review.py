@@ -6,7 +6,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import ClassVar, Self
 
-from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, field_validator, model_validator
 
 from questionme.schemas.common import Actor, Domain, QMModel, Record, RecordId, utcnow
 
@@ -23,7 +23,8 @@ class StopReason(StrEnum):
     """Why the review loop stopped iterating."""
 
     BUDGET = "budget"
-    """A tool-call, time or spend limit was reached."""
+    """A tool-call, time, spend or iteration limit was reached (the loop stops at
+    ``max_iterations`` with this reason too)."""
     NO_MATERIAL_CHANGE = "no_material_change"
     """An iteration changed nothing material."""
     USER_CANCELLED = "user_cancelled"
@@ -90,6 +91,63 @@ class Coverage(QMModel):
     not_examined: list[Domain] = Field(default_factory=list)
     """The part of ``not_inspected`` skipped because the review model has not passed that
     domain's exam yet (``questionme exams run`` switches them on)."""
+    left_out: list[Domain] = Field(default_factory=list)
+    """Relevant domains left out because the user asked (the review's scope or the
+    ``review.skip_domains`` setting). Never questioned, and not counted as not inspected."""
+
+
+#: Most patterns a scope may hold in each list.
+MAX_SCOPE_PATTERNS = 50
+
+
+class ReviewScope(QMModel):
+    """What the user asked one review to cover or leave out (Roadmap v3 operator controls,
+    "Scope: domains or files to include or skip"). Empty lists mean no limit.
+
+    Path patterns are shell-style (``tests/*``, ``*.ipynb``, ``data/raw/*``) and are matched
+    against a file's path inside the target, with ``/`` separators; ``*`` also crosses
+    folders. They apply to folders, git repositories and GitHub; other targets have no paths.
+    """
+
+    domains: list[Domain] = Field(default_factory=list, max_length=40)
+    """Only these topics (empty: every relevant one whose exam the model has passed)."""
+    skip_domains: list[Domain] = Field(default_factory=list, max_length=40)
+    """Never these topics."""
+    paths: list[str] = Field(default_factory=list, max_length=MAX_SCOPE_PATTERNS)
+    """Only files matching one of these patterns (empty: every file)."""
+    skip_paths: list[str] = Field(default_factory=list, max_length=MAX_SCOPE_PATTERNS)
+    """Never files matching one of these patterns."""
+
+    @field_validator("paths", "skip_paths")
+    @classmethod
+    def _clean_patterns(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for v in values:
+            pattern = v.strip().replace("\\", "/").removeprefix("./")
+            if not 1 <= len(pattern) <= 200:
+                raise ValueError(f"path pattern {v!r} must be 1 to 200 characters")
+            if pattern not in out:
+                out.append(pattern)
+        return out
+
+    @field_validator("domains", "skip_domains")
+    @classmethod
+    def _unique_domains(cls, values: list[Domain]) -> list[Domain]:
+        return list(dict.fromkeys(values))
+
+    @property
+    def empty(self) -> bool:
+        return not (self.domains or self.skip_domains or self.paths or self.skip_paths)
+
+    def merged(self, other: ReviewScope) -> ReviewScope:
+        """This scope with ``other``'s limits added (used for the user's standing defaults).
+        Skips add up; an "only" list from this scope wins over ``other``'s."""
+        return ReviewScope(
+            domains=self.domains or other.domains,
+            skip_domains=[*self.skip_domains, *other.skip_domains],
+            paths=self.paths or other.paths,
+            skip_paths=[*self.skip_paths, *other.skip_paths],
+        )
 
 
 class Review(Record):
@@ -104,6 +162,8 @@ class Review(Record):
     """Optional "why" from intake, verbatim."""
     max_questions: int | None = Field(default=None, ge=1, le=100)
     budget: ReviewBudget = Field(default_factory=ReviewBudget)
+    scope: ReviewScope = Field(default_factory=ReviewScope)
+    """Topics and files the user asked this review to cover or leave out."""
     started_at: AwareDatetime | None = None
     finished_at: AwareDatetime | None = None
     error: str | None = Field(default=None, max_length=4000)

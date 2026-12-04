@@ -71,7 +71,7 @@ from questionme.brokers.schema import (
 )
 from questionme.brokers.settings import CheckSettings
 from questionme.config.priorities import Priority, floor, touched
-from questionme.i18n import N_, item_sep, list_sep, tr
+from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 from questionme.present.build import PresentationOut, build_presentation
 from questionme.present.data import DataSources, PresentationError
 from questionme.review.quality import numbers_in, output_numbers, specificity_problems
@@ -137,6 +137,23 @@ def _usd(value: float | Decimal | None) -> str:
     if value is None:
         return "n/a"
     return money(Decimal(str(value)))
+
+
+#: How the plan-and-fill comparison names its rows and the words in them.
+_TERMS_LABELS = {
+    "symbol": N_("Symbol"),
+    "side": N_("Side"),
+    "right": N_("Call or put"),
+    "strike": N_("Strike"),
+    "expiry": N_("Expiry"),
+    "quantity": N_("Quantity"),
+    "price": N_("Price"),
+    "cost": N_("Cost"),
+    "buy": N_("Buy"),
+    "sell": N_("Sell"),
+    "call": N_("Call"),
+    "put": N_("Put"),
+}
 
 
 def _when(dt: datetime, time_known: bool = True) -> str:
@@ -609,7 +626,7 @@ def entry_issues(
                     figures=[
                         (N_("Filled quantity"), "fill_quantity"),
                         (N_("Planned quantity"), "plan_quantity"),
-                        (N_("Difference (%)"), "quantity_difference_pct"),
+                        (N_("Size difference"), "quantity_difference_pct"),
                     ],
                     present=True,
                     **common,
@@ -1683,7 +1700,7 @@ def record(
                             target.id,
                             s.locator or f"signal:{s.source}",
                             s.title or said,
-                            f"{said}: {s.title}",
+                            labelled(said, s.title),
                         )
                     )
                 figures = [
@@ -1749,6 +1766,7 @@ def record(
                                         "ref": calc.ref,
                                         "path": "outputs.filled",
                                     },
+                                    "labels": {k: tr(v) for k, v in _TERMS_LABELS.items()},
                                 },
                             ),
                             DataSources(calcs={calc.ref: calc}, evidence=evidence),

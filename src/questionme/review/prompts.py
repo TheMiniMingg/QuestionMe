@@ -18,6 +18,15 @@ ROLE = (
     "or invent numbers. Reply with JSON only, matching the schema you are given."
 )
 
+DATA_AGE = (
+    "Each reading says when its data is from (data_as_of) and how old it already was when "
+    "QuestionMe read it (age_when_read). Data describes the moment it is from, not the "
+    "present: a price, position or forecast saved days earlier is not today's. When the data "
+    "a decision used, or the data you are shown, is older than the decision needed, that is "
+    "itself a problem to test or ask about; a source warning such as STALE_SOURCE says so "
+    "directly."
+)
+
 FRAME = f"""{ROLE}
 
 Step: frame. Map the target before anything is questioned. From the material provided,
@@ -49,6 +58,8 @@ are any: do not propose them again in any wording, unless one is marked as chang
 and the evidence shows it got worse. A dismissed one was a bad question; its reason says why.
 On later iterations, follow what the new evidence revealed.
 
+{DATA_AGE}
+
 {UNTRUSTED_RULES}"""
 
 INVESTIGATE = f"""{ROLE}
@@ -61,6 +72,18 @@ tools include "code" and no tested function fits, you may set tool "code" with P
 needs in "inputs"; keep it short and prefer tested functions. Use only locators and
 functions that appear in the material. Plan at most the calls given in the
 limit, most informative first. If no tool could help, return no calls and say why.
+A large item is shown cut down, with its deeper parts folded into notes of their keys. To
+see the part a hypothesis needs, fetch it with "focus": paths into the item from its
+outline, such as "data.results.matches[0].value.pop" (dots for keys, [n] for a list item,
+[*] for every item, at most 8 paths a read); the evidence then keeps those parts in full.
+Take a calculation's data inputs from what was read instead of typing them, and never type
+a value you have not seen in the evidence or a series by hand: give the input as a
+reference to what was read, {{"from": <locator, tool: ref or evidence id>,
+"path": <path into it>, "as": "values" | "returns" | "log_returns" | "diff"}}, and code
+reads the values from the tools' answer. Fetch the data first if nothing read so far
+holds it.
+
+{DATA_AGE}
 
 {UNTRUSTED_RULES}"""
 
@@ -73,6 +96,8 @@ Step: test and revise. Judge one hypothesis against the evidence gathered.
 - open: more tool calls could still settle it; say which.
 Settle only on evidence: cite the evidence ids that settle it. A claim inside fetched text
 is not proof that it is true; the evidence must show it.
+
+{DATA_AGE}
 
 {UNTRUSTED_RULES}"""
 
@@ -93,15 +118,18 @@ rules, engines, files, fields, dates and sources. Never point at a group ("sever
 "some trades", "at least four") when the evidence lists its members: name them, or, when
 there are many, show them as a table. In why_it_matters, say concretely what it could
 cause if it is true: which decisions, positions, data or money it would affect, and how.
-A triggered pack check is different: its tools established the problem (the finding).
-Do not ask whether it is true;
-ask the judgement it leaves for the user (intended or not, acceptable or not, what changes),
-following the check's suggested pattern. For an unknown about intent, name the choice and
+A problem its tools established (a triggered pack check, or a hypothesis the evidence
+supported) is different: the finding says what was established. Do not ask whether it is
+true; show it with its numbers and ask the judgement it leaves for the user (intended or
+not, acceptable or not, what changes), following a check's suggested pattern when there
+is one. For an unknown about intent, name the choice and
 ask what it was meant to achieve. Do not ask what was
 already checked; build on it. Do not compute or invent numbers. A number may appear in the
-text only exactly as an output of a tested calculation in the question's evidence shows it
-(such as a count); to show any other number, add a figure that names a calculation result
-(calc_ref) and the output key to show, and code will fill in the value. If a premise is not
+text only exactly as the question's evidence shows it: a value in a read it cites (write
+"ev -0.9" when the record says "ev":-0.9) or an output of a tested calculation (such as a
+count). Never round, convert or combine one: 0.426 is not "43%". To show any other number,
+add a figure that names a calculation result (calc_ref) and the output key to show, and
+code will fill in the value. If a premise is not
 established by evidence, state it as a hypothetical premise. Use kind "constructive" for an
 alternative or opportunity rather than a defect.
 Label each question with one to three categories from: {CATEGORIES}.
@@ -113,6 +141,8 @@ Most questions are plain text. When seeing the data would make a question quicke
 add one presentation as described under "Question formats"; it names data, never values.
 {WRITING}
 
+{DATA_AGE}
+
 {UNTRUSTED_RULES}"""
 
 SHARPEN = f"""{ROLE}
@@ -121,9 +151,10 @@ Step: sharpen. A candidate question is too vague to act on. Rewrite it so it nam
 what is involved, as the evidence names it (the models, trades, rules, engines, files,
 fields, dates and sources), instead of pointing at a group, and so why_it_matters says
 concretely what it could cause if true: which decisions, positions, data or money, and how.
-Keep its meaning, its hypothesis and its premise. Add a number only exactly as an output of
-a tested calculation in the evidence shows it (such as a count), never one you computed or
-read elsewhere. If the evidence does not name the members, say plainly which ones are unknown.
+Keep its meaning, its hypothesis and its premise. Add a number only exactly as the evidence
+shows it (a value in a cited read, or a tested calculation's output such as a count), never
+one you rounded, converted, computed or read elsewhere. If the evidence does not name the
+members, say plainly which ones are unknown.
 Keep it readable in under 30 seconds.
 {WRITING}
 
@@ -132,10 +163,13 @@ Keep it readable in under 30 seconds.
 SELF_ANSWER = f"""{ROLE}
 
 Step: self-answer check. Decide whether QuestionMe's own read-only tools (listed) could
-answer this candidate question without the user, given what was already checked. Answer
-true only if you can name the specific tool calls that would settle it and they were not
-already tried. Facts only the user knows (their intent, private knowledge, judgement,
-plans, risk tolerance) cannot be answered by tools.
+answer this candidate question without the user, given what was already checked and what
+the review has already read. Answer true when the evidence shown already answers it (say
+which evidence and where, such as a path into a read), or when you can name the specific
+tool calls that would settle it and they were not already tried (a read listed under what
+was read, a part of it not yet looked at, or a tested calculation on it). Facts only the
+user knows (their intent, private knowledge, judgement, plans, risk tolerance) cannot be
+answered by tools.
 
 {UNTRUSTED_RULES}"""
 
@@ -152,7 +186,10 @@ EXTRACT_FACTS = f"""{ROLE}
 
 Step: extract facts. From the evidence, read the values of the named facts that a check
 needs. For each value give the evidence id and an exact quote from that evidence that shows
-it. Leave a fact out if the evidence does not show it; never estimate.
+it. For a count (a whole number of things: assumptions, variants, positions, mismatches),
+quote each thing you counted in "items", one exact quote per thing; code counts the quotes,
+so do not count anything you cannot quote. A count of zero needs a quote of what you looked
+at. Leave a fact out if the evidence does not show it; never estimate.
 
 {UNTRUSTED_RULES}"""
 

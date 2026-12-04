@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import base64
 import html
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from questionme.config.display import DisplaySettings, load_display
 from questionme.i18n import (
@@ -25,6 +25,7 @@ from questionme.i18n import (
 )
 from questionme.present import render
 from questionme.present.theme import page_css, root_attrs
+from questionme.present.where import Place
 from questionme.schemas import Question, Review
 from questionme.store import Store
 
@@ -58,6 +59,8 @@ dd { margin: 0 0 8px; }
 .qm-table .mark, .qm-table .markrow td, .qm-table .markrow th { background: var(--markbg);
   font-weight: 600; outline: 1px solid var(--mark); }
 .qm-table .gap td { text-align: center; color: var(--text2); }
+.qm-table th, .qm-table td { white-space: nowrap; }
+.qm-table .w { white-space: normal; overflow-wrap: anywhere; min-width: 10em; }
 .qm-grid { width: auto; max-width: 100%; }
 .qm-table + .qm-table { margin-top: 8px; }
 .qm-grid td { text-align: right; font-variant-numeric: tabular-nums; }
@@ -73,6 +76,13 @@ pre.desc { white-space: pre-wrap; font: 0.83rem/1.5 var(--mono);
 .src { font-size: 0.8rem; color: var(--text2); margin-top: 6px;
   word-break: keep-all; overflow-wrap: anywhere; }
 .nw { white-space: nowrap; }
+.where { margin: 10px 0 4px; padding: 8px 10px; border-left: 3px solid var(--accent);
+  background: var(--chip); border-radius: 0 8px 8px 0; }
+.where .wt { font-weight: 600; font-size: 0.87rem; margin-bottom: 2px; }
+.where ul { margin: 0; padding-left: 18px; }
+.where li { margin: 2px 0; overflow-wrap: anywhere; }
+.where .why, .where .alt { font-size: 0.8rem; color: var(--text2); }
+.where code { font-size: 0.8rem; }
 .notice { font-size: 0.8rem; color: var(--text2); }
 """
 
@@ -119,8 +129,70 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
     return "".join(parts)
 
 
-def question_fragment(question: Question, *, expand: bool = False) -> str:
-    """One question as an HTML block (no page wrapper), for embedding in another page."""
+def where_fragment(
+    places: Sequence[Place],
+    *,
+    context: Callable[[int], str] | None = None,
+    editor: str | None = None,
+    file_links: bool = True,
+) -> str:
+    """ "Where to look": each place a question points at, as links.
+
+    ``context(i)`` is the local web page's own view of place ``i`` (the lines around the
+    marked ones, and the evidence read there); without it the label links straight to the
+    file or page. ``https`` pages open in a new tab; a local file also gets an editor link
+    at its line and its path to copy. ``file_links=False`` leaves ``file://`` links out:
+    browsers refuse them from a page served over ``http`` (the local web page), while a
+    saved page opened from disk can follow them.
+    """
+    if not places:
+        return ""
+    items = []
+    for i, p in enumerate(places):
+        href = context(i) if context is not None else p.url
+        if href and href.startswith("file:") and not file_links:
+            href = None
+        label = _e(p.label)
+        if href and href.startswith("https://"):
+            head = f'<a href="{_e(href)}" target="_blank" rel="noopener noreferrer">{label} ↗</a>'
+        elif href:
+            head = f'<a href="{_e(href)}">{label}</a>'
+        else:
+            head = label
+        extras = []
+        if context is not None and p.url and p.url.startswith("https://"):
+            extras.append(
+                f'<a href="{_e(p.url)}" target="_blank" rel="noopener noreferrer">'
+                f"{_e(tr('open the page'))} ↗</a>"
+            )
+        link = p.editor_url(editor)
+        if link:
+            extras.append(f'<a href="{_e(link)}">{_e(tr("open in the editor"))}</a>')
+        if p.path_line:
+            extras.append(f"<code>{_e(p.path_line)}</code>")
+        if p.revision and p.kind == "file":
+            extras.append(_e(tr("as read at {revision}", revision=p.revision[:12])))
+        why = f'<span class="why">{_e(tr(" ({detail})", detail=tr(p.why)))}</span>' if p.why else ""
+        alt = f'<br><span class="alt">{" · ".join(extras)}</span>' if extras else ""
+        items.append(f"<li>{head}{why}{alt}</li>")
+    return (
+        f'<div class="where"><div class="wt">{_e(tr("Where to look"))}</div>'
+        f"<ul>{''.join(items)}</ul></div>"
+    )
+
+
+def question_fragment(
+    question: Question,
+    *,
+    expand: bool = False,
+    places: Sequence[Place] = (),
+    context: Callable[[int], str] | None = None,
+    editor: str | None = None,
+) -> str:
+    """One question as an HTML block (no page wrapper), for embedding in another page.
+
+    ``places`` (from :func:`questionme.present.where.question_places`) adds "Where to
+    look" under the question."""
     q = question
     chips = [f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}</span>']
     chips += [f'<span class="chip">{_e(term(c))}</span>' for c in q.categories]
@@ -148,11 +220,30 @@ def question_fragment(question: Question, *, expand: bool = False) -> str:
         f'<section class="q" id="{_e(q.id)}"><div class="chips">{"".join(chips)}</div>'
         f"<h2>{_e(q.text)}</h2>"
         f"{visual_fragment(q, expand=expand)}"
+        f"{where_fragment(places, context=context, editor=editor)}"
         f"<dl>{dl}</dl>"
         + (f"<dt>{_e(tr('Figures'))}</dt><ul>{figures}</ul>" if figures else "")
         + f'<div class="src">{status}</div>'
-        "</section>"
+        + check_line(q)
+        + "</section>"
     )
+
+
+def check_line(q: Question) -> str:
+    """Which pack check raised the question, with what it looks for: names the topic the
+    question addresses, and where its thresholds are documented (``docs/thresholds.md``)."""
+    check_id = q.provenance.check_id
+    if not check_id:
+        return ""
+    from questionme.packs.loader import check_title
+
+    title = check_title(check_id)
+    text = (
+        tr("From check {id}: {title}", id="\x00", title=title)
+        if title
+        else tr("From check {id}", id="\x00")
+    )
+    return '<div class="src">' + _e(text).replace("\x00", f"<code>{_e(check_id)}</code>") + "</div>"
 
 
 def page(
@@ -161,10 +252,23 @@ def page(
     questions: Sequence[Question],
     *,
     display: DisplaySettings | None = None,
+    places: Mapping[str, Sequence[Place]] | None = None,
 ) -> str:
-    """A standalone page (a saved question or review), in the saved look and language."""
+    """A standalone page (a saved question or review), in the saved look and language.
+
+    ``places`` maps a question id to where it points (links go straight to the file or
+    page, since a saved page has no local web page behind it)."""
     d = display or load_display()
-    body = "".join(question_fragment(q, expand=d.expand_details) for q in questions)
+    editor = d.editor.value
+    body = "".join(
+        question_fragment(
+            q,
+            expand=d.expand_details,
+            places=(places or {}).get(q.id, ()),
+            editor=editor,
+        )
+        for q in questions
+    )
     body = body or f"<p>{_e(tr('No questions.'))}</p>"
     lang = HTML_LANG.get(current(), "en")
     return (
@@ -185,11 +289,13 @@ NOTICE = N_(
 )
 
 
-def question_page(question: Question) -> str:
-    return page(tr("QuestionMe question"), question.text, [question])
+def question_page(question: Question, places: Sequence[Place] = ()) -> str:
+    return page(tr("QuestionMe question"), question.text, [question], places={question.id: places})
 
 
 def review_page(store: Store, review: Review) -> str:
+    from questionme.present.where import question_places
+
     target = store.targets.get(review.target_id)
     name = target.name if target else review.target_id
     questions = [q for q in (store.questions.get(i) for i in review.question_ids) if q]
@@ -197,4 +303,6 @@ def review_page(store: Store, review: Review) -> str:
     subtitle = tr(
         "Review {id} of {name} · {status}", id=review.id, name=name, status=term(review.status)
     )
-    return page(tr("QuestionMe: {name}", name=name), subtitle, [*questions, *reopened])
+    all_qs = [*questions, *reopened]
+    places = {q.id: question_places(store, q) for q in all_qs}
+    return page(tr("QuestionMe: {name}", name=name), subtitle, all_qs, places=places)

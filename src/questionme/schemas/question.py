@@ -73,6 +73,26 @@ class CheckedItem(QMModel):
     """Evidence id, ``calc:<run id>``, tool call or source locator, when there is one."""
 
 
+class QuestionPoint(QMModel):
+    """A place a question is about, named by the model as one of the review's own reads
+    (and lines in it), then checked and resolved by code: the locator is the read's, never
+    model text, and the lines exist in what was read."""
+
+    locator: str = Field(min_length=1, max_length=2000)
+    lines: tuple[int, int] | None = None
+    """First and last line (1-based) in the text that was read, when the question is about
+    specific lines."""
+    ref: str | None = Field(default=None, max_length=200)
+    """The ``tool:<call id>`` read it came from."""
+
+    @field_validator("lines")
+    @classmethod
+    def _ordered(cls, v: tuple[int, int] | None) -> tuple[int, int] | None:
+        if v is not None and not 1 <= v[0] <= v[1]:
+            raise ValueError("lines must be 1-based and in order")
+        return v
+
+
 class QuestionProvenance(QMModel):
     """Enough to explain and reproduce how a question was produced."""
 
@@ -152,6 +172,9 @@ class Question(Record):
     presentation: Presentation | None = None
     """A chart, table, comparison, timeline, diagram, worked example or code excerpt that
     shows the question better than words alone. ``None`` (plain text) is the default."""
+    points: list[QuestionPoint] = Field(default_factory=list, max_length=3)
+    """What exactly it is about (a file and lines, a page), when that is narrower than its
+    evidence: shown first under "Where to look"."""
 
     @property
     def is_hypothetical(self) -> bool:

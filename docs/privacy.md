@@ -32,7 +32,11 @@ this page, which are there to catch mistakes.
 4. **GitHub push protection** rejects pushes that contain known provider keys,
    even from a clone without the hook. See below to confirm it is on.
 5. **Log redaction** (`questionme.privacy`) strips keys, tokens, emails and
-   home-folder user names from logs, error reports and `questionme bundle`.
+   home-folder user names from logs, error reports and `questionme bundle`. It is on
+   in the two programs whose logs are written to files: the scheduler
+   (`logs/scheduler.log` in the data folder) and the MCP server (whose log the Claude
+   app keeps). Keys that travel in a URL (FRED, IBKR Flex) are also masked in the HTTP
+   library's request log wherever it runs.
 6. **Review redaction.** Anything shaped like a key or token in content a review
    reads (a file, a commit, a pull request, a web page, an MCP answer) is replaced
    before the model sees it or a question shows it. The PR check does the same

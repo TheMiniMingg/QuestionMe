@@ -6,8 +6,39 @@ checks, not ready-made questions. Code computes every number a check uses.
 
 The public packs live in `src/questionme/packs/<pack_id>/`. Private packs (for
 example Mingstreet-specific knowledge) live in a private repo and never go in
-this repo. Load them beside the built-in ones, so their `depends_on` resolves:
+this repo. Reviews load them beside the built-in ones once you add their folder
+(`questionme packs add-folder`), so their `depends_on` resolves; in code,
 `load_packs([*builtin_pack_dirs(), private_path])`.
+
+## Turning packs on or off, and packs of your own
+
+Every built-in pack is on unless you turn it off. `questionme packs` changes this
+for every review from the next one (settings: `packs.off` and `packs.dirs`):
+
+```
+questionme packs list                    every pack: version, topic, checks on, where from
+questionme packs off backtesting         a whole pack
+questionme packs off FIN-BT-003          one check
+questionme packs on FIN-BT-003           back on
+questionme packs add-folder ~/my-packs   a pack folder, or a folder of pack folders
+questionme packs remove-folder ~/my-packs
+```
+
+- **A pack that is off** adds no checks and no knowledge to reviews. Its topic can
+  still be questioned by open reasoning; to stop that too, leave the topic out
+  (`questionme settings set skip-domains <topics>`, see [review.md](review.md)).
+  Exams, `questionme thresholds` and the doctor still see it, so turning it back on
+  needs nothing else.
+- **A pack of yours with a new id** adds its checks and knowledge to its topic. The
+  topic's exam stays the built-in one. Check ids must stay unique across all packs.
+- **A pack of yours with a built-in pack's id replaces it.** That is how you edit
+  knowledge or checks: copy the built-in folder, change it and raise its `version`.
+  Its exam's fingerprint then covers every file in your folder, so the topic waits
+  for a new exam run (`questionme exams run <pack id>`), and so does every later
+  edit ([exams.md](exams.md#which-topics-are-on)).
+- **A pack that does not load** (a bad file, a check id another pack has, a missing
+  dependency) is left out with the reason and the rest still load. `questionme packs
+  list` and `questionme doctor` show it; `add-folder` refuses such a folder.
 
 ## Layout
 
@@ -50,6 +81,14 @@ question. When a check triggers, the tools' result is reported as the
 **finding**, and the judgement in **question** is put to the user with the
 finding shown as evidence (listed first under what was checked).
 `Check.missing_facts(facts, "tool" | "user")` gives each list.
+
+A `tool` fact is established in one of two ways: a tested calculation's output with the
+same name, or a value the model read from the evidence and quoted, where every number must
+appear in the quote and the quote in the evidence. A count (`int`) may instead list the
+things it counts: each must appear in the evidence, and the value is how many distinct
+ones were listed, so a count need not be written out in the source. A count of zero, like
+a yes or no, rests on a quote of what was looked at. A model-read fact that fails these
+checks is left unknown, never guessed.
 
 Findings and questions use `{fact}` placeholders. A check can fire on one side
 of an `or` while a fact on the other side is still unmeasured; that

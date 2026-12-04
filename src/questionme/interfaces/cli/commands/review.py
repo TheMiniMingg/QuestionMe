@@ -45,6 +45,26 @@ def _user() -> Any:
     return Actor.user(os_user())
 
 
+def _editor() -> str | None:
+    from questionme.present.where import default_editor
+
+    return default_editor()
+
+
+def print_where(where: list[dict[str, Any]], indent: str = "    ") -> None:
+    """ "where to look": one line per place, with the path (``file.py:12``, which terminals
+    open at the line) or the link."""
+    from questionme.i18n import tr
+
+    if not where:
+        return
+    typer.echo(indent + tr("where to look:"))
+    for w in where:
+        why = tr(" ({detail})", detail=tr(w["why"])) if w.get("why") else ""
+        go = w.get("path") or w.get("url") or w["locator"]
+        typer.echo(f"{indent}  {w['label']}{why}  {go}")
+
+
 def _print_json(payload: object) -> None:
     typer.echo(json.dumps(payload, indent=2, default=str))
 
@@ -86,9 +106,12 @@ def _print_review(view: dict[str, Any]) -> None:
                 count=len(findings),
             )
         )
+        from questionme.i18n.findings import shown_finding
+
         for f in findings:
             meaning = tr(f["meaning"])
-            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, f["summary"]))
+            summary = shown_finding(f["summary"])
+            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, summary))
     qs = view.get("questions") or []
     if qs:
         typer.echo("\n" + tr("Questions ({count}):", count=len(qs)))
@@ -98,6 +121,14 @@ def _print_review(view: dict[str, Any]) -> None:
         typer.echo(f"\n{view['coverage']}")
     if view.get("exams"):
         typer.echo(tr(view["exams"]))
+    typer.echo(
+        "\n"
+        + tr(
+            "Every tool call, model call and why each question was kept: "
+            "`questionme reviews {id} --log`",
+            id=view["review_id"],
+        )
+    )
 
 
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
@@ -214,7 +245,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
 
 
 def _print_question(q: dict[str, Any], number: int | None = None) -> None:
-    from questionme.i18n import item_sep, labelled, list_sep, term, tr
+    from questionme.i18n import join_sentences, labelled, list_sep, term, tr
 
     label = tr("hypothetical: ") if q.get("hypothetical_premise") else ""
     lead = f"{number}. " if number is not None else ""
@@ -230,6 +261,17 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         parts.append(tr("about {name}", name=q["target_name"]))
     if parts:
         typer.echo("    " + " · ".join(parts))
+    check = q.get("check")
+    if check:
+        title = check.get("title")
+        typer.echo(
+            "    "
+            + (
+                tr("from check {id}: {title}", id=check["id"], title=title)
+                if title
+                else tr("from check {id}", id=check["id"])
+            )
+        )
     if q.get("your_priorities"):
         typer.echo(
             "    "
@@ -247,10 +289,11 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     if checked:
         typer.echo(
             "    "
-            + tr("already checked: {items}", items=item_sep().join(c["what"] for c in checked[:3]))
+            + tr("already checked: {items}", items=join_sentences(c["what"] for c in checked[:3]))
         )
     if q.get("why_tools_cannot_answer"):
         typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))
+    print_where(q.get("where") or [])
     shown = q.get("presentation")
     if shown:
         from questionme.present.render import format_name
@@ -275,6 +318,27 @@ def review(
     tag: Annotated[
         list[str] | None, typer.Option(help="Tag to match pack checks (repeatable).")
     ] = None,
+    domain: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--domain", help="Question only this topic (repeatable): a slug, number or pack id."
+        ),
+    ] = None,
+    skip_domain: Annotated[
+        list[str] | None,
+        typer.Option("--skip-domain", help="Never question this topic (repeatable)."),
+    ] = None,
+    only: Annotated[
+        list[str] | None,
+        typer.Option("--only", help="Read only files matching this pattern (repeatable)."),
+    ] = None,
+    skip: Annotated[
+        list[str] | None,
+        typer.Option("--skip", help="Never read files matching this pattern (repeatable)."),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Start without showing the preview first.")
+    ] = False,
     background: Annotated[
         bool, typer.Option("--background", help="Queue it and return at once.")
     ] = False,
@@ -285,7 +349,8 @@ def review(
     from questionme.i18n import tr
     from questionme.review import service
     from questionme.review.render import review_view
-    from questionme.schemas import ReviewDepth, TargetKind
+    from questionme.review.scope import ScopeError, resolve_domains
+    from questionme.schemas import ReviewDepth, ReviewScope, TargetKind
     from questionme.store import Store
 
     if depth not in DEPTHS:
@@ -294,6 +359,15 @@ def review(
         target_kind = TargetKind(kind) if kind else None
     except ValueError as exc:
         raise typer.BadParameter(tr("unknown kind {kind}", kind=repr(kind))) from exc
+    try:
+        scope = ReviewScope(
+            domains=resolve_domains(domain),
+            skip_domains=resolve_domains(skip_domain),
+            paths=list(only or []),
+            skip_paths=list(skip or []),
+        )
+    except (ScopeError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
     try:
         factory = service.get_engine_factory()
     except service.EngineUnavailableError as exc:
@@ -307,6 +381,11 @@ def review(
         note = unreadable_note(t.locator)
         if note:
             typer.echo(note, err=True)
+        if not (yes or as_json) and not _confirm_preview(
+            store, t, ReviewDepth(depth), max_questions, scope
+        ):
+            typer.echo(tr("Not started."), err=True)
+            return
         rev = service.create_review(
             store,
             t,
@@ -314,6 +393,8 @@ def review(
             depth=ReviewDepth(depth),
             angle=angle,
             max_questions=max_questions,
+            budget=service.user_review_budget(store),
+            scope=scope,
         )
         if background:
             _spawn_worker(rev.id)
@@ -335,7 +416,7 @@ def review(
             typer.echo(tr("Cancelled."), err=True)
         finally:
             runner.shutdown(cancel=False)
-        view = review_view(store, store.reviews.require(rev.id))
+        view = review_view(store, store.reviews.require(rev.id), editor=_editor())
     if as_json:
         _print_json(view)
     else:
@@ -344,6 +425,43 @@ def review(
         raise typer.Exit(code=1)
     if interrupted:
         raise typer.Exit(code=130)  # as the shell reports Ctrl+C, so `&&` chains stop
+
+
+def _at_terminal() -> bool:
+    import sys
+
+    return sys.stdin.isatty()
+
+
+def _confirm_preview(
+    store: Any, target: Any, depth: Any, max_questions: int | None, scope: Any
+) -> bool:
+    """Show what the review will do and what it may cost, and ask before it runs (Roadmap
+    v3: preview before an on-demand run, on by default). Skipped when ``review.preview`` is
+    off in settings, or when nobody is at the terminal to answer."""
+    from questionme.config.settings import load_settings
+    from questionme.i18n import tr
+    from questionme.review.preview import build_preview
+
+    try:
+        settings = load_settings()
+    except Exception:  # a broken settings file is reported when the review runs
+        return True
+    if not settings.review.preview or not _at_terminal():
+        return True
+    try:
+        preview = build_preview(
+            store, settings, target, depth=depth, max_questions=max_questions, scope=scope
+        )
+    except Exception:  # a preview that cannot be built never blocks a review
+        return True
+    for line in preview.lines():
+        typer.echo(line, err=True)
+    return typer.confirm(
+        tr("Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)"),
+        default=True,
+        err=True,
+    )
 
 
 def _spawn_worker(review_id: str) -> None:
@@ -363,6 +481,14 @@ def reviews(
     review_id: Annotated[str | None, typer.Argument(help="Show one review in full.")] = None,
     limit: Annotated[int, typer.Option(min=1, max=200)] = 20,
     cancel: Annotated[bool, typer.Option("--cancel", help="Cancel the given review.")] = False,
+    show_log: Annotated[
+        bool,
+        typer.Option(
+            "--log",
+            help="What the review did: every tool call, model call and why each question "
+            "was kept or dropped.",
+        ),
+    ] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """List recent reviews, or show (or cancel) one."""
@@ -382,7 +508,18 @@ def reviews(
             rev = store.reviews.get(review_id)
             if rev is None:
                 raise typer.BadParameter(tr("no review {id}", id=review_id))
-            view = review_view(store, rev)
+            view = review_view(store, rev, editor=_editor())
+            if show_log:
+                from questionme.review.transparency import log_lines, review_log
+
+                log = review_log(store, rev.id)
+                if as_json:
+                    _print_json(log)
+                    return
+                typer.echo(tr("What review {id} did:", id=rev.id))
+                for line in log_lines(log):
+                    typer.echo(line)
+                return
             _print_json(view) if as_json else _print_review(view)
             return
         rows = [
@@ -422,7 +559,8 @@ def questions(
         raise typer.BadParameter(tr("unknown status {status}", status=repr(status))) from exc
     with Store.open() as store:
         qs = service.list_questions(store, review_id=review_id, status=wanted, limit=limit)
-        views = [question_view(q) for q in qs]
+        editor = _editor()
+        views = [question_view(q, store=store, editor=editor) for q in qs]
         names: dict[str, str] = {}
         for v in views:
             if v["target_id"] not in names:

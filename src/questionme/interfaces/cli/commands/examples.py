@@ -29,10 +29,10 @@ def list_cmd(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is not None:
         return
     from questionme.examples import list_examples
-    from questionme.i18n import tr
+    from questionme.i18n import labelled, tr
 
     for ex in list_examples():
-        typer.echo(f"{ex.name:<15} {ex.title}: {ex.summary}")
+        typer.echo(f"{ex.name:<15} " + labelled(ex.shown("title"), ex.shown("summary")))
     typer.echo("\n" + tr("Copy one with: questionme examples copy NAME [FOLDER]"))
 
 
@@ -75,7 +75,8 @@ def copy(
     except ExampleError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(tr("Copied the {title} example to {path}", title=ex.title.lower(), path=dest))
+    title = ex.shown("title")
+    typer.echo(tr("Copied the {title} example to {path}", title=title.lower(), path=dest))
     if allow:
         from questionme.config.settings import SettingsError
 
@@ -108,7 +109,7 @@ def answers(
 ) -> None:
     """Show the issues planted in an example on purpose, and the check that covers each."""
     from questionme.examples import ExampleError, get_example
-    from questionme.i18n import tr
+    from questionme.i18n import labelled, tr
 
     try:
         ex = get_example(name)
@@ -117,4 +118,9 @@ def answers(
         raise typer.Exit(code=2) from exc
     typer.echo(tr("Planted in {name} ({count}):", name=ex.name, count=len(ex.planted)))
     for p in ex.planted:
-        typer.echo(f"\n  {p.check}: {p.what}\n    " + tr("where: {place}", place=p.where))
+        typer.echo(
+            "\n  "
+            + labelled(p.check, p.shown("what"))
+            + "\n    "
+            + tr("where: {place}", place=p.shown("where"))
+        )

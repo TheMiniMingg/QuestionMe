@@ -50,8 +50,10 @@ def show(
     """Show a question's picture (chart, table, timeline...) or a review's page."""
     json_in_english(as_json)
     from questionme.config.paths import UnsafeLocationError
+    from questionme.interfaces.cli.commands.review import print_where
     from questionme.present import files
     from questionme.present.render import describe
+    from questionme.present.where import default_editor, question_places
     from questionme.review.untrusted import clean
     from questionme.store import Store
 
@@ -82,14 +84,20 @@ def show(
         q = store.questions.get(question_id)
         if q is None:
             raise typer.BadParameter(tr("no question {id}", id=question_id))
+        places = question_places(store, q)
+    editor = default_editor()
+    where = [p.view(editor) for p in places]
     if q.presentation is None:
         if as_json:
-            typer.echo(json.dumps({"question_id": q.id, "presentation": None}))
+            typer.echo(json.dumps({"question_id": q.id, "presentation": None, "where": where}))
         else:
+            typer.echo(clean(q.text))
+            typer.echo("")
             typer.echo(tr("This question is plain text; it has no picture."))
+            print_where(where, indent="")
         return
     try:
-        written = files.write_visuals(q, base)
+        written = files.write_visuals(q, base, places)
     except (OSError, UnsafeLocationError) as exc:
         typer.echo(clean(describe(q.presentation)))
         typer.echo(tr("could not write the picture: {error}", error=exc), err=True)
@@ -104,6 +112,7 @@ def show(
                     "text": describe(q.presentation),
                     "html": str(written.html),
                     "png": str(written.png) if written.png else None,
+                    "where": where,
                 }
             )
         )
@@ -112,6 +121,7 @@ def show(
         typer.echo("")
         typer.echo(clean(describe(q.presentation)))
         typer.echo("")
+        print_where(where, indent="")
         typer.echo(tr("Page:    {path}", path=written.html))
         if written.png:
             typer.echo(tr("Picture: {path}", path=written.png))

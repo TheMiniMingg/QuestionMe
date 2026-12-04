@@ -126,6 +126,10 @@ KNOWN_PRICES: dict[str, dict[str, PriceEntry]] = {
         "claude-sonnet-5-5": _anthropic("2", "10", "0.10"),
         "claude-sonnet-5": _anthropic("2", "10"),
         "claude-sonnet-4-6": _anthropic("3", "15"),
+        # Retired on Anthropic's own API but still served by some clouds. (Opus 4 and 4.1,
+        # $15/$75, are left out: the fallback must stay the highest listed price.)
+        "claude-sonnet-4-5": _anthropic("3", "15"),
+        "claude-sonnet-4": _anthropic("3", "15"),
         "claude-haiku-5-5": _anthropic("0.10", "0.50", long=(100_000, "0.50", "2.50")),
         "claude-haiku-4-5": _anthropic("1", "5"),
     },

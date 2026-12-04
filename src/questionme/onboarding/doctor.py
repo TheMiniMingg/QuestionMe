@@ -44,6 +44,7 @@ NAMES = (
     N_("Reviews"),
     N_("Exams"),
     N_("Thresholds"),
+    N_("Packs"),
     N_("Mingstreet"),
     N_("Claude"),
     N_("Scheduler"),
@@ -51,6 +52,7 @@ NAMES = (
     N_("Waiting for you"),
     N_("Watching"),
     N_("Trade reading"),
+    N_("Source policies"),
 )
 
 
@@ -87,9 +89,12 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _reviews,
         _exams,
         _thresholds,
+        _source_policies,
+        _packs,
         _mingstreet,
         _watching,
         _claude,
+        _claude_hook,
         _scheduler,
         _notifications,
         _trades,
@@ -434,7 +439,7 @@ def _exams(ctx: Context) -> Check | None:
 
 
 def _thresholds(ctx: Context) -> Check:
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import load_installed
     from questionme.packs.thresholds import override_problems
 
     mine = _settings(ctx).thresholds
@@ -443,7 +448,7 @@ def _thresholds(ctx: Context) -> Check:
             "Thresholds", "ok", tr("all at the pack defaults (`questionme thresholds list`)")
         )
     count = sum(len(v) for v in mine.values())
-    problems = override_problems(load_packs(), mine)
+    problems = override_problems(load_installed(_settings(ctx)), mine)
     if problems:
         first = problems[0].split(":")[0].split()
         return Check(
@@ -466,6 +471,83 @@ def _thresholds(ctx: Context) -> Check:
         tr(
             "{count} changed from the pack defaults (`questionme thresholds list --changed`)",
             count=count,
+        ),
+    )
+
+
+def _source_policies(ctx: Context) -> Check | None:
+    """Shown only when there are policies: a key that names no source protects nothing."""
+    settings = _settings(ctx)
+    if not settings.source_policies:
+        return None
+    unmatched = settings.unmatched_source_policies()
+    if unmatched:
+        return Check(
+            "Source policies",
+            "warn",
+            tr(
+                "source_policies has keys that name no source QuestionMe reads here, so they "
+                "keep nothing from the model: {names}",
+                names=list_sep().join(unmatched),
+            ),
+            tr(
+                "Fix the names in settings.json: a source is file:, git:, github:, https:, "
+                "mcp:<server> (one you set up) or a free-data source such as fred"
+            ),
+        )
+    return Check(
+        "Source policies",
+        "ok",
+        list_sep().join(
+            f"{key} {policy.value}" for key, policy in sorted(settings.source_policies.items())
+        ),
+    )
+
+
+def _packs(ctx: Context) -> Check | None:
+    """Your own pack folders and the packs and checks you turned off (nothing to say when
+    every review uses the built-in packs as they ship)."""
+    from questionme.packs.configured import inspect_installed, turned_off
+
+    mine = _settings(ctx).packs
+    if not mine.dirs and not mine.off:
+        return None
+    found = inspect_installed(mine.dirs)
+    on, unknown = turned_off(found.packs, mine.off)
+    if found.problems:
+        return Check(
+            "Packs",
+            "warn",
+            tr(
+                "{count} of your packs or pack folders could not be used, so reviews leave "
+                "them out: {problems}",
+                count=len(found.problems),
+                problems=item_sep().join(f"{f}: {why}" for f, why in found.problems),
+            ),
+            "questionme packs list",
+        )
+    if unknown:
+        return Check(
+            "Packs",
+            "warn",
+            tr(
+                "you turned off {names}, but no installed pack or check has that name",
+                names=list_sep().join(unknown),
+            ),
+            f"questionme packs on {' '.join(unknown)}",
+        )
+    total = {p.id: len(p.checks()) for p in found.packs}
+    checks_off = sum(total[p.id] - len(p.checks()) for p in on)
+    return Check(
+        "Packs",
+        "ok",
+        tr(
+            "{on} of {count} packs on, {own} of your own, {checks} check(s) off "
+            "(`questionme packs list`)",
+            on=len(on),
+            count=len(found.packs),
+            own=len(found.own),
+            checks=checks_off,
         ),
     )
 
@@ -550,6 +632,38 @@ def _watching(ctx: Context) -> Check:
     return Check("Watching", "ok", item_sep().join(parts))
 
 
+def _claude_hook(ctx: Context) -> Check | None:
+    """The optional Claude Code hook: shown only when it is on, or left behind."""
+    from questionme.onboarding import claude_hook
+
+    path = claude_hook.claude_settings_path(ctx.home)
+    command = claude_hook.installed_command(path)
+    if not _settings(ctx).claude_hook.enabled:
+        if command is None:
+            return None
+        return Check(
+            "Claude Code hook",
+            "ok",
+            tr("off (still in {path}, and quiet)", path=path),
+            "questionme hook off",
+        )
+    if command is None:
+        return Check(
+            "Claude Code hook",
+            "warn",
+            tr("on, but missing from {path}, so Claude never runs it", path=path),
+            "questionme hook on",
+        )
+    if command != claude_hook.hook_command():
+        return Check(
+            "Claude Code hook",
+            "warn",
+            tr("on, but it starts a different QuestionMe install"),
+            "questionme hook on",
+        )
+    return Check("Claude Code hook", "ok", tr("on (`questionme hook status`)"))
+
+
 def _claude(ctx: Context) -> Check:
     from questionme.onboarding import claude
 
@@ -607,6 +721,22 @@ def _claude(ctx: Context) -> Check:
 
 
 def _scheduler(ctx: Context) -> Check:
+    from questionme.schedule.jobs import unknown_job_names
+    from questionme.schedule.settings import load_schedule_settings
+
+    found = _scheduler_state(ctx)
+    unknown = unknown_job_names(load_schedule_settings(ctx.base))
+    if unknown is None:
+        return found
+    return Check(
+        found.name,
+        "fail" if found.state == "fail" else "warn",
+        f"{found.detail}{item_sep()}{unknown}",
+        found.fix or "questionme schedule jobs",
+    )
+
+
+def _scheduler_state(ctx: Context) -> Check:
     from questionme.schedule.health import SCHEDULER_STATE, TICK_LATE, _ago
     from questionme.schedule.install import installed, launchd_path
     from questionme.schedule.jobs import state_get

@@ -22,7 +22,10 @@ optional richer fields of W7's loader (``context_needed[].source``, ``trigger_te
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+import math
+import re
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -34,7 +37,13 @@ from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.quality import numbers_in
-from questionme.review.steps import claim_lines, evidence_block, target_header
+from questionme.review.steps import (
+    EVIDENCE_CHARS,
+    claim_lines,
+    content_words,
+    evidence_block,
+    target_header,
+)
 from questionme.review.tools import ToolBox
 from questionme.review.untrusted import clean
 from questionme.sandbox.base import CodeOrigin
@@ -137,11 +146,51 @@ def _missing_value(v: object) -> bool:
     return v is None or (isinstance(v, float) and v != v)
 
 
+#: How rare the words a concern shares with a pack note must be, in all (the sum of their
+#: inverse document frequencies across the notes), for the note to be shown as background.
+#: On the eval replay, notes on the concern's own topic scored 18 to 26 and loose matches
+#: (shared words such as "trade", "rule", "expected") 9 to 13.
+BACKGROUND_MIN_RARITY = 17.0
+#: The same rarity relative to how many words the concern and the note have (the sum over
+#: the square root of their word counts multiplied), for the model's own concerns. A long
+#: note shares many everyday words with a long concern by chance: in round 5 a note on
+#: AM-settled index options scored 20.9 against a concern about a stock stop on six words
+#: such as "day", "high" and "low" (0.47 here); notes on the concern's topic scored 0.9 to
+#: 1.3.
+BACKGROUND_MIN_DENSITY = 0.6
+#: A runner-up note is shown only when it scores at least this share of the best one: a
+#: note sharing one word ("conclusion") beside one sharing seven dilutes it.
+BACKGROUND_RUNNER_UP = 1 / 3
+#: Characters of one note shown as background (cut at a sentence, its citation kept).
+BACKGROUND_NOTE_CHARS = 600
+
+
+_CITATION = re.compile(r"\s*(\[@[^\]]*\])\s*$")
+
+
+def clip_note(text: str, limit: int) -> str:
+    """A knowledge note cut to ``limit`` characters at a sentence (else a word) end, with
+    its trailing citation kept whole: cut at 600 characters, a long note ended partway
+    through its citation ("[@cboe-index-options-gui")."""
+    if len(text) <= limit:
+        return text
+    m = _CITATION.search(text)
+    cite = m.group(1) if m else ""
+    body = text[: m.start()] if m else text
+    room = max(limit - len(cite) - 3, 40)
+    cut = body[:room]
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    cut = cut[:end] + "." if end >= room // 2 else cut.rsplit(" ", 1)[0] + " …"
+    return f"{cut} {cite}".strip()
+
+
 class PackIndex:
     """Loaded packs and their checks, looked up by domain and check id."""
 
     def __init__(self, packs: Sequence[Pack]) -> None:
         self.packs = list(packs)
+        self._bullets: list[tuple[str, str, str]] | None = None
+        self._rarity: dict[str, float] = {}
         self._checks: dict[str, tuple[Pack, object]] = {}
         for pack in self.packs:
             for check in pack.checks():
@@ -157,16 +206,114 @@ class PackIndex:
         wanted = set(domains)
         return [(p, c) for p, c in self._checks.values() if pack_domain(p) in wanted]
 
-    def knowledge_digest(self, domains: Sequence[Domain], limit: int = 40) -> str:
+    def knowledge_digest(
+        self, domains: Sequence[Domain], limit: int = 40, *, skip: Collection[str] = ()
+    ) -> str:
+        """The packs' known failure modes for ``domains``, as prompt lines: every domain gets
+        its turn (most severe checks first) rather than the first packs loaded filling the
+        list, and checks in ``skip`` (already proposed, or judged not to apply) are left out
+        to make room."""
+        queues: dict[Domain | None, list[tuple[Pack, object]]] = {}
+        skipped = 0
+        for pack, check in self.for_domains(domains):
+            if str(_get(check, "id")) not in skip:
+                queues.setdefault(pack_domain(pack), []).append((pack, check))
+            else:
+                skipped += 1
+        rank = {d: i for i, d in enumerate(domains)}
+        order = sorted(queues, key=lambda d: rank.get(d, len(rank)) if d else len(rank))
+        for d in order:
+            queues[d].sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))
+        total = sum(len(q) for q in queues.values())
+        picked: list[tuple[Pack, object]] = []
+        while len(picked) < limit and any(queues[d] for d in order):
+            for d in order:
+                if queues[d] and len(picked) < limit:
+                    picked.append(queues[d].pop(0))
         lines = []
-        for pack, check in self.for_domains(domains)[:limit]:
+        for pack, check in picked:
             applies = _get(check, "applies_when", "")
             applies = _get(applies, "text", applies) if not isinstance(applies, str) else applies
             lines.append(
                 f"- {_get(check, 'id')} ({pack.id}): {_get(check, 'title', '')}. "
                 f"Applies when: {applies}"
             )
+        if total > len(picked):
+            lines.append(f"({total - len(picked)} more, less severe, not listed.)")
+        if not lines and skipped:
+            # Not "none for these domains": there are, and every one is already in hand.
+            return (
+                "(none left to list: every pack check for these domains is already proposed "
+                "or judged not to apply to this target)"
+            )
         return "\n".join(lines) or "(no pack checks for these domains)"
+
+    def _notes(self) -> tuple[list[tuple[str, str, str]], dict[str, float]]:
+        """Every knowledge bullet as (pack id, note name, text), and each word's rarity
+        across them (inverse document frequency), built once."""
+        if self._bullets is None:
+            bullets: list[tuple[str, str, str]] = []
+            seen: Counter[str] = Counter()
+            for pack in self.packs:
+                for note in getattr(pack, "knowledge_notes", ()):
+                    for claim in getattr(note, "claims", ()):
+                        text = " ".join(str(claim.text).lstrip("- ").split())
+                        bullets.append((pack.id, str(note.name), text))
+                        seen.update(content_words(text))
+            n = max(len(bullets), 1)
+            self._bullets = bullets
+            self._rarity = {w: math.log(n / (1 + c)) for w, c in seen.items()}
+        return self._bullets, self._rarity
+
+    def background(self, h: Hypothesis, *, n: int = 3, limit: int = 1200) -> list[str]:
+        """Up to ``n`` bullets of the packs' cited knowledge that bear on ``h``, so the steps
+        that judge and ask about it understand the topic, not only the target.
+
+        A pack check gets the closest bullets of the notes it names. The model's own concern
+        gets bullets of its domains' notes only when they share enough rare words with it
+        (``BACKGROUND_MIN_RARITY``, at least three words): a loose match (a note on sunk
+        costs for a concern about a trade's size) misleads more than it helps."""
+        bullets, rarity = self._notes()
+        found = self.check(h.provenance.check_id if h.provenance else None)
+        if found is not None:
+            pack, check = found
+            refs = set(map(str, _get(check, "knowledge", ()) or _get(check, "knowledge_refs", ())))
+            pool = [b for b in bullets if b[0] == pack.id and (not refs or b[1] in refs)]
+            text = " ".join(
+                str(_get(check, k, "") or "") for k in ("title", "trigger_text", "why_it_matters")
+            )
+            least, least_words = 0.0, 1
+        else:
+            packs = {p.id for p in self.packs if pack_domain(p) in h.domains}
+            pool = [b for b in bullets if b[0] in packs]
+            text = f"{h.statement} {h.stake}"
+            least, least_words = BACKGROUND_MIN_RARITY, 3
+        words = content_words(text)
+        scored: list[tuple[float, int, str]] = []
+        for i, (_pack, _note, bullet) in enumerate(pool):
+            theirs = content_words(bullet)
+            shared = words & theirs
+            score = sum(rarity.get(w, 0.0) for w in shared)
+            if len(shared) < least_words or score < least:
+                continue
+            if found is None and score < BACKGROUND_MIN_DENSITY * math.sqrt(
+                len(words) * len(theirs)
+            ):
+                continue
+            scored.append((-score, i, bullet))
+        out: list[str] = []
+        size = 0
+        ranked = sorted(scored)[:n]
+        best = -ranked[0][0] if ranked else 0.0
+        for neg, _i, bullet in ranked:
+            if out and -neg < best * BACKGROUND_RUNNER_UP:
+                break
+            bullet = clip_note(bullet, BACKGROUND_NOTE_CHARS)
+            if out and size + len(bullet) > limit:
+                break
+            out.append(bullet)
+            size += len(bullet)
+        return out
 
     def guidance(self, h: Hypothesis) -> list[str]:
         found = self.check(h.provenance.check_id if h.provenance else None)
@@ -232,12 +379,18 @@ class PackCheckGenerator:
         if not candidates:
             return []
         candidates = self._by_tags(ctx, candidates)
-        if self.client is not None and len(candidates) > 1:
-            offered = candidates
-            candidates = await self._select(ctx, offered)
-            if candidates:  # an empty pick is more likely a slip than "none apply": ask again
-                picked = {str(_get(c, "id")) for _p, c in candidates}
+        # Checks the model already picked (cut by the cap last time) are not offered to it
+        # again: asking twice costs a call, and a second answer could drop a check the
+        # first one said applies.
+        kept = [(p, c) for p, c in candidates if str(_get(c, "id")) in self.chosen]
+        fresh = [(p, c) for p, c in candidates if str(_get(c, "id")) not in self.chosen]
+        if self.client is not None and len(fresh) > 1:
+            offered = fresh
+            fresh = await self._select(ctx, offered)
+            if fresh:  # an empty pick is more likely a slip than "none apply": ask again
+                picked = {str(_get(c, "id")) for _p, c in fresh}
                 self.declined |= {str(_get(c, "id")) for _p, c in offered} - picked
+        candidates = [*kept, *fresh]
         for p, c in candidates:
             self.chosen.setdefault(str(_get(c, "id")), pack_domain(p))
         candidates.sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))
@@ -336,7 +489,10 @@ class FactOut(StepOutput):
     name: str
     value: str | float | int | bool
     evidence_id: str
-    quote: str
+    quote: str = ""
+    items: list[str] = Field(default_factory=list)
+    """For a count: an exact quote for each thing counted. Code counts the quotes it finds
+    in the evidence, so a count no source writes down can still be established."""
 
 
 class FactsOut(StepOutput):
@@ -405,6 +561,9 @@ class PackEvaluator:
         self.model_written_facts: dict[str, set[str]] = {}
         """Hypothesis id -> facts that came from a model-written calculation, so a finding
         that rests on one says so (tested calculations are not labelled)."""
+        self._extracted: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+        """Hypothesis id -> (evidence ids, fact names) the model was last asked to read, so
+        the same facts are not asked of the same evidence twice."""
 
     def handles(self, hypothesis: Hypothesis) -> bool:
         return (
@@ -578,6 +737,11 @@ class PackEvaluator:
         verified = [e for e in evidence if e.verification is not None]
         if self.client is None or not wanted or not verified:
             return
+        # An investigation that gathered nothing new hands over the same evidence: reading
+        # it again for the same facts gives the same answer (the replay paid 8 such calls).
+        asked = (frozenset(e.id for e in verified), frozenset(s.name for s in wanted))
+        if self._extracted.get(hypothesis.id) == asked:
+            return
         prompt = "\n\n".join(
             [
                 target_header(ctx.review, ctx.target),
@@ -589,31 +753,68 @@ class PackEvaluator:
                     ],
                     ensure_ascii=False,
                 ),
-                "Evidence:\n" + evidence_block(verified),
+                "Evidence:\n" + evidence_block(verified, EVIDENCE_CHARS),
             ]
         )
         out = await self.client.structured(
             "extract_facts", system=prompts.EXTRACT_FACTS, prompt=prompt, output=FactsOut
         )
-        texts = {e.id: _evidence_text(e) for e in verified}
+        self._extracted[hypothesis.id] = asked  # only once answered: a failed call may retry
+        texts = {e.id: _flat(_evidence_text(e)) for e in verified}
+        everything = " ".join(texts.values())
         for f in out.facts:
             spec = specs.get(f.name)
             if spec is None or spec.source != "tool" or f.evidence_id not in texts:
                 continue
-            quote_text = " ".join(f.quote.split())
-            haystack = " ".join(texts[f.evidence_id].split())
+            if spec.type == "int" and f.items:
+                # A count: each counted thing is quoted, and code counts the quotes that
+                # really are in the evidence. One quote that is not there refuses the count.
+                quoted = list(dict.fromkeys(q for i in f.items if (q := _quote_core(i))))
+                if not quoted or any(q not in everything for q in quoted):
+                    continue
+                facts[f.name] = len(quoted)
+                sources[f.name] = f.evidence_id
+                continue
+            quote_text = _quote_core(f.quote)
+            haystack = texts[f.evidence_id]
             if not quote_text or quote_text not in haystack:
                 continue  # the quote is not really in the evidence
+            # Numbers are read from the quote as written ("1, 2" would read as 12 flattened).
+            as_written = " ".join(f.quote.split())
             value = _coerce(f.value, spec.type)
             if value is None:
                 continue
             is_number = isinstance(value, int | float) and not isinstance(value, bool)
-            if is_number and _number_key(value) not in {
-                _number_key(n) for n in numbers_in(quote_text)
-            }:
+            # A count of zero has nothing to quote: like a yes/no, it rests on a quote of what
+            # was looked at. Any other number must appear in its quote.
+            zero_count = spec.type == "int" and value == 0
+            shown = {_number_key(n) for n in numbers_in(as_written, years=True)}
+            if is_number and not zero_count and _number_key(value) not in shown:
                 continue  # the number is not in the quote
             facts[f.name] = value
             sources[f.name] = f.evidence_id
+
+
+_QUOTE_MARKS = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'"})
+
+
+_AFTER_SEPARATOR = re.compile(r"(?<=[:,]) ")
+
+
+def _flat(text: str) -> str:
+    """``text`` as a quote is matched against it: one space for any run of whitespace, none
+    after a colon or comma (compact JSON is often quoted as ``{"n": 0, "m": 1}``), straight
+    quote marks, and JSON's escaped quotes as plain ones. Quote and evidence get the same
+    treatment, so only spacing and quote marks are forgiven, never a word."""
+    flat = " ".join(text.translate(_QUOTE_MARKS).replace('\\"', '"').split())
+    return _AFTER_SEPARATOR.sub("", flat)
+
+
+def _quote_core(quote: str) -> str:
+    """A model's quote as matched: :func:`_flat`, without the quote marks or spaces around
+    it. A quote of compact JSON often starts or ends partway through a key's quote marks
+    (``pop.eg.fc":{"n":0}``), and the facts it showed were refused for that alone."""
+    return _flat(quote).strip(" \"'")
 
 
 def _number_key(value: object) -> str:

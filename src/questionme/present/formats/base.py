@@ -96,6 +96,18 @@ class FormatHandler(ABC):
 _REGISTRY: dict[str, FormatHandler] = {}
 
 
+#: Cells longer than this may wrap; shorter ones (numbers, dates, names) stay on one line.
+WRAP_AFTER = 24
+
+
+def wrap(text: str, *classes: str) -> str:
+    """A table cell's class attribute: ``classes`` plus ``w`` when ``text`` is long enough
+    to wrap, or nothing. Other cells stay on one line, so on a narrow screen a table scrolls
+    sideways instead of breaking "2026-11-05" or 成交价 apart."""
+    names = [c for c in classes if c] + (["w"] if len(text) > WRAP_AFTER else [])
+    return f' class="{" ".join(names)}"' if names else ""
+
+
 def register(handler: FormatHandler) -> FormatHandler:
     """Add (or replace) a format handler."""
     _REGISTRY[handler.name] = handler

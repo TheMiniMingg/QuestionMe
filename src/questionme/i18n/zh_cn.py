@@ -11,7 +11,8 @@ House style, so every screen reads the same:
   scheduler 调度程序, exam 能力测验, domain 领域, pack check 检查项, evidence 证据,
   premise 前提, spend cap 花费上限, keychain 钥匙串, data folder 数据文件夹.
 * A problem you log (``questionme problem``) is 事件, so it never reads as 问题 (a
-  question); postmortem 复盘, watch (a target) 关注, journal 日志, Top Picks stays a name.
+  question); postmortem 复盘, watch (a target) 关注, journal 日志, replay (a past review)
+  重放, Top Picks stays a name.
 * Respond buttons: 👍 已处理，无需行动 / 👎 已处理，仍需跟进 / ! 好问题 / 稍后再看 / 驳回 / 回答.
 * Finance terms as used on the mainland: 期权, 希腊字母, 最大回撤, 夏普比率, 回测, 财报,
   跳空, 止损, 持仓, 券商, 固定收益, 市场微观结构.
@@ -122,6 +123,33 @@ TERMS: dict[str, str] = {
     "modeling_model_risk": "建模与模型风险",
     "math_numerical_methods": "数学与数值方法",
     "core_reasoning": "核心推理",
+    # Review log (`questionme reviews <id> --log`): gate states, screening, tool kinds
+    "unknown": "未知",
+    "partial": "部分了解",
+    "ready": "已理解",
+    "stale": "已过时",
+    "disputed": "有争议",
+    "linkage": "关联性",
+    "understanding": "理解程度",
+    "relevance": "相关性",
+    "specificity": "具体性",
+    "priority": "优先事项",
+    "materiality": "重要性",
+    "untrusted_text": "不可信文本",
+    "grounding": "依据",
+    "numbers": "数字",
+    "novelty": "新颖性",
+    "self_answerable": "可自行回答",
+    "answerability": "可回答性",
+    "presentation": "呈现方式",
+    "dropped": "已舍弃",
+    "reworked": "已修改",
+    "reinvestigate": "重新调查",
+    "recorded_unknown": "记为未知",
+    "flagged": "已标注",
+    "list": "列出",
+    "fetch": "读取",
+    "calc": "计算",
 }
 
 MESSAGES: dict[str, str] = {
@@ -162,6 +190,7 @@ MESSAGES: dict[str, str] = {
     "Review of {name}": "评审：{name}",
     "No such review.": "找不到这次评审。",
     "Not found.": "找不到该页面。",
+    "Not found": "页面不存在",
     "Wrong host.": "主机名不正确。",
     "This link is not valid any more.": "这个链接已失效。",
     "Open QuestionMe with the link `questionme web` printed.": (
@@ -309,6 +338,8 @@ MESSAGES: dict[str, str] = {
     "Code excerpt, lines {start} to {end} of {locator} (quoted, not run):": (
         "代码片段，{locator} 第 {start} 至 {end} 行（仅引用，未运行）："
     ),
+    "differs": "不同",
+    "same": "相同",
     "Comparison of {left} and {right} on {count} items.": (
         "{left} 与 {right} 的对比，共 {count} 项。"
     ),
@@ -390,7 +421,7 @@ MESSAGES: dict[str, str] = {
         "回复：`questionme respond {id} up|down|good|dismiss`（或在 Claude 中点选）"
     ),
     "Notice": "提醒",
-    "{count} scheduler problems": "调度程序出现 {count} 个问题",
+    "{count} scheduler problems": "调度程序出现 {count} 个故障",
     " And {count} more: `questionme schedule status`.": (
         "另外还有 {count} 个：`questionme schedule status`。"
     ),
@@ -404,19 +435,19 @@ MESSAGES: dict[str, str] = {
     "{count} more in the next digest.": "另有 {count} 个将放进下一期晨报。",
     " (+{count} more)": "（另有 {count} 个）",
     "{count} question(s)": "{count} 个问题",
-    "review problem": "评审出现问题",
+    "review problem": "评审出错",
     "QuestionMe: critical": "QuestionMe：严重问题",
     "QuestionMe: critical ({count})": "QuestionMe：严重问题（{count}）",
     "{count} more critical question(s): `questionme questions`.": (
         "另有 {count} 个严重问题：`questionme questions`。"
     ),
-    "QuestionMe: data problem": "QuestionMe：数据问题",
-    "QuestionMe: data problems ({count})": "QuestionMe：数据问题（{count}）",
+    "QuestionMe: data problem": "QuestionMe：数据异常",
+    "QuestionMe: data problems ({count})": "QuestionMe：数据异常（{count} 项）",
     "Bad data feeds every decision made on it, so these are sent as soon as they are found.": (
         "错误的数据会影响基于它做出的每一个决策，所以这类问题一经发现就会立即发送。"
     ),
     "{count} more data problem(s): `questionme questions`.": (
-        "另有 {count} 个数据问题：`questionme questions`。"
+        "另有 {count} 项数据异常：`questionme questions`。"
     ),
     # -- Health line ---------------------------------------------------------------------
     "just now": "刚刚",
@@ -431,7 +462,7 @@ MESSAGES: dict[str, str] = {
     "spend this month {spent} of {cap}": "本月花费 {spent}（上限 {cap}）",
     "spend this month {spent}": "本月花费 {spent}",
     "Mingstreet data as of {when}": "Mingstreet 数据截至 {when}",
-    "Mingstreet reports {count} data problem(s)": "Mingstreet 报告了 {count} 个数据问题",
+    "Mingstreet reports {count} data problem(s)": "Mingstreet 报告了 {count} 项数据异常",
     "{count} desktop notification(s) failed": "{count} 条桌面通知发送失败",
     "the scheduler has never run (`questionme schedule install`)": (
         "调度程序从未运行过（`questionme schedule install`）"
@@ -458,8 +489,8 @@ MESSAGES: dict[str, str] = {
     "Findings ({count}), settled by its own tools, nothing to answer:": (
         "结论（{count}），已由 QuestionMe 自己的工具查明，无需回答："
     ),
-    "problem confirmed": "问题已证实",
-    "checked, not a problem": "已核查，不是问题",
+    "problem confirmed": "已证实存在隐患",
+    "checked, not a problem": "已核查，不构成隐患",
     "Questions ({count}):": "问题（{count}）：",
     # -- Clarifying question when the model cannot word one ---------------------------
     "what this target is for": "这个评审对象是用来做什么的",
@@ -922,6 +953,7 @@ MESSAGES: dict[str, str] = {
     "Waiting for you": "等你处理",
     "could not check: {error}": "无法检查：{error}",
     "Thresholds": "阈值",
+    "Source policies": "数据源规则",
     "all at the pack defaults (`questionme thresholds list`)": (
         "全部使用知识包的默认值（`questionme thresholds list`）"
     ),
@@ -1280,9 +1312,9 @@ MESSAGES: dict[str, str] = {
         "未安装：运行 `questionme schedule install`。"
     ),
     "Health (last 24 h): {line}": "运行状况（最近 24 小时）：{line}",
-    "last {time} {status}": "上次 {time} {status}",
+    "last {time} {status}": "上次：{time} {status}",
     "never ran": "从未运行",
-    "next {time}": "下次 {time}",
+    "next {time}": "下次：{time}",
     "{job}: {status}.": "{job}：{status}。",
     "No digest yet. The first one comes before the next open, or run `questionme digest --now`.": (
         "还没有晨报。第一份会在下次开盘前送达，也可以运行 `questionme digest --now`。"
@@ -1355,7 +1387,7 @@ MESSAGES: dict[str, str] = {
         "每 15 分钟：内容有变化的关注对象排队做一次快速评审（`questionme watch`）。"
     ),
     "Saturdays 09:00 ET: a deep review of every watched target, sent as one report.": (
-        "每周六 09:00（美东时间）：对每个关注对象做深度评审，合并为一份报告发送。"
+        "每周六美东时间 09:00：对每个关注对象做深度评审，合并为一份报告发送。"
     ),
     # Errors from the web page, Mingstreet set-up and reviews
     "the web page only listens on this computer (a loopback address)": (
@@ -1396,7 +1428,7 @@ MESSAGES: dict[str, str] = {
         "{count} 项建议改动；你批准之前不会有任何改变。"
     ),
     "{count} proposal(s) for {month}": "{month} 有 {count} 项建议",
-    "day {day} of each month at {time} {zone}": "每月 {day} 日 {time}（{zone}）",
+    "day {day} of each month at {time} {zone}": "每月 {day} 日 {zone} {time}",
     "every {minutes} minutes during trading hours": "交易时段内每 {minutes} 分钟",
     "every {minutes} minutes": "每 {minutes} 分钟",
     "Mon": "周一",
@@ -1410,7 +1442,7 @@ MESSAGES: dict[str, str] = {
     "every day": "每天",
     "ET": "美东时间",
     " (trading days only)": "（仅交易日）",
-    "{when} {zone}, {days}": "{days} {when}（{zone}）",
+    "{when} {zone}, {days}": "{days} {zone} {when}",
     "notify-send is not installed": "未安装 notify-send",
     "no connectors are configured, so scheduled sweeps cannot read anything. Add the "
     "Mingstreet MCP server to your connector settings.": (
@@ -1695,10 +1727,19 @@ MESSAGES: dict[str, str] = {
     "per-call": "单次调用",
     "this month's": "本月",
     "this review's": "本次评审",
-    "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a {cap} "
-    "cap. Raise the cap in settings or lower max_tokens.": (
+    "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a {cap} cap.": (
         "已拒绝：这次调用最多可能花费 {worst}，而{scope}的花费已达 {spent}，上限为 {cap}。"
-        "请在设置中提高花费上限，或调低 max_tokens。"
+    ),
+    "Raise it with `questionme caps set call <dollars>`.": (
+        "可用 `questionme caps set call <dollars>` 提高上限（单位为美元）。"
+    ),
+    "Raise it with `questionme caps set monthly <dollars>`, or wait for the next month (UTC).": (
+        "可用 `questionme caps set monthly <dollars>` 提高上限（单位为美元），或等到下个月（UTC）。"
+    ),
+    "A review's budget comes from `questionme caps set review` (reviews you start), "
+    "`questionme caps set scheduled-review`, or the PR check's `max_cost_usd`.": (
+        "评审的预算来自 `questionme caps set review`（你自己发起的评审）、"
+        "`questionme caps set scheduled-review`，或 PR 检查的 `max_cost_usd`。"
     ),
     "digest folder": "晨报文件夹",
     "learning folder": "学习报告文件夹",
@@ -1891,9 +1932,24 @@ MESSAGES: dict[str, str] = {
     "If this holds: {statement}": "假如以下情况属实：{statement}",
     "Its tools established the problem (see what was checked); what to do about it is the "
     "user's judgement.": (
-        "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"
+        "QuestionMe 的工具已经查明了这个隐患（见已核查的内容）；接下来怎么处理，需要你来判断。"
     ),
     "Its tools could not settle it.": "QuestionMe 的工具无法查明这一点。",
+    "{note} Only the user can answer because: {reason}": "{note}只有你能回答：{reason}",
+    "Looked for a way to check it with its tools, and found none.": (
+        "尝试过用自己的工具核查，但没有找到办法。"
+    ),
+    "Ran a model-written calculation {name} (not a tested function).": (
+        "运行了模型编写的计算 {name}（不是经过测试的函数）。"
+    ),
+    "Ran the tested calculation {name}.": "运行了经过测试的计算 {name}。",
+    "Listed {locator}.": "列出了 {locator} 的内容。",
+    "Read {locator}.": "读取了 {locator}。",
+    "A call it made failed (its log has the details).": "有一次调用失败了（详情见评审日志）。",
+    "Not checked by its tools: this question rests on a concern they could not check.": (
+        "未经工具核实：这个问题基于一个工具无法核查的疑点。"
+    ),
+    "It could change a decision that rests on it.": "它可能改变依赖于此的决定。",
     # A model per review step (`questionme models`)
     "reads the target and maps what it claims": "读取评审对象，梳理它的各项主张",
     "picks which knowledge-pack checks apply": "挑选适用的知识包检查项",
@@ -2001,6 +2057,29 @@ MESSAGES: dict[str, str] = {
         "`questionme exams run` 会测验尚未通过的领域）"
     ),
     # Pausing QuestionMe (`questionme pause` / `questionme resume`)
+    "QuestionMe is {pause}, so no scheduled job runs, even by hand (`questionme resume` ends "
+    "the pause). A review you start yourself (`questionme review`) still runs.": (
+        "QuestionMe {pause}，因此不运行任何定时任务，手动运行也不行（`questionme resume` "
+        "可结束暂停）。你自己发起的评审（`questionme review`）仍会运行。"
+    ),
+    # Source policies that name no source (questionme doctor)
+    "source_policies has keys that name no source QuestionMe reads here, so they keep "
+    "nothing from the model: {names}": (
+        "source_policies 中有些键不对应 QuestionMe 在这里读取的任何数据源，"
+        "因此不会对模型隐瞒任何内容：{names}"
+    ),
+    "Fix the names in settings.json: a source is file:, git:, github:, https:, mcp:<server> "
+    "(one you set up) or a free-data source such as fred": (
+        "请修改 settings.json 中的名称：数据源可以是 file:、git:、github:、https:、"
+        "mcp:<服务器>（须是你已设置的）或免费数据源（如 fred）"
+    ),
+    # A misspelt job name under "enabled" in schedule.json
+    "{name} (did you mean {match}?)": "{name}（是不是想写 {match}？）",
+    "schedule.json switches a job that does not exist, so it changes nothing: {names}. "
+    "`questionme schedule jobs` lists the names.": (
+        "schedule.json 开关了不存在的任务，因此不起任何作用：{names}。"
+        "`questionme schedule jobs` 会列出所有任务名。"
+    ),
     "paused until you run `questionme resume`": "已暂停，直到你运行 `questionme resume`",
     "paused until {until}": "已暂停，直到 {until}",
     "paused: nothing runs until `questionme resume`, or the pause ends": (
@@ -2060,6 +2139,362 @@ MESSAGES: dict[str, str] = {
     "{name} takes a whole number": "{name} 需要一个整数",
     "{name} takes 0 to 500": "{name} 的取值范围是 0 到 500",
     "{name} takes a dollar amount such as 2.50": "{name} 需要一个美元金额，例如 2.50",
+    # Reviews a limit stopped early (`questionme caps`)
+    "spend": "花费",
+    "time": "时间",
+    "tool calls": "工具调用",
+    "{cause} {count}": "{cause} {count} 次",
+    "In the last 30 days {stopped} of {finished} scheduled reviews stopped at a limit before "
+    "checking everything ({causes}). They still wrote their questions.": (
+        "过去 30 天里，{finished} 次定时评审中有 {stopped} 次在查完所有内容之前就达到了上限"
+        "（{causes}）。这些评审仍然写出了问题。"
+    ),
+    "In the last 30 days {stopped} of {finished} reviews you started stopped at a limit before "
+    "checking everything ({causes}). They still wrote their questions.": (
+        "过去 30 天里，你发起的 {finished} 次评审中有 {stopped} 次在查完所有内容之前就达到了上限"
+        "（{causes}）。这些评审仍然写出了问题。"
+    ),
+    "`questionme caps set scheduled-review <dollars>` gives each one more to spend, or "
+    "`questionme models set investigate <provider> <model>` makes its busiest step cheaper.": (
+        "`questionme caps set scheduled-review <dollars>` 可以给每次评审更多花费额度，"
+        "`questionme models set investigate <provider> <model>` 可以让调用最多的步骤更便宜。"
+    ),
+    "`questionme caps set review <dollars>` gives each one more to spend, or "
+    "`questionme models set investigate <provider> <model>` makes its busiest step cheaper.": (
+        "`questionme caps set review <dollars>` 可以给每次评审更多花费额度，"
+        "`questionme models set investigate <provider> <model>` 可以让调用最多的步骤更便宜。"
+    ),
+    "A review has {minutes} minutes and {calls} tool calls; those two are fixed. Fewer topics "
+    "or files (`questionme review <target> --skip-domain` or `--only`) leave it less to do.": (
+        "每次评审有 {minutes} 分钟和 {calls} 次工具调用，这两项是固定的。"
+        "少查一些主题或文件（`questionme review <target> --skip-domain` 或 `--only`）"
+        "能让它要做的事更少。"
+    ),
+    # Review scope and the preview before a review starts (`questionme review`, settings)
+    "Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)": (
+        "开始吗？（`--yes` 跳过这一步；`questionme settings set preview off` 以后不再询问）"
+    ),
+    "Not started.": "未开始。",
+    "topics, comma-separated (a slug, number or pack id), or none": (
+        "领域，用逗号分隔（标识名、编号或知识包 id），或 none"
+    ),
+    "file patterns, comma-separated (such as node_modules/*), or none": (
+        "文件模式，用逗号分隔（例如 node_modules/*），或 none"
+    ),
+    "Reviews you start:": "你发起的评审：",
+    " Left out as you asked: {domains}.": " 按你的要求未纳入：{domains}。",
+    "tested calculations in the sandbox": "沙箱中经过测试的计算",
+    "tested calculations and its own short calculations in the sandbox": (
+        "沙箱中经过测试的计算，以及它自己写的简短计算"
+    ),
+    "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}": (
+        "预计花费：${low} 至 ${high}（{basis}）；本次评审最多花费 ${cap}"
+    ),
+    "your last {count} reviews of this depth, about ${median} each": (
+        "你最近 {count} 次同等深度的评审，每次约 ${median}"
+    ),
+    "typical use for a review, at a guessed price for an unknown model": (
+        "按一次评审的典型用量估算，未知模型按估计价格计"
+    ),
+    "typical use for a review at your model's price": "按一次评审的典型用量和你的模型价格估算",
+    "About to review {name} ({locator})": "即将评审 {name}（{locator}）",
+    "topics it may question: {count} whose exams your model passed": (
+        "可提问的领域：{count} 个（你的模型已通过其能力测验）"
+    ),
+    "topics it may question: none yet (no exam passed)": (
+        "可提问的领域：暂无（尚未通过任何能力测验）"
+    ),
+    "; {count} more once their exams are passed (`questionme exams run`)": (
+        "；通过能力测验后还有 {count} 个（`questionme exams run`）"
+    ),
+    "; ${spent} of ${cap} spent this month": "；本月已花费 ${spent}，上限 ${cap}",
+    "free public data: {names}": "免费公开数据：{names}",
+    "This month's spend cap is used up, so the review would stop at once.": (
+        "本月的花费上限已用完，评审会立即停止。"
+    ),
+    "depth: {depth}, {low} to {high} questions": "深度：{depth}，{low} 至 {high} 个问题",
+    "reads: {sources}": "读取：{sources}",
+    "model: {models}": "模型：{models}",
+    "the target through {name}": "通过 {name} 读取评审对象",
+    "only what you typed (no connector may read the target)": (
+        "只有你输入的内容（没有连接器可以读取评审对象）"
+    ),
+    "also allowed: {names}": "另外允许：{names}",
+    "only these topics: {topics}": "只看这些领域：{topics}",
+    "leaves out: {topics}": "不纳入：{topics}",
+    "only files matching: {patterns}": "只读取匹配这些模式的文件：{patterns}",
+    "never reads files matching: {patterns}": "从不读取匹配这些模式的文件：{patterns}",
+    "looks things up at: {hosts}": "会查询：{hosts}",
+    # Packs on or off, and your own pack folders (`questionme packs`, doctor)
+    "Packs": "知识包",
+    "built-in": "内置",
+    "your folder {folder} (replaces the built-in pack)": "你的文件夹 {folder}（替换内置知识包）",
+    "your folder {folder}": "你的文件夹 {folder}",
+    "{count} checks": "{count} 个检查项",
+    "{on} of {count} checks": "{count} 个检查项中开启 {on} 个",
+    "{on} of {count} pack(s) on. `questionme packs off <pack or check>` turns one off; "
+    "a topic whose pack is off can still be questioned by open reasoning.": (
+        "{count} 个知识包中开启了 {on} 个。用 `questionme packs off <pack or check>` 关闭；"
+        "知识包关闭后，它的领域仍可能通过开放推理被提问。"
+    ),
+    "Left out: {folder}: {why}": "未使用：{folder}：{why}",
+    "Turned off but not installed (reviews skip these): {names}. "
+    "`questionme packs on <name>` removes one.": (
+        "已关闭但未安装（评审会跳过）：{names}。用 `questionme packs on <name>` 移除。"
+    ),
+    "No pack or check named {names} (`questionme packs list` shows the packs, "
+    "`questionme thresholds list` the checks).": (
+        "没有名为 {names} 的知识包或检查项（`questionme packs list` 列出知识包，"
+        "`questionme thresholds list` 列出检查项）。"
+    ),
+    "Already off: {names}.": "已经是关闭状态：{names}。",
+    "Turned off: {names}. Reviews leave them out from the next one.": (
+        "已关闭：{names}。从下一次评审起不再使用。"
+    ),
+    "Their topics can still be questioned by open reasoning; to stop that too: "
+    "`questionme settings set skip-domains <topics>`.": (
+        "它们的领域仍可能通过开放推理被提问；如果也不想这样："
+        "`questionme settings set skip-domains <topics>`。"
+    ),
+    "Turned back on: {names}.": "已重新开启：{names}。",
+    "{checks} stay off while their pack is off (`questionme packs on {pack}`).": (
+        "所属知识包关闭期间，{checks} 仍不会使用（`questionme packs on {pack}`）。"
+    ),
+    "Not turned off, nothing to do: {names}.": "没有关闭，无需操作：{names}。",
+    "{folder} has no pack.toml, and no folder directly in it has one.": (
+        "{folder} 中没有 pack.toml，其下一层的文件夹中也没有。"
+    ),
+    "{folder} is already one of your pack folders.": "{folder} 已经是你的知识包文件夹。",
+    "Not added: {folder}: {why}": "未添加：{folder}：{why}",
+    "Added your pack(s): {ids}.": "已添加你的知识包：{ids}。",
+    "Replacing the built-in pack(s): {ids}. Their topics wait for a new exam run: "
+    "`questionme exams run {ids_args}`.": (
+        "已替换内置知识包：{ids}。它们的领域需要重新进行能力测验："
+        "`questionme exams run {ids_args}`。"
+    ),
+    "{folder} is not one of your pack folders ({folders}).": (
+        "{folder} 不是你的知识包文件夹（{folders}）。"
+    ),
+    "Removed {folder} from your pack folders (the folder itself is untouched). Reviews "
+    "use the built-in pack again for any pack of yours that replaced one.": (
+        "已从你的知识包文件夹中移除 {folder}（文件夹本身未改动）。"
+        "你曾替换的内置知识包会重新用于评审。"
+    ),
+    "{count} of your packs or pack folders could not be used, so reviews leave them out: "
+    "{problems}": "你的知识包或知识包文件夹中有 {count} 个无法使用，评审不会使用它们：{problems}",
+    "you turned off {names}, but no installed pack or check has that name": (
+        "你关闭了 {names}，但已安装的知识包和检查项中没有这个名称"
+    ),
+    "{on} of {count} packs on, {own} of your own, {checks} check(s) off "
+    "(`questionme packs list`)": (
+        "{count} 个知识包中开启 {on} 个，其中 {own} 个是你自己的，另有 {checks} 个检查项已关闭"
+        "（`questionme packs list`）"
+    ),
+    # Sweeps: open positions with events ahead, Owner Lab tests coming due
+    "Open positions with events ahead": "有事件临近的持仓",
+    "Tests coming due": "即将到期的测试",
+    "earnings {date} {session}": "财报 {date} {session}",
+    " (options imply a {implied}% move; past reports moved {past}% on average)": (
+        "（期权隐含波动 {implied}%；以往财报平均波动 {past}%）"
+    ),
+    "{title} on {date}": "{title}（日期 {date}）",
+    "news the price may not have taken in: {title}": "股价可能尚未反映的新闻：{title}",
+    "{symbol} (held by {held}): {events}": "{symbol}（持有方：{held}）：{events}",
+    "You hold {symbol} ({held}) with events ahead: {events}. Question whether each "
+    "position's plan accounts for them: its size, its exit, the implied move against past "
+    "moves, and what each event could change before expiry.": (
+        "你持有 {symbol}（{held}），近期有事件：{events}。"
+        "请就每个持仓的计划是否考虑到这些事件提问：仓位大小、退出方式、"
+        "隐含波动与以往波动的对比，以及每个事件在到期前可能带来的变化。"
+    ),
+    " ({have} of {need} {unit})": "（{need} {unit} 中已有 {have}）",
+    "{name}: ready to read{count}": "{name}：可以读取结果了{count}",
+    "{name}: due {due}, not read yet{count}; now projected for {projected}": (
+        "{name}：原定 {due} 到期，尚未读取{count}；现在预计 {projected}"
+    ),
+    "no date": "无日期",
+    "{name}: due {due}{count}": "{name}：{due} 到期{count}",
+    "Owner Lab tests are coming due or are past due: {tests}. Their rules: {rules}. "
+    "Question whether each can be read as planned: enough data, the rule fixed before the "
+    "read, what decision follows from each result, and what an overdue read is waiting for.": (
+        "Owner Lab 的测试即将到期或已经逾期：{tests}。它们的规则：{rules}。"
+        "请就每个测试能否按计划读取提问：数据是否足够、规则是否在读取前就已固定、"
+        "每种结果之后要做什么决定，以及逾期的读取还在等什么。"
+    ),
+    "none given": "未给出",
+    "Review {id} queued on the tests coming due": "已针对即将到期的测试排队评审 {id}",
+    "positions with events ahead": "有事件临近的持仓",
+    "Owner Lab tests": "Owner Lab 测试",
+    "Decision-source sweep could not read {error} (said once; it keeps trying)": (
+        "决策来源扫描无法读取 {error}（只提醒一次；会继续尝试）"
+    ),
+    # What a review did (`questionme reviews <id> --log`, the review page, get_review)
+    "Model calls: {count}, ${cost}": "模型调用：{count} 次，${cost}",
+    "No run log for this review: it has not run yet, or it ran before logs were kept or in "
+    "another data folder.": (
+        "这次评审没有运行日志：它还没有运行，或者运行时还没有记录日志，或者日志在另一个数据文件夹中。"
+    ),
+    "Understanding gate": "理解关卡",
+    "Tool calls: {count} ({failed} failed); sources: {sources}": (
+        "工具调用：{count} 次（{failed} 次失败）；来源：{sources}"
+    ),
+    "Why each question was kept, reworked or dropped:": "每个问题被保留、修改或舍弃的原因：",
+    "Held back by the attention budget ({count}):": "因注意力预算而暂缓的问题（{count} 个）：",
+    "Could not be answered by any tool:": "没有工具能回答：",
+    "No question could be written:": "无法写成问题：",
+    "Chart, table or other format refused:": "未采用的图表、表格或其他形式：",
+    "Model steps that failed:": "失败的模型步骤：",
+    "What review {id} did:": "评审 {id} 做了什么：",
+    "Every tool call, model call and why each question was kept: `questionme reviews {id} --log`": (
+        "每次工具调用、模型调用以及每个问题被保留的原因：`questionme reviews {id} --log`"
+    ),
+    "What this review did: every tool call, model call and reason": (
+        "这次评审做了什么：每次工具调用、模型调用及原因"
+    ),
+    # Deleting what QuestionMe stored (`questionme delete`)
+    "targets": "评审对象",
+    "snapshots": "快照",
+    "decisions": "决策",
+    "reviews": "评审",
+    "review rounds": "评审轮次",
+    "claims": "论断",
+    "evidence": "证据",
+    "hypotheses": "假设",
+    "findings": "结论",
+    "questions": "问题",
+    "your answers": "你的回答",
+    "problems you logged": "你记录的事件",
+    "deliveries": "已发送的晨报",
+    "scheduled runs": "定时运行记录",
+    "learning proposals": "学习建议",
+    "Give --target <id or locator>, or --everything.": (
+        "请给出 --target <id 或位置>，或者 --everything。"
+    ),
+    "everything QuestionMe recorded from your sources": "QuestionMe 从你的来源记录的全部内容",
+    "No target {target} (`questionme reviews` shows reviews and their targets; give the id "
+    "or the exact locator).": (
+        "没有评审对象 {target}（`questionme reviews` 会列出评审及其对象；请给出 id 或准确的位置）。"
+    ),
+    "{name} ({locator}) and everything recorded about it": "{name}（{locator}）及其全部记录",
+    "This deletes {what}:": "这会删除{what}：",
+    "no records": "没有记录",
+    "{count} file(s): delivered digests, review logs and copies of what was read": (
+        "{count} 个文件：已发送的晨报、评审日志和读取内容的副本"
+    ),
+    "what is in the folder {folder}": "文件夹 {folder} 中的内容",
+    "{count} of these target(s) are watched; deleting them stops the watch.": (
+        "其中 {count} 个评审对象正在关注中；删除后关注也会停止。"
+    ),
+    "the folder {folder}": "文件夹 {folder}",
+    "{count} broker trade(s) you imported (your broker sign-in stays; "
+    "`questionme trades forget` removes it)": (
+        "你导入的 {count} 笔券商交易（券商登录会保留；`questionme trades forget` 可以删除它）"
+    ),
+    "{count} delivered digest(s) also quote other targets and are kept "
+    "(`questionme delete --everything` removes them).": (
+        "{count} 份已发送的晨报也引用了其他评审对象，因此会保留"
+        "（`questionme delete --everything` 会删除它们）。"
+    ),
+    "Kept: your settings and keys, exam results, cost records{folders}, and any backup you "
+    "made.": "保留：你的设置和密钥、能力测验结果、费用记录{folders}，以及你做过的备份。",
+    "Nothing to delete.": "没有可删除的内容。",
+    "Not deleted: {count} review(s) of it are queued or running ({ids}). Wait for them, or "
+    "cancel each with `questionme reviews <id> --cancel`.": (
+        "未删除：有 {count} 个相关评审正在排队或运行（{ids}）。请等它们结束，"
+        "或用 `questionme reviews <id> --cancel` 逐个取消。"
+    ),
+    "Delete it? This cannot be undone.": "确定删除吗？删除后无法恢复。",
+    "Nothing deleted.": "未删除任何内容。",
+    "Deleted {count} record(s).": "已删除 {count} 条记录。",
+    # The optional Claude Code hook (`questionme hook`)
+    "{path} is not a folder.": "{path} 不是文件夹。",
+    "Claude Code was not found here, so there is nothing to add the hook to.": (
+        "这里没有找到 Claude Code，所以没有地方可以添加钩子。"
+    ),
+    "Claude Code's settings were not changed: {detail}": "未改动 Claude Code 的设置：{detail}",
+    "Claude Code hook on ({path}).": "Claude Code 钩子已开启（{path}）。",
+    "Claude Code hook already on ({path}).": "Claude Code 钩子已经是开启状态（{path}）。",
+    "Repositories: {repos}": "仓库：{repos}",
+    "Repositories: any repository Claude works in.": "仓库：Claude 工作的任何仓库。",
+    "Each new change to engine or data code asks for one review, which shows its estimated "
+    "cost first and stays within your spend limits. Start a new Claude Code session to load "
+    "the hook. `questionme hook off` turns it off.": (
+        "每次对引擎或数据代码的新改动都会请求一次评审，评审会先显示预计费用，并且不会超出你的花费上限。"
+        "请新开一个 Claude Code 会话来加载钩子。`questionme hook off` 可以关闭它。"
+    ),
+    "Turned off in QuestionMe, so it stays quiet, but Claude Code's settings were not "
+    "changed: {detail}": (
+        "已在 QuestionMe 中关闭，因此它不会再提示，但未改动 Claude Code 的设置：{detail}"
+    ),
+    "Claude Code hook off.": "Claude Code 钩子已关闭。",
+    "Claude Code hook: on ({path}).": "Claude Code 钩子：开启（{path}）。",
+    "Claude Code hook: on in QuestionMe, but missing from {path}; run `questionme hook on` "
+    "again.": (
+        "Claude Code 钩子：在 QuestionMe 中已开启，但 {path} 中没有它；"
+        "请再运行一次 `questionme hook on`。"
+    ),
+    "Claude Code hook: off (it is still in {path}, and stays quiet; `questionme hook off` "
+    "removes it).": (
+        "Claude Code 钩子：关闭（它仍在 {path} 中，但不会提示；`questionme hook off` 可以移除它）。"
+    ),
+    "Claude Code hook: off (`questionme hook on` turns it on).": (
+        "Claude Code 钩子：关闭（`questionme hook on` 可以开启它）。"
+    ),
+    "Engine or data code: {patterns}": "引擎或数据代码：{patterns}",
+    "off (still in {path}, and quiet)": "关闭（仍在 {path} 中，但不会提示）",
+    "on, but missing from {path}, so Claude never runs it": (
+        "已开启，但 {path} 中没有它，所以 Claude 从不运行它"
+    ),
+    "on, but it starts a different QuestionMe install": (
+        "已开启，但它启动的是另一个 QuestionMe 安装"
+    ),
+    "on (`questionme hook status`)": "已开启（`questionme hook status`）",
+    # Replaying a past review on the copies of what it read (`questionme replay`)
+    "Review {id} has no log in the data folder, so it cannot be replayed.": (
+        "评审 {id} 在数据文件夹中没有日志，所以无法重放。"
+    ),
+    "Review {id} ran before QuestionMe kept copies of what reviews read, so it cannot be "
+    "replayed exactly.": (
+        "评审 {id} 运行时 QuestionMe 还不保存评审读取内容的副本，所以无法准确重放。"
+    ),
+    "Review {id} read nothing, so there is nothing to replay.": (
+        "评审 {id} 没有读取任何内容，所以没有可重放的。"
+    ),
+    "No review {id}.": "没有评审 {id}。",
+    "Review {id} has not finished yet; replay it once it has.": (
+        "评审 {id} 还没有结束；结束后再重放。"
+    ),
+    "The copies of what review {id} read are gone (deleted with `questionme delete`?), so it "
+    "cannot be replayed.": (
+        "评审 {id} 读取内容的副本已不存在（是否已用 `questionme delete` 删除？），所以无法重放。"
+    ),
+    "This runs review {id} again with your model on copies of the {count} item(s) it read. It "
+    "cost ${cost}; a replay costs about the same and counts toward your spend limits.": (
+        "这会用你的模型，在评审 {id} 读取过的 {count} 项内容的副本上再运行一次。"
+        "原评审花费 ${cost}；重放的花费大致相同，并计入你的花费上限。"
+    ),
+    "{count} of those copies are gone; the replay goes without them.": (
+        "其中 {count} 份副本已不存在；重放时不使用它们。"
+    ),
+    "Start it?": "开始吗？",
+    "No model provider is set up yet, so QuestionMe cannot replay a review. Run "
+    "`questionme setup`. ({error})": (
+        "还没有设置模型提供方，所以 QuestionMe 无法重放评审。请运行 `questionme setup`。（{error}）"
+    ),
+    "Replaying review {id}...": "正在重放评审 {id}……",
+    "Replay of review {id}: {status}, {served} read(s) served from copies, cost ${cost}.": (
+        "评审 {id} 的重放：{status}，{served} 次读取由副本提供，花费 ${cost}。"
+    ),
+    "Error: {error}": "出错：{error}",
+    "Questions now ({count}):": "现在的问题（{count}）：",
+    "Questions then ({count}):": "当时的问题（{count}）：",
+    "Asked for {count} item(s) the original review did not read (refused):": (
+        "请求了原评审没有读取的 {count} 项内容（已拒绝）："
+    ),
+    "{count} copies were gone, so those reads were refused.": (
+        "{count} 份副本已不存在，所以这些读取被拒绝。"
+    ),
+    "The replay's store is in {path}.": "重放的存储在 {path}。",
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (
@@ -2072,7 +2507,7 @@ MESSAGES: dict[str, str] = {
     "with `questionme trades forget`.": (
         "这个持仓的 trades.compare_to_plan 计算；其输入和输出已用 `questionme trades forget` 删除。"
     ),
-    "{moment} ET": "{moment} 美东时间",
+    "{moment} ET": "美东时间 {moment}",
     "{count} minutes after": "晚 {count} 分钟",
     "{count} hours after": "晚 {count} 小时",
     "{count} day after": "晚 {count} 天",
@@ -2159,11 +2594,11 @@ MESSAGES: dict[str, str] = {
         "持仓规模与 {plan}相差超过容差。"
     ),
     "On {when} you {what}; {plan} sized it at {planned} ({pct}% more).": (
-        "{when}，你{what}；{plan}定的规模是 {planned}（你多了 {pct}%）。"
+        "{when}，你{what}；{plan}定的规模是 {planned}（实际多出 {pct}%）。"
     ),
     "You {what} on {when} where {plan} sized it at {planned} ({pct}% more): what led to the "
     "larger size?": (
-        "{when}，你{what}，而 {plan}定的规模是 {planned}（你多了 {pct}%）：是什么让你用了更大的规"
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（实际多出 {pct}%）：是什么让你用了更大的规"
         "模？"
     ),
     "Size sets how much the trade can lose; a larger position than planned puts more of the "
@@ -2171,11 +2606,11 @@ MESSAGES: dict[str, str] = {
         "规模决定了这笔交易可能亏多少；持仓比计划大，意味着承受风险的预算超过了计划所接受的。"
     ),
     "On {when} you {what}; {plan} sized it at {planned} ({pct}% fewer).": (
-        "{when}，你{what}；{plan}定的规模是 {planned}（你少了 {pct}%）。"
+        "{when}，你{what}；{plan}定的规模是 {planned}（实际少了 {pct}%）。"
     ),
     "You {what} on {when} where {plan} sized it at {planned} ({pct}% fewer): what led to the "
     "smaller size?": (
-        "{when}，你{what}，而 {plan}定的规模是 {planned}（你少了 {pct}%）：是什么让你用了更小的规"
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（实际少了 {pct}%）：是什么让你用了更小的规"
         "模？"
     ),
     "A smaller position than planned limits what the trade can earn, so its result will not show "
@@ -2186,7 +2621,7 @@ MESSAGES: dict[str, str] = {
     "Say why the size changed, and whether the plan's sizing rule should change or the position "
     "should be resized.": ("说明规模为什么变了，以及应该修改计划的仓位规则，还是调整持仓规模。"),
     "Planned quantity": "计划数量",
-    "Difference (%)": "相差（%）",
+    "Size difference": "与计划的规模相差",
     "The position cost more than {plan}'s maximum.": "持仓成本超过了 {plan}的上限。",
     "The {contract} opened on {when} cost {cost}, {excess} over the {maximum} maximum of {plan}.": (
         "{when} 开仓的 {contract} 成本为 {cost}，比 {plan}的上限 {maximum} 多 {excess}。"
@@ -2220,8 +2655,8 @@ MESSAGES: dict[str, str] = {
     ),
     "Paying more than the plan allowed gave up {given_up} on this trade and lowers its expected "
     "return; if it happens often, real results will trail the plan's record.": (
-        "付出比计划允许的更高的价格，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这"
-        "样，实际结果会落后于计划的历史记录。"
+        "付出比计划允许的更高的价格，让这笔交易多付了 {given_up}，也降低了它的预期收益；如果经常"
+        "这样，实际结果会落后于计划的历史记录。"
     ),
     "You {what} on {when} at {price}, {beyond} a share ({pct}%) below the bottom of {plan}'s "
     "range ({edge}).": (
@@ -2234,14 +2669,27 @@ MESSAGES: dict[str, str] = {
     ),
     "Selling for less than the plan allowed gave up {given_up} on this trade and lowers its "
     "expected return; if it happens often, real results will trail the plan's record.": (
-        "以低于计划允许的价格卖出，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这样"
-        "，实际结果会落后于计划的历史记录。"
+        "以低于计划允许的价格卖出，让这笔交易少收了 {given_up}，也降低了它的预期收益；如果经常"
+        "这样，实际结果会落后于计划的历史记录。"
     ),
     "Say why the price was accepted, and whether the plan's range is too tight or the order "
     "should have waited.": ("说明为什么接受了这个价格，以及是计划的区间太窄，还是订单本应等待。"),
     "Fill price": "成交价格",
     "Beyond the plan's range (per share)": "超出计划区间（每股）",
-    "Given up against the plan": "相对计划少得的金额",
+    "Given up against the plan": "相对计划的损失",
+    # Rows of the plan-and-fill comparison
+    "Symbol": "标的",
+    "Side": "方向",
+    "Call or put": "看涨/看跌",
+    "Strike": "行权价",
+    "Expiry": "到期日",
+    "Quantity": "数量",
+    "Price": "价格",
+    "Cost": "成本",
+    "Buy": "买入",
+    "Sell": "卖出",
+    "Call": "看涨",
+    "Put": "看跌",
     "The position was opened after {plan}'s deadline.": "持仓在 {plan}的截止时间之后才开仓。",
     "You {what} on {when}, {late} {plan}'s deadline of {deadline}.": (
         "{when}，你{what}，比 {plan}的截止时间 {deadline} {late}。"
@@ -2356,7 +2804,7 @@ MESSAGES: dict[str, str] = {
     "this position bets on something the signal says will not happen; either way money is at "
     "risk on one of them.": (
         "与自己的信号反向交易，意味着要么信号错了、应该修正，要么这个持仓押注的正是信号认为不会发"
-        "生的事；无论哪种，都有一方让钱承担了风险。"
+        "生的事；无论哪种情况，都有钱押在其中一方上，承担着风险。"
     ),
     "Say why you went against the signal; if the signal was wrong, note what it missed.": (
         "说明你为什么与信号反向操作；如果信号错了，记下它漏掉了什么。"
@@ -2446,8 +2894,8 @@ MESSAGES: dict[str, str] = {
     ),
     "Exiting outside the planned range gave up {given_up} against the plan, and repeated exits "
     "like this make the plan's record look better than real trading.": (
-        "在计划区间之外平仓，比计划少了 {given_up}；反复这样平仓，会让计划的历史记录看起来比实际"
-        "交易更好。"
+        "在计划区间之外平仓，相对计划损失了 {given_up}；反复这样平仓，会让计划的历史记录看起来"
+        "比实际交易更好。"
     ),
     "Say why the exit price was accepted, and whether the exit rule needs changing.": (
         "说明为什么接受了这个平仓价格，以及平仓规则是否需要修改。"
@@ -2619,11 +3067,11 @@ MESSAGES: dict[str, str] = {
     ),
     "{name} is not a webull_mcp source.": "{name} 不是 webull_mcp 来源。",
     "The Webull app key or secret is not set (secrets {key} and {secret}). Run `questionme "
-    "trades enable {name} --kind webull_mcp` again in a terminal to store them in the keychain, "
-    "or set them as environment variables.": (
-        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）。请在终端中再运行一次 "
-        "`questionme trades enable {name} --kind webull_mcp`，把它们存入钥匙串，"
-        "或者把它们设为环境变量。"
+    "trades enable {name} --kind webull_mcp` again in a terminal to store them in the "
+    "keychain, or set them as environment variables.": (
+        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）。请在终端中再次运行 "
+        "`questionme trades enable {name} --kind webull_mcp` 把它们存入钥匙串，"
+        "或把它们设为环境变量。"
     ),
     "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it waits up "
     "to {minutes} minutes). The token is kept in QuestionMe's data folder.": (
@@ -2846,4 +3294,69 @@ MESSAGES: dict[str, str] = {
         "以 {price} 买入 {quantity} 张 {instrument}"
     ),
     "option|sold {quantity} {instrument} at {price}": "以 {price} 卖出 {quantity} 张 {instrument}",
+    # Where a question points (present/where.py, the web context page, digest, terminal)
+    "where to look:": "去哪里看：",
+    "Where to look": "去哪里看",
+    "Where to look: {places}": "去哪里看：{places}",
+    "Lines {start} to {end} of {total}, as the review read them (revision {rev}).": (
+        "共 {total} 行中的第 {start} 至 {end} 行，即评审读取时的内容（版本 {rev}）。"
+    ),
+    "Lines {start} to {end} of {total}, as the file is now (it may have changed since the "
+    "review).": "共 {total} 行中的第 {start} 至 {end} 行，为文件当前内容（评审之后可能已有改动）。",
+    "QuestionMe cannot show this file's lines now: it is outside the folders and repositories "
+    "your settings let it read, it has moved, or it is not text. Open it with the links "
+    "above.": (
+        "QuestionMe 现在无法显示这个文件的内容：它不在设置允许读取的文件夹和代码仓库中、"
+        "已被移动，或者不是文本文件。请用上面的链接打开。"
+    ),
+    "Question:": "问题：",
+    "Context": "上下文",
+    "What the review read here": "评审在这里读到的内容",
+    "as read at {revision}": "读取时的版本 {revision}",
+    "open the page": "打开页面",
+    "open in the editor": "在编辑器中打开",
+    "the marked lines": "标记的行",
+    "the data shown": "图中展示的数据",
+    "evidence it rests on": "所依据的证据",
+    "what was reviewed": "评审对象",
+    ", line {line}": "，第 {line} 行",
+    ", lines {start} to {end}": "，第 {start} 至 {end} 行",
+    "US Treasury data": "美国财政部数据",
+    "CFTC Commitments of Traders data": "CFTC 交易商持仓报告数据",
+    "FINRA short-sale data": "FINRA 卖空数据",
+    "BEA data": "BEA 数据",
+    "Mingstreet {call}": "Mingstreet 读取 {call}",
+    "{repo} pull request #{number}": "{repo} 拉取请求 #{number}",
+    "{repo} changes {start}..{end}": "{repo} 的改动 {start}..{end}",
+    "{repo} at {ref}": "{repo}（版本 {ref}）",
+    "FRED series {id}": "FRED 数据序列 {id}",
+    "BLS series {id}": "BLS 数据序列 {id}",
+    "Federal Register": "美国联邦公报",
+    "SEC EDGAR data": "SEC EDGAR 数据",
+    "Mingstreet page {name}": "Mingstreet 页面 {name}",
+    "Mingstreet engine {name}": "Mingstreet 引擎 {name}",
+    "Mingstreet Top Pick {name}": "Mingstreet Top Picks 标的 {name}",
+    "Mingstreet stock {name}": "Mingstreet 股票 {name}",
+    "FRED search": "FRED 搜索",
+    "BLS data": "BLS 数据",
+    "Federal Register document {id}": "美国联邦公报文件 {id}",
+    "SEC filings of {company}": "{company} 的 SEC 文件",
+    "SEC filing {id}": "SEC 文件 {id}",
+    "VS Code": "VS Code 编辑器",
+    "Cursor": "Cursor 编辑器",
+    "No editor link": "不显示编辑器链接",
+    "Open files in": "用哪个编辑器打开文件",
+    'The editor that "Where to look" links open a file in, at the line the question is about.': (
+        "“去哪里看”中的链接会用这个编辑器打开文件，并跳到问题所指的那一行。"
+    ),
+    "not checked yet": "尚未核查",
+    "not enough to tell": "证据不足",
+    "confirmed": "已证实",
+    "contradicted": "与证据矛盾",
+    "out of date": "已过时",
+    "what it asks about": "问题所指的内容",
+    "From check {id}: {title}": "来自检查项 {id}：{title}",
+    "From check {id}": "来自检查项 {id}",
+    "from check {id}: {title}": "来自检查项 {id}：{title}",
+    "from check {id}": "来自检查项 {id}",
 }

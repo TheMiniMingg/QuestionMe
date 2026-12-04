@@ -175,14 +175,22 @@ def pump_reviews(store: Store, launcher: Launcher, *, max_running: int) -> list[
     queued = store.reviews.find(status=ReviewStatus.QUEUED.value, order_by="created_at")
     launched: dict[str, str] = state_get(store, SCHEDULER_STATE, "launched", {}) or {}
     now = utcnow()
+
+    def claiming(review_id: str) -> bool:
+        """A worker was started for it recently and may still be claiming it."""
+        last = launched.get(review_id)
+        return bool(last) and now - datetime.fromisoformat(last) < timedelta(minutes=10)
+
+    # A review whose worker has not claimed it yet is still queued, but it is about to run:
+    # it counts against `max_running_reviews` like one already running.
+    running += sum(1 for r in queued if claiming(r.id))
     for review in queued:
         if running + len(started) >= max_running:
             break
         if review.requested_by.kind is not ActorKind.SCHEDULER:
             continue
-        last = launched.get(review.id)
-        if last and now - datetime.fromisoformat(last) < timedelta(minutes=10):
-            continue  # a worker was started recently and may still be claiming it
+        if claiming(review.id):
+            continue
         try:
             launcher(review.id)
         except OSError as exc:
@@ -706,6 +714,18 @@ async def _run_now(
         raise JobError(tr("no job named {name}", name=repr(job_name)))
     settings = settings or load_schedule_settings(base)
     now = now or utcnow()
+    held = current_pause(store)
+    if held is not None and held.active(now):
+        # A job run by hand would queue scheduled reviews that no tick starts until the
+        # pause ends, and then they would run (and spend) after all.
+        raise JobError(
+            tr(
+                "QuestionMe is {pause}, so no scheduled job runs, even by hand (`questionme "
+                "resume` ends the pause). A review you start yourself (`questionme review`) "
+                "still runs.",
+                pause=held.line(),
+            )
+        )
     sources: frozenset[str] | None = None
     if fetcher is None:
         fetcher, sources = default_source()

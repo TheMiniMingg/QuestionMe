@@ -23,9 +23,11 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from questionme.config.secrets import NO_KEYRING_ENV, SecretStore
-from questionme.config.settings import ProviderConfig, Settings
+from questionme.config.settings import PriceOverride, ProviderConfig, Settings, SpendCaps
 from questionme.connectors.files import is_secret_path
 from questionme.models.base import ModelProvider
+from questionme.models.client import ModelClient as Gateway
+from questionme.models.client import price_table_from
 from questionme.models.registry import build_provider
 from questionme.packs.base import Pack
 from questionme.prcheck.config import PRCheckConfig, PRCheckConfigError
@@ -212,6 +214,32 @@ def load_exam_results(config: PRCheckConfig) -> list[ExamResult]:
     return results
 
 
+def check_settings(config: PRCheckConfig) -> Settings:
+    """Settings for the check's model layer: the provider, its price when the config gives
+    one, and ``max_cost_usd`` as the review's cap. No monthly or per-call cap: the check
+    keeps no records between runs, so only the per-PR cap can be enforced."""
+    kind = config.model.provider
+    prices = (
+        [
+            PriceOverride(
+                provider=kind,
+                model=config.model.model,
+                input_per_mtok=config.model.price_in,
+                output_per_mtok=config.model.price_out,
+            )
+        ]
+        if config.model.price_in is not None and config.model.price_out is not None
+        else []
+    )
+    return Settings(
+        providers={kind: ProviderConfig(base_url=config.model.base_url)},
+        spend=SpendCaps(
+            per_review_usd=config.review.max_cost_usd, monthly_usd=None, per_call_usd=None
+        ),
+        prices=prices,
+    )
+
+
 def build_check_provider(
     config: PRCheckConfig, environ: dict[str, str] | None = None
 ) -> ModelProvider:
@@ -222,8 +250,23 @@ def build_check_provider(
     env = dict(os.environ if environ is None else environ)
     env[NO_KEYRING_ENV] = "1"
     kind = config.model.provider
-    settings = Settings(providers={kind: ProviderConfig(base_url=config.model.base_url)})
-    return build_provider(kind, settings, SecretStore(environ=env))
+    return build_provider(kind, check_settings(config), SecretStore(environ=env))
+
+
+def unpriced_note(config: PRCheckConfig) -> str | None:
+    """A note for the comment when the check's model has no known price."""
+    settings = check_settings(config)
+    kind = config.model.provider
+    found = price_table_from(settings).lookup(
+        kind.value, config.model.model, base_url=config.model.base_url
+    )
+    if found is not None:
+        return None
+    return (
+        f"QuestionMe has no price for {config.model.model}, so every call was costed at the "
+        f"highest rate against max_cost_usd (${config.review.max_cost_usd}). Set price_in and "
+        "price_out under [model] in the config, from the provider's price page."
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -261,6 +304,9 @@ def run_pr_check(
     knowledge = load_knowledge(config)
     exams = load_exam_results(config)
     provider = provider or build_check_provider(config)
+    note = unpriced_note(config)
+    if note:
+        notes.append(note)
     withheld = [f.path for f in diff.files if f.withheld]
     if withheld:
         notes.append(
@@ -298,12 +344,19 @@ def run_pr_check(
             connector = DiffConnector(
                 pr, diff, knowledge=knowledge, max_knowledge_chars=config.packs.max_knowledge_chars
             )
+            # Every call goes through the model layer, so each is checked against what is
+            # left of max_cost_usd at its worst case before it is sent, and costed at the
+            # model's price (the highest rate when it has none) rather than $0.
+            kind = config.model.provider
+            gateway = Gateway(store, check_settings(config), {kind: provider})
             engine = build_engine(
                 store,
                 review,
                 EngineConfig(
                     provider=provider,
                     model=config.model.model,
+                    gateway=gateway,
+                    provider_kind=kind,
                     connectors=[connector],
                     packs=loaded,
                     calc=_calc_registry(),

@@ -146,6 +146,12 @@ def formats_prompt() -> str:
         "the mark_note are a few plain words, with no numbers.",
         'Shape: "presentation": {"format": name, "title": short title, "mark_note": what the '
         'marker points at, "request": {...}}',
+        "Where it points: when the question is about one part of something you read (a line, "
+        'a function, a setting, a row), add "points_at": [{"ref": "tool:<call id>", "quote": '
+        "the line or lines it is about, copied exactly}] (at most 3; leave out quote to point "
+        "at the whole read). This works with or without a presentation. Code finds the lines "
+        "by their text and links them; a quote it cannot find, or finds in several places, is "
+        "dropped.",
         "Formats:",
     ]
     for h in handlers():

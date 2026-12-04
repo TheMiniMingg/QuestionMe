@@ -710,15 +710,25 @@ class PointInTimeConnector:
                 shown,
             )
         self.served.append(ServedRead(locator, read, provenance, as_of))
-        return make_item(
-            kind=item.source.kind,
-            locator=read,
-            raw=json.dumps(data, indent=1, ensure_ascii=False, default=str),
-            title=item.source.title,
-            as_of=as_of,
-            media_type="application/json",
-            data=data if isinstance(data, (dict, list)) else None,
-            truncated=item.truncated,
+        return self._read_at_moment(
+            make_item(
+                kind=item.source.kind,
+                locator=read,
+                raw=json.dumps(data, indent=1, ensure_ascii=False, default=str),
+                title=item.source.title,
+                as_of=as_of,
+                media_type="application/json",
+                data=data if isinstance(data, (dict, list)) else None,
+                truncated=item.truncated,
+            )
+        )
+
+    def _read_at_moment(self, item: FetchedItem) -> FetchedItem:
+        """The item as read at the moment: a replayed review weighs how old its data was
+        (``as_of`` against ``retrieved_at``), so the read is dated at the moment it replays,
+        not the day the replay runs."""
+        return item.model_copy(
+            update={"source": item.source.model_copy(update={"retrieved_at": self.cutoff})}
         )
 
     def _filter_text(
@@ -734,14 +744,16 @@ class PointInTimeConnector:
         if later:
             raise self._refuse(locator, f"the text names {len(later)} date(s) after the moment")
         self.served.append(ServedRead(locator, read, rule.provenance, item.source.as_of))
-        return make_item(
-            kind=item.source.kind,
-            locator=read,
-            raw=text,
-            title=item.source.title,
-            as_of=item.source.as_of
-            if item.source.as_of is None or item.source.as_of <= self.cutoff
-            else None,
-            media_type=item.media_type,
-            truncated=item.truncated,
+        return self._read_at_moment(
+            make_item(
+                kind=item.source.kind,
+                locator=read,
+                raw=text,
+                title=item.source.title,
+                as_of=item.source.as_of
+                if item.source.as_of is None or item.source.as_of <= self.cutoff
+                else None,
+                media_type=item.media_type,
+                truncated=item.truncated,
+            )
         )

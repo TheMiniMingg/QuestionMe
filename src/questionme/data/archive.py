@@ -2,7 +2,10 @@
 
 The archive holds every record (one JSON-lines file per table), the settings (which never
 contain secrets) and any other files in the data folder such as snapshot blobs. Secrets
-are never included: they live in the keychain or environment, not in the data folder.
+are never included: they live in the keychain or environment, not in the data folder. The
+one sign-in kept in the data folder, a broker's, is in ``trades/`` with the broker trades
+you imported, and that folder is never archived: trade data stays in the data folder
+(``questionme trades forget`` must leave no copy behind), and the broker can be read again.
 
 Export reads the database through its own read-only connection inside one transaction, so
 the copy is consistent even while the MCP server or scheduler is writing. Import adds what
@@ -62,6 +65,11 @@ EXCLUDED_TOP_LEVEL = frozenset(
         "tmp",
     }
 )
+
+#: Top-level folders never archived and never restored from an archive (an archive made
+#: before they were left out may hold them; they are skipped): imported broker trades and
+#: the broker sign-in (``trades``), and model-written code's scratch (``sandbox``).
+NOT_ARCHIVED = frozenset({"trades", "sandbox"})
 
 MAX_MEMBER_BYTES = 1 << 30  # 1 GiB
 MAX_TOTAL_BYTES = 8 << 30  # 8 GiB
@@ -153,7 +161,7 @@ def _data_files(base: Path) -> Iterator[tuple[str, Path]]:
         here = Path(root)
         rel_root = here.relative_to(base)
         if rel_root == Path("."):
-            dirs[:] = [d for d in dirs if d not in EXCLUDED_TOP_LEVEL]
+            dirs[:] = [d for d in dirs if d not in EXCLUDED_TOP_LEVEL | NOT_ARCHIVED]
             files = [f for f in files if f not in EXCLUDED_TOP_LEVEL]
         dirs[:] = [d for d in dirs if not (here / d).is_symlink()]
         for name in files:
@@ -311,9 +319,11 @@ def read_archive(path: Path) -> _Archive:
 
         files: dict[str, bytes] = {}
         for rel, digest in dict(manifest.get("files", {})).items():
-            _safe_member(rel)
+            top = _safe_member(rel).parts[0]
+            if top in NOT_ARCHIVED:
+                continue  # an older archive's copy of trades or scratch: never restored
             files[rel] = checked(f"files/{rel}", str(digest))
-            if PurePosixPath(rel).parts[0] in EXCLUDED_TOP_LEVEL:
+            if top in EXCLUDED_TOP_LEVEL:
                 raise ArchiveError(f"archive file {rel!r} would overwrite QuestionMe's own data")
     return _Archive(manifest, records, settings, files, settings_error)
 
