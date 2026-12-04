@@ -58,6 +58,7 @@ from questionme.schemas import (
     Question,
     Review,
     ReviewBudget,
+    ReviewStatus,
     TargetKind,
 )
 from questionme.store import Store
@@ -307,7 +308,12 @@ def run_pr_check(
                 (q.provenance.model for q in questions), config.model.model
             )
             if done.error:
-                notes.append(f"The review stopped early: {done.error}")
+                # A finished review with an error had a step fail; its error says which.
+                notes.append(
+                    done.error
+                    if done.status is ReviewStatus.DONE
+                    else f"The review stopped early: {done.error}"
+                )
             return PRCheckResult(
                 pr=pr,
                 diff=diff,

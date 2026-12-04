@@ -184,6 +184,8 @@ never reads "checked, nothing material" on a partial look.
 | Spend caps | `BudgetMeter` refuses calls once the review's budget is spent |
 | Questions name what is involved | the specificity gate sends a question that points at a group ("several models", "at least four trades") or does not say what it could cause back to the model once to name the members and the effect; a rewrite is kept only if it is more specific, at most 6 per review |
 | Your priorities set the floor | the priority gate raises a question touching one of your `priorities` to its `min_severity` (never lowers); `config/priorities.py` |
+| A failed step is never "nothing found" | a model step that errors, refuses, fills its context window or never validates is named in the review's `error` ("Incomplete: ..."), with any concern left without a question; a failed concern-proposing step leaves the review's domains not finished; with nothing to show, the review is `failed` (so a schedule reports it, and a failed weekly deep review does not count as that week's), and a scheduled digest also reports a finished review with a failed step |
+| One bad answer does not lose every question | all questions are written in one call, so a failed call is tried again in halves and a concern the model skipped (or wrote blank or invalid) is asked once more on its own, at most 4 extra calls (`ASK_RETRIES`); a question about something no tool verified gets the concern as its labelled premise when the model leaves it out |
 
 The transparency log for each review (every tool call, every gate decision, questions held
 back by the attention budget) is written to `<data folder>/review-logs/<review id>.json`.
