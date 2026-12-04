@@ -103,7 +103,9 @@ class ComparisonHandler(FormatHandler):
     )
     request_help = (
         '{"left": {"label": str, "ref": ref, "path": path to a record or value}, '
-        '"right": {same}, "keys": [str]|null, "highlight": [key]|null}'
+        '"right": {same}, "keys": [str]|null, "highlight": [key]|null, "labels": {key or text '
+        "value: name}|null (names in the question's language for keys and values that are "
+        "code fields or English words)}"
     )
     request_model = ComparisonRequest
     spec_model = ComparisonSpec
