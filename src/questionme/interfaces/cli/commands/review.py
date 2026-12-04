@@ -76,6 +76,49 @@ def _print_review(view: dict[str, Any]) -> None:
 
 #: The last ``questionme questions`` list, so ``respond 2 up`` means the second one shown
 #: there even if new questions arrived since.
+#: Locator prefix -> the ``settings.connectors`` list that allows reading it.
+ALLOWLISTS = (
+    ("file:", "files_roots"),
+    ("git:", "git_repos"),
+    ("github:", "github_repos"),
+    ("https://", "web_domains"),
+)
+
+
+def unreadable_note(locator: str) -> str | None:
+    """A note when no connector the settings allow can read ``locator``.
+
+    Such a review sees only what was typed (its intent and angle), so it asks for context
+    instead of reviewing. The user is told before it runs, with the setting that allows it.
+    """
+    from urllib.parse import urlsplit
+
+    field = next((f for prefix, f in ALLOWLISTS if locator.startswith(prefix)), None)
+    if field is None:
+        return None
+    try:
+        from questionme.config.settings import load_settings, settings_path
+        from questionme.connectors.registry import build_registry
+
+        settings = load_settings()
+        if build_registry(settings.connector_settings()).can_read(locator):
+            return None
+        where = settings_path()
+    except Exception:  # a broken setting is reported by the review itself
+        return None
+    if field == "web_domains":
+        value = urlsplit(locator).hostname or locator
+    elif field == "github_repos":
+        value = "/".join(locator.removeprefix("github:").split("@")[0].split("/")[:2])
+    else:
+        value = locator.split(":", 1)[1].split("@")[0]
+    return (
+        f"Note: QuestionMe is not allowed to read {locator}, so this review sees only what "
+        f'you typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, '
+        "then review again."
+    )
+
+
 LAST_LIST = "last-questions.json"
 
 
@@ -199,6 +242,9 @@ def review(
         t = service.resolve_target(
             store, target, kind=target_kind, declared_intent=intent, tags=list(tag or []) or None
         )
+        note = unreadable_note(t.locator)
+        if note:
+            typer.echo(note, err=True)
         rev = service.create_review(
             store,
             t,
