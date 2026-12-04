@@ -244,8 +244,9 @@ def setup(
         str | None,
         typer.Option(
             "--language",
-            help="Interface language: en or zh-CN (简体中文). Asked the first time when not "
-            "given; change it later with `questionme settings set language`.",
+            help="Interface language: en or zh-CN (简体中文). When not given, setup asks the "
+            "first time on a computer set to Chinese, and uses English otherwise; change it "
+            "later with `questionme settings set language`.",
         ),
     ] = None,
 ) -> None:
@@ -655,6 +656,7 @@ def setup(
         schedule=schedule,
         exams=exams,
         interactive=interactive,
+        model_works=not check_failed,
     )
     if check_failed:
         raise typer.Exit(1)
@@ -943,6 +945,7 @@ def _background_steps(
     schedule: bool,
     exams: bool | None,
     interactive: bool,
+    model_works: bool = True,
 ) -> None:
     from questionme.onboarding import steps
     from questionme.onboarding.doctor import Context, run_checks
@@ -982,7 +985,20 @@ def _background_steps(
         results.append(notifier)
     todo = steps.exams_to_take(settings, base) if exams is not False else {}
     to_take = sum(todo.values())
-    if to_take:
+    if to_take and not model_works:
+        # Every exam call would fail the same way, and a run that scores nothing reads as
+        # "not passed" until it is taken again.
+        results.append(
+            steps.StepResult(
+                "Exams",
+                False,
+                tr(
+                    "not started, because the test call failed. Fix the model or its key "
+                    "(run setup again), then `questionme exams run`"
+                ),
+            )
+        )
+    elif to_take:
         take = exams
         if take is None and interactive:
             take = typer.confirm(

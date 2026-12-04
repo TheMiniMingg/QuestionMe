@@ -221,6 +221,36 @@ def test_setup_check_failure_is_reported(keyring: MemoryKeyring, isolated_data_d
     assert "cap" in result.output
 
 
+def test_setup_starts_no_exams_after_a_failed_test_call(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every exam call would fail the same way as the test call (a missing or wrong key),
+    so setup used to start 435 doomed calls in the background and report them as running."""
+    from questionme.onboarding import steps
+
+    started: list[object] = []
+
+    def start(*args: object) -> steps.StepResult:
+        started.append(args)
+        return steps.StepResult("Exams", True, "running in the background")
+
+    monkeypatch.setattr(steps, "start_exams_in_background", start)
+    # Anthropic with no key anywhere: the test call fails before any network call.
+    result = invoke("setup", "--yes", "--provider", "anthropic", "--check", "--exams")
+    assert result.exit_code == 1
+    assert "Test call failed" in result.output
+    assert started == []
+    assert "not started, because the test call failed" in result.output
+    assert "questionme exams run" in result.output
+
+    # When the model works, the same step starts them.
+    settings = load_settings()
+    setup_cmd._background_steps(
+        settings, isolated_data_dir, claude=False, schedule=False, exams=True, interactive=False
+    )
+    assert len(started) == 1
+
+
 # -- data commands ------------------------------------------------------------------------
 
 

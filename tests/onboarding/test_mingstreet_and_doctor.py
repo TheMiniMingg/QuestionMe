@@ -125,6 +125,8 @@ def _ctx(tmp: Path, settings: Any, **kw: Any) -> doctor.Context:
         home=tmp,
         platform="linux",
         claude_code=kw.pop("claude_code", lambda: (False, None)),
+        # Claude Code is installed unless a test says otherwise.
+        claude_cli=kw.pop("claude_cli", lambda: "/usr/local/bin/claude"),
         **kw,
     )
 
@@ -145,6 +147,26 @@ def test_doctor_names_one_fix_for_each_problem(tmp_path: Path) -> None:
     for check in checks.values():
         if check.state in ("warn", "fail"):
             assert check.fix or check.name in ("Model key",), check
+
+
+def test_doctor_does_not_send_you_round_to_setup_without_a_claude_app(tmp_path: Path) -> None:
+    """With neither Claude Code nor the desktop app installed, setup has nothing to add
+    QuestionMe to, so "run setup" would only go round: say how to use it without Claude."""
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    checks = _by_name(doctor.run_checks(_ctx(tmp_path, settings, claude_cli=lambda: None)))
+    claude = checks["Claude"]
+    assert claude.state == "off"
+    assert "questionme open" in claude.detail
+    assert claude.fix is not None
+    assert "install Claude Code or the Claude desktop app" in claude.fix
+
+    # The desktop app alone counts as installed: setup can add QuestionMe to it.
+    from questionme.onboarding.claude import desktop_config_path
+
+    desktop_config_path(tmp_path, "linux").parent.mkdir(parents=True)
+    with_app = _by_name(doctor.run_checks(_ctx(tmp_path, settings, claude_cli=lambda: None)))
+    assert with_app["Claude"].state == "warn"
+    assert with_app["Claude"].fix == "questionme setup"
 
 
 def test_doctor_sees_claude_the_scheduler_and_a_stale_registration(tmp_path: Path) -> None:

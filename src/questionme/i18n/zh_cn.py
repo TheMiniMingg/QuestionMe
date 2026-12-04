@@ -842,6 +842,11 @@ MESSAGES: dict[str, str] = {
         "某个领域的测验通过之前，评审会跳过该领域。"
     ),
     "not taken yet: `questionme exams run`": "尚未进行：`questionme exams run`",
+    "not started, because the test call failed. Fix the model or its key (run setup again), "
+    "then `questionme exams run`": (
+        "没有开始，因为测试调用失败了。请先修好模型或它的密钥（再运行一次设置），"
+        "然后运行 `questionme exams run`"
+    ),
     "Health check (`questionme doctor` shows this any time):": (
         "运行检查（随时可用 `questionme doctor` 查看）："
     ),
@@ -961,6 +966,15 @@ MESSAGES: dict[str, str] = {
     "added to {apps}": "已添加到 {apps}",
     "QuestionMe is not added to Claude, so you cannot ask for reviews or answer there": (
         "QuestionMe 还没有添加到 Claude，所以无法在 Claude 中发起评审或回答问题"
+    ),
+    "neither Claude Code nor the Claude desktop app is installed here, so use QuestionMe "
+    "from the command line or its web page (`questionme open`)": (
+        "这台电脑上没有安装 Claude Code 或 Claude 桌面应用，所以请在命令行或网页"
+        "（`questionme open`）中使用 QuestionMe"
+    ),
+    "to use it from Claude: install Claude Code or the Claude desktop app, then run "
+    "`questionme setup`": (
+        "如果想在 Claude 中使用：先安装 Claude Code 或 Claude 桌面应用，再运行 `questionme setup`"
     ),
     "not installed: no morning digest, no follow-ups": "未安装：没有晨报，也没有跟进",
     "questionme setup (or `questionme schedule install`)": (
@@ -2576,10 +2590,12 @@ MESSAGES: dict[str, str] = {
         "仍在开启：{names}，下次同步会再次读取。用 `questionme trades disable` 关闭。"
     ),
     "{name} is not a webull_mcp source.": "{name} 不是 webull_mcp 来源。",
-    "The Webull app key or secret is not set (secrets {key} and {secret}): `questionme keys set` "
-    "or an environment variable.": (
-        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）：用 `questionme keys set` 或环境"
-        "变量设置。"
+    "The Webull app key or secret is not set (secrets {key} and {secret}). Run `questionme "
+    "trades enable {name} --kind webull_mcp` again in a terminal to store them in the keychain, "
+    "or set them as environment variables.": (
+        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）。请在终端中再运行一次 "
+        "`questionme trades enable {name} --kind webull_mcp`，把它们存入钥匙串，"
+        "或者把它们设为环境变量。"
     ),
     "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it waits up "
     "to {minutes} minutes). The token is kept in QuestionMe's data folder.": (

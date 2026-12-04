@@ -10,6 +10,7 @@
 #
 # Arguments after `sh -s --` go to `questionme setup`, for example:
 #   curl -LsSf .../install.sh | sh -s -- --provider openai
+# With `--yes` among them, setup asks nothing, so it also runs where there is no terminal.
 #
 # Settings, all optional:
 #   QUESTIONME_VERSION=v0.1.2   install this release tag, branch or commit (default: latest
@@ -112,12 +113,21 @@ main() {
   say "installed: $("$QM" --version)"
 
   # --- setup --------------------------------------------------------------------------------
+  # `--yes` (or `-y`) among the arguments means setup asks nothing, so it needs no terminal.
+  asks_nothing=""
+  for arg in "$@"; do
+    case "$arg" in --yes | -y) asks_nothing=1 ;; esac
+  done
+
   if [ -n "${QUESTIONME_NO_SETUP:-}" ]; then
     say "skipping setup. Run \`questionme setup\` when you are ready."
   elif (exec </dev/tty) 2>/dev/null; then
     say "running \`questionme setup\` (run it again at any time)"
     # `curl | sh` gives this script the download as its input, so setup reads the terminal.
     "$QM" setup "$@" </dev/tty || setup_status=$?
+  elif [ -n "$asks_nothing" ]; then
+    say "running \`questionme setup\` without questions (--yes)"
+    "$QM" setup "$@" </dev/null || setup_status=$?
   else
     say "no terminal to ask questions in, so setup did not run. Run \`questionme setup\` next."
   fi

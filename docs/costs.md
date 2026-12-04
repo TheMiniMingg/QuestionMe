@@ -89,7 +89,7 @@ by skipping the topic, which is not what you want. Check `questionme exams` afte
 ## See what you actually spent
 
 ```sh
-questionme data costs          # this month by model (--month 2026-11 for another)
+questionme costs               # this month by model (--month 2026-11 for another)
 questionme models              # each review step's model and what it cost this month
 questionme caps                # every limit, and this month's spend against the cap
 questionme schedule status     # the health line, with the same spend

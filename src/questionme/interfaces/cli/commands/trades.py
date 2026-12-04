@@ -333,10 +333,12 @@ def webull_signin_cmd(
     if not key or not secret:
         _fail(
             tr(
-                "The Webull app key or secret is not set (secrets {key} and {secret}): "
-                "`questionme keys set` or an environment variable.",
+                "The Webull app key or secret is not set (secrets {key} and {secret}). Run "
+                "`questionme trades enable {name} --kind webull_mcp` again in a terminal to "
+                "store them in the keychain, or set them as environment variables.",
                 key=repr(cfg.key_secret),
                 secret=repr(cfg.secret_secret),
+                name=name,
             ),
             2,
         )

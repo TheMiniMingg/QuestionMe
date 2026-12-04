@@ -35,6 +35,11 @@ Anything after `sh -s --` is passed to `questionme setup`:
 curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh -s -- --provider openai
 ```
 
+Setup asks its questions in the terminal. Where there is none (a script or a container),
+it runs only when you pass `--yes`, which asks nothing and uses your flags and what it
+detects: for example `sh -s -- --yes --provider anthropic --language zh-CN`, with the key
+in `ANTHROPIC_API_KEY`.
+
 Set these before `sh` to change what it does:
 
 | Setting | What it does |
@@ -124,12 +129,14 @@ answers and settings stay in your data folder and are not touched.
 ## Uninstalling
 
 ```sh
-questionme schedule uninstall          # stop the background jobs
+questionme schedule uninstall              # stop the background jobs
+questionme backup unschedule               # stop scheduled backups, if you set them up
 claude mcp remove --scope user questionme  # if setup added it to Claude Code
-uv tool uninstall questionme           # or: pipx uninstall questionme
+uv tool uninstall questionme               # or: pipx uninstall questionme
 ```
 
-Setup also adds a `questionme` entry under `mcpServers` in the Claude desktop app's
+Run the `questionme` lines before `uv tool uninstall`, which removes the command. Setup
+also adds a `questionme` entry under `mcpServers` in the Claude desktop app's
 `claude_desktop_config.json`; remove that entry if you added QuestionMe there. Your data
 folder (`questionme info` shows where) and the keychain entries under the service name
 `questionme` are kept until you delete them; [costs.md](costs.md#removing-it-completely)

@@ -65,6 +65,8 @@ class Context:
     now: datetime | None = None
     online: bool = False
     claude_code: Callable[[], tuple[bool, list[str] | None]] | None = None
+    claude_cli: Callable[[], str | None] | None = None
+    """Finds the ``claude`` command (None when Claude Code is not installed)."""
     scheduler_loaded: Callable[[], bool | None] | None = None
     """Asks launchd or systemd whether the scheduler is loaded; None skips that question."""
 
@@ -553,6 +555,21 @@ def _claude(ctx: Context) -> Check:
     if where:
         return Check(
             "Claude", "ok", tr("added to {apps}", apps=tr(" and ").join(tr(x) for x in where))
+        )
+    find_cli = ctx.claude_cli or (lambda: claude.find_claude_cli(ctx.home))
+    if not desktop_installed and find_cli() is None:
+        # Setup cannot add it to an app that is not there, so "run setup" would go round.
+        return Check(
+            "Claude",
+            "off",
+            tr(
+                "neither Claude Code nor the Claude desktop app is installed here, so use "
+                "QuestionMe from the command line or its web page (`questionme open`)"
+            ),
+            tr(
+                "to use it from Claude: install Claude Code or the Claude desktop app, then run "
+                "`questionme setup`"
+            ),
         )
     return Check(
         "Claude",
