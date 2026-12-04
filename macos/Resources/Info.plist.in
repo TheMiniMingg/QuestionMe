@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>QuestionMe</string>
+	<key>CFBundleName</key>
+	<string>QuestionMe</string>
+	<key>CFBundleExecutable</key>
+	<string>QuestionMe</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.theminimingg.questionme</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@BUILD@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>QuestionMe is open source under the MIT License.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- The questions page is served on this Mac only, over http://127.0.0.1. -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<!-- The QuestionMe version this app installs and needs at least. -->
+	<key>QMEngineVersion</key>
+	<string>@ENGINE_VERSION@</string>
+	<!-- What install.sh installs: a release tag, or a commit for test builds. -->
+	<key>QMInstallRef</key>
+	<string>@INSTALL_REF@</string>
+</dict>
+</plist>

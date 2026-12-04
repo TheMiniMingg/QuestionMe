@@ -1,0 +1,194 @@
+import AppKit
+import QuestionMeCore
+import SwiftUI
+import WebKit
+
+/// Runs `questionme web --no-open` for the app's window: the same local page as
+/// `questionme open`, on this Mac only, behind a one-time login link.
+@MainActor
+final class PageServer: ObservableObject {
+    @Published private(set) var url: URL?
+    @Published private(set) var problem: String?
+    /// Bumped to reload the page (after a language change, for example).
+    @Published var reloadToken = 0
+    /// A page to show next, such as "/settings"; cleared once shown.
+    @Published var pendingPath: String?
+    private var process: Process?
+
+    var isRunning: Bool { process?.isRunning == true }
+
+    func start(command: URL, environment: [String: String]) {
+        if isRunning { return }
+        url = nil
+        problem = nil
+        let process = Process()
+        process.executableURL = command
+        process.arguments = CLI.webPage
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.standardInput = FileHandle.nullDevice
+        process.terminationHandler = { ended in
+            Task { @MainActor in AppModel.shared.page.ended(ended) }
+        }
+        do {
+            try process.run()
+        } catch {
+            problem = error.localizedDescription
+            return
+        }
+        self.process = process
+        let reader = pipe.fileHandleForReading
+        // Read everything it prints until it ends: a full pipe would stop the page.
+        DispatchQueue.global(qos: .userInitiated).async {
+            var seen = ""
+            var found = false
+            while true {
+                let chunk = reader.availableData
+                if chunk.isEmpty { break }
+                guard !found else { continue }
+                seen += String(decoding: chunk, as: UTF8.self)
+                if let link = WebPageLink.find(in: seen) {
+                    found = true
+                    Task { @MainActor in AppModel.shared.page.url = link }
+                } else if seen.count > 20_000 {
+                    seen = String(seen.suffix(2_000))
+                }
+            }
+            if !found {
+                let text = seen
+                Task { @MainActor in
+                    AppModel.shared.page.problem = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+        }
+    }
+
+    fileprivate func ended(_ ended: Process) {
+        guard ended === process else { return }
+        process = nil
+        url = nil
+    }
+
+    func stop() {
+        process?.terminate()
+        process = nil
+        url = nil
+    }
+
+    /// The same page at another path, once logged in (for "Open display settings").
+    func show(path: String) {
+        pendingPath = path
+    }
+}
+
+/// The page, in a web view. Links that leave the page (GitHub, an editor link to a line of
+/// code) open in their own app instead.
+struct PageWebView: NSViewRepresentable {
+    let url: URL
+    let reloadToken: Int
+    @Binding var pendingPath: String?
+    let onFailure: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        // The login cookie lives only as long as the window: nothing is kept on disk.
+        configuration.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
+        view.allowsBackForwardNavigationGestures = true
+        context.coordinator.loaded = url
+        context.coordinator.token = reloadToken
+        view.load(URLRequest(url: url))
+        return view
+    }
+
+    func updateNSView(_ view: WKWebView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        if coordinator.loaded != url {
+            coordinator.loaded = url
+            coordinator.loggedIn = false
+            view.load(URLRequest(url: url))
+        } else if coordinator.token != reloadToken {
+            coordinator.token = reloadToken
+            view.reload()
+        }
+        coordinator.showPending(in: view)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var parent: PageWebView
+        var loaded: URL?
+        var token = 0
+        var loggedIn = false
+
+        init(_ parent: PageWebView) { self.parent = parent }
+
+        func showPending(in view: WKWebView) {
+            guard loggedIn, let path = parent.pendingPath else { return }
+            var parts = URLComponents(url: parent.url, resolvingAgainstBaseURL: false)
+            parts?.path = path
+            parts?.query = nil
+            if let target = parts?.url { view.load(URLRequest(url: target)) }
+            DispatchQueue.main.async { self.parent.pendingPath = nil }
+        }
+
+        func webView(
+            _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let target = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if WebPageLink.isOwnPage(target, page: parent.url) || target.scheme == "about" {
+                decisionHandler(.allow)
+                return
+            }
+            Self.leave(to: target)
+            decisionHandler(.cancel)
+        }
+
+        func webView(
+            _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            if let target = navigationAction.request.url { Self.leave(to: target) }
+            return nil
+        }
+
+        /// A link off the page: see `ExternalLink` for what opens, what is only shown in
+        /// the Finder, and what is ignored.
+        static func leave(to target: URL) {
+            switch ExternalLink.action(for: target) {
+            case .open: NSWorkspace.shared.open(target)
+            case .reveal: NSWorkspace.shared.activateFileViewerSelecting([target])
+            case .ignore: break
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if let current = webView.url, WebPageLink.isOwnPage(current, page: parent.url) {
+                loggedIn = true
+                showPending(in: webView)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+            withError error: Error
+        ) {
+            // The page stopped (two hours unused, or it was ended): start it again.
+            let code = (error as NSError).code
+            if code == NSURLErrorCannotConnectToHost || code == NSURLErrorNetworkConnectionLost {
+                parent.onFailure()
+            }
+        }
+    }
+}

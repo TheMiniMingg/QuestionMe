@@ -126,8 +126,10 @@ for d in metadata.distributions():
   say "installing $WHAT"
   # --force replaces an earlier install, so running this again updates QuestionMe, and
   # --refresh-package fetches the source again rather than reusing a cached build of it.
-  "$UV" tool install --force --refresh-package questionme --python "$PYTHON_VERSION" \
-    "questionme @ $SOURCE"
+  # --compile-bytecode does now, once, what the first run of each command would otherwise
+  # do: the first page or review then starts in seconds, not a minute.
+  "$UV" tool install --force --refresh-package questionme --compile-bytecode \
+    --python "$PYTHON_VERSION" "questionme @ $SOURCE"
 
   if [ -n "$addons" ]; then
     tab=$(printf '\t')

@@ -30,6 +30,12 @@ coverage.xml
 .nox/
 .ipynb_checkpoints/
 
+# --- The Mac app (macos/) ---------------------------------------------------
+/macos/.build/
+/macos/.swiftpm/
+/macos/build/
+*.dmg
+
 # --- Editors and OS -------------------------------------------------------
 .DS_Store
 .idea/

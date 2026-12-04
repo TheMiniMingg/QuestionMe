@@ -260,9 +260,14 @@ def run(
     Without pack ids each model takes the exams it has not passed yet."""
     import secrets as _random
 
+    from questionme.config.paths import data_dir
     from questionme.config.secrets import SecretStore
+    from questionme.exams.running import exams_lock, exams_running
     from questionme.exams.standing import current_exams
 
+    if exams_running(data_dir()):
+        typer.echo(_already_running())
+        return
     settings, choices = _review_models()
     packs = _exam_packs(pack)
     exams = current_exams(packs)
@@ -327,20 +332,25 @@ def run(
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
     outcome = _Outcome()
-    for choice, todo in plan:
-        if len(plan) > 1:
-            typer.echo("\n" + tr("Exams for {model}:", model=choice.label))
-        _take(
-            settings,
-            secret_store,
-            choice,
-            inners[choice.provider],
-            todo,
-            exams,
-            items,
-            run_seed,
-            outcome,
-        )
+    with exams_lock(data_dir()) as free:
+        if not free:
+            # Another run (from setup, the Mac app or another terminal) started meanwhile.
+            typer.echo(_already_running())
+            return
+        for choice, todo in plan:
+            if len(plan) > 1:
+                typer.echo("\n" + tr("Exams for {model}:", model=choice.label))
+            _take(
+                settings,
+                secret_store,
+                choice,
+                inners[choice.provider],
+                todo,
+                exams,
+                items,
+                run_seed,
+                outcome,
+            )
     typer.echo(
         "\n"
         + (
@@ -376,6 +386,10 @@ def run(
             typer.echo(note.strip(), err=True)
     if outcome.failed:
         raise typer.Exit(code=1)
+
+
+def _already_running() -> str:
+    return tr("The exams are already running. `questionme exams` shows each result as it finishes.")
 
 
 class _Outcome:
