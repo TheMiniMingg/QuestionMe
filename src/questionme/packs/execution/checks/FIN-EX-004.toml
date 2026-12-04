@@ -1,13 +1,13 @@
 id = "FIN-EX-004"
 title = "Orders placed in the opening minutes"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["costs_and_fills", "market_structure"]
 sources = ["mcinish-wood-1992", "harris-2003", "chan-chung-johnson-1995"]
 
 [applies_when]
-text = "Orders are scheduled or placed near the open (or the close), by a person, a schedule or an agent."
+text = "Orders are scheduled or placed near the open, by a person, a schedule or an agent."
 target_tags = ["execution", "scheduler", "trade"]
 
 [[context_needed]]

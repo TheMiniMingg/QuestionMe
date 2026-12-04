@@ -1,10 +1,10 @@
 id = "FIN-DV-008"
-title = "Implied volatility backed out of stale or wide quotes"
-version = "0.1.0"
+title = "Implied volatility backed out of stale, wide or mismatched prices"
+version = "0.2.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["pricing_models"]
-sources = ["hull-2021", "mayhew-2002"]
+sources = ["hull-2021", "mayhew-2002", "hentschel-2003", "wallmeier-2024", "boyle-byoun-park-2002"]
 
 [applies_when]
 text = "Implied volatility, Greeks or expected moves are computed from option quotes and drive a decision."
@@ -22,23 +22,29 @@ type = "float"
 source = "tool"
 description = "Bid-ask spread as a fraction of the mid price for the quote used."
 
+[[context_needed]]
+fact = "underlying_time_gap_seconds"
+type = "float"
+source = "tool"
+description = "Gap between the time of the option quote and the time of the underlying price used with it, in seconds (an option quote at 4:15 p.m. paired with a 4:00 p.m. close is 900)."
+
 [investigate]
 steps = [
-  "Find the quote timestamp and the bid and ask used for each IV.",
+  "Find the quote timestamp, the bid and ask, and the timestamp of the underlying price used for each IV.",
   "Recompute IV at the bid and at the ask in the sandbox and report the range.",
 ]
 calcs = ["implied_volatility", "iv_bid_ask_range"]
 
 [trigger]
-expr = "quote_age_seconds > 900 or spread_pct_of_mid > 0.2"
-text = "The quote is over 15 minutes old or its spread is over 20% of mid, so the implied volatility is poorly pinned down."
-basis = "Implied volatility from stale or wide quotes is unreliable [@mayhew-2002] [@hull-2021]. Design choice: a quote older than 900 seconds (15 minutes, the usual delay on free quote feeds) or a spread wider than 0.2 of the mid."
+expr = "quote_age_seconds > 900 or spread_pct_of_mid > 0.2 or underlying_time_gap_seconds > 60"
+text = "The quote is over 15 minutes old, its spread is over 20% of mid, or the underlying price comes from more than a minute away, so the implied volatility is poorly pinned down."
+basis = "Implied volatility from stale or wide quotes is unreliable, because small errors in the option price become large errors in implied volatility [@mayhew-2002] [@hull-2021] [@hentschel-2003]; option and underlying prices taken at different moments add noise and bias [@wallmeier-2024] [@boyle-byoun-park-2002]. Design choice: a quote older than 900 seconds (15 minutes, the usual delay on free quote feeds), a spread wider than 0.2 of the mid, or an underlying price more than 60 seconds from the option quote (a one-minute gap already distorts implied volatility spreads in Wallmeier's data)."
 
 [finding]
-pattern = "The quote behind this implied volatility is {quote_age_seconds} seconds old with a spread of {spread_pct_of_mid} of mid; IV at the bid and at the ask is in the evidence."
+pattern = "The quote behind this implied volatility is {quote_age_seconds} seconds old with a spread of {spread_pct_of_mid} of mid, and the underlying price is {underlying_time_gap_seconds} seconds away from it; IV at the bid and at the ask is in the evidence."
 
 [question]
-pattern = "Given how wide the IV range is between bid and ask, should decisions from this contract wait for a fresher or tighter quote?"
+pattern = "Given how much the implied volatility moves between bid and ask, and between the two price times, should decisions from this contract wait for fresher, tighter and matched prices?"
 why_it_matters = "With wide or stale quotes, the choice of bid, ask or mid moves implied volatility enough to change rankings and expected moves."
 
 [resolving_evidence]
@@ -48,6 +54,11 @@ text = "IV computed from a fresh quote with a tight spread, or the decision show
 fact = "spread_pct_of_mid"
 change = "absolute"
 threshold = 0.1
+
+[[reopen]]
+fact = "underlying_time_gap_seconds"
+change = "absolute"
+threshold = 60
 
 [[fixtures]]
 name = "40% wide quote"
@@ -62,7 +73,12 @@ facts = { quote_age_seconds = 3600.0, spread_pct_of_mid = 0.05 }
 [[fixtures]]
 name = "fresh tight quote"
 expect = "clear"
-facts = { quote_age_seconds = 20.0, spread_pct_of_mid = 0.04 }
+facts = { quote_age_seconds = 20.0, spread_pct_of_mid = 0.04, underlying_time_gap_seconds = 2.0 }
+
+[[fixtures]]
+name = "fresh option quote against the 4 p.m. close"
+expect = "triggered"
+facts = { quote_age_seconds = 20.0, spread_pct_of_mid = 0.04, underlying_time_gap_seconds = 900.0 }
 
 [[fixtures]]
 name = "timestamp missing on tight quote"

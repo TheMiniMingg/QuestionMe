@@ -1,6 +1,6 @@
 id = "FIN-BT-005"
 title = "Costs missing or never checked against real fills"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["costs_and_baselines"]
@@ -17,10 +17,16 @@ source = "tool"
 description = "Whether commissions, spreads and slippage are deducted."
 
 [[context_needed]]
+fact = "real_fills_available"
+type = "bool"
+source = "tool"
+description = "Whether real or broker paper fills exist for this strategy, or for similar orders in the same instruments, to check the cost model against."
+
+[[context_needed]]
 fact = "cost_model_checked_against_fills"
 type = "bool"
 source = "tool"
-description = "Whether the cost model was compared with real fills (when any exist)."
+description = "Whether the cost model was compared with those fills."
 
 [investigate]
 steps = [
@@ -31,12 +37,12 @@ steps = [
 calcs = ["realised_cost", "cost_sensitivity"]
 
 [trigger]
-expr = "not costs_modelled or not cost_model_checked_against_fills"
-text = "Costs are missing, or the assumed costs were never checked against real fills."
+expr = "not costs_modelled or (real_fills_available and not cost_model_checked_against_fills)"
+text = "Costs are missing, or fills exist and the assumed costs were never checked against them."
 basis = "Many anomalies lose their profits after realistic costs [@novy-marx-velikov-2016] [@chen-velikov-2023], and modelled costs should be checked against the trader's own fills [@frazzini-israel-moskowitz-2018]."
 
 [finding]
-pattern = "Costs modelled: {costs_modelled}. Checked against real fills: {cost_model_checked_against_fills}. Results under realised costs are in the evidence where fills exist."
+pattern = "Costs modelled: {costs_modelled}. Real fills available: {real_fills_available}. Checked against them: {cost_model_checked_against_fills}. Results under realised costs are in the evidence where fills exist."
 
 [question]
 pattern = "At the cost level shown in the evidence, is this strategy still worth running, and at what cost per trade would you stop?"
@@ -49,6 +55,10 @@ text = "A cost model fitted to real fills and results rerun with it."
 fact = "cost_model_checked_against_fills"
 change = "any"
 
+[[reopen]]
+fact = "real_fills_available"
+change = "any"
+
 [[fixtures]]
 name = "no costs"
 expect = "triggered"
@@ -57,12 +67,17 @@ facts = { costs_modelled = false }
 [[fixtures]]
 name = "flat assumed cost never checked"
 expect = "triggered"
-facts = { costs_modelled = true, cost_model_checked_against_fills = false }
+facts = { costs_modelled = true, real_fills_available = true, cost_model_checked_against_fills = false }
 
 [[fixtures]]
 name = "fitted to real fills"
 expect = "clear"
-facts = { costs_modelled = true, cost_model_checked_against_fills = true }
+facts = { costs_modelled = true, real_fills_available = true, cost_model_checked_against_fills = true }
+
+[[fixtures]]
+name = "new strategy, no fills to check against yet"
+expect = "clear"
+facts = { costs_modelled = true, real_fills_available = false }
 
 [[fixtures]]
 name = "cost model exists, check unknown"

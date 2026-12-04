@@ -1,6 +1,6 @@
 id = "FIN-MN-013"
 title = "A probability density that does not add up to one or goes negative"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["calculus_and_approximation", "numerical_methods"]
@@ -39,7 +39,7 @@ basis = "An implied density must be non-negative and integrate to 1; butterfly a
 pattern = "Integral of the density: {density_integral}. Lowest density relative to the peak: {min_density_ratio}."
 
 [question]
-pattern = "When the implied distribution needs smoothing, which quotes should be trusted more: the wings or the at-the-money strikes?"
+pattern = "Which probabilities from this distribution drive decisions, and do they lean on the tails, where the data pins it down least?"
 why_it_matters = "Butterfly arbitrage in the quotes, sparse strikes or a coarse grid produce negative densities and probabilities that do not add up; probabilities read from such a density are wrong in ways that look precise."
 
 [resolving_evidence]
