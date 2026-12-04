@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import copy
+import logging
 import time
 from typing import Any
 
@@ -26,6 +27,8 @@ from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pric
 from questionme.models.errors import ModelTransportError
 from questionme.models.pricing import PriceTable
 from questionme.models.structured import parse_structured
+
+log = logging.getLogger(__name__)
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 # Named explicitly so a stray ANTHROPIC_BASE_URL in the environment can never send the key
@@ -72,12 +75,14 @@ class AnthropicProvider:
         if request.system:
             kwargs["system"] = request.system
         if request.response_schema is not None:
-            kwargs["output_config"] = {
-                "format": {
-                    "type": "json_schema",
-                    "schema": anthropic_schema(request.response_schema),
-                }
-            }
+            try:
+                wire = anthropic_schema(request.response_schema)
+            except (ValueError, TypeError, KeyError) as exc:
+                # A schema the API cannot take is not a reason to fail the call: the prompt
+                # asks for JSON too, and the answer is checked against the schema here.
+                log.warning("structured output not requested for %s: %s", request.purpose, exc)
+            else:
+                kwargs["output_config"] = {"format": {"type": "json_schema", "schema": wire}}
         if request.timeout_s is not None:
             kwargs["timeout"] = request.timeout_s
         started = time.monotonic()
@@ -140,16 +145,25 @@ def anthropic_schema(schema: dict[str, Any]) -> dict[str, Any]:
     The SDK's ``transform_schema`` closes every object (``additionalProperties: false``),
     turns ``oneOf`` into ``anyOf`` and moves unsupported keywords (lengths, ranges, defaults)
     into the description. It refuses a value with no type at all (a free-form JSON field),
-    which the API cannot express either, so such a value is asked for as JSON text; the
-    reader of that field decodes it. Validation still uses the original schema.
+    and it closes a map with no listed keys (``dict[str, X]``), after which the only answer
+    the API allows is ``{}``. Both are asked for as JSON text instead, and the reader of the
+    field decodes it (:func:`questionme.models.structured.decode_json_text`). Validation
+    still uses the original schema.
     """
     return anthropic.transform_schema(_type_free_values(copy.deepcopy(schema)))
+
+
+def _open_map(node: dict[str, Any]) -> bool:
+    """An object with no listed keys (a ``dict[str, X]`` field). Closed with
+    ``additionalProperties: false`` and no properties, the only answer the API allows is
+    ``{}``, so it is asked for as JSON text too."""
+    return node.get("type") == "object" and not node.get("properties")
 
 
 def _type_free_values(node: Any) -> Any:
     if not isinstance(node, dict):
         return node
-    if not any(key in node for key in _TYPED) and "properties" not in node:
+    if (not any(key in node for key in _TYPED) and "properties" not in node) or _open_map(node):
         described = node.get("description")
         note = f"{described} {_ANY_VALUE_NOTE}" if described else _ANY_VALUE_NOTE
         out: dict[str, Any] = {"type": "string", "description": note}

@@ -54,6 +54,21 @@ def parse_structured(text: str, schema: dict[str, JSONValue]) -> dict[str, JSONV
     return value
 
 
+def decode_json_text(value: Any) -> Any:
+    """``value`` decoded when it is JSON text for an object or list, else unchanged.
+
+    Providers that cannot express a free-form object in structured output (Anthropic) are
+    asked for such a field as JSON text; fields that take free-form objects decode it with
+    this in a ``mode="before"`` validator.
+    """
+    if isinstance(value, str) and value.strip()[:1] in ("{", "["):
+        try:
+            return json.loads(value)
+        except (ValueError, RecursionError):
+            return value
+    return value
+
+
 def example_for(schema: dict[str, Any]) -> Any:
     """A small value that satisfies simple schemas (used by the mock provider)."""
     if "const" in schema:

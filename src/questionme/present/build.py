@@ -9,11 +9,11 @@ as plain text instead.
 from __future__ import annotations
 
 import contextlib
-import json
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from questionme.models.structured import decode_json_text
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats import get_handler, handlers
 from questionme.review.untrusted import clean
@@ -37,10 +37,7 @@ class PresentationOut(BaseModel):
     @field_validator("request", mode="before")
     @classmethod
     def _decode_json_text(cls, v: Any) -> Any:
-        if isinstance(v, str) and v.strip()[:1] in ("{", "["):
-            with contextlib.suppress(ValueError, RecursionError):
-                return json.loads(v)
-        return v
+        return decode_json_text(v)
 
     @field_validator("format", "title", "mark_note", mode="before")
     @classmethod

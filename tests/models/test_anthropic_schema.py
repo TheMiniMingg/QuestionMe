@@ -85,6 +85,8 @@ def anthropic_problems(schema: dict[str, Any]) -> list[str]:
         if node.get("type") == "object" or "properties" in node:
             if node.get("additionalProperties") is not False:
                 problems.append(f"{where}: object without additionalProperties false")
+            if not node.get("properties"):
+                problems.append(f"{where}: object with no keys (the API allows only {{}})")
             required = set(node.get("required", []))
             for name, sub in node.get("properties", {}).items():
                 optional += name not in required
@@ -173,3 +175,38 @@ def test_a_presentation_request_may_arrive_as_an_object_or_as_json_text() -> Non
     assert as_object.request == as_text.request == {"ref": "a"}
     broken = PresentationOut.model_validate({"format": "chart", "request": "{not json"})
     assert broken.request == "{not json"  # left for the format's handler to refuse
+
+
+def test_a_schema_the_api_cannot_take_is_left_out_not_fatal() -> None:
+    odd = {"type": "object", "properties": {"x": {"enum": [{"a": 1}]}}, "required": ["x"]}
+    http, seen = mock_http(lambda r: anthropic_sse(json.dumps({"x": {"a": 1}})))
+    provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=0, http_client=http)
+    request = ModelRequest(
+        model="claude-opus-5-5",
+        purpose="test",
+        messages=[Message(role="user", content="hello")],
+        response_schema=odd,
+    )
+    out = asyncio.run(provider.complete(request))
+    assert out.parsed == {"x": {"a": 1}}
+    assert "output_config" not in json.loads(seen[0].content)
+
+
+def test_calc_inputs_survive_as_json_text() -> None:
+    """``CallOut.inputs`` is a map with open keys: closed, Claude could only send ``{}``, and
+    every calculation would run without inputs."""
+    sent = anthropic_schema(review_steps.PlanOut.model_json_schema())
+    inputs = sent["$defs"]["CallOut"]["properties"]["inputs"]
+    assert {"type": "string"} in [{"type": v.get("type")} for v in inputs["anyOf"]]
+    plan = review_steps.PlanOut.model_validate(
+        {
+            "calls": [
+                {
+                    "tool": "calc",
+                    "function": "stats.wilson_interval",
+                    "inputs": '{"successes": 7, "trials": 12}',
+                }
+            ]
+        }
+    )
+    assert plan.calls[0].inputs == {"successes": 7, "trials": 12}

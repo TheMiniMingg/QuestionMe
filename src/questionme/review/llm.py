@@ -189,8 +189,8 @@ class ModelClient:
     async def _call_through_gateway(self, purpose: str, request: ModelRequest) -> ModelResponse:
         assert self.gateway is not None
         sources = sorted(set(self.sources())) if self.sources is not None else []
-        request = self.gateway.fit_to_review_budget(request, provider=self.provider_kind)
         try:
+            request = self.gateway.fit_to_review_budget(request, provider=self.provider_kind)
             call = await self.gateway.complete(
                 request, provider=self.provider_kind, sources=sources
             )

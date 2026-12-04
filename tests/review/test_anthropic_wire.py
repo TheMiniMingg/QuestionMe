@@ -28,6 +28,39 @@ from review_fakes import EXACT_MODEL, ScriptedProvider, prompt_of, ready_store, 
 from fakes import FAKE_ANTHROPIC_KEY, anthropic_sse
 
 
+def conform(value: Any, schema: dict[str, Any], defs: dict[str, Any]) -> Any:
+    """``value`` as the API's grammar would let the model write it: a field the schema says
+    is a string comes back as JSON text, and an object keeps only its listed keys."""
+    if "$ref" in schema:
+        return conform(value, defs[schema["$ref"].rsplit("/", 1)[-1]], defs)
+    if "anyOf" in schema:
+        if value is None:
+            return None
+        options = [o for o in schema["anyOf"] if o.get("type") != "null"]
+        typed = next((o for o in options if _fits(value, o, defs)), options[0])
+        return conform(value, typed, defs)
+    kind = schema.get("type")
+    if kind == "string" and not isinstance(value, str):
+        return json.dumps(value)
+    if kind == "object" and isinstance(value, dict):
+        props = schema.get("properties", {})
+        return {k: conform(v, props[k], defs) for k, v in value.items() if k in props}
+    if kind == "array" and isinstance(value, list):
+        return [conform(v, schema.get("items", {}), defs) for v in value]
+    return value
+
+
+def _fits(value: Any, schema: dict[str, Any], defs: dict[str, Any]) -> bool:
+    if "$ref" in schema:
+        schema = defs[schema["$ref"].rsplit("/", 1)[-1]]
+    kind = schema.get("type")
+    return {
+        "object": isinstance(value, dict) and bool(schema.get("properties")),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+    }.get(str(kind), False)
+
+
 class AnthropicOverHttp:
     """The scripted answers, served through the Anthropic adapter and a strict fake API."""
 
@@ -46,9 +79,6 @@ class AnthropicOverHttp:
     async def complete(self, request: ModelRequest) -> ModelResponse:
         scripted = await self.scripted.complete(request)
         answer: Any = json.loads(scripted.text)
-        for q in answer.get("questions", []) if isinstance(answer, dict) else []:
-            if isinstance(q.get("presentation"), dict) and "request" in q["presentation"]:
-                q["presentation"]["request"] = json.dumps(q["presentation"]["request"])
 
         def handler(http_request: httpx2.Request) -> httpx2.Response:
             self.calls += 1
@@ -64,7 +94,8 @@ class AnthropicOverHttp:
                         "error": {"type": "invalid_request_error", "message": problems[0]},
                     },
                 )
-            return anthropic_sse(json.dumps(answer), model=EXACT_MODEL)
+            shaped = conform(answer, schema, schema.get("$defs", {})) if schema else answer
+            return anthropic_sse(json.dumps(shaped), model=EXACT_MODEL)
 
         http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
         provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=0, http_client=http)
@@ -99,10 +130,13 @@ def test_a_review_on_claude_is_not_refused_and_keeps_its_presentations() -> None
             store.exam_results.add(
                 result.model_copy(update={"id": ExamResult.make_id(), "provider": "anthropic"})
             )
-        review, _ = run_tracker(store, wire)  # type: ignore[arg-type]
+        review, engine = run_tracker(store, wire)  # type: ignore[arg-type]
+        assert engine.toolbox is not None
+        calc_runs = [r for r in engine.toolbox.calc_results.values() if r.ok]
         assert wire.refused == []
         assert review.status is ReviewStatus.DONE, review.error
         assert {r.purpose for r in wire.scripted.requests} >= {"frame", "hypothesize", "ask"}
         questions = [store.questions.require(i) for i in review.question_ids]
     assert questions
     assert any(q.presentation is not None and q.presentation.format == "table" for q in questions)
+    assert calc_runs, "a calculation ran with the inputs the model gave"

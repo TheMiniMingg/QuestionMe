@@ -83,7 +83,14 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 - **Output room.** Each review step gets 8,192 tokens of output, exams the same. Current
   models think first (Claude Opus 5.5 cannot turn thinking off) and the thinking counts
   against `max_tokens`, so an answer cut off at the limit is asked once more with twice the
-  room. The worst case a spend cap reserves grows with it.
+  room. The worst case a spend cap reserves grows with it. Near the end of a review's
+  budget, a step's output room is lowered to fit what is left (not below 4,096 tokens).
+- **Timeouts.** A call may take up to the provider's `timeout_s` (600 seconds by default,
+  in `providers` in settings). OpenAI calls are not streamed, so nothing arrives until the
+  model has finished thinking.
+- **Anthropic structured output.** The API takes a subset of JSON Schema (every object
+  closed, no length or range limits, every value typed) and refuses anything else, so each
+  step's schema is rewritten for it; the answer is still checked against the full schema.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
   `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.
