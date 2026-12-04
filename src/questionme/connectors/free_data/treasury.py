@@ -251,15 +251,21 @@ class TreasuryConnector(FreeDataBase):
                 if isinstance(data, dict) and isinstance(data.get("message"), str):
                     detail = ": " + clean_text(data["message"], 300)
                 raise ConnectorError(f"treasury: {canon}: HTTP {resp.status_code}{detail}")
-            batch = [r for r in data.get("data") or [] if isinstance(r, dict)]
-            meta = data.get("meta") or {}
-            total = int(meta.get("total-count") or len(batch))
-            labels = meta.get("labels") or labels
+            # A partial or reshaped reply must not crash the read: take what is well formed.
+            raw_rows = data.get("data")
+            batch = (
+                [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
+            )
+            raw_meta = data.get("meta")
+            meta: dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}
+            total = _whole(meta.get("total-count"), len(batch))
+            raw_labels = meta.get("labels")
+            labels = raw_labels if isinstance(raw_labels, dict) and raw_labels else labels
             raw_types = meta.get("dataTypes")
             types: dict[str, Any] = raw_types if isinstance(raw_types, dict) else {}
             for r in batch:
                 rows.append({str(k): _fiscal_value(v, types.get(k)) for k, v in r.items()})
-            pages = int(meta.get("total-pages") or 1)
+            pages = _whole(meta.get("total-pages"), 1)
             if not batch or page >= pages:
                 break
             page += 1
@@ -295,6 +301,16 @@ class TreasuryConnector(FreeDataBase):
             )
             for m in range(1, last + 1)
         ][: max(1, limit)]
+
+
+def _whole(value: Any, default: int) -> int:
+    """A count from the reply's metadata, or ``default`` when it is missing or not a number."""
+    if isinstance(value, bool):
+        return default
+    try:
+        return int(value) if value not in (None, "") else default
+    except (TypeError, ValueError):
+        return default
 
 
 #: Fiscal Data ``meta.dataTypes`` values that hold quantities (converted to numbers).

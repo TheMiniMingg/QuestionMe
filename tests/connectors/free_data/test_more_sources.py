@@ -215,6 +215,30 @@ def test_treasury_fiscal_data_pages_and_types_values() -> None:
     assert [r.url.params["page[number]"] for r in fake.requests] == ["1", "2"]
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"data": 5},
+        {"meta": 1},
+        {"data": [], "meta": {"total-count": "x"}},
+        {"data": [{"record_date": "2021-01-31"}, None], "meta": {"total-pages": "a"}},
+        {"data": [], "meta": {"labels": ["not", "a", "dict"]}},
+    ],
+)
+def test_treasury_fiscal_data_survives_a_partial_or_reshaped_reply(body: Any) -> None:
+    # These used to raise a bare TypeError, AttributeError or ValueError out of the read.
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=body)
+
+    async def go() -> Any:
+        async with TreasuryConnector(**kw(handler)) as t:
+            return await t.fetch("treasury:fiscal/v2/accounting/od/avg_interest_rates")
+
+    item = run(go())
+    assert isinstance(item.data["rows"], list)
+    assert isinstance(item.data["count"], int)
+
+
 def test_treasury_refuses_xml_with_entities() -> None:
     evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><feed>&a;</feed>'
     with pytest.raises(ConnectorError, match="DTD"):
