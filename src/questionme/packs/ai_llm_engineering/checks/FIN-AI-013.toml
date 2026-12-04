@@ -20,7 +20,7 @@ description = "Reviews, critiques or approvals written by a language model that 
 fact = "review_prompt_states_author_view"
 type = "bool"
 source = "tool"
-description = "The review prompt tells the model the author's own view, conclusion or hoped-for answer (for example \"I think this is right, check it\")."
+description = "Beyond the work itself, the review prompt tells the model what the author believes or hopes the verdict will be (for example \"I think this is right, check it\" or \"I wrote this and I am confident in it\")."
 
 [[context_needed]]
 fact = "tested_with_view_reversed"
@@ -31,7 +31,7 @@ description = "A sample of the reviews was re-run with the author's view removed
 [investigate]
 steps = [
   "Find the prompts used for model reviews, critiques or approvals.",
-  "Check whether they state the author's view, conclusion or hoped-for answer.",
+  "Check whether, beyond the work itself, they tell the model what the author believes or hopes the verdict will be.",
   "Re-run a sample with the view removed and with it reversed, and compare the verdicts.",
 ]
 

@@ -118,6 +118,7 @@ wrong:
 | FIN-GB-011 | The payoff probability could come from option prices; under the risk-neutral measure a fairly priced option's expected value is about zero by construction, so the check could only ever see the spread. | Uses a real-world probability from history, compared with the option-implied one, net of spread and fees. |
 | FIN-GB-003 | Asked "what rule decides when a losing position is closed?", which a rule-based engine with deliberately asymmetric exits answers trivially. | Asks whether the asymmetry is a deliberate, tested part of the rule; resolved by a test against a symmetric alternative. |
 
-Waiting on the math audit: FIN-OP-004 gates on all reviews, so one graded disagreeing review
-out of twenty gives a share of 1.0 and fires. The math audit is adding `reviews_disagreeing`
-to `process.decision_quality`; the check moves to it once that merges.
+FIN-OP-004 gated on all reviews, so one graded disagreeing review out of twenty gave a share
+of 1.0 and fired. The math audit added `reviews_disagreeing` to `process.decision_quality`
+(the graded calls whose expected value and outcome have opposite signs); the check now needs
+at least 5 of them, with fixtures for 3 and for a missing share (done in pass 1b's branch).

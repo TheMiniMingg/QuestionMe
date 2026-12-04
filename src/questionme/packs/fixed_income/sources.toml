@@ -485,3 +485,90 @@ year = 2020
 title = "Financial Stability Report, May 2020: Asset valuation"
 venue = "Board of Governors of the Federal Reserve System"
 url = "https://www.federalreserve.gov/publications/2020-may-financial-stability-report-asset-valuation.htm"
+
+[[source]]
+key = "rba-robsons-2015"
+kind = "regulator"
+authors = ["Michael Robsons"]
+year = 2015
+title = "Default Risk Among Australian Listed Corporations"
+venue = "Reserve Bank of Australia Bulletin, September 2015"
+url = "https://www.rba.gov.au/publications/bulletin/2015/sep/6.html"
+
+[[source]]
+key = "tudela-young-2003"
+kind = "regulator"
+authors = ["Merxe Tudela", "Garry Young"]
+year = 2003
+title = "A Merton-model approach to assessing the default risk of UK public companies"
+venue = "Bank of England Working Paper 194"
+url = "https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2003/a-merton-model-approach-to-assessing-the-default-risk-of-uk-public-companies.pdf"
+
+[[source]]
+key = "dunetz-mahoney-1988"
+kind = "paper"
+authors = ["Mark L. Dunetz", "James M. Mahoney"]
+year = 1988
+title = "Using Duration and Convexity in the Analysis of Callable Bonds"
+venue = "Financial Analysts Journal 44(3): 53-72"
+url = "https://rpc.cfainstitute.org/research/financial-analysts-journal/1988/using-duration-and-convexity-in-the-analysis-of-callable-bonds"
+
+[[source]]
+key = "mattey-2000"
+kind = "regulator"
+authors = ["Joe Mattey"]
+year = 2000
+title = "Measuring Interest Rate Risk for Mortgage-Related Assets"
+venue = "FRBSF Economic Letter 2000-01"
+url = "https://www.frbsf.org/research-and-insights/publications/economic-letter/2000/01/measuring-interest-rate-risk-for-mortgage-related-assets"
+
+[[source]]
+key = "bliss-1997"
+kind = "regulator"
+authors = ["Robert R. Bliss"]
+year = 1997
+title = "Movements in the Term Structure of Interest Rates"
+venue = "Federal Reserve Bank of Atlanta Economic Review, Fourth Quarter 1997"
+url = "https://www.atlantafed.org/-/media/documents/research/publications/economic-review/1997/04/bliss.pdf"
+
+[[source]]
+key = "cfa-yield-curve-strategies-2026"
+kind = "guide"
+year = 2026
+title = "Yield Curve Strategies (refresher reading)"
+venue = "CFA Institute"
+url = "https://cfainstitute.org/insights/professional-learning/refresher-readings/2026/yield-curve-strategies"
+
+[[source]]
+key = "omb-m-26-09"
+kind = "regulator"
+year = 2026
+title = "2026 Discount Rates for OMB Circular No. A-94 (M-26-09)"
+venue = "Office of Management and Budget, 6 March 2026"
+url = "https://www.whitehouse.gov/wp-content/uploads/2026/03/M-26-09-2026-Discount-Rates-for-OMB-Circular-No.-A-94.pdf"
+
+[[source]]
+key = "fred-blog-real-rates-2022"
+kind = "docs"
+year = 2022
+title = "Constructing ex ante real interest rates on FRED"
+venue = "FRED Blog, Federal Reserve Bank of St. Louis, 19 May 2022"
+url = "https://fred.stlouisfed.org/blog/2022/05/constructing-ex-ante-real-interest-rates-on-fred/"
+
+[[source]]
+key = "kadyrzhanova-perez-orive-singer-2024"
+kind = "regulator"
+authors = ["Dalida Kadyrzhanova", "Ander Perez-Orive", "Eliezer Singer"]
+year = 2024
+title = "Stress Testing the Corporate Debt Servicing Capacity: A Scenario Analysis"
+venue = "FEDS Notes, Board of Governors of the Federal Reserve System, 9 May 2024"
+url = "https://www.federalreserve.gov/econres/notes/feds-notes/stress-testing-the-corporate-debt-servicing-capacity-a-scenario-analysis-20240509.html"
+
+[[source]]
+key = "cochrane-piazzesi-2002"
+kind = "paper"
+authors = ["John H. Cochrane", "Monika Piazzesi"]
+year = 2002
+title = "Bond Risk Premia"
+venue = "NBER Working Paper 9178"
+url = "https://www.nber.org/papers/w9178"

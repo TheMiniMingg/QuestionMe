@@ -1,10 +1,10 @@
 id = "FIN-FI-010"
 title = "Real and nominal rates or cash flows mixed"
-version = "0.1.1"
+version = "0.1.2"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rates_and_curves"]
-sources = ["brealey-myers-allen-2020", "fabozzi-2021"]
+sources = ["omb-m-26-09", "fred-blog-real-rates-2022", "brealey-myers-allen-2020"]
 
 [applies_when]
 text = "A bond, loan or other fixed cash flow is priced, or returns are compared, using an interest rate or yield (a company DCF is left to the valuation pack's discount-rate check)."

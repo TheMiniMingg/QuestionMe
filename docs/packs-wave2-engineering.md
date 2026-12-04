@@ -91,6 +91,7 @@ Depends on: `core_reasoning`, `probability`.
 | FIN-AI-010 | high | missing_context | Time-sensitive questions answered from model memory |
 | FIN-AI-011 | high | data_quality | Citations do not support the claims they are attached to |
 | FIN-AI-012 | medium | assumption | A model's stated confidence read as a probability |
+| FIN-AI-013 | medium | assumption | A model reviews work while the prompt states the author's view |
 
 Exam families:
 
@@ -147,6 +148,7 @@ Depends on: `core_reasoning`, `probability`, `backtesting`, `data_integrity`.
 | FIN-ML-009 | medium | alternative | A complex model is never compared with a simple one |
 | FIN-ML-010 | high | data_quality | Features are computed differently live than in training |
 | FIN-ML-011 | medium | logic_flaw | Feature importance read as cause |
+| FIN-ML-012 | medium | logic_flaw | One model is preferred to another on a single training run |
 
 Exam families:
 

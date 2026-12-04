@@ -1,10 +1,10 @@
 id = "FIN-EE-005"
 title = "Index rebalance demand ignored"
-version = "0.1.1"
+version = "0.1.2"
 severity = "high"
 kind = "edge_case"
 knowledge = ["index_lockup_and_supply"]
-sources = ["shleifer-1986", "harris-gurel-1986", "petajisto-2011"]
+sources = ["petajisto-2011", "kaul-mehrotra-morck-2000", "shleifer-1986", "harris-gurel-1986"]
 
 [applies_when]
 text = "A held or traded stock is being added to, removed from or reweighted in a widely tracked index."

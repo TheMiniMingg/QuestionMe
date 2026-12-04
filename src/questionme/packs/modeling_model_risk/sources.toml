@@ -191,3 +191,12 @@ year = 2020
 title = "Predictive Multiplicity in Classification"
 venue = "arXiv:1909.06677"
 url = "https://arxiv.org/abs/1909.06677"
+
+[[source]]
+key = "clogg-petkova-haritou-1995"
+kind = "paper"
+authors = ["Clifford C. Clogg", "Eva Petkova", "Adamantios Haritou"]
+year = 1995
+title = "Statistical Methods for Comparing Regression Coefficients Between Models"
+venue = "American Journal of Sociology 100(5): 1261-1293"
+url = "https://www.scilit.com/publications/ce11c778e0155ce5da3bb3e2390fc3cb"

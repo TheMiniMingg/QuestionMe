@@ -5,6 +5,7 @@ authors = ["Christoph Bergmeir", "Jose M. Benitez"]
 year = 2012
 title = "On the use of cross-validation for time series predictor evaluation"
 venue = "Information Sciences 191: 192-213"
+url = "https://research.monash.edu/en/publications/on-the-use-of-cross-validation-for-time-series-predictor-evaluati/"
 
 [[source]]
 key = "kaufman-et-al-2012-leakage"

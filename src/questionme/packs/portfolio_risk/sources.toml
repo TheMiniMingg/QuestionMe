@@ -246,3 +246,30 @@ year = 2026
 title = "Theta decay in options trading: 3 strategies"
 venue = "Charles Schwab, Learn (16 January 2026)"
 url = "https://www.schwab.com/learn/story/theta-decay-options-trading"
+
+[[source]]
+key = "rej-seager-bouchaud-2017"
+kind = "paper"
+authors = ["Adam Rej", "Philip Seager", "Jean-Philippe Bouchaud"]
+year = 2017
+title = "You are in a drawdown. When should you start worrying?"
+venue = "arXiv:1707.01457"
+url = "https://arxiv.org/abs/1707.01457"
+
+[[source]]
+key = "landolfi-2026"
+kind = "paper"
+authors = ["Francesco Landolfi"]
+year = 2026
+title = "Drawdown Risk Beyond Brownian Motion: A Monte-Carlo Framework, Non-Gaussian Extensions, and Long Memory"
+venue = "arXiv:2608.00127 (preprint)"
+url = "https://arxiv.org/pdf/2608.00127"
+
+[[source]]
+key = "devanathan-et-al-2026"
+kind = "paper"
+authors = ["N. Devanathan", "L. Bell", "D. Rueter", "S. Boyd"]
+year = 2026
+title = "A Distributed Method for Cooperative Transaction Cost Mitigation"
+venue = "arXiv:2603.07881"
+url = "https://web.stanford.edu/~boyd/papers/coop_t_cost.html"

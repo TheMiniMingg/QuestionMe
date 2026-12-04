@@ -242,3 +242,12 @@ year = 2022
 title = "Metastable Failures in the Wild"
 venue = "16th USENIX Symposium on Operating Systems Design and Implementation (OSDI 22): 73-90"
 url = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"
+
+[[source]]
+key = "leveson-daouk-dulac-marais-2003"
+kind = "paper"
+authors = ["Nancy Leveson", "Mirna Daouk", "Nicolas Dulac", "Karen Marais"]
+year = 2003
+title = "Applying STAMP in Accident Analysis"
+venue = "Workshop paper, NASA Technical Reports Server 20030111708"
+url = "https://ntrs.nasa.gov/api/citations/20030111708/downloads/20030111708.pdf"

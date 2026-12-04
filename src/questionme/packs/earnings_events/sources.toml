@@ -296,3 +296,21 @@ year = 2002
 title = "The rewards to meeting or beating earnings expectations"
 venue = "Journal of Accounting and Economics 33(2): 173-204"
 url = "https://pure.psu.edu/en/publications/the-rewards-to-meeting-or-beating-earnings-expectations/"
+
+[[source]]
+key = "gao-xing-zhang-2018"
+kind = "paper"
+authors = ["Chao Gao", "Yuhang Xing", "Xiaoyan Zhang"]
+year = 2018
+title = "Anticipating Uncertainty: Straddles around Earnings Announcements"
+venue = "Journal of Financial and Quantitative Analysis 53(6): 2587-2617"
+url = "https://ideas.repec.org/a/cup/jfinqa/v53y2018i06p2587-2617_00.html"
+
+[[source]]
+key = "kaul-mehrotra-morck-2000"
+kind = "paper"
+authors = ["Aditya Kaul", "Vikas Mehrotra", "Randall Morck"]
+year = 2000
+title = "Demand Curves for Stocks Do Slope Down: New Evidence from an Index Weights Adjustment"
+venue = "Journal of Finance 55(2): 893-912"
+url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:55:y:2000:i:2:p:893-912"
