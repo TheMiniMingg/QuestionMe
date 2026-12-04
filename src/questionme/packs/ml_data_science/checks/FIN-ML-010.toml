@@ -1,10 +1,10 @@
 id = "FIN-ML-010"
 title = "Features are computed differently live than in training"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["drift_and_feedback"]
-sources = ["breck-et-al-2017", "breck-et-al-2019"]
+sources = ["breck-et-al-2017", "breck-et-al-2019", "uber-feature-consistency-2026", "tfdv-guide"]
 
 [applies_when]
 text = "A model trained offline runs on features computed live."
@@ -40,7 +40,7 @@ pattern = "Features compared: {features_compared}. Mismatched between training a
 
 [question]
 pattern = "Should the live path be switched to the training code for these features, or the model retrained on the live definitions?"
-why_it_matters = "A model fed features computed another way is running on inputs it never learned from, with no error raised."
+why_it_matters = "A model fed features computed another way is running on inputs it never learned from, and nothing in the prediction shows it."
 
 [resolving_evidence]
 text = "One shared feature code path, or a scheduled comparison with zero mismatches."

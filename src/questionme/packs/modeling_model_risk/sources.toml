@@ -93,3 +93,48 @@ year = 2026
 title = "Floating-point arithmetic: Issues and limitations (The Python Tutorial, section 15)"
 venue = "Python Software Foundation"
 url = "https://docs.python.org/3/tutorial/floatingpoint.html"
+
+[[source]]
+key = "prahl-van-swol-2017"
+kind = "paper"
+authors = ["Andrew Prahl", "Lyn Van Swol"]
+year = 2017
+title = "Understanding algorithm aversion: When is advice from automation discounted?"
+venue = "Journal of Forecasting 36(6): 691-702"
+url = "https://ideas.repec.org/a/wly/jforec/v36y2017i6p691-702.html"
+
+[[source]]
+key = "logg-minson-moore-2019"
+kind = "paper"
+authors = ["Jennifer M. Logg", "Julia A. Minson", "Don A. Moore"]
+year = 2019
+title = "Algorithm appreciation: People prefer algorithmic to human judgment"
+venue = "Organizational Behavior and Human Decision Processes 151: 90-103"
+url = "https://ideas.repec.org/a/eee/jobhdp/v151y2019icp90-103.html"
+
+[[source]]
+key = "pianosi-et-al-2016"
+kind = "paper"
+authors = ["Francesca Pianosi", "Keith Beven", "Jim Freer", "Jim W. Hall", "Jonathan Rougier", "David B. Stephenson", "Thorsten Wagener"]
+year = 2016
+title = "Sensitivity analysis of environmental models: A systematic review with practical workflow"
+venue = "Environmental Modelling & Software 79: 214-232"
+url = "https://research-information.bris.ac.uk/ws/files/67057136/1_s2.0_S1364815216300287_main.pdf"
+
+[[source]]
+key = "paternoster-et-al-1998"
+kind = "paper"
+authors = ["Raymond Paternoster", "Robert Brame", "Paul Mazerolle", "Alex Piquero"]
+year = 1998
+title = "Using the correct statistical test for the equality of regression coefficients"
+venue = "Criminology 36(4): 859-866"
+url = "https://doi.org/10.1111/j.1745-9125.1998.tb01268.x"
+
+[[source]]
+key = "stodden-et-al-2016"
+kind = "paper"
+authors = ["Victoria Stodden", "Marcia McNutt", "David H. Bailey", "Ewa Deelman", "Yolanda Gil", "Brooks Hanson", "Michael A. Heroux", "John P. A. Ioannidis", "Michela Taufer"]
+year = 2016
+title = "Enhancing reproducibility for computational methods"
+venue = "Science 354(6317): 1240-1241"
+url = "https://escholarship.org/content/qt9wh3k06p/qt9wh3k06p.pdf"

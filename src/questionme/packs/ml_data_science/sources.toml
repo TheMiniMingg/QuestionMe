@@ -141,3 +141,65 @@ year = 2026
 title = "Nested versus non-nested cross-validation (example)"
 venue = "scikit-learn documentation"
 url = "https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html"
+
+[[source]]
+key = "uber-feature-consistency-2026"
+kind = "guide"
+authors = ["Paarth Chothani", "Chirag Agrawal", "Amrith M"]
+year = 2026
+title = "Taming the ML firehose: Scaling feature consistency"
+venue = "Uber Engineering Blog (22 September 2026)"
+url = "https://www.uber.com/blog/taming-ml-firehose/"
+
+[[source]]
+key = "tfdv-guide"
+kind = "docs"
+year = 2026
+title = "TensorFlow Data Validation guide"
+venue = "TensorFlow TFX documentation"
+url = "https://www.tensorflow.org/tfx/guide/tfdv"
+
+[[source]]
+key = "li-chu-langford-wang-2011"
+kind = "paper"
+authors = ["Lihong Li", "Wei Chu", "John Langford", "Xuanhui Wang"]
+year = 2011
+title = "Unbiased offline evaluation of contextual-bandit-based news article recommendation algorithms"
+venue = "Proceedings of WSDM 2011 (arXiv 1003.5956)"
+url = "https://arxiv.org/abs/1003.5956"
+
+[[source]]
+key = "cerqueira-torgo-soares-2019"
+kind = "paper"
+authors = ["Vitor Cerqueira", "Luis Torgo", "Carlos Soares"]
+year = 2019
+title = "Machine learning vs statistical methods for time series forecasting: Size matters"
+venue = "arXiv 1909.13316"
+url = "https://arxiv.org/abs/1909.13316"
+
+[[source]]
+key = "leippold-wang-zhou-2022"
+kind = "paper"
+authors = ["Markus Leippold", "Qian Wang", "Wenyu Zhou"]
+year = 2022
+title = "Machine learning in the Chinese stock market"
+venue = "Journal of Financial Economics 145(2): 64-82"
+url = "https://ideas.repec.org/a/eee/jfinec/v145y2022i2p64-82.html"
+
+[[source]]
+key = "avramov-cheng-metzker-2023"
+kind = "paper"
+authors = ["Doron Avramov", "Si Cheng", "Lior Metzker"]
+year = 2023
+title = "Machine learning vs. economic restrictions: Evidence from stock return predictability"
+venue = "Management Science 69(5): 2587-2619"
+url = "https://ideas.repec.org/a/inm/ormnsc/v69y2023i5p2587-2619.html"
+
+[[source]]
+key = "cerqueira-torgo-mozetic-2020"
+kind = "paper"
+authors = ["Vitor Cerqueira", "Luis Torgo", "Igor Mozetič"]
+year = 2020
+title = "Evaluating time series forecasting models: An empirical study on performance estimation methods"
+venue = "Machine Learning 109: 1997-2028"
+url = "https://arxiv.org/abs/1905.11744"

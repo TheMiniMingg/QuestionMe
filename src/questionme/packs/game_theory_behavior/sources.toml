@@ -251,3 +251,11 @@ year = 2010
 title = "The fourfold pattern of risk attitudes in choice and pricing tasks"
 venue = "Economic Journal 120(545): 595-611"
 url = "https://ideas.repec.org/a/ecj/econjl/v120y2010i545p595-611.html"
+
+[[source]]
+key = "bis-2017-sterling-flash-event"
+kind = "regulator"
+year = 2017
+title = "The sterling 'flash event' of 7 October 2016"
+venue = "BIS Markets Committee report (13 January 2017)"
+url = "https://www.bis.org/publications/sterling-flash-event-7-october-2016.pdf"

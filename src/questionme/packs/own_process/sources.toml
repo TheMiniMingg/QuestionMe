@@ -152,3 +152,21 @@ year = 2026
 title = "Glossary of forecast verification metrics"
 venue = "NOAA National Weather Service, Office of Water Prediction (undated; read 2026)"
 url = "https://www.weather.gov/media/owp/oh/rfcdev/docs/Glossary_Forecast_Verification_Metrics.pdf"
+
+[[source]]
+key = "prahl-van-swol-2017"
+kind = "paper"
+authors = ["Andrew Prahl", "Lyn Van Swol"]
+year = 2017
+title = "Understanding algorithm aversion: When is advice from automation discounted?"
+venue = "Journal of Forecasting 36(6): 691-702"
+url = "https://ideas.repec.org/a/wly/jforec/v36y2017i6p691-702.html"
+
+[[source]]
+key = "logg-minson-moore-2019"
+kind = "paper"
+authors = ["Jennifer M. Logg", "Julia A. Minson", "Don A. Moore"]
+year = 2019
+title = "Algorithm appreciation: People prefer algorithmic to human judgment"
+venue = "Organizational Behavior and Human Decision Processes 151: 90-103"
+url = "https://ideas.repec.org/a/eee/jobhdp/v151y2019icp90-103.html"

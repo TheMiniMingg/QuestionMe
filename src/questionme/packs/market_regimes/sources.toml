@@ -290,3 +290,106 @@ year = 2026
 title = "Investor Bulletin: Stop, Stop-Limit, and Trailing Stop Orders"
 venue = "U.S. Securities and Exchange Commission, Investor.gov"
 url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop"
+
+[[source]]
+key = "david-veronesi-2013"
+kind = "paper"
+authors = ["Alexander David", "Pietro Veronesi"]
+year = 2013
+title = "What ties return volatilities to price valuations and fundamentals?"
+venue = "Journal of Political Economy 121(4): 682-746"
+url = "https://www.nber.org/papers/w15563"
+
+[[source]]
+key = "rankin-idil-2014"
+kind = "regulator"
+authors = ["Ewan Rankin", "Muhummed Shah Idil"]
+year = 2014
+title = "A century of stock-bond correlations"
+venue = "Reserve Bank of Australia Bulletin, September 2014"
+url = "https://www.rba.gov.au/publications/bulletin/2014/sep/8.html"
+
+[[source]]
+key = "duffee-2023"
+kind = "paper"
+authors = ["Gregory R. Duffee"]
+year = 2023
+title = "Macroeconomic news and stock-bond comovement"
+venue = "Review of Finance 27(5): 1859-1882"
+url = "https://ideas.repec.org/a/oup/revfin/v27y2023i5p1859-1882..html"
+
+[[source]]
+key = "bis-2024-carry-off-carry-on"
+kind = "regulator"
+year = 2024
+title = "Carry off, carry on"
+venue = "BIS Quarterly Review, September 2024"
+url = "https://bis.org/publ/qtrpdf/r_qt2409a.htm"
+
+[[source]]
+key = "menkhoff-et-al-2012"
+kind = "paper"
+authors = ["Lukas Menkhoff", "Lucio Sarno", "Maik Schmeling", "Andreas Schrimpf"]
+year = 2012
+title = "Carry trades and global foreign exchange volatility"
+venue = "Journal of Finance 67(2): 681-718"
+url = "https://econpapers.repec.org/RePEc:cpr:ceprdp:8291"
+
+[[source]]
+key = "mitchell-pedersen-pulvino-2007"
+kind = "paper"
+authors = ["Mark Mitchell", "Lasse Heje Pedersen", "Todd Pulvino"]
+year = 2007
+title = "Slow moving capital"
+venue = "American Economic Review 97(2): 215-220"
+url = "https://www.nber.org/papers/w12877"
+
+[[source]]
+key = "pedersen-2009"
+kind = "paper"
+authors = ["Lasse Heje Pedersen"]
+year = 2009
+title = "When everyone runs for the exit"
+venue = "International Journal of Central Banking 5(4): 177-199"
+url = "https://www.ijcb.org/sites/default/files/journal/v5n4/ijcb-v5n4-when-everyone-runs-exit.pdf"
+
+[[source]]
+key = "bis-2014-buoyant-yet-fragile"
+kind = "regulator"
+year = 2014
+title = "Buoyant yet fragile?"
+venue = "BIS Quarterly Review, December 2014"
+url = "https://bis.org/publ/qtrpdf/r_qt1412a.htm"
+
+[[source]]
+key = "mathworks-markov-switching"
+kind = "docs"
+year = 2026
+title = "Create Markov-switching dynamic regression models"
+venue = "MathWorks Econometrics Toolbox documentation"
+url = "https://www.mathworks.com/help/econ/create-markov-switching-dynamic-regression-models.html"
+
+[[source]]
+key = "stata-estat-sbknown"
+kind = "docs"
+year = 2025
+title = "estat sbknown: Test for a structural break with a known break date"
+venue = "Stata 19 Time-Series Reference Manual, StataCorp"
+url = "https://www.stata.com/manuals/tsestatsbknown.pdf"
+
+[[source]]
+key = "stata-estat-sbsingle"
+kind = "docs"
+year = 2025
+title = "estat sbsingle: Test for a structural break with an unknown break date"
+venue = "Stata 19 Time-Series Reference Manual, StataCorp"
+url = "https://www.stata.com/manuals/tsestatsbsingle.pdf"
+
+[[source]]
+key = "zeileis-et-al-2003"
+kind = "paper"
+authors = ["Achim Zeileis", "Christian Kleiber", "Walter Krämer", "Kurt Hornik"]
+year = 2003
+title = "Testing and dating of structural changes in practice"
+venue = "Computational Statistics & Data Analysis 44(1-2): 109-123"
+url = "https://ideas.repec.org/p/zbw/sfb475/200239.html"
