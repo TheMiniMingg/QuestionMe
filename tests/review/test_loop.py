@@ -529,6 +529,11 @@ def test_exam_counts_dated_snapshots_but_not_other_models() -> None:
     assert is_version_of("stub-1@20261203", "stub-1")
     assert not is_version_of("stub-1-1-20261203", "stub-1")
     assert not is_version_of("stub-1-mini", "stub-1")
+    # OpenAI names its snapshots with a dashed date: asking for `gpt-4o` is answered by
+    # `gpt-4o-2024-08-06`, and that exam must count for the configured `gpt-4o`.
+    assert is_version_of("gpt-6.2-sol-2026-11-20", "gpt-6.2-sol")
+    assert not is_version_of("gpt-6.2-sol-mini-2026-11-20", "gpt-6.2-sol")
+    assert not is_version_of("gpt-6.2-sol-2026-11", "gpt-6.2-sol")
     with Store.open() as store:
         pass_exams(store, Domain.DERIVATIVES, model="stub-1-1-20261203")
         assert not ExamPolicy(store, "mock", "stub-1").passed(Domain.DERIVATIVES)

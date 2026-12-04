@@ -132,9 +132,10 @@ class ExamPolicy:
     """Switches on only the domains whose exam the reasoning model has passed.
 
     Exam results are stored per exact model version. ``model`` may be the configured name;
-    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD`` or
-    ``<model>@YYYYMMDD``) also counts, but a different model whose name merely starts with
-    it does not. Passes on the public items and on the private held-out items both count.
+    a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD``,
+    ``<model>@YYYYMMDD`` or ``<model>-YYYY-MM-DD``) also counts, but a different model whose
+    name merely starts with it does not. Passes on the public items and on the private
+    held-out items both count.
     """
 
     def __init__(self, store: Store, provider: str, model: str, *, required: bool = True) -> None:
@@ -804,10 +805,16 @@ class ReviewLoop:
 
 
 def is_version_of(exact: str, configured: str) -> bool:
-    """True when ``exact`` is ``configured`` itself or a dated snapshot of it."""
+    """True when ``exact`` is ``configured`` itself or a dated snapshot of it.
+
+    Dated snapshots are ``<model>-YYYYMMDD`` and ``<model>@YYYYMMDD`` (Anthropic, Vertex) and
+    ``<model>-YYYY-MM-DD`` (OpenAI answers ``gpt-4o`` with ``gpt-4o-2024-08-06``), the same
+    suffixes the price table accepts.
+    """
     if exact == configured:
         return True
-    return re.fullmatch(re.escape(configured) + r"[-@]\d{8}", exact) is not None
+    dated = r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2})"
+    return re.fullmatch(re.escape(configured) + dated, exact) is not None
 
 
 def _unique[T](items: Sequence[T]) -> list[T]:
