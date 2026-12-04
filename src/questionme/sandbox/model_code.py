@@ -170,6 +170,21 @@ BLOCKED_ATTRIBUTES: frozenset[str] = frozenset(
         "ForwardRef",
         "get_type_hints",
         "safe_eval",
+        # Standard modules and helpers that public library modules re-export under plain
+        # names (``numpy.ma.core.operator``, ``pandas.core.common.inspect``,
+        # ``statsmodels.tsa.x13.Path``): reflection by string and file access.
+        "operator",
+        "attrgetter",
+        "methodcaller",
+        "inspect",
+        "pathlib",
+        "Path",
+        "tempfile",
+        "webbrowser",
+        "codecs",
+        "pytest",
+        "tests",
+        "conftest",
     }
 )
 
@@ -232,11 +247,27 @@ def function_name(code: str) -> str:
     return f"model.code_{code_sha256(code)[:12]}"
 
 
+def _private_or_test(part: str) -> bool:
+    return part.startswith(("_", "test_")) or part in ("tests", "testing", "conftest")
+
+
 def module_allowed(name: str) -> bool:
     top = name.split(".")[0]
     if top not in ALLOWED_MODULES:
         return False
     return not any(name == b or name.startswith(b + ".") for b in BLOCKED_SUBMODULES)
+
+
+def _module_allowed_in_source(name: str) -> bool:
+    """:func:`module_allowed`, and not a private module or a test suite.
+
+    Private modules (``numpy.lib._datasource``, ``pandas._testing``) and test suites are
+    never needed for a calculation, and they hand out ``open``, ``pathlib``, ``shutil`` and
+    ``operator`` under names the attribute checks cannot know. Only imports written in the
+    code are held to this: the runtime import hook also sees imports that numpy's C code
+    makes on the model code's behalf (``numpy._core._methods``), which must go through.
+    """
+    return module_allowed(name) and not any(_private_or_test(p) for p in name.split(".")[1:])
 
 
 #: Last parts of the blocked submodules (``np.testing``, ``sm.datasets``...), refused as
@@ -296,7 +327,7 @@ def check_code(code: str) -> CodeCheck:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 imports.append(alias.name)
-                if not module_allowed(alias.name):
+                if not _module_allowed_in_source(alias.name):
                     problems.append(f"line {node.lineno}: import of {alias.name!r} is not allowed")
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
@@ -304,14 +335,14 @@ def check_code(code: str) -> CodeCheck:
                 problems.append(f"line {node.lineno}: relative imports are not allowed")
                 continue
             imports.append(mod)
-            if not module_allowed(mod):
+            if not _module_allowed_in_source(mod):
                 problems.append(f"line {node.lineno}: import from {mod!r} is not allowed")
             for alias in node.names:
                 full = f"{mod}.{alias.name}"
                 if alias.name == "*":
                     problems.append(f"line {node.lineno}: star imports are not allowed")
                 elif _attr_blocked(alias.name) or (
-                    module_allowed(mod) and not module_allowed(full)
+                    _module_allowed_in_source(mod) and not _module_allowed_in_source(full)
                 ):
                     problems.append(f"line {node.lineno}: importing {alias.name!r} is not allowed")
         elif isinstance(node, ast.Attribute) and _attr_blocked(node.attr):

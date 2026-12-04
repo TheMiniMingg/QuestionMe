@@ -466,6 +466,8 @@ def stress_correlation(inputs: StressCorrInput) -> StressCorrOutput:
 
     Stress days are chosen by the market, not by the book's own losses (which would bias the
     correlation down)."""
+    if len({len(row) for row in inputs.returns}) != 1:
+        raise CalcError("every row of returns needs one value per asset")
     x = np.asarray(inputs.returns, float)
     m = arr(inputs.market, "market")
     if x.ndim != 2 or x.shape[1] < 2:

@@ -136,6 +136,8 @@ def cointegration(inputs: CointegrationInput) -> CointegrationOutput:
     from statsmodels.tsa.stattools import coint
 
     y, x = arr(inputs.y), arr(inputs.x)
+    if np.ptp(y) == 0 or np.ptp(x) == 0:
+        raise CalcError("y and x both need some variation")
     stat, p, _ = coint(y, x)
     slope, icpt = np.polyfit(x, y, 1)
     spread = y - slope * x - icpt
@@ -214,6 +216,8 @@ def arima(inputs: ARIMAInput) -> ARIMAOutput:
 
     x = arr(inputs.values)
     p, d, q = inputs.order
+    if min(p, d, q) < 0:
+        raise CalcError("order terms cannot be negative")
     if p > 10 or d > 2 or q > 10:
         raise CalcError("order too large (p, q up to 10; d up to 2)")
     with _warnings.catch_warnings(record=True) as caught:

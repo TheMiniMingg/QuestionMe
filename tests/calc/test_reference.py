@@ -583,3 +583,103 @@ def test_bond_yield_from_a_clean_price_between_coupons() -> None:
     on = run("rates.bond_analytics", coupon_rate=0.06, years_to_maturity=2, price=101.0)
     assert on.accrued_interest == 0.0
     assert on.price == pytest.approx(101.0)
+
+
+def test_bond_yield_solves_for_long_monthly_bonds_and_rejects_unreachable_prices() -> None:
+    # Focused audit, pass 2: the yield search started at -99% per period, where a 30-year
+    # monthly bond's discount factors underflow to zero, so the solver crashed with a Python
+    # error instead of returning a yield.
+    from questionme.calc._framework import CalcError
+
+    out = run("rates.bond_analytics", coupon_rate=0.05, years_to_maturity=30, frequency=12,
+              price=95.0)  # fmt: skip
+    back = run("rates.bond_analytics", coupon_rate=0.05, years_to_maturity=30, frequency=12,
+               yield_to_maturity=out.yield_to_maturity)  # fmt: skip
+    assert back.clean_price == pytest.approx(95.0, abs=1e-9)
+    assert 0.05 < out.yield_to_maturity < 0.06
+    with pytest.raises(CalcError, match="no yield between -50% and 500%"):
+        run("rates.bond_analytics", coupon_rate=0.05, years_to_maturity=30, frequency=12,
+            price=1e-6)  # fmt: skip
+
+
+def test_conditional_rate_refuses_counts_that_stall_fishers_test() -> None:
+    # Focused audit, pass 2: a cell count near 1e13 kept scipy's Fisher exact test running
+    # for minutes (the fuzz run stopped there). Counts are capped well below that.
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="less than or equal to 100000000"):
+        run("stats.conditional_vs_base_rate", both=30 * 10**12, condition_only=20,
+            outcome_only=100, neither=150)  # fmt: skip
+    out = run("stats.conditional_vs_base_rate", both=100_000_000, condition_only=20,
+              outcome_only=100, neither=150)  # fmt: skip
+    assert 0 <= out.fisher_p <= 1
+
+
+_DEGENERATE = [
+    ("options.expected_move", {"spot": 100, "time_to_expiry": 0.1, "implied_vol": 0.3,
+                               "strikes": [0.0, 90.0]}, "strikes must be positive"),
+    ("options.tree_convergence", {"spot": 100, "strike": 100, "time_to_expiry": 0.5,
+                                  "rate": 0.03, "vol": 0.3, "option_type": "put",
+                                  "step_counts": [0, 50]}, "at least 2"),
+    ("risk.stress_correlation", {"returns": [[0.01, 0.02]] * 19 + [[0.01]],
+                                 "market": [0.01 * k for k in range(20)]}, "one value per asset"),
+    ("stats.tail_dependence", {"x": [0.0] * 100, "y": [0.01 * (k % 7) for k in range(100)]},
+     "need some variation"),
+    ("stats.window_sensitivity", {"returns": [0.01] * 60, "window_lengths": [20],
+                                  "metric": "sharpe"}, "undefined in every 20-period window"),
+    ("timeseries.arima", {"values": [0.01 * (k % 5) for k in range(80)], "order": [1, -1, 0]},
+     "cannot be negative"),
+    ("timeseries.cointegration", {"y": [float(k) for k in range(40)], "x": [0.0] * 40},
+     "need some variation"),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("name", "inputs", "message"), _DEGENERATE)
+def test_degenerate_inputs_get_a_message_a_person_can_act_on(
+    name: str, inputs: dict[str, Any], message: str
+) -> None:
+    # Focused audit, pass 2: a fuzz run of every calculation found these raising bare Python
+    # errors (ZeroDivisionError, "math domain error", numpy shape errors) instead of a
+    # CalcError that says what to change.
+    from questionme.calc._framework import CalcError
+
+    with pytest.raises(CalcError, match=message):
+        R.get(name)(inputs)
+
+
+def test_touch_probability_survives_a_tiny_vol() -> None:
+    # The reflection term multiplied exp(2 nu b / vol^2), which overflowed below about 1e-4
+    # vol, by a normal tail that underflowed to zero; it is now added in logs.
+    out = run("options.risk_neutral_probability", spot=100, strike=110, time_to_expiry=0.5,
+              rate=0.04, vol=1e-9)  # fmt: skip
+    assert out.prob_touch_risk_neutral == pytest.approx(0.0, abs=1e-12)
+    up = run("options.risk_neutral_probability", spot=100, strike=101, time_to_expiry=0.5,
+             rate=0.04, vol=1e-9)  # fmt: skip
+    assert up.prob_touch_risk_neutral == pytest.approx(1.0)
+    normal = run("options.risk_neutral_probability", spot=100, strike=110, time_to_expiry=0.5,
+                 rate=0.04, vol=0.3)  # fmt: skip
+    assert 0 < normal.prob_touch_risk_neutral < 1
+
+
+def test_power_analysis_with_an_undetectable_effect_says_so() -> None:
+    out = run("stats.power_analysis", test="one_sample_t", n=60, effect_size=1e-9)
+    assert out.n_needed is None
+    assert any("too small to detect" in w for w in out.warnings)
+
+
+def test_equal_values_give_no_t_statistic_rather_than_one_near_1e16() -> None:
+    # Focused audit, pass 2: a constant series (a fixed daily accrual, a stale feed) has a
+    # rounding-error spread, which gave t-statistics around 1e16 that a check would read as
+    # overwhelming significance.
+    flat = [0.0003] * 60
+    nw = run("stats.newey_west_tstat", values=flat)
+    assert nw.naive_t is None
+    assert nw.newey_west_t is None
+    fit = run("regression.ols", y=flat, x={"m": [0.001 * (k % 9) for k in range(60)]})
+    assert all(c.t_stat is None for c in fit.coefficients)
+    assert any("fitted exactly" in w for w in fit.warnings)
+    regimes = run("regimes.regime_split", returns=flat, labels=["a", "b"] * 30)
+    assert all(r.t_stat is None for r in regimes.regimes)
+    noisy = run("regression.ols", y=[0.0003 + 0.001 * ((7 * k) % 5) for k in range(60)],
+                x={"m": [0.001 * (k % 9) for k in range(60)]})  # fmt: skip
+    assert all(c.t_stat is not None for c in noisy.coefficients)

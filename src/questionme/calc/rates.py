@@ -180,7 +180,16 @@ def bond_analytics(inputs: BondInput) -> BondOutput:
         y = i.yield_to_maturity
     else:
         full = i.price + accrued  # type: ignore[operator]
-        y = float(brentq(lambda yy: _bond_price(cfs, yy, f) - full, -0.99 * f, 5.0))  # type: ignore[arg-type]
+        # Search the same range a given yield may take (-50% to 500%). A lower end near
+        # -100% per period underflows (1 + y/f)^(f t) to zero for long monthly bonds.
+        lo, hi = -0.5, 5.0
+        p_lo, p_hi = _bond_price(cfs, lo, f), _bond_price(cfs, hi, f)
+        if not p_hi <= full <= p_lo:
+            raise CalcError(
+                f"no yield between -50% and 500% gives a full price of {full:.6g} "
+                f"(the range is {p_hi:.6g} to {p_lo:.6g})"
+            )
+        y = float(brentq(lambda yy: _bond_price(cfs, yy, f) - full, lo, hi, xtol=1e-14))  # type: ignore[arg-type]
     p = _bond_price(cfs, y, f)
     mac = sum(t * cf / (1 + y / f) ** (f * t) for t, cf in cfs) / p
     mod = mac / (1 + y / f)

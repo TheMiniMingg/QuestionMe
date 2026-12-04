@@ -151,9 +151,12 @@ def overlapping_windows(ctx: GenContext) -> ItemDraft:
         places=5,
     )
     values = [round(sum(daily[t : t + horizon]), 5) for t in range(0, n_obs * step, step)]
+    # Observations share days with the next ceil(horizon / step) - 1 ones: that, not
+    # horizon - 1, is the overlap in lags when a new window starts every other day.
+    span = math.ceil(horizon / step)
     out = ctx.calc(
         "stats.newey_west_tstat",
-        {"values": values, "overlap_horizon": horizon} if planted else {"values": values},
+        {"values": values, "overlap_horizon": span} if planted else {"values": values},
     )
     nw_t = defined(out["newey_west_t"], "no t-statistic")
     naive_t = defined(out["naive_t"], "no naive t")
@@ -163,8 +166,9 @@ def overlapping_windows(ctx: GenContext) -> ItemDraft:
             f"A backtest scores each signal by its {horizon}-day forward return and takes a new "
             f"observation every {step} trading day{'s' if step > 1 else ''}. It reports a mean of "
             f"{float(out['mean']):.5f} with a t-statistic of {float(naive_t):.2f} from the plain "
-            "standard error. Use Newey-West errors with lags of at least the overlap (horizon "
-            "minus one) when windows overlap, and the default lag rule otherwise."
+            "standard error. When windows overlap, use Newey-West errors with as many lags as "
+            "the number of later observations each one shares days with; otherwise use the "
+            "default lag rule, floor(4 x (n / 100)^(2/9))."
         ),
         data={"forward_returns": values},
         answers=[

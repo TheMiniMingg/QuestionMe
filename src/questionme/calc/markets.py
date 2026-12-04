@@ -856,6 +856,9 @@ class DecisionQualityOutput(CalcOutput):
     reviews_total: int
     reviews_matching_outcome: int
     reviews_matching_process: int
+    reviews_disagreeing: int
+    """Graded calls whose expected value and outcome have opposite signs (zeros left out):
+    the count ``reviews_following_outcome_share`` is a share of."""
     reviews_following_outcome_share: float | None
     """Among graded calls whose expected value and outcome have opposite signs (zeros left
     out), the share graded by outcome."""
@@ -898,6 +901,7 @@ def decision_quality(inputs: DecisionQualityInput) -> DecisionQualityOutput:
         reviews_total=rev,
         reviews_matching_outcome=m_out,
         reviews_matching_process=m_proc,
+        reviews_disagreeing=disagree_graded,
         reviews_following_outcome_share=(
             disagree_by_outcome / disagree_graded if disagree_graded else None
         ),
