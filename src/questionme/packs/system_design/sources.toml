@@ -117,10 +117,10 @@ url = "https://doi.org/10.1136/bmj.320.7237.768"
 [[source]]
 key = "azure-circuit-breaker"
 kind = "docs"
-year = 2026
+year = 2025
 title = "Circuit Breaker pattern"
-venue = "Azure Architecture Center, Microsoft Learn"
-url = "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker"
+venue = "Microsoft Azure Architecture Center"
+url = "https://learn.microsoft.com/azure/architecture/patterns/circuit-breaker"
 
 [[source]]
 key = "ulrich-2016-cascading-failures"

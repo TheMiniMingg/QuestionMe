@@ -21,6 +21,7 @@ authors = ["Terrance Odean"]
 year = 1998
 title = "Are investors reluctant to realize their losses?"
 venue = "Journal of Finance 53(5): 1775-1798"
+url = "https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html"
 
 [[source]]
 key = "thaler-johnson-1990"

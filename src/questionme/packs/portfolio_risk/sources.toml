@@ -37,6 +37,7 @@ authors = ["Minder Cheng", "Ananth Madhavan"]
 year = 2009
 title = "The dynamics of leveraged and inverse exchange-traded funds"
 venue = "Journal of Investment Management 7(4): 43-62"
+url = "https://www.joim.com/the-dynamics-of-leveraged-and-inverse-exchange-traded-funds/"
 
 [[source]]
 key = "avellaneda-zhang-2010"

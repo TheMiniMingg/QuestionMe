@@ -68,6 +68,7 @@ kind = "paper"
 authors = ["Brad M. Barber", "Terrance Odean"]
 year = 2000
 title = "Trading is hazardous to your wealth: The common stock investment performance of individual investors"
+url = "https://faculty.haas.berkeley.edu/odean/papers/returns/Returns.html"
 venue = "Journal of Finance 55(2): 773-806"
 
 [[source]]
@@ -84,7 +85,7 @@ kind = "paper"
 authors = ["Sarah Lichtenstein", "Baruch Fischhoff", "Lawrence D. Phillips"]
 year = 1982
 title = "Calibration of probabilities: The state of the art to 1980"
-venue = "In Judgment under Uncertainty: Heuristics and Biases, Cambridge University Press, 306-334"
+venue = "In Kahneman, Slovic and Tversky (eds.), Judgment under Uncertainty: Heuristics and Biases, Cambridge University Press: 306-334"
 
 [[source]]
 key = "gawande-2009"
