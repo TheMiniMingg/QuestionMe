@@ -47,7 +47,7 @@ Severity is the impact on a user before the fix.
 * Setup's test call goes through the model layer.
 * Scheduled reviews get `review_cost_usd` as their budget, and `reviews-per-day` stops
   queueing at the cap (counted per ET day, scheduled reviews only).
-* Every model call writes one cost record; `questionme data costs`, `questionme caps`,
+* Every model call writes one cost record; `questionme costs`, `questionme caps`,
   `questionme models` and the health line all read the same records.
 * A settings change (`caps set ...`) takes effect at the next review without restarting
   Claude or the scheduler: the engine reads settings for every review.
@@ -83,7 +83,7 @@ had no test of their own (`critical_at_once`, `desktop`, `include_watch`,
   `top_picks.max_questions`, `journal_authors`, `learning.min_questions` and
   `extra_closures` each reach the code that uses them (existing tests).
 * The scheduler process shows text in the language saved in settings (it reads it per
-  string), so a digest follows `questionme settings language`.
+  string), so a digest follows `questionme settings set language`.
 * Cancelled scheduled reviews still count toward `reviews-per-day`; the cap counts reviews
   queued, as documented.
 
@@ -150,6 +150,38 @@ trade reading is off on a new install. All 13 pass.
 * The SEC EDGAR contact taken from git settings is announced at setup, with how to change it.
 * Every place that creates a review was listed (the CLI, Claude's two tools, scheduled jobs,
   the PR check, replays); each now gets a budget from the matching cap.
+
+## Round 5: the whole matrix again, and what a review really costs
+
+Every test file in the settings matrix below (29 files, 859 tests) and the 13-check run of
+the real CLI were run again on main after rounds 3 and 4 (#91, #94) and the review preview
+(#83) merged. All pass.
+
+### Fixed
+
+| # | Sev | Where | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 16 | Medium | Cost estimate | docs/costs.md assumed a review makes 12 to 25 model calls and reads 40,000 to 200,000 tokens. A replay of a past Mingstreet review with every pack (run by the understanding audit, someone answering each step as the model) made 73 calls and read about 470,000 tokens, 70% of it the `investigate` step. On Opus 5.5 that is $0.80 to $2.60 a review, so scheduled reviews, with a $1 budget, will usually stop at it. | The estimate in costs.md is rewritten from the measurement (Opus about $30 a month, not $18) and says plainly that Opus scheduled reviews will reach their budget, what that costs in coverage, and the two ways to let them finish. The review preview's first-run estimate (`review/preview.py`, added in #83) uses the same range. |
+| 17 | Low | `--depth quick` | costs.md listed `--depth quick` as a way to spend less, and the preview estimated a quick review at about a third of a standard one. Depth only changes how many questions are shown (`review/attention.py`); no model prompt or step count depends on it. | Replaced by narrowing what a review covers (`--skip-domain`, `--only`, `settings set skip-domains`), which does cut the work. Every depth gets the same estimate. |
+| 18 | Low | `questionme caps` | Nothing showed how often a limit cut reviews short; a cap set too tight was visible only as "stopped: budget" on each review. | `caps` counts the reviews of the last 30 days that a limit stopped early, by who started them and why (spend, time or tool calls), and names the command that gives them more. Tests. |
+
+### Missed by this audit
+
+* Exports and backups held the broker sign-in token and the trades read from the broker.
+  Round 4 checked only that they leave out `logs/`. The roadmap audit found and fixed it
+  (#95).
+
+### Follow-ups, not done here
+
+* **Prompt caching.** Each of a review's ~29 `investigate` calls lists the same tested
+  calculations (about 27,000 characters) after the concern being investigated, so no
+  provider can cache it. Putting the unchanging list first and marking it for Anthropic's
+  prompt cache would bill those repeats at $0.20 instead of $4 per million tokens on Opus
+  5.5. It changes the prompt layout the understanding audit is shrinking now, so it waits
+  for that to settle.
+* **The 15-minute and 200-tool-call limits** on a review are fixed in code. If `questionme
+  caps` shows reviews stopping at them after the first live week, they could become
+  settings.
 
 ## Settings matrix
 

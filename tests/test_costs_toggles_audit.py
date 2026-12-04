@@ -32,10 +32,13 @@ from questionme.prcheck.run import run_pr_check
 from questionme.review import service
 from questionme.schemas import (
     Actor,
+    ActorKind,
+    BudgetUsage,
     CostRecord,
     Review,
     ReviewBudget,
     ReviewStatus,
+    StopReason,
     TargetKind,
     utcnow,
 )
@@ -369,3 +372,84 @@ def test_a_spend_cap_refusal_names_the_command_that_raises_it(scope: str, comman
     message = str(SpendCapError(scope, Decimal("1"), Decimal("0.9"), Decimal("0.2")))
     assert command in message
     assert "max_tokens" not in message
+
+
+# --------------------------------------------------------------------------------------
+# Round 5: `questionme caps` says how often a limit cut reviews short, and why
+# --------------------------------------------------------------------------------------
+
+
+def _finished(
+    store: Store,
+    target_id: str,
+    kind: ActorKind,
+    *,
+    stop: StopReason,
+    used: BudgetUsage | None = None,
+    days_ago: int = 1,
+) -> None:
+    when = utcnow() - timedelta(days=days_ago)
+    store.reviews.add(
+        Review(
+            id=Review.make_id(),
+            target_id=target_id,
+            requested_by=Actor(kind=kind),
+            status=ReviewStatus.DONE,
+            started_at=when - timedelta(minutes=5),
+            finished_at=when,
+            stop_reason=stop,
+            budget=ReviewBudget(max_cost_usd=Decimal("1")),
+            budget_used=used or BudgetUsage(cost_usd=Decimal("0.70")),
+        )
+    )
+
+
+def test_caps_counts_reviews_a_limit_stopped_and_names_the_fix() -> None:
+    import factories
+
+    _settings()
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        sched = ActorKind.SCHEDULER
+        _finished(store, t.id, sched, stop=StopReason.BUDGET)  # spend
+        _finished(store, t.id, sched, stop=StopReason.BUDGET, used=BudgetUsage(seconds=800))
+        _finished(store, t.id, sched, stop=StopReason.BUDGET, used=BudgetUsage(tool_calls=200))
+        _finished(store, t.id, sched, stop=StopReason.NO_MATERIAL_CHANGE)
+        _finished(store, t.id, sched, stop=StopReason.BUDGET, days_ago=40)  # too old
+        _finished(store, t.id, ActorKind.USER, stop=StopReason.NO_MATERIAL_CHANGE)
+        _finished(store, t.id, ActorKind.CI, stop=StopReason.BUDGET)  # the PR check's own
+    out = cli("caps")
+    assert out.exit_code == 0, out.output
+    text = " ".join(out.output.split())
+    assert "3 of 4 scheduled reviews stopped at a limit" in text
+    assert "spend 1, time 1, tool calls 1" in text, out.output
+    assert "questionme caps set scheduled-review <dollars>" in text
+    assert "15 minutes and 200 tool calls" in text
+    assert "reviews you started" not in text  # none of those stopped early
+
+
+def test_caps_says_nothing_about_early_stops_when_none_happened() -> None:
+    import factories
+
+    _settings()
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        _finished(store, t.id, ActorKind.ASSISTANT, stop=StopReason.NO_MATERIAL_CHANGE)
+    out = cli("caps")
+    assert out.exit_code == 0, out.output
+    assert "stopped at a limit" not in out.output
+
+
+def test_caps_points_your_own_reviews_at_the_review_cap() -> None:
+    import factories
+
+    _settings()
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        _finished(store, t.id, ActorKind.ASSISTANT, stop=StopReason.BUDGET)
+    text = " ".join(cli("caps").output.split())
+    assert "1 of 1 reviews you started stopped at a limit before checking everything (spend 1)" in (
+        text
+    )
+    assert "questionme caps set review <dollars>" in text
+    assert "fixed" not in text  # time and tool calls were not the reason

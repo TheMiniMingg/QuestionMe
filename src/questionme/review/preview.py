@@ -7,9 +7,9 @@ the review id, and ``preview_only`` returns it without starting anything. Schedu
 have no preview: the spend caps limit them.
 
 The cost is an estimate. With three or more finished reviews of the same depth it is the
-spread of what they actually cost; before that it is the typical token use of a review of
-that depth at the review model's price. Either way the review can never spend more than its
-cap, which is shown beside it.
+spread of what they actually cost; before that it is the typical token use of a review
+(:data:`TYPICAL_TOKENS`) at the review model's price. Either way the review can never spend
+more than its cap, which is shown beside it.
 """
 
 from __future__ import annotations
@@ -34,13 +34,13 @@ if TYPE_CHECKING:
     from questionme.config.settings import Settings
     from questionme.store import Store
 
-#: Typical tokens one review reads and writes, by depth: (in low, in high, out low, out high).
-#: Standard is docs/costs.md's range for a review of 12 to 25 calls; quick and deep scale it.
-TYPICAL_TOKENS: dict[ReviewDepth, tuple[int, int, int, int]] = {
-    ReviewDepth.QUICK: (25_000, 120_000, 5_000, 18_000),
-    ReviewDepth.STANDARD: (40_000, 200_000, 8_000, 30_000),
-    ReviewDepth.DEEP: (120_000, 600_000, 24_000, 90_000),
-}
+#: Typical tokens one review reads and writes: (in low, in high, out low, out high), the
+#: range in docs/costs.md. A replay of a Mingstreet review with every pack (2026-12-04) made
+#: 73 model calls and read about 470,000 tokens. Depth only changes how many questions are
+#: shown (review/attention.py), not what the review reads or asks a model, so every depth
+#: has the same range.
+_TYPICAL = (150_000, 500_000, 10_000, 30_000)
+TYPICAL_TOKENS: dict[ReviewDepth, tuple[int, int, int, int]] = dict.fromkeys(ReviewDepth, _TYPICAL)
 #: Finished reviews of the same depth needed before their real costs replace the estimate.
 MIN_HISTORY = 3
 HISTORY = 20
@@ -222,9 +222,9 @@ def estimate(
     low = min(lows) if lows else Decimal(0)
     high = max(highs) if highs else Decimal(0)
     basis = (
-        tr("typical use for this depth, at a guessed price for an unknown model")
+        tr("typical use for a review, at a guessed price for an unknown model")
         if estimated
-        else tr("typical use for this depth at your model's price")
+        else tr("typical use for a review at your model's price")
     )
     return _money(min(low, cap)), _money(min(high, cap)), basis
 

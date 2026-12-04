@@ -2096,6 +2096,37 @@ MESSAGES: dict[str, str] = {
     "{name} takes a whole number": "{name} 需要一个整数",
     "{name} takes 0 to 500": "{name} 的取值范围是 0 到 500",
     "{name} takes a dollar amount such as 2.50": "{name} 需要一个美元金额，例如 2.50",
+    # Reviews a limit stopped early (`questionme caps`)
+    "spend": "花费",
+    "time": "时间",
+    "tool calls": "工具调用",
+    "{cause} {count}": "{cause} {count} 次",
+    "In the last 30 days {stopped} of {finished} scheduled reviews stopped at a limit before "
+    "checking everything ({causes}). They still wrote their questions.": (
+        "过去 30 天里，{finished} 次定时评审中有 {stopped} 次在查完所有内容之前就达到了上限"
+        "（{causes}）。这些评审仍然写出了问题。"
+    ),
+    "In the last 30 days {stopped} of {finished} reviews you started stopped at a limit before "
+    "checking everything ({causes}). They still wrote their questions.": (
+        "过去 30 天里，你发起的 {finished} 次评审中有 {stopped} 次在查完所有内容之前就达到了上限"
+        "（{causes}）。这些评审仍然写出了问题。"
+    ),
+    "`questionme caps set scheduled-review <dollars>` gives each one more to spend, or "
+    "`questionme models set investigate <provider> <model>` makes its busiest step cheaper.": (
+        "`questionme caps set scheduled-review <dollars>` 可以给每次评审更多花费额度，"
+        "`questionme models set investigate <provider> <model>` 可以让调用最多的步骤更便宜。"
+    ),
+    "`questionme caps set review <dollars>` gives each one more to spend, or "
+    "`questionme models set investigate <provider> <model>` makes its busiest step cheaper.": (
+        "`questionme caps set review <dollars>` 可以给每次评审更多花费额度，"
+        "`questionme models set investigate <provider> <model>` 可以让调用最多的步骤更便宜。"
+    ),
+    "A review has {minutes} minutes and {calls} tool calls; those two are fixed. Fewer topics "
+    "or files (`questionme review <target> --skip-domain` or `--only`) leave it less to do.": (
+        "每次评审有 {minutes} 分钟和 {calls} 次工具调用，这两项是固定的。"
+        "少查一些主题或文件（`questionme review <target> --skip-domain` 或 `--only`）"
+        "能让它要做的事更少。"
+    ),
     # Review scope and the preview before a review starts (`questionme review`, settings)
     "Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)": (
         "开始吗？（`--yes` 跳过这一步；`questionme settings set preview off` 以后不再询问）"
@@ -2119,10 +2150,10 @@ MESSAGES: dict[str, str] = {
     "your last {count} reviews of this depth, about ${median} each": (
         "你最近 {count} 次同等深度的评审，每次约 ${median}"
     ),
-    "typical use for this depth, at a guessed price for an unknown model": (
-        "按这一深度的典型用量估算，未知模型按估计价格计"
+    "typical use for a review, at a guessed price for an unknown model": (
+        "按一次评审的典型用量估算，未知模型按估计价格计"
     ),
-    "typical use for this depth at your model's price": "按这一深度的典型用量和你的模型价格估算",
+    "typical use for a review at your model's price": "按一次评审的典型用量和你的模型价格估算",
     "About to review {name} ({locator})": "即将评审 {name}（{locator}）",
     "topics it may question: {count} whose exams your model passed": (
         "可提问的领域：{count} 个（你的模型已通过其能力测验）"

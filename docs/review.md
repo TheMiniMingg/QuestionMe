@@ -295,7 +295,7 @@ About to review engine (file:/Users/you/code/engine)
   reads: the target through files; free public data: fred, treasury, bls, cftc, finra, fedreg; tested calculations and its own short calculations in the sandbox
   looks things up at: api.stlouisfed.org, ...
   model: anthropic claude-opus-5-5
-  estimated cost: $0.13 to $1.10 (typical use for this depth at your model's price); this review stops at $2.00; $3.40 of $50.00 spent this month
+  estimated cost: $0.80 to $2.00 (typical use for a review at your model's price); this review stops at $2.00; $3.40 of $50.00 spent this month
 Start it? (`--yes` skips this; `questionme settings set preview off` stops asking) [Y/n]
 ```
 
