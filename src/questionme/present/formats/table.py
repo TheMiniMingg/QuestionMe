@@ -23,6 +23,7 @@ from questionme.present.formats.base import (
     Resolved,
     SpecModel,
     register,
+    wrap,
 )
 
 MAX_ROWS = 30
@@ -254,7 +255,9 @@ class TableHandler(FormatHandler):
     def html(self, spec: Any) -> str:
         s: TableSpec = spec
         marks = {(h.row, h.column) for h in s.highlights}
-        head = "".join(f"<th>{html.escape(s.heading(c))}</th>" for c in s.columns)
+        head = "".join(
+            f"<th{wrap(s.heading(c))}>{html.escape(s.heading(c))}</th>" for c in s.columns
+        )
         body: list[str] = []
         last = -1
         for r in s.rows:
@@ -263,7 +266,7 @@ class TableHandler(FormatHandler):
             last = r.index
             whole = (r.index, None) in marks
             tds = "".join(
-                f'<td class="{"mark" if whole or (r.index, i) in marks else ""}">'
+                f"<td{wrap(_fmt(v), 'mark' if whole or (r.index, i) in marks else '')}>"
                 f"{html.escape(_fmt(v))}</td>"
                 for i, v in enumerate(r.cells)
             )

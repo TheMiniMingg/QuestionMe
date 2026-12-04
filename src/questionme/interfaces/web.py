@@ -99,7 +99,7 @@ form.respond button, form.inline button { font: inherit; font-size: 0.87rem; pad
   border-radius: 999px; border: 1px solid var(--line); background: var(--chip);
   color: var(--text); cursor: pointer; }
 form.inline { display:flex; flex-wrap:wrap; gap:6px; margin-top: 8px; }
-form.inline input[type=text] { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 0.87rem;
+form.inline input[type=text] { flex: 1 1 18em; min-width: 0; font: inherit; font-size: 0.87rem;
   padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
   color: var(--text); }
 .flash { background: var(--chip); border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }

@@ -23,6 +23,7 @@ from questionme.present.formats.base import (
     Resolved,
     SpecModel,
     register,
+    wrap,
 )
 
 MAX_ROWS = 16
@@ -234,8 +235,10 @@ class ComparisonHandler(FormatHandler):
     def html(self, spec: Any) -> str:
         s: ComparisonSpec = spec
         rows = "".join(
-            f'<tr class="{"markrow" if r.marked else ""}"><th>{html.escape(s.shown(r.key))}</th>'
-            f"<td>{html.escape(s.shown(r.left))}</td><td>{html.escape(s.shown(r.right))}</td>"
+            f'<tr class="{"markrow" if r.marked else ""}">'
+            f"<th{wrap(s.shown(r.key))}>{html.escape(s.shown(r.key))}</th>"
+            f"<td{wrap(s.shown(r.left))}>{html.escape(s.shown(r.left))}</td>"
+            f"<td{wrap(s.shown(r.right))}>{html.escape(s.shown(r.right))}</td>"
             f"<td>{html.escape(_delta(r))}</td></tr>"
             for r in s.rows
         )
