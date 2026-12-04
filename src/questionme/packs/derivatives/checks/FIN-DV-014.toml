@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["stochastic_calculus", "pricing_models"]
-sources = ["black-scholes-1973", "merton-1976", "heston-1993", "shreve-2004"]
+sources = ["black-scholes-1973", "merton-1976", "heston-1993", "shreve-2004", "cont-tankov-2004"]
 
 [applies_when]
 text = "An engine or analysis uses a continuous-time model (geometric Brownian motion, Black-Scholes, a lognormal band, a simulated path) to price, size or forecast, and treats its outputs as exact."
@@ -39,6 +39,7 @@ calcs = ["jump_test", "vol_clustering_test", "jump_diffusion_price"]
 [trigger]
 expr = "constant_vol_diffusion_assumed and jumps_or_vol_clustering_found and not assumption_impact_tested"
 text = "The model assumes smooth constant-volatility paths, the data show jumps or clustering, and nobody measured the difference it makes."
+basis = "Jumps and stochastic volatility break constant-volatility diffusion pricing and hedging [@merton-1976] [@heston-1993] [@cont-tankov-2004]."
 
 [finding]
 pattern = "The model assumes constant volatility and no jumps, but the underlying shows gaps or volatility clustering; outputs under a jump-diffusion model or empirical paths are in the evidence."

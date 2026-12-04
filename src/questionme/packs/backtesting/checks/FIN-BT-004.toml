@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["overfitting_and_validation"]
-sources = ["arnott-harvey-markowitz-2019"]
+sources = ["arnott-harvey-markowitz-2019", "sandve-et-al-2013"]
 
 [applies_when]
 text = "A track record or backtest spans a period during which the rule, engine or settings changed."
@@ -33,6 +33,7 @@ calcs = ["results_by_version"]
 [trigger]
 expr = "rule_versions_in_period > 1 and not results_by_version"
 text = "Several rule versions produced the results, and they are reported as one record."
+basis = "A result must trace to one version of the rules [@arnott-harvey-markowitz-2019] [@sandve-et-al-2013]; more than 1 rule version in the period without per-version results describes no single rule."
 
 [finding]
 pattern = "{rule_versions_in_period} rule versions produced these results, reported as one record; the split by version is in the evidence."

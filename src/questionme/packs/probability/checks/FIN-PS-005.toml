@@ -39,6 +39,7 @@ calcs = ["moments", "empirical_tail_frequency"]
 [trigger]
 expr = "normal_assumed and (excess_kurtosis > 1.0 or abs(skewness) > 0.5)"
 text = "A normal model is used on returns whose kurtosis or skew is far from normal."
+basis = "Returns are fat-tailed and skewed, so a normal model understates tail risk [@cont-2001] [@mandelbrot-1963]. Design choice: excess kurtosis above 1.0 or absolute skew above 0.5. With about 250 daily returns the sampling standard errors are roughly 0.31 for excess kurtosis and 0.15 for skew, so these cut-offs sit about three standard errors from normal and ignore sampling noise."
 
 [finding]
 pattern = "The figure assumes normal returns, but the returns show excess kurtosis {excess_kurtosis} and skew {skewness}; the historical tail frequency is in the evidence."

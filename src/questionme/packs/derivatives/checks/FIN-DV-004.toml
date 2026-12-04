@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["pricing_models"]
-sources = ["french-roll-1986", "hull-2021"]
+sources = ["french-roll-1986", "hull-2021", "oldfield-rogalski-1980"]
 
 [applies_when]
 text = "An option's value, theta or expected P/L is projected over a holding period that includes weekends or exchange holidays."
@@ -33,6 +33,7 @@ calcs = ["time_to_expiry", "theta_projection"]
 [trigger]
 expr = "non_trading_days_in_hold > 0 and not time_basis_consistent"
 text = "The holding period spans non-trading days and the code mixes or leaves unstated how they count."
+basis = "Return variance per hour is far lower over non-trading periods, so calendar and trading time give different volatilities [@french-roll-1986] [@oldfield-rogalski-1980]."
 
 [finding]
 pattern = "The holding period includes {non_trading_days_in_hold} non-trading days, and pricing and projection use different or unstated time conventions; the repriced decay under each convention is in the evidence."

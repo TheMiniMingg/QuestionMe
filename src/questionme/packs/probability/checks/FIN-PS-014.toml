@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["time_series"]
-sources = ["engle-1982", "bollerslev-1986"]
+sources = ["engle-1982", "bollerslev-1986", "hamilton-1994"]
 
 [applies_when]
 text = "A risk limit, stop distance, position size or VaR uses one long-run volatility number."
@@ -39,6 +39,7 @@ calcs = ["arch_lm_test", "garch_forecast", "realised_volatility"]
 [trigger]
 expr = "not conditional_vol_used and arch_lm_pvalue < 0.01 and (recent_to_longrun_vol > 1.5 or recent_to_longrun_vol < 0.67)"
 text = "Volatility clusters, the target holds it fixed, and current volatility is far from the fixed figure."
+basis = "Volatility clusters, and ARCH effects are tested with an LM test [@engle-1982] [@bollerslev-1986] [@hamilton-1994, ch. 21]. Design choice: ARCH LM p-value below 0.01 and recent volatility more than 1.5 times or less than 0.67 times the long-run level, so only material clustering asks."
 
 [finding]
 pattern = "Volatility clusters in this series (ARCH test p = {arch_lm_pvalue}) and recent volatility is {recent_to_longrun_vol} times the fixed long-run figure the target uses."

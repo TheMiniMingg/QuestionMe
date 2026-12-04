@@ -32,6 +32,7 @@ calcs = ["book_walk_cost"]
 [trigger]
 expr = "size_vs_displayed > 1.0 or size_vs_open_interest > 0.1"
 text = "Orders exceed the size shown at the best price, or are a large share of open interest."
+basis = "Market impact grows with size relative to available liquidity [@almgren-chriss-2001] [@harris-2003]. Design choice: an order above 1.0 times displayed size, or above 0.1 of open interest."
 
 [finding]
 pattern = "Orders are {size_vs_displayed} times the displayed size at the touch and {size_vs_open_interest} of open interest; the estimated book-walk cost is in the evidence."

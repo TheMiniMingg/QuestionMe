@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["numerical_methods", "calculus_and_approximation"]
-sources = ["glasserman-2003", "press-et-al-2007"]
+sources = ["glasserman-2003", "press-et-al-2007", "nocedal-wright-2006"]
 
 [applies_when]
 text = "Greeks or other sensitivities are computed by bumping an input and repricing."
@@ -33,6 +33,7 @@ calcs = ["finite_difference_greeks", "greeks"]
 [trigger]
 expr = "greek_bump_spread > 0.05 or not same_random_numbers"
 text = "The Greek changes materially with the bump size, or bumped simulations use fresh random numbers."
+basis = "Bumped Greeks trade truncation against rounding error and need common random numbers [@press-et-al-2007] [@nocedal-wright-2006, ch. 8] [@glasserman-2003]. Design choice: a spread above 0.05 across bump sizes."
 
 [finding]
 pattern = "Relative spread of the Greek across bump sizes: {greek_bump_spread}. Bumped Monte Carlo reprices reuse the base run's random numbers: {same_random_numbers}."

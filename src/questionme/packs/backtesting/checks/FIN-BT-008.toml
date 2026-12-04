@@ -26,6 +26,7 @@ calcs = ["random_entry_baseline"]
 [trigger]
 expr = "not matched_baseline"
 text = "Results are not compared with a baseline that faces the same constraints."
+basis = "A strategy's result means little without a benchmark that faces the same search and constraints [@white-2000] [@harvey-liu-2015-backtesting]."
 
 [finding]
 pattern = "No matched baseline was found; the strategy's rank within simulated random entries with the same constraints is in the evidence."

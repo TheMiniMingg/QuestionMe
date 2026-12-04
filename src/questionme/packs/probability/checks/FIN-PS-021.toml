@@ -1,6 +1,6 @@
 id = "FIN-PS-021"
 title = "Value at Risk exceeded more often than it says"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["tail_risk"]
@@ -39,6 +39,7 @@ calcs = ["var_backtest"]
 [trigger]
 expr = "kupiec_pvalue < 0.05 and exceedances > expected_exceedances"
 text = "Losses exceed VaR significantly more often than stated."
+basis = "Kupiec's proportion-of-failures test checks the exceedance count; a p-value below 0.05 rejects the stated coverage at the usual level [@kupiec-1995] [@christoffersen-1998]."
 
 [finding]
 pattern = "The loss exceeded VaR {exceedances} times against {expected_exceedances} expected (Kupiec p = {kupiec_pvalue})."
@@ -58,12 +59,12 @@ threshold = 3
 [[fixtures]]
 name = "14 breaches against 5 expected"
 expect = "triggered"
-facts = { exceedances = 14, expected_exceedances = 5.0, kupiec_pvalue = 0.002 }
+facts = { exceedances = 14, expected_exceedances = 5.0, kupiec_pvalue = 0.0009 }
 
 [[fixtures]]
 name = "5 breaches against 1 expected in 100 days"
 expect = "triggered"
-facts = { exceedances = 5, expected_exceedances = 1.0, kupiec_pvalue = 0.01 }
+facts = { exceedances = 5, expected_exceedances = 1.0, kupiec_pvalue = 0.004 }
 
 [[fixtures]]
 name = "breaches as expected"
@@ -73,7 +74,7 @@ facts = { exceedances = 6, expected_exceedances = 5.0, kupiec_pvalue = 0.66 }
 [[fixtures]]
 name = "too few breaches (conservative, not this check)"
 expect = "clear"
-facts = { exceedances = 0, expected_exceedances = 5.0, kupiec_pvalue = 0.002 }
+facts = { exceedances = 0, expected_exceedances = 5.0, kupiec_pvalue = 0.0015 }
 
 [[fixtures]]
 name = "test not run"

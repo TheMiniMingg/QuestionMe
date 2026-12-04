@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["stochastic_processes", "decision_math"]
-sources = ["feller-1968", "williams-1991"]
+sources = ["feller-1968", "williams-1991", "grimmett-stirzaker-2020"]
 
 [applies_when]
 text = "A rule adds to a losing position, averages down, or raises the next bet after a loss to win back what was lost."
@@ -33,6 +33,7 @@ calcs = ["sizing_sequence_scan", "gamblers_ruin"]
 [trigger]
 expr = "size_up_after_loss and max_loss_streak_cost > 0.5"
 text = "Size rises after losses, and a long losing streak would need more than half the account."
+basis = "Doubling-up systems cannot beat a fair or unfavourable game with finite capital [@williams-1991] [@feller-1968] [@grimmett-stirzaker-2020]. Design choice: ask when the worst losing streak would cost more than 0.5 of capital."
 
 [finding]
 pattern = "Size increases after losses, and following the rule through the longest losing streak seen plus two more losses would need {max_loss_streak_cost} of equity."

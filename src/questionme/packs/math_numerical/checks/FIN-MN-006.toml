@@ -39,6 +39,7 @@ calcs = ["binomial_american", "tree_convergence", "fd_stability_check"]
 [trigger]
 expr = "explicit_scheme_unstable or price_change_on_doubling > tolerance"
 text = "The price moves by more than the tolerance when steps double, or an explicit grid is unstable."
+basis = "Tree and grid prices converge with step count, and explicit schemes are unstable past the CFL limit [@courant-friedrichs-lewy-1928] [@wilmott-howison-dewynne-1995] [@leisen-reimer-1996]. The tolerance is set per use."
 
 [finding]
 pattern = "Price change when the steps double: {price_change_on_doubling} (tolerance {tolerance}). Explicit scheme breaks its stability condition: {explicit_scheme_unstable}."

@@ -33,6 +33,7 @@ calcs = ["fill_source_breakdown", "model_vs_quote_gap"]
 [trigger]
 expr = "model_priced_fill_share > 0 and not model_fills_reported_separately"
 text = "Some fills use model prices and the results mix them with real-quote fills."
+basis = "Backtests should report how results depend on unverifiable assumptions [@arnott-harvey-markowitz-2019] [@lopez-de-prado-2018]. Design choice: any fill priced from a model rather than a historical quote must be reported separately."
 
 [finding]
 pattern = "{model_priced_fill_share} of simulated fills use model prices, mixed into the headline result; results on quote-priced fills only and the model-to-quote gap are in the evidence."

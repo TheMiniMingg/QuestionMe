@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["inference_and_regression"]
-sources = ["white-1980", "newey-west-1987", "breusch-pagan-1979", "ljung-box-1978"]
+sources = ["white-1980", "newey-west-1987", "breusch-pagan-1979", "ljung-box-1978", "wooldridge-2020"]
 
 [applies_when]
 text = "A regression coefficient (a beta, factor loading or predictive slope) is called significant from ordinary least-squares standard errors."
@@ -45,6 +45,7 @@ calcs = ["ols_regression", "newey_west_tstat", "residual_diagnostics"]
 [trigger]
 expr = "abs(naive_tstat) >= 2 and abs(robust_tstat) < 2 and (ljung_box_pvalue < 0.05 or breusch_pagan_pvalue < 0.05)"
 text = "The residuals break OLS assumptions, and the coefficient stops being significant once errors allow for that."
+basis = "Usual OLS standard errors assume uncorrelated, constant-variance residuals; robust errors fix that [@white-1980] [@newey-west-1987] [@wooldridge-2020]. A |t| of 2 is the usual two-sided 5% cut-off and 0.05 the usual test level for Ljung-Box and Breusch-Pagan [@ljung-box-1978] [@breusch-pagan-1979]."
 
 [finding]
 pattern = "The t-statistic falls from {naive_tstat} to {robust_tstat} once errors allow for the autocorrelation or uneven variance the residual tests find (Ljung-Box p = {ljung_box_pvalue}, Breusch-Pagan p = {breusch_pagan_pvalue})."

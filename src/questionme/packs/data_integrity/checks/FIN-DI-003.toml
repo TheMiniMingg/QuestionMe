@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["versions_time_and_identity"]
-sources = ["sculley-et-al-2015", "breck-et-al-2017"]
+sources = ["sculley-et-al-2015", "breck-et-al-2017", "prov-dm-2013"]
 
 [applies_when]
 text = "Stored outputs (signals, scores, picks, grades) accumulate over time while the code or settings producing them change."
@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "rule_changes_in_window > 0 and not records_carry_version"
 text = "The producer changed during the window and stored records do not say which version made them."
+basis = "Records should carry the version that produced them [@sculley-et-al-2015] [@prov-dm-2013]; any rule change in the window without a stamp hides the cause."
 
 [finding]
 pattern = "The producer changed {rule_changes_in_window} times in this window and records carry no version; inferred versions and ambiguous records are in the evidence."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["events_and_probabilities"]
-sources = ["breeden-litzenberger-1978", "bliss-panigirtzoglou-2004", "hull-2021"]
+sources = ["breeden-litzenberger-1978", "bliss-panigirtzoglou-2004", "hull-2021", "jackwerth-2000"]
 
 [applies_when]
 text = "A probability of profit, probability of finishing in the money, or odds figure is shown for an option trade."
@@ -33,6 +33,7 @@ calcs = ["risk_neutral_probability", "calibration_table"]
 [trigger]
 expr = "probability_from_option_prices and presented_as_real_world"
 text = "A risk-neutral probability is labelled or used as a real-world forecast."
+basis = "Risk-neutral probabilities include the price of risk and differ from real-world ones [@bliss-panigirtzoglou-2004] [@jackwerth-2000] [@breeden-litzenberger-1978]."
 
 [finding]
 pattern = "The probability shown comes from option prices (a risk-neutral measure) and is used as a real-world forecast."

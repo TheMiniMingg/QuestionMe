@@ -33,6 +33,7 @@ steps = [
 [trigger]
 expr = "claims_checked > 0 and claims_contradicted > 0"
 text = "At least one claim says something its own cited evidence does not show."
+basis = "Evidence inconsistent with a claim is the most diagnostic evidence there is [@heuer-1999-psychology] [@nickerson-1998-confirmation]. Design choice: one contradicted claim is enough to ask."
 
 [finding]
 pattern = "{claims_contradicted} of {claims_checked} checked claims say something their own cited evidence does not show (each listed with what the evidence says)."

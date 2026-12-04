@@ -33,6 +33,7 @@ calcs = ["multiple_testing_correction"]
 [trigger]
 expr = "hypotheses_tested > 1 and not correction_applied"
 text = "More than one hypothesis was tested and the reported significance ignores that."
+basis = "Testing more than one hypothesis without a family-wise or false-discovery correction inflates false positives [@holm-1979] [@benjamini-hochberg-1995] [@harvey-liu-zhu-2016]."
 
 [finding]
 pattern = "The result was selected from {hypotheses_tested} tests with no multiple-testing correction; Holm and Benjamini-Hochberg adjusted p-values are in the evidence."

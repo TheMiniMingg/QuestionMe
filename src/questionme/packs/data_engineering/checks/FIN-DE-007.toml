@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["schemas_and_contracts"]
-sources = ["schelter-et-al-2018", "polyzotis-et-al-2019"]
+sources = ["schelter-et-al-2018", "breck-et-al-2019"]
 
 [applies_when]
 text = "A pipeline moves data through several stages before it is used."

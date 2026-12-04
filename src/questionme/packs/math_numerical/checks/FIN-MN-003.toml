@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["optimization"]
-sources = ["michaud-1989", "best-grauer-1991", "jagannathan-ma-2003"]
+sources = ["michaud-1989", "best-grauer-1991", "jagannathan-ma-2003", "chopra-ziemba-1993"]
 
 [applies_when]
 text = "Mean-variance or another optimiser sets position weights from estimated returns and risks."
@@ -33,6 +33,7 @@ calcs = ["qp_portfolio", "resampled_weights"]
 [trigger]
 expr = "weight_change_under_noise > 0.5 and not constrained_or_regularized"
 text = "Weights move a lot under input noise, and nothing limits the optimiser."
+basis = "Mean-variance weights are highly sensitive to input errors [@michaud-1989] [@best-grauer-1991] [@chopra-ziemba-1993]. Design choice: an average total weight change above 0.5 when expected returns move by one standard error."
 
 [finding]
 pattern = "Perturbing expected returns by one standard error moves the weights by {weight_change_under_noise} on average, and no constraint or regularisation limits that."

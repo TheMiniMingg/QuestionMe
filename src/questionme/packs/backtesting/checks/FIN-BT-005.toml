@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["costs_and_baselines"]
-sources = ["novy-marx-velikov-2016"]
+sources = ["novy-marx-velikov-2016", "chen-velikov-2023", "frazzini-israel-moskowitz-2018"]
 
 [applies_when]
 text = "A backtest or projection reports returns for a strategy that trades."
@@ -33,6 +33,7 @@ calcs = ["realised_cost", "cost_sensitivity"]
 [trigger]
 expr = "not costs_modelled or not cost_model_checked_against_fills"
 text = "Costs are missing, or the assumed costs were never checked against real fills."
+basis = "Many anomalies lose their profits after realistic costs [@novy-marx-velikov-2016] [@chen-velikov-2023], and modelled costs should be checked against the trader's own fills [@frazzini-israel-moskowitz-2018]."
 
 [finding]
 pattern = "Costs modelled: {costs_modelled}. Checked against real fills: {cost_model_checked_against_fills}. Results under realised costs are in the evidence where fills exist."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["tail_risk"]
-sources = ["longin-solnik-2001", "embrechts-mcneil-straumann-2002"]
+sources = ["longin-solnik-2001", "embrechts-mcneil-straumann-2002", "boyer-gibson-loretan-1999", "ang-chen-2002"]
 
 [applies_when]
 text = "Risk, sizing or a diversification claim uses correlations between positions, strategies or assets."
@@ -33,6 +33,7 @@ calcs = ["correlation", "stress_correlation"]
 [trigger]
 expr = "stress_corr - full_sample_corr > 0.2"
 text = "Correlations on the worst days are much higher than the ones the target uses."
+basis = "Equity correlations rise in bear markets [@longin-solnik-2001] [@ang-chen-2002], though correlations conditioned on high volatility are biased upward [@boyer-gibson-loretan-1999]. Design choice: a stress-minus-full-sample gap above 0.2."
 
 [finding]
 pattern = "Average correlation is {full_sample_corr} over the full sample but {stress_corr} on the market's worst 5% of days."

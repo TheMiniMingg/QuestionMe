@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["distributions_and_calibration"]
-sources = ["tversky-kahneman-1974"]
+sources = ["tversky-kahneman-1974", "bar-hillel-1980"]
 
 [applies_when]
 text = "A claim of the form 'when X happens, Y follows' or 'Y is likely given X' is used to justify a decision."
@@ -33,6 +33,7 @@ calcs = ["conditional_vs_base_rate"]
 [trigger]
 expr = "conditional_claim and not base_rate_stated"
 text = "A conditional claim is made without the base rate it should be compared to."
+basis = "Conditional claims stated without the base rate invite base-rate neglect [@tversky-kahneman-1974] [@bar-hillel-1980]."
 
 [finding]
 pattern = "The claim is conditional and states no base rate; the base rate and the lift from the same data are in the evidence."
