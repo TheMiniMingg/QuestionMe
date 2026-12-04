@@ -55,6 +55,10 @@ text = "Returns shown net of a stress replay and compared with a plain benchmark
 fact = "short_tail_exposure"
 change = "any"
 
+[[reopen]]
+fact = "return_presented_as_edge"
+change = "any"
+
 [[fixtures]]
 name = "put selling over a calm year"
 expect = "triggered"
