@@ -23,7 +23,8 @@ class StopReason(StrEnum):
     """Why the review loop stopped iterating."""
 
     BUDGET = "budget"
-    """A tool-call, time or spend limit was reached."""
+    """A tool-call, time, spend or iteration limit was reached (the loop stops at
+    ``max_iterations`` with this reason too)."""
     NO_MATERIAL_CHANGE = "no_material_change"
     """An iteration changed nothing material."""
     USER_CANCELLED = "user_cancelled"

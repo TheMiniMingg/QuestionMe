@@ -64,7 +64,9 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    and **self-answerable**. A
    question its own tools could answer goes **back to investigation** instead of to you
    (the self-answer check sees the evidence the question rests on and an outline of
-   everything the review read, so an answer already sitting in a read counts too);
+   everything the review read, so an answer already sitting in a read counts too). A pack
+   check's missing tool facts send its question back only while its tools still find
+   something: when the last look gathered nothing new, the model's check alone decides;
    after that second look only the questions sent back are written again, and the others
    are kept as they were. Each question carries one to three labels (edge case, logic flaw,
    assumption, data integrity, timing, risk, execution, process, missing context,
@@ -93,9 +95,11 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   characters.
 - **An outline of every read.** The investigation planner sees each read's key outline
   (paths only, `data.items[*].eg.evUsd`), even for fields the excerpt folded.
-- **Focused reads.** A fetch may name up to 6 paths (`"focus": ["data.items[*].eg"]`); the
+- **Focused reads.** A fetch may name up to 8 paths (`"focus": ["data.items[*].eg"]`); the
   evidence then keeps exactly those parts, up to 3,000 characters, and says which paths it
-  kept. A path that is not in the data is named as such, not silently empty.
+  kept and which it did not (past the eighth). A path that is not in the data is named as
+  such, not silently empty; under `[*]`, an item without the field shows `null` beside the
+  others' values.
 - **Data references for calculations.** A calculation input may be
   `{"from": "<read or evidence id>", "path": "data.results.bars[*].c", "as": "returns"}`
   instead of typed numbers: code reads the values from the full fetched item (or an earlier
@@ -116,18 +120,32 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   claims of the target's map that share the most words with it (up to 8, each with the
   source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
   knowledge on its topic: a pack check's own notes, or for the model's own concern the
-  notes of its domains that share enough rare words with it (a loose match on words such
-  as "trade" or "rule" shows nothing). They are marked as general knowledge, not evidence
-  about the target, and their numbers may not be copied.
+  notes of its domains that share enough rare words with it for both their lengths (a
+  loose match on words such as "trade", "rule" or "day" shows nothing). A note scoring
+  under a third of the best one is left out, and a long note is cut at a sentence with its
+  citation kept. They are marked as general knowledge, not evidence about the target, and
+  their numbers may not be copied.
 - **Known failure modes from every domain.** Open reasoning is shown up to 40 pack checks
   as known failure modes, taken in turn from each switched-on domain, most severe first,
-  leaving out the ones already proposed or judged not to apply. A domain name the model
+  leaving out the ones already proposed, picked and waiting their turn, or judged not to
+  apply. It is also shown every hypothesis already proposed (each statement whole) and the
+  findings so far, so it does not propose one again. A domain name the model
   writes a little differently ("probability", "execution", "Market regime") still counts;
   an ambiguous one ("data") is dropped and logged, never guessed.
 - **Counts and JSON numbers in facts.** A pack fact that counts things (`int`) is accepted
   when the model lists the items and every one is in the evidence; the count is the number
   of distinct items, so a count need not be written in the source. A number quoted from
-  compact JSON (`"evUsd":-13`) is recognised as a number.
+  compact JSON (`"evUsd":-13`) is recognised as a number. A quote is matched forgiving
+  only spacing after a colon or comma and the quote marks around it, so a quote of
+  compact JSON that starts inside a key's quote marks still counts. The same evidence is
+  not read again for the same facts.
+- **Numbers a question may show.** A question may quote a value exactly as a read it cites
+  shows it, anywhere in that read (not only the excerpt kept of it), or a tested
+  calculation's output; never rounded or converted (0.426 is not 43%). A source's
+  `"paths":2000` is a count, not a year, so "2,000 paths" may be quoted.
+- **Data a question may show.** The ask step lists the reads and calculations a picture may
+  use with their shape; a record read again for another concern names the first read
+  instead of repeating its shape.
 
 ## Specific questions
 

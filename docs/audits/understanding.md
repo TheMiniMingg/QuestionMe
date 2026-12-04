@@ -101,3 +101,34 @@ focused audits cover their design, and nothing new was found there.
 | 1 | High | **The self-answer check judged blind.** It saw the question, its hypothesis, what was checked and the tool list, but not the evidence the question rests on nor what the review had read. It could not tell a question whose answer sits in a read the review already holds (in the replay, "was the expected gain negative at entry?" when the record held `ev` -0.9%) from one only the user can answer, and could not name which read to look at again. | It sees the cited evidence (up to 2,000 characters each) and the outline of every read, and is told to answer "tools can" when the evidence already answers the question (naming where) or when a read, a part of it not yet looked at, or a calculation on it would settle it. The plan goes back to investigation as before. |
 
 `PROMPT_VERSION` is `w6.8`. Tests: `tests/review/test_understanding_audit_r4.py`.
+
+## Round 5: a second replay, end to end
+
+Baseline: round 4. Replayed the same engine trade (`MS-EVAL-010`, mock provider, every
+model step answered by hand as a careful model would, as of the trade's moment) with
+rounds 1 to 4 in place. The review ran 89 model steps and 45 tool calls and stopped at its
+iteration cap. Of 18 candidate questions, 8 were kept, 6 held back by the attention budget
+and 4 dropped by the numbers gate. Prompt sizes: the one ask call 87,825 characters,
+proposing hypotheses about 38,000, planning about 30,000, the self-answer check about
+18,600. What worked: focused reads, calculations on data references (`spread_stats`,
+`scenario_grid`, `moments`), data ages, severity raised by the user's priorities, the
+self-answer check seeing the evidence, background shown for pack checks.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | **The numbers gate dropped questions that quoted the trade's own record.** A source's `"paths":2000` was read as a year and skipped, so "2,000 simulated paths" had no source (2 questions). Only the excerpt kept of a cited read counted, so the exit rule's -40, 50 and 20, in the same record but outside the parts kept, were refused (1 question). "In 2026," counted as a number because of its comma. | The numbers a source shows keep year-like values; a question's own years are still ignored, commas or not. The whole of each read a question cites counts, not only its excerpt. |
+| 2 | High | **The ask and sharpen prompts contradicted the gate.** They allowed only calculation outputs as numbers, while the gate accepts values a cited read shows (round 1), so a model following them would write vaguer questions. Nothing said not to round: "0.426 means 43%" dropped a question. | Both prompts allow a value exactly as a cited read shows it and say never to round, convert or combine one. |
+| 3 | High | **Proposing hypotheses saw 8 of the 20 it must not repeat.** The list was cut at 6,000 characters, while the prompt said the pack checks already proposed were "under existing hypotheses". | Every hypothesis is listed with its statement whole and its note clipped (dropped if even that does not fit), with the findings so far, in up to 24,000 characters. |
+| 4 | High | **Six questions went back to investigation for nothing.** Their pack checks lacked tool facts, so the self-answer gate sent them back, although investigating them had just gathered nothing new. That cost twelve calls and a second ask of about 40,000 characters, and found nothing. | Missing tool facts send a question back only when its last look still gathered something; otherwise the model's self-answer check alone decides (it still sees the evidence and reads). |
+| 5 | Medium | **The same evidence was read again for the same facts.** Each look that found nothing more asked the fact reader the same question of the same evidence (8 calls). | A check's facts are not asked again of unchanged evidence (recorded only once a call succeeds). |
+| 6 | Medium | **Known failure modes listed checks already in hand.** Checks picked but waiting their turn (cut by the per-iteration cap) and checks that hold with no facts were offered to the model, which could propose them again. When all were left out it said "no pack checks for these domains". | Both are left out, and an empty list says every check for these domains is already proposed or judged not to apply. |
+| 7 | Medium | **A fact quoted from compact JSON was refused for a stray quote mark.** A quote starting inside a key's quote marks (`pop.eg.fc":{...}`) or spaced like pretty JSON (`{"n": 0}`) was "not in the evidence". | Quotes and evidence are matched forgiving only quote marks around the quote, curly quotes, escaped quotes and spacing after a colon or comma; numbers are still read from the quote as written. |
+| 8 | Medium | **Focused reads lost parts unseen.** A seventh focus path was dropped without a word, and a `[*]` path failed whole when one list item lacked the field. | Up to 8 paths are kept and the rest named as not kept (the planner is told the limit); under `[*]`, an item without the field shows `null` (calculation inputs stay strict). |
+| 9 | Medium | **Background on the wrong topic.** A note on AM-settled index options was shown for a concern about a stock stop (six everyday words shared), weak runner-up notes stood beside strong ones, and a long note was cut through its citation. | A model concern's note must share enough rare words for both their lengths (`BACKGROUND_MIN_DENSITY`), a runner-up must score a third of the best, and a long note is cut at a sentence with its citation kept. |
+| 10 | Medium | **The data a question may show was cut.** One record read six times listed its shape six times, and the list was cut at 6,000 characters before the other reads. | A read of the same data names the first instead of repeating its shape, and the list has 12,000 characters. |
+| 11 | Low | Evidence summaries ended a purpose with two full stops; the stop reason "budget" did not say it also covers the iteration cap. | Fixed both. |
+
+Not changed: the single ask call writes every question at once (87,825 characters here).
+Splitting it would cost more calls than it saves now that the wasted second ask (finding 4)
+is gone; its size is recorded here for a later cost pass. `PROMPT_VERSION` is `w6.9`. Tests:
+`tests/review/test_understanding_audit_r5.py`.

@@ -295,6 +295,9 @@ class ReviewLoop:
         self.engine = engine
         self._attempts: Counter[str] = Counter()
         self._bounces: Counter[str] = Counter()
+        self._tried_out: set[str] = set()
+        """Hypotheses whose last investigation gathered nothing new: their tools are tried
+        out, so a missing tool fact is no reason to send their question back again."""
         self._generation_failed = False
         self.report: LoopReport | None = None
 
@@ -565,6 +568,10 @@ class ReviewLoop:
             )
         # A failed tool call still yields an INSUFFICIENT record; only verified evidence is new.
         gathered_new = any(ev.verification is not None for ev in new_evidence)
+        if gathered_new:
+            self._tried_out.discard(h.id)
+        else:
+            self._tried_out.add(h.id)
         updated, finding = self._apply_verdict(ctx, h, verdict, mine, gathered_new)
         stored = self.store.hypotheses.update(updated)
         ctx.hypotheses = [stored if x.id == h.id else x for x in ctx.hypotheses]
@@ -705,6 +712,7 @@ class ReviewLoop:
                 and not engine.meter.loop_exhausted
             ),
             reinvestigated=lambda hid: self._bounces[hid] > 0,
+            tools_tried_out=lambda hid: hid in self._tried_out,
             priorities=engine.priorities,
             sharpener=engine.sharpener,
             may_sharpen=lambda: not engine.meter.exhausted,
@@ -1126,13 +1134,21 @@ def is_version_of(exact: str, configured: str) -> bool:
 
 
 def _tested_numbers(toolbox: ToolBox, refs: Sequence[str]) -> set[str]:
-    """Numbers shown by the outputs of the tested calculations ``refs`` name. Model-written
-    code is left out: its numbers reach a question only as figures labelled as such."""
-    from questionme.review.quality import output_numbers
+    """Numbers shown by what ``refs`` name: the outputs of tested calculations, and the whole
+    of each read (an evidence excerpt keeps only part of it, so a value the record holds
+    outside the parts kept, such as an exit rule's -40, was refused although it was read).
+    Model-written code is left out: its numbers reach a question only as figures labelled
+    as such."""
+    from questionme.review.quality import _allowed_numbers, output_numbers
+    from questionme.review.tools import item_text
     from questionme.sandbox.base import CodeOrigin
 
     out: set[str] = set()
     for ref in refs:
+        item = toolbox.fetched.get(ref)
+        if item is not None:
+            out |= _allowed_numbers([item_text(item)])
+            continue
         result = toolbox.calc_results.get(ref)
         if result is None or not result.outputs or result.origin is CodeOrigin.MODEL_WRITTEN:
             continue

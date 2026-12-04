@@ -258,7 +258,9 @@ class ToolBox:
         show whole."""
         self._charge()
         call = ToolCall(
-            kind=ToolKind.FETCH, locator=locator, focus=[str(p)[:300] for p in focus][:6]
+            kind=ToolKind.FETCH,
+            locator=locator,
+            focus=[str(p)[:300] for p in focus][:MAX_LOGGED_FOCUS],
         )
         started = time.monotonic()
         connector = self.connector_for(locator)
@@ -479,7 +481,8 @@ class ToolBox:
         call = outcome.call
         sources: list[SourceRef] = []
         verification: Verification | None = None
-        purpose = " ".join(purpose.split())[:300] or "investigation"
+        # The summaries add their own full stop after it ("for: <purpose>. 5085 characters").
+        purpose = " ".join(purpose.split())[:300].rstrip(" .") or "investigation"
         if call.kind in (ToolKind.CALC, ToolKind.CODE):
             calc = outcome.calc
             written = call.kind is ToolKind.CODE
@@ -544,7 +547,14 @@ class ToolBox:
                     f"{' (truncated by the connector)' if item.truncated else ''}."
                 )
                 if call.focus:
-                    summary += " Kept the parts at: " + ", ".join(call.focus) + "."
+                    kept, rest = call.focus[:MAX_FOCUS], call.focus[MAX_FOCUS:]
+                    summary += " Kept the parts at: " + ", ".join(kept) + "."
+                    if rest:
+                        # Said, not silently dropped: the replay lost a seventh path unseen.
+                        summary += (
+                            f" Not kept (at most {MAX_FOCUS} parts a read; fetch again for "
+                            "them): " + ", ".join(rest) + "."
+                        )
                 verification = Verification(
                     method=VerificationMethod.TOOL,
                     check_ref=call.ref,
@@ -772,6 +782,10 @@ def _unfold(value: object, folded: set[Path], limit: int) -> set[Path]:
 
 #: Characters a focused read keeps (the parts of an item an investigation asked for).
 FOCUS_CHARS = 3000
+#: Parts of one read a focused fetch keeps (they share ``FOCUS_CHARS``).
+MAX_FOCUS = 8
+#: Focus paths a call records, so the ones past ``MAX_FOCUS`` can be named as not kept.
+MAX_LOGGED_FOCUS = 16
 
 
 def focus_root(item: FetchedItem) -> dict[str, object]:
@@ -780,15 +794,17 @@ def focus_root(item: FetchedItem) -> dict[str, object]:
 
 
 def focus_view(item: FetchedItem, paths: Sequence[str], limit: int = FOCUS_CHARS) -> str:
-    """The parts of ``item`` at ``paths`` as compact JSON, each under its path; a path that
-    is not in the item says so (the rest still shows)."""
+    """The parts of ``item`` at ``paths`` (the first ``MAX_FOCUS``) as compact JSON, each
+    under its path; a path that is not in the item says so (the rest still shows). Under
+    ``[*]``, an item without the rest of the path shows null rather than hiding the others'
+    values (a field only some list items carry)."""
     from questionme.present.data import PresentationError, select
 
     root = focus_root(item)
     parts: dict[str, object] = {}
-    for path in paths[:6]:
+    for path in paths[:MAX_FOCUS]:
         try:
-            parts[path] = select(root, path)
+            parts[path] = select(root, path, lenient=True)
         except PresentationError as exc:
             parts[path] = f"(not in the data: {exc})"
     return data_view(parts, limit)

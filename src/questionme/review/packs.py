@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
@@ -150,6 +151,37 @@ def _missing_value(v: object) -> bool:
 #: On the eval replay, notes on the concern's own topic scored 18 to 26 and loose matches
 #: (shared words such as "trade", "rule", "expected") 9 to 13.
 BACKGROUND_MIN_RARITY = 17.0
+#: The same rarity relative to how many words the concern and the note have (the sum over
+#: the square root of their word counts multiplied), for the model's own concerns. A long
+#: note shares many everyday words with a long concern by chance: in round 5 a note on
+#: AM-settled index options scored 20.9 against a concern about a stock stop on six words
+#: such as "day", "high" and "low" (0.47 here); notes on the concern's topic scored 0.9 to
+#: 1.3.
+BACKGROUND_MIN_DENSITY = 0.6
+#: A runner-up note is shown only when it scores at least this share of the best one: a
+#: note sharing one word ("conclusion") beside one sharing seven dilutes it.
+BACKGROUND_RUNNER_UP = 1 / 3
+#: Characters of one note shown as background (cut at a sentence, its citation kept).
+BACKGROUND_NOTE_CHARS = 600
+
+
+_CITATION = re.compile(r"\s*(\[@[^\]]*\])\s*$")
+
+
+def clip_note(text: str, limit: int) -> str:
+    """A knowledge note cut to ``limit`` characters at a sentence (else a word) end, with
+    its trailing citation kept whole: cut at 600 characters, a long note ended partway
+    through its citation ("[@cboe-index-options-gui")."""
+    if len(text) <= limit:
+        return text
+    m = _CITATION.search(text)
+    cite = m.group(1) if m else ""
+    body = text[: m.start()] if m else text
+    room = max(limit - len(cite) - 3, 40)
+    cut = body[:room]
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    cut = cut[:end] + "." if end >= room // 2 else cut.rsplit(" ", 1)[0] + " …"
+    return f"{cut} {cite}".strip()
 
 
 class PackIndex:
@@ -182,9 +214,12 @@ class PackIndex:
         list, and checks in ``skip`` (already proposed, or judged not to apply) are left out
         to make room."""
         queues: dict[Domain | None, list[tuple[Pack, object]]] = {}
+        skipped = 0
         for pack, check in self.for_domains(domains):
             if str(_get(check, "id")) not in skip:
                 queues.setdefault(pack_domain(pack), []).append((pack, check))
+            else:
+                skipped += 1
         rank = {d: i for i, d in enumerate(domains)}
         order = sorted(queues, key=lambda d: rank.get(d, len(rank)) if d else len(rank))
         for d in order:
@@ -205,6 +240,12 @@ class PackIndex:
             )
         if total > len(picked):
             lines.append(f"({total - len(picked)} more, less severe, not listed.)")
+        if not lines and skipped:
+            # Not "none for these domains": there are, and every one is already in hand.
+            return (
+                "(none left to list: every pack check for these domains is already proposed "
+                "or judged not to apply to this target)"
+            )
         return "\n".join(lines) or "(no pack checks for these domains)"
 
     def _notes(self) -> tuple[list[tuple[str, str, str]], dict[str, float]]:
@@ -250,14 +291,24 @@ class PackIndex:
         words = content_words(text)
         scored: list[tuple[float, int, str]] = []
         for i, (_pack, _note, bullet) in enumerate(pool):
-            shared = words & content_words(bullet)
+            theirs = content_words(bullet)
+            shared = words & theirs
             score = sum(rarity.get(w, 0.0) for w in shared)
-            if len(shared) >= least_words and score >= least:
-                scored.append((-score, i, bullet))
+            if len(shared) < least_words or score < least:
+                continue
+            if found is None and score < BACKGROUND_MIN_DENSITY * math.sqrt(
+                len(words) * len(theirs)
+            ):
+                continue
+            scored.append((-score, i, bullet))
         out: list[str] = []
         size = 0
-        for _score, _i, bullet in sorted(scored)[:n]:
-            bullet = bullet[:600]
+        ranked = sorted(scored)[:n]
+        best = -ranked[0][0] if ranked else 0.0
+        for neg, _i, bullet in ranked:
+            if out and -neg < best * BACKGROUND_RUNNER_UP:
+                break
+            bullet = clip_note(bullet, BACKGROUND_NOTE_CHARS)
             if out and size + len(bullet) > limit:
                 break
             out.append(bullet)
@@ -510,6 +561,9 @@ class PackEvaluator:
         self.model_written_facts: dict[str, set[str]] = {}
         """Hypothesis id -> facts that came from a model-written calculation, so a finding
         that rests on one says so (tested calculations are not labelled)."""
+        self._extracted: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+        """Hypothesis id -> (evidence ids, fact names) the model was last asked to read, so
+        the same facts are not asked of the same evidence twice."""
 
     def handles(self, hypothesis: Hypothesis) -> bool:
         return (
@@ -683,6 +737,11 @@ class PackEvaluator:
         verified = [e for e in evidence if e.verification is not None]
         if self.client is None or not wanted or not verified:
             return
+        # An investigation that gathered nothing new hands over the same evidence: reading
+        # it again for the same facts gives the same answer (the replay paid 8 such calls).
+        asked = (frozenset(e.id for e in verified), frozenset(s.name for s in wanted))
+        if self._extracted.get(hypothesis.id) == asked:
+            return
         prompt = "\n\n".join(
             [
                 target_header(ctx.review, ctx.target),
@@ -700,8 +759,9 @@ class PackEvaluator:
         out = await self.client.structured(
             "extract_facts", system=prompts.EXTRACT_FACTS, prompt=prompt, output=FactsOut
         )
-        texts = {e.id: _evidence_text(e) for e in verified}
-        everything = " ".join(" ".join(texts.values()).split())
+        self._extracted[hypothesis.id] = asked  # only once answered: a failed call may retry
+        texts = {e.id: _flat(_evidence_text(e)) for e in verified}
+        everything = " ".join(texts.values())
         for f in out.facts:
             spec = specs.get(f.name)
             if spec is None or spec.source != "tool" or f.evidence_id not in texts:
@@ -709,16 +769,18 @@ class PackEvaluator:
             if spec.type == "int" and f.items:
                 # A count: each counted thing is quoted, and code counts the quotes that
                 # really are in the evidence. One quote that is not there refuses the count.
-                quoted = list(dict.fromkeys(" ".join(i.split()) for i in f.items if i.strip()))
+                quoted = list(dict.fromkeys(q for i in f.items if (q := _quote_core(i))))
                 if not quoted or any(q not in everything for q in quoted):
                     continue
                 facts[f.name] = len(quoted)
                 sources[f.name] = f.evidence_id
                 continue
-            quote_text = " ".join(f.quote.split())
-            haystack = " ".join(texts[f.evidence_id].split())
+            quote_text = _quote_core(f.quote)
+            haystack = texts[f.evidence_id]
             if not quote_text or quote_text not in haystack:
                 continue  # the quote is not really in the evidence
+            # Numbers are read from the quote as written ("1, 2" would read as 12 flattened).
+            as_written = " ".join(f.quote.split())
             value = _coerce(f.value, spec.type)
             if value is None:
                 continue
@@ -726,14 +788,33 @@ class PackEvaluator:
             # A count of zero has nothing to quote: like a yes/no, it rests on a quote of what
             # was looked at. Any other number must appear in its quote.
             zero_count = spec.type == "int" and value == 0
-            if (
-                is_number
-                and not zero_count
-                and _number_key(value) not in {_number_key(n) for n in numbers_in(quote_text)}
-            ):
+            shown = {_number_key(n) for n in numbers_in(as_written, years=True)}
+            if is_number and not zero_count and _number_key(value) not in shown:
                 continue  # the number is not in the quote
             facts[f.name] = value
             sources[f.name] = f.evidence_id
+
+
+_QUOTE_MARKS = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'"})
+
+
+_AFTER_SEPARATOR = re.compile(r"(?<=[:,]) ")
+
+
+def _flat(text: str) -> str:
+    """``text`` as a quote is matched against it: one space for any run of whitespace, none
+    after a colon or comma (compact JSON is often quoted as ``{"n": 0, "m": 1}``), straight
+    quote marks, and JSON's escaped quotes as plain ones. Quote and evidence get the same
+    treatment, so only spacing and quote marks are forgiven, never a word."""
+    flat = " ".join(text.translate(_QUOTE_MARKS).replace('\\"', '"').split())
+    return _AFTER_SEPARATOR.sub("", flat)
+
+
+def _quote_core(quote: str) -> str:
+    """A model's quote as matched: :func:`_flat`, without the quote marks or spaces around
+    it. A quote of compact JSON often starts or ends partway through a key's quote marks
+    (``pop.eg.fc":{"n":0}``), and the facts it showed were refused for that alone."""
+    return _flat(quote).strip(" \"'")
 
 
 def _number_key(value: object) -> str:

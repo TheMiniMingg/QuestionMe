@@ -174,11 +174,18 @@ def build_engine(
     generators.append(
         ModelHypothesisGenerator(
             client,
-            # Known failure modes, leaving out the checks already proposed and the ones the
-            # model judged not to apply to this target.
+            # Known failure modes, leaving out the checks already proposed, the ones picked
+            # and waiting their turn (the pack step proposes them next), the ones that hold
+            # with no facts, and the ones the model judged not to apply to this target.
             knowledge=(
                 lambda domains, proposed: index.knowledge_digest(
-                    domains, skip={*proposed, *pack_checks.declined}
+                    domains,
+                    skip={
+                        *proposed,
+                        *pack_checks.chosen,
+                        *pack_checks.cleared,
+                        *pack_checks.declined,
+                    },
                 )
             )
             if pack_checks is not None
