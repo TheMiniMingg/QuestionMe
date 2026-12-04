@@ -187,3 +187,37 @@ Baseline: main at `3142e94` (after #65).
   review that got every question stays plain "done". Retries go through the same budget
   meter, so they never spend past the review's cap.
 * Full suite, ruff, ruff format and pyright pass.
+
+## Pass 5
+
+Pass 4 found three High problems, all about how a review survives a bad model answer, so a
+fifth pass gave every model step (framing, choosing pack checks, proposing, planning an
+investigation, extracting facts, evaluating, asking, sharpening, the self-answer check) odd
+but schema-valid answers: blank and whitespace text, unknown ids and domains, sources out
+of range, unanswerable questions, failing calculation calls, and text far longer than any
+field. 19 cases, each a whole scripted review with the shipped packs and calculations.
+Baseline: main at `54b6fc2` (after #72).
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | Any model answer longer than the field it goes in failed the whole review with a validation error: a framing summary over 8,000 characters, an evaluation note over 4,000, a hypothesis over 2,000, a question over 1,000. `clean()` cut text to the field's length and then added its " [...cut]" mark, so the result was 9 characters too long for the record. (After pass 4 a long question no longer failed the review, but every such question was lost.) | `clean()` now counts the mark within its limit, so a cut text always fits the field it was cut for. |
+| 2 | High | Claude is asked for a calculation's inputs as JSON text (its structured output cannot carry an open map). A fetch or list call, which needs no inputs, sent as empty text or "null" made the whole investigation plan invalid, so every call in it was lost and the investigation of that concern failed. | Empty or "null" inputs text means no inputs. Malformed JSON is still refused, so the model is asked again with the error. |
+
+### Audit of the fixes
+
+* 15 regression tests (`tests/review/test_focused_review_loop_pass5.py`), all failing
+  before the fix: `clean()` at limits from 1 to 4,000, long framing, hypothesis, evaluation
+  and question answers in whole scripted reviews, and empty inputs text in a plan.
+* All 19 odd-answer cases now finish their review; the one with a malformed calculation
+  call is reported as incomplete with the step that failed (pass 4), as intended.
+* Full suite, ruff, ruff format and pyright pass.
+
+### Checked and found sound (pass 5)
+
+* Blank claims, hypotheses, questions and fact quotes are skipped; unknown hypothesis,
+  evidence and check ids are ignored; a source index out of range makes a claim inferred,
+  not sourced; "declared intent" from the model becomes inferred intent.
+* A "supported" verdict citing no real evidence settles nothing; a fact whose quote or
+  number is not in the evidence is refused, including NaN and very large values.
+* Figures naming a calculation that does not exist are dropped; when the model marks every
+  concern unanswerable, each is recorded as an unknown with its reason.

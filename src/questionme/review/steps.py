@@ -670,7 +670,11 @@ class CallOut(StepOutput):
     @classmethod
     def _inputs_as_json_text(cls, v: Any) -> Any:
         # Anthropic's structured output cannot carry a map with open keys, so it is asked
-        # for the inputs as JSON text.
+        # for the inputs as JSON text. A call that needs none (a fetch or a list) may say so
+        # with empty text or "null": that is no inputs, not an invalid plan (which lost every
+        # call of the plan, and with it the investigation).
+        if isinstance(v, str) and v.strip() in ("", "null"):
+            return None
         return decode_json_text(v)
 
 
