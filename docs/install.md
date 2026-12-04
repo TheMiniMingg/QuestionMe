@@ -2,6 +2,11 @@
 
 QuestionMe runs on macOS and Linux. On Windows it runs inside WSL (see below).
 
+On a Mac you can skip the terminal: the [Mac app](mac-app.md) installs QuestionMe, sets it
+up in a window and keeps every setting in one place. Download
+[QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg).
+It installs the same `questionme` command as the line below, so you can use both.
+
 ## The one-line install
 
 Open a terminal and paste:

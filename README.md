@@ -7,16 +7,28 @@ and the systems behind them, before those gaps turn into problems.
 
 ## Install
 
-On macOS or Linux, paste this into a terminal:
+There are two ways to install, and both give you the same QuestionMe. All you need ready is
+a key for one of the [supported model providers](#supported-model-providers), or a model
+running on your own computer.
+
+**Mac app, no terminal (macOS 13 or later).** Download
+[QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg),
+drag QuestionMe into Applications and open it. The app installs QuestionMe, walks you
+through setup in a window, shows your questions, and keeps every setting in one place:
+model and key, spending limits, language and background work. The app is not signed by
+Apple yet, so the first time macOS stops it: open System Settings, Privacy & Security,
+click **Open Anyway** next to QuestionMe, and enter your password. See
+[docs/mac-app.md](docs/mac-app.md) for each step, settings, updating and uninstalling.
+
+**Terminal, on macOS or Linux.** Paste this into a terminal:
 
 ```sh
 curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
 ```
 
-It installs everything and then walks you through setup. All you need ready is a key for one
-of the [supported model providers](#supported-model-providers), or a model running on your
-own computer. Run the same line again to update. Windows (through WSL) and other ways to
-install are under [More install options](#more-install-options).
+It installs everything and then walks you through setup. Run the same line again to update.
+Windows (through WSL) and other ways to install are under
+[More install options](#more-install-options).
 
 ## What it does
 
@@ -545,6 +557,7 @@ scripts/          generate_examples.py rebuilds the example data
 tools/            the privacy guards that keep keys and data files out of commits
 actions/          the GitHub Action for the pull request check
 install.sh        the one-line installer
+macos/            the Mac app (SwiftUI), a window over the questionme command
 docs/             guides, contracts and design notes (audit logs in docs/audits/)
 ```
 
@@ -561,7 +574,11 @@ QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你
 
 ### 安装
 
-在 macOS 或 Linux 的终端里粘贴下面这一行：
+有两种安装方式，装好的是同一个 QuestionMe。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。
+
+**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题，所有设置都在一处：模型和密钥、花费上限、语言和后台运行。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。
+
+**终端，适用于 macOS 或 Linux。** 在终端里粘贴下面这一行：
 
 ```sh
 curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh -s -- --language zh-CN

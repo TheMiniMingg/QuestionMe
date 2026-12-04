@@ -8,7 +8,9 @@ public struct Version: Comparable, CustomStringConvertible, Sendable {
     public init?(_ text: String) {
         var t = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
         if t.hasPrefix("v") || t.hasPrefix("V") { t = t.dropFirst() }
-        let numeric = t.prefix { $0.isASCII && ($0.isNumber || $0 == ".") }
+        var numeric = t.prefix { $0.isASCII && ($0.isNumber || $0 == ".") }
+        // `0.3.0.dev1` stops at the dot before `dev`; that dot belongs to the suffix.
+        if numeric.hasSuffix("."), numeric.count < t.count { numeric = numeric.dropLast() }
         let pieces = numeric.split(separator: ".", omittingEmptySubsequences: false)
         guard !pieces.isEmpty, pieces.allSatisfy({ !$0.isEmpty }) else { return nil }
         let numbers = pieces.compactMap { Int($0) }
