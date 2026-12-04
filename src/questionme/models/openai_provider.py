@@ -117,11 +117,11 @@ class OpenAIProvider:
             kwargs["temperature"] = request.temperature
         if response_format is not None:
             kwargs["response_format"] = response_format
+        if request.timeout_s is not None:
+            kwargs["timeout"] = request.timeout_s
         started = time.monotonic()
         try:
-            completion = await self._client.chat.completions.create(
-                **kwargs, timeout=request.timeout_s
-            )
+            completion = await self._client.chat.completions.create(**kwargs)
         except openai.APIStatusError as exc:
             raise ModelError(
                 f"{self.name} returned HTTP {exc.status_code} for model {request.model!r}: "

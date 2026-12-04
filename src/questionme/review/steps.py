@@ -18,6 +18,7 @@ from pydantic import Field, ValidationError, field_validator
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
+from questionme.models.structured import decode_json_text
 from questionme.present import (
     DataSources,
     PresentationError,
@@ -548,6 +549,13 @@ class CallOut(StepOutput):
     code: str | None = None
     """For ``tool="code"`` only: Python defining ``compute(inputs)``."""
     why: str = ""
+
+    @field_validator("inputs", mode="before")
+    @classmethod
+    def _inputs_as_json_text(cls, v: Any) -> Any:
+        # Anthropic's structured output cannot carry a map with open keys, so it is asked
+        # for the inputs as JSON text.
+        return decode_json_text(v)
 
 
 class PlanOut(StepOutput):

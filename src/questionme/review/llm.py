@@ -30,8 +30,8 @@ from questionme.models.base import (
     ModelResponse,
     cost_record_for,
 )
+from questionme.models.client import REVIEW_SCOPE, SpendCapError
 from questionme.models.client import ModelClient as Gateway
-from questionme.models.client import SpendCapError
 from questionme.models.errors import ModelTransportError
 from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.schemas import BudgetUsage, QuestionProvenance, content_hash
@@ -190,14 +190,20 @@ class ModelClient:
         assert self.gateway is not None
         sources = sorted(set(self.sources())) if self.sources is not None else []
         try:
+            request = self.gateway.fit_to_review_budget(request, provider=self.provider_kind)
             call = await self.gateway.complete(
                 request, provider=self.provider_kind, sources=sources
             )
         except SpendCapError as exc:
             # A user spend cap stops the review the same way its own budget does: nothing
             # more is spent, so the loop does not reopen work that would be refused again.
+            # The review's own cap only ends the investigating: asking may still fit in
+            # what is left (it is fitted to it, see ``fit_to_review_budget``).
             if self.meter is not None:
-                self.meter.halt(str(exc))
+                if exc.scope == REVIEW_SCOPE:
+                    self.meter.stop_investigating(str(exc))
+                else:
+                    self.meter.halt(str(exc))
             raise SpendCapReachedError(exc, self.meter) from exc
         except ModelTransportError as exc:
             # The provider may have billed it: the gateway recorded an estimate, so the

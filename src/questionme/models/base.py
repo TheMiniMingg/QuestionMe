@@ -53,7 +53,10 @@ class ModelRequest(QMModel):
     response_schema: dict[str, JSONValue] | None = None
     """JSON Schema the output must follow, for structured output where supported."""
     review_id: RecordId | None = None
-    timeout_s: float = Field(default=120, gt=0)
+    timeout_s: float | None = Field(default=None, gt=0)
+    """Seconds this call may take; ``None`` uses the provider's configured timeout
+    (``providers.<name>.timeout_s``, 600 by default). A thinking model's answer can take
+    minutes, and an OpenAI call is not streamed, so nothing arrives until it is done."""
 
 
 class Usage(QMModel):
