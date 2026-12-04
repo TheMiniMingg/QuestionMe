@@ -71,7 +71,7 @@ from questionme.brokers.schema import (
 )
 from questionme.brokers.settings import CheckSettings
 from questionme.config.priorities import Priority, floor, touched
-from questionme.i18n import N_, item_sep, list_sep, tr
+from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 from questionme.present.build import PresentationOut, build_presentation
 from questionme.present.data import DataSources, PresentationError
 from questionme.review.quality import numbers_in, output_numbers, specificity_problems
@@ -1700,7 +1700,7 @@ def record(
                             target.id,
                             s.locator or f"signal:{s.source}",
                             s.title or said,
-                            f"{said}: {s.title}",
+                            labelled(said, s.title),
                         )
                     )
                 figures = [

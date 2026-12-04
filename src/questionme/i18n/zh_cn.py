@@ -1385,7 +1385,7 @@ MESSAGES: dict[str, str] = {
         "{count} 项建议改动；你批准之前不会有任何改变。"
     ),
     "{count} proposal(s) for {month}": "{month} 有 {count} 项建议",
-    "day {day} of each month at {time} {zone}": "每月 {day} 日 {time}（{zone}）",
+    "day {day} of each month at {time} {zone}": "每月 {day} 日 {zone} {time}",
     "every {minutes} minutes during trading hours": "交易时段内每 {minutes} 分钟",
     "every {minutes} minutes": "每 {minutes} 分钟",
     "Mon": "周一",

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import shutil
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from questionme.i18n import tr
+from questionme.i18n import current, tr
 from questionme.schemas import TargetKind
 
 ROOT = Path(__file__).resolve().parent
@@ -30,6 +32,12 @@ class Planted:
     check: str
     what: str
     where: str
+    #: ``{language: {"what": ..., "where": ...}}`` from ``[planted.translations.<lang>]``.
+    translations: Mapping[str, Mapping[str, str]] = field(default_factory=dict, compare=False)
+
+    def shown(self, key: str) -> str:
+        """``what`` or ``where`` in the display language, English when it has none."""
+        return _shown(self, key)
 
 
 @dataclass(frozen=True)
@@ -42,6 +50,13 @@ class Example:
     intent: str
     angle: str
     planted: tuple[Planted, ...] = field(default=())
+    #: ``{language: {"title": ..., "summary": ...}}`` from ``[translations.<lang>]``. The
+    #: intent and angle stay English: they go to the model, not to the reader.
+    translations: Mapping[str, Mapping[str, str]] = field(default_factory=dict, compare=False)
+
+    def shown(self, key: str) -> str:
+        """``title`` or ``summary`` in the display language, English when it has none."""
+        return _shown(self, key)
 
     @property
     def project(self) -> Path:
@@ -56,6 +71,19 @@ class Example:
         return [*args, "--intent", self.intent, "--angle", self.angle]
 
 
+def _shown(item: Example | Planted, key: str) -> str:
+    return item.translations.get(current(), {}).get(key) or str(getattr(item, key))
+
+
+def _planted(entry: dict[str, Any]) -> Planted:
+    return Planted(
+        check=entry["check"],
+        what=entry["what"],
+        where=entry["where"],
+        translations=entry.get("translations", {}),
+    )
+
+
 def _load(folder: Path) -> Example:
     meta = tomllib.loads((folder / "example.toml").read_text(encoding="utf-8"))
     if meta["name"] != folder.name:
@@ -68,7 +96,8 @@ def _load(folder: Path) -> Example:
         tags=tuple(meta["tags"]),
         intent=meta["intent"],
         angle=meta["angle"],
-        planted=tuple(Planted(**p) for p in meta.get("planted", [])),
+        planted=tuple(_planted(p) for p in meta.get("planted", [])),
+        translations=meta.get("translations", {}),
     )
 
 

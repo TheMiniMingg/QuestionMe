@@ -372,6 +372,8 @@ def test_show_command_lists_where_for_plain_and_formatted_questions() -> None:
     app = build_app(plugins=False)
     out = runner.invoke(app, ["show", plain.id])
     assert out.exit_code == 0, out.output
+    # The question itself comes first, as it does for a question with a picture.
+    assert out.output.startswith(plain.text)
     assert "FRED series DGS10" in out.output
     assert "fred.stlouisfed.org/series/DGS10" in out.output
     out = runner.invoke(app, ["show", coded.id, "--json"])

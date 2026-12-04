@@ -186,3 +186,70 @@ them. Question cards were then looked at on a phone in dark mode with high contr
 - Font choices already end in Chinese fonts (PingFang SC, Songti SC, Noto…) and the charts
   in installed Chinese fonts, so each choice changes Chinese text too.
 
+
+## Round 5
+
+The final sweep covered both languages on main, rebased to include what the other audit
+threads had added since round 1:
+
+- the formats audit's "where to look" links and the page for each place (#88);
+- the roadmap audit's review preview and pack switches (#83, #97);
+- the cost audit's spend-limit messages (#84, #87, #91, #94).
+
+Fresh sample reviews and every trade question kind were generated in each language. Each
+page was then scanned twice: the Chinese pages for English, and the English pages for
+Chinese. Every terminal command a reader sees was also run in Chinese:
+
+- caps, costs, settings and reviews;
+- digest, stats, info, pause and resume;
+- schedule and trades status;
+- thresholds, examples, show and questions.
+
+### Fixed
+
+**Medium**
+
+- *`questionme show` on a question with no picture never printed the question.* It printed
+  only "This question is plain text; it has no picture." and where to look. It now prints
+  the question first, as it does for a question with a picture.
+- *`questionme examples` and `examples answers` were English to a Chinese reader.* This
+  covered each example's name and summary and every planted issue. Each example file now
+  has a `[translations.zh-CN]` table, and each planted issue has one too. The intent and
+  angle stay English, because they go to the model.
+
+**Low**
+
+- *The "where to look" list on the web page put half-width brackets around a Chinese
+  role,* as in "fakestreet: engine() (评审对象)". The formats audit fixed this at the same
+  time (#96), so it now reads "（评审对象）", as the terminal already did. This round adds
+  the test.
+- *A missing "where to look" page answered with a bare line.* It is now the usual missing
+  page, with the links back, in the saved language and look.
+- *A trade against a signal cited the signal with a half-width colon,* as in
+  "…发出的看跌信号: Trend turned down". The signal's own words now follow a Chinese colon.
+- *The monthly learning report read "每月 1 日 18:00（美东时间）"*, while every other job
+  names Eastern Time first. It now reads "每月 1 日美东时间 18:00". Another time zone keeps
+  its space: "每月 1 日 Europe/London 18:00".
+
+### Seen and left as they are
+
+- The English sample review kept 2 of its 5 questions; this was not a QuestionMe fault.
+  The sample's scripted model gave three hypotheses the same English question, and the
+  novelty gate dropped the copies, as it should. The code before round 1 does the same.
+  The sample now gives each hypothesis its own question, and both languages show 5 of 5.
+- `--help` text stays English, like the commands themselves.
+- A plan's or signal's own words are quoted as written, in English ("Trend turned down").
+- English pages show no Chinese. The only Chinese is the font previews in Settings
+  ("Aa 汉字 123"), which are there on purpose.
+
+### Where the five rounds leave Chinese
+
+- Model-written questions, pack judgement questions and their findings are in Chinese, and
+  so is every trade question kind.
+- Every question format (chart, table, comparison, worked example, price-by-days grid,
+  timeline, diagram and code) has Chinese labels and headings.
+- Dates and Eastern Time read the Chinese way.
+- Pages hold together at phone width, in dark mode and with the largest text.
+- The examples and the terminal commands a reader sees are in Chinese.
+- English-only on purpose: `--json`, what the MCP server sends to Claude, PR check
+  comments, model-facing text, and ids, paths, tickers and commands.
