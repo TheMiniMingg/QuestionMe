@@ -392,3 +392,11 @@ year = 2015
 title = "Decomposing real and nominal yield curves"
 venue = "Federal Reserve Bank of New York Staff Report 570 (2012, revised)"
 url = "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr570.html"
+
+[[source]]
+key = "fed-policy-rules"
+kind = "regulator"
+year = 2018
+title = "Policy rules and how policymakers use them"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm"

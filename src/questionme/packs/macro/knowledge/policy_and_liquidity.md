@@ -2,7 +2,7 @@
 
 Paraphrased notes. Each bullet cites its source.
 
-- A simple rule sets the policy rate from inflation and the output gap: the Taylor rule uses an equilibrium real rate of 2%, a 2% inflation target and weights of 0.5 on the inflation gap and the output gap. Inflation also enters one for one, so the prescribed rate rises 1.5 points for each point of inflation. [@taylor-1993] [@atlanta-fed-taylor-rule]
+- A simple rule sets the policy rate from inflation and the output gap: the Taylor rule uses an equilibrium real rate of 2%, a 2% inflation target and weights of 0.5 on the inflation gap and the output gap. Inflation also enters one for one, so the prescribed rate rises 1.5 points for each point of inflation. [@taylor-1993] [@atlanta-fed-taylor-rule] [@fed-policy-rules]
 - Rule prescriptions computed from revised data differ from what the same rule gave with the data available at the time; real-time estimates of the output gap were badly wrong in the 1970s (in the US and the UK). [@orphanides-2001] [@nelson-nikolov-2001]
 - The natural real rate of interest is estimated with very wide uncertainty bands, so a rule's prescription moves one for one with an input nobody knows precisely. [@laubach-williams-2003] [@clark-kozicki-2005]
 - Markets price the expected policy path; asset prices respond to the unexpected part of a decision, which can be measured from fed funds futures, and to the guidance in statements, not just to the rate change. [@kuttner-2001] [@gurkaynak-sack-swanson-2005]
