@@ -40,7 +40,7 @@ pattern = "Actions that can repeat: {retried_actions}. Actions not safe to repea
 
 [question]
 pattern = "For each of these, is a duplicate harmless, annoying, or costly enough to need a de-duplication key?"
-why_it_matters = "Delivery is at least once in practice; an action that is not safe to repeat will sooner or later run twice, and a duplicate order or record is hard to spot afterwards."
+why_it_matters = "A message can arrive more than once even when sent once; an action that is not safe to repeat will sooner or later run twice, and a duplicate order or record is hard to spot afterwards."
 
 [resolving_evidence]
 text = "Each repeatable action is idempotent or keyed, shown by running it twice in a test."

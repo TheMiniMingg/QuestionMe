@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["lineage_and_time"]
-sources = ["fowler-2021-bitemporal", "kleppmann-2017"]
+sources = ["fowler-2021-bitemporal", "snodgrass-1999"]
 
 [applies_when]
 text = "The pipeline can be re-run for a past date (backfills, replays, audits)."

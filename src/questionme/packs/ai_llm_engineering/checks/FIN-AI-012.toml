@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["versions_and_variability"]
-sources = ["xiong-et-al-2024"]
+sources = ["xiong-et-al-2024", "groot-valdenegro-toro-2024"]
 
 [applies_when]
 text = "A model's stated confidence (a percentage or a label) is used to weight, rank or size."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["injection_and_agency"]
-sources = ["owasp-llm-top10-2025"]
+sources = ["owasp-llm-top10-2026", "openai-agents-running-agents"]
 
 [applies_when]
 text = "Code calls a model in a loop, an agent, a retry or a scheduled job."
@@ -39,7 +39,7 @@ pattern = "Repeated model call sites: {model_loops}. Without an iteration, token
 
 [question]
 pattern = "What is the most one run of each of these should be allowed to spend?"
-why_it_matters = "An agent stuck in a loop, or a retry on a persistent error, can spend a month's budget in hours."
+why_it_matters = "An agent stuck in a loop, or a retry on a persistent error, can run up costs far faster than anyone watching would notice."
 
 [resolving_evidence]
 text = "Iteration, token and spend caps on every loop, enforced in code and tested."

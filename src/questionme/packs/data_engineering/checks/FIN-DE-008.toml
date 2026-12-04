@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["transport_and_caching"]
-sources = ["github-rest-pagination"]
+sources = ["github-rest-pagination", "microsoft-graph-paging"]
 
 [applies_when]
 text = "The system reads from APIs or files that page, limit or truncate results."

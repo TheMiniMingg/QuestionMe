@@ -39,7 +39,7 @@ pattern = "Mutants run: {mutants_run}. Survived: {mutants_survived}, each with t
 
 [question]
 pattern = "Which of these surviving changes would cost you money if they shipped?"
-why_it_matters = "Every surviving mutant is a bug of the same shape that could ship with all tests green."
+why_it_matters = "Every surviving mutant that is not equivalent to the original is a bug of the same shape that could ship with all tests green."
 
 [resolving_evidence]
 text = "No surviving non-equivalent mutants in critical code, or a test added for each."

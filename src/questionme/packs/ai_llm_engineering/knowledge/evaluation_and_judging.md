@@ -2,8 +2,8 @@
 
 Paraphrased notes. Each bullet cites its source.
 
-- Benchmark items that appeared in a model's training data inflate its score (contamination); contamination has to be measured per benchmark and per model. [@sainz-et-al-2023]
-- A model used as a judge shows position bias, verbosity bias and a preference for its own answers; its agreement with people must be measured before its scores are trusted. [@zheng-et-al-2023-judge]
-- Measurement of AI systems should be planned, repeated over the system's life, and done on data that reflects how it is used. [@nist-ai-100-1]
-- When a measure becomes the target of optimisation it stops measuring what it did (Goodhart's law); a system tuned on its own score drifts toward what the score rewards. [@manheim-garrabrant-2018]
-- Models trained on their own generated output lose the tails of the original distribution and degrade over generations (model collapse). [@shumailov-et-al-2024]
+- Benchmark items that appeared in a model's training data can inflate its score (contamination); contamination has to be measured per benchmark and per model. [@sainz-et-al-2023] [@magar-schwartz-2022]
+- A model used as a judge shows position bias, verbosity bias and a preference for its own answers; its agreement with people must be measured before its scores are trusted. [@zheng-et-al-2023-judge] [@wang-et-al-2024-fair-evaluators] [@panickssery-bowman-feng-2024]
+- Measurement of AI systems should be planned, repeated over the system's life, and done on data that reflects how it is used; the EU AI Act requires this lifecycle testing for high-risk systems. [@nist-ai-100-1] [@eu-ai-act-article-9]
+- When a measure becomes the target of heavy optimisation it tends to stop measuring what it did (Goodhart's law); optimising a learned reward model too hard lowers true performance, and a system tuned on its own score drifts toward what the score rewards. [@manheim-garrabrant-2018] [@gao-schulman-hilton-2023]
+- Models trained over generations on their own generated output, with real data replaced rather than kept, lose the tails of the original distribution and degrade (model collapse); keeping the real data alongside the synthetic data avoids it in the settings studied. [@shumailov-et-al-2024] [@alemohammad-et-al-2024] [@gerstgrasser-et-al-2024]

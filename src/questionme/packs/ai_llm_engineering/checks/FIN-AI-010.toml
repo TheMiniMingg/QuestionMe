@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["outputs_and_hallucination"]
-sources = ["ji-et-al-2023-hallucination", "lewis-et-al-2020-rag"]
+sources = ["dhingra-et-al-2022", "lewis-et-al-2020-rag"]
 
 [applies_when]
 text = "A model is asked about facts that change (prices, dates, rules, recent events, product details)."

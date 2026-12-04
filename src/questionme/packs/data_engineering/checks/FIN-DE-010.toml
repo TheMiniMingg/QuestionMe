@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["schemas_and_contracts"]
-sources = ["pandas-merge-validate", "kleppmann-2017"]
+sources = ["pandas-merge-validate", "dplyr-mutate-joins"]
 
 [applies_when]
 text = "The pipeline joins or merges tables."

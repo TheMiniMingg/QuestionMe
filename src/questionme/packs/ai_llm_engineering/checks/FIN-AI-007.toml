@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["versions_and_variability"]
-sources = ["wang-et-al-2023-self-consistency"]
+sources = ["wang-et-al-2023-self-consistency", "manakul-liusie-gales-2023"]
 
 [applies_when]
 text = "A decision rests on a single sampled model answer."

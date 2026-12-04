@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["schemas_and_contracts"]
-sources = ["kleppmann-2017", "confluent-schema-evolution"]
+sources = ["kleppmann-2017", "confluent-schema-evolution", "protobuf-proto3-guide"]
 
 [applies_when]
 text = "Data produced by one job, service or provider is read by others."

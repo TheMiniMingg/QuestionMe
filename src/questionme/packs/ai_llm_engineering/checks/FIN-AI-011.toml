@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["outputs_and_hallucination"]
-sources = ["ji-et-al-2023-hallucination", "lewis-et-al-2020-rag"]
+sources = ["ji-et-al-2023-hallucination", "lewis-et-al-2020-rag", "gao-et-al-2023-citations"]
 
 [applies_when]
 text = "Model output cites sources (retrieved documents, links, filings)."

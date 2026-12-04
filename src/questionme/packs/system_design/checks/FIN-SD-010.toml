@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["failure_and_redundancy"]
-sources = ["nygard-2018", "aws-well-architected-reliability"]
+sources = ["nygard-2018", "aws-well-architected-reliability", "ulrich-2016-cascading-failures"]
 
 [applies_when]
 text = "The system depends on upstream feeds, services or models that can be unavailable."
@@ -39,7 +39,7 @@ pattern = "Upstream dependencies: {upstream_dependencies}. With a chosen and tes
 
 [question]
 pattern = "When each of these is down, should the system stop, or carry on with older data marked with its age?"
-why_it_matters = "Behaviour nobody chose is usually the worst one: carrying on with stale or default values shown as current."
+why_it_matters = "Behaviour nobody chose is often the worst kind: carrying on with stale or default values shown as current."
 
 [resolving_evidence]
 text = "A written and tested outage behaviour for every upstream dependency."

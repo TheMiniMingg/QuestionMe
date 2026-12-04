@@ -39,7 +39,7 @@ pattern = "Self-tuning loops: {self_tuning_loops}. Judged on held-out data: {loo
 
 [question]
 pattern = "Would you accept slower improvement in exchange for keeping some data the loop never sees?"
-why_it_matters = "A loop scored on its own data improves the score, not the system; Goodhart's law and model collapse are the usual end points."
+why_it_matters = "A loop scored on its own data improves the score, not the system; Goodhart's law and model collapse are its known failure modes."
 
 [resolving_evidence]
 text = "Each loop's changes judged on held-out data, with tuning and held-out scores reported side by side."

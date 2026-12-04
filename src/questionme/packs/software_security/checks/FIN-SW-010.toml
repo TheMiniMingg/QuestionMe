@@ -39,7 +39,7 @@ pattern = "Merges reviewed: {merges_reviewed}. Without passing checks: {merges_w
 
 [question]
 pattern = "Should the main branch refuse merges until checks pass, or are there times you need to push past them?"
-why_it_matters = "Tests only protect what is blocked from merging when they fail."
+why_it_matters = "Tests only protect what is blocked from merging when they fail, and by default branch protection does not bind admins unless set to."
 
 [resolving_evidence]
 text = "Branch protection requiring passing checks, or a recorded reason for each bypass."

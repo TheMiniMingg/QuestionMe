@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["lineage_and_time"]
-sources = ["akidau-et-al-2015"]
+sources = ["akidau-et-al-2015", "spark-structured-streaming-watermarks"]
 
 [applies_when]
 text = "Jobs aggregate records by time window (daily totals, intraday bars, end-of-day snapshots)."

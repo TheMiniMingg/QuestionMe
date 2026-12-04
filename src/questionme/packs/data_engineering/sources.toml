@@ -86,3 +86,92 @@ year = 2025
 title = "pandas.DataFrame.merge (validate argument)"
 venue = "pandas documentation"
 url = "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"
+
+[[source]]
+key = "simmhan-plale-gannon-2005"
+kind = "paper"
+authors = ["Yogesh L. Simmhan", "Beth Plale", "Dennis Gannon"]
+year = 2005
+title = "A survey of data provenance in e-science"
+venue = "SIGMOD Record 34(3)"
+url = "https://sigmodrecord.org/publications/sigmodRecord/0509/p31-special-sw-section-5.pdf"
+
+[[source]]
+key = "openlineage-object-model"
+kind = "docs"
+year = 2026
+title = "OpenLineage object model"
+venue = "OpenLineage project documentation"
+url = "https://openlineage.io/docs/spec/object-model"
+
+[[source]]
+key = "spark-structured-streaming-watermarks"
+kind = "docs"
+year = 2026
+title = "Structured Streaming programming guide: handling late data and watermarking"
+venue = "Apache Spark documentation"
+url = "https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html"
+
+[[source]]
+key = "protobuf-proto3-guide"
+kind = "docs"
+year = 2026
+title = "Language guide (proto3): updating a message type"
+venue = "Protocol Buffers documentation"
+url = "https://protobuf.dev/programming-guides/proto3/"
+
+[[source]]
+key = "aws-glue-schema-registry"
+kind = "docs"
+year = 2026
+title = "AWS Glue Schema Registry"
+venue = "AWS Glue developer guide"
+url = "https://docs.aws.amazon.com/glue/latest/dg/schema-registry.html"
+
+[[source]]
+key = "dplyr-mutate-joins"
+kind = "docs"
+year = 2026
+title = "Mutating joins"
+venue = "dplyr reference (tidyverse)"
+url = "https://dplyr.tidyverse.org/reference/mutate-joins.html"
+
+[[source]]
+key = "ecma-404"
+kind = "docs"
+year = 2017
+title = "ECMA-404: The JSON data interchange syntax, 2nd edition"
+venue = "Ecma International"
+url = "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf"
+
+[[source]]
+key = "w3c-tabular-data-model"
+kind = "docs"
+year = 2015
+title = "Model for tabular data and metadata on the web (W3C Recommendation, 17 December 2015)"
+venue = "World Wide Web Consortium"
+url = "https://www.w3.org/TR/tabular-data-model/"
+
+[[source]]
+key = "microsoft-graph-paging"
+kind = "docs"
+year = 2026
+title = "Paging Microsoft Graph data in your app"
+venue = "Microsoft Learn"
+url = "https://learn.microsoft.com/en-us/graph/paging"
+
+[[source]]
+key = "rfc-9111"
+kind = "docs"
+year = 2022
+title = "RFC 9111: HTTP Caching"
+venue = "Internet Engineering Task Force (STD 98)"
+url = "https://www.rfc-editor.org/rfc/rfc9111"
+
+[[source]]
+key = "azure-cache-aside"
+kind = "docs"
+year = 2026
+title = "Cache-Aside pattern"
+venue = "Azure Architecture Center, Microsoft Learn"
+url = "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"

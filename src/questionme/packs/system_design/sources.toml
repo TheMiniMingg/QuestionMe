@@ -86,7 +86,7 @@ authors = ["Marc Brooker"]
 year = 2019
 title = "Timeouts, retries, and backoff with jitter"
 venue = "Amazon Builders' Library"
-url = "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+url = "https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter"
 
 [[source]]
 key = "aws-well-architected-reliability"
@@ -104,3 +104,29 @@ year = 2014
 title = "CircuitBreaker"
 venue = "martinfowler.com"
 url = "https://martinfowler.com/bliki/CircuitBreaker.html"
+
+[[source]]
+key = "reason-2000"
+kind = "paper"
+authors = ["James Reason"]
+year = 2000
+title = "Human error: models and management"
+venue = "BMJ 320(7237): 768-770"
+url = "https://doi.org/10.1136/bmj.320.7237.768"
+
+[[source]]
+key = "azure-circuit-breaker"
+kind = "docs"
+year = 2026
+title = "Circuit Breaker pattern"
+venue = "Azure Architecture Center, Microsoft Learn"
+url = "https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker"
+
+[[source]]
+key = "ulrich-2016-cascading-failures"
+kind = "book"
+authors = ["Mike Ulrich"]
+year = 2016
+title = "Addressing cascading failures (chapter 22 of Site Reliability Engineering, eds. Beyer, Jones, Petoff and Murphy)"
+venue = "O'Reilly Media"
+url = "https://sre.google/sre-book/addressing-cascading-failures/"
