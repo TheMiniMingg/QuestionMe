@@ -142,6 +142,46 @@ def test_schedule_status_json_reports_health_and_next_runs() -> None:
     assert jobs["morning_digest"]["last"] is None
 
 
+def test_running_a_job_whose_source_is_not_connected_says_so_and_records_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A fresh install has no Mingstreet. Running its job by hand used to record a failed
+    # run, queue a failure notice and turn the health line to "Attention" for a day, and
+    # still exit 0. Not set up is not a failure, as in the tick.
+    monkeypatch.setenv("QUESTIONME_NO_DESKTOP", "1")
+    result = cli("schedule", "run", "top_picks")
+    assert result.exit_code == 2, result.output
+    assert "not connected" in result.output
+    assert "Traceback" not in result.output
+    with Store.open() as store:
+        assert store.job_runs.find(job="top_picks") == []
+        assert store.deliveries.find() == []
+
+
+def test_a_failed_manual_run_exits_non_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    from questionme.schedule.cadence import daily
+    from questionme.schedule.jobs import (
+        Job,
+        JobContext,
+        JobError,
+        JobResult,
+        register_job,
+        unregister_job,
+    )
+
+    async def broken(ctx: JobContext) -> JobResult:
+        raise JobError("the fake source is down")
+
+    monkeypatch.setenv("QUESTIONME_NO_DESKTOP", "1")
+    register_job(Job(name="fake_broken", description="", cadence=daily("09:00"), run=broken))
+    try:
+        result = cli("schedule", "run", "fake_broken")
+    finally:
+        unregister_job("fake_broken")
+    assert result.exit_code == 1, result.output
+    assert "fake_broken: failed. the fake source is down" in result.output
+
+
 def test_digest_without_one_says_how_to_get_one() -> None:
     result = cli("digest")
     assert result.exit_code == 0, result.output

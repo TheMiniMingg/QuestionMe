@@ -636,15 +636,25 @@ async def _run_now(
         raise JobError(f"no job named {job_name!r}")
     settings = settings or load_schedule_settings(base)
     now = now or utcnow()
+    sources: frozenset[str] | None = None
+    if fetcher is None:
+        fetcher, sources = default_source()
     rt = Runtime(
         store,
         settings,
         MarketCalendar(settings.extra_closures),
         notifier or default_notifier(settings.notifications),
-        fetcher if fetcher is not None else default_fetcher(),
+        fetcher,
         base,
         now,
+        sources=sources,
     )
+    if not rt.connected(job.needs_source):
+        # As the tick does: not set up is not a failure, so nothing is recorded or told.
+        raise JobError(
+            f"{job.name} needs {job.needs_source}, which is not connected yet; "
+            "connect it with `questionme setup`"
+        )
     run = store.job_runs.add(
         JobRun.for_slot(
             job.name,
