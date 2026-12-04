@@ -279,10 +279,10 @@ def test_a_busy_database_still_deletes_and_skips_compacting(monkeypatch) -> None
         store.targets.add(t)
         real = store.execute
 
-        def busy(sql: str, *args: object) -> object:
+        def busy(sql: str, params: tuple[object, ...] | list[object] = ()) -> sqlite3.Cursor:
             if sql == "VACUUM":
                 raise sqlite3.OperationalError("database is locked")
-            return real(sql, *args)
+            return real(sql, params)
 
         monkeypatch.setattr(store, "execute", busy)
         assert delete_mod.apply(store, plan_target(store, t.id)) == 1
