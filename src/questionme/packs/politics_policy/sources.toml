@@ -84,9 +84,10 @@ venue = "U.S. Department of Commerce, Bureau of Industry and Security"
 [[source]]
 key = "ustr-section-301"
 kind = "regulator"
-year = 2024
-title = "Section 301 of the Trade Act of 1974: investigations and actions"
-venue = "Office of the United States Trade Representative"
+year = 2026
+title = "Initiation of second four-year review process: China's acts, policies, and practices related to technology transfer, intellectual property, and innovation"
+venue = "Office of the United States Trade Representative, Federal Register 91(87): 24636-24638 (6 May 2026)"
+url = "https://www.govinfo.gov/content/pkg/FR-2026-05-06/html/2026-08806.htm"
 
 [[source]]
 key = "ofac-sanctions"
@@ -101,6 +102,7 @@ kind = "guide"
 year = 2011
 title = "A Guide to the Rulemaking Process"
 venue = "Office of the Federal Register"
+url = "https://uploads.federalregister.gov/uploads/2013/09/The-Rulemaking-Process.pdf"
 
 [[source]]
 key = "ftc-premerger-notification"
@@ -123,6 +125,7 @@ kind = "regulator"
 year = 2012
 title = "Debt Limit: Analysis of 2011-2012 Actions Taken and Effect of Delayed Increase on Borrowing Costs (GAO-12-701)"
 venue = "U.S. Government Accountability Office"
+url = "https://www.gao.gov/products/gao-12-701"
 
 [[source]]
 key = "wolfers-zitzewitz-2004"
@@ -155,3 +158,94 @@ authors = ["Mark Mitchell", "Todd Pulvino"]
 year = 2001
 title = "Characteristics of risk and return in risk arbitrage"
 venue = "Journal of Finance 56(6): 2135-2175"
+
+[[source]]
+key = "goodell-vahamaa-2013"
+kind = "paper"
+authors = ["John W. Goodell", "Sami Vähämaa"]
+year = 2013
+title = "US presidential elections and implied volatility: The role of political uncertainty"
+venue = "Journal of Banking and Finance 37(3): 1108-1117"
+url = "https://ideas.repec.org/a/eee/jbfina/v37y2013i3p1108-1117.html"
+
+[[source]]
+key = "blinder-watson-2016"
+kind = "paper"
+authors = ["Alan S. Blinder", "Mark W. Watson"]
+year = 2016
+title = "Presidents and the US economy: An econometric exploration"
+venue = "American Economic Review 106(4): 1015-1045"
+url = "https://ideas.repec.org/a/aea/aecrev/v106y2016i4p1015-45.html"
+
+[[source]]
+key = "usc-5-553"
+kind = "regulator"
+year = 2026
+title = "5 U.S.C. 553, Rule making"
+venue = "United States Code (Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/5/553"
+
+[[source]]
+key = "usc-15-18a"
+kind = "regulator"
+year = 2026
+title = "15 U.S.C. 18a, Premerger notification and waiting period"
+venue = "United States Code (Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/15/18a"
+
+[[source]]
+key = "ftc-hsr-current-thresholds"
+kind = "regulator"
+year = 2026
+title = "Current thresholds (Hart-Scott-Rodino premerger notification), with notices on the vacated 2025 form"
+venue = "U.S. Federal Trade Commission"
+url = "https://www.ftc.gov/enforcement/premerger-notification-program/current-thresholds"
+
+[[source]]
+key = "kothari-warner-2007"
+kind = "paper"
+authors = ["S. P. Kothari", "Jerold B. Warner"]
+year = 2007
+title = "Econometrics of event studies"
+venue = "Handbook of Corporate Finance: Empirical Corporate Finance, vol. A, ch. 1, ed. B. E. Eckbo (Elsevier/North-Holland)"
+url = "https://www.bu.edu/econ/files/2011/01/KothariWarner2.pdf"
+
+[[source]]
+key = "whitehouse-section-122-surcharge-2026"
+kind = "regulator"
+year = 2026
+title = "Imposing a temporary import surcharge to address fundamental international payments problems (proclamation, 20 February 2026)"
+venue = "The White House; Federal Register document 2026-03824"
+url = "https://www.whitehouse.gov/presidential-actions/2026/02/imposing-a-temporary-import-surcharge-to-address-fundamental-international-payments-problems/"
+
+[[source]]
+key = "ustr-forced-labor-301-2026"
+kind = "regulator"
+year = 2026
+title = "Fact sheet: USTR Section 301 action in response to the failure of 60 economies to ban imports produced with forced labor (July 2026)"
+venue = "Office of the United States Trade Representative"
+url = "https://ustr.gov/about/policy-offices/press-office/fact-sheets/2026/july/fact-sheet-ustr-section-301-action-response-failure-60-economies-ban-imports-produced-forced-labor"
+
+[[source]]
+key = "cbp-csms-69326983"
+kind = "regulator"
+year = 2026
+title = "CSMS # 69326983, Guidance: Section 301 forced labor import duties (23 July 2026)"
+venue = "U.S. Customs and Border Protection"
+url = "https://content.govdelivery.com/accounts/usdhscbp/bulletins/421d887"
+
+[[source]]
+key = "ustr-excess-capacity-301-2026"
+kind = "regulator"
+year = 2026
+title = "USTR makes determinations and proposes actions in 14 Section 301 investigations relating to structural excess capacity (25 November 2026)"
+venue = "Office of the United States Trade Representative"
+url = "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural"
+
+[[source]]
+key = "whitehouse-232-metals-2026"
+kind = "regulator"
+year = 2026
+title = "Fact sheet: President Donald J. Trump strengthens tariffs on steel, aluminum and copper imports (2 April 2026)"
+venue = "The White House"
+url = "https://www.whitehouse.gov/fact-sheets/2026/04/fact-sheet-president-donald-j-trump-strengthens-tariffs-on-steel-aluminum-and-copper-imports/"

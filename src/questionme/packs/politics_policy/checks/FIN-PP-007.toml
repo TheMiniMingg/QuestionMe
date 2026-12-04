@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["rules_process_and_timing"]
-sources = ["ftc-premerger-notification", "mitchell-pulvino-2001"]
+sources = ["ftc-premerger-notification", "usc-15-18a", "mitchell-pulvino-2001"]
 
 [applies_when]
 text = "A position in a target or acquirer whose payoff depends on a pending merger closing."
@@ -46,7 +46,7 @@ pattern = "Second request issued: {second_request_issued}. Assumed days to close
 
 [question]
 pattern = "Is the trade still worth it if closing slips by six months or more, or the deal is blocked?"
-why_it_matters = "A second request adds months to the review; a longer wait cuts the annualised return, and a blocked deal sends the target back toward its pre-deal price."
+why_it_matters = "A second request extends the wait until the parties comply with it; a longer wait cuts the annualised return, and a blocked deal can send the target back toward its pre-deal price."
 
 [resolving_evidence]
 text = "Returns under later closing dates and under a blocked deal, with the probability the price implies."

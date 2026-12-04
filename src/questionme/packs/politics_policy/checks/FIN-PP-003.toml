@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["rules_process_and_timing"]
-sources = ["federal-register-rulemaking-guide"]
+sources = ["federal-register-rulemaking-guide", "usc-5-553", "ftc-hsr-current-thresholds"]
 
 [applies_when]
 text = "A decision relies on a regulation, law or executive action."

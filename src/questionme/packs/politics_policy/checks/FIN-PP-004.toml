@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["rules_process_and_timing", "policy_uncertainty_and_pricing"]
-sources = ["mackinlay-1997", "pastor-veronesi-2012"]
+sources = ["mackinlay-1997", "kothari-warner-2007", "pastor-veronesi-2012"]
 
 [applies_when]
 text = "A trade entered in reaction to a policy announcement or political news."
@@ -46,7 +46,7 @@ pattern = "Entered after the announcement: {entry_after_announcement}. Share of 
 
 [question]
 pattern = "What edge is left after the market has moved, and what is the trade's case if the news is already in the price?"
-why_it_matters = "Policy news often leaks or is anticipated; trading the headline after the move buys the risk without the reward."
+why_it_matters = "Policy news is often anticipated, or leaks, before the announcement; trading the headline after the move buys the risk without the reward."
 
 [resolving_evidence]
 text = "An event study of this and similar announcements showing drift after the entry time, or the trade dropped."
