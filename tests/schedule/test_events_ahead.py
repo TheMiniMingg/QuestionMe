@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from questionme.connectors.base import ConnectorError
-from questionme.connectors.mingstreet import parse_target, read_plan
+from questionme.connectors.mingstreet import READ_TOOLS, parse_target, read_plan
 from questionme.schedule.builtin import DECISION_SWEEP
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.delivery import NullNotifier
@@ -233,16 +233,18 @@ def test_position_events_can_be_turned_off() -> None:
         assert "get_event_risk" not in src.tools()
 
 
-def test_a_position_review_reads_the_events_book_and_earnings_setup() -> None:
+def test_a_position_review_reads_the_events_book_earnings_setup_and_event_desk() -> None:
     assert parse_target("mingstreet:position/faka").locator == "mingstreet:position/FAKA"
     tools = [loc.split("?")[0].rsplit("/", 1)[1] for loc in read_plan("mingstreet:position/FAKA")]
     assert tools == [
         "get_event_risk",
         "get_book_exposure",
         "get_earnings_setup",
+        "get_event_desk",
         "get_stock",
         "get_data_health",
     ]
+    assert "get_event_desk" in READ_TOOLS  # the read must be allowed to run
 
 
 # --------------------------------------------------------------------------------------

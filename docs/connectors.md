@@ -119,7 +119,7 @@ plan per target kind:
 | A strategy engine | `mingstreet:engine/<id>` | engines comparison, that engine's own entry, data health |
 | A Top Pick | `mingstreet:top_pick/<SYMBOL>` | the pick, the stock, the track record, event risk, data health |
 | A stock | `mingstreet:stock/<SYMBOL>` | the stock, data health |
-| A name in your open book | `mingstreet:position/<SYMBOL>` | its events ahead, its book exposure, its earnings setup, the stock, data health |
+| A name in your open book | `mingstreet:position/<SYMBOL>` | its events ahead, its book exposure, its earnings setup, the event desk's card for it (the book's dollars per scenario, the desk's past calls), the stock, data health |
 
 Use `resolve_read_plan(locator, registry.fetch)` for every target and pass its
 `locators`, `prefetched` and `note` to `snapshot_target`. Mingstreet addresses an engine's

@@ -53,6 +53,7 @@ READ_TOOLS: tuple[str, ...] = (
     "get_journal",
     "get_data_health",
     "get_event_risk",
+    "get_event_desk",
     "get_earnings_setup",
     "get_prediction_markets",
     "get_odds_reactions",
@@ -154,6 +155,9 @@ def _base_plan(target: MingstreetTarget) -> list[str]:
             _call("get_event_risk", symbols=[target.key]),
             _call("get_book_exposure", symbol=target.key),
             _call("get_earnings_setup", symbol=target.key),
+            # The event desk's card for it: the book's dollars per scenario, and what the
+            # desk said before past events and what happened.
+            _call("get_event_desk", symbol=target.key, kind="earnings", journal=5),
             _call("get_stock", ticker=target.key),
             health,
         ]

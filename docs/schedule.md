@@ -109,7 +109,8 @@ Each sweep also reads what is coming, not only what changed:
   new event is listed once under "Open positions with events ahead" and the first three
   names (earnings first) get a quick review of up to 3 questions on a
   `mingstreet:position/<SYMBOL>` target, which reads the events, the book's exposure to the
-  name and the earnings setup. These questions lead the digest.
+  name, the earnings setup and the event desk's card for it (the book's dollars per
+  scenario, what the desk said before past events). These questions lead the digest.
 - **Tests coming due.** The Owner Lab evidence board (`get_feature quant`, dataset
   `evidence`): a test that is ready to read, due within `tests_due_days` (3 by default) or
   past its due date and still unread is listed once per due date and state under "Tests
