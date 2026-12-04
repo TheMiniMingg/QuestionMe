@@ -125,3 +125,84 @@ def test_exams_run_says_when_the_model_answers_under_another_name() -> None:
     assert ran.exit_code == 0, ran.output
     assert "answered as 'mock-router-auto', not 'router-auto'" in ran.output
     assert "questionme setup --model mock-router-auto" in ran.output
+
+
+def _pass(pack_ids: set[str] | None = None) -> int:
+    """Store a pass for the mock model on every exam (or the named ones); returns how many."""
+    from questionme.exams.framework import PackExam
+    from questionme.packs.loader import load_packs
+    from questionme.schemas.review import ExamResult
+
+    n = 0
+    with Store.open() as store:
+        for p in load_packs():
+            exam = p.exam()
+            if not isinstance(exam, PackExam) or (pack_ids is not None and p.id not in pack_ids):
+                continue
+            store.exam_results.add(
+                ExamResult(
+                    id=ExamResult.make_id(),
+                    domain=exam.domain,
+                    pack_ref=exam.pack_ref,
+                    provider="mock",
+                    model="mock-1.0.0",
+                    seed=1,
+                    items_total=5,
+                    items_correct=5,
+                    pass_threshold=0.8,
+                    passed=True,
+                )
+            )
+            n += 1
+    return n
+
+
+def test_exams_run_takes_only_the_exams_not_passed_yet() -> None:
+    # Setup offers "N questions" for the exams not passed yet and then runs `exams run
+    # --yes`; that run used to take every exam again, passed ones included.
+    from questionme.exams.framework import PackExam
+    from questionme.packs.loader import load_packs
+
+    use_mock_model()
+    exams = [p.id for p in load_packs() if isinstance(p.exam(), PackExam)]
+    passed = _pass(set(exams) - {"own_process"})
+    ran = invoke("exams", "run", "--items", "1", "--seed", "7", "--yes")
+    assert ran.exit_code == 0, ran.output
+    assert f"Skipping the {passed} exam(s) this model has passed" in ran.output
+    assert "1 exam(s), 1 questions" in ran.output
+    assert "own_process" in ran.output
+
+    _pass({"own_process"})
+    done = invoke("exams", "run", "--yes")
+    assert done.exit_code == 0, done.output
+    assert "has passed every exam" in done.output
+    assert "--all" in done.output
+
+    again = invoke("exams", "run", "--all", "--items", "1", "--seed", "7", "--yes")
+    assert again.exit_code == 0, again.output
+    assert f"{len(exams)} exam(s), {len(exams)} questions" in again.output
+
+
+def test_exams_run_says_when_the_answers_could_not_be_read(monkeypatch) -> None:
+    # A local model or server without JSON output scores 0 on every exam; the run now says
+    # why instead of only "not passed (0/2)".
+    from questionme.exams import runner
+    from questionme.exams.framework import NO_ANSWER
+    from questionme.packs.base import ExamGrade
+
+    real = runner.run_exam
+
+    async def unreadable(*args, **kwargs):
+        run = await real(*args, **kwargs)
+        run.grades = [
+            ExamGrade(item_id=g.item_id, correct=False, detail=NO_ANSWER) for g in run.grades
+        ]
+        return run
+
+    monkeypatch.setattr(runner, "run_exam", unreadable)
+    use_mock_model()
+    ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+    assert ran.exit_code == 0, ran.output
+    assert "2 answer(s) could not be read" in ran.output
+    assert "2 of 2 answers could not be read" in ran.output
+    assert "JSON" in ran.output

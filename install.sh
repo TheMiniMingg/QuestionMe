@@ -12,7 +12,8 @@
 #   curl -LsSf .../install.sh | sh -s -- --provider openai
 #
 # Settings, all optional:
-#   QUESTIONME_VERSION=v0.1.2   install this release tag, branch or commit (default: latest release)
+#   QUESTIONME_VERSION=v0.1.2   install this release tag, branch or commit (default: latest
+#                               release, or main again when the copy installed came from main)
 #   QUESTIONME_SOURCE=<spec>    install from this pip-style source instead (a path or URL)
 #   QUESTIONME_NO_SETUP=1       install only; run `questionme setup` yourself later
 set -eu
@@ -64,11 +65,23 @@ main() {
   fi
 
   # --- what to install ----------------------------------------------------------------------
+  # Whether an earlier install came from main. Running this again then updates main: the
+  # latest release is older than main, and moving to it would drop what main added (settings
+  # written for main would stop loading). Releases, commits and other branches are not followed.
+  installed_from_main() {
+    receipt="$("$UV" tool dir 2>/dev/null)/questionme/uv-receipt.toml"
+    [ -f "$receipt" ] && grep -q "github\.com/$REPO/archive/main\.tar\.gz" "$receipt"
+  }
+
   if [ -n "${QUESTIONME_SOURCE:-}" ]; then
     SOURCE="$QUESTIONME_SOURCE"
     WHAT="$SOURCE"
   else
     VERSION="${QUESTIONME_VERSION:-}"
+    if [ -z "$VERSION" ] && installed_from_main; then
+      VERSION="main"
+      say "your copy came from main, so this updates it from main (QUESTIONME_VERSION=<release tag> moves to a release)"
+    fi
     if [ -z "$VERSION" ]; then
       url=$(latest_url "https://github.com/$REPO/releases/latest" || true)
       case "$url" in

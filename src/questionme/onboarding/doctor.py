@@ -58,6 +58,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _reviews,
         _exams,
         _mingstreet,
+        _watching,
         _claude,
         _scheduler,
         _notifications,
@@ -218,11 +219,21 @@ def _exams(ctx: Context) -> Check | None:
     except Exception:
         return None
     with Store.open(ctx.base) as store:
-        passed = {
-            r.domain
+        mine = [
+            r
             for r in store.exam_results.find(provider=choice.provider.value)
-            if r.passed and is_version_of(r.model, choice.model)
-        }
+            if is_version_of(r.model, choice.model)
+        ]
+    passed = {r.domain for r in mine if r.passed}
+    if not passed and mine:
+        return Check(
+            "Exams",
+            "warn",
+            f"your model took {len({r.domain for r in mine})} exam(s) and passed none, so "
+            "reviews skip every domain; `questionme exams` shows the scores, and the end of "
+            "`questionme exams run` says when the answers could not be read",
+            "questionme exams run (fresh questions), or a stronger model: questionme setup",
+        )
     if not passed:
         return Check(
             "Exams",
@@ -231,7 +242,27 @@ def _exams(ctx: Context) -> Check | None:
             "until it does (the coverage line lists what was skipped)",
             "questionme exams run",
         )
+    examined = _exam_domains()
+    if examined and not examined <= passed:
+        return Check(
+            "Exams",
+            "ok",
+            f"{len(passed & examined)} of {len(examined)} domains switched on; reviews skip "
+            "the rest (`questionme exams` shows each; `questionme exams run` takes the ones "
+            "not passed)",
+        )
     return Check("Exams", "ok", f"{len(passed)} domain(s) switched on (`questionme exams`)")
+
+
+def _exam_domains() -> set[Any]:
+    """The domains that have an exam (an empty set if the packs cannot be read)."""
+    from questionme.exams.framework import PackExam
+    from questionme.packs.loader import load_packs
+
+    try:
+        return {p.domain for p in load_packs() if isinstance(p.exam(), PackExam)}
+    except Exception:
+        return set()
 
 
 def _mingstreet(ctx: Context) -> Check:
@@ -265,6 +296,32 @@ def _mingstreet(ctx: Context) -> Check:
     except Exception as exc:
         return Check("Mingstreet", "fail", f"{host}: {exc}", "questionme setup")
     return Check("Mingstreet", "ok", f"{host}: {status}")
+
+
+def _watching(ctx: Context) -> Check:
+    """What QuestionMe reviews without being asked. Pointed at nothing, it reviews nothing
+    on its own, and until now nothing said so."""
+    from questionme.onboarding import mingstreet
+    from questionme.schedule.watch import watched
+    from questionme.store import Store
+
+    settings = _settings(ctx)
+    parts: list[str] = []
+    if mingstreet.supported(settings) and mingstreet.current(settings) is not None:
+        parts.append("Mingstreet (sweeps and Top Picks follow-ups)")
+    with Store.open(ctx.base) as store:
+        names = [t.short_name for t, _ in watched(store)]
+    if names:
+        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        parts.append(f"{len(names)} watched: {shown}")
+    if not parts:
+        return Check(
+            "Watching",
+            "off",
+            "nothing, so it reviews only what you ask it to",
+            "questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)",
+        )
+    return Check("Watching", "ok", "; ".join(parts))
 
 
 def _claude(ctx: Context) -> Check:
