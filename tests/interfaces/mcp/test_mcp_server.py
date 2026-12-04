@@ -7,6 +7,7 @@ import time
 from typing import Any
 
 import anyio
+import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from questionme.interfaces.mcp_server import create_server
@@ -159,3 +160,27 @@ def test_reading_tools_pick_up_reviews_a_stopped_server_left_queued() -> None:
             assert store.reviews.require(left.id).status is ReviewStatus.DONE
     finally:
         service.set_engine_factory(None)
+
+
+@pytest.mark.parametrize("addon", [False, True])
+def test_review_target_names_mingstreet_only_where_it_is_offered(
+    monkeypatch: pytest.MonkeyPatch, addon: bool
+) -> None:
+    """Mingstreet is one person's site: its targets are named to Claude only on the install
+    that has it, so that install reads the same as before the public/private split."""
+    from questionme.onboarding import mingstreet
+
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: addon)
+    with Store.open() as store:
+        server = create_server(store)
+
+        async def describe() -> str:
+            async with create_connected_server_and_client_session(server) as client:
+                tools = {t.name: t for t in (await client.list_tools()).tools}
+                tool = tools["review_target"]
+                return f"{tool.description} {json.dumps(tool.inputSchema)}"
+
+        schema = anyio.run(describe)
+    assert "mcp:<server>/<tool>" in schema
+    assert ("mingstreet:top_pick/NVDA" in schema) is addon
+    assert ("mingstreet" in schema.lower()) is addon

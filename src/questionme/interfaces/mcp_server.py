@@ -211,6 +211,26 @@ def _short_text(text: str, limit: int = 300) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+_REVIEW_TARGET_DOC = (
+    "Start a background review of a target. Returns a review id at once, with a preview of "
+    "what it may read and its estimated cost."
+)
+
+
+def _review_target_doc() -> str:
+    """``review_target``'s description. The install that has Mingstreet (connected, or its
+    private add-on) also names Mingstreet's own targets, which read a whole plan for one
+    pick or feature; nobody else is told about them."""
+    from questionme.onboarding import mingstreet
+
+    if not mingstreet.offered_here():
+        return _REVIEW_TARGET_DOC
+    return (
+        f"{_REVIEW_TARGET_DOC} For Mingstreet, the target can be a Mingstreet locator such as "
+        "mingstreet:top_pick/NVDA."
+    )
+
+
 def create_server(
     store: Store | None = None,
     runner: JobRunner | None = None,
@@ -237,9 +257,10 @@ def create_server(
         return _wrap(payload)
 
     @mcp.tool(
+        description=_review_target_doc(),
         annotations=ToolAnnotations(
             title="Review a target", readOnlyHint=False, destructiveHint=False, idempotentHint=False
-        )
+        ),
     )
     def review_target(
         target: Annotated[

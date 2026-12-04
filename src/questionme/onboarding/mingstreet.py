@@ -112,7 +112,7 @@ def supported(settings: Any) -> bool:
 
 
 def current(settings: Any) -> McpServerConfig | None:
-    from questionme.schedule.runner import connector_settings
+    from questionme.connectors.registry import connector_settings
 
     conn = connector_settings(settings) if supported(settings) else None
     if conn is None:
@@ -124,7 +124,7 @@ def with_mingstreet(settings: Any, url: str) -> Any:
     """``settings`` with the Mingstreet server at ``url`` (OAuth sign-in, preset allowlist,
     or the allowlist you already narrowed)."""
     from questionme.connectors import ConnectorSettings
-    from questionme.schedule.runner import connector_settings
+    from questionme.connectors.registry import connector_settings
 
     if not supported(settings):
         raise ValueError(

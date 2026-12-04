@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from pydantic import Field
 
@@ -42,6 +43,16 @@ class ConnectorSettings(QMModel):
     github_allow_write_scoped_token: bool = False
     web_domains: list[str] = Field(default_factory=list)
     mcp_servers: list[McpServerConfig] = Field(default_factory=list)
+
+
+def connector_settings(settings: Any) -> ConnectorSettings | None:
+    """The user's connector settings, whether settings keep them as a model or as plain
+    data (``Settings.connectors`` is a dict, read through ``connector_settings()``)."""
+    reader = getattr(settings, "connector_settings", None)
+    conn = reader() if callable(reader) else getattr(settings, "connectors", None)
+    if isinstance(conn, dict):
+        conn = ConnectorSettings.model_validate(conn)
+    return conn if isinstance(conn, ConnectorSettings) else None
 
 
 @dataclass(frozen=True)

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from questionme.config.paths import data_dir
+from questionme.connectors.registry import connector_settings
 from questionme.i18n import N_, fmt_market_time, item_sep, labelled, list_sep, tr
 from questionme.schedule.calendar import MarketCalendar
 from questionme.schedule.delivery import (
@@ -584,18 +585,6 @@ def default_source() -> tuple[Fetch | None, frozenset[str] | None]:
     if not registry.connectors:
         return None, frozenset()
     return registry.fetch, frozenset(c.name for c in registry.connectors)
-
-
-def connector_settings(settings: Any) -> Any:
-    """The user's connector settings, whether settings keep them as a model or as plain
-    data (``Settings.connectors`` is a dict, read through ``connector_settings()``)."""
-    from questionme.connectors import ConnectorSettings
-
-    reader = getattr(settings, "connector_settings", None)
-    conn = reader() if callable(reader) else getattr(settings, "connectors", None)
-    if isinstance(conn, dict):
-        conn = ConnectorSettings.model_validate(conn)
-    return conn if isinstance(conn, ConnectorSettings) else None
 
 
 def _registry_kwargs() -> dict[str, Any]:
