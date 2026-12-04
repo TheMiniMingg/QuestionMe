@@ -150,6 +150,20 @@ def test_the_setup_step_shows_the_whole_scheduler_error(monkeypatch: pytest.Monk
     assert result.detail == "launchctl bootstrap failed: e. Fix"
 
 
+def test_no_systemd_is_a_failed_step_not_a_crash(tmp_path: Path) -> None:
+    """WSL 1 and many containers have no systemctl: setup used to end in a traceback."""
+    from questionme.schedule.install import run_program
+
+    def run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return run_program(["questionme-fake-no-such-systemctl", *argv[1:]])
+
+    result = install(home=tmp_path, run=run, platform="linux")
+    assert not result.loaded
+    assert "was not found" in result.message
+    assert "questionme schedule tick" in result.message
+    assert loaded(run=run, platform="linux") is False
+
+
 def test_loaded_asks_launchd_or_systemd() -> None:
     def answer(code: int, out: str = "") -> install_module.Runner:
         return lambda argv: subprocess.CompletedProcess(list(argv), code, out, "")

@@ -25,7 +25,7 @@ DATA_NOTICE = (
 
 EXAMS_HINT = (
     "This model may ask only about topics whose exam it has passed. `questionme exams` shows "
-    "where each topic stands; `questionme exams run` takes the rest."
+    "where each stands (setup may still be running them); `questionme exams run` takes them."
 )
 
 

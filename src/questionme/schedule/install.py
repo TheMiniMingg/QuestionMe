@@ -38,6 +38,10 @@ LAUNCHD_FIX = (
     "background (it may be listed as python3), then run `questionme schedule install`"
 )
 SYSTEMD_FIX = "Then run `questionme schedule install`"
+NO_SYSTEMD_FIX = (
+    "This system has no systemd user services, so run `questionme schedule tick` every "
+    "5 minutes another way (cron, for example)"
+)
 SYSTEMD_BUS_FIX = (
     "It needs a systemd user session: log in normally (not over plain SSH), or run "
     "`loginctl enable-linger $USER`, then run `questionme schedule install`"
@@ -55,10 +59,20 @@ def error_text(result: subprocess.CompletedProcess[str], limit: int = 300) -> st
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 - fixed programs, no shell
-        list(argv), capture_output=True, text=True, timeout=30, check=False
-    )
+def run_program(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    """Run a fixed program. A missing program (no systemd, as on WSL 1 or in a container)
+    or one that hangs is a failed result, never an exception that ends setup."""
+    try:
+        return subprocess.run(  # noqa: S603 - fixed programs, no shell
+            list(argv), capture_output=True, text=True, timeout=30, check=False
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(list(argv), 127, "", f"{argv[0]} was not found")
+    except (OSError, subprocess.SubprocessError) as exc:
+        return subprocess.CompletedProcess(list(argv), 1, "", f"{argv[0]}: {exc}")
+
+
+_run = run_program  # what install() and friends call; tests replace it
 
 
 @dataclass
@@ -168,7 +182,13 @@ def install(
         result = run(["systemctl", "--user", "enable", "--now", f"{UNIT}.timer"])
         ok = result.returncode == 0
         error = error_text(result)
-        fix = SYSTEMD_BUS_FIX if "bus" in error.lower() else SYSTEMD_FIX
+        fix = (
+            NO_SYSTEMD_FIX
+            if result.returncode == 127
+            else SYSTEMD_BUS_FIX
+            if "bus" in error.lower()
+            else SYSTEMD_FIX
+        )
         msg = "enabled" if ok else f"systemctl failed: {error}. {fix}"
         return InstallResult(folder / f"{UNIT}.timer", ok, msg)
     raise RuntimeError(f"scheduling is not supported on {platform} yet (macOS and Linux are)")
