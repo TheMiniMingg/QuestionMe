@@ -47,12 +47,12 @@ title = "Path-dependence of leveraged ETF returns"
 venue = "SIAM Journal on Financial Mathematics 1(1): 586-603"
 
 [[source]]
-key = "sec-finra-2009-leveraged-etfs"
+key = "sec-leveraged-inverse-etfs-2023"
 kind = "regulator"
-year = 2009
-title = "Leveraged and Inverse ETFs: Specialized Products with Extra Risks for Buy-and-Hold Investors (investor alert)"
-venue = "SEC and FINRA"
-url = "https://www.sec.gov/investor/pubs/leveragedetfs-alert.htm"
+year = 2023
+title = "Updated investor bulletin: leveraged and inverse ETFs"
+venue = "U.S. Securities and Exchange Commission, Investor.gov, 29 August 2023"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/sec"
 
 [[source]]
 key = "finra-notice-09-31"
@@ -238,3 +238,11 @@ year = 2026
 title = "Theta"
 venue = "Options Industry Council, advanced concepts"
 url = "https://www.optionseducation.org/advancedconcepts/theta"
+
+[[source]]
+key = "schwab-theta-decay-2026"
+kind = "guide"
+year = 2026
+title = "Theta decay in options trading: 3 strategies"
+venue = "Charles Schwab, Learn (16 January 2026)"
+url = "https://www.schwab.com/learn/story/theta-decay-options-trading"

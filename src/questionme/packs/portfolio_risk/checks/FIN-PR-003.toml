@@ -1,10 +1,10 @@
 id = "FIN-PR-003"
 title = "Leveraged or inverse ETF held as if it tracks the multiple"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["tail_risk_and_decay"]
-sources = ["cheng-madhavan-2009", "avellaneda-zhang-2010", "sec-finra-2009-leveraged-etfs", "finra-notice-09-31"]
+sources = ["cheng-madhavan-2009", "avellaneda-zhang-2010", "sec-leveraged-inverse-etfs-2023", "finra-notice-09-31"]
 
 [applies_when]
 text = "A position or plan uses a leveraged or inverse ETF that resets daily."
@@ -39,7 +39,7 @@ calcs = ["leveraged_etf_decay", "realised_volatility"]
 [trigger]
 expr = "leveraged_etf_positions > 0 and longest_holding_days > 5 and abs(decay_vs_target) > 0.02"
 text = "A daily-reset leveraged or inverse fund is held for more than a week and has strayed more than 2 points from its multiple over such periods."
-basis = "FINRA warns that these funds are typically unsuitable for retail investors who hold them for more than one trading session [@finra-notice-09-31]. More than 5 days held and a gap of more than 2 points (0.02) from the target multiple are design choices that flag holdings well past that."
+basis = "FINRA warns that these funds are typically unsuitable for retail investors who plan to hold them for longer than one trading session, particularly in volatile markets [@finra-notice-09-31]. More than 5 days held and a gap of more than 2 points (0.02) from the target multiple are design choices that flag holdings well past that."
 
 [finding]
 pattern = "Leveraged or inverse ETF positions: {leveraged_etf_positions}; longest hold: {longest_holding_days} trading days; replayed gap from the multiple: {decay_vs_target}."

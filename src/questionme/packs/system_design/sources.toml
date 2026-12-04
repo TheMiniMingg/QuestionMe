@@ -217,3 +217,36 @@ authors = ["Juan C. Perdomo", "Tijana Zrnic", "Celestine Mendler-Dunner", "Morit
 year = 2020
 title = "Performative prediction"
 venue = "Proceedings of the 37th International Conference on Machine Learning (ICML 2020), PMLR 119: 7599-7609"
+
+[[source]]
+key = "confluent-data-contracts"
+kind = "docs"
+year = 2026
+title = "Data contracts for Schema Registry on Confluent Platform"
+venue = "Confluent documentation"
+url = "https://docs.confluent.io/platform/current/schema-registry/fundamentals/data-contracts.html"
+
+[[source]]
+key = "corbett-et-al-2012"
+kind = "paper"
+authors = ["James C. Corbett", "Jeffrey Dean", "Michael Epstein", "Andrew Fikes", "Christopher Frost", "J. J. Furman", "Sanjay Ghemawat", "Andrey Gubarev", "Christopher Heiser", "Peter Hochschild", "Wilson Hsieh", "Sebastian Kanthak", "Eugene Kogan", "Hongyi Li", "Alexander Lloyd", "Sergey Melnik", "David Mwaura", "David Nagle", "Sean Quinlan", "Rajesh Rao", "Lindsay Rolig", "Yasushi Saito", "Michal Szymaniak", "Christopher Taylor", "Ruth Wang", "Dale Woodford"]
+year = 2012
+title = "Spanner: Google's globally-distributed database"
+venue = "10th USENIX Symposium on Operating Systems Design and Implementation (OSDI 12)"
+url = "https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett"
+
+[[source]]
+key = "aws-sqs-at-least-once"
+kind = "docs"
+year = 2026
+title = "Amazon SQS at-least-once delivery"
+venue = "Amazon Simple Queue Service Developer Guide"
+url = "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html"
+
+[[source]]
+key = "stripe-idempotent-requests"
+kind = "docs"
+year = 2026
+title = "Idempotent requests"
+venue = "Stripe API reference"
+url = "https://docs.stripe.com/api/idempotent_requests"

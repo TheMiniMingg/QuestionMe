@@ -176,3 +176,20 @@ year = 2026
 title = "Cache-Aside pattern"
 venue = "Azure Architecture Center, Microsoft Learn"
 url = "https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside"
+
+[[source]]
+key = "iec-iev-common-cause-failures"
+kind = "docs"
+year = 2015
+title = "IEV 192-03-18: common cause failures"
+venue = "International Electrotechnical Commission, Electropedia (International Electrotechnical Vocabulary)"
+url = "https://electropedia.org/iev/iev.nsf/IEVref_xref/en:192-03-18"
+
+[[source]]
+key = "clemen-winkler-1985"
+kind = "paper"
+authors = ["Robert T. Clemen", "Robert L. Winkler"]
+year = 1985
+title = "Limits for the precision and value of information from dependent sources"
+venue = "Operations Research 33(2): 427-442"
+url = "https://ideas.repec.org/a/inm/oropre/v33y1985i2p427-442.html"

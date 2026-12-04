@@ -1,10 +1,10 @@
 id = "FIN-DE-004"
 title = "Critical feeds depend on one provider"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["transport_and_caching"]
-sources = ["kleppmann-2017", "sculley-et-al-2015"]
+sources = ["iec-iev-common-cause-failures", "clemen-winkler-1985"]
 
 [applies_when]
 text = "The system uses several data feeds that are treated as separate or as confirmations of each other."

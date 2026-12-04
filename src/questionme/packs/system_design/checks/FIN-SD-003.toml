@@ -1,10 +1,10 @@
 id = "FIN-SD-003"
 title = "Decisions with no feedback from outcomes"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["feedback_and_control"]
-sources = ["meadows-2008", "sterman-2000"]
+sources = ["meadows-2008", "sterman-2000", "astrom-murray-2021"]
 
 [applies_when]
 text = "A system makes repeated decisions (picks, signals, sizes, alerts) under rules that could be adjusted."

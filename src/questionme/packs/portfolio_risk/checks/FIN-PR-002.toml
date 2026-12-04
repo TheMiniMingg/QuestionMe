@@ -1,10 +1,10 @@
 id = "FIN-PR-002"
 title = "Total time decay of the book is not tracked"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["tail_risk_and_decay"]
-sources = ["hull-2021", "oic-theta"]
+sources = ["hull-2021", "oic-theta", "schwab-theta-decay-2026"]
 
 [applies_when]
 text = "A book holds long options or other positions that lose value with time."

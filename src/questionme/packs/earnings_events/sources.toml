@@ -252,3 +252,11 @@ year = 2002
 title = "The information in management's expected earnings report date: a day late, a penny short"
 venue = "Journal of Accounting Research 40(5): 1275-1296"
 url = "https://ideas.repec.org/a/bla/joares/v40y2002i5p1275-1296.html"
+
+[[source]]
+key = "cboe-dividend-short-2024"
+kind = "exchange"
+year = 2024
+title = "Don't get stuck paying the dividend on your short trade"
+venue = "Cboe Insights, 15 April 2024"
+url = "https://www.cboe.com/insights/posts/dont-get-stuck-paying-the-dividend-on-your-short-trade"
