@@ -2,7 +2,7 @@
 
 Paraphrased notes. Each bullet cites its source.
 
-- End users have been net long index options and net short single-stock options, so which side dealers hold differs between index and single-stock books; any gamma estimate built from open interest rests on an assumption about who holds what. [@garleanu-pedersen-poteshman-2009]
+- In the data studied (mostly before 2020), end users were net long index options, especially puts, and net short single-stock options, so which side dealers hold differs between index and single-stock books; any gamma estimate built from open interest rests on an assumption about who holds what. [@garleanu-pedersen-poteshman-2009] [@constantinides-lian-2021] [@christoffersen-et-al-2018]
 - Net buying pressure in particular series moves their implied volatilities, because dealers who absorb the demand cannot hedge it perfectly and charge for the risk they keep. [@bollen-whaley-2004] [@garleanu-pedersen-poteshman-2009] [@muravyev-2016]
 - When option market makers are net long gamma their hedging trades against the move and dampens stock volatility; when net short gamma they trade with the move and amplify it. [@ni-et-al-2021] [@baltussen-et-al-2021]
 - Hedging by holders of short-gamma positions, such as dealers who are net short gamma and leveraged ETFs that rebalance near the close, has been linked to moves continuing into the close and to higher end-of-day volatility. [@baltussen-et-al-2021] [@shum-hejazi-haryanto-rodier-2016]

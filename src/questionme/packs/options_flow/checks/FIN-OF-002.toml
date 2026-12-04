@@ -1,10 +1,10 @@
 id = "FIN-OF-002"
 title = "Volume read as new positions when it may be closing"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["volume_and_information"]
-sources = ["lakonishok-et-al-2007", "pan-poteshman-2006", "ge-lin-pearson-2016"]
+sources = ["lakonishok-et-al-2007", "pan-poteshman-2006", "ge-lin-pearson-2016", "easley-ohara-srinivas-1998"]
 
 [applies_when]
 text = "An idea treats option volume as fresh positions being opened."
@@ -40,7 +40,7 @@ pattern = "Read as new positions: {flow_read_as_new_positions}; open interest di
 
 [question]
 pattern = "Open interest did not rise after this volume, so what shows these trades opened positions rather than closed old ones?"
-why_it_matters = "Closing trades mix in exits and say less about new views; the research that found the most information in option volume used opening purchases."
+why_it_matters = "The research that found the most information in option volume used opening purchases only; total volume mixes opening and closing trades and buys and sells, so it blends informative and uninformative trades."
 
 [resolving_evidence]
 text = "The next day's open interest change, or open/close data, showing the volume opened positions."

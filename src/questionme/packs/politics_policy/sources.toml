@@ -77,9 +77,10 @@ venue = "Quarterly Journal of Economics 135(1): 1-55"
 [[source]]
 key = "ear-15-cfr-730-774"
 kind = "regulator"
-year = 2024
-title = "Export Administration Regulations (15 CFR Parts 730-774), including the Entity List"
+year = 2026
+title = "Export Administration Regulations (15 CFR Parts 730-774), including the Entity List (15 CFR 744.11)"
 venue = "U.S. Department of Commerce, Bureau of Industry and Security"
+url = "https://www.bis.gov/entity-list"
 
 [[source]]
 key = "ustr-section-301"
@@ -92,9 +93,10 @@ url = "https://www.govinfo.gov/content/pkg/FR-2026-05-06/html/2026-08806.htm"
 [[source]]
 key = "ofac-sanctions"
 kind = "regulator"
-year = 2024
+year = 2026
 title = "Specially Designated Nationals and Blocked Persons List and sanctions programs"
 venue = "U.S. Department of the Treasury, Office of Foreign Assets Control"
+url = "https://sanctionslist.ofac.treas.gov/Home/static/sdn.html"
 
 [[source]]
 key = "federal-register-rulemaking-guide"
@@ -249,3 +251,135 @@ year = 2026
 title = "Fact sheet: President Donald J. Trump strengthens tariffs on steel, aluminum and copper imports (2 April 2026)"
 venue = "The White House"
 url = "https://www.whitehouse.gov/fact-sheets/2026/04/fact-sheet-president-donald-j-trump-strengthens-tariffs-on-steel-aluminum-and-copper-imports/"
+
+[[source]]
+key = "berg-forsythe-nelson-rietz-2008"
+kind = "paper"
+authors = ["Joyce Berg", "Robert Forsythe", "Forrest Nelson", "Thomas Rietz"]
+year = 2008
+title = "Results from a dozen years of election futures markets research"
+venue = "Handbook of Experimental Economics Results, vol. 1, ch. 80: 742-751 (Elsevier)"
+url = "https://ideas.repec.org/h/eee/expchp/5-80.html"
+
+[[source]]
+key = "page-clemen-2013"
+kind = "paper"
+authors = ["Lionel Page", "Robert T. Clemen"]
+year = 2013
+title = "Do prediction markets produce well-calibrated probability forecasts?"
+venue = "Economic Journal 123(568): 491-513"
+url = "https://doi.org/10.1111/j.1468-0297.2012.02561.x"
+
+[[source]]
+key = "mandel-barnes-2014"
+kind = "paper"
+authors = ["David R. Mandel", "Alan Barnes"]
+year = 2014
+title = "Accuracy of forecasts in strategic intelligence"
+venue = "Proceedings of the National Academy of Sciences 111(30): 10984-10989"
+url = "https://pmc.ncbi.nlm.nih.gov/articles/4121776/"
+
+[[source]]
+key = "budescu-chen-2015"
+kind = "paper"
+authors = ["David V. Budescu", "Eva Chen"]
+year = 2015
+title = "Identifying expertise to extract the wisdom of crowds"
+venue = "Management Science 61(2): 267-280"
+url = "https://ideas.repec.org/a/inm/ormnsc/v61y2015i2p267-280.html"
+
+[[source]]
+key = "gulen-ion-2016"
+kind = "paper"
+authors = ["Huseyin Gulen", "Mihai Ion"]
+year = 2016
+title = "Policy uncertainty and corporate investment"
+venue = "Review of Financial Studies 29(3): 523-564"
+url = "https://ideas.repec.org/a/oup/rfinst/v29y2016i3p523-564..html"
+
+[[source]]
+key = "liu-shu-wei-2017"
+kind = "paper"
+authors = ["Laura Xiaolei Liu", "Haibing Shu", "K. C. John Wei"]
+year = 2017
+title = "The impacts of political uncertainty on asset prices: Evidence from the Bo scandal in China"
+venue = "Journal of Financial Economics 125(2): 286-310"
+url = "https://ideas.repec.org/a/eee/jfinec/v125y2017i2p286-310.html"
+
+[[source]]
+key = "shen-2025"
+kind = "regulator"
+authors = ["Leslie Sheng Shen"]
+year = 2025
+title = "How firms' perceptions of geopolitical risk affect investment"
+venue = "Federal Reserve Bank of Boston, Current Policy Perspectives (13 February 2025)"
+url = "https://www.bostonfed.org/publications/current-policy-perspectives/2025/how-firms-perceptions-of-geopolitical-risk-affect-investment.aspx"
+
+[[source]]
+key = "handley-limao-2015"
+kind = "paper"
+authors = ["Kyle Handley", "Nuno Limão"]
+year = 2015
+title = "Trade and investment under policy uncertainty: Theory and firm evidence"
+venue = "American Economic Journal: Economic Policy 7(4): 189-222"
+url = "https://econpapers.repec.org/RePEc:aea:aejpol:v:7:y:2015:i:4:p:189-222"
+
+[[source]]
+key = "van-tassel-2016"
+kind = "regulator"
+authors = ["Peter Van Tassel"]
+year = 2016
+title = "Merger options and risk arbitrage"
+venue = "Federal Reserve Bank of New York Staff Report No. 761"
+url = "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr761.pdf"
+
+[[source]]
+key = "cashin-et-al-2017"
+kind = "regulator"
+authors = ["David Cashin", "Erin Syron Ferris", "Elizabeth Klee", "Cailey Stevens"]
+year = 2017
+title = "Take it to the limit: The debt ceiling and Treasury yields"
+venue = "Board of Governors of the Federal Reserve System, Finance and Economics Discussion Series 2017-052"
+url = "https://www.federalreserve.gov/econres/feds/take-it-to-the-limit-the-debt-ceiling-and-treasury-yields.htm"
+
+[[source]]
+key = "crs-export-controls-2021"
+kind = "regulator"
+authors = ["Karen M. Sutter", "Ian F. Fergusson"]
+year = 2021
+title = "U.S. export control reforms and China: Issues for Congress (IF11627)"
+venue = "Congressional Research Service (updated 14 January 2021)"
+url = "https://www.everycrsreport.com/files/2021-01-14_IF11627_0b9bce5d81b31cf09455db951974aae05bbd364f.html"
+
+[[source]]
+key = "usc-19-2417"
+kind = "regulator"
+year = 2026
+title = "19 U.S.C. 2417: Monitoring and modification of actions (Trade Act of 1974, section 307)"
+venue = "United States Code (Cornell Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/19/2417"
+
+[[source]]
+key = "ustr-301-continuation-2026"
+kind = "regulator"
+year = 2026
+title = "Continuation of actions: China's acts, policies, and practices related to technology transfer, intellectual property, and innovation"
+venue = "Office of the United States Trade Representative, Federal Register document 2026-20510 (published 7 October 2026)"
+url = "https://public-inspection.federalregister.gov/2026-20510.pdf"
+
+[[source]]
+key = "crs-sanctions-overview-2026"
+kind = "regulator"
+year = 2026
+title = "U.S. economic sanctions: Overview for the 120th Congress (IF12390)"
+venue = "Congressional Research Service (updated 19 November 2026)"
+url = "https://www.everycrsreport.com/files/2026-11-19_IF12390_32769694814c11133d03db4d30264bd162cf30b7.html"
+
+[[source]]
+key = "kff-drug-price-negotiation-2026"
+kind = "guide"
+authors = ["Juliette Cubanski", "Tricia Neuman"]
+year = 2026
+title = "Key facts about Medicare drug price negotiation"
+venue = "KFF (11 March 2026)"
+url = "https://www.kff.org/medicare/key-facts-about-medicare-drug-price-negotiation/"
