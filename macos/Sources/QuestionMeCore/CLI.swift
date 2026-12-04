@@ -22,6 +22,8 @@ public enum CLI {
     }
 
     public static let resume = ["resume"]
+    /// `questionme --version`: "questionme 0.3.0 (installed from 0.3.0)".
+    public static let version = ["--version"]
     public static let doctor = ["doctor"]
     public static let examsStatus = ["exams"]
     public static let examsRun = ["exams", "run", "--yes"]
@@ -36,6 +38,14 @@ public enum CLI {
     public static let addToClaude = [
         "setup", "--yes", "--no-check", "--claude", "--no-schedule", "--no-exams", "--no-mingstreet",
     ]
+
+    /// Connects Mingstreet (its address comes from Claude Code), changing nothing else. Only
+    /// shown where Mingstreet is offered (the private add-on).
+    public static let connectMingstreet = [
+        "setup", "--yes", "--no-check", "--no-claude", "--no-schedule", "--no-exams", "--mingstreet",
+    ]
+    /// Signs in to Mingstreet in the browser (it waits up to five minutes for you).
+    public static let mingstreetSignIn = ["app-sign-in"]
 
     /// The spend limits `questionme caps set` knows.
     public enum Limit: String, CaseIterable, Sendable {

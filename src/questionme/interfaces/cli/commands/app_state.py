@@ -35,6 +35,7 @@ EXAM_TOKENS_OUT = Decimal(130_000) / 435
 
 def register(app: typer.Typer) -> None:
     app.command("app-state", hidden=True)(app_state)
+    app.command("app-sign-in", hidden=True)(app_sign_in)
 
 
 def app_state(
@@ -48,6 +49,7 @@ def app_state(
 ) -> None:
     """Print what the Mac app shows, as JSON (for the app)."""
     json_in_english(True)
+    from questionme import __version__
     from questionme.config.paths import DataFolderError, UnsafeLocationError, data_dir
     from questionme.config.settings import SettingsError, load_settings
 
@@ -56,13 +58,58 @@ def app_state(
         settings = load_settings(base)
     except (SettingsError, UnsafeLocationError, DataFolderError) as exc:
         # The app shows the message and offers setup; it must still get JSON.
-        from questionme import __version__
-
-        error = {"schema": SCHEMA, "version": __version__, "error": str(exc)}
-        typer.echo(json.dumps(error, indent=2))
+        _print_error(__version__, str(exc))
         raise typer.Exit(2) from exc
-    state = collect(base, settings, full=full, online=online)
+    try:
+        state = collect(base, settings, full=full, online=online)
+    except Exception as exc:
+        # Still JSON with the version: without it the app would take QuestionMe for one
+        # from before the app and install over it, maybe an older version.
+        _print_error(__version__, f"{type(exc).__name__}: {exc}")
+        raise typer.Exit(2) from exc
     typer.echo(json.dumps(state, indent=2, sort_keys=True))
+
+
+def _print_error(version: str, message: str) -> None:
+    typer.echo(json.dumps({"schema": SCHEMA, "version": version, "error": message}, indent=2))
+
+
+def app_sign_in() -> None:
+    """Sign in to Mingstreet in the browser (the Mac app's Sign in button)."""
+    import asyncio
+    import webbrowser
+
+    from questionme.config.paths import data_dir
+    from questionme.config.settings import load_settings
+    from questionme.connectors.base import ConnectorError
+    from questionme.connectors.oauth import sign_in
+    from questionme.i18n import tr
+    from questionme.onboarding import mingstreet as ms
+
+    cfg = ms.current(load_settings(data_dir()))
+    if cfg is None:
+        typer.echo(
+            tr(
+                "Mingstreet: not connected, so scheduled sweeps and Top Picks follow-ups stay "
+                "off. Connect it with `questionme setup --mingstreet-url <its MCP address>`."
+            ),
+            err=True,
+        )
+        raise typer.Exit(2)
+    typer.echo(tr("Mingstreet: opening your browser to sign in (once; it stays signed in)."))
+    try:
+        asyncio.run(sign_in(cfg, open_browser=webbrowser.open))
+    except (ConnectorError, OSError) as exc:
+        typer.echo(tr("Mingstreet: sign-in did not finish: {error}", error=exc), err=True)
+        raise typer.Exit(1) from exc
+    try:
+        status = asyncio.run(ms.check(cfg))
+    except Exception as exc:
+        typer.echo(
+            tr("Mingstreet: connected, but a test read failed: {error}", error=exc), err=True
+        )
+        raise typer.Exit(1) from exc
+    typer.echo(tr("Mingstreet: connected ({status}).", status=status))
 
 
 def _money(value: Decimal | None) -> str | None:

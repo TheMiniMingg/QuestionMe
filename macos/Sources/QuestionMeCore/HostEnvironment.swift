@@ -47,8 +47,10 @@ public struct HostEnvironment: Sendable {
         let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { $0.isEmpty ? nil : $0 } ?? "/bin/zsh"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell)
+        // Login and interactive, as Terminal starts it: tools such as nvm (where `claude`
+        // often lives) set PATH in ~/.zshrc, which a login shell alone does not read.
         // Markers around the value, because profile scripts may print their own lines.
-        process.arguments = ["-l", "-c", "printf '__QM_PATH__%s__QM_END__' \"$PATH\""]
+        process.arguments = ["-i", "-l", "-c", "printf '__QM_PATH__%s__QM_END__' \"$PATH\""]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

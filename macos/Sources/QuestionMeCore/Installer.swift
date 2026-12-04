@@ -41,6 +41,9 @@ public enum InstallNeed: Equatable, Sendable {
     case older(String)
     /// It is there but cannot give the app its report (a version from before the app).
     case unreadable
+    /// It is newer than this app understands: the app must be updated, never QuestionMe
+    /// moved back.
+    case newerThanApp(String)
 }
 
 public enum Installer {
@@ -49,9 +52,21 @@ public enum Installer {
         guard commandFound else { return .missing }
         guard let state else { return .unreadable }
         if state.schema < AppState.supportedSchema { return .unreadable }
+        if state.schema > AppState.supportedSchema { return .newerThanApp(state.version ?? "?") }
         guard let text = state.version, let found = Version(text) else { return .unreadable }
         // A newer QuestionMe (updated in Terminal) is kept: the app never moves it back.
         return found < required ? .older(text) : .none
+    }
+
+    /// The version in `questionme --version` ("questionme 0.3.0 (installed from 0.3.0)").
+    public static func version(fromBanner output: String) -> Version? {
+        for line in output.split(separator: "\n") {
+            let words = line.split(separator: " ")
+            if words.count >= 2, words[0] == "questionme", let found = Version(String(words[1])) {
+                return found
+            }
+        }
+        return nil
     }
 
     /// The environment install.sh runs with: install only (the app does setup itself) and

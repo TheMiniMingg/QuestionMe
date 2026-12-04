@@ -157,3 +157,55 @@ def test_waiting_counts_open_questions() -> None:
         h = store.hypotheses.add(factories.hypothesis(t))
         store.questions.add(factories.question(t, hypothesis_id=h.id))
     assert state()["waiting"]["open_questions"] == 1
+
+
+def test_a_failure_while_reading_still_gives_json_with_the_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Without the version the app would take QuestionMe for one from before the app and
+    # install over it.
+    from questionme import __version__
+    from questionme.interfaces.cli.commands import app_state
+
+    def broken(*args: object, **kwargs: object) -> dict:
+        raise OSError("database is locked")
+
+    monkeypatch.setattr(app_state, "collect", broken)
+    out = cli("app-state")
+    assert out.exit_code == 2
+    data = json.loads(out.output)
+    assert data == {"schema": 1, "version": __version__, "error": "OSError: database is locked"}
+
+
+def test_sign_in_needs_mingstreet_connected_first() -> None:
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    out = cli("app-sign-in")
+    assert out.exit_code == 2
+    assert "questionme setup --mingstreet-url" in out.output
+    assert "app-sign-in" not in cli("--help").output
+
+
+def test_sign_in_opens_the_browser_then_checks_the_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from questionme.connectors import oauth
+    from questionme.onboarding import mingstreet as ms
+
+    base = Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    save_settings(ms.with_mingstreet(base, "https://mcp.example.test/mcp"))
+    calls: list[str] = []
+
+    async def fake_sign_in(cfg: object, *, open_browser: object, **kwargs: object) -> list[str]:
+        calls.append("sign_in")
+        return []
+
+    async def fake_check(cfg: object) -> str:
+        calls.append("check")
+        return "data 2 hours old"
+
+    monkeypatch.setattr(oauth, "sign_in", fake_sign_in)
+    monkeypatch.setattr(ms, "check", fake_check)
+    out = cli("app-sign-in")
+    assert out.exit_code == 0, out.output
+    assert calls == ["sign_in", "check"]
+    assert "Mingstreet: connected (data 2 hours old)." in out.output

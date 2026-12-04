@@ -77,12 +77,25 @@ final class AppModel: ObservableObject {
         }
         command = host.findCommand()
         var report = command == nil ? nil : await readState()
-        if Installer.need(commandFound: command != nil, state: report, required: facts.engineVersion) != .none {
+        var need = Installer.need(commandFound: command != nil, state: report, required: facts.engineVersion)
+        if need == .unreadable, let command,
+           let found = Installer.version(fromBanner: await runner.run(command, CLI.version).output),
+           facts.engineVersion < found
+        {
+            // A newer QuestionMe that did not answer: installing would move it back.
+            need = .newerThanApp(found.description)
+        }
+        if case .newerThanApp(let version) = need {
+            phase = .failed(tr(
+                "QuestionMe {version} on this Mac is newer than this app. Download the newest app from the QuestionMe releases page.",
+                ["version": version]
+            ))
+            return
+        }
+        if need != .none {
             phase = .installing
             installLines = []
-            let result = await Installer.install(facts, runner: runner) { line in
-                Task { @MainActor in AppModel.shared.installLines.append(line) }
-            }
+            let result = await Installer.install(facts, runner: runner, onLine: lineCollector(\.installLines))
             command = host.findCommand()
             report = command == nil ? nil : await readState()
             let still = Installer.need(commandFound: command != nil, state: report, required: facts.engineVersion)
@@ -107,6 +120,26 @@ final class AppModel: ObservableObject {
         startTimer()
     }
 
+
+    /// Appends each printed line to `lines`, in order, keeping the last 400.
+    private func lineCollector(_ lines: ReferenceWritableKeyPath<AppModel, [String]>) -> @Sendable (String) -> Void {
+        { [weak self] line in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self[keyPath: lines].append(line)
+                    if self[keyPath: lines].count > 400 { self[keyPath: lines].removeFirst(100) }
+                }
+            }
+        }
+    }
+
+    /// Whether the app runs from the downloaded disk image (or a copy macOS moved aside)
+    /// instead of Applications. It works, but opening at login and updates need Applications.
+    var runsOutsideApplications: Bool {
+        let path = Bundle.main.bundlePath
+        return path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/")
+    }
 
     private func startTimer() {
         timer?.invalidate()
@@ -161,9 +194,9 @@ final class AppModel: ObservableObject {
         }
         setupLines = []
         busy = tr("Setting up")
-        let result = await runner.run(command, request.arguments, input: request.stdin) { line in
-            Task { @MainActor in AppModel.shared.setupLines.append(line) }
-        }
+        let result = await runner.run(
+            command, request.arguments, input: request.stdin, onLine: lineCollector(\.setupLines)
+        )
         busy = nil
         await refresh(full: true)
         if result.succeeded, takeExams {
@@ -210,6 +243,15 @@ final class AppModel: ObservableObject {
         await run(CLI.resume, title: tr("Resume"))
     }
 
+    /// Private add-on only: connects Mingstreet if needed, then signs in in the browser.
+    func signInToMingstreet() async {
+        if details?.mingstreet?.connected != true {
+            let connected = await run(CLI.connectMingstreet, title: tr("Connect Mingstreet"))
+            guard connected.succeeded, details?.mingstreet?.connected == true else { return }
+        }
+        await run(CLI.mingstreetSignIn, title: tr("Sign in to Mingstreet"))
+    }
+
     func runDoctor() async {
         guard let runner, let command else { return }
         busy = tr("Checking")
@@ -239,9 +281,7 @@ final class AppModel: ObservableObject {
         guard let facts, let runner else { return }
         busy = tr("Reinstalling QuestionMe")
         installLines = []
-        let result = await Installer.install(facts, runner: runner) { line in
-            Task { @MainActor in AppModel.shared.installLines.append(line) }
-        }
+        let result = await Installer.install(facts, runner: runner, onLine: lineCollector(\.installLines))
         busy = nil
         lastTitle = tr("Reinstall QuestionMe")
         lastResult = result

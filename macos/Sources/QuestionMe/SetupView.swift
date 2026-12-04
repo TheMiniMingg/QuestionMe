@@ -89,6 +89,9 @@ final class SetupDraft: ObservableObject {
     @Published var exams = true
     /// Whether a key is already stored for the provider shown (then the field may stay empty).
     @Published var keyStored = false
+    /// Whether Mingstreet may come up in setup: it is connected already, or the private
+    /// add-on is installed. Otherwise setup is told to leave it out.
+    var mingstreetOffered = false
 
     /// Fills the form from the full report: what is set now, or the defaults.
     func load(from state: AppState?) {
@@ -107,6 +110,7 @@ final class SetupDraft: ObservableObject {
         if let claude = state?.claude {
             self.claude = claude.anyInstalled
         }
+        mingstreetOffered = state?.mingstreet?.offered == true
     }
 
     /// Picks a service and fills in its address and a starting model.
@@ -187,9 +191,9 @@ final class SetupDraft: ObservableObject {
             monthlyCap: first && !monthly.trimmed.isEmpty ? Amount.dollars(monthly) : nil,
             claude: first ? claude : false,
             schedule: first ? schedule : false,
-            // The first time, setup decides (it offers Mingstreet only with the private
-            // add-on); later saves from Settings never touch it.
-            mingstreet: first ? nil : false,
+            // The first time, with the private add-on, setup decides; otherwise, and on every
+            // later save from Settings, it is left out.
+            mingstreet: first && mingstreetOffered ? nil : false,
             check: true
         )
     }
@@ -314,6 +318,13 @@ struct SetupWizard: View {
                 ForEach(Lang.allCases) { lang in Text(verbatim: lang.name).tag(lang) }
             }
             .pickerStyle(.radioGroup)
+            if model.runsOutsideApplications {
+                Label(
+                    tr("QuestionMe is running from the download. Quit it, drag it into Applications, and open it from there, so it can open at login and update."),
+                    systemImage: "exclamationmark.triangle"
+                )
+                .foregroundStyle(.orange)
+            }
         }
     }
 
@@ -375,7 +386,7 @@ struct SetupWizard: View {
                         .font(.title3.weight(.semibold)).foregroundStyle(.green)
                     if model.examsStarted, let exams = model.details?.exams {
                         Text(examsLine(exams))
-                    } else if draft.exams {
+                    } else if draft.exams, model.details?.exams?.questionsToTake == 0 {
                         Text(tr("The exams are already passed for this model."))
                             .foregroundStyle(.secondary)
                     }

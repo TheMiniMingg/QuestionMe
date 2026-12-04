@@ -211,4 +211,11 @@ let ZH: [String: String] = [
     "{share} of the monthly limit": "已用每月上限的 {share}",
     "{what}: done.": "{what}：已完成。",
     "{what}: it did not work. The details say why.": "{what}：没有成功。原因见详细信息。",
+    "Connect Mingstreet": "连接 Mingstreet",
+    "Connect and sign in": "连接并登录",
+    "QuestionMe is running from the download. Quit it, drag it into Applications, and open it from there, so it can open at login and update.": "QuestionMe 正在从下载的磁盘映像里运行。请先退出，把它拖进“应用程序”文件夹，再从那里打开，这样它才能在登录时自动打开，也才能更新。",
+    "QuestionMe {version} on this Mac is newer than this app. Download the newest app from the QuestionMe releases page.": "这台 Mac 上的 QuestionMe {version} 比这个应用还新。请到 QuestionMe 的发布页面下载最新的应用。",
+    "Sign in": "登录",
+    "Sign in to Mingstreet": "登录 Mingstreet",
+    "Your browser opens to sign in; come back here when it says you are signed in.": "浏览器会打开登录页面；看到已登录的提示后，再回到这里。",
 ]

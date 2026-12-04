@@ -404,10 +404,23 @@ struct BackgroundTab: View {
                 }
             }
             if model.details?.mingstreet?.offered == true, let ms = model.details?.mingstreet {
-                Section("Mingstreet") {
-                    Text(ms.connected
-                         ? (ms.signedIn == false ? tr("Connected, but it needs you to sign in again.") : tr("Connected."))
-                         : tr("Not connected."))
+                Section(String("Mingstreet")) {
+                    HStack {
+                        Text(ms.connected
+                             ? (ms.signedIn == false ? tr("Connected, but it needs you to sign in again.") : tr("Connected."))
+                             : tr("Not connected."))
+                        Spacer()
+                        if !ms.connected || ms.signedIn == false {
+                            Button(ms.connected ? tr("Sign in") : tr("Connect and sign in")) {
+                                Task { await model.signInToMingstreet() }
+                            }
+                            .disabled(model.busy != nil)
+                        }
+                    }
+                    if !ms.connected || ms.signedIn == false {
+                        Text(tr("Your browser opens to sign in; come back here when it says you are signed in."))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }

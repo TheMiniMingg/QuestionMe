@@ -94,6 +94,17 @@ final class InstallerTests: XCTestCase {
     func testNeverMovesANewerQuestionMeBack() {
         XCTAssertEqual(Installer.need(commandFound: true, state: state("0.3.0"), required: needed), .none)
         XCTAssertEqual(Installer.need(commandFound: true, state: state("0.4.1"), required: needed), .none)
+        // A report the app cannot read yet: the app needs updating, not QuestionMe.
+        XCTAssertEqual(
+            Installer.need(commandFound: true, state: state("0.9.0", schema: 2), required: needed),
+            .newerThanApp("0.9.0")
+        )
+    }
+
+    func testReadsTheVersionFromTheBanner() {
+        XCTAssertEqual(Installer.version(fromBanner: "questionme 0.3.0 (installed from 0.3.0)\n"), Version("0.3.0"))
+        XCTAssertEqual(Installer.version(fromBanner: "warning: x\nquestionme 1.2.10 (installed from main)"), Version("1.2.10"))
+        XCTAssertNil(Installer.version(fromBanner: "Usage: questionme [OPTIONS]\nNo such command 'app-state'."))
     }
 
     func testInstallsTheAppsOwnVersionUnlessTestsSayOtherwise() {
