@@ -321,10 +321,16 @@ def test_review_runs_over_a_copy(name: str, tmp_path: Path) -> None:
 # --- the README's example questions -------------------------------------------------------
 
 
-def _readme_examples() -> str:
+def _readme_section(heading: str) -> str:
+    """One ``## `` section of the README, as one line of text without quote marks."""
     text = (REPO / "README.md").read_text(encoding="utf-8")
-    start = text.index("## Example questions")
-    return " ".join(text[start : text.index("\n## ", start + 1)].replace(">", " ").split())
+    start = text.index(heading)
+    end = text.find("\n## ", start + 1)
+    return " ".join(text[start : end if end != -1 else None].replace(">", " ").split())
+
+
+def _readme_examples() -> str:
+    return _readme_section("## Example questions")
 
 
 def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
@@ -435,3 +441,22 @@ def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
 
     missing_text = [e for e in expected if e not in shown]
     assert not missing_text, missing_text
+
+    # The Simplified Chinese section repeats questions 1 and 6 with the same numbers.
+    zh = _readme_section("## 简体中文")
+    expected_zh = [
+        f"晚了 {min(lags)} 到 {max(lags)} 天才发布",
+        f"夏普比率从 {sharpe:.2f} 降到 {sharpe_filed:.2f}",
+        f"年化收益从 {ret:.1%} 降到 {ret_filed:.1%}",
+        f"被使用的季度 = {n} / {n}",
+        f"原始夏普比率 = {sharpe:.2f}；按发布日计算的夏普比率 = {sharpe_filed:.2f}",
+        f"这 {ov['overrides_total']} 次推翻里有 {lost} 次亏了钱",
+        f"能省下 ${-ov['override_value_added']:,.2f}",
+        f"亏损后推翻比例 = {ov['override_rate_after_losses']:.1%}",
+        f"盈利后 = {ov['override_rate_after_wins']:.1%}",
+        f"亏钱的推翻 = {lost} / {ov['overrides_total']}",
+        f"推翻规则带来的盈亏 = -${-ov['override_value_added']:,.2f}",
+        f"只有 {ov['overrides_total']} 次推翻",
+    ]
+    missing_zh = [e for e in expected_zh if e not in zh]
+    assert not missing_zh, missing_zh
