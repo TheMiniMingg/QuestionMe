@@ -93,7 +93,7 @@ def status(
     from questionme.schedule.calendar import MarketCalendar
     from questionme.schedule.health import compute
     from questionme.schedule.install import installed
-    from questionme.schedule.jobs import all_jobs, unknown_job_names
+    from questionme.schedule.jobs import all_jobs, for_this_install, unknown_job_names
     from questionme.schedule.settings import load_schedule_settings
     from questionme.schemas import utcnow
     from questionme.store import Store
@@ -104,7 +104,7 @@ def status(
     with Store.open() as store:
         health = compute(store, since=now - timedelta(days=1), now=now)
         jobs = []
-        for job in all_jobs():
+        for job in for_this_install(all_jobs()):
             cadence = job.cadence_for(settings)
             nxt = next(iter(cadence.slots(now, now + timedelta(days=40), calendar)), None)
             last = store.job_runs.find(job=job.name, order_by="slot", descending=True, limit=1)
@@ -203,18 +203,19 @@ def run_cmd(
 def jobs_cmd() -> None:
     """List every scheduled job, built in or added by a plugin."""
     from questionme.i18n import tr
-    from questionme.schedule.jobs import all_jobs, unknown_job_names
+    from questionme.schedule.jobs import all_jobs, for_this_install, unknown_job_names
     from questionme.schedule.settings import load_schedule_settings
 
     settings = load_schedule_settings()
     jobs = all_jobs()
+    unknown = unknown_job_names(settings, jobs)  # every job counts as a real name
+    jobs = for_this_install(jobs)
     columns = max(16, *(len(job.name) for job in jobs))
     for job in jobs:
         state = _state(job.enabled(settings))
         name = job.name.ljust(columns)
         typer.echo(f"[{state}] {name} {job.cadence_for(settings).describe()}")
         typer.echo(f"      {tr(job.description)}")
-    unknown = unknown_job_names(settings, jobs)
     if unknown:
         typer.echo(f"\n{unknown}")
 

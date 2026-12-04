@@ -231,11 +231,33 @@ def cli(*args: str):
 def test_schedule_jobs_lists_the_built_in_jobs() -> None:
     result = cli("schedule", "jobs")
     assert result.exit_code == 0, result.output
-    for name in ("decision_sweep", "morning_digest", "top_picks", "learning_report"):
+    for name in ("morning_digest", "learning_report", "trade_check", "weekly_deep_review"):
         assert name in result.output
+    # Mingstreet's jobs are its owner's: not listed on an install without its add-on.
+    for name in ("decision_sweep", "top_picks", "Mingstreet", "Top Picks"):
+        assert name not in result.output
 
 
-def test_schedule_status_json_reports_health_and_next_runs() -> None:
+def test_the_mingstreet_jobs_are_listed_where_its_add_on_is_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from questionme.onboarding import mingstreet
+
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)
+    result = cli("schedule", "jobs")
+    assert result.exit_code == 0, result.output
+    for name in ("decision_sweep", "top_picks", "morning_digest"):
+        assert name in result.output
+    status = json.loads(cli("schedule", "status", "--json").output)
+    assert {"decision_sweep", "top_picks"} <= {j["job"] for j in status["jobs"]}
+
+
+def test_schedule_status_json_reports_health_and_next_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from questionme.onboarding import mingstreet
+
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)
     result = cli("schedule", "status", "--json")
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
@@ -254,6 +276,15 @@ def test_running_a_job_whose_source_is_not_connected_says_so_and_records_nothing
     # run, queue a failure notice and turn the health line to "Attention" for a day, and
     # still exit 0. Not set up is not a failure, as in the tick.
     monkeypatch.setenv("QUESTIONME_NO_DESKTOP", "1")
+    from questionme.onboarding import mingstreet
+
+    # Without the add-on, the job is not there at all.
+    result = cli("schedule", "run", "top_picks")
+    assert result.exit_code == 2, result.output
+    assert "no job named 'top_picks'" in result.output
+    assert "mingstreet" not in result.output.lower()
+    # With it, the job is there and says what it needs.
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)
     result = cli("schedule", "run", "top_picks")
     assert result.exit_code == 2, result.output
     assert "not connected" in result.output

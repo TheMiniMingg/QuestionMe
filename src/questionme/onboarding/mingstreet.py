@@ -91,6 +91,21 @@ def offered(settings: Any) -> bool:
     return addon_installed()
 
 
+def offered_here(base: Any = None) -> bool:
+    """:func:`offered` for the settings saved in ``base`` (the data folder by default). When
+    they cannot be read, whether the add-on is installed."""
+    from questionme.config.settings import load_settings
+
+    try:
+        return offered(load_settings(base))
+    except Exception:
+        return addon_installed()
+
+
+#: The source the Mingstreet jobs read (``Job.needs_source``).
+SOURCE = f"mcp:{SERVER_NAME}"
+
+
 def supported(settings: Any) -> bool:
     """True when this version's settings can hold connectors."""
     return "connectors" in type(settings).model_fields

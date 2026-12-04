@@ -427,8 +427,13 @@ def test_when_every_source_fails_the_sweep_fails() -> None:
     _ = broken
 
 
-def test_without_mingstreet_the_sweep_is_skipped_quietly() -> None:
-    """Not set up is not a failure: no failed run, no notice, a pointer to setup."""
+def test_without_mingstreet_the_sweep_is_skipped_quietly(monkeypatch) -> None:
+    """Not set up is not a failure: no failed run, no notice, a pointer to setup. (This is
+    an install with the private add-on; without it nothing is recorded at all, see
+    test_quiet_defaults.)"""
+    from questionme.onboarding import mingstreet
+
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)
     with Store.open() as store:
         tick(
             store,
