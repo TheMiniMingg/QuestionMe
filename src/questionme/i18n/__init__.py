@@ -186,7 +186,25 @@ def tr(text: str, /, **values: object) -> str:
     """``text`` in the current language, with ``values`` filled in (``str.format`` names)."""
     lang = current()
     out = catalog(lang).get(text, text) if lang != EN else text
-    return out.format(**values) if values else out
+    if not values:
+        return out
+    out = out.format(**values)
+    return tidy_spacing(out) if lang == ZH_CN else out
+
+
+#: A single space with Chinese (or full-width punctuation) on both sides. Chinese puts a
+#: space between Chinese and Latin letters or digits, never between two Chinese characters.
+_CJK_GAP = re.compile("(?<=[　-〿＀-￯㐀-䶿一-鿿豈-﫿]) (?=[　-〿＀-￯㐀-䶿一-鿿豈-﫿])")
+
+
+def tidy_spacing(text: str) -> str:
+    """``text`` without the single spaces a template left between two Chinese characters.
+
+    A template such as ``"{when} 开仓的 {contract} 成本为"`` spaces its placeholders for the
+    usual value (a date or a ticker), so a value that begins or ends in Chinese ("…美东时间",
+    "…看跌期权") would show ``期权 成本``. Wider gaps (two spaces, used to line up columns)
+    are kept."""
+    return _CJK_GAP.sub("", text)
 
 
 def trc(context: str, text: str, /, **values: object) -> str:

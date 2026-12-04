@@ -309,6 +309,8 @@ MESSAGES: dict[str, str] = {
     "Code excerpt, lines {start} to {end} of {locator} (quoted, not run):": (
         "代码片段，{locator} 第 {start} 至 {end} 行（仅引用，未运行）："
     ),
+    "differs": "不同",
+    "same": "相同",
     "Comparison of {left} and {right} on {count} items.": (
         "{left} 与 {right} 的对比，共 {count} 项。"
     ),
@@ -1852,6 +1854,21 @@ MESSAGES: dict[str, str] = {
         "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"
     ),
     "Its tools could not settle it.": "QuestionMe 的工具无法查明这一点。",
+    "{note} Only the user can answer because: {reason}": "{note}只有你能回答：{reason}",
+    "Looked for a way to check it with its tools, and found none.": (
+        "尝试过用自己的工具核查，但没有找到办法。"
+    ),
+    "Ran a model-written calculation {name} (not a tested function).": (
+        "运行了模型编写的计算 {name}（不是经过测试的函数）。"
+    ),
+    "Ran the tested calculation {name}.": "运行了经过测试的计算 {name}。",
+    "Listed {locator}.": "列出了 {locator} 的内容。",
+    "Read {locator}.": "读取了 {locator}。",
+    "A call it made failed (its log has the details).": "有一次调用失败了（详情见评审日志）。",
+    "Not checked by its tools: this question rests on a concern they could not check.": (
+        "未经工具核实：这个问题基于一个工具无法核查的疑点。"
+    ),
+    "It could change a decision that rests on it.": "它可能改变依赖于此的决定。",
     # A model per review step (`questionme models`)
     "reads the target and maps what it claims": "读取评审对象，梳理它的各项主张",
     "picks which knowledge-pack checks apply": "挑选适用的知识包检查项",
@@ -2030,7 +2047,7 @@ MESSAGES: dict[str, str] = {
     "with `questionme trades forget`.": (
         "这个持仓的 trades.compare_to_plan 计算；其输入和输出已用 `questionme trades forget` 删除。"
     ),
-    "{moment} ET": "{moment} 美东时间",
+    "{moment} ET": "{moment}（美东时间）",
     "{count} minutes after": "晚 {count} 分钟",
     "{count} hours after": "晚 {count} 小时",
     "{count} day after": "晚 {count} 天",
@@ -2117,11 +2134,11 @@ MESSAGES: dict[str, str] = {
         "持仓规模与 {plan}相差超过容差。"
     ),
     "On {when} you {what}; {plan} sized it at {planned} ({pct}% more).": (
-        "{when}，你{what}；{plan}定的规模是 {planned}（你多了 {pct}%）。"
+        "{when}，你{what}；{plan}定的规模是 {planned}（实际多出 {pct}%）。"
     ),
     "You {what} on {when} where {plan} sized it at {planned} ({pct}% more): what led to the "
     "larger size?": (
-        "{when}，你{what}，而 {plan}定的规模是 {planned}（你多了 {pct}%）：是什么让你用了更大的规"
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（实际多出 {pct}%）：是什么让你用了更大的规"
         "模？"
     ),
     "Size sets how much the trade can lose; a larger position than planned puts more of the "
@@ -2129,11 +2146,11 @@ MESSAGES: dict[str, str] = {
         "规模决定了这笔交易可能亏多少；持仓比计划大，意味着承受风险的预算超过了计划所接受的。"
     ),
     "On {when} you {what}; {plan} sized it at {planned} ({pct}% fewer).": (
-        "{when}，你{what}；{plan}定的规模是 {planned}（你少了 {pct}%）。"
+        "{when}，你{what}；{plan}定的规模是 {planned}（实际少了 {pct}%）。"
     ),
     "You {what} on {when} where {plan} sized it at {planned} ({pct}% fewer): what led to the "
     "smaller size?": (
-        "{when}，你{what}，而 {plan}定的规模是 {planned}（你少了 {pct}%）：是什么让你用了更小的规"
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（实际少了 {pct}%）：是什么让你用了更小的规"
         "模？"
     ),
     "A smaller position than planned limits what the trade can earn, so its result will not show "
@@ -2178,8 +2195,8 @@ MESSAGES: dict[str, str] = {
     ),
     "Paying more than the plan allowed gave up {given_up} on this trade and lowers its expected "
     "return; if it happens often, real results will trail the plan's record.": (
-        "付出比计划允许的更高的价格，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这"
-        "样，实际结果会落后于计划的历史记录。"
+        "付出比计划允许的更高的价格，让这笔交易多付了 {given_up}，也降低了它的预期收益；如果经常"
+        "这样，实际结果会落后于计划的历史记录。"
     ),
     "You {what} on {when} at {price}, {beyond} a share ({pct}%) below the bottom of {plan}'s "
     "range ({edge}).": (
@@ -2192,14 +2209,27 @@ MESSAGES: dict[str, str] = {
     ),
     "Selling for less than the plan allowed gave up {given_up} on this trade and lowers its "
     "expected return; if it happens often, real results will trail the plan's record.": (
-        "以低于计划允许的价格卖出，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这样"
-        "，实际结果会落后于计划的历史记录。"
+        "以低于计划允许的价格卖出，让这笔交易少收了 {given_up}，也降低了它的预期收益；如果经常"
+        "这样，实际结果会落后于计划的历史记录。"
     ),
     "Say why the price was accepted, and whether the plan's range is too tight or the order "
     "should have waited.": ("说明为什么接受了这个价格，以及是计划的区间太窄，还是订单本应等待。"),
     "Fill price": "成交价格",
     "Beyond the plan's range (per share)": "超出计划区间（每股）",
-    "Given up against the plan": "相对计划少得的金额",
+    "Given up against the plan": "相对计划的损失",
+    # Rows of the plan-and-fill comparison
+    "Symbol": "标的",
+    "Side": "方向",
+    "Call or put": "看涨/看跌",
+    "Strike": "行权价",
+    "Expiry": "到期日",
+    "Quantity": "数量",
+    "Price": "价格",
+    "Cost": "成本",
+    "Buy": "买入",
+    "Sell": "卖出",
+    "Call": "看涨",
+    "Put": "看跌",
     "The position was opened after {plan}'s deadline.": "持仓在 {plan}的截止时间之后才开仓。",
     "You {what} on {when}, {late} {plan}'s deadline of {deadline}.": (
         "{when}，你{what}，比 {plan}的截止时间 {deadline} {late}。"
@@ -2314,7 +2344,7 @@ MESSAGES: dict[str, str] = {
     "this position bets on something the signal says will not happen; either way money is at "
     "risk on one of them.": (
         "与自己的信号反向交易，意味着要么信号错了、应该修正，要么这个持仓押注的正是信号认为不会发"
-        "生的事；无论哪种，都有一方让钱承担了风险。"
+        "生的事；无论哪种情况，都有钱押在其中一方上，承担着风险。"
     ),
     "Say why you went against the signal; if the signal was wrong, note what it missed.": (
         "说明你为什么与信号反向操作；如果信号错了，记下它漏掉了什么。"
@@ -2404,8 +2434,8 @@ MESSAGES: dict[str, str] = {
     ),
     "Exiting outside the planned range gave up {given_up} against the plan, and repeated exits "
     "like this make the plan's record look better than real trading.": (
-        "在计划区间之外平仓，比计划少了 {given_up}；反复这样平仓，会让计划的历史记录看起来比实际"
-        "交易更好。"
+        "在计划区间之外平仓，相对计划损失了 {given_up}；反复这样平仓，会让计划的历史记录看起来"
+        "比实际交易更好。"
     ),
     "Say why the exit price was accepted, and whether the exit rule needs changing.": (
         "说明为什么接受了这个平仓价格，以及平仓规则是否需要修改。"

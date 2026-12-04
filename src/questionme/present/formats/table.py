@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import Field
 
-from questionme.i18n import item_sep, tr
+from questionme.i18n import item_sep, list_sep, tr
 from questionme.present import style
 from questionme.present.data import (
     DataSources,
@@ -170,7 +170,7 @@ class TableHandler(FormatHandler):
 
     def describe(self, spec: Any) -> str:
         s: TableSpec = spec
-        columns = ", ".join(s.columns)
+        columns = list_sep().join(s.columns)
         lines = [
             tr(
                 "Table of {total} rows with columns {columns} ({shown} shown).",

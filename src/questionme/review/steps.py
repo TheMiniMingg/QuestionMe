@@ -20,7 +20,7 @@ from questionme.config.priorities import Priority, prompt_block
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
-from questionme.i18n import EN, normalize, tr_in, use_language
+from questionme.i18n import CJK, EN, ZH_CN, normalize, tr_in, use_language
 from questionme.models.structured import decode_json_text
 from questionme.present import (
     DataSources,
@@ -62,6 +62,7 @@ from questionme.schemas import (
     SourceKind,
     SourceRef,
     Target,
+    VerificationMethod,
     content_hash,
 )
 from questionme.store import Store
@@ -867,6 +868,7 @@ class ModelEvaluator:
         self.client = client
         self.investigator_notes = investigator_notes if investigator_notes is not None else {}
         self.system = prompts.in_language(prompts.EVALUATE, language)
+        self.language = normalize(language) or EN
 
     async def evaluate(
         self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
@@ -892,8 +894,16 @@ class ModelEvaluator:
         status = HypothesisStatus(out.status)
         note = clean(out.note, 4000).strip() or "No reason given."
         if status is HypothesisStatus.UNRESOLVED and out.why_only_the_user_can_answer:
+            # The note is shown as "why it asks you", so the joining words are in the
+            # language the model wrote both halves in.
             note = clean(
-                f"{note} Only the user can answer because: {out.why_only_the_user_can_answer}", 4000
+                tr_in(
+                    self.language,
+                    "{note} Only the user can answer because: {reason}",
+                    note=note,
+                    reason=out.why_only_the_user_can_answer,
+                ),
+                4000,
             )
         valid = {e.id for e in evidence}
         cited = [i for i in out.evidence_ids if i in valid]
@@ -1036,23 +1046,82 @@ def checked_items(
     finding, for a triggered pack check), framed in the question's ``language``."""
     items = [
         CheckedItem(
-            what=ev.summary[:1000],
+            what=checked_line(ev, language)[:1000],
             ref=(ev.verification.check_ref if ev.verification else ev.id)[:500],
         )
         for ev in evidence
         if ev.id in hypothesis.evidence_ids
     ]
     if finding is not None:
-        found = tr_in(language, "Found: {summary}", summary=finding.summary)
+        found = tr_in(language, "Found: {summary}", summary=finding_text(finding, language))
         items.insert(0, CheckedItem(what=found[:1000], ref=finding.id))
     if not items:
-        looked = tr_in(
-            language,
-            "Looked for a way to check it with its tools: {note}",
-            note=hypothesis.resolution_note,
+        note = hypothesis.resolution_note
+        looked = (
+            tr_in(language, "Looked for a way to check it with its tools: {note}", note=note)
+            if note and readable_in(note, language)
+            else tr_in(language, "Looked for a way to check it with its tools, and found none.")
         )
         items.append(CheckedItem(what=looked[:1000]))
     return items
+
+
+_CJK_RE = re.compile(f"[{CJK}]")
+
+
+def readable_in(text: str | None, language: str) -> bool:
+    """Whether ``text`` (written by a model or a pack) can be shown in a question written in
+    ``language``: anything for English, text with Chinese in it for Chinese. A model step
+    whose prompt has no language rule (the hypotheses, the investigator) writes English, and
+    a Chinese card never shows that untranslated."""
+    if not text:
+        return False
+    if language != ZH_CN:
+        return True
+    return bool(_CJK_RE.search(text))
+
+
+def checked_line(ev: Evidence, language: str = EN) -> str:
+    """One line for "Already checked": what code did, in ``language``.
+
+    English keeps the evidence summary (written by code) without the raw inputs and outputs
+    of a calculation, which the figures and the picture show. Other languages describe the
+    call from its record, since the summary's own words are English."""
+    summary = ev.summary
+    cut = summary.find(". Inputs {")
+    if cut < 0:
+        cut = summary.find(". Inputs [")
+    if cut >= 0:
+        summary = summary[:cut] + "."
+    if language == EN or readable_in(summary, language):
+        return summary
+    v, src = ev.verification, (ev.sources[0] if ev.sources else None)
+    if v is not None and v.method is VerificationMethod.SANDBOX and src is not None:
+        name = (src.title or "").removesuffix(" (model-written)") or src.locator
+        if src.untrusted:
+            return tr_in(
+                language,
+                "Ran a model-written calculation {name} (not a tested function).",
+                name=name,
+            )
+        return tr_in(language, "Ran the tested calculation {name}.", name=name)
+    if v is not None and v.method is VerificationMethod.TOOL and src is not None:
+        if (src.title or "").startswith("listing by"):
+            return tr_in(language, "Listed {locator}.", locator=src.locator)
+        return tr_in(language, "Read {locator}.", locator=src.locator)
+    if summary.startswith(("Could not read", "Calculation", "Model-written calculation")):
+        return tr_in(language, "A call it made failed (its log has the details).")
+    return summary
+
+
+def finding_text(finding: Finding, language: str = EN) -> str:
+    """A finding's summary in ``language`` when it has one (a pack check's own wording has a
+    Chinese version; a model writes its finding in the question language already)."""
+    from questionme.i18n.findings import translated_finding
+
+    if language == ZH_CN and not readable_in(finding.summary, language):
+        return translated_finding(finding.summary) or finding.summary
+    return finding.summary
 
 
 class ModelAsker:
@@ -1089,6 +1158,19 @@ class ModelAsker:
             fetched=self.toolbox.fetched,
             evidence=ctx.evidence,
         )
+
+    def _why_you(self, h: Hypothesis) -> str:
+        """Why the question needs the user, in the question's language."""
+        if h.status is HypothesisStatus.SUPPORTED:
+            return tr_in(
+                self.language,
+                "Its tools established the problem (see what was checked); what to do about it "
+                "is the user's judgement.",
+            )
+        note = h.resolution_note
+        if note and readable_in(note, self.language):
+            return note
+        return tr_in(self.language, "Its tools could not settle it.")
 
     async def ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
         if not hypotheses:
@@ -1176,7 +1258,13 @@ class ModelAsker:
             premise = clean(q.hypothetical_premise, 2000).strip() if q.hypothetical_premise else ""
             if not premise and not h.evidence_ids:
                 premise = clean(
-                    tr_in(self.language, "If this holds: {statement}", statement=h.statement),
+                    tr_in(self.language, "If this holds: {statement}", statement=h.statement)
+                    if readable_in(h.statement, self.language)
+                    else tr_in(
+                        self.language,
+                        "Not checked by its tools: this question rests on a concern they "
+                        "could not check.",
+                    ),
                     2000,
                 )
             figures: list[Figure] = []
@@ -1212,7 +1300,12 @@ class ModelAsker:
                     hypothesis_id=h.id,
                     kind=QuestionKind(q.kind),
                     text=text,
-                    why_it_matters=clean(q.why_it_matters, 2000) or h.stake,
+                    why_it_matters=clean(q.why_it_matters, 2000)
+                    or (
+                        h.stake
+                        if readable_in(h.stake, self.language)
+                        else tr_in(self.language, "It could change a decision that rests on it.")
+                    ),
                     what_would_resolve=clean(q.what_would_resolve, 2000)
                     or tr_in(self.language, "An answer from you."),
                     categories=question_categories(
@@ -1229,16 +1322,7 @@ class ModelAsker:
                     checked=checked_items(
                         h, ctx.evidence, findings.get(h.id), language=self.language
                     ),
-                    why_tools_cannot_answer=(
-                        tr_in(
-                            self.language,
-                            "Its tools established the problem (see what was checked); what to "
-                            "do about it is the user's judgement.",
-                        )
-                        if h.status is HypothesisStatus.SUPPORTED
-                        else h.resolution_note
-                        or tr_in(self.language, "Its tools could not settle it.")
-                    )[:2000],
+                    why_tools_cannot_answer=self._why_you(h)[:2000],
                     provenance=self.client.provenance(
                         "ask", self.system, pack_refs=pack_refs, check_id=check_id
                     ),
