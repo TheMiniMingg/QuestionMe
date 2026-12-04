@@ -35,6 +35,13 @@ class UnsafeLocationError(RuntimeError):
         )
 
 
+class DataFolderError(OSError):
+    """Raised when the data folder cannot be created (a file is in the way, no permission)."""
+
+    def __str__(self) -> str:
+        return self.strerror or super().__str__()
+
+
 def default_data_dir() -> Path:
     """The OS's per-user data folder for QuestionMe (not created)."""
     return Path(platformdirs.user_data_dir(APP_NAME, appauthor=False))
@@ -121,7 +128,15 @@ def data_dir(*, create: bool = True) -> Path:
     configured = os.environ.get(DATA_DIR_ENV)
     path = ensure_outside_git(configured if configured else default_data_dir())
     if create:
-        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        except OSError as exc:
+            raise DataFolderError(
+                exc.errno,
+                f"Cannot use {path} as the data folder ({exc.strerror or type(exc).__name__}). "
+                f"Choose a folder you can write to, outside every git repository, and set "
+                f"{DATA_DIR_ENV} to it.",
+            ) from exc
     return path
 
 

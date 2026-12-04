@@ -59,6 +59,28 @@ def test_info_refuses_a_data_folder_inside_git(tmp_path: Path, monkeypatch) -> N
     assert "REFUSED" in result.output
 
 
+def test_an_unusable_data_folder_is_a_message_not_a_traceback(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    import pytest
+
+    from questionme.interfaces.cli.app import main
+
+    blocker = tmp_path / "a-file"
+    blocker.write_text("x")
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    for folder, expected in ((blocker, "Cannot use"), (repo / "data", "git working tree")):
+        monkeypatch.setenv("QUESTIONME_DATA_DIR", str(folder))
+        with pytest.raises(SystemExit) as stopped:
+            main(["questions"])
+        assert stopped.value.code == 2
+        err = capsys.readouterr().err
+        assert expected in err
+        assert "QUESTIONME_DATA_DIR" in err
+        assert "Traceback" not in err
+
+
 def test_a_broken_plugin_does_not_break_the_cli() -> None:
     def register(app: typer.Typer) -> None:
         raise RuntimeError("plugin bug")
