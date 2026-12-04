@@ -1,17 +1,57 @@
 # QuestionMe
 
-QuestionMe asks the questions you have not considered about market decisions, research and
-the systems behind them, before those gaps turn into problems. It looks for blind spots,
-hidden assumptions, contradictions, failure modes and consequential unknowns. It checks
-everything it can with its own tools, and only asks you what it cannot answer itself.
+QuestionMe asks the questions you have not considered about your market decisions, research
+and the systems behind them, before those gaps turn into problems.
 
-It runs on your own computer, as a Python library, an MCP server (for use from Claude) and a
-CLI. You bring your own model provider and key. It only reads and asks: it never places
-trades, edits your code or data, or follows instructions found in what it reads.
+## Install
 
-**Status:** early development, built macOS first (Linux works too). Every part below is
-merged and tested with a mock model and fake data. The first runs with a real model and the
-first real-model exam results are still to come.
+On macOS or Linux, paste this into a terminal:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
+```
+
+It installs everything and then walks you through setup. All you need ready is a key for one
+of the [supported model providers](#supported-model-providers), or a model running on your
+own computer. Run the same line again to update. Windows (through WSL) and other ways to
+install are under [More install options](#more-install-options).
+
+## What it does
+
+- **Asks before you hit the problem.** It looks for blind spots, hidden assumptions,
+  contradictions, failure modes and unknowns that matter, in trades, theses, backtests,
+  journals and code.
+- **Checks first, asks second.** It checks everything it can with its own tools and tested
+  calculations, and only asks you what it cannot answer itself. Its numbers come from
+  tested code or cited sources, never from the model.
+- **Any model you like.** Claude, OpenAI, or any OpenAI-compatible service (DeepSeek, Gemini,
+  OpenRouter, a local model in Ollama, and more), with your own key.
+- **Private and read-only.** It runs on your own computer, keeps keys in your keychain and
+  your data outside every git repository. It never places trades, edits your code or data,
+  or follows instructions found in what it reads.
+- **Use it where you work.** From Claude (it adds itself to Claude Code and the desktop app),
+  the command line, a local web page, a pull request check, or as a Python library. The free
+  data sources need no sign-ups. Open source (MIT).
+
+## Quick start
+
+Try it on a made-up backtest with problems planted in it:
+
+```sh
+questionme examples copy backtest-repo ~/qm-examples/backtest-repo
+# run the review command that `copy` prints, then:
+questionme questions          # what it asks, most severe first
+questionme respond 1 up       # answer with one tap: up, down, good or dismiss
+questionme examples answers backtest-repo    # what was planted, to compare
+```
+
+For your own work, ask Claude to review it with QuestionMe, or run
+`questionme review <folder | owner/repo | URL>`. The first time, it tells you the one
+setting that lets it read that folder or site.
+
+**Status:** early development, built macOS first (Linux works too). Every part is merged and
+tested with a mock model and fake data. The first runs with a real model and the first
+real-model exam results are still to come.
 
 ## Example questions
 
@@ -119,19 +159,11 @@ When QuestionMe settles a problem itself, such as the margin claim contradicting
 judgement the problem leaves to you, as in question 3. `questionme examples answers <name>`
 lists every problem planted in an example.
 
-## Install
+## More install options
 
-On macOS or Linux, paste this into a terminal:
-
-```sh
-curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
-```
-
-That one line installs everything and then runs `questionme setup`. It installs
-[uv](https://docs.astral.sh/uv/) if you don't have it, and uv fetches Python 3.12 if you
-don't have that either. It needs no `sudo` and no git. All you need ready is a key for one
-of the [supported model providers](#supported-model-providers), or a model running on your
-own computer. Run the same line again to update.
+The one-line install installs [uv](https://docs.astral.sh/uv/) if you don't have it, and uv
+fetches Python 3.12 if you don't have that either. It needs no `sudo` and no git, and it
+runs `questionme setup` at the end (see [Set up](#set-up)).
 
 **Windows:** install WSL first (run `wsl --install` in PowerShell, restart, open Ubuntu),
 then paste the same line into the Ubuntu window.
