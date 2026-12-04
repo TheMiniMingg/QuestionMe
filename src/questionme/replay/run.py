@@ -29,6 +29,7 @@ from pathlib import Path
 from pydantic import Field
 
 from questionme.config.paths import data_dir
+from questionme.config.priorities import Priority
 from questionme.config.settings import ProviderKind
 from questionme.connectors._common import make_item
 from questionme.connectors.base import (
@@ -161,6 +162,9 @@ class ReplaySetup:
     """Where the replay's own store and logs go; a new folder under the data folder's
     ``replays/`` by default. Never inside a git repository."""
     keep_store: bool = False
+    priorities: Sequence[Priority] = ()
+    """The user's priorities (``settings.priorities``), so a replay weighs severity the way
+    their real reviews do."""
 
 
 class ReplayQuestion(QMModel):
@@ -170,6 +174,8 @@ class ReplayQuestion(QMModel):
     severity: str
     domains: list[str] = Field(default_factory=list)
     check_id: str | None = None
+    priorities: list[str] = Field(default_factory=list)
+    """The user's priorities it touches (its severity is at least theirs)."""
 
 
 class ServedReadOut(QMModel):
@@ -274,6 +280,7 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
                     gateway=setup.gateway,
                     provider_kind=setup.provider_kind,
                     memory=False,
+                    priorities=setup.priorities,
                 ),
             )
             done = await ReviewLoop(store, engine).run(review.id)
@@ -292,6 +299,7 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
                         severity=q.severity.value,
                         domains=[d.value for d in q.domains],
                         check_id=q.provenance.check_id,
+                        priorities=list(q.priorities),
                     )
                     for q in questions
                 ],
