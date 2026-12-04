@@ -629,7 +629,37 @@ def data_view(data: object, limit: int) -> str:
         text = _dump(_fold(trimmed, folded))
         if len(text) <= limit:
             return _dump(_fold(trimmed, _unfold(trimmed, folded, limit)))
+    if isinstance(trimmed, dict):
+        # Too many fields to list even folded: the first ones that fit, then the names of
+        # the rest, so a focused read can still name them.
+        fitted = _fit_keys(_fold(trimmed, _folded_at(trimmed, 1)), limit)
+        if fitted is not None:
+            return fitted
     return text[:limit]
+
+
+def _fit_keys(record: object, limit: int) -> str | None:
+    assert isinstance(record, dict)
+    keys = list(record)
+
+    def note(rest: list[str]) -> str:
+        names = ", ".join(str(k)[:40] for k in rest[:16])
+        return f"{len(rest)} more keys: {names}{', ...' if len(rest) > 16 else ''}"
+
+    kept: dict[str, object] = {}
+    for i, key in enumerate(keys):
+        trial = {**kept, key: record[key]}
+        rest = keys[i + 1 :]
+        if rest:
+            trial["..."] = note(rest)
+        if len(_dump(trial)) > limit:
+            break
+        kept[key] = record[key]
+    rest = keys[len(kept) :]
+    if rest:
+        kept["..."] = note(rest)
+    text = _dump(kept)
+    return text if len(text) <= limit else None
 
 
 Path = tuple[str | int, ...]
@@ -699,19 +729,35 @@ def _get(value: object, path: Path) -> object:
 
 def _unfold(value: object, folded: set[Path], limit: int) -> set[Path]:
     """Open folded parts, smallest first, while the whole still fits in ``limit``: a short
-    part (exits, a tape state) is shown in full, a large one stays a note."""
+    part (exits, a tape state) is shown in full, a large one stays a note.
+
+    Compact JSON is the sum of its parts, so opening one part changes the length by that
+    part's own growth; nothing else is dumped again. The whole only grows, so a part too
+    big to open once never fits later."""
     folded = set(folded)
-    changed = True
-    while changed:
-        changed = False
-        for path in sorted(folded, key=lambda p: (len(_dump(_get(value, p))), p.__repr__())):
+    size = len(_dump(_fold(value, folded)))
+    full: dict[Path, int] = {}
+    too_big: set[Path] = set()
+
+    def full_size(path: Path) -> int:
+        if path not in full:
+            full[path] = len(_dump(_get(value, path)))
+        return full[path]
+
+    while True:
+        for path in sorted(folded - too_big, key=lambda p: (full_size(p), repr(p))):
             node = _get(value, path)
-            opened = (folded - {path}) | {(*path, k) for k, _ in _children(node)}
-            if len(_dump(_fold(value, opened))) <= limit:
-                folded = opened
-                changed = True
+            kids = {
+                (k,) for k, child in _children(node) if isinstance(child, dict | list) and child
+            }
+            grow = len(_dump(_fold(node, kids))) - len(_dump(_note(node)))
+            if size + grow <= limit:
+                folded = (folded - {path}) | {(*path, *k) for k in kids}
+                size += grow
                 break
-    return folded
+            too_big.add(path)
+        else:
+            return folded
 
 
 #: Characters a focused read keeps (the parts of an item an investigation asked for).

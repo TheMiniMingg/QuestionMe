@@ -31,6 +31,12 @@ Severity is the impact on a user before the fix.
 | 5 | High | **The review's own established problems were never asked.** A supported hypothesis became a finding only; only a triggered pack check also got its judgement question. So the better the review understood its target, the fewer of its biggest problems reached the user as a question: with finding 1 fixed, "the engine trades against its own expected gain" would become a finding and drop out of the questions. | A supported contradiction, failure mode, hidden assumption or blind spot at medium stake or more is a finding **and** gets one judgement question (intended or not, acceptable or not, what changes), with the finding listed first under what was checked; whether it is true is never asked. Low-stake ones, refuted ones and settled unknowns stay findings only. The ask prompt says so. |
 | 6 | Low | **Evidence was repeated inside one prompt.** The same read was shown again for each hypothesis that cited it, crowding out other evidence in the evaluate, extract and ask steps. | Shown once per prompt; later mentions say "same content as shown above". Evidence windows are 3,000 characters for investigate, evaluate and extract facts, and 2,000 per question for ask and sharpen. |
 
+Own audit of the fix: a record with hundreds of top-level fields (a filing's tags) was
+still cut, since folding never touched the top level; it now shows the first fields that
+fit and the names of the rest. Reopening folds re-measured the whole record for every
+candidate (about a second for a large nested record); it now adds up each part's growth
+(about a tenth of that).
+
 `PROMPT_VERSION` is `w6.5`. Tests: `tests/review/test_understanding_audit_r1.py` (the
 MS-EVAL-010 pattern end to end with a scripted model: a focused read settles the check, the
 count is established from quoted items, the finding gets its judgement question) and two

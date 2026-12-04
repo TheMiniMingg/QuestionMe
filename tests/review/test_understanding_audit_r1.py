@@ -122,6 +122,34 @@ def test_a_folded_list_counts_the_items_a_shortened_list_stands_for() -> None:
     assert "[3 items]" not in view
 
 
+def test_a_record_with_too_many_fields_lists_the_rest_by_name() -> None:
+    # Hundreds of top-level fields (a filing's tags, a wide settings record): even folded,
+    # they do not fit. The view is still whole JSON: the first fields, then the others'
+    # names, so a focused read can ask for any of them.
+    flat = {f"field_{i}": i * 1.5 for i in range(500)}
+    nested = {f"tag_{i}": {"label": f"FAKE {i}", "units": {"USD": [1, 2]}} for i in range(300)}
+    for record in (flat, nested):
+        view = data_view(record, 1500)
+        shown = json.loads(view)
+        assert len(view) <= 1500
+        more = shown.pop("...")
+        assert more.startswith(f"{len(record) - len(shown)} more keys: ")
+        assert list(shown) == list(record)[: len(shown)]
+
+
+def test_unfolding_a_large_record_stays_fast() -> None:
+    import time
+
+    def tree(depth: int) -> object:
+        return {f"k{i}": tree(depth - 1) for i in range(6)} if depth else 0.123456789
+
+    started = time.monotonic()
+    view = data_view(tree(5), 8000)
+    assert time.monotonic() - started < 1.0
+    assert 7000 < len(view) <= 8000
+    json.loads(view)
+
+
 def test_an_outline_names_the_deep_paths_of_what_was_read() -> None:
     text = outline(TRADE, 1800)
     assert "pop{p,mod{kind,out{tp,stop}},eg{ev,evUsd,hurdle,better}}" in text

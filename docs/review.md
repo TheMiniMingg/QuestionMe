@@ -83,8 +83,10 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
 
 - **Folded, not cut.** A record too wide for its window is shown with its deepest parts
   folded first, each fold saying what it hides (`{12 keys: ev, evUsd, pop, ...}`,
-  `[40 items]`), and the smallest folds opened again while room is left. A cut in the
-  middle of a JSON record used to hide every field after the first 1,500 characters.
+  `[40 items]`), and the smallest folds opened again while room is left. A record with too
+  many fields to list even folded shows its first fields and then the names of the rest.
+  A cut in the middle of a JSON record used to hide every field after the first 1,500
+  characters.
 - **An outline of every read.** The investigation planner sees each read's key outline
   (paths only, `data.items[*].eg.evUsd`), even for fields the excerpt folded.
 - **Focused reads.** A fetch may name up to 6 paths (`"focus": ["data.items[*].eg"]`); the
