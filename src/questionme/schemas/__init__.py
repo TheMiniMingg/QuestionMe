@@ -67,6 +67,7 @@ from questionme.schemas.review import (
     ReviewBudget,
     ReviewDepth,
     ReviewIteration,
+    ReviewScope,
     ReviewStatus,
     StopReason,
 )
@@ -169,6 +170,7 @@ __all__ = [
     "ReviewBudget",
     "ReviewDepth",
     "ReviewIteration",
+    "ReviewScope",
     "ReviewStatus",
     "Severity",
     "Snapshot",

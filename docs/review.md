@@ -186,6 +186,64 @@ it used. A setting that no check has any more (a pack update renamed it) is skip
 flagged by `questionme doctor`. The PR check reads the same map from `[packs.thresholds]`
 in its config ([pr-check.md](pr-check.md)).
 
+## What a review covers, and a preview before it starts
+
+**Scope.** You decide which topics and files a review may look at. For one review:
+
+```sh
+questionme review ./engine --domain backtesting --domain 4    # only these topics
+questionme review ./engine --skip-domain valuation            # never this topic
+questionme review ./engine --skip "tests/*" --skip "*.ipynb"  # never read these files
+questionme review ./engine --only "src/*"                     # read only these files
+```
+
+A topic is named by its slug (`quant_backtesting`), its number in the roadmap's domain
+table (`3`; core reasoning is `0`) or its pack id (`backtesting`). File patterns are
+shell-style and match a file's path inside the target; `*` also crosses folders, and a
+pattern without a `/` (`node_modules`, `*.ipynb`) matches at any depth, as in a
+`.gitignore`. They apply to folders, git repositories and GitHub; a diff or pull request is
+read as one item. In Claude, `review_target` takes the same as `domains`, `skip_domains`,
+`only_files` and `skip_files`.
+
+For every review, scheduled ones included:
+
+```sh
+questionme settings set skip-domains "valuation, 13"
+questionme settings set skip-files "node_modules, *.ipynb, data/raw/*"
+```
+
+The code enforces both. Topics are narrowed right after the target is mapped, before the
+exam gate, so a topic you left out is never questioned and the coverage line says "Left out
+as you asked", never "not inspected". Files outside the scope are never listed or read: the
+connectors refuse them, as they refuse a source a source policy keeps from the model, so
+they cannot reach a prompt. The review's own scope is stored on it (`questionme reviews <id>`
+shows it); your standing skips are added when it runs.
+
+**Preview.** Before a review you start from the command line, QuestionMe shows what it is
+about to do and asks before it runs:
+
+```
+About to review engine (file:/Users/you/code/engine)
+  depth: standard, 5 to 8 questions
+  topics it may question: 9 whose exams your model passed; 21 more once their exams are passed (`questionme exams run`)
+  never reads files matching: tests/*
+  reads: the target through files; free public data: fred, treasury, bls, cftc, finra, fedreg; tested calculations and its own short calculations in the sandbox
+  looks things up at: api.stlouisfed.org, ...
+  model: anthropic claude-opus-5-5
+  estimated cost: $0.13 to $1.10 (typical use for this depth at your model's price); this review stops at $2.00; $3.40 of $50.00 spent this month
+Start it? (`--yes` skips this; `questionme settings set preview off` stops asking) [Y/n]
+```
+
+The estimate is the spread of your last reviews of the same depth once there are three,
+and before that a typical review's token use at your model's price. It can be wrong; the
+cap beside it cannot, because the code stops the review there (see [costs.md](costs.md)).
+`--yes` skips the question once, `questionme settings set preview off` always, and nothing
+is asked when no one is at the terminal (`--json`, scripts). In Claude, `review_target`
+returns the same preview with the review id, and `preview_only` returns it without
+starting anything. Scheduled reviews have no preview; the spend caps limit them.
+
+## The coverage line
+
 Every review ends with a coverage line: domains questioned, checked with nothing material,
 and not inspected or not finished. A domain is not inspected when the model has not passed
 its exam, and not finished when the review stopped (budget or iteration cap) with one of its
@@ -222,7 +280,7 @@ claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 
 | Tool | What it does |
 | --- | --- |
-| `review_target` | Queues a review and returns its id at once; it runs in the background |
+| `review_target` | Queues a review and returns its id at once, with its preview (scope, what it may read, models, estimated cost); it runs in the background. `preview_only` previews without starting; `domains`, `skip_domains`, `only_files` and `skip_files` set its scope |
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
 | `get_review` | One review in full |
@@ -244,7 +302,8 @@ five minutes) is marked failed so it can be started again.
 ## CLI
 
 ```
-questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest] [--background] [--json]
+questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest]
+                  [--domain T] [--skip-domain T] [--only PATTERN] [--skip PATTERN] [--yes] [--background] [--json]
 questionme reviews [<review id>] [--cancel]
 questionme questions [--review <id>] [--status all] [--json]   # numbered
 questionme respond <number | question id | part of an id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]

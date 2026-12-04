@@ -2047,6 +2047,61 @@ MESSAGES: dict[str, str] = {
     "{name} takes a whole number": "{name} 需要一个整数",
     "{name} takes 0 to 500": "{name} 的取值范围是 0 到 500",
     "{name} takes a dollar amount such as 2.50": "{name} 需要一个美元金额，例如 2.50",
+    # Review scope and the preview before a review starts (`questionme review`, settings)
+    "Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)": (
+        "开始吗？（`--yes` 跳过这一步；`questionme settings set preview off` 以后不再询问）"
+    ),
+    "Not started.": "未开始。",
+    "topics, comma-separated (a slug, number or pack id), or none": (
+        "领域，用逗号分隔（标识名、编号或检查包 id），或 none"
+    ),
+    "file patterns, comma-separated (such as node_modules/*), or none": (
+        "文件模式，用逗号分隔（例如 node_modules/*），或 none"
+    ),
+    "Reviews you start:": "你发起的评审：",
+    " Left out as you asked: {domains}.": " 按你的要求未纳入：{domains}。",
+    "tested calculations in the sandbox": "沙箱中经过测试的计算",
+    "tested calculations and its own short calculations in the sandbox": (
+        "沙箱中经过测试的计算，以及它自己写的简短计算"
+    ),
+    "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}": (
+        "预计花费：${low} 至 ${high}（{basis}）；本次评审最多花费 ${cap}"
+    ),
+    "your last {count} reviews of this depth, about ${median} each": (
+        "你最近 {count} 次同等深度的评审，每次约 ${median}"
+    ),
+    "typical use for this depth, at a guessed price for an unknown model": (
+        "按这一深度的典型用量估算，未知模型按估计价格计"
+    ),
+    "typical use for this depth at your model's price": "按这一深度的典型用量和你的模型价格估算",
+    "About to review {name} ({locator})": "即将评审 {name}（{locator}）",
+    "topics it may question: {count} whose exams your model passed": (
+        "可提问的领域：{count} 个（你的模型已通过其能力测验）"
+    ),
+    "topics it may question: none yet (no exam passed)": (
+        "可提问的领域：暂无（尚未通过任何能力测验）"
+    ),
+    "; {count} more once their exams are passed (`questionme exams run`)": (
+        "；通过能力测验后还有 {count} 个（`questionme exams run`）"
+    ),
+    "; ${spent} of ${cap} spent this month": "；本月已花费 ${spent}，上限 ${cap}",
+    "free public data: {names}": "免费公开数据：{names}",
+    "This month's spend cap is used up, so the review would stop at once.": (
+        "本月的花费上限已用完，评审会立即停止。"
+    ),
+    "depth: {depth}, {low} to {high} questions": "深度：{depth}，{low} 至 {high} 个问题",
+    "reads: {sources}": "读取：{sources}",
+    "model: {models}": "模型：{models}",
+    "the target through {name}": "通过 {name} 读取评审对象",
+    "only what you typed (no connector may read the target)": (
+        "只有你输入的内容（没有连接器可以读取评审对象）"
+    ),
+    "also allowed: {names}": "另外允许：{names}",
+    "only these topics: {topics}": "只看这些领域：{topics}",
+    "leaves out: {topics}": "不纳入：{topics}",
+    "only files matching: {patterns}": "只读取匹配这些模式的文件：{patterns}",
+    "never reads files matching: {patterns}": "从不读取匹配这些模式的文件：{patterns}",
+    "looks things up at: {hosts}": "会查询：{hosts}",
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (

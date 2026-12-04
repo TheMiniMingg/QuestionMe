@@ -50,6 +50,10 @@ the program stopped) and picks up again later gets only what was left of its bud
 `questionme caps` shows them all with this month's spend. The first three are kept in
 `settings.json` under `spend`, the next three in `schedule.json`.
 
+Before a review you start, its preview shows an estimated cost next to the cap it cannot
+pass and this month's spend, and asks before it runs (see "What a review covers, and a
+preview before it starts" in [review.md](review.md)).
+
 At the monthly cap, the review running stops where it is and nothing more is spent until the
 month turns over (or you raise the cap). `questionme caps set monthly none` removes the
 monthly cap.
@@ -92,7 +96,7 @@ by skipping the topic, which is not what you want. Check `questionme exams` afte
 ## See what you actually spent
 
 ```sh
-questionme data costs          # this month by model (--month 2026-11 for another)
+questionme costs               # this month by model (--month 2026-11 for another)
 questionme models              # each review step's model and what it cost this month
 questionme caps                # every limit, and this month's spend against the cap
 questionme schedule status     # the health line, with the same spend

@@ -135,6 +135,8 @@ class ReviewContext(QMModel):
     """Matched domains whose exam the current model has passed."""
     skipped_domains: list[Domain] = Field(default_factory=list)
     """Relevant domains skipped (exam not passed); reported in the coverage line."""
+    left_out: list[Domain] = Field(default_factory=list)
+    """Relevant domains the user's scope left out; reported in the coverage line."""
     answered_before: list[AnsweredBefore] = Field(default_factory=list)
     """Questions the user answered in earlier reviews of this target (set by memory), so
     open reasoning does not raise the same concern again in new words."""
