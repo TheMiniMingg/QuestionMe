@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["prices_growth_and_seasonality"]
-sources = ["bls-cpi-handbook"]
+sources = ["ecb-2005-base-effects", "kliesen-2023-base-effects"]
 
 [applies_when]
 text = "A change in a year-over-year rate (inflation, sales growth) is read as speeding up or slowing down."

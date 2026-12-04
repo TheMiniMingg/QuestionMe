@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["policy_and_liquidity"]
-sources = ["fed-h41", "copeland-duffie-yang-2021", "frbny-reserve-management-purchases-2026"]
+sources = ["fed-h41", "copeland-duffie-yang-2021", "frbny-reserve-management-purchases-2026", "fed-implementation-note-2025-12", "fed-mpr-2026-07"]
 
 [applies_when]
 text = "A view on short-term funding, repo, bank stocks or broad risk appetite over the coming weeks or months."
@@ -40,7 +40,7 @@ pattern = "Projected change in reserves over the horizon: {reserve_change_share}
 
 [question]
 pattern = "Does the view hold if this drain (or injection) of reserves happens on schedule?"
-why_it_matters = "Rebuilding Treasury cash, and balance-sheet runoff when the Fed is shrinking, drains reserves without any rate change; in September 2019 that was enough to spike repo rates. Since December 2025 the Fed's bill purchases add reserves, so check which way its balance sheet is moving."
+why_it_matters = "Rebuilding Treasury cash, and balance-sheet runoff when the Fed is shrinking, drains reserves without any rate change; in September 2019 that was enough to spike repo rates. Runoff ended on 1 December 2025 and since then the Fed has bought Treasury bills to keep reserves ample, so check the pace of those purchases against expected moves in Treasury cash."
 
 [resolving_evidence]
 text = "A reserves projection over the horizon and the view restated with it."
