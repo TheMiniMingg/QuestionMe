@@ -22,6 +22,7 @@ import re
 import time
 from collections.abc import Collection, Iterable, Sequence
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pydantic import AwareDatetime, Field
 
@@ -55,7 +56,13 @@ from questionme.schemas import (
     utcnow,
 )
 
+if TYPE_CHECKING:
+    from questionme.connectors.snapshots import BlobStore
+
 log = logging.getLogger(__name__)
+
+#: Entries of a listing the review log keeps, so a replay can list what the review listed.
+LISTED_KEPT = 200
 
 #: Characters of fetched text kept as a source excerpt on evidence.
 EXCERPT_CHARS = 1500
@@ -85,6 +92,12 @@ class ToolCall(QMModel):
     from); ``inputs`` keeps the references as the model wrote them."""
     focus: list[str] = Field(default_factory=list)
     """For a fetch: the parts of the item the investigation asked to keep."""
+    content_hash: str | None = None
+    """For a fetch: the hash of what was read, which with ``locator`` names its saved copy
+    (see ``questionme replay``)."""
+    listed: list[ItemRef] | None = None
+    """For a listing: what it returned (up to :data:`LISTED_KEPT`), so a replay lists the
+    same items."""
     ok: bool = False
     error: str | None = None
     started_at: AwareDatetime = Field(default_factory=utcnow)
@@ -131,6 +144,7 @@ class ToolBox:
         sandbox: SandboxRunner | None = None,
         meter: BudgetMeter | None = None,
         model_code: bool = False,
+        copies: BlobStore | None = None,
     ) -> None:
         for connector in connectors:
             bad = write_like_methods(connector)
@@ -144,6 +158,9 @@ class ToolBox:
         self.sandbox = sandbox
         self.meter = meter
         self._model_code = model_code
+        self.copies = copies
+        """Where a copy of each item read is kept (in the data folder), so the review can be
+        replayed on exactly what it saw; ``None`` keeps no copies."""
         self.calls: list[ToolCall] = []
         self.calc_results: dict[str, CalcResult] = {}
         """Successful calculations by ``calc:<run id>``: the only source of figures."""
@@ -245,6 +262,7 @@ class ToolBox:
             call.connector = connector.name
             try:
                 result.items = await connector.list_items(locator, limit=limit)
+                call.listed = list(result.items[:LISTED_KEPT])
                 call.ok = True
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
@@ -278,17 +296,37 @@ class ToolBox:
                         update={"source": item.source.model_copy(update={"untrusted": True})}
                     )
                 item = redact_item(item)
+                text = item_text(item)
+                if item.source.content_hash is None:
+                    item = item.model_copy(
+                        update={
+                            "source": item.source.model_copy(
+                                update={"content_hash": content_hash(text)}
+                            )
+                        }
+                    )
+                call.content_hash = item.source.content_hash
                 result.item = item
                 call.ok = True
                 self.fetched[call.ref] = item
-                text = item_text(item)
                 if text:
                     self.untrusted_texts.append(text)
+                self._keep_copy(locator, item)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result
+
+    def _keep_copy(self, locator: str, item: FetchedItem) -> None:
+        """Save what was read (secrets already removed). A copy that cannot be written only
+        makes this review impossible to replay exactly; the review goes on."""
+        if self.copies is None:
+            return
+        try:
+            self.copies.put(item, locator=locator)
+        except (OSError, ValueError) as exc:
+            log.warning("could not keep a copy of %s: %s", locator, exc)
 
     # -- data the review read, as calculation inputs ------------------------------------
 

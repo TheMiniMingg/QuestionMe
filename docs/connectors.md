@@ -101,6 +101,9 @@ content in a blob folder (`<data folder>/blobs/sha256/..`, files readable only b
 user), keyed by content hash and locator: the same bytes at two locators are kept apart, and
 `BlobStore.get(snapshot_item)` returns the content with that snapshot's own citation. Both live in the data folder, never inside a git working tree. Sources
 that fail are listed in the snapshot's summary, so a review knows what it could not see.
+Reviews keep copies the same way: every item a review reads goes to `blobs/` under the
+locator it asked for (after secrets are removed), and the review's log records its hash, so
+`questionme replay <review id>` can serve exactly those reads again.
 `SnapshotResult.changed` lists sources whose content changed since the last snapshot;
 volatile response fields (such as Mingstreet's `generated_at`) are left out of the hash so
 only real changes count.

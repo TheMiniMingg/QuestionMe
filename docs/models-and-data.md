@@ -40,6 +40,7 @@ piped with `--key-stdin` replaces the stored one.
 | Settings (no secrets) | `settings.json` in the data folder | Exports and backups; bundles get only its shape |
 | Records, cost log | `questionme.db` in the data folder | Exports and backups; bundles get counts and structure |
 | Review run logs, delivered digests, scheduler output | `review-logs/`, `deliveries/`, `logs/` in the data folder | Exports and backups (not `logs/`); never bundles |
+| Copies of what each review read (secrets removed), replays you kept | `blobs/`, `replays/` in the data folder | Exports and backups; never bundles |
 | Broker trades you imported, the Webull sign-in token | `trades/` in the data folder | Never |
 
 Secrets are read in this order: `QUESTIONME_<NAME>` (for example
@@ -250,8 +251,9 @@ questionme delete --everything               # every record and file made from y
 ```
 
 `--target` takes a target's id or the locator `questionme reviews` shows (a local path works
-too). It removes the target and its snapshots and saved copies of what they read, decisions,
-reviews with their rounds and run logs, claims, evidence, hypotheses, findings, questions and
+too). It removes the target and its snapshots, the saved copies of what its reviews read
+(a copy another target's review also read is kept), decisions, reviews with their rounds and
+run logs, claims, evidence, hypotheses, findings, questions and
 your answers to them, problems logged against it, and the delivered digests that showed only
 its questions (a digest that also quotes other targets is kept, and the plan says so). A
 problem of another target that named one of its questions as the earlier question goes back

@@ -3,7 +3,8 @@
 Replay answers QuestionMe's main success test: would a question have surfaced the problem
 before you hit it? It rebuilds what a target looked like at a past moment, using only data
 that existed then, runs an ordinary review on that view, and scores the questions against
-what actually happened later. Code lives in `src/questionme/replay/`.
+what actually happened later. It can also run one of your own past reviews again on exactly
+what it read ([below](#your-own-past-reviews)). Code lives in `src/questionme/replay/`.
 
 ```text
 case (moment, decision, context)          answer key (what happened, what to ask)
@@ -93,6 +94,31 @@ Two things a replay cannot close off, so reports should be read with them in min
 - **Knowledge written into packs after the moment.** Packs are general finance knowledge,
   but they are written today. `ReplayRun.pack_refs` names the packs behind each run's
   questions.
+
+## Your own past reviews
+
+Every review keeps a copy of each item it reads (secrets removed, deduplicated, in the data
+folder's `blobs/`), and its log (`review-logs/<id>.json`) records the hash of every read and
+what every listing returned. That makes any of your own reviews replayable exactly:
+
+```sh
+questionme replay rev_...          # asks first; --yes skips, --json prints the result
+questionme replay rev_... --keep   # keep the replay's store under replays/ to look at
+```
+
+The replay serves the copies, and only those: each read the original made gets the copy of
+what it got (a locator read twice is answered in the same order), and anything else is
+refused and listed, so the replay can never see newer data. It runs in its own store under
+`replays/` (removed afterwards unless `--keep`), so its questions never join yours, and its
+model calls count toward your spend limits like any review. The model, packs, calculations
+and settings are today's, so a replay shows what QuestionMe would ask now about what that
+review saw; memory of earlier reviews is left out, and the target's stated purpose is the
+current one. Reviews from before copies were kept, and reviews whose copies you deleted
+(`questionme delete`), cannot be replayed; the command says which.
+
+In code: `replay_review(store, review_id, config)` in `questionme.replay.saved`, where
+`config` is an `EngineConfig` (`settings_engine_config(store, settings)` builds the one your
+settings describe).
 
 ## Running one
 
