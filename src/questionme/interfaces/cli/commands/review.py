@@ -190,9 +190,11 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         *(c.replace("_", " ") for c in q.get("categories") or []),
         *(d.replace("_", " ") for d in q.get("domains") or []),
     ]
-    about = [f"about {q['target_name']}"] if q.get("target_name") else []
-    if labels or about:
-        typer.echo("    " + " · ".join([*([f"labels: {', '.join(labels)}"] if labels else []), *about]))
+    parts = [f"labels: {', '.join(labels)}"] if labels else []
+    if q.get("target_name"):
+        parts.append(f"about {q['target_name']}")
+    if parts:
+        typer.echo("    " + " · ".join(parts))
     if q.get("your_priorities"):
         typer.echo(f"    touches your priorities: {', '.join(q['your_priorities'])}")
     typer.echo(f"    why it matters: {q['why_it_matters']}")
