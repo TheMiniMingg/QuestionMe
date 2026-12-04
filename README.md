@@ -13,6 +13,112 @@ trades, edits your code or data, or follows instructions found in what it reads.
 merged and tested with a mock model and fake data. The first runs with a real model and the
 first real-model exam results are still to come.
 
+## Example questions
+
+These come from the three example projects that ship with QuestionMe: made-up companies and
+fake data, with problems planted on purpose (see
+[Try it on an example](#try-it-on-an-example)). Each problem and every number below is
+real: QuestionMe's own tested calculations find it in those files. The wording is a sample,
+since the review model writes each question.
+
+> **1. backtest.py scores each stock on a quarter's EPS growth from the day the quarter
+> ends, but every one of those quarters was filed 26 to 48 days later. Did you mean to
+> trade on results you could not have seen yet, and if not, should the backtest wait for
+> the filing date before this goes live?**
+>
+> _critical · logic flaw · timing_ · `backtest-repo`
+>
+> **Why it matters:** the look-ahead is a large part of the edge. Joined on the filing date, the
+> Sharpe ratio falls from 2.10 to 1.38 and the annual return from 43.0% to 24.4%. The lower
+> numbers are what could really have been traded.
+>
+> **What would settle it:** join fundamentals on `filed_at`, rerun, and decide whether the
+> strategy still clears your bar.
+>
+> **Computed by tested code:** quarters used before they were filed = 192 of 192; Sharpe as
+> written = 2.10; Sharpe on filing dates = 1.38
+
+> **2. When a quarter's EPS growth is blank, `load_fundamentals` turns it into 0, so a
+> stock with unknown growth is ranked as if growth were flat. Should a missing value drop
+> the stock for that month, or stop the run?**
+>
+> _critical · data integrity · edge case_ · `backtest-repo`
+>
+> **Why it matters:** a zero looks like a real reading. A stock whose real growth was
+> negative moves up the ranking, one whose growth was strong can fall out of it, and nothing
+> in the results shows that it happened.
+>
+> **What would settle it:** keep missing values distinct from zero, with a stated rule for
+> what each one does to the score.
+>
+> **Computed by tested code:** blank EPS growth values = 3 of 192 quarters
+
+> **3. The thesis says gross margin expanded every quarter for two years, but its own
+> `financials.csv` shows it fell from 45.2% to 43.3% in 2025Q2. Is the position being sized
+> on the claim as written, and does "pricing power is real" still hold if margins can drop
+> like that in one quarter?**
+>
+> _high · logic flaw · assumption_ · `thesis`
+>
+> **Why it matters:** the valuation case (earnings double by 2027, so 30x is cheap) rests on
+> margins that keep expanding. If they can fall, the stock is expensive on the thesis's own
+> terms.
+>
+> **What would settle it:** correct the claim to match the data, and rerun the earnings case
+> with margins that can fall as well as rise.
+>
+> **Computed by tested code:** quarters where gross margin fell = 1 of 8
+
+> **4. The hedge counts on ZZQS returning three times the sector's fall over a whole year,
+> but it resets daily. Over the first half of the data the sector fell 23.5%, a true 3x
+> would have gained 70.5%, and ZZQS gained 55.7%. Is the hedge sized on the 3x promise, and
+> should it use a shorter hold or a different instrument?**
+>
+> _high · assumption · risk_ · `thesis`
+>
+> **Why it matters:** the gap grows with volatility, so the hedge covers less of a ZZQM
+> loss than the thesis counts on, and in a choppy year it can lose money even when the
+> sector ends slightly lower.
+>
+> **What would settle it:** a hedge plan stated in the fund's own day-by-day terms, or holds
+> short enough that the gap stays small.
+>
+> **Computed by tested code:** sector return = -23.5%; 3x target = +70.5%; ZZQS = +55.7%;
+> shortfall against target = -14.8 points; sector volatility over that half = 34.6% a year
+
+> **5. The plan builds ZZQM to 12% of the account with no stop, and adds if it falls. What
+> is the most this one position may lose as a share of the account, and at what price does
+> adding stop?**
+>
+> _high · risk · edge case_ · `thesis`
+>
+> **Why it matters:** with no loss limit, every add raises the stake exactly when the thesis
+> may be breaking, so one company's bad quarter can take a large part of the account.
+>
+> **What would settle it:** a maximum loss for the position, enforced before each add.
+
+> **6. You overrode your entry rule on about half of the trades after a loss but on one in
+> twenty after a win, and 13 of the 15 overrides lost money. Were those overrides based on
+> new information about the trade, or on the last result, and should an override after a
+> loss need a written reason or a waiting period?**
+>
+> _high · process · logic flaw_ · `trade-journal`
+>
+> **Why it matters:** the rule said skip on every one of those trades, so following it would
+> have saved $3,148.50. Sizing up now would scale that cost as well.
+>
+> **What would settle it:** a written reason for each override and a cooling-off rule after
+> losses, then the override rate re-measured on new trades.
+>
+> **Computed by tested code:** override rate after losses = 51.9%; after wins = 5.0%;
+> overrides that lost = 13 of 15; value added by overrides = -$3,148.50 (only 15 overrides,
+> so treat it as rough)
+
+When QuestionMe settles a problem itself, such as the margin claim contradicting
+`financials.csv`, it records a finding and never asks whether it is true. It asks only the
+judgement the problem leaves to you, as in question 3. `questionme examples answers <name>`
+lists every problem planted in an example.
+
 ## Install
 
 On macOS or Linux, paste this into a terminal:
