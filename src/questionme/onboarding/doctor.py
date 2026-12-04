@@ -563,12 +563,16 @@ def _exam_domains() -> set[Any]:
         return set()
 
 
-def _mingstreet(ctx: Context) -> Check:
+def _mingstreet(ctx: Context) -> Check | None:
+    """Shown only when Mingstreet is connected or its add-on is installed: it is one
+    person's site, so nobody else is told it is off."""
     import asyncio
 
     from questionme.onboarding import mingstreet
 
     settings = _settings(ctx)
+    if not mingstreet.offered(settings):
+        return None
     if not mingstreet.supported(settings):
         return Check(
             "Mingstreet",
@@ -627,7 +631,9 @@ def _watching(ctx: Context) -> Check:
             "Watching",
             "off",
             tr("nothing, so it reviews only what you ask it to"),
-            tr("questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)"),
+            tr("questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)")
+            if mingstreet.offered(settings)
+            else tr("questionme watch <folder, repo or URL>"),
         )
     return Check("Watching", "ok", item_sep().join(parts))
 

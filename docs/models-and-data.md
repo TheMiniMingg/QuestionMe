@@ -20,7 +20,9 @@ Setup asks only for what it cannot find out itself:
   a sign-up (see [free-data.md](free-data.md)); `questionme setup --more-keys` also asks for
   the optional FRED, BLS, BEA and FINRA keys, which only add limits and datasets.
 - **Backup folder.** Refused if it is inside any git working tree or inside the data folder.
-- **Test call.** One short call that shows its exact model version and cost.
+- **Test call.** One short call that shows its exact model version and cost. If the
+  provider refuses the key (HTTP 401), setup asks for the right one and tests again;
+  `questionme setup --replace-key` replaces a stored key at any time.
 
 Run it again any time to change something. For scripts and CI:
 

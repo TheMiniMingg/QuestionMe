@@ -1,5 +1,10 @@
 """Connecting QuestionMe to the Mingstreet MCP server.
 
+Mingstreet is one person's site, so setup and doctor bring it up only for that person:
+when Mingstreet is already connected, when an add-on installed into QuestionMe brings it
+(the private ``questionme-mingstreet`` package does), or when it is asked for with
+``questionme setup --mingstreet`` or ``--mingstreet-url``. Everyone else never sees it.
+
 The address is found, not asked for, when Claude Code already knows it (``claude mcp
 list``). Mingstreet takes a browser sign-in rather than a key: setup does it once and the
 token lives in the keychain (``connectors.oauth``). The read allowlist is the preset in
@@ -54,6 +59,36 @@ def detect_url(*, claude: str | None = None, run: Runner = _run) -> str | None:
         rank = 0 if name == SERVER_NAME else 1 if SERVER_NAME in name else 2
         found.append((rank, url.group(0).rstrip(".,;:")))
     return min(found, key=lambda f: f[0])[1] if found else None
+
+
+def addon_installed() -> bool:
+    """Whether an add-on installed into QuestionMe brings Mingstreet: a package other than
+    QuestionMe with an entry point named ``mingstreet`` in a ``questionme.*`` group. The
+    private ``questionme-mingstreet`` package has one (its ``questionme.plan_sources``
+    entry); nothing public does."""
+    from importlib import metadata
+
+    try:
+        found = metadata.entry_points()
+    except Exception:
+        return False
+    for ep in found:
+        if ep.name != SERVER_NAME or not ep.group.startswith("questionme."):
+            continue
+        dist = getattr(ep, "dist", None)
+        name = (dist.metadata["Name"] or "").lower() if dist is not None else ""
+        if name != "questionme":
+            return True
+    return False
+
+
+def offered(settings: Any) -> bool:
+    """Whether setup and doctor bring Mingstreet up without being asked: it is connected
+    already, or an add-on brings it (:func:`addon_installed`). For everyone else it never
+    comes up."""
+    if supported(settings) and current(settings) is not None:
+        return True
+    return addon_installed()
 
 
 def supported(settings: Any) -> bool:

@@ -124,7 +124,7 @@ def test_setup_offers_to_copy_a_shell_only_key_to_the_keychain(
     is only there leaves every background review failing."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
     monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
-    answers = ["", "", "", "n"]  # provider (found), copy to keychain: yes, Mingstreet, exams
+    answers = ["", "n"]  # copy to keychain: yes; exams: not now (Mingstreet is never asked)
     result = invoke(
         "setup", "--no-check", "--no-schedule", "--no-claude", input="\n".join(answers) + "\n"
     )
@@ -133,6 +133,7 @@ def test_setup_offers_to_copy_a_shell_only_key_to_the_keychain(
     assert "copied to the system keychain" in result.output
     assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
     assert FAKE_ANTHROPIC_KEY not in result.output
+    assert "not taken yet" in result.output  # the "n" answered the exams question
     # Once it is in the keychain, it is not offered again.
     again = invoke("setup", "--no-check", "--no-schedule", "--no-claude", "--no-mingstreet",
                    "--no-exams", input="")  # fmt: skip
@@ -184,12 +185,11 @@ def test_interactive_setup_asks_only_what_it_cannot_find(
 ) -> None:
     monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
     # Nothing is detected, so it asks for the provider and the key, and nothing else: the
-    # model has a default, the SEC contact comes from git, backups are a flag. Mingstreet's
-    # address is asked because Claude Code is not there to tell it.
+    # model has a default, the SEC contact comes from git, backups are a flag, and Mingstreet
+    # is never brought up without its add-on.
     answers = [
         "anthropic",  # provider
         FAKE_ANTHROPIC_KEY,  # key
-        "",  # Mingstreet address: skip
         "n",  # exams: not now
     ]
     result = invoke(
@@ -205,6 +205,8 @@ def test_interactive_setup_asks_only_what_it_cannot_find(
     assert s.backup.folder == (tmp_path / "backups").resolve()
     assert FAKE_ANTHROPIC_KEY not in result.output
     assert "Contact name" not in result.output
+    assert "Mingstreet" not in result.output
+    assert "not taken yet" in result.output
     assert "Health check" in result.output
     # Run again: everything is found, so nothing is asked at all.
     again = invoke("setup", "--no-check", "--no-mingstreet", "--no-exams", input="")
@@ -377,6 +379,7 @@ def test_setup_connects_mingstreet_and_signs_in_once(
 
     url = "https://fake-mingstreet.example/mcp"
     monkeypatch.setattr(ms, "detect_url", lambda **kw: url)  # as Claude Code lists it
+    monkeypatch.setattr(ms, "addon_installed", lambda: True)  # the private add-on is installed
     # Without a terminal there is no browser sign-in: it is added and says what is left.
     out = invoke("setup", "--yes", "--provider", "mock", "--no-check")
     assert out.exit_code == 0, out.output
@@ -420,6 +423,206 @@ def test_setup_can_skip_mingstreet(keyring: MemoryKeyring, isolated_data_dir: Pa
     from questionme.onboarding import mingstreet as ms
 
     assert ms.current(load_settings()) is None
+
+
+def test_setup_never_brings_mingstreet_up_without_its_add_on(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mingstreet is one person's site. Everyone else installs the public package alone and
+    must never be asked for its address, signed in to it or told it is off: not even when
+    their Claude Code happens to list a server of that name."""
+    from questionme.onboarding import mingstreet as ms
+
+    assert not ms.addon_installed()  # this checkout has no add-on
+    asked: list[str] = []
+    monkeypatch.setattr(
+        ms, "detect_url", lambda **kw: asked.append("detect") or "https://x.example"
+    )
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    out = invoke("setup", "--provider", "mock", "--no-check", input="n\n")  # exams: not now
+    assert out.exit_code == 0, out.output
+    assert "Mingstreet" not in out.output
+    assert asked == []
+    assert ms.current(load_settings()) is None
+
+
+def test_setup_connects_mingstreet_when_asked_even_without_the_add_on(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from questionme.onboarding import mingstreet as ms
+
+    url = "https://fake-mingstreet.example/mcp"
+    monkeypatch.setattr(ms, "detect_url", lambda **kw: url)
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check", "--mingstreet")
+    assert out.exit_code == 0, out.output
+    assert "found its address in Claude Code" in out.output
+    cfg = ms.current(load_settings())
+    assert cfg is not None
+    assert cfg.url == url
+    # Once connected, running setup again keeps it, with no flag and no add-on.
+    monkeypatch.setattr(ms, "signed_in", lambda config: True)
+
+    async def fake_check(config):
+        return "data as of 2026-12-03 16:10 UTC"
+
+    monkeypatch.setattr(ms, "check", fake_check)
+    again = invoke("setup", "--yes", "--no-check")
+    assert again.exit_code == 0, again.output
+    assert "Mingstreet: connected (data as of 2026-12-03 16:10 UTC)" in again.output
+    assert ms.current(load_settings()) is not None
+
+
+# -- a refused key (HTTP 401) -------------------------------------------------------------
+
+BAD_KEY = "sk-ant-" + "wrong-" + "b" * 40
+
+
+class _KeyCheckingClient:
+    """Answers the test call only with ``good``; any other key gets Anthropic's 401."""
+
+    def __init__(self, secrets: SecretStore, good: str, calls: list[str]) -> None:
+        self._secrets, self._good, self._calls = secrets, good, calls
+
+    async def ask(self, purpose: str, prompt: str, **kw):
+        from types import SimpleNamespace
+
+        from questionme.config.secrets import SecretName
+        from questionme.models.base import ModelError
+
+        found = self._secrets.get(SecretName.ANTHROPIC_API_KEY)
+        key = found.value.get_secret_value() if found else ""
+        self._calls.append("good" if key == self._good else "bad")
+        if key != self._good:
+            raise ModelError(
+                "anthropic returned HTTP 401 for model 'claude-opus-5-5': authentication_error",
+                status_code=401,
+            )
+        return SimpleNamespace(
+            cost_line="$0.0001", response=SimpleNamespace(model="claude-opus-5-5")
+        )
+
+
+@pytest.fixture
+def key_checking_client(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from questionme.models import registry
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        registry,
+        "build_client",
+        lambda store, settings, secrets: _KeyCheckingClient(secrets, FAKE_ANTHROPIC_KEY, calls),
+    )
+    return calls
+
+
+def test_a_refused_key_is_replaced_on_the_spot(
+    keyring: MemoryKeyring,
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_checking_client: list[str],
+) -> None:
+    """The stored key was mistyped. Setup used to keep using it and say "run setup again",
+    which used it again; now it asks for the right key, stores it and tests again."""
+    keyring.set_password("questionme", "anthropic_api_key", BAD_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = [FAKE_ANTHROPIC_KEY, "n"]  # the right key; exams: not now
+    out = invoke(
+        "setup", "--provider", "anthropic", "--check", "--no-schedule", "--no-claude",
+        input="\n".join(answers) + "\n",
+    )  # fmt: skip
+    assert out.exit_code == 0, out.output
+    assert key_checking_client == ["bad", "good"]
+    assert "HTTP 401" in out.output
+    assert "anthropic did not accept the key. Paste the right anthropic API key" in out.output
+    assert "Test call worked" in out.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+    assert FAKE_ANTHROPIC_KEY not in out.output
+    assert BAD_KEY not in out.output
+    # The exams are offered now that the model answers (declined here).
+    assert "not taken yet" in out.output
+
+
+def test_a_refused_key_can_be_left_for_later(
+    keyring: MemoryKeyring,
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_checking_client: list[str],
+) -> None:
+    keyring.set_password("questionme", "anthropic_api_key", BAD_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    out = invoke(
+        "setup", "--provider", "anthropic", "--check", "--no-schedule", "--no-claude", input="\n"
+    )
+    assert out.exit_code == 1
+    assert key_checking_client == ["bad"]
+    assert "Replace it later with `questionme setup --replace-key`." in out.output
+    assert "questionme setup --replace-key`, then `questionme exams run`" in out.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == BAD_KEY
+
+
+def test_a_wrong_key_typed_again_is_asked_for_again(
+    keyring: MemoryKeyring,
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_checking_client: list[str],
+) -> None:
+    keyring.set_password("questionme", "anthropic_api_key", BAD_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = [BAD_KEY + "c", FAKE_ANTHROPIC_KEY, "n"]
+    out = invoke(
+        "setup", "--provider", "anthropic", "--check", "--no-schedule", "--no-claude",
+        input="\n".join(answers) + "\n",
+    )  # fmt: skip
+    assert out.exit_code == 0, out.output
+    assert key_checking_client == ["bad", "bad", "good"]
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+
+
+def test_a_refused_key_without_a_terminal_names_the_command(
+    keyring: MemoryKeyring, isolated_data_dir: Path, key_checking_client: list[str]
+) -> None:
+    keyring.set_password("questionme", "anthropic_api_key", BAD_KEY)
+    out = invoke("setup", "--yes", "--provider", "anthropic", "--check")
+    assert out.exit_code == 1
+    assert key_checking_client == ["bad"]
+    assert "Replace it with `questionme setup --replace-key`." in out.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == BAD_KEY
+
+
+def test_a_refused_key_from_the_shell_is_not_replaced_in_the_keychain(
+    keyring: MemoryKeyring,
+    isolated_data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_checking_client: list[str],
+) -> None:
+    """The variable is read before the keychain, so a new key there would change nothing."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", BAD_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = ["n", "n"]  # copy the shell's key to the keychain: no; exams: not now
+    out = invoke(
+        "setup", "--provider", "anthropic", "--check", "--no-schedule", "--no-claude",
+        input="\n".join(answers) + "\n",
+    )  # fmt: skip
+    assert out.exit_code == 1
+    assert key_checking_client == ["bad"]
+    assert "the key in your environment variable ANTHROPIC_API_KEY" in out.output
+    assert "Paste the right" not in out.output
+    assert keyring.data == {}
+
+
+def test_replace_key_asks_for_a_new_key_up_front(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command the user is given after a 401."""
+    keyring.set_password("questionme", "anthropic_api_key", BAD_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    out = invoke(
+        "setup", "--replace-key", "--no-check", "--no-schedule", "--no-claude",
+        input=FAKE_ANTHROPIC_KEY + "\nn\n",
+    )  # fmt: skip
+    assert out.exit_code == 0, out.output
+    assert "anthropic API key" in out.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
 
 
 def test_setup_for_a_hosted_compatible_api_warns_without_a_price_and_saves_one(
