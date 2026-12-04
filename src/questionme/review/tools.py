@@ -18,7 +18,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from enum import StrEnum
 
 from pydantic import AwareDatetime, Field
@@ -159,7 +159,13 @@ class ToolBox:
     def can_read(self, locator: str) -> bool:
         return self.connector_for(locator) is not None
 
-    def catalog(self) -> list[ToolSpec]:
+    def catalog(self, *, schemas_for: Collection[str] | None = None) -> list[ToolSpec]:
+        """Every tool this review may use.
+
+        ``schemas_for``: when given, only those calculations carry their input schema and the
+        rest are listed by name and summary. With every schema the list runs to about 250,000
+        characters, too much to send with every planning call.
+        """
         specs: list[ToolSpec] = []
         for connector in self.connectors:
             try:
@@ -173,11 +179,12 @@ class ToolBox:
         if self.calc_registry is not None:
             for name in self.calc_registry.names():
                 fn = self.calc_registry.get(name)
-                schema: dict[str, JSONValue] | None
-                try:
-                    schema = fn.input_model.model_json_schema()
-                except Exception:
-                    schema = None
+                schema: dict[str, JSONValue] | None = None
+                if schemas_for is None or name in schemas_for:
+                    try:
+                        schema = fn.input_model.model_json_schema()
+                    except Exception:
+                        schema = None
                 doc = (type(fn).__doc__ or getattr(fn, "__doc__", None) or name).strip()
                 specs.append(
                     ToolSpec(

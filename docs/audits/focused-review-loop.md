@@ -135,3 +135,30 @@ model-worded clarifying question is recognised too.
 * The labelled eval notes live in the private repository. MiniMe's rules from labelling them
   are already in the prompts; anything more can go in `question_style` there.
 
+## Pass 3
+
+Pass 2 still found two High problems, so a third pass ran whole reviews of the
+`backtest-repo` example through everything real except the model: the 31 shipped packs,
+the 258 tested calculations, the file connector, memory and the attention budget, with a
+scripted mock model answering each step. Two standard reviews ran back to back, then a
+quick and a deep one. Baseline: main at `6ca6178` (after #57).
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | Every investigation planning call, and every self-answer check, carried the input schema of all 258 tested calculations: about 270,000 characters (some 65,000 tokens) each time. A standard review made over 20 such calls, so it spent most of its $2 budget re-sending the same list and stopped on budget after four iterations with hypotheses still open. On a priced model (about $0.20 a call at $3 per million input tokens) that leaves room for about eight investigations; on a model with a 64,000-token window, or a local one, the call does not fit at all. | Planning shows the full schema only for a shortlist: the calculations the pack check names, the ones already tried for that hypothesis (so a call that failed on its inputs can be put right), and the 12 closest matches to the hypothesis by words. The rest are listed one per line by name and summary. The self-answer check gets names and summaries only. The same scripted review now costs about a fifth as much (investigation prompts 43,000 characters, self-answer 30,000) and runs until nothing material changes instead of stopping on budget. |
+
+### Checked and found sound (pass 3)
+
+* Real pack checks are proposed, investigated and asked with their own labels first and at
+  their check's severity; checks whose facts need tools go back to investigation once and
+  are then kept with what was tried. (No check triggered: the scripted model established
+  no facts, so the triggered path is covered by the unit tests only.)
+* The numbers gate drops a question carrying digits no calculation produced (the scripted
+  questions quoted part of an id), and the grounding gate labels unverified premises as
+  hypothetical.
+* The coverage line lists a framed domain with no proposed check as not inspected or not
+  finished after a budget stop.
+* Quick reviews show five questions, standard eight, deep eight sorted by domain; open
+  questions are carried into the next review, and ones the budget held back come up again
+  as new.
+

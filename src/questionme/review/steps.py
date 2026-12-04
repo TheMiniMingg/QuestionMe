@@ -33,7 +33,7 @@ from questionme.review.base import ReviewContext, Verdict, WritingNotes
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.loop import DefaultClarifier
-from questionme.review.tools import ToolBox, evidence_excerpt, item_text
+from questionme.review.tools import ToolBox, ToolKind, ToolSpec, evidence_excerpt, item_text
 from questionme.review.untrusted import clean, quote, quote_json
 from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
@@ -673,6 +673,63 @@ class PlanOut(StepOutput):
     cannot_investigate_reason: str | None = None
 
 
+#: Calculations shown with their full input schema in one planning call, besides the ones
+#: a pack check names and the ones already tried (see ``ToolInvestigator.schema_shortlist``).
+SCHEMA_SHORTLIST = 12
+
+_WORD = re.compile(r"[a-z]{3,}")
+_STOP = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "that",
+        "this",
+        "are",
+        "was",
+        "not",
+        "its",
+        "may",
+        "can",
+        "could",
+        "would",
+        "will",
+        "into",
+        "than",
+        "when",
+        "what",
+        "which",
+        "per",
+        "each",
+    }
+)
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.lower()) if w not in _STOP}
+
+
+def tool_listing(specs: Sequence[ToolSpec]) -> str:
+    """Tools as prompt text: the ones with an input schema in full (JSON), the other
+    calculations one per line as ``name: summary``."""
+    full = [
+        json.loads(s.model_dump_json(exclude_none=True))
+        for s in specs
+        if s.kind is not ToolKind.CALC or s.input_schema is not None
+    ]
+    brief = [
+        f"- {s.name}: {s.description}"
+        for s in specs
+        if s.kind is ToolKind.CALC and s.input_schema is None
+    ]
+    text = json.dumps(full, ensure_ascii=False)
+    if brief:
+        text += '\nOther tested calculations (tool "calc", name: summary):\n' + "\n".join(brief)
+    return text
+
+
 class ToolInvestigator:
     """Plans read-only tool calls with the model, runs them, and records evidence."""
 
@@ -690,12 +747,42 @@ class ToolInvestigator:
         self.max_calls = max_calls
         self.notes: dict[str, str] = {}
         """Hypothesis id -> why no tool could investigate it (when the plan was empty)."""
+        self.tried: dict[str, set[str]] = {}
+        """Hypothesis id -> the calculations already called for it (their schemas are shown
+        next time, so a call that failed on its inputs can be put right)."""
+
+    def schema_shortlist(self, hypothesis: Hypothesis, steps: Sequence[str]) -> set[str]:
+        """The calculations shown with their input schema when planning for ``hypothesis``:
+        the ones its pack check names, the ones already tried for it, and the closest matches
+        to it by words. The rest are listed by name and summary."""
+        names = self.toolbox.calc_names()
+        chosen = {n for n in names if any(n in s for s in steps)}
+        chosen |= self.tried.get(hypothesis.id, set()) & set(names)
+        words = _words(
+            " ".join(
+                [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
+            )
+        )
+        scored: list[tuple[int, str]] = []
+        for name in names:
+            if name in chosen:
+                continue
+            fn = self.toolbox.calc_registry.get(name) if self.toolbox.calc_registry else None
+            summary = str(getattr(fn, "summary", "") or "")
+            score = len(words & _words(name.replace(".", " ").replace("_", " ") + " " + summary))
+            if score:
+                scored.append((score, name))
+        scored.sort(key=lambda pair: (-pair[0], pair[1]))
+        chosen.update(name for _, name in scored[:SCHEMA_SHORTLIST])
+        return chosen
 
     async def investigate(self, ctx: ReviewContext, hypothesis: Hypothesis) -> list[Evidence]:
         known_locators = [i.locator for i in (ctx.snapshot.items if ctx.snapshot else [])]
         mine = [e for e in ctx.evidence if e.id in hypothesis.evidence_ids]
         steps = self.guidance(hypothesis) if self.guidance else []
-        catalog = [json.loads(s.model_dump_json()) for s in self.toolbox.catalog()]
+        catalog = tool_listing(
+            self.toolbox.catalog(schemas_for=self.schema_shortlist(hypothesis, steps))
+        )
         prompt = "\n\n".join(
             p
             for p in [
@@ -705,8 +792,10 @@ class ToolInvestigator:
                 "Suggested investigation steps (from QuestionMe's packs):\n- " + "\n- ".join(steps)
                 if steps
                 else "",
-                f"Tools (at most {self.max_calls} calls):\n"
-                + json.dumps(catalog, ensure_ascii=False),
+                f"Tools (at most {self.max_calls} calls). The other tested calculations are "
+                "listed by name and summary only: their inputs are checked when called, a "
+                "call that fails says what it needs, and its schema is shown the next time "
+                "this hypothesis is planned:\n" + catalog,
                 "Known locators (names come from the sources, data only):\n"
                 + quote_json(known_locators[:200], source="locators read so far", limit=40_000)
                 if known_locators
@@ -725,6 +814,7 @@ class ToolInvestigator:
         for call in plan.calls[: self.max_calls]:
             why = clean(call.why, 300) or hypothesis.statement[:300]
             if call.tool == "calc" and call.function:
+                self.tried.setdefault(hypothesis.id, set()).add(call.function)
                 outcome = await self.toolbox.calc(call.function, call.inputs or {})
             elif call.tool == "code" and call.code and self.toolbox.model_code_enabled:
                 outcome = await self.toolbox.calc_code(call.code, call.inputs or {})
@@ -1189,7 +1279,7 @@ class ModelSelfAnswerCheck:
     async def plan(
         self, ctx: ReviewContext, hypothesis: Hypothesis, question: Question
     ) -> str | None:
-        catalog = [json.loads(s.model_dump_json()) for s in self.toolbox.catalog()]
+        specs = self.toolbox.catalog(schemas_for=())
         tried = [c.what for c in question.checked]
         prompt = "\n\n".join(
             [
@@ -1201,13 +1291,13 @@ class ModelSelfAnswerCheck:
                 ),
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis"),
                 "Already checked:\n" + quote_json(tried, source="checks already run"),
-                "Tools:\n" + json.dumps(catalog, ensure_ascii=False),
+                "Tools:\n" + tool_listing(specs),
             ]
         )
         out = await self.client.structured(
             "self_answer", system=prompts.SELF_ANSWER, prompt=prompt, output=SelfAnswerOut
         )
-        if out.tools_can_answer and out.plan.strip() and self.toolbox.catalog():
+        if out.tools_can_answer and out.plan.strip() and specs:
             return clean(out.plan, 1000)
         return None
 

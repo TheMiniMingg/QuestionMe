@@ -26,7 +26,10 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
    toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
    logged. Evidence summaries are written by code, and each successful call carries a
-   verification that names it.
+   verification that names it. To keep each planning call small, only a shortlist of
+   calculations is shown with its input schema (the ones the pack check names, the ones
+   already tried for that hypothesis, and the closest matches to it); the rest are listed
+   by name and summary, and a call that fails on its inputs gets the schema next time.
 4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
    still open. The driver accepts *supported* or *refuted* only when the verdict cites
    evidence a tool produced; otherwise the hypothesis is investigated again or left
