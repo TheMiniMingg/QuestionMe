@@ -50,6 +50,7 @@ from questionme.review.service import create_review, resolve_target
 from questionme.sandbox.base import CalcRegistry, SandboxRunner
 from questionme.schemas import (
     Actor,
+    ExamResult,
     QMModel,
     ReviewBudget,
     ReviewDepth,
@@ -153,6 +154,10 @@ class ReplaySetup:
     require_exams: bool = True
     exams_from: Store | None = None
     """Passed exam results are copied from here (the user's own store), read-only."""
+    published_exams: Sequence[ExamResult] = ()
+    """Exam runs published with QuestionMe that count, pooled with ``exams_from``'s (the
+    caller passes :func:`questionme.exams.published.published_for_review` of the user's
+    settings, as reviews do)."""
     depth: ReviewDepth = ReviewDepth.STANDARD
     budget: ReviewBudget | None = None
     max_questions: int | None = None
@@ -282,6 +287,7 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
                     provider_kind=setup.provider_kind,
                     memory=False,
                     priorities=setup.priorities,
+                    published_exams=setup.published_exams,
                 ),
             )
             done = await ReviewLoop(store, engine).run(review.id)

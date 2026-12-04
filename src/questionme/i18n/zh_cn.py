@@ -1572,9 +1572,10 @@ MESSAGES: dict[str, str] = {
     "no model is configured, so exams cannot gate a change; run `questionme setup`": (
         "没有配置模型，所以无法用能力测验把关改动；请运行 `questionme setup`"
     ),
-    "waiting for passing exams on {domains} for {model}: run `questionme exams run` for those "
-    "domains": (
-        "等待 {model} 通过 {domains} 领域的能力测验：请对这些领域运行 `questionme exams run`"
+    "waiting for passing exams on {domains} for {model} taken in the last 30 days: run "
+    "`questionme exams run {packs}`": (
+        "等待 {model} 在最近 30 天内通过 {domains} 领域的能力测验：请运行 "
+        "`questionme exams run {packs}`"
     ),
     "only the user reverts a change": "只有用户本人可以撤销改动",
     "{id} is not an applied proposal": "{id} 不是已应用的建议",
@@ -3380,4 +3381,140 @@ MESSAGES: dict[str, str] = {
     "From check {id}": "来自检查项 {id}",
     "from check {id}: {title}": "来自检查项 {id}：{title}",
     "from check {id}": "来自检查项 {id}",
+    # Published exam runs (questionme.exams.published, `questionme exams publish` / `verify`)
+    "; published with QuestionMe": "；随 QuestionMe 发布",
+    "; {count} of them published with QuestionMe": "；其中 {count} 次随 QuestionMe 发布",
+    "Runs marked published were taken by QuestionMe's maintainers on the same model, server and "
+    "exam, signed, and count as if you took them; your own runs count too. To count only your "
+    "own: `questionme settings set published-exams off`.": (
+        "标为“随 QuestionMe 发布”的测验由 QuestionMe 维护者在相同的模型、服务器和能力测验上"
+        "完成并签名，计入方式与你自己参加的测验相同；你自己的测验也照常计入。只计入你自己的测验："
+        "`questionme settings set published-exams off`。"
+    ),
+    "Runs published with QuestionMe are not counted (`questionme settings set published-exams "
+    "on` counts them).": (
+        "随 QuestionMe 发布的测验目前不计入"
+        "（`questionme settings set published-exams on` 可计入）。"
+    ),
+    "Published exam file {name} counts for nothing: {why}": (
+        "已发布的能力测验文件 {name} 不计入：{why}"
+    ),
+    "not needed: every topic is on, counting the runs published with QuestionMe for your model "
+    "(`questionme exams` shows them)": (
+        "无需测验：计入随 QuestionMe 发布的、针对你的模型的测验后，所有领域都已开启"
+        "（`questionme exams` 会列出）"
+    ),
+    "the file is not JSON": "文件不是 JSON",
+    "the file is not a QuestionMe published exam file of this version": (
+        "文件不是这个版本的 QuestionMe 已发布能力测验文件"
+    ),
+    "the file has no runs": "文件里没有测验",
+    "the file does not say who signed it": "文件没有写明签名者",
+    "public signing key": "签名公钥",
+    "trusted signing key": "受信任的签名公钥",
+    "signature": "签名",
+    "the file's {what} is missing": "文件缺少{what}",
+    "the file's {what} is not valid": "文件的{what}无效",
+    "the file's signer does not match the key it carries": "文件的签名者与它附带的公钥不符",
+    "signed by key {signer}, which QuestionMe does not trust (`questionme exams verify "
+    "--any-signer` checks it anyway)": (
+        "由密钥 {signer} 签名，QuestionMe 不信任这个密钥（`questionme exams verify --any-signer` "
+        "仍可检查它）"
+    ),
+    "the signature does not check: the file was changed after it was signed": (
+        "签名校验失败：文件在签名之后被改动过"
+    ),
+    "the runs are not valid: {detail}": "测验记录无效：{detail}",
+    "cannot be read: {error}": "无法读取：{error}",
+    "no answers were recorded": "没有记录答案",
+    "answer {n} is for item {recorded}, but the seed gives item {item}": (
+        "第 {n} 个答案对应题目 {recorded}，但按种子生成的是题目 {item}"
+    ),
+    "answer {n} ({item}) was recorded as {recorded} but grades as {now}": (
+        "第 {n} 个答案（{item}）记录为{recorded}，重新评分为{now}"
+    ),
+    "right": "答对",
+    "wrong": "答错",
+    "{answers} answers recorded for {items} items": "{items} 道题记录了 {answers} 个答案",
+    "the run says {recorded} right, the answers grade {now} right": (
+        "测验记录答对 {recorded} 道，按答案重新评分答对 {now} 道"
+    ),
+    "give --provider and --model together": "--provider 和 --model 要一起给",
+    "unknown provider {name}": "未知的服务商 {name}",
+    "{model}: the offline mock is never published.": "{model}：离线模拟模型的测验从不发布。",
+    "{model}: runs on a local server ({endpoint}) are never published, because what answers "
+    "there depends on that computer.": (
+        "{model}：本地服务器（{endpoint}）上的测验从不发布，因为那里的回答取决于那台电脑。"
+    ),
+    "{count} taken before QuestionMe kept each answer": (
+        "{count} 次在 QuestionMe 记录每个答案之前进行"
+    ),
+    "{count} on an earlier version of the exam": "{count} 次基于旧版能力测验",
+    "{count} try-out(s)": "{count} 次试测",
+    "{count} on private held-out items": "{count} 次使用私有保留题",
+    "{count} on a pack of your own": "{count} 次基于你自己的知识包",
+    "{model}: no run to publish.": "{model}：没有可发布的测验。",
+    "Left out: {runs}.": "未收入：{runs}。",
+    "Take the exams with `questionme exams run --all`, then publish again.": (
+        "先用 `questionme exams run --all` 参加能力测验，再重新发布。"
+    ),
+    "{model}: not written: {error}": "{model}：未写入：{error}",
+    "{model}: not written: {count} run(s) do not re-grade to what they recorded (`questionme "
+    "exams verify <file>` lists them).": (
+        "{model}：未写入：有 {count} 次测验重新评分后与记录不符（`questionme exams verify <file>` "
+        "会列出）。"
+    ),
+    "{model}: wrote {path}: {runs} run(s), {answers} answers (all re-graded and matching), "
+    "switching on {on} of {total} topics.": (
+        "{model}：已写入 {path}：{runs} 次测验，{answers} 个答案（全部重新评分，结果一致），"
+        "开启 {total} 个领域中的 {on} 个。"
+    ),
+    "Made a signing key and kept it in your keychain: {id}.": (
+        "已生成签名密钥并保存在你的钥匙串中：{id}。"
+    ),
+    "Signed by {id}. Its public half, for TRUSTED_SIGNERS in src/questionme/exams/published.py: "
+    "{public}": (
+        "签名者 {id}。它的公钥（填入 src/questionme/exams/published.py 的 TRUSTED_SIGNERS）："
+        "{public}"
+    ),
+    "To ship a file, add it to src/questionme/exams/published_runs/ (and the signer to "
+    "TRUSTED_SIGNERS, once), then run `questionme exams verify` (docs/exams.md).": (
+        "要随 QuestionMe 发布文件，把它放进 src/questionme/exams/published_runs/"
+        "（第一次还要把签名者加入 TRUSTED_SIGNERS），然后运行 `questionme exams verify`"
+        "（见 docs/exams.md）。"
+    ),
+    "No published exam files ship with this QuestionMe yet.": (
+        "这个版本的 QuestionMe 还没有随附已发布的能力测验文件。"
+    ),
+    "{name}: counts for nothing: {why}": "{name}：不计入：{why}",
+    "{name}: {provider} {model} at {endpoint}, signed by {signer} ({holder}), made with "
+    "QuestionMe {version}": (
+        "{name}：{provider} {model}，服务器 {endpoint}，签名者 {signer}（{holder}），"
+        "由 QuestionMe {version} 生成"
+    ),
+    "a key QuestionMe does not trust: it counts for nothing": ("QuestionMe 不信任的密钥：不计入"),
+    "{runs} run(s); {checked} answers re-graded against keys rebuilt from each run's seed, "
+    "{right} right; switches on {on} of {total} topics.": (
+        "{runs} 次测验；按各次测验的种子重建答案键，重新评分 {checked} 个答案，答对 {right} 个；"
+        "开启 {total} 个领域中的 {on} 个。"
+    ),
+    "{count} run(s) are on an earlier version of their exam: they no longer count and were not "
+    "re-graded.": ("有 {count} 次测验基于旧版能力测验：不再计入，也没有重新评分。"),
+    "does not match: {problem}": "不一致：{problem}",
+    "{count} through another server, or not saying which": (
+        "{count} 次通过其他服务器进行，或没有记录服务器"
+    ),
+    "{topic} ({run}): this QuestionMe has no built-in exam for the topic, so the run cannot be "
+    "re-graded": "{topic}（{run}）：这个版本的 QuestionMe 没有该领域的内置能力测验，无法重新评分",
+    "The signing key in your keychain (item {name} under questionme) is damaged. Delete that "
+    "item to make a new key; files signed with the old one stay valid only while its public "
+    "half stays in TRUSTED_SIGNERS.": (
+        "你钥匙串中的签名密钥（questionme 下的 {name} 项）已损坏。删除这一项即可生成新密钥；"
+        "用旧密钥签名的文件，只有在它的公钥仍在 TRUSTED_SIGNERS 中时才有效。"
+    ),
+    "{model}: no server address QuestionMe can match (set `base_url` without a query, then take "
+    "the exams through it).": (
+        "{model}：没有 QuestionMe 能匹配的服务器地址（设置不带查询参数的 `base_url`，"
+        "再通过它参加能力测验）。"
+    ),
 }

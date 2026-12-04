@@ -89,7 +89,7 @@ loses marks.
 from questionme.exams import run_exam
 
 run = await run_exam(pack.exam(), provider, "claude-...", seed=20261203)
-run.result  # ExamResult: exact model version, score, pass/fail, cost record ids
+run.result  # ExamResult: exact model version, score, pass/fail, cost record ids, answers
 ```
 
 Each item goes to the model once at temperature 0 (where the model takes one; OpenAI's
@@ -101,6 +101,12 @@ answers from more than one model version), `ExamRunAborted.cost_records` still h
 record for every call made. Held-out items are checked first: each must belong to one of
 the pack's families and carry a well-formed answer key. Exams on a
 real model run on the user's own machine with their own key; tests use the mock provider.
+
+Each result keeps the model's answer to every item and its grade (`ExamResult.answers`:
+the answer's graded keys, or the start of the reply when no answer could be read). The
+items come back from the run's seed, so the run can be graded again later
+(`questionme exams verify`, below). `questionme exams run` also records the server the
+calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier kept neither.
 
 ## Which topics are on
 
@@ -134,4 +140,69 @@ real model run on the user's own machine with their own key; tests use the mock 
   review inspects a topic only when each of those models has it on. `exams run` takes the
   exams for each of them, each model only the ones it has not passed.
 - Results recorded before exams had a fingerprint have none, and no longer count.
+- **Published runs count too.** Runs shipped with QuestionMe for the same provider, model,
+  server and exam are pooled with your own (next section). Every place above reads runs
+  through `questionme.exams.published.exam_rows`, and a test fails if one reads them any
+  other way.
+
+## Published exam results
+
+The exams are the same for everyone with the same QuestionMe, so a popular model needs to
+take them only once. Maintainers take them on their own key and ship the results, signed, in
+`src/questionme/exams/published_runs/`. A run there counts exactly like a run of your own,
+and setup then has no exams for you to take. It counts only when all of these hold:
+
+- **Signed by a trusted key.** The file's Ed25519 signature must check against a key listed
+  in `TRUSTED_SIGNERS` (`src/questionme/exams/published.py`). Changing anything in a signed
+  file breaks its signature, and a file signed by a key that is not listed counts for
+  nothing. Adding a key is a code change, reviewed like any other.
+- **The same exam.** Each run carries the fingerprint of the exam it was taken on, and your
+  QuestionMe computes the current one from its own code. When an update changes a topic's
+  exam, that topic's published runs stop counting, and only that topic is due again.
+- **The same model, through the same server.** The provider, the model (the exact version,
+  or a dated snapshot of the name in your settings, as for your own runs) and the server
+  (`base_url`, or the provider's own address) must match, and each run records the server
+  it went to. A gateway or proxy of your own takes the exams itself. Runs on a local or
+  private-network server (Ollama, LM Studio, a machine on your network or tailnet) are
+  never published, since what answers there depends on that computer.
+- **Every run, with every answer.** A file holds every full run of the model on the current
+  exams that kept its answers, the failed ones too: which runs go in never depends on how
+  they scored. Each run carries the model's answer to every item. `questionme exams verify`
+  rebuilds each run's items from its seed, grades every answer again with the same code,
+  and refuses a file whose grades do not match what it recorded. The test suite runs the
+  same check on every shipped file.
+
+Published runs are pooled with yours. `questionme exams` marks them ("published with
+QuestionMe"); the doctor's "your model took N exams" counts only your own. Learning
+proposals ([schedule.md](schedule.md#learning-report)) ask for a run within 30 days, which a published run
+on the current exam stands in for. To count only your own runs:
+
+```bash
+questionme settings set published-exams off
+```
+
+`questionme exams run <pack>` always takes an exam on your own key, and
+`questionme exams run <pack> --seed <seed>` asks exactly the questions a published run was
+graded on. The PR check counts published runs for its own model and server too
+(`published_exams = false` under `[review]` turns that off, [pr-check.md](pr-check.md)).
+
+### Publishing a model's results (maintainers)
+
+1. Take every exam on the model, on the QuestionMe version that will ship the file:
+   `questionme exams run --all`.
+2. `questionme exams publish` writes `<provider>--<model>.json` to the current folder
+   (`--out` for another; `--provider` and `--model` for a model your reviews do not use).
+   It puts in every full answered run on the current built-in exams that went through the
+   server in your settings, says which runs it left out and why (taken before answers were
+   kept, through another server, on an earlier exam, try-outs, held-out items, packs of your
+   own), re-grades every answer, and signs the file. The signing key
+   lives in your keychain; the first run makes it and prints its id and public half.
+3. Copy the file into `src/questionme/exams/published_runs/`, add the signer to
+   `TRUSTED_SIGNERS` once (`TrustedSigner(public=..., holder=...)` under its id), and run
+   `questionme exams verify`. A file someone else signed can be checked before its key is
+   trusted with `questionme exams verify --any-signer <file>`.
+
+When an update changes an exam, its published runs stop counting until a maintainer takes
+that exam again and publishes a new file; `questionme exams verify` lists the runs that are
+on an earlier version of their exam.
 

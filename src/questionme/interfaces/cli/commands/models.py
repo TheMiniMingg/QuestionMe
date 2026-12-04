@@ -258,7 +258,7 @@ def set_model(
                 model=choice.label,
             )
         )
-    _exam_note(choice, base)
+    _exam_note(choice, base, new)
 
 
 @app.command("reset")
@@ -358,7 +358,7 @@ def _ensure_key(kind: ProviderKind, *, key_stdin: bool, replace: bool) -> None:
     )
 
 
-def _exam_note(choice: Any, base: Any) -> None:
+def _exam_note(choice: Any, base: Any, settings: Any) -> None:
     """Say how many topics reviews skip until the new model takes the exams."""
     if choice.provider.value == "mock":
         return
@@ -367,7 +367,7 @@ def _exam_note(choice: Any, base: Any) -> None:
 
     exams = builtin_exams()
     with Store.open(base) as store:
-        on = on_for(store, choice.provider.value, choice.model, exams)
+        on = on_for(store, choice.provider.value, choice.model, exams, settings)
     missing = len(set(exams) - on)
     if missing:
         typer.echo(

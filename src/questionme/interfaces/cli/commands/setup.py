@@ -1092,6 +1092,17 @@ def _background_steps(
         results.append(notifier)
     todo = steps.exams_to_take(settings, base) if exams is not False else {}
     to_take = sum(todo.values())
+    if exams is not False and not to_take and steps.published_spare(settings, base):
+        results.append(
+            steps.StepResult(
+                "Exams",
+                True,
+                tr(
+                    "not needed: every topic is on, counting the runs published with QuestionMe "
+                    "for your model (`questionme exams` shows them)"
+                ),
+            )
+        )
     if to_take and not model_works:
         # Every exam call would fail the same way, and a run that scores nothing reads as
         # "not passed" until it is taken again.

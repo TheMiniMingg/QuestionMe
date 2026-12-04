@@ -8,7 +8,15 @@ from typing import ClassVar, Self
 
 from pydantic import AwareDatetime, ConfigDict, Field, field_validator, model_validator
 
-from questionme.schemas.common import Actor, Domain, QMModel, Record, RecordId, utcnow
+from questionme.schemas.common import (
+    Actor,
+    Domain,
+    JSONValue,
+    QMModel,
+    Record,
+    RecordId,
+    utcnow,
+)
 
 
 class ReviewStatus(StrEnum):
@@ -207,6 +215,21 @@ class ReviewIteration(Record):
     """What changed, in plain words."""
 
 
+class ExamAnswer(QMModel):
+    """The model's answer to one exam item, and how code graded it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    """The item's id, as the exam made it (no limits here: a run already paid for must
+    never fail to be recorded)."""
+    answer: dict[str, JSONValue] | None = None
+    """The JSON object the model replied with; ``None`` when no answer could be read."""
+    correct: bool
+    text: str | None = Field(default=None, max_length=1000)
+    """The start of the reply when no answer could be read from it (to see why)."""
+
+
 class ExamResult(Record):
     """One exam run for one domain on one exact model version. Append-only.
 
@@ -237,6 +260,15 @@ class ExamResult(Record):
     on results recorded before exams had one, which no longer count."""
     cost_record_ids: list[RecordId] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=4000)
+    endpoint: str | None = Field(default=None, max_length=500)
+    """The server the run's calls went to (``base_url``, or the provider's own address), as
+    ``questionme.exams.published.endpoint_for`` writes it; ``None`` when not known (runs
+    before it was kept, and runs not made by ``questionme exams run``). Only runs that name
+    their server can be published."""
+    answers: list[ExamAnswer] = Field(default_factory=list)
+    """Every item's answer and grade, in the order asked, so the run can be re-graded from
+    its seed (``questionme exams verify``). Empty on runs recorded before answers were kept
+    (QuestionMe 0.2.0 and earlier)."""
 
     @property
     def score(self) -> float:
@@ -256,6 +288,11 @@ class ExamResult(Record):
         expected = self.items_total > 0 and self.score >= self.pass_threshold and self.full_length
         if self.passed != expected:
             raise ValueError("passed must equal score >= pass_threshold on a full-length run")
+        if self.answers and (
+            len(self.answers) != self.items_total
+            or sum(a.correct for a in self.answers) != self.items_correct
+        ):
+            raise ValueError("answers must hold one graded answer per item, matching the score")
         return self
 
 

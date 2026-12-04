@@ -6,10 +6,16 @@ adds that model), so a new setup runs the exams once before its first review. A 
 on while every full run on the current version of its exam, pooled, reaches the pass mark
 (``questionme.exams.standing``). Exams go through the model layer like every other call, so
 the spend caps in your settings apply and each call writes one cost record.
+
+Runs published with QuestionMe for the same model, server and exam count too
+(``questionme.exams.published``), so a popular model needs no exams of your own.
+``exams publish`` makes such a file from your own runs (maintainers), and ``exams verify``
+checks a file's signature and re-grades every answer in it.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
@@ -67,13 +73,13 @@ def _exam_packs(only: list[str] | None) -> list[Any]:
     return packs
 
 
-def _passed_domains(choice: Any, exams: Any) -> set[Any]:
+def _passed_domains(choice: Any, exams: Any, settings: Any) -> set[Any]:
     """Domains this review model's exams have switched on (the review's own rule)."""
     from questionme.exams.standing import on_for
     from questionme.store import Store
 
     with Store.open() as store:
-        return on_for(store, choice.provider.value, choice.model, exams)
+        return on_for(store, choice.provider.value, choice.model, exams, settings)
 
 
 @app.callback()
@@ -81,6 +87,7 @@ def status(ctx: typer.Context) -> None:
     """Show, for each model your reviews use, which domains its exams have switched on."""
     if ctx.invoked_subcommand is not None:
         return
+    from questionme.exams.published import exam_rows, load_published
     from questionme.exams.standing import current_exams, standing
     from questionme.review.loop import is_version_of
     from questionme.store import Store
@@ -88,6 +95,7 @@ def status(ctx: typer.Context) -> None:
     settings, choices = _review_models()
     packs = _exam_packs(None)
     exams = current_exams(packs)
+    published_used = 0
     for n, choice in enumerate(choices):
         if len(choices) == 1:
             typer.echo(tr("Review model: {model}", model=choice.label))
@@ -103,12 +111,11 @@ def status(ctx: typer.Context) -> None:
                 )
             )
         with Store.open() as store:
-            rows = list(
-                store.exam_results.find(provider=choice.provider.value, order_by="created_at")
-            )
+            rows = exam_rows(store, choice.provider.value, settings)
         for pack in packs:
             # The same rule the review's competence gate uses (review.loop.ExamPolicy).
             s = standing(rows, pack.domain, choice.model, exam=exams.get(pack.domain))
+            published_used += s.published
             line = s.line()
             if not s.runs and s.tryouts:
                 info = exams.get(pack.domain)
@@ -132,6 +139,26 @@ def status(ctx: typer.Context) -> None:
     )
     if len(choices) > 1:
         typer.echo(tr("Reviews inspect a topic only when every model above has it on."))
+    if published_used:
+        typer.echo(
+            tr(
+                "Runs marked published were taken by QuestionMe's maintainers on the same model, "
+                "server and exam, signed, and count as if you took them; your own runs count "
+                "too. To count only your own: `questionme settings set published-exams off`."
+            )
+        )
+    elif not settings.review.published_exams and load_published().bundles:
+        typer.echo(
+            tr(
+                "Runs published with QuestionMe are not counted "
+                "(`questionme settings set published-exams on` counts them)."
+            )
+        )
+    for name, why in load_published().refused:
+        typer.echo(
+            tr("Published exam file {name} counts for nothing: {why}", name=name, why=why),
+            err=True,
+        )
     typer.echo(tr("Run them with: questionme exams run"))
 
 
@@ -243,7 +270,7 @@ def run(
     for choice in choices:
         todo = packs
         if not pack and not every:
-            passed = _passed_domains(choice, exams)
+            passed = _passed_domains(choice, exams, settings)
             todo = [p for p in packs if p.domain not in passed]
             if not todo:
                 typer.echo(
@@ -389,6 +416,7 @@ def _take(
     import asyncio
 
     from questionme.exams.framework import NO_ANSWER
+    from questionme.exams.published import exam_rows, settings_endpoint
     from questionme.exams.runner import ExamRunAborted, run_exam
     from questionme.exams.standing import standing
     from questionme.models.registry import build_client
@@ -412,12 +440,17 @@ def _take(
                     err=True,
                 )
                 continue
-            result = done.result.model_copy(update={"cost_record_ids": gated.cost_record_ids})
+            result = done.result.model_copy(
+                update={
+                    "cost_record_ids": gated.cost_record_ids,
+                    "endpoint": settings_endpoint(settings, choice.provider.value),
+                }
+            )
             store.exam_results.add(result)
             outcome.answered.add((choice.model, result.model))
             spent = client.ledger.recorded_since(pack_started)
             now = standing(
-                store.exam_results.find(provider=choice.provider.value, domain=p.domain),
+                exam_rows(store, choice.provider.value, settings, domain=p.domain),
                 p.domain,
                 choice.model,
                 exam=exams.get(p.domain),
@@ -437,3 +470,349 @@ def _take(
             if lost:
                 typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
         outcome.spent += client.ledger.recorded_since(started)
+
+
+def _builtin_exams() -> dict[Any, Any]:
+    """Each topic's current built-in exam (:class:`PackExam`), by domain: what published
+    runs are taken and re-graded on (a pack of your own is never published)."""
+    from questionme.exams.framework import PackExam
+    from questionme.packs.configured import exam_packs
+    from questionme.packs.loader import load_packs
+
+    out: dict[Any, Any] = {}
+    for p in exam_packs(load_packs()):
+        exam = p.exam()
+        if isinstance(exam, PackExam):
+            out[p.domain] = exam
+    return out
+
+
+def _infos(built_in: dict[Any, Any]) -> dict[Any, Any]:
+    """:class:`ExamInfo` of each exam in ``built_in``."""
+    from questionme.exams.standing import ExamInfo, exam_version
+
+    return {
+        d: ExamInfo(
+            pack_id=e.pack.id,
+            version=exam_version(e),
+            threshold=float(e.pass_threshold),
+            items_per_run=int(e.items_per_run),
+        )
+        for d, e in built_in.items()
+    }
+
+
+@app.command("publish")
+def publish(
+    out: Annotated[
+        Path,
+        typer.Option(help="Folder to write the file(s) to (default: the current folder)."),
+    ] = Path("."),
+    provider: Annotated[
+        str | None,
+        typer.Option(help="Provider to publish, with --model (default: every review model)."),
+    ] = None,
+    model: Annotated[str | None, typer.Option(help="Model to publish, with --provider.")] = None,
+) -> None:
+    """Sign a model's exam runs into a file that can ship with QuestionMe (maintainers).
+
+    Every full run of the model on the current built-in exams goes in, the failed ones too,
+    each with the model's answer to every item; nothing is left out because of its score.
+    The file is signed with a key kept in your keychain (made the first time)."""
+    from questionme import __version__
+    from questionme.config.secrets import KeychainUnavailableError, SecretStore
+    from questionme.config.settings import ModelChoice, ProviderKind
+    from questionme.exams.published import (
+        BundleError,
+        SigningKeyError,
+        TrustedSigner,
+        file_name,
+        is_local_endpoint,
+        make_file,
+        public_raw,
+        read_bundle,
+        regrade,
+        select_runs,
+        settings_endpoint,
+        signer_id,
+        signing_key,
+    )
+    from questionme.exams.standing import standings
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    if (provider is None) != (model is None):
+        raise typer.BadParameter(tr("give --provider and --model together"))
+    settings, choices = _review_models()
+    if provider is not None and model is not None:
+        try:
+            kind = ProviderKind(provider)
+        except ValueError:
+            raise typer.BadParameter(tr("unknown provider {name}", name=repr(provider))) from None
+        choices = [ModelChoice(provider=kind, model=model)]
+    unique: dict[tuple[str, str], Any] = {}
+    for c in choices:
+        unique.setdefault((c.provider.value, c.model), c)
+    choices = list(unique.values())
+    built_in = _builtin_exams()
+    infos = _infos(built_in)
+    if not out.is_dir():
+        typer.echo(tr("{path} is not a folder.", path=out), err=True)
+        raise typer.Exit(2)
+    secrets = SecretStore()
+    failed = 0
+    for choice in choices:
+        kind_name = choice.provider.value
+        endpoint = settings_endpoint(settings, kind_name)
+        if choice.provider is ProviderKind.MOCK:
+            typer.echo(
+                tr("{model}: the offline mock is never published.", model=choice.label), err=True
+            )
+            failed += 1
+            continue
+        if endpoint is None:
+            typer.echo(
+                tr(
+                    "{model}: no server address QuestionMe can match (set `base_url` without a "
+                    "query, then take the exams through it).",
+                    model=choice.label,
+                ),
+                err=True,
+            )
+            failed += 1
+            continue
+        if is_local_endpoint(endpoint):
+            typer.echo(
+                tr(
+                    "{model}: runs on a local server ({endpoint}) are never published, because "
+                    "what answers there depends on that computer.",
+                    model=choice.label,
+                    endpoint=endpoint,
+                ),
+                err=True,
+            )
+            failed += 1
+            continue
+        with Store.open() as store:
+            rows = store.exam_results.find(provider=kind_name, order_by="created_at")
+        picked = select_runs(rows, choice.model, infos, endpoint)
+        left_text = item_sep().join(
+            text
+            for n, text in (
+                (
+                    picked.no_answers,
+                    tr("{count} taken before QuestionMe kept each answer", count=picked.no_answers),
+                ),
+                (
+                    picked.other_server,
+                    tr(
+                        "{count} through another server, or not saying which",
+                        count=picked.other_server,
+                    ),
+                ),
+                (picked.older, tr("{count} on an earlier version of the exam", count=picked.older)),
+                (picked.tryouts, tr("{count} try-out(s)", count=picked.tryouts)),
+                (picked.held_out, tr("{count} on private held-out items", count=picked.held_out)),
+                (picked.not_builtin, tr("{count} on a pack of your own", count=picked.not_builtin)),
+            )
+            if n
+        )
+        if not picked.runs:
+            typer.echo(
+                tr("{model}: no run to publish.", model=choice.label)
+                + (" " + tr("Left out: {runs}.", runs=left_text) if left_text else "")
+                + " "
+                + tr("Take the exams with `questionme exams run --all`, then publish again."),
+                err=True,
+            )
+            failed += 1
+            continue
+        try:
+            private, made = signing_key(secrets, create=True)
+        except (KeychainUnavailableError, SigningKeyError) as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2) from exc
+        assert private is not None
+        public = public_raw(private)
+        sid = signer_id(public)
+        try:
+            text = make_file(
+                private,
+                provider=kind_name,
+                endpoint=endpoint,
+                model=choice.model,
+                runs=picked.runs,
+                made_at=utcnow(),
+                questionme_version=__version__,
+            )
+            # The file is read back the way QuestionMe reads it, and every answer re-graded.
+            loaded = read_bundle(text, trusted={sid: TrustedSigner(_b64(public), "you")})
+        except BundleError as exc:
+            typer.echo(tr("{model}: not written: {error}", model=choice.label, error=exc), err=True)
+            failed += 1
+            continue
+        bad = [
+            g
+            for r in loaded.bundle.runs
+            if not (g := regrade(r, built_in[r.domain])).ok or not g.current
+        ]
+        if bad:
+            typer.echo(
+                tr(
+                    "{model}: not written: {count} run(s) do not re-grade to what they recorded "
+                    "(`questionme exams verify <file>` lists them).",
+                    model=choice.label,
+                    count=len(bad),
+                ),
+                err=True,
+            )
+            failed += 1
+            continue
+        path = out / file_name(kind_name, choice.model)
+        path.write_text(text, encoding="utf-8")
+        on = [d for d, s in standings(picked.runs, choice.model, infos).items() if s.passed]
+        answers = sum(len(r.answers) for r in picked.runs)
+        typer.echo(
+            tr(
+                "{model}: wrote {path}: {runs} run(s), {answers} answers (all re-graded and "
+                "matching), switching on {on} of {total} topics.",
+                model=choice.label,
+                path=path,
+                runs=len(picked.runs),
+                answers=answers,
+                on=len(on),
+                total=len(infos),
+            )
+        )
+        if left_text:
+            typer.echo("  " + tr("Left out: {runs}.", runs=left_text))
+        if made:
+            typer.echo("  " + tr("Made a signing key and kept it in your keychain: {id}.", id=sid))
+        typer.echo(
+            "  "
+            + tr(
+                "Signed by {id}. Its public half, for TRUSTED_SIGNERS in "
+                "src/questionme/exams/published.py: {public}",
+                id=sid,
+                public=_b64(public),
+            )
+        )
+    if failed:
+        raise typer.Exit(1)
+    typer.echo(
+        tr(
+            "To ship a file, add it to src/questionme/exams/published_runs/ (and the signer to "
+            "TRUSTED_SIGNERS, once), then run `questionme exams verify` (docs/exams.md)."
+        )
+    )
+
+
+def _b64(raw: bytes) -> str:
+    import base64
+
+    return base64.b64encode(raw).decode("ascii")
+
+
+@app.command("verify")
+def verify(
+    files: Annotated[
+        list[Path] | None,
+        typer.Argument(help="Published files to check (default: those shipped with QuestionMe)."),
+    ] = None,
+    any_signer: Annotated[
+        bool,
+        typer.Option(
+            "--any-signer",
+            help="Also check a file signed by a key QuestionMe does not trust yet (against the "
+            "key it carries); such a file still counts for nothing.",
+        ),
+    ] = False,
+) -> None:
+    """Check published exam files: the signature, the rules, and every answer re-graded
+    against items rebuilt from each run's seed."""
+    from questionme.exams.published import RUNS_DIR, BundleError, read_bundle, regrade
+    from questionme.exams.standing import standings
+
+    paths = list(files) if files else sorted(RUNS_DIR.glob("*.json"))
+    if not paths:
+        typer.echo(tr("No published exam files ship with this QuestionMe yet."))
+        return
+    built_in = _builtin_exams()
+    infos = _infos(built_in)
+    bad = 0
+    for path in paths:
+        try:
+            loaded = read_bundle(
+                path.read_text(encoding="utf-8"), name=path.name, allow_untrusted=any_signer
+            )
+        except (OSError, UnicodeDecodeError, BundleError) as exc:
+            typer.echo(tr("{name}: counts for nothing: {why}", name=path.name, why=exc))
+            bad += 1
+            continue
+        b = loaded.bundle
+        typer.echo(
+            tr(
+                "{name}: {provider} {model} at {endpoint}, signed by {signer} ({holder}), "
+                "made with QuestionMe {version}",
+                name=path.name,
+                provider=b.provider,
+                model=b.model,
+                endpoint=b.endpoint,
+                signer=loaded.signer,
+                holder=loaded.holder
+                or tr("a key QuestionMe does not trust: it counts for nothing"),
+                version=b.questionme_version,
+            )
+        )
+        checked = right = stale = 0
+        problems: list[str] = []
+        for run in b.runs:
+            exam = built_in.get(run.domain)
+            if exam is None:
+                problems.append(
+                    tr(
+                        "{topic} ({run}): this QuestionMe has no built-in exam for the topic, so "
+                        "the run cannot be re-graded",
+                        topic=run.domain.value,
+                        run=run.id,
+                    )
+                )
+                continue
+            g = regrade(run, exam)
+            if not g.current:
+                stale += 1
+                continue
+            checked += g.checked
+            right += g.correct
+            problems += [f"{run.domain.value} ({run.id}): {p}" for p in g.problems]
+        current = [
+            r for r in b.runs if r.domain in infos and r.exam_version == infos[r.domain].version
+        ]
+        on = [d for d, s in standings(current, b.model, infos).items() if s.passed]
+        typer.echo(
+            "  "
+            + tr(
+                "{runs} run(s); {checked} answers re-graded against keys rebuilt from each "
+                "run's seed, {right} right; switches on {on} of {total} topics.",
+                runs=len(b.runs),
+                checked=checked,
+                right=right,
+                on=len(on),
+                total=len(infos),
+            )
+        )
+        if stale:
+            typer.echo(
+                "  "
+                + tr(
+                    "{count} run(s) are on an earlier version of their exam: they no longer "
+                    "count and were not re-graded.",
+                    count=stale,
+                )
+            )
+        for problem in problems:
+            typer.echo("  " + tr("does not match: {problem}", problem=problem), err=True)
+        if problems:
+            bad += 1
+    if bad:
+        raise typer.Exit(1)

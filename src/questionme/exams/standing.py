@@ -21,6 +21,10 @@ Two parts:
   over all questions) is at or above the pass mark. A lucky run no longer switches a topic
   on for good, and a later poor run can switch it off again. Short try-outs
   (``exams run --items N``) are kept but never count.
+* **Published runs count too.** Runs shipped with QuestionMe for the same model, server and
+  exam (:mod:`questionme.exams.published`) are pooled with your own, so a popular model
+  needs no exams of your own. Every place that asks which topics are on reads runs through
+  :func:`questionme.exams.published.exam_rows`.
 
 Runs recorded before exams were fingerprinted have no ``exam_version`` and do not count.
 An exam this module cannot fingerprint (a test fake) has no version, and every run counts.
@@ -259,6 +263,8 @@ class Standing:
     """Runs shorter than the exam (``--items N``)."""
     others: tuple[str, ...] = field(default=())
     """Other exact versions of the model with runs that count, not pooled with this one."""
+    published: int = 0
+    """How many of the pooled runs were published with QuestionMe rather than taken here."""
 
     @property
     def runs(self) -> int:
@@ -287,6 +293,11 @@ class Standing:
                 else tr("not taken")
             )
             return text + older
+        published = ""
+        if self.published == self.runs:
+            published = tr("; published with QuestionMe")
+        elif self.published:
+            published = tr("; {count} of them published with QuestionMe", count=self.published)
         return (
             tr(
                 "{state} ({correct}/{total} over {runs}, needs {threshold})",
@@ -296,6 +307,7 @@ class Standing:
                 runs=_runs(self.runs, "full run"),
                 threshold=f"{self.threshold:.0%}",
             )
+            + published
             + older
         )
 
@@ -328,6 +340,7 @@ def standing(
     score reaches the pass mark (the current exam's, or the runs' own when ``exam`` is not
     known), and the standing shown is that version's, else the best-scoring one's.
     """
+    from questionme.exams.published import PublishedRun, published_count
     from questionme.review.loop import is_version_of
 
     groups: dict[str, list[ExamResult]] = {}
@@ -336,10 +349,11 @@ def standing(
         if r.domain != domain or not is_version_of(r.model, model):
             continue
         if exam is not None and exam.version is not None and r.exam_version != exam.version:
-            older += 1
+            # A published run on an earlier exam is not one you took or can take again.
+            older += not isinstance(r, PublishedRun)
             continue
         if not r.full_length:
-            tryouts += 1
+            tryouts += not isinstance(r, PublishedRun)
             continue
         groups.setdefault(r.model, []).append(r)
     default_threshold = exam.threshold if exam is not None else 0.8
@@ -358,6 +372,7 @@ def standing(
                 model=exact,
                 result_ids=tuple(r.id for r in sorted(runs, key=lambda r: r.created_at)),
                 latest=max(r.created_at for r in runs),
+                published=published_count(runs),
             )
         )
     if not candidates:
@@ -378,6 +393,7 @@ def standing(
         older=older,
         tryouts=tryouts,
         others=others,
+        published=best.published,
     )
 
 
@@ -393,20 +409,32 @@ def standings(
     return {d: standing(rows, d, model, exam=exams.get(d)) for d in wanted}
 
 
-def on_for(store: Any, provider: str, model: str, exams: Mapping[Domain, ExamInfo]) -> set[Domain]:
-    """The topics among ``exams`` switched on for ``model`` in ``store``."""
-    rows = list(store.exam_results.find(provider=provider))
+def on_for(
+    store: Any,
+    provider: str,
+    model: str,
+    exams: Mapping[Domain, ExamInfo],
+    settings: Any = None,
+) -> set[Domain]:
+    """The topics among ``exams`` switched on for ``model``: its runs in ``store`` and the
+    published runs that count under ``settings`` (none without settings)."""
+    from questionme.exams.published import exam_rows
+
+    rows = exam_rows(store, provider, settings)
     return {d for d, s in standings(rows, model, exams).items() if s.passed}
 
 
 def on_for_all(
-    store: Any, models: Sequence[tuple[str, str]], exams: Mapping[Domain, ExamInfo]
+    store: Any,
+    models: Sequence[tuple[str, str]],
+    exams: Mapping[Domain, ExamInfo],
+    settings: Any = None,
 ) -> set[Domain]:
     """The topics among ``exams`` switched on for every one of ``models`` (provider, model):
     what a review that uses all of them inspects."""
     out: set[Domain] | None = None
     for provider, model in models:
-        on = on_for(store, provider, model, exams)
+        on = on_for(store, provider, model, exams, settings)
         out = on if out is None else out & on
     return out or set()
 

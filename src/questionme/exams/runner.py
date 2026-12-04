@@ -24,7 +24,7 @@ from questionme.models.base import (
     cost_record_for,
 )
 from questionme.packs.base import ExamGrade, ExamItem
-from questionme.schemas import CostRecord, ExamResult
+from questionme.schemas import CostRecord, ExamAnswer, ExamResult
 
 __all__ = ["EXAM_SYSTEM", "ExamRun", "ExamRunAborted", "parse_answer", "run_exam"]
 
@@ -95,7 +95,8 @@ async def run_exam(
     items: Sequence[ExamItem] | None = None,
     max_tokens: int = EXAM_MAX_TOKENS,
 ) -> ExamRun:
-    """Generate (or take) items, ask the model, grade, and build the ExamResult.
+    """Generate (or take) items, ask the model, grade, and build the ExamResult, which keeps
+    every answer and its grade (so the run can be re-graded from its seed).
 
     ``items`` replaces generation, for held-out items loaded from the private repo; the
     result is then marked ``held_out``. A run whose calls reported more than one model
@@ -111,6 +112,7 @@ async def run_exam(
     if not batch:
         raise ValueError("an exam run needs at least one item")
     grades: list[ExamGrade] = []
+    answers: list[ExamAnswer] = []
     costs: list[CostRecord] = []
     versions: set[str] = set()
     try:
@@ -136,7 +138,21 @@ async def run_exam(
                 costs.append(cost_record_for(provider, request, response))
             parsed = response.parsed
             answer = parsed if parsed is not None else parse_answer(response.text)
-            grades.append(grade_answer(item, answer))
+            grade = grade_answer(item, answer)
+            grades.append(grade)
+            answers.append(
+                ExamAnswer(
+                    item_id=item.id,
+                    # Only the keys graded: the rest never change the grade.
+                    answer=(
+                        {k: answer[k] for k in item.expected if k in answer}
+                        if isinstance(answer, dict)
+                        else None
+                    ),
+                    correct=grade.correct,
+                    text=None if isinstance(answer, dict) else (response.text or "")[:1000],
+                )
+            )
     except Exception as exc:
         raise ExamRunAborted(f"exam run stopped after {len(costs)} calls: {exc}", costs) from exc
     if len(versions) != 1:
@@ -161,5 +177,6 @@ async def run_exam(
         items_required=exam.items_per_run,
         exam_version=exam_version(exam),
         cost_record_ids=[c.id for c in costs],
+        answers=answers,
     )
     return ExamRun(result=result, items=batch, grades=grades, cost_records=costs)
