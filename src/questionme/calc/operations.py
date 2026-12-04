@@ -130,7 +130,8 @@ class WashSaleOutput(CalcOutput):
 def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
     """Flag losses disallowed because the same security was bought within the window
     before or after the sale, in any account. Each replacement share is used once, and the
-    disallowed loss is added to its basis (except in tax-deferred accounts)."""
+    disallowed loss is added to its basis (except in tax-deferred accounts). Shares left
+    from the same purchase as the shares sold are not replacements (Rev. Rul. 56-602)."""
     order = sorted(range(len(inputs.trades)), key=lambda i: (inputs.trades[i].date, i))
     trades = [inputs.trades[i] for i in order]
     deferred = {a.lower() for a in inputs.tax_deferred_accounts}
@@ -158,6 +159,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             )
         left = t.quantity
         basis = 0.0
+        sold_from: set[int] = set()
         for lot in lots[key]:
             if left <= 1e-12:
                 break
@@ -165,6 +167,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             basis += take * lot[2]
             lot[1] -= take
             left -= take
+            sold_from.add(int(lot[0]))
         lots[key] = [lot for lot in lots[key] if lot[1] > 1e-12]
         loss = basis - t.quantity * t.price
         if loss <= 0:
@@ -179,6 +182,10 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
             if need <= 1e-12:
                 break
             if b.side != "buy" or b.symbol != t.symbol or not lo <= b.date <= hi:
+                continue
+            if j in sold_from:
+                # Rev. Rul. 56-602: the rest of the purchase the sold shares came from is
+                # not a replacement for them.
                 continue
             add = 0.0 if b.account.lower() in deferred else per_share
             took = 0.0

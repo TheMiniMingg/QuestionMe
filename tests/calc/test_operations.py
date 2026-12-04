@@ -509,3 +509,22 @@ def test_pattern_day_trader_applies_the_six_percent_test() -> None:
     assert out["flagged"] is False
     quiet = {d: 10 for d in busy}
     assert run("account.pattern_day_trader", {**base, "total_trades": quiet})["flagged"] is True
+
+
+def test_wash_sale_rest_of_the_same_purchase_is_not_a_replacement() -> None:
+    # Rev. Rul. 56-602: selling part of one purchase at a loss within 30 days of buying it
+    # is not a wash sale on account of the shares kept from that purchase.
+    trades = [
+        {"date": "2025-01-02", "symbol": "X", "side": "buy", "quantity": 200, "price": 50},
+        {"date": "2025-01-10", "symbol": "X", "side": "sell", "quantity": 100, "price": 40},
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["total_loss"] == pytest.approx(1000)
+    assert out["disallowed_loss"] == 0
+    assert out["wash_sales"] == 0
+    # A separate purchase inside the window still washes the loss.
+    trades.insert(
+        1, {"date": "2025-01-05", "symbol": "X", "side": "buy", "quantity": 100, "price": 45}
+    )
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["disallowed_loss"] == pytest.approx(1000)
