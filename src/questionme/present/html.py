@@ -170,7 +170,7 @@ def where_fragment(
             extras.append(f"<code>{_e(p.path_line)}</code>")
         if p.revision and p.kind == "file":
             extras.append(_e(tr("as read at {revision}", revision=p.revision[:12])))
-        why = f' <span class="why">({_e(tr(p.why))})</span>' if p.why else ""
+        why = f'<span class="why">{_e(tr(" ({detail})", detail=tr(p.why)))}</span>' if p.why else ""
         alt = f'<br><span class="alt">{" · ".join(extras)}</span>' if extras else ""
         items.append(f"<li>{head}{why}{alt}</li>")
     return (
@@ -222,8 +222,26 @@ def question_fragment(
         f"<dl>{dl}</dl>"
         + (f"<dt>{_e(tr('Figures'))}</dt><ul>{figures}</ul>" if figures else "")
         + f'<div class="src">{status}</div>'
-        "</section>"
+        + check_line(q)
+        + "</section>"
     )
+
+
+def check_line(q: Question) -> str:
+    """Which pack check raised the question, with what it looks for: names the topic the
+    question addresses, and where its thresholds are documented (``docs/thresholds.md``)."""
+    check_id = q.provenance.check_id
+    if not check_id:
+        return ""
+    from questionme.packs.loader import check_title
+
+    title = check_title(check_id)
+    text = (
+        tr("From check {id}: {title}", id="\x00", title=title)
+        if title
+        else tr("From check {id}", id="\x00")
+    )
+    return '<div class="src">' + _e(text).replace("\x00", f"<code>{_e(check_id)}</code>") + "</div>"
 
 
 def page(

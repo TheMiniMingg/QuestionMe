@@ -2993,10 +2993,11 @@ MESSAGES: dict[str, str] = {
     ),
     "Lines {start} to {end} of {total}, as the file is now (it may have changed since the "
     "review).": "共 {total} 行中的第 {start} 至 {end} 行，为文件当前内容（评审之后可能已有改动）。",
-    "QuestionMe cannot read this file now: it is outside the folders and repositories your "
-    "settings let it read, or it has moved. Open it with the links above.": (
-        "QuestionMe 现在无法读取这个文件：它不在设置允许读取的文件夹和代码仓库中，或者已被移动。"
-        "请用上面的链接打开。"
+    "QuestionMe cannot show this file's lines now: it is outside the folders and repositories "
+    "your settings let it read, it has moved, or it is not text. Open it with the links "
+    "above.": (
+        "QuestionMe 现在无法显示这个文件的内容：它不在设置允许读取的文件夹和代码仓库中、"
+        "已被移动，或者不是文本文件。请用上面的链接打开。"
     ),
     "Question:": "问题：",
     "Context": "上下文",
@@ -3043,4 +3044,9 @@ MESSAGES: dict[str, str] = {
     "confirmed": "已证实",
     "contradicted": "与证据矛盾",
     "out of date": "已过时",
+    "what it asks about": "问题所指的内容",
+    "From check {id}: {title}": "来自检查项 {id}：{title}",
+    "From check {id}": "来自检查项 {id}",
+    "from check {id}: {title}": "来自检查项 {id}：{title}",
+    "from check {id}": "来自检查项 {id}",
 }

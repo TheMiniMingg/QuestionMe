@@ -154,8 +154,20 @@ def _lines_label(lines: tuple[int, int] | None) -> str:
     return tr(", line {line}", line=a) if a == b else tr(", lines {start} to {end}", start=a, end=b)
 
 
-def _short_path(path: str, limit: int = LABEL_CHARS - 20) -> str:
-    return path if len(path) <= limit else "…" + path[-(limit - 1) :]
+def _short_path(path: str, limit: int = LABEL_CHARS - 30) -> str:
+    """``path`` cut from the left at a folder boundary, so the file name and the folders
+    nearest it show whole (``…/strategies/signal.py``), never half a folder name."""
+    if len(path) <= limit:
+        return path
+    parts = path.split("/")
+    kept = parts[-1]
+    for part in reversed(parts[:-1]):
+        if len(kept) + len(part) + 3 > limit:
+            break
+        kept = f"{part}/{kept}"
+    if len(kept) + 2 > limit:  # one very long file name: its end, which has the extension
+        return "…" + kept[-(limit - 1) :]
+    return "…/" + kept
 
 
 def _file_url(path: str) -> str | None:
@@ -453,6 +465,7 @@ def place_for(locator: str, lines: tuple[int, int] | None = None, *, why: str = 
 # --------------------------------------------------------------------------------------
 
 WHY_MARKED = N_("the marked lines")
+WHY_ASKED = N_("what it asks about")
 WHY_SHOWN = N_("the data shown")
 WHY_EVIDENCE = N_("evidence it rests on")
 WHY_TARGET = N_("what was reviewed")
@@ -462,10 +475,16 @@ def _add(out: list[Place], place: Place | None) -> None:
     if place is None:
         return
     for i, have in enumerate(out):
-        if have.locator == place.locator:
-            # One locator, one entry: the precise one (with lines) wins.
-            if have.lines is None and place.lines is not None:
-                out[i] = place
+        if have.locator != place.locator or have.lines == place.lines:
+            if have.locator == place.locator:
+                return  # the same place again
+            continue
+        # One file named with and without lines: the precise entry stays, once. Different
+        # lines in one file are different places.
+        if have.lines is None:
+            out[i] = place
+            return
+        if place.lines is None:
             return
     out.append(place)
 
@@ -489,8 +508,14 @@ def presentation_places(presentation: Any) -> list[Place]:
 
 def question_places(store: Any, question: Any, *, limit: int = MAX_PLACES) -> list[Place]:
     """Where ``question`` points, most precise first: the lines its code excerpt marks, the
-    data its picture shows, the sources of the evidence it cites, then its target."""
-    out = presentation_places(question.presentation)
+    places it names (``points``), the data its picture shows, the sources of the evidence it
+    cites, then its target."""
+    shown = presentation_places(question.presentation)
+    out = [p for p in shown if p.why == WHY_MARKED]
+    for point in getattr(question, "points", None) or []:
+        _add(out, place_for(point.locator, point.lines, why=WHY_ASKED))
+    for place in shown:
+        _add(out, place)
     for eid in question.evidence_ids:
         ev = store.evidence.get(eid)
         if ev is None:

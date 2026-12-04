@@ -253,6 +253,17 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         parts.append(tr("about {name}", name=q["target_name"]))
     if parts:
         typer.echo("    " + " · ".join(parts))
+    check = q.get("check")
+    if check:
+        title = check.get("title")
+        typer.echo(
+            "    "
+            + (
+                tr("from check {id}: {title}", id=check["id"], title=title)
+                if title
+                else tr("from check {id}", id=check["id"])
+            )
+        )
     if q.get("your_priorities"):
         typer.echo(
             "    "

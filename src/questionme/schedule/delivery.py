@@ -319,7 +319,8 @@ def visual_lines(q: Question, base: Path | None = None, places: Sequence[Place] 
             "   - "
             + tr(
                 "Picture: [open the page]({url}) or {command}",
-                url=written.html_url,
+                # In <>, so a ")" or space in the data folder's path cannot end the link.
+                url=f"<{written.html_url}>",
                 command=show,
             )
         )
@@ -346,7 +347,7 @@ def where_line(places: Sequence[Place]) -> str | None:
         label = _md_text(_short(p.label, 120))
         part = f"[{label}](<{p.url}>)" if p.url else label
         if p.path_line:
-            part += f" (`{p.path_line.replace('`', '')}`)"
+            part += tr(" ({detail})", detail=f"`{p.path_line.replace('`', '')}`")
         parts.append(part)
     if not parts:
         return None

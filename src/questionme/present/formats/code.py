@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import html
-from typing import Any
+from typing import Any, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from questionme.i18n import N_, tr
 from questionme.present import style
@@ -20,6 +20,8 @@ from questionme.present.formats.base import (
 
 MAX_LINES = 40
 LINE_CHARS = 200
+#: Lines shown either side of found lines when the excerpt is placed by code.
+AROUND = 4
 
 
 def file_label(locator: str, limit: int = 70) -> str:
@@ -38,10 +40,21 @@ def file_label(locator: str, limit: int = 70) -> str:
 class CodeRequest(RequestModel):
     ref: str
     """A fetched text item (a file, a diff)."""
-    start: int = Field(ge=1)
-    end: int = Field(ge=1)
-    mark: list[int] = Field(min_length=1, max_length=8)
+    start: int | None = Field(default=None, ge=1)
+    end: int | None = Field(default=None, ge=1)
+    mark: list[int] = Field(default_factory=list, max_length=8)
     """Line numbers (1-based, within start..end) the question is about."""
+    mark_text: list[str] = Field(default_factory=list, max_length=8)
+    """The text of each line in question, copied exactly. Code finds the lines (a number
+    the model counted is often off by one), so these win over ``mark``."""
+
+    @model_validator(mode="after")
+    def _something_marked(self) -> Self:
+        if not self.mark and not self.mark_text:
+            raise ValueError("mark or mark_text names the lines in question")
+        if not self.mark_text and (self.start is None or self.end is None):
+            raise ValueError("start and end are needed with line numbers alone")
+        return self
 
 
 class CodeSpec(SpecModel):
@@ -61,8 +74,10 @@ class CodeHandler(FormatHandler):
         "off-by-one, a timestamp used before it exists, a changed threshold."
     )
     request_help = (
-        '{"ref": ref of a fetched text item, "start": first line, "end": last line (at most '
-        '40 lines), "mark": [line numbers in question]}'
+        '{"ref": ref of a fetched text item, "mark_text": [the text of each line in question, '
+        'copied exactly], optionally "start" and "end" (first and last line, at most 40)}. '
+        "Code finds the marked lines by their text; line numbers you count yourself are "
+        'often off by one ("mark": [numbers] works only with start and end).'
     )
     request_model = CodeRequest
     spec_model = CodeSpec
@@ -71,18 +86,29 @@ class CodeHandler(FormatHandler):
         req: CodeRequest = request
         text = data.text_of(req.ref)
         all_lines = text.splitlines()
-        if req.end < req.start:
+        start, end, mark = req.start, req.end, list(req.mark)
+        if req.mark_text:
+            mark = self._found(text, req)
+            if start is None or end is None or not all(start <= m <= end for m in mark):
+                # Placed by code around the lines found, never a window that misses them.
+                start = max(1, min(mark) - AROUND)
+                end = min(len(all_lines), max(mark) + AROUND)
+            if end - start + 1 > MAX_LINES:
+                raise PresentationError(f"the marked lines span more than {MAX_LINES} lines")
+        if start is None or end is None:  # CodeRequest needs them without mark_text
+            raise PresentationError("start and end are needed with line numbers alone")
+        if end < start:
             raise PresentationError("end is before start")
-        if req.end > len(all_lines):
-            raise PresentationError(f"the text has {len(all_lines)} lines, not {req.end}")
-        if req.end - req.start + 1 > MAX_LINES:
+        if end > len(all_lines):
+            raise PresentationError(f"the text has {len(all_lines)} lines, not {end}")
+        if end - start + 1 > MAX_LINES:
             raise PresentationError(f"an excerpt shows at most {MAX_LINES} lines")
-        bad = [m for m in req.mark if not req.start <= m <= req.end]
+        bad = [m for m in mark if not start <= m <= end]
         if bad:
             raise PresentationError(f"marked line {bad[0]} is outside the excerpt")
         lines = [
             ln if len(ln) <= LINE_CHARS else ln[: LINE_CHARS - 1] + "…"
-            for ln in all_lines[req.start - 1 : req.end]
+            for ln in all_lines[start - 1 : end]
         ]
         head = text.lstrip()[:200]
         is_diff = head.startswith(("diff --git", "--- ", "@@")) or any(
@@ -91,13 +117,29 @@ class CodeHandler(FormatHandler):
         source = data.source(req.ref)
         spec = CodeSpec(
             locator=source.title or source.ref,
-            start=req.start,
+            start=start,
             lines=lines,
-            marked=sorted(set(req.mark)),
+            marked=sorted(set(mark)),
             is_diff=is_diff,
             total_lines=len(all_lines),
         )
         return Resolved(spec=spec, refs=[source.ref])
+
+    @staticmethod
+    def _found(text: str, req: CodeRequest) -> list[int]:
+        """The lines ``mark_text`` quotes; a number the model gave picks between places that
+        say the same thing."""
+        from questionme.present.lines import LineNotFound, find_lines
+
+        found: set[int] = set()
+        for i, quote in enumerate(req.mark_text):
+            near = req.mark[i] if i < len(req.mark) else req.start
+            try:
+                first, last = find_lines(text, quote, near=near)
+            except LineNotFound as exc:
+                raise PresentationError(f"marked text {quote[:60]!r}: {exc}") from None
+            found.update(range(first, last + 1))
+        return sorted(found)[:8]
 
     def describe(self, spec: Any) -> str:
         s: CodeSpec = spec
