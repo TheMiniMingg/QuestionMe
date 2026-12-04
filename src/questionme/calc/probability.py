@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import warnings as _warnings
 from typing import Literal
 
 import numpy as np
@@ -323,9 +324,13 @@ def power_analysis(inputs: PowerInput) -> PowerOutput:
     else:
         mde = mde_std
     need = None
+    unsolved = False
     if i.effect_size is not None and std_effect(i.effect_size) != 0:
-        need = math.ceil(
-            _scalar(
+        # The solver returns NaN, with a convergence warning, when no sample size it can
+        # reach gives the target power (a tiny effect); the output says so instead.
+        with _warnings.catch_warnings():
+            _warnings.simplefilter("ignore")
+            raw_n = _scalar(
                 eng.solve_power(
                     effect_size=abs(std_effect(i.effect_size)),
                     **{nk: None},
@@ -335,12 +340,20 @@ def power_analysis(inputs: PowerInput) -> PowerOutput:
                     **kw,
                 )
             )
-        )
+        if math.isfinite(raw_n):
+            need = math.ceil(raw_n)
+        else:
+            unsolved = True
     pm = rule = None
     if i.effect_that_matters is not None:
         pm = power_at(i.effect_that_matters)
         rule = pm >= i.target_power
     warnings = []
+    if unsolved:
+        warnings.append(
+            "No practical sample size reaches the target power for this effect size: it is "
+            "too small to detect."
+        )
     if i.observed_p_value is not None and i.observed_p_value >= i.alpha and rule is False:
         warnings.append(
             "Not significant, but the test was underpowered for the effect that matters: "
@@ -758,6 +771,8 @@ def tail_dependence(inputs: TailDependenceInput) -> TailDependenceOutput:
     """Dependence in the tails, not just on average: correlation on the worst days, empirical
     tail dependence, and whether a Gaussian or Student-t copula fits better."""
     x, y = arr(inputs.x), arr(inputs.y)
+    if np.ptp(x) == 0 or np.ptp(y) == 0:
+        raise CalcError("x and y both need some variation")
     n = x.size
     q = inputs.tail_quantile
     u = st.rankdata(x) / (n + 1)

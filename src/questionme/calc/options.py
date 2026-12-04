@@ -748,6 +748,8 @@ def _expected_move(i: ExpectedMoveInput) -> ExpectedMoveOutput:
     sd = i.spot * vol * math.sqrt(t)
     sig = vol * math.sqrt(t)
     dists = []
+    if any(k <= 0 for k in i.strikes):
+        raise CalcError("strikes must be positive")
     for k in i.strikes:
         z = (math.log(k / i.spot) + 0.5 * sig * sig) / sig
         beyond = 1 - _N(z) if k >= i.spot else _N(z)
@@ -998,15 +1000,19 @@ def _touch_prob(s: float, k: float, t: float, mu: float, vol: float) -> float:
     """P(GBM with log drift nu touches k before t), reflection principle."""
     if math.isclose(s, k):
         return 1.0
+    from scipy.special import log_ndtr
+
     nu = mu - 0.5 * vol * vol
     b = math.log(k / s)
     sig = vol * math.sqrt(t)
+    # The second term is a huge exponential times a tiny normal tail when vol is small; add
+    # them in logs (the sum of the exponents is never positive) so neither overflows.
     if b > 0:
-        return float(
-            _N((-b + nu * t) / sig) + math.exp(2 * nu * b / vol**2) * _N((-b - nu * t) / sig)
-        )
+        tail = 2 * nu * b / vol**2 + float(log_ndtr((-b - nu * t) / sig))
+        return float(_N((-b + nu * t) / sig) + math.exp(tail))
     b = -b
-    return float(_N((-b - nu * t) / sig) + math.exp(-2 * nu * b / vol**2) * _N((-b + nu * t) / sig))
+    tail = -2 * nu * b / vol**2 + float(log_ndtr((-b + nu * t) / sig))
+    return float(_N((-b - nu * t) / sig) + math.exp(tail))
 
 
 @calc("options.risk_neutral_probability")

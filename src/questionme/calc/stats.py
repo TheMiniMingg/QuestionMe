@@ -527,10 +527,21 @@ def newey_west_se(x: FloatArray, lags: int) -> float:
 class NeweyWestInput(CalcInput):
     values: Values = Field(min_length=5, max_length=1_000_000)
     lags: int | None = Field(
-        default=None, ge=0, description="Default floor(4 (n/100)^(2/9)); use horizon-1 for overlaps"
+        default=None,
+        ge=0,
+        description=(
+            "Default floor(4 (n/100)^(2/9)). For overlapping windows, the number of later "
+            "observations each one shares periods with (overlap_horizon - 1)"
+        ),
     )
     overlap_horizon: int | None = Field(
-        default=None, ge=1, description="Periods each observation spans; sets lags to horizon-1"
+        default=None,
+        ge=1,
+        description=(
+            "Observations each window spans, counted in sampling steps: the horizon divided by "
+            "the step between window starts, rounded up (a 20-day return sampled every 2 days "
+            "is 10). Sets lags to this minus one"
+        ),
     )
 
 
@@ -563,6 +574,9 @@ def newey_west_tstat(inputs: NeweyWestInput) -> NeweyWestOutput:
     naive = float(x.std(ddof=1) / math.sqrt(n))
     nw = newey_west_se(x, lags)
     m = float(x.mean())
+    # Equal values have a rounding-error spread, not a real one: the t-statistic is undefined.
+    if naive <= 1e-9 * float(np.abs(x).mean()):
+        naive = nw = 0.0
     nw_t = m / nw if nw > 0 else None
     warnings = small_sample_warning(n)
     infl = nw / naive if naive > 0 else None
@@ -1016,11 +1030,16 @@ def brier_score(inputs: ForecastInput) -> BrierOutput:
 # --------------------------------------------------------------------------------------
 
 
+#: Largest cell count: Fisher's exact test slows with the counts (half a second at 1e10,
+#: minutes beyond) and loses precision past about 1e9.
+_MAX_CELL = 100_000_000
+
+
 class ConditionalInput(CalcInput):
-    both: int = Field(ge=0, description="Condition true and outcome true")
-    condition_only: int = Field(ge=0, description="Condition true, outcome false")
-    outcome_only: int = Field(ge=0, description="Condition false, outcome true")
-    neither: int = Field(ge=0)
+    both: int = Field(ge=0, le=_MAX_CELL, description="Condition true and outcome true")
+    condition_only: int = Field(ge=0, le=_MAX_CELL, description="Condition true, outcome false")
+    outcome_only: int = Field(ge=0, le=_MAX_CELL, description="Condition false, outcome true")
+    neither: int = Field(ge=0, le=_MAX_CELL)
     confidence: float = _conf_field()
 
 
@@ -1632,8 +1651,11 @@ def _window_metric(w: np.ndarray, metric: str) -> np.ndarray:
     if metric == "mean":
         return w.mean(axis=1)
     sd = w.std(axis=1, ddof=1)
+    # A window of equal returns has a rounding-error spread (about 1e-18), not a real one:
+    # its Sharpe ratio is undefined, not 1e16.
+    scale = np.abs(w).mean(axis=1)
     with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(sd > 0, w.mean(axis=1) / sd, np.nan)
+        return np.where(sd > 1e-9 * scale, w.mean(axis=1) / sd, np.nan)
 
 
 @calc("stats.window_sensitivity")
@@ -1647,6 +1669,11 @@ def window_sensitivity(inputs: WindowInput) -> WindowOutput:
         w = np.lib.stride_tricks.sliding_window_view(x, L)
         m = _window_metric(w, inputs.metric)
         m = m[np.isfinite(m)]
+        if m.size == 0:
+            raise CalcError(
+                f"the {inputs.metric} is undefined in every {L}-period window "
+                "(for example, returns with no variation)"
+            )
         rows.append(
             WindowRow(
                 length=L,

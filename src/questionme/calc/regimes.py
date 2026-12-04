@@ -78,6 +78,8 @@ def regime_split(inputs: RegimeSplitInput) -> RegimeSplitOutput:
     for lab in dict.fromkeys(inputs.labels):  # first-seen order
         v = x[labels == lab]
         sd = float(v.std(ddof=1)) if v.size > 1 else None
+        if sd is not None and sd <= 1e-9 * float(np.abs(v).mean()):
+            sd = 0.0  # equal values: a rounding-error spread, so no t-statistic
         rows.append(
             RegimeStats(
                 label=lab,

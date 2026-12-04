@@ -77,3 +77,57 @@ with the static checks, the audit hook and labelled results.
   say so.
 * At zero volatility the Black-Scholes warning says "Greeks are 0"; delta is the 0 or 1 of
   the payoff.
+
+## Pass 2
+
+An independent second pass, after pass 1 merged (#50). Method: re-checked every pass 1 fix
+on merged main; fuzzed all 258 calculation examples (each number scaled by 0, -1, 1e-9,
+1e-6, 0.5, 2, 10, 1e6 and 1e12, each list zeroed, made constant, negated, scaled by 1e12,
+cut to two values and set to 1e300, with a 15-second cap per call); ran every constant-series
+example looking for absurd outputs; built every exam family (192) with 30 seeds; re-read the
+derivatives, probability, math and numerical methods, fixed income, macro, backtesting,
+portfolio risk and valuation exam generators against the calculations that key them; and
+probed the model-written code checks with every public, private and test module the allowed
+libraries ship.
+
+### Pass 1 fixes, verified
+
+All held on merged main: rho against a finite difference in 300 random Black-Scholes cases
+(r = q included) and Black-76 rho = -t x price; 100 random bonds (monthly to annual, 0.1 to
+30 years) round-trip from clean price to yield within 1e-8, with DV01 matching modified
+duration x price; the exit-multiple and growth DCF timings; FIN-MN-013 clear on a clean
+truncated chain and triggered by a broken spread bound, run end to end from the calculation;
+findings from model-written numbers labelled, tested ones not.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | Exam MA-EX-07, `macro.seasonal_check` | "Mostly seasonal" was keyed on the absolute seasonal share, so when the usual seasonal move ran against the latest change (share below -0.5, 35 of 400 seeds) the key said the season explained the change, when the change was news and larger after adjustment. The calculation's warning said the same ("explains much of this change"). | The key is share > 0.5; the warning separates a seasonal move with the change from one against it ("the seasonally adjusted change is larger than the raw one"). FIN-MA-008 keeps its absolute value on purpose: either sign means an unadjusted change misleads. |
+| 2 | Low | Exam PS-EX-03, `stats.newey_west_tstat` | For a 20-day forward return sampled every other day, the key used 19 Newey-West lags (the horizon in days) where each observation overlaps only the next 9 (ceil(horizon / step) - 1), in about a third of the items. The calculation's `overlap_horizon` did not say which unit it counts. | The item keys the overlap in observations and states the rule; `overlap_horizon` says it counts sampling steps, with that example. |
+| 3 | Low | `rates.bond_analytics` | Solving for the yield from a price crashed with `ZeroDivisionError` for long monthly bonds (a 30-year monthly bond at 95): the search started at -99% a period, where discount factors underflow to zero. An unreachable price gave a bare scipy error. | The search covers the yields the input accepts (-50% to 500%) and says so when no yield in that range fits the price. |
+| 4 | Low | `stats.conditional_vs_base_rate` | Fisher's exact test ran for minutes on cell counts near 1e13 (the fuzz run stalled there), and loses precision beyond about 1e9. | Each count is capped at 100 million. |
+| 5 | Low | Nine calculations | Degenerate inputs raised bare Python errors (division by zero, "math domain error", numpy shape errors) instead of a message a person can act on, against the registry's own rule: a zero strike (`options.expected_move`), step counts below 2 (`options.tree_convergence`), rows of unequal length (`risk.stress_correlation`), a constant series (`stats.tail_dependence`, `timeseries.cointegration`), a metric undefined in every window (`stats.window_sensitivity`), a negative ARIMA order, an effect too small for any sample size (`stats.power_analysis`, now no sample size and a warning), and a volatility below about 1e-4 in the touch probability (`options.risk_neutral_probability`, which overflowed). | Each raises a CalcError naming the problem, or returns no value with a warning. The touch probability adds its reflection term in logs; it matches the old formula to 4e-16 on 2,000 ordinary cases and gives 0 or 1 as the volatility goes to zero. |
+| 6 | Low | `regression.ols`, `regression.factor_regression`, `stats.newey_west_tstat`, `regimes.regime_split`, `stats.window_sensitivity` | A constant series (a fixed daily accrual, a stale feed) has a rounding-error spread, which gave t-statistics and Sharpe ratios near 1e16; a check would read them as overwhelming significance. | A spread below 1e-9 of the values' size counts as none: the statistic is undefined (no value), and OLS says the fit is exact. |
+| 7 | Low | Model-written code checks | The static check let model code import private modules and test suites, which hand out file access and reflection under names it did not know (`numpy.lib._datasource.open` reads any file; `pandas._testing`, `scipy.conftest`), and public modules re-export `operator`, `inspect`, `pathlib.Path`, `tempfile` and `webbrowser` (`numpy.ma.core.operator.attrgetter` steps around every attribute check). The OS layer still held in strict mode (private folders hidden, no writes outside scratch, no network or processes), so nothing private was reachable: this was the second layer only. | Imports written in model code may not name a private module or a test suite, and those names are refused as attributes. The runtime import hook keeps its old rule, because numpy's C code imports its private modules on the model code's behalf (`numpy._core._methods`); applying the new rule there broke the strict-sandbox test. |
+
+Also added for the wave 2 pack audit: `process.decision_quality` outputs
+`reviews_disagreeing`, the count its outcome-bias share is taken over, so FIN-OP-004 can ask
+for enough disagreeing reviews before reading the share.
+
+### Checked and sound
+
+The 192 exam families built with 30 seeds each: no crash, no family ran out of retries, no
+non-finite key. The keys of the derivatives, probability, math and numerical methods, fixed
+income, macro, backtesting, portfolio risk and valuation exams match their prompts (for
+example the QP budget multiplier is 2 x variance, as "for the objective w'Sw" implies; the fed
+funds futures day count matches the effective-date convention; the expected-shortfall
+constants are the normal ones; the fund recovery time is D x dy / (y0 + dy)).
+
+### Notes, not changed
+
+* `linalg.covariance_shrinkage`, `regression.factor_regression`, `timeseries.garch` and
+  `timeseries.vol_clustering_test` still fail with library errors when values are near 1e300,
+  where the libraries overflow internally. No market series is that large.
+* Several statsmodels test modules write files into the working directory when they are
+  imported (seen during the module scan): one more reason model code may not import them.

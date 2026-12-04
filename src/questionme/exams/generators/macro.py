@@ -365,7 +365,8 @@ def seasonal(ctx: GenContext) -> ItemDraft:
     vals = [round(100 * v, 2) for v in vals]
     out = ctx.calc("macro.seasonal_check", {"values": vals, "first_month": first_month})
     latest = MONTHS[int(out["latest_month"]) - 1]
-    explained = bool(abs(out["seasonal_share_of_change"] or 0) > 0.5)
+    # A negative share is a seasonal move against the change: it explains none of it.
+    explained = bool((out["seasonal_share_of_change"] or 0) > 0.5)
     return ItemDraft(
         prompt=(
             f"An unadjusted monthly series is listed below, oldest first; the first value is "

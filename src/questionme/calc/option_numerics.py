@@ -81,6 +81,8 @@ def tree_convergence(inputs: TreeConvergenceInput) -> TreeConvergenceOutput:
     step count that holds the price within half a tick."""
     i = inputs
     steps = sorted(set(i.step_counts))
+    if steps[0] < 2:
+        raise CalcError("step counts must be at least 2")
     if steps[-1] > 5000:
         raise CalcError("step counts above 5000 are not supported")
 
