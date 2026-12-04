@@ -53,9 +53,9 @@ def _steps_of(settings: Any, choice: Any) -> str:
 
 def _exam_packs(only: list[str] | None) -> list[Any]:
     from questionme.exams.framework import PackExam
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import exam_packs, load_installed
 
-    packs = [p for p in load_packs() if isinstance(p.exam(), PackExam)]
+    packs = [p for p in exam_packs(load_installed()) if isinstance(p.exam(), PackExam)]
     if only:
         unknown = sorted(set(only) - {p.id for p in packs})
         if unknown:

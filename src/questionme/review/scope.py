@@ -62,6 +62,20 @@ def _pack_domains() -> dict[str, Domain]:
     return out
 
 
+def _own_pack_domains() -> dict[str, Domain]:
+    """Pack id -> domain for the user's own packs (``questionme packs add-folder``)."""
+    try:
+        from questionme.config.settings import load_settings
+        from questionme.packs.configured import load_installed
+
+        settings = load_settings()
+        if not settings.packs.dirs:
+            return {}
+        return {p.id: p.domain for p in load_installed(settings)}
+    except Exception:  # broken settings or packs: only the built-in ids
+        return {}
+
+
 def _key(text: str) -> str:
     return "_".join(text.strip().lower().replace("-", " ").split())
 
@@ -80,7 +94,7 @@ def resolve_domain(text: str) -> Domain:
         for d, info in DOMAIN_INFO.items():
             if info.number == int(key):
                 return d
-    found = _pack_domains().get(key)
+    found = _pack_domains().get(key) or _own_pack_domains().get(key)
     if found is not None:
         return found
     raise ScopeError(

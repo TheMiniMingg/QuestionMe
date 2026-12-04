@@ -43,6 +43,7 @@ NAMES = (
     N_("Reviews"),
     N_("Exams"),
     N_("Thresholds"),
+    N_("Packs"),
     N_("Mingstreet"),
     N_("Claude"),
     N_("Scheduler"),
@@ -81,6 +82,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _exams,
         _thresholds,
         _source_policies,
+        _packs,
         _mingstreet,
         _watching,
         _claude,
@@ -407,7 +409,7 @@ def _exams(ctx: Context) -> Check | None:
 
 
 def _thresholds(ctx: Context) -> Check:
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import load_installed
     from questionme.packs.thresholds import override_problems
 
     mine = _settings(ctx).thresholds
@@ -416,7 +418,7 @@ def _thresholds(ctx: Context) -> Check:
             "Thresholds", "ok", tr("all at the pack defaults (`questionme thresholds list`)")
         )
     count = sum(len(v) for v in mine.values())
-    problems = override_problems(load_packs(), mine)
+    problems = override_problems(load_installed(_settings(ctx)), mine)
     if problems:
         first = problems[0].split(":")[0].split()
         return Check(
@@ -468,6 +470,54 @@ def _source_policies(ctx: Context) -> Check | None:
         "ok",
         list_sep().join(
             f"{key} {policy.value}" for key, policy in sorted(settings.source_policies.items())
+        ),
+    )
+
+
+def _packs(ctx: Context) -> Check | None:
+    """Your own pack folders and the packs and checks you turned off (nothing to say when
+    every review uses the built-in packs as they ship)."""
+    from questionme.packs.configured import inspect_installed, turned_off
+
+    mine = _settings(ctx).packs
+    if not mine.dirs and not mine.off:
+        return None
+    found = inspect_installed(mine.dirs)
+    on, unknown = turned_off(found.packs, mine.off)
+    if found.problems:
+        return Check(
+            "Packs",
+            "warn",
+            tr(
+                "{count} of your packs or pack folders could not be used, so reviews leave "
+                "them out: {problems}",
+                count=len(found.problems),
+                problems=item_sep().join(f"{f}: {why}" for f, why in found.problems),
+            ),
+            "questionme packs list",
+        )
+    if unknown:
+        return Check(
+            "Packs",
+            "warn",
+            tr(
+                "you turned off {names}, but no installed pack or check has that name",
+                names=list_sep().join(unknown),
+            ),
+            f"questionme packs on {' '.join(unknown)}",
+        )
+    total = {p.id: len(p.checks()) for p in found.packs}
+    checks_off = sum(total[p.id] - len(p.checks()) for p in on)
+    return Check(
+        "Packs",
+        "ok",
+        tr(
+            "{on} of {count} packs on, {own} of your own, {checks} check(s) off "
+            "(`questionme packs list`)",
+            on=len(on),
+            count=len(found.packs),
+            own=len(found.own),
+            checks=checks_off,
         ),
     )
 

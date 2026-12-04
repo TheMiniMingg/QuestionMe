@@ -186,6 +186,11 @@ it used. A setting that no check has any more (a pack update renamed it) is skip
 flagged by `questionme doctor`. The PR check reads the same map from `[packs.thresholds]`
 in its config ([pr-check.md](pr-check.md)).
 
+A check that never fits your work can be turned off instead, alone or with its whole pack:
+`questionme packs off FIN-FA-002` (or `questionme packs off fundamentals`). Packs of your
+own, and edited copies of the built-in ones, join with `questionme packs add-folder`
+([packs.md](packs.md#turning-packs-on-or-off-and-packs-of-your-own)).
+
 ## What a review covers, and a preview before it starts
 
 **Scope.** You decide which topics and files a review may look at. For one review:

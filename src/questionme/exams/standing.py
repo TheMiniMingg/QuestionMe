@@ -91,15 +91,50 @@ def exam_version(exam: Any) -> str | None:
         return None
     spec = exam.pack.exam_spec
     gens = {f.id: exam._gens[f.id] for f in spec.families if f.id in exam._gens}
+    own = _own_pack_files(exam.pack)
     key = (
         exam.pack.ref,
-        str(getattr(exam.pack, "root", "")),
+        str(getattr(exam.pack, "path", "")),
         tuple(sorted((fid, id(fn)) for fid, fn in gens.items())),
+        tuple((name, len(data)) for name, data in own),
+        hashlib.sha256(b"".join(data for _, data in own)).hexdigest() if own else "",
     )
     cached = _CACHE.get(key)
     if cached is None:
         cached = _CACHE[key] = _fingerprint(exam, gens)
     return cached
+
+
+#: A pack of the user's own is read whole into its exam's fingerprint; past this size the
+#: rest of a file is left out (packs are a few hundred KB at most).
+OWN_PACK_FILE_LIMIT = 2_000_000
+
+
+def _own_pack_files(pack: Any) -> list[tuple[str, bytes]]:
+    """Every file of a pack from the user's own folders (``[]`` for a built-in pack), so a
+    user's edit to any of its knowledge, checks or exam asks for a new exam run: Roadmap v3's
+    "edit knowledge and checks (versioned, re-examined)"."""
+    from pathlib import Path
+
+    from questionme.packs.configured import is_builtin_folder
+
+    folder = getattr(pack, "path", None)
+    if not isinstance(folder, Path) or not folder.is_dir() or is_builtin_folder(folder):
+        return []
+    out: list[tuple[str, bytes]] = []
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(folder)
+        if not path.is_file() or any(
+            part.startswith(".") or part == "__pycache__" for part in rel.parts
+        ):
+            continue
+        try:
+            with path.open("rb") as fh:
+                data = fh.read(OWN_PACK_FILE_LIMIT)
+        except OSError:
+            data = b"<unreadable>"
+        out.append((rel.as_posix(), data.replace(b"\r\n", b"\n")))
+    return out
 
 
 def _fingerprint(exam: Any, gens: Mapping[str, Any]) -> str:
@@ -151,6 +186,8 @@ def _fingerprint(exam: Any, gens: Mapping[str, Any]) -> str:
         # source parses its whole module, which made this take seconds).
         parts.append((f"calc:{name}", _text(type(found)._fn)))
     parts.append(("system", runner.EXAM_SYSTEM))
+    for name, raw in _own_pack_files(exam.pack):
+        parts.append((f"own-pack:{name}", raw.decode("utf-8", errors="replace")))
     h = hashlib.sha256()
     for label, text in parts:
         data = text.encode("utf-8")
@@ -175,9 +212,19 @@ class ExamInfo:
 
 
 def current_exams(packs: Iterable[Any]) -> dict[Domain, ExamInfo]:
-    """The current exam of each topic among ``packs`` (packs without an exam are left out)."""
+    """The current exam of each topic among ``packs`` (packs without an exam are left out).
+
+    One exam per topic: a built-in pack's (or the user's pack that replaces it, with the
+    same id) wins over a pack the user added to the topic, then the first one found."""
+    from questionme.packs.configured import builtin_ids
+
+    builtin = builtin_ids()
     out: dict[Domain, ExamInfo] = {}
     for pack in packs:
+        pid = str(getattr(pack, "id", pack.domain.value))
+        held = out.get(pack.domain)
+        if held is not None and (held.pack_id in builtin or pid not in builtin):
+            continue
         try:
             exam = pack.exam()
         except Exception:  # a pack whose exam cannot be built has no exam to pass
@@ -185,7 +232,7 @@ def current_exams(packs: Iterable[Any]) -> dict[Domain, ExamInfo]:
         if exam is None:
             continue
         out[pack.domain] = ExamInfo(
-            pack_id=str(getattr(pack, "id", pack.domain.value)),
+            pack_id=pid,
             version=exam_version(exam),
             threshold=float(exam.pass_threshold),
             items_per_run=int(exam.items_per_run),
@@ -365,12 +412,13 @@ def on_for_all(
 
 
 def builtin_exams() -> dict[Domain, ExamInfo]:
-    """:func:`current_exams` of the installed packs (empty when none load)."""
+    """:func:`current_exams` of the installed packs: the built-in ones and the user's own
+    pack folders, including packs turned off (empty when none load)."""
     try:
-        from questionme.packs.loader import load_packs
+        from questionme.packs.configured import load_installed
     except ImportError:  # pragma: no cover - packs always ship today
         return {}
-    return current_exams(load_packs())
+    return current_exams(load_installed())
 
 
 __all__ = [

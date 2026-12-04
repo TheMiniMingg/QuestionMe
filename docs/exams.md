@@ -116,7 +116,13 @@ real model run on the user's own machine with their own key; tests use the mock 
   `questionme exams` show it as due again, and only it needs a new run. The fingerprint
   reads source text, so it is the same on every computer with the same QuestionMe; a
   comment-only edit to one of those files also asks for a new run. A calculation's own
-  helpers and its input and output models are not part of it.
+  helpers and its input and output models are not part of it. For a pack from your own
+  folders ([packs.md](packs.md#turning-packs-on-or-off-and-packs-of-your-own)) the
+  fingerprint also covers every file of the pack, so editing its knowledge or checks asks
+  for a new run too.
+- **One exam per topic.** When a pack of yours adds to a topic, the topic keeps the
+  built-in pack's exam; a pack of yours that replaces the built-in one (same id) brings
+  its own.
 - **Runs are pooled.** All full-length runs of one exact model version on the current exam
   count, the failed ones too: a topic is on while their right answers over their questions
   reach the pass mark. One lucky run cannot switch a topic on for good, and a later poor

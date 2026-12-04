@@ -68,6 +68,10 @@ class EngineConfig:
     model: str
     connectors: Sequence[Connector] = ()
     packs: Sequence[Pack] = ()
+    exam_packs: Sequence[Pack] | None = None
+    """The packs whose exams gate the topics (default: ``packs``). Reviews pass every
+    installed pack here, including those the user turned off, so turning a pack off never
+    changes which exam a topic needs."""
     calc: CalcRegistry | None = None
     sandbox: SandboxRunner | None = None
     model_code: bool = True
@@ -234,7 +238,7 @@ def _exam_policy(store: Store, config: EngineConfig) -> ExamPolicy:
         model,
         also=also,
         required=config.require_exams,
-        packs=config.packs,
+        packs=config.packs if config.exam_packs is None else config.exam_packs,
     )
 
 
@@ -359,6 +363,7 @@ def default_engine_factory(
     )
     connectors += _free_data(settings, secrets)
     calc, sandbox = _calc(settings)
+    installed = _installed_packs(settings)
     return build_engine(
         store,
         review,
@@ -366,7 +371,8 @@ def default_engine_factory(
             provider=gateway.provider(choice.provider),
             model=choice.model,
             connectors=connectors,
-            packs=_optional_packs(settings.thresholds),
+            packs=_review_packs(settings, installed),
+            exam_packs=installed,
             calc=calc,
             sandbox=sandbox,
             gateway=gateway,
@@ -444,6 +450,25 @@ def _optional_packs(thresholds: Mapping[str, Mapping[str, float]] | None = None)
             log.warning("threshold setting skipped: %s", problem)
         packs = list(applied)
     return packs
+
+
+def _installed_packs(settings: Settings) -> list[Pack]:
+    """Every installed pack, on or off: the built-in ones and the user's own folders."""
+    try:
+        from questionme.packs.configured import load_installed
+    except ImportError:  # pragma: no cover - packs always ship today
+        return _optional_packs()
+    return list(load_installed(settings))  # type: ignore[arg-type]
+
+
+def _review_packs(settings: Settings, installed: Sequence[Pack] | None = None) -> list[Pack]:
+    """The packs the user's reviews use: built-in and their own folders, minus the packs
+    and checks they turned off, with their own thresholds (``questionme packs``)."""
+    try:
+        from questionme.packs.configured import review_packs
+    except ImportError:  # pragma: no cover - packs always ship today
+        return _optional_packs(settings.thresholds)
+    return list(review_packs(settings, installed=installed))  # type: ignore[arg-type]
 
 
 def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:

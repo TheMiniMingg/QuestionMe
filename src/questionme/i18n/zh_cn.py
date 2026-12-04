@@ -2074,7 +2074,7 @@ MESSAGES: dict[str, str] = {
     ),
     "Not started.": "未开始。",
     "topics, comma-separated (a slug, number or pack id), or none": (
-        "领域，用逗号分隔（标识名、编号或检查包 id），或 none"
+        "领域，用逗号分隔（标识名、编号或知识包 id），或 none"
     ),
     "file patterns, comma-separated (such as node_modules/*), or none": (
         "文件模式，用逗号分隔（例如 node_modules/*），或 none"
@@ -2123,6 +2123,71 @@ MESSAGES: dict[str, str] = {
     "only files matching: {patterns}": "只读取匹配这些模式的文件：{patterns}",
     "never reads files matching: {patterns}": "从不读取匹配这些模式的文件：{patterns}",
     "looks things up at: {hosts}": "会查询：{hosts}",
+    # Packs on or off, and your own pack folders (`questionme packs`, doctor)
+    "Packs": "知识包",
+    "built-in": "内置",
+    "your folder {folder} (replaces the built-in pack)": "你的文件夹 {folder}（替换内置知识包）",
+    "your folder {folder}": "你的文件夹 {folder}",
+    "{count} checks": "{count} 个检查项",
+    "{on} of {count} checks": "{count} 个检查项中开启 {on} 个",
+    "{on} of {count} pack(s) on. `questionme packs off <pack or check>` turns one off; "
+    "a topic whose pack is off can still be questioned by open reasoning.": (
+        "{count} 个知识包中开启了 {on} 个。用 `questionme packs off <pack or check>` 关闭；"
+        "知识包关闭后，它的领域仍可能通过开放推理被提问。"
+    ),
+    "Left out: {folder}: {why}": "未使用：{folder}：{why}",
+    "Turned off but not installed (reviews skip these): {names}. "
+    "`questionme packs on <name>` removes one.": (
+        "已关闭但未安装（评审会跳过）：{names}。用 `questionme packs on <name>` 移除。"
+    ),
+    "No pack or check named {names} (`questionme packs list` shows the packs, "
+    "`questionme thresholds list` the checks).": (
+        "没有名为 {names} 的知识包或检查项（`questionme packs list` 列出知识包，"
+        "`questionme thresholds list` 列出检查项）。"
+    ),
+    "Already off: {names}.": "已经是关闭状态：{names}。",
+    "Turned off: {names}. Reviews leave them out from the next one.": (
+        "已关闭：{names}。从下一次评审起不再使用。"
+    ),
+    "Their topics can still be questioned by open reasoning; to stop that too: "
+    "`questionme settings set skip-domains <topics>`.": (
+        "它们的领域仍可能通过开放推理被提问；如果也不想这样："
+        "`questionme settings set skip-domains <topics>`。"
+    ),
+    "Turned back on: {names}.": "已重新开启：{names}。",
+    "{checks} stay off while their pack is off (`questionme packs on {pack}`).": (
+        "所属知识包关闭期间，{checks} 仍不会使用（`questionme packs on {pack}`）。"
+    ),
+    "Not turned off, nothing to do: {names}.": "没有关闭，无需操作：{names}。",
+    "{folder} has no pack.toml, and no folder directly in it has one.": (
+        "{folder} 中没有 pack.toml，其下一层的文件夹中也没有。"
+    ),
+    "{folder} is already one of your pack folders.": "{folder} 已经是你的知识包文件夹。",
+    "Not added: {folder}: {why}": "未添加：{folder}：{why}",
+    "Added your pack(s): {ids}.": "已添加你的知识包：{ids}。",
+    "Replacing the built-in pack(s): {ids}. Their topics wait for a new exam run: "
+    "`questionme exams run {ids_args}`.": (
+        "已替换内置知识包：{ids}。它们的领域需要重新进行能力测验："
+        "`questionme exams run {ids_args}`。"
+    ),
+    "{folder} is not one of your pack folders ({folders}).": (
+        "{folder} 不是你的知识包文件夹（{folders}）。"
+    ),
+    "Removed {folder} from your pack folders (the folder itself is untouched). Reviews "
+    "use the built-in pack again for any pack of yours that replaced one.": (
+        "已从你的知识包文件夹中移除 {folder}（文件夹本身未改动）。"
+        "你曾替换的内置知识包会重新用于评审。"
+    ),
+    "{count} of your packs or pack folders could not be used, so reviews leave them out: "
+    "{problems}": "你的知识包或知识包文件夹中有 {count} 个无法使用，评审不会使用它们：{problems}",
+    "you turned off {names}, but no installed pack or check has that name": (
+        "你关闭了 {names}，但已安装的知识包和检查项中没有这个名称"
+    ),
+    "{on} of {count} packs on, {own} of your own, {checks} check(s) off "
+    "(`questionme packs list`)": (
+        "{count} 个知识包中开启 {on} 个，其中 {own} 个是你自己的，另有 {checks} 个检查项已关闭"
+        "（`questionme packs list`）"
+    ),
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (

@@ -234,6 +234,45 @@ class ReviewDefaults(QMModel):
         return ReviewScope(skip_domains=self.skip_domains, skip_paths=self.skip_paths)
 
 
+class PackSettings(QMModel):
+    """Which packs reviews use (Roadmap v3 operator controls: "Packs: turn on or off; edit
+    knowledge and checks"). See :mod:`questionme.packs.configured` and ``questionme packs``."""
+
+    off: list[str] = Field(default_factory=list, max_length=500)
+    """Pack ids (``backtesting``) or single check ids (``FIN-BT-003``) reviews leave out."""
+    dirs: list[str] = Field(default_factory=list, max_length=20)
+    """Folders with packs of the user's own: one pack (it has a ``pack.toml``) or packs one
+    level down. A pack whose id is a built-in one replaces it."""
+
+    @field_validator("off")
+    @classmethod
+    def _clean_off(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            name = value.strip()
+            if not name:
+                continue
+            if len(name) > 100 or any(c.isspace() for c in name):
+                raise ValueError(f"{name[:40]!r} is not a pack or check id")
+            if name not in out:
+                out.append(name)
+        return out
+
+    @field_validator("dirs")
+    @classmethod
+    def _clean_dirs(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            folder = value.strip()
+            if not folder:
+                continue
+            if len(folder) > 1000:
+                raise ValueError("a pack folder path is too long")
+            if folder not in out:
+                out.append(folder)
+        return out
+
+
 #: Free-data connector names a user can switch off (see ``connectors/free_data``).
 FREE_DATA_NAMES = ("fred", "edgar", "treasury", "bls", "bea", "cftc", "finra", "fedreg")
 
@@ -288,6 +327,8 @@ class Settings(QMModel):
     sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
     review: ReviewDefaults = Field(default_factory=ReviewDefaults)
     """The preview before a review starts, and topics and files every review leaves out."""
+    packs: PackSettings = Field(default_factory=PackSettings)
+    """Packs and checks turned off, and folders with packs of the user's own."""
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources
