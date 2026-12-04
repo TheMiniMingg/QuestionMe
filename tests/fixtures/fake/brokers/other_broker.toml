@@ -1,0 +1,13 @@
+[columns]
+date = "Trade Date"
+time = "Time"
+symbol = "Ticker"
+side = "Action"
+quantity = "Qty"
+price = "Fill Price"
+fees = ["Commission", "Fees"]
+trade_id = "Exec ID"
+
+[values]
+buy = ["BOT"]
+sell = ["SLD"]

@@ -1,0 +1,138 @@
+⚠️ Disclaimer: The information provided by this tool is for reference only and does not constitute investment advice. Trading involves risk; please make decisions carefully.
+
+=== Order History ===
+
+[Order Entry 1]
+Client Order ID:  fakeclient1
+Combo Type:       NORMAL
+
+  [Order Details]
+    Client Order ID:    fakeclient1
+    Order ID:           FAKEORD1
+    Symbol:             FAKE
+    Side:               BUY
+    Status:             FILLED
+    Order Type:         LIMIT
+    Instrument Type:    OPTION
+    Total Quantity:     2
+    Filled Quantity:    2
+    Limit Price:        1.65
+    Stop Price:         N/A
+    Filled Price:       1.62
+    Time In Force:      DAY
+    Trading Session:    N/A
+    Place Time:         2026-12-01T09:44:50.000-05:00
+    Place Timestamp:    1796136290000
+    Filled Time:        2026-12-01T09:45:03.000-05:00
+    Filled Timestamp:   1796136303000
+    Position Intent:    BUY_TO_OPEN
+
+    [Option Legs]
+      Leg 1:
+        Symbol:             FAKE
+        Side:               BUY
+        Quantity:           1
+        Option Type:        PUT
+        Option Category:    US_STOCK
+        Option Strategy:    N/A
+        Strike Price:       35
+        Expire Date:        2027-01-15
+        Multiplier:         100
+        Deliverable:        100
+
+[Order Entry 2]
+Client Order ID:  fakeclient2
+Combo Type:       NORMAL
+
+  [Order Details]
+    Client Order ID:    fakeclient2
+    Order ID:           FAKEORD2
+    Symbol:             ZZTP
+    Side:               BUY
+    Status:             FILLED
+    Order Type:         MARKET
+    Instrument Type:    EQUITY
+    Total Quantity:     30
+    Filled Quantity:    30
+    Limit Price:        N/A
+    Stop Price:         N/A
+    Filled Price:       11.98
+    Time In Force:      DAY
+    Trading Session:    N/A
+    Place Time:         2026-12-02T10:00:08.000-05:00
+    Place Timestamp:    N/A
+    Filled Time:        2026-12-02T10:00:09.000-05:00
+    Filled Timestamp:   1796223609000
+
+[Order Entry 3]
+Client Order ID:  fakeclient3
+Combo Type:       NORMAL
+
+  [Order Details]
+    Client Order ID:    fakeclient3
+    Order ID:           FAKEORD3
+    Symbol:             ZZTP
+    Side:               SELL
+    Status:             CANCELLED
+    Order Type:         LIMIT
+    Instrument Type:    EQUITY
+    Total Quantity:     30
+    Filled Quantity:    0
+    Limit Price:        13.00
+    Stop Price:         N/A
+    Filled Price:       N/A
+    Time In Force:      N/A
+    Trading Session:    N/A
+    Place Time:         2026-12-02T11:00:00.000-05:00
+    Place Timestamp:    N/A
+    Filled Time:        N/A
+    Filled Timestamp:   N/A
+
+[Order Entry 4]
+Client Order ID:  fakeclient4
+Combo Type:       NORMAL
+
+  [Order Details]
+    Client Order ID:    fakeclient4
+    Order ID:           FAKEORD4
+    Symbol:             FAKE
+    Side:               BUY
+    Status:             FILLED
+    Order Type:         LIMIT
+    Instrument Type:    OPTION
+    Total Quantity:     1
+    Filled Quantity:    1
+    Limit Price:        N/A
+    Stop Price:         N/A
+    Filled Price:       0.85
+    Time In Force:      N/A
+    Trading Session:    N/A
+    Place Time:         N/A
+    Place Timestamp:    N/A
+    Filled Time:        2026-12-03T10:30:00.000-05:00
+    Filled Timestamp:   1796311800000
+    Position Intent:    BUY_TO_OPEN
+
+    [Option Legs]
+      Leg 1:
+        Symbol:             FAKE
+        Side:               BUY
+        Quantity:           1
+        Option Type:        PUT
+        Option Category:    N/A
+        Option Strategy:    N/A
+        Strike Price:       40
+        Expire Date:        2027-01-15
+        Multiplier:         100
+        Deliverable:        N/A
+      Leg 2:
+        Symbol:             FAKE
+        Side:               SELL
+        Quantity:           1
+        Option Type:        PUT
+        Option Category:    N/A
+        Option Strategy:    N/A
+        Strike Price:       35
+        Expire Date:        2027-01-15
+        Multiplier:         100
+        Deliverable:        N/A

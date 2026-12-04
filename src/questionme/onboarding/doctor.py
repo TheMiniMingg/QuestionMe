@@ -83,6 +83,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _claude,
         _scheduler,
         _notifications,
+        _trades,
         _waiting,
     ):
         try:
@@ -665,6 +666,54 @@ def _notifications(ctx: Context) -> Check:
         "Notifications",
         "ok",
         tr("on{quiet}; only critical items and follow-ups pop up", quiet=quiet),
+    )
+
+
+def _trades(ctx: Context) -> Check:
+    """Whether QuestionMe reads the user's trades (off unless they turned it on)."""
+    trade = _settings(ctx).trade_settings()
+    if not trade.enabled:
+        stored = ""
+        from questionme.brokers.store import TradeStore
+
+        count = TradeStore.open(ctx.base).counts().fills
+        if count:
+            stored = f"; {count} trade(s) read earlier are still stored"
+        return Check(
+            "Trade reading",
+            "off",
+            f"off: no trades are read{stored}",
+            "questionme trades forget" if count else None,
+        )
+    active = trade.active_sources()
+    if not active:
+        return Check("Trade reading", "warn", "on, but every source is turned off",
+                     "questionme trades status")  # fmt: skip
+    names = ", ".join(f"{s.name} ({s.kind})" for s in active)
+    plans = ", ".join(p.name for p in trade.active_plans()) or "none"
+    if any(p.kind != "file" for p in trade.active_plans()):
+        from questionme.brokers.plans import plugin_factories
+
+        installed = plugin_factories()
+        missing = [
+            f"{p.name} ({p.kind})"
+            for p in trade.active_plans()
+            if p.kind != "file" and p.kind not in installed
+        ]
+        if missing:
+            return Check(
+                "Trade reading",
+                "warn",
+                f"on for {names}; plan source {', '.join(missing)} is not installed in "
+                "QuestionMe's environment, so its plans are not compared (updating QuestionMe "
+                "removes added packages)",
+                "install the package that provides it (docs/brokers.md, Plan sources)",
+            )
+    return Check(
+        "Trade reading",
+        "ok",
+        f"on for {names}; plan sources: {plans}. Read-only; turn off with "
+        "`questionme trades disable`",
     )
 
 

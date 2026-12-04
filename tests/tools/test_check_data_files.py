@@ -368,3 +368,144 @@ def test_cli_commits_checks_files_added_in_a_merge_commit(repo: Path) -> None:
     result = run_tool(repo, "--commits", f"{base}..HEAD")
     assert result.returncode == 1
     assert "data.db" in result.stderr
+
+
+# --- broker statements and exports -------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["history.ofx", "Statement.QFX", "x.qbo", "y.qif"])
+def test_broker_statement_files_are_blocked(name: str) -> None:
+    assert any("broker statement" in r for r in check(f"docs/{name}", "anything"))
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("export.txt", "OFXHEADER:100\nDATA:OFXSGML\n<OFX>\n"),
+        ("export", '<?xml version="1.0"?>\n<?OFX OFXHEADER="200"?>\n<OFX></OFX>\n'),
+        ("flex.xml", '<FlexQueryResponse queryName="q" type="AF">\n<FlexStatements count="1">'),
+        ("money.dat", "!Type:Invst\nD12/01/2026\n"),
+    ],
+)
+def test_broker_statements_under_another_name_are_found_by_content(name: str, content: str) -> None:
+    assert any("statement" in r for r in check(f"notes/{name}", content))
+
+
+def test_code_and_docs_that_mention_the_formats_pass() -> None:
+    source = 'if text.startswith("OFXHEADER:"):\n    return "<FlexQueryResponse"\n'
+    assert check("src/questionme/brokers/importers/ofx.py", source) == []
+    assert check("docs/brokers.md", "Look for OFXHEADER: and <OFX> in the file.\n") == []
+
+
+def test_fake_broker_statements_may_live_in_the_fake_folder() -> None:
+    assert check("tests/fixtures/fake/brokers/statement.ofx", "OFXHEADER:100\n<OFX>") == []
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    [
+        "AA" + "PL" + "  270115P00035000",
+        "AA" + "PL" + "270115P00035000",
+        "." + "AA" + "PL" + "270115P35",
+        "-" + "AA" + "PL" + "270115C150",
+        "AA" + "PL" + " 01/15/2027 35.00 P",
+    ],
+)
+def test_option_symbols_count_as_tickers_by_their_root(symbol: str) -> None:
+    csv_text = f"Symbol,TradePrice\n{symbol},1.62\n"
+    assert any("real market data" in r for r in check("exports/flex.csv", csv_text))
+
+
+def test_fake_option_symbols_pass() -> None:
+    csv_text = "Symbol,TradePrice\nFAKE  270115P00035000,1.62\nZZTP270115C00010000,0.50\n"
+    assert check("examples/fills.csv", csv_text) == []
+
+
+@pytest.mark.parametrize(
+    ("ticker_col", "price_col"),
+    [("Symbol", "Avg Price"), ("Underlying Symbol", "Average Price"), ("Symbol", "TradePrice")],
+)
+def test_broker_export_columns_are_recognised(ticker_col: str, price_col: str) -> None:
+    csv_text = f"{ticker_col},{price_col}\n{'NV' + 'DA'},3.40\n"
+    assert any("real market data" in r for r in check("exports/orders.csv", csv_text))
+
+
+# A made-up ticker the guard treats as real (not FAKE/DEMO/TEST/ZZ), in one-trade exports.
+MADE_UP = "QM" + "XY"
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        (
+            "schwab.csv",
+            '"Transactions  for account XXXX-1234 as of 12/04/2026"\n'
+            '"Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"\n'
+            f'"12/01/2026","Buy","{MADE_UP}","X CORP","10","$12.00","","-$120.00"\n',
+        ),
+        (
+            "fidelity.csv",
+            "Run Date,Account,Action,Symbol,Security Description,Quantity,Price ($)\n"
+            f"12/01/2026,Brokerage,YOU BOUGHT,{MADE_UP},X CORP,10,12.00\n",
+        ),
+        (
+            "etrade.csv",
+            "TransactionDate,TransactionType,SecurityType,Symbol,Quantity,Amount,Price\n"
+            f"12/01/26,Bought,EQ,{MADE_UP},10,-120,12\n",
+        ),
+        (
+            "ibkr.csv",
+            "Statement,Header,Field Name,Field Value\n"
+            "Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,"
+            "Quantity,T. Price\n"
+            f'Trades,Data,Order,Stocks,USD,{MADE_UP},"2026-12-01, 09:45:03",10,12\n',
+        ),
+        (
+            "tasty.csv",
+            "Date,Type,Action,Symbol,Root Symbol,Underlying Symbol,Expiration Date,Strike Price\n"
+            f"2026-12-01,Trade,BUY_TO_OPEN,{MADE_UP},{MADE_UP},{MADE_UP},,\n",
+        ),
+        (
+            "webull.csv",
+            "Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price\n"
+            f"X Corp,{MADE_UP},Buy,Filled,10,10,@12.00,12.00\n",
+        ),
+        (
+            "robinhood.csv",
+            "Activity Date,Process Date,Settle Date,Instrument,Description,Trans Code\n"
+            f"12/1/2026,12/1/2026,12/2/2026,{MADE_UP},X Corp,Buy\n",
+        ),
+        # The same exports saved as text, and the ones without a fixed first column.
+        (
+            "ibkr_flex.txt",
+            '"ClientAccountID","AssetClass","Symbol","Buy/Sell","Quantity","TradePrice"\n'
+            f'"U0000000","STK","{MADE_UP}","BUY","10","12.5"\n',
+        ),
+        (
+            "flex_reordered.csv",
+            f'"Symbol","Quantity","Buy/Sell","IBCommission"\n"{MADE_UP}","10","BUY","-1"\n',
+        ),
+        (
+            "tasty.txt",
+            "Date,Type,Sub Type,Action,Symbol,Instrument Type,Description,Value,Quantity\n"
+            f"2026-12-01,Trade,Buy to Open,BUY_TO_OPEN,{MADE_UP},Equity,x,-120,10\n",
+        ),
+        (
+            "webull_orders.txt",
+            f"[Order Entry 1]\n  [Order Details]\n    Symbol:  {MADE_UP}\n"
+            "    Position Intent:    BUY_TO_OPEN\n",
+        ),
+        (
+            "alpaca.json",
+            f'[{{"activity_type":"FILL","symbol":"{MADE_UP}","side":"buy","qty":"2",'
+            '"price":"0.35"}]',
+        ),
+    ],
+)
+def test_short_broker_exports_are_blocked_by_their_headers(name: str, content: str) -> None:
+    assert check(f"exports/{name}", content), f"{name} was let through"
+
+
+def test_a_header_after_a_banner_and_negative_prices_count() -> None:
+    csv_text = f"My export\n\nSymbol,T. Price\n{MADE_UP},-12.00\n"
+    assert any("real market data" in r for r in check("exports/fills.csv", csv_text))

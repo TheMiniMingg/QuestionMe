@@ -99,6 +99,12 @@ secrets.yml
 *.xlsx
 *.xlsm
 *.xls
+# Broker statements and exports (QuestionMe keeps imported trades in its data folder).
+*.ofx
+*.qfx
+*.qbo
+*.qif
+trades.db
 *.log
 *.log.*
 /logs/

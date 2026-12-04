@@ -53,8 +53,10 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
   `destructiveHint: true` or `readOnlyHint: false` are refused. The client offers the server
   no sampling, roots or elicitation, so a server cannot query QuestionMe's model, see the
   user's files or prompt the user. HTTP servers must use HTTPS (plain HTTP only on
-  localhost); stdio servers get only `PATH`, `HOME`, `LANG` and the variables named in
-  `env_passthrough`.
+  localhost); stdio servers get only `PATH`, `HOME`, `LANG`, the variables named in
+  `env_passthrough`, fixed values in `env`, and secrets named in `env_secrets` (read from
+  the keychain or environment and passed to that process only). `cwd` sets the folder the
+  server starts in.
 
 ## Untrusted text
 

@@ -92,6 +92,7 @@ run left `running` for 30 minutes (the computer slept mid-run) is failed as inte
 | `morning_digest` | 08:45 | 3 to 5 new or changed questions, the health line, sweep results and notices. |
 | `top_picks` | 11:00, 15:30 | Waits for the Top Picks run to be published, reviews each new pick, and sends 1 to 3 questions before it is placed. |
 | `learning_report` | 1st of the month, 18:00 | Proposed changes from last month's feedback. Nothing changes until you approve. |
+| `trade_check` | 12:45, 16:45 | Reads new trades from the broker sources you turned on and asks about trades that differ from their plans ([docs/brokers.md](brokers.md)). Skipped, touching nothing, until you turn trade reading on. Uses no model. |
 
 A plugin adds a job through the `questionme.jobs` entry-point group (a `Job`, or a function
 returning a list of them), or `register_job()` at import. A job gets a `JobContext` with

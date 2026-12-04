@@ -1,0 +1,6 @@
+"Transactions  for account XXXX-0001 as of 12/04/2026 08:00:00 ET"
+"Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"
+"12/01/2026","Buy to Open","FAKE 01/15/2027 35.00 P","PUT FAKE CO $35 EXP 01/15/27","2","$1.62","$1.30","-$325.30"
+"12/02/2026 as of 12/01/2026","Sell","ZZTP","ZZTOP CORP","30","$11.98","$0.00","$359.40"
+"12/03/2026","Qualified Dividend","ZZTP","ZZTOP CORP","","","","$1.20"
+"Transactions Total","","","","","","","$35.30"

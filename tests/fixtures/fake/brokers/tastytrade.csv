@@ -1,0 +1,5 @@
+Date,Type,Sub Type,Action,Symbol,Instrument Type,Description,Value,Quantity,Average Price,Commissions,Fees,Multiplier,Root Symbol,Underlying Symbol,Expiration Date,Strike Price,Call or Put,Order #,Total,Currency
+2026-12-01T09:45:03-0500,Trade,Buy to Open,BUY_TO_OPEN,FAKE  270115P00035000,Equity Option,Bought 2 FAKE 01/15/27 Put 35.00 @ 1.62,-324.00,2,-162.00,-2.00,-0.28,100,FAKE,FAKE,1/15/27,35,PUT,1001,-326.28,USD
+2026-12-02T10:00:09-0500,Trade,Sell,SELL,ZZTP,Equity,Sold 30 ZZTP @ 11.98,359.40,30,11.98,0.00,-0.01,1,ZZTP,ZZTP,,,,1002,359.39,USD
+2026-12-03T16:00:00-0500,Receive Deliver,Expiration,,FAKE  270115P00035000,Equity Option,Removal of option due to expiration,0.00,2,0.00,,0.00,100,FAKE,FAKE,1/15/27,35,PUT,,0.00,USD
+2026-12-03T16:00:00-0500,Money Movement,Deposit,,,,,500.00,0,,,,,,,,,,,500.00,USD

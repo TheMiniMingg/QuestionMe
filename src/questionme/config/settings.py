@@ -32,6 +32,7 @@ from questionme.i18n import N_, list_sep, tr
 from questionme.schemas import QMModel
 
 if TYPE_CHECKING:
+    from questionme.brokers.settings import TradeSettings
     from questionme.connectors.registry import ConnectorSettings
 
 #: A check id (``FIN-FA-002``) and a threshold key (``buyback_share_of_fcf``).
@@ -280,6 +281,10 @@ class Settings(QMModel):
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
     plain data so loading settings does not import every connector; validated on load."""
+    trades: dict[str, Any] = Field(default_factory=dict)
+    """Reading the user's own trades (``questionme.brokers.settings.TradeSettings``): off,
+    and empty, until the user turns it on with ``questionme trades enable``. Plain data, like
+    ``connectors``, so loading settings does not import the broker code."""
 
     @field_validator("priorities")
     @classmethod
@@ -331,6 +336,20 @@ class Settings(QMModel):
         from questionme.connectors.registry import ConnectorSettings
 
         return ConnectorSettings.model_validate(value).model_dump(mode="json")
+
+    @field_validator("trades")
+    @classmethod
+    def _valid_trades(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if not value:
+            return value
+        from questionme.brokers.settings import TradeSettings
+
+        return TradeSettings.model_validate(value).model_dump(mode="json")
+
+    def trade_settings(self) -> TradeSettings:
+        from questionme.brokers.settings import TradeSettings
+
+        return TradeSettings.model_validate(self.trades)
 
     def connector_settings(self) -> ConnectorSettings:
         from questionme.connectors.registry import ConnectorSettings

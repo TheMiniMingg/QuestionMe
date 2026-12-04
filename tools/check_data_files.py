@@ -22,6 +22,10 @@ What it blocks (``tests/fixtures/fake/`` is exempt from rules 1, 3 and 4):
    ``tests/fixtures/fake/`` or uses fake tickers that start with FAKE, DEMO,
    TEST or ZZ (for example ZZA or FAKEB).
 5. Any file larger than ``--max-any-kb`` (``uv.lock`` excepted), anywhere.
+   Broker statements (OFX, QFX, QBO and QIF files, and Interactive Brokers Flex
+   Query XML, by extension or by content) are blocked like rule 1: they hold a
+   person's trades and account numbers. Option symbols (``AAPL270115P00035000``)
+   count as tickers for rule 4, by their root.
 6. Any file, anywhere, with a line that is only the private-repo marker (see
    ``PRIVATE_MARKER``), which files in the private companion repo carry so they
    are refused if copied here.
@@ -97,6 +101,57 @@ MAGIC = tuple(
     )
 )
 
+# Broker statements: a person's trades, positions and account numbers.
+BROKER_STATEMENT_SUFFIXES = frozenset({".ofx", ".qfx", ".qbo", ".qif"})
+
+
+def _header(*columns: str) -> bytes:
+    """A CSV header line that starts with ``columns`` (each may be quoted)."""
+    return rb"^\s*" + rb",".join(rb'"?' + re.escape(c.encode()) + rb'"?' for c in columns) + rb","
+
+
+BROKER_STATEMENT_CONTENT = tuple(
+    (re.compile(pattern, re.IGNORECASE | re.MULTILINE), what)
+    for pattern, what in (
+        (rb"\A\s*OFXHEADER\s*:", "an OFX/QFX broker statement"),
+        (rb"<\?OFX\b|<OFX>", "an OFX/QFX broker statement"),
+        (rb"<FlexQueryResponse\b|<FlexStatements?\b", "an Interactive Brokers Flex statement"),
+        (rb"\A!(?:Type|Account|Option):", "a QIF statement"),
+        # Broker CSV exports, by their own headers, whatever tickers they hold: a short
+        # export (one or two trades) has too few rows for the ticker-and-price test below.
+        (rb'^"?(?:Statement|Trades),Header,', "an Interactive Brokers activity statement"),
+        (rb'^"?Transactions\s+for\s+account\b', "a Charles Schwab transactions export"),
+        (_header("Date", "Action", "Symbol", "Description", "Quantity", "Price", "Fees & Comm"),
+         "a Charles Schwab transactions export"),
+        (_header("Run Date", "Account", "Action"), "a Fidelity history export"),
+        (_header("Run Date", "Action", "Symbol"), "a Fidelity history export"),
+        (_header("Name", "Symbol", "Side", "Status", "Filled"), "a Webull orders export"),
+        (_header("Activity Date", "Process Date", "Settle Date"), "a Robinhood activity export"),
+        (_header("TransactionDate", "TransactionType", "SecurityType"),
+         "an E*TRADE transactions export"),
+        (rb'Root Symbol"?,"?Underlying Symbol"?,"?Expiration Date"?,',
+         "a tastytrade history export"),
+        (_header("Date", "Type", "Sub Type", "Action", "Symbol"), "a tastytrade history export"),
+        # IBKR Flex CSV: the columns are the user's choice, in any order.
+        (rb"^(?=[^\n]*\bBuy/Sell\b)(?=[^\n]*\b(?:TradePrice|IBCommission|ClientAccountID|"
+         rb"IBExecID|IBOrderID)\b)", "an Interactive Brokers Flex Query export"),
+        # Webull's MCP server answers (order history copied into a file).
+        (rb"^\s*\[Order (?:Entry \d+|Details)\]|^\s*Position Intent:\s*(?:BUY|SELL)_TO_",
+         "Webull order history"),
+        (rb'"activity_type"\s*:\s*"(?:FILL|OPEXP|OPASN|OPEXC|OPTRD)"',
+         "Alpaca account activities"),
+    )
+)  # fmt: skip
+# How far into a file the statement markers are looked for, and in which kinds of file
+# (data files saved under another name; source code and docs that mention the format pass).
+STATEMENT_SNIFF_BYTES = 4096
+STATEMENT_SNIFF_SUFFIXES = frozenset(
+    {
+        "", ".txt", ".xml", ".sgml", ".dat", ".csv", ".tsv", ".out", ".download", ".htm",
+        ".html", ".json", ".jsonl", ".log",
+    }
+)  # fmt: skip
+
 TEXT_DATA_SUFFIXES = frozenset({".csv", ".tsv", ".json", ".jsonl", ".ndjson"})
 
 TEMPLATE_SUFFIXES = (".example", ".sample", ".template", ".dist")
@@ -125,6 +180,14 @@ SECRET_FILE_PATTERNS = (
 
 TICKER = re.compile(r"^\$?([A-Z]{1,5}(?:[.\-/][A-Z]{1,2})?)$")
 FAKE_TICKER = re.compile(r"^(?:FAKE|DEMO|TEST|ZZ)[A-Z]{0,4}(?:[.\-/][A-Z]{1,2})?$")
+# Option symbols, checked by their root: OCC (``AAPL  270115P00035000``), compact or with a
+# leading dot or dash (``.AAPL270115P35``, ``-AAPL270115P35``), and Schwab's
+# ``AAPL 01/15/2027 35.00 P``.
+OPTION_SYMBOLS = (
+    re.compile(r"^([A-Z]{1,6})\s*\d{6}[CP]\d{8}$"),
+    re.compile(r"^[.\-]?([A-Z]{1,6})\d{6}[CP]\d+(?:\.\d+)?$"),
+    re.compile(r"^([A-Z]{1,6}) \d{1,2}/\d{1,2}/\d{2,4} \d+(?:\.\d+)? [CP]$"),
+)
 # Upper-case words that are common in data files but are not tickers.
 NOT_TICKERS = frozenset(
     {
@@ -141,10 +204,14 @@ NOT_TICKERS = frozenset(
 )  # fmt: skip
 PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*\.\d{1,6}$")
 # In a column already labelled as a price, whole numbers count too.
-LABELLED_PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?$")
+# Negative and bracketed amounts too (sales and credits in broker exports).
+LABELLED_PRICE = re.compile(r"^\(?-?\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?\)?$")
 TICKER_COLUMNS = frozenset(
-    {"symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock"}
-)
+    {
+        "symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock",
+        "underlying_symbol", "root_symbol", "underlyingsymbol", "ticker_symbol",
+    }
+)  # fmt: skip
 PRICE_COLUMNS = frozenset(
     {
         "price", "close", "open", "high", "low", "last", "bid", "ask", "mark",
@@ -152,10 +219,19 @@ PRICE_COLUMNS = frozenset(
         "average_price", "cost_basis", "entry", "entry_price", "exit",
         "exit_price", "adj_close", "vwap", "limit", "limit_price", "stop",
         "stop_price", "target", "target_price", "spot", "underlying_price",
+        # Broker exports: IBKR Flex (TradePrice) and activity statements (T. Price,
+        # C. Price), Webull (Avg Price), tastytrade (Average Price), Fidelity (Price ($)),
+        # Alpaca (price) and others.
+        "t_price", "c_price",
+        "tradeprice", "trade_price", "exec_price", "execution_price", "executed_price",
+        "fill_px", "avg_fill_price", "filled_price", "price_usd", "price_per_share",
+        "unit_price", "avg_cost", "average_cost", "cost_price", "closeprice", "close_price",
     }
 )  # fmt: skip
 # Unlabelled rows (no recognised header) need this many ticker+price rows.
 UNLABELLED_ROW_THRESHOLD = 3
+# How many leading rows may be the header (a banner or section rows can come first).
+HEADER_SEARCH_ROWS = 50
 
 
 @dataclass(frozen=True)
@@ -175,9 +251,26 @@ def is_real_looking_ticker(value: object) -> bool:
     value = value.strip()
     match = TICKER.match(value)
     if not match:
+        for pattern in OPTION_SYMBOLS:
+            option = pattern.match(value)
+            if option:
+                return not FAKE_TICKER.match(option.group(1))
         return False
     symbol = match.group(1)
     return symbol not in NOT_TICKERS and not FAKE_TICKER.match(symbol)
+
+
+def broker_statement_reason(suffix: str, data: bytes | None) -> str | None:
+    """Why a file looks like a broker statement, or ``None``."""
+    if suffix in BROKER_STATEMENT_SUFFIXES:
+        return f"is a broker statement file ({suffix})"
+    if data is None or suffix not in STATEMENT_SNIFF_SUFFIXES:
+        return None
+    head = data[:STATEMENT_SNIFF_BYTES]
+    for pattern, what in BROKER_STATEMENT_CONTENT:
+        if pattern.search(head):
+            return f"is {what} (detected from its contents)"
+    return None
 
 
 def is_price(value: object, *, labelled: bool = False) -> bool:
@@ -202,11 +295,15 @@ def _csv_market_rows(text: str, delimiter: str) -> str | None:
         return None
     if not rows:
         return None
-    header = [_norm_key(cell) for cell in rows[0]]
-    ticker_cols = [i for i, name in enumerate(header) if name in TICKER_COLUMNS]
-    price_cols = [i for i, name in enumerate(header) if name in PRICE_COLUMNS]
-    if ticker_cols and price_cols:
-        for row_number, row in enumerate(rows[1:], start=2):
+    # The header need not be the first row: exports start with a banner (Schwab) or carry
+    # one header per section (IBKR activity statements).
+    for h in range(min(HEADER_SEARCH_ROWS, len(rows))):
+        header = [_norm_key(cell) for cell in rows[h]]
+        ticker_cols = [i for i, name in enumerate(header) if name in TICKER_COLUMNS]
+        price_cols = [i for i, name in enumerate(header) if name in PRICE_COLUMNS]
+        if not (ticker_cols and price_cols):
+            continue
+        for row_number, row in enumerate(rows[h + 1 :], start=h + 2):
             has_ticker = any(i < len(row) and is_real_looking_ticker(row[i]) for i in ticker_cols)
             has_price = any(i < len(row) and is_price(row[i], labelled=True) for i in price_cols)
             if has_ticker and has_price:
@@ -358,6 +455,18 @@ def check_blob(
             if magic.match(head):
                 problems.append(Problem(path, f"is {what} (detected from its contents)", move_hint))
                 break
+
+    statement = broker_statement_reason(suffix, data)
+    if statement:
+        problems.append(
+            Problem(
+                path,
+                statement,
+                "Broker statements hold your trades and account numbers. QuestionMe keeps "
+                "what it imports in its data folder; keep the export files outside every "
+                f"repo. Generated fake statements go under {FAKE_FIXTURE_DIR}.",
+            )
+        )
 
     if suffix in TEXT_DATA_SUFFIXES:
         if size > max_data_kb * 1024:

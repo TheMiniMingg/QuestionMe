@@ -160,6 +160,7 @@ CAPABILITIES: dict[str, tuple[str, ...]] = {
     # --- execution ---------------------------------------------------------------------
     "book_walk_cost": ("execution.book_walk_cost",),
     "fill_gap": ("execution.fill_gap",),
+    "trade_vs_plan": ("trades.compare_to_plan",),
     "fill_rule_sensitivity": ("execution.fill_rule_sensitivity",),
     "fill_source_breakdown": ("execution.fill_source_breakdown",),
     "filled_only_record": ("execution.filled_only_record",),

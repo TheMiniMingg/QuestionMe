@@ -1,0 +1,4 @@
+{"FromDate":"12/01/2026","ToDate":"12/03/2026","TotalTransactionsAmount":"$35.30","BrokerageTransactions":[
+{"Date":"12/01/2026","Action":"Buy to Open","Symbol":"FAKE 01/15/2027 35.00 P","Description":"PUT FAKE CO $35 EXP 01/15/27","Quantity":"2","Price":"$1.62","Fees & Comm":"$1.30","Amount":"-$325.30"},
+{"Date":"12/02/2026","Action":"Expired","Symbol":"FAKE 01/15/2027 35.00 P","Description":"PUT FAKE CO $35 EXP 01/15/27","Quantity":"2","Price":"","Fees & Comm":"","Amount":""}
+]}

@@ -339,3 +339,76 @@ def test_stdio_server_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "PYTHONPATH" in names
     assert "QM_TEST_NOT_PASSED" not in names
     assert os.environ["QM_TEST_NOT_PASSED"] == "should-not-arrive"
+
+
+def test_stdio_server_gets_named_secrets_fixed_values_and_its_start_folder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tests_dir = str(Path(__file__).resolve().parents[1])
+    monkeypatch.setenv("PYTHONPATH", tests_dir)
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    value = "f" * 21  # built at runtime: never a key-shaped literal
+    cfg = McpServerConfig(
+        name="stdio",
+        transport="stdio",
+        command=sys.executable,
+        args=[str(FIXTURES / "mcp_stdio_server.py")],
+        env_passthrough=["PYTHONPATH", "PYTHONDONTWRITEBYTECODE"],
+        env_secrets={"QM_FAKE_SECRET": "fake_secret_name"},
+        env={"QM_FIXED": "1"},
+        cwd=tmp_path,
+        allowed_tools=["get_env_names", "get_start_folder", "get_fake_secret_length"],
+        timeout_seconds=60,
+    )
+    looked_up: list[str] = []
+
+    def secrets(name: str) -> str | None:
+        looked_up.append(name)
+        return value if name == "fake_secret_name" else None
+
+    conn = McpConnector(cfg, secrets=secrets)
+
+    def data(tool: str) -> dict[str, Any]:
+        out = asyncio.run(conn.fetch(mcp_locator("stdio", tool))).data
+        assert isinstance(out, dict)
+        return out
+
+    assert {"QM_FIXED", "QM_FAKE_SECRET"} <= set(data("get_env_names")["names"])
+    assert data("get_fake_secret_length") == {"length": 21}
+    assert Path(data("get_start_folder")["cwd"]).resolve() == tmp_path.resolve()
+    assert looked_up == ["fake_secret_name"] * 3
+
+
+def test_a_missing_named_secret_stops_the_server_from_starting(tmp_path: Path) -> None:
+    cfg = McpServerConfig(
+        name="stdio",
+        transport="stdio",
+        command=sys.executable,
+        args=[str(FIXTURES / "mcp_stdio_server.py")],
+        env_secrets={"QM_FAKE_SECRET": "not_set_anywhere"},
+        allowed_tools=["get_env_names"],
+    )
+    conn = McpConnector(cfg, secrets=lambda name: None)
+    with pytest.raises(ConnectorError, match="not_set_anywhere"):
+        asyncio.run(conn.fetch(mcp_locator("stdio", "get_env_names")))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"env": {"lower": "x"}},
+        {"env_secrets": {"BAD-NAME": "x"}},
+    ],
+)
+def test_environment_names_are_checked(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        config(**overrides)
+
+
+def test_env_and_cwd_are_for_stdio_servers_only(tmp_path: Path) -> None:
+    extras: list[dict[str, Any]] = [{"env": {"A": "1"}}, {"cwd": tmp_path}]
+    for extra in extras:
+        with pytest.raises(ValidationError):
+            McpServerConfig.model_validate(
+                {"name": "h", "transport": "http", "url": "https://example.com/mcp", **extra}
+            )

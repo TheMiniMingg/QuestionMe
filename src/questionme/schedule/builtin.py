@@ -7,6 +7,8 @@
   notification.
 * ``learning_report``, day 1 of each month at 18:00 ET: proposals from your responses and
   outcomes.
+* ``trade_check``, 12:45 and 16:45 ET on trading days: your broker trades against their
+  plans (``brokers/job.py``); skipped until you turn trade reading on.
 * ``change_triggers`` (every 15 minutes) and ``weekly_deep_review`` (Saturdays 09:00 ET)
   for targets you watch (``schedule/watch.py``).
 
@@ -153,6 +155,12 @@ LEARNING_REPORT = Job(
 )
 
 
+def _trade_jobs() -> tuple[Job, ...]:
+    from questionme.brokers.job import TRADE_CHECK
+
+    return (TRADE_CHECK,)
+
+
 def _watch_jobs() -> tuple[Job, ...]:
     from questionme.schedule.watch import WATCH_JOBS
 
@@ -164,5 +172,6 @@ BUILTIN_JOBS: tuple[Job, ...] = (
     MORNING_DIGEST,
     TOP_PICKS,
     LEARNING_REPORT,
+    *_trade_jobs(),
     *_watch_jobs(),
 )
