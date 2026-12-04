@@ -115,6 +115,18 @@ class SweepSettings(QMModel):
     review_new_trades: bool = True
     first_lookback_days: int = Field(default=3, ge=1, le=14)
     """How far back the very first sweep looks."""
+    position_events: bool = True
+    """Read the events ahead for every name in your open book (earnings, company events, and
+    big news the price has not taken in yet) and queue a quick review for each new one, at
+    most three per sweep (Roadmap v3: "open positions with events ahead", "earnings on a
+    held name")."""
+    events_ahead_days: int = Field(default=7, ge=1, le=30)
+    """How many days ahead an event counts."""
+    tests_due: bool = True
+    """Read the Owner Lab evidence board and queue a quick review when a test is ready to
+    read, comes due within ``tests_due_days`` or is past its due date (Roadmap v3: "tests
+    coming due", "a test reaching its read date")."""
+    tests_due_days: int = Field(default=3, ge=0, le=30)
 
     _times = field_validator("times")(_clock_times)
     _sources = field_validator("sources")(_one_of(SWEEP_SOURCES))

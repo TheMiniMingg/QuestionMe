@@ -3,9 +3,9 @@
 Only new or changed material items: questions asked or reopened since the last digest that
 no earlier digest showed. Order follows Roadmap v3: open positions with events ahead and
 newly failing audit checks first, then new trades, journal entries, rule changes, data
-health and the rest; within a group, critical and evidence-backed first. A critical,
-evidence-backed question always makes the list, even past the limit. Approved learning
-overrides apply.
+health, tests coming due and the rest; within a group, critical and evidence-backed first.
+A critical, evidence-backed question always makes the list, even past the limit. Approved
+learning overrides apply.
 """
 
 from __future__ import annotations
@@ -47,9 +47,10 @@ GROUP_ORDER = {
     "journal": 2,
     "rule_change": 3,
     "data_health": 4,
-    "postmortem": 5,
+    "test_due": 5,
+    "postmortem": 6,
 }
-OTHER_GROUP = 6
+OTHER_GROUP = 7
 FIRST_DIGEST_LOOKBACK = timedelta(days=1)
 
 

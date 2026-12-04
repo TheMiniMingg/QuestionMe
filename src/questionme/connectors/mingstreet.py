@@ -53,6 +53,7 @@ READ_TOOLS: tuple[str, ...] = (
     "get_journal",
     "get_data_health",
     "get_event_risk",
+    "get_event_desk",
     "get_earnings_setup",
     "get_prediction_markets",
     "get_odds_reactions",
@@ -105,7 +106,8 @@ _FEATURE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 @dataclass(frozen=True)
 class MingstreetTarget:
     kind: str
-    """``feature``, ``engine``, ``top_pick``, ``stock``."""
+    """``feature``, ``engine``, ``top_pick``, ``stock``, ``position`` (a name in the open
+    book, with its events ahead)."""
     key: str
 
     @property
@@ -118,7 +120,7 @@ def parse_target(locator: str) -> MingstreetTarget:
     if not locator.startswith(TARGET_SCHEME):
         raise ValueError(f"not a Mingstreet target: {locator!r}")
     kind, _, key = locator[len(TARGET_SCHEME) :].partition("/")
-    if kind in ("top_pick", "stock"):
+    if kind in ("top_pick", "stock", "position"):
         key = key.upper()
         if not _SYMBOL.fullmatch(key):
             raise ValueError(f"not a symbol: {key!r}")
@@ -146,6 +148,17 @@ def _base_plan(target: MingstreetTarget) -> list[str]:
             _call("get_stock", ticker=target.key),
             _call("get_track_record", recent_closed=15),
             _call("get_event_risk", symbols=[target.key]),
+            health,
+        ]
+    if target.kind == "position":
+        return [
+            _call("get_event_risk", symbols=[target.key]),
+            _call("get_book_exposure", symbol=target.key),
+            _call("get_earnings_setup", symbol=target.key),
+            # The event desk's card for it: the book's dollars per scenario, and what the
+            # desk said before past events and what happened.
+            _call("get_event_desk", symbol=target.key, kind="earnings", journal=5),
+            _call("get_stock", ticker=target.key),
             health,
         ]
     return [_call("get_stock", ticker=target.key), health]

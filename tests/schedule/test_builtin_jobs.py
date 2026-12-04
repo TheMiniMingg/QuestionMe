@@ -196,6 +196,8 @@ def sweep_source(**overrides: Any) -> FakeSource:
         },
         "get_journal": lambda a: {"entries": []},
         "get_data_health": lambda a: {"feeds": {"rows": []}, "audit": {"not_passing": []}},
+        "get_event_risk": lambda a: {"by_symbol": []},
+        "get_feature": lambda a: [],
     }
     handlers.update(overrides)
     return FakeSource(handlers)
