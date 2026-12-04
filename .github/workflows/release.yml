@@ -1,12 +1,11 @@
 name: release
 
 # Builds QuestionMe and publishes it to PyPI with trusted publishing (no stored token).
-# It runs when a GitHub release is published, or by hand with the tag to publish.
-# One-time PyPI setup is in docs/install.md ("For maintainers: publishing to PyPI").
+# It runs only by hand, with the tag to publish, so a GitHub release never fails on a PyPI
+# project that is not set up. One-time PyPI setup is in docs/install.md ("For maintainers:
+# publishing to PyPI"); to publish on every release, add `release: types: [published]`.
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:

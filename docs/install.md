@@ -165,5 +165,6 @@ PyPI with trusted publishing (no API token is stored anywhere). One-time setup:
 3. On GitHub, open Actions, choose **release**, click **Run workflow** and enter the tag
    to publish, for example `v0.1.2`.
 
-After that, publishing a GitHub release runs it automatically. Bump `version` in
-`pyproject.toml` before tagging: PyPI refuses a version it already has.
+Run it the same way for each later release, or add a `release` trigger to the workflow so
+publishing a GitHub release runs it. Bump `version` in `pyproject.toml` before tagging:
+PyPI refuses a version it already has.
