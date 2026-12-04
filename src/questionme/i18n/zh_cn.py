@@ -11,7 +11,8 @@ House style, so every screen reads the same:
   scheduler 调度程序, exam 能力测验, domain 领域, pack check 检查项, evidence 证据,
   premise 前提, spend cap 花费上限, keychain 钥匙串, data folder 数据文件夹.
 * A problem you log (``questionme problem``) is 事件, so it never reads as 问题 (a
-  question); postmortem 复盘, watch (a target) 关注, journal 日志, Top Picks stays a name.
+  question); postmortem 复盘, watch (a target) 关注, journal 日志, replay (a past review)
+  重放, Top Picks stays a name.
 * Respond buttons: 👍 已处理，无需行动 / 👎 已处理，仍需跟进 / ! 好问题 / 稍后再看 / 驳回 / 回答.
 * Finance terms as used on the mainland: 期权, 希腊字母, 最大回撤, 夏普比率, 回测, 财报,
   跳空, 止损, 持仓, 券商, 固定收益, 市场微观结构.
@@ -2406,6 +2407,52 @@ MESSAGES: dict[str, str] = {
         "已开启，但它启动的是另一个 QuestionMe 安装"
     ),
     "on (`questionme hook status`)": "已开启（`questionme hook status`）",
+    # Replaying a past review on the copies of what it read (`questionme replay`)
+    "Review {id} has no log in the data folder, so it cannot be replayed.": (
+        "评审 {id} 在数据文件夹中没有日志，所以无法重放。"
+    ),
+    "Review {id} ran before QuestionMe kept copies of what reviews read, so it cannot be "
+    "replayed exactly.": (
+        "评审 {id} 运行时 QuestionMe 还不保存评审读取内容的副本，所以无法准确重放。"
+    ),
+    "Review {id} read nothing, so there is nothing to replay.": (
+        "评审 {id} 没有读取任何内容，所以没有可重放的。"
+    ),
+    "No review {id}.": "没有评审 {id}。",
+    "Review {id} has not finished yet; replay it once it has.": (
+        "评审 {id} 还没有结束；结束后再重放。"
+    ),
+    "The copies of what review {id} read are gone (deleted with `questionme delete`?), so it "
+    "cannot be replayed.": (
+        "评审 {id} 读取内容的副本已不存在（是否已用 `questionme delete` 删除？），所以无法重放。"
+    ),
+    "This runs review {id} again with your model on copies of the {count} item(s) it read. It "
+    "cost ${cost}; a replay costs about the same and counts toward your spend limits.": (
+        "这会用你的模型，在评审 {id} 读取过的 {count} 项内容的副本上再运行一次。"
+        "原评审花费 ${cost}；重放的花费大致相同，并计入你的花费上限。"
+    ),
+    "{count} of those copies are gone; the replay goes without them.": (
+        "其中 {count} 份副本已不存在；重放时不使用它们。"
+    ),
+    "Start it?": "开始吗？",
+    "No model provider is set up yet, so QuestionMe cannot replay a review. Run "
+    "`questionme setup`. ({error})": (
+        "还没有设置模型提供方，所以 QuestionMe 无法重放评审。请运行 `questionme setup`。（{error}）"
+    ),
+    "Replaying review {id}...": "正在重放评审 {id}……",
+    "Replay of review {id}: {status}, {served} read(s) served from copies, cost ${cost}.": (
+        "评审 {id} 的重放：{status}，{served} 次读取由副本提供，花费 ${cost}。"
+    ),
+    "Error: {error}": "出错：{error}",
+    "Questions now ({count}):": "现在的问题（{count}）：",
+    "Questions then ({count}):": "当时的问题（{count}）：",
+    "Asked for {count} item(s) the original review did not read (refused):": (
+        "请求了原评审没有读取的 {count} 项内容（已拒绝）："
+    ),
+    "{count} copies were gone, so those reads were refused.": (
+        "{count} 份副本已不存在，所以这些读取被拒绝。"
+    ),
+    "The replay's store is in {path}.": "重放的存储在 {path}。",
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (

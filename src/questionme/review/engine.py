@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from questionme.config.paths import UnsafeLocationError
 from questionme.config.priorities import Priority
 from questionme.config.secrets import SecretStore
 from questionme.config.settings import REVIEW_STEPS, ProviderKind, Settings
@@ -31,6 +32,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
+from questionme.connectors.snapshots import BLOB_DIRNAME, BlobStore
 from questionme.memory.hooks import MemoryHooks
 from questionme.memory.reopen import ReopenCheck
 from questionme.models.base import ModelProvider
@@ -99,6 +101,9 @@ class EngineConfig:
     scope_defaults: ReviewScope | None = None
     """Topics and files every review leaves out (``review`` in settings), added to each
     review's own scope."""
+    keep_copies: bool = True
+    """Keep a copy of each item read in the data folder's ``blobs/`` (deduplicated), so
+    ``questionme replay`` can run the review again on exactly what it saw."""
 
 
 def build_engine(
@@ -146,6 +151,7 @@ def build_engine(
         sandbox=config.sandbox,
         meter=meter,
         model_code=config.model_code,
+        copies=_copies(store) if config.keep_copies else None,
     )
     client = ModelClient(
         config.provider,
@@ -236,6 +242,15 @@ def build_engine(
         question_style=config.question_style,
         scope=scope,
     )
+
+
+def _copies(store: Store) -> BlobStore | None:
+    """The saved-copies folder next to ``store`` (``None`` if it cannot be used)."""
+    try:
+        return BlobStore(store.path.parent / BLOB_DIRNAME)
+    except (OSError, UnsafeLocationError) as exc:
+        log.warning("reads will not be kept for replays: %s", exc)
+        return None
 
 
 def review_models(config: EngineConfig) -> list[tuple[str, str]]:
@@ -364,12 +379,22 @@ def default_engine_factory(
 
     Packs are the built-in ones from W7's loader (none if a build ships without it).
     """
-    from questionme.config.secrets import SecretStore
     from questionme.config.settings import load_settings
+
+    return build_engine(
+        store, review, settings_engine_config(store, load_settings()), cancel_event=cancel_event
+    )
+
+
+def settings_engine_config(
+    store: Store, settings: Settings, *, connectors: Sequence[Connector] | None = None
+) -> EngineConfig:
+    """The engine setup ``settings`` describe, with its model layer on ``store`` (so spend
+    limits and cost records are the user's). ``connectors`` replaces every configured
+    source (a replay serves saved copies instead)."""
     from questionme.connectors.registry import build_registry
     from questionme.models.registry import build_client
 
-    settings = load_settings()
     choice = settings.model_for("review")
     secrets = SecretStore()
     gateway = _shared_gateway(store, settings, lambda: build_client(store, settings, secrets))
@@ -378,33 +403,31 @@ def default_engine_factory(
         for step in REVIEW_STEPS
         if (own := settings.review_model_for(step)) != choice
     }
-    connectors: list[Connector] = list(
-        build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
-    )
-    connectors += _free_data(settings, secrets)
+    if connectors is None:
+        sources: list[Connector] = list(
+            build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
+        )
+        sources += _free_data(settings, secrets)
+    else:
+        sources = list(connectors)
     calc, sandbox = _calc(settings)
     installed = _installed_packs(settings)
-    return build_engine(
-        store,
-        review,
-        EngineConfig(
-            provider=gateway.provider(choice.provider),
-            model=choice.model,
-            connectors=connectors,
-            packs=_review_packs(settings, installed),
-            exam_packs=installed,
-            calc=calc,
-            sandbox=sandbox,
-            gateway=gateway,
-            provider_kind=choice.provider,
-            step_routes=routes,
-            model_code=settings.sandbox.model_code,
-            priorities=settings.priorities,
-            question_language=settings.display.questions_in(),
-            question_style=settings.question_style,
-            scope_defaults=settings.review.scope(),
-        ),
-        cancel_event=cancel_event,
+    return EngineConfig(
+        provider=gateway.provider(choice.provider),
+        model=choice.model,
+        connectors=sources,
+        packs=_review_packs(settings, installed),
+        exam_packs=installed,
+        calc=calc,
+        sandbox=sandbox,
+        gateway=gateway,
+        provider_kind=choice.provider,
+        step_routes=routes,
+        model_code=settings.sandbox.model_code,
+        priorities=settings.priorities,
+        question_language=settings.display.questions_in(),
+        question_style=settings.question_style,
+        scope_defaults=settings.review.scope(),
     )
 
 

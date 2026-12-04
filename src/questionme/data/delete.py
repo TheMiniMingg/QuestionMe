@@ -181,7 +181,7 @@ def plan_target(store: Store, target_id: str) -> DeletePlan:
     )
     logs = log_dir_for(store)
     plan.files += [p for p in (logs / f"{rid}.json" for rid in reviews) if p.is_file()]
-    plan.files += _blob_files(store, set(plan.ids["snapshots"]))
+    plan.files += _blob_files(store, set(plan.ids["snapshots"]), set(reviews))
     plan.counts = {table: len(ids) for table, ids in plan.ids.items() if ids}
     target = store.targets.get(target_id)
     plan.watched = int(target is not None and _is_watched(target))
@@ -204,17 +204,23 @@ def _is_watched(target: Any) -> bool:
     return watch_settings(target) is not None
 
 
-def _blob_files(store: Store, snapshot_ids: set[str]) -> list[Path]:
-    """The saved copies the snapshots ``snapshot_ids`` read that no other snapshot uses."""
+def _blob_files(store: Store, snapshot_ids: set[str], review_ids: set[str]) -> list[Path]:
+    """The saved copies the snapshots ``snapshot_ids`` and the reviews ``review_ids`` read
+    that no other snapshot or review uses."""
     from questionme.connectors.snapshots import BLOB_DIRNAME, BlobStore
+    from questionme.replay.saved import logged_copies
+    from questionme.review.transparency import log_dir_for
 
-    if not snapshot_ids:
+    if not snapshot_ids and not review_ids:
         return []
     mine: set[tuple[str, str]] = set()
     others: set[tuple[str, str]] = set()
     for snap in store.snapshots.find():
         keys = {(item.content_hash, item.locator) for item in snap.items}
         (mine if snap.id in snapshot_ids else others).update(keys)
+    logs = log_dir_for(store)
+    for path in sorted(logs.glob("*.json")) if logs.is_dir() else []:
+        (mine if path.stem in review_ids else others).update(logged_copies(path))
     blobs = BlobStore(store.path.parent / BLOB_DIRNAME)
     out: list[Path] = []
     for digest, locator in sorted(mine - others):

@@ -370,6 +370,11 @@ attention budget held back, and what could not be answered, written or presented
 the target is cut and cleaned before it is shown. A review that has not run, or ran in
 another data folder, says it has no log.
 
+Each review also keeps a copy of everything it read (secrets removed, in `blobs/`), and its
+log records the hash of each read. `questionme replay rev_...` runs the review again on
+exactly those copies, with today's model and packs, and shows its questions next to the
+original's; see [replay.md](replay.md#your-own-past-reviews).
+
 ## MCP server (main interface)
 
 `questionme setup` adds it to Claude Code (for every project) and to the Claude desktop
