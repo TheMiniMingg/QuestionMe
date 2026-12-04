@@ -162,6 +162,7 @@ MESSAGES: dict[str, str] = {
     "Review of {name}": "评审：{name}",
     "No such review.": "找不到这次评审。",
     "Not found.": "找不到该页面。",
+    "Not found": "页面不存在",
     "Wrong host.": "主机名不正确。",
     "This link is not valid any more.": "这个链接已失效。",
     "Open QuestionMe with the link `questionme web` printed.": (
@@ -392,7 +393,7 @@ MESSAGES: dict[str, str] = {
         "回复：`questionme respond {id} up|down|good|dismiss`（或在 Claude 中点选）"
     ),
     "Notice": "提醒",
-    "{count} scheduler problems": "调度程序出现 {count} 个问题",
+    "{count} scheduler problems": "调度程序出现 {count} 个故障",
     " And {count} more: `questionme schedule status`.": (
         "另外还有 {count} 个：`questionme schedule status`。"
     ),
@@ -406,19 +407,19 @@ MESSAGES: dict[str, str] = {
     "{count} more in the next digest.": "另有 {count} 个将放进下一期晨报。",
     " (+{count} more)": "（另有 {count} 个）",
     "{count} question(s)": "{count} 个问题",
-    "review problem": "评审出现问题",
+    "review problem": "评审出错",
     "QuestionMe: critical": "QuestionMe：严重问题",
     "QuestionMe: critical ({count})": "QuestionMe：严重问题（{count}）",
     "{count} more critical question(s): `questionme questions`.": (
         "另有 {count} 个严重问题：`questionme questions`。"
     ),
-    "QuestionMe: data problem": "QuestionMe：数据问题",
-    "QuestionMe: data problems ({count})": "QuestionMe：数据问题（{count}）",
+    "QuestionMe: data problem": "QuestionMe：数据异常",
+    "QuestionMe: data problems ({count})": "QuestionMe：数据异常（{count} 项）",
     "Bad data feeds every decision made on it, so these are sent as soon as they are found.": (
         "错误的数据会影响基于它做出的每一个决策，所以这类问题一经发现就会立即发送。"
     ),
     "{count} more data problem(s): `questionme questions`.": (
-        "另有 {count} 个数据问题：`questionme questions`。"
+        "另有 {count} 项数据异常：`questionme questions`。"
     ),
     # -- Health line ---------------------------------------------------------------------
     "just now": "刚刚",
@@ -433,7 +434,7 @@ MESSAGES: dict[str, str] = {
     "spend this month {spent} of {cap}": "本月花费 {spent}（上限 {cap}）",
     "spend this month {spent}": "本月花费 {spent}",
     "Mingstreet data as of {when}": "Mingstreet 数据截至 {when}",
-    "Mingstreet reports {count} data problem(s)": "Mingstreet 报告了 {count} 个数据问题",
+    "Mingstreet reports {count} data problem(s)": "Mingstreet 报告了 {count} 项数据异常",
     "{count} desktop notification(s) failed": "{count} 条桌面通知发送失败",
     "the scheduler has never run (`questionme schedule install`)": (
         "调度程序从未运行过（`questionme schedule install`）"
@@ -460,8 +461,8 @@ MESSAGES: dict[str, str] = {
     "Findings ({count}), settled by its own tools, nothing to answer:": (
         "结论（{count}），已由 QuestionMe 自己的工具查明，无需回答："
     ),
-    "problem confirmed": "问题已证实",
-    "checked, not a problem": "已核查，不是问题",
+    "problem confirmed": "已证实存在隐患",
+    "checked, not a problem": "已核查，不构成隐患",
     "Questions ({count}):": "问题（{count}）：",
     # -- Clarifying question when the model cannot word one ---------------------------
     "what this target is for": "这个评审对象是用来做什么的",
@@ -1241,9 +1242,9 @@ MESSAGES: dict[str, str] = {
         "未安装：运行 `questionme schedule install`。"
     ),
     "Health (last 24 h): {line}": "运行状况（最近 24 小时）：{line}",
-    "last {time} {status}": "上次 {time} {status}",
+    "last {time} {status}": "上次：{time} {status}",
     "never ran": "从未运行",
-    "next {time}": "下次 {time}",
+    "next {time}": "下次：{time}",
     "{job}: {status}.": "{job}：{status}。",
     "No digest yet. The first one comes before the next open, or run `questionme digest --now`.": (
         "还没有晨报。第一份会在下次开盘前送达，也可以运行 `questionme digest --now`。"
@@ -1316,7 +1317,7 @@ MESSAGES: dict[str, str] = {
         "每 15 分钟：内容有变化的关注对象排队做一次快速评审（`questionme watch`）。"
     ),
     "Saturdays 09:00 ET: a deep review of every watched target, sent as one report.": (
-        "每周六 09:00（美东时间）：对每个关注对象做深度评审，合并为一份报告发送。"
+        "每周六美东时间 09:00：对每个关注对象做深度评审，合并为一份报告发送。"
     ),
     # Errors from the web page, Mingstreet set-up and reviews
     "the web page only listens on this computer (a loopback address)": (
@@ -1371,7 +1372,7 @@ MESSAGES: dict[str, str] = {
     "every day": "每天",
     "ET": "美东时间",
     " (trading days only)": "（仅交易日）",
-    "{when} {zone}, {days}": "{days} {when}（{zone}）",
+    "{when} {zone}, {days}": "{days} {zone} {when}",
     "notify-send is not installed": "未安装 notify-send",
     "no connectors are configured, so scheduled sweeps cannot read anything. Add the "
     "Mingstreet MCP server to your connector settings.": (
@@ -1861,7 +1862,7 @@ MESSAGES: dict[str, str] = {
     "If this holds: {statement}": "假如以下情况属实：{statement}",
     "Its tools established the problem (see what was checked); what to do about it is the "
     "user's judgement.": (
-        "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"
+        "QuestionMe 的工具已经查明了这个隐患（见已核查的内容）；接下来怎么处理，需要你来判断。"
     ),
     "Its tools could not settle it.": "QuestionMe 的工具无法查明这一点。",
     "{note} Only the user can answer because: {reason}": "{note}只有你能回答：{reason}",
@@ -2238,7 +2239,7 @@ MESSAGES: dict[str, str] = {
     "with `questionme trades forget`.": (
         "这个持仓的 trades.compare_to_plan 计算；其输入和输出已用 `questionme trades forget` 删除。"
     ),
-    "{moment} ET": "{moment}（美东时间）",
+    "{moment} ET": "美东时间 {moment}",
     "{count} minutes after": "晚 {count} 分钟",
     "{count} hours after": "晚 {count} 小时",
     "{count} day after": "晚 {count} 天",
@@ -2352,7 +2353,7 @@ MESSAGES: dict[str, str] = {
     "Say why the size changed, and whether the plan's sizing rule should change or the position "
     "should be resized.": ("说明规模为什么变了，以及应该修改计划的仓位规则，还是调整持仓规模。"),
     "Planned quantity": "计划数量",
-    "Difference (%)": "相差（%）",
+    "Size difference": "与计划的规模相差",
     "The position cost more than {plan}'s maximum.": "持仓成本超过了 {plan}的上限。",
     "The {contract} opened on {when} cost {cost}, {excess} over the {maximum} maximum of {plan}.": (
         "{when} 开仓的 {contract} 成本为 {cost}，比 {plan}的上限 {maximum} 多 {excess}。"

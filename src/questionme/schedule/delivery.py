@@ -555,8 +555,11 @@ def flush_pending(
     # Urgent notices (a failed or missed run) wait out quiet hours, and several go as one.
     if urgent and not in_quiet_hours(settings.notifications, now):
         first = urgent[0]
-        title = "QuestionMe: " + (
-            first.title if len(urgent) == 1 else tr("{count} scheduler problems", count=len(urgent))
+        title = tr(
+            "QuestionMe: {name}",
+            name=first.title
+            if len(urgent) == 1
+            else tr("{count} scheduler problems", count=len(urgent)),
         )
         body = first.body or first.title
         if len(urgent) > 1:

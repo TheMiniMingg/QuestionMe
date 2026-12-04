@@ -38,9 +38,7 @@ def test_trade_times_read_naturally_in_chinese() -> None:
     from questionme.schedule.calendar import MARKET_TZ
 
     with use_language("zh-CN"):
-        assert (
-            _when(datetime(2026, 12, 1, 9, 45, tzinfo=MARKET_TZ)) == "2026-12-01 09:45（美东时间）"
-        )
+        assert _when(datetime(2026, 12, 1, 9, 45, tzinfo=MARKET_TZ)) == "美东时间 2026-12-01 09:45"
     with use_language("en"):
         assert _when(datetime(2026, 12, 1, 9, 45, tzinfo=MARKET_TZ)) == "2026-12-01 09:45 ET"
 

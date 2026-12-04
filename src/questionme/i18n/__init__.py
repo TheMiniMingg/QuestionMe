@@ -364,19 +364,20 @@ _WEEKDAYS_ZH = "一二三四五六日"
 
 
 def fmt_day(day: date) -> str:
-    """A day to read: ``Fri 04 Dec 2026``, or ``2026年12月4日 周五``."""
+    """A day to read: ``Fri 04 Dec 2026``, or ``2026年12月4日周五``."""
     if current() == ZH_CN:
-        return f"{day.year}年{day.month}月{day.day}日 周{_WEEKDAYS_ZH[day.weekday()]}"
+        return f"{day.year}年{day.month}月{day.day}日周{_WEEKDAYS_ZH[day.weekday()]}"
     return day.strftime("%a %d %b %Y")
 
 
 def fmt_market_time(moment: datetime) -> str:
     """A time in US market hours (New York): ``Fri 04 Dec 09:30 ET``, or
-    ``12月4日 周五 09:30（美东时间）``."""
+    ``美东时间 12月4日周五 09:30`` (the zone named first, so it reads right inside
+    brackets)."""
     from zoneinfo import ZoneInfo
 
     local = moment.astimezone(ZoneInfo("America/New_York"))
     if current() == ZH_CN:
         weekday = _WEEKDAYS_ZH[local.weekday()]
-        return f"{local.month}月{local.day}日 周{weekday} {local:%H:%M}（美东时间）"
+        return f"美东时间 {local.month}月{local.day}日周{weekday} {local:%H:%M}"
     return local.strftime("%a %d %b %H:%M ET")

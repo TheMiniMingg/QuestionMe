@@ -212,7 +212,7 @@ def test_chinese_questions_keep_the_numbers_and_contract(caplog: pytest.LogCaptu
         q.fingerprint: q.text for name, q in _asked_in_chinese(caplog) if name == "the fake export"
     }
     contract = by_check["chk:trades.contract_differs"]
-    assert "2026-12-01 09:45（美东时间），你买入" in contract
+    assert "美东时间 2026-12-01 09:45，你买入" in contract
     assert "FAKE 2027-01-15 $35.00 看跌期权" in contract
     assert "行权价 $40.00" in contract
     assert "比 myplans 计划价格区间的上限 $1.55 高" in by_check["chk:trades.price_outside"]
