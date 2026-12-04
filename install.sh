@@ -47,7 +47,7 @@ main() {
   # --- uv -----------------------------------------------------------------------------------
   find_uv() {
     if has uv; then command -v uv; return 0; fi
-    for candidate in "${XDG_BIN_HOME:-}/uv" "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv"; do
+    for candidate in ${XDG_BIN_HOME:+"$XDG_BIN_HOME/uv"} "$HOME/.local/bin/uv" "$HOME/.cargo/bin/uv"; do
       if [ -x "$candidate" ]; then printf '%s\n' "$candidate"; return 0; fi
     done
     return 1
@@ -57,7 +57,9 @@ main() {
     say "using uv at $UV"
   else
     say "installing uv, the Python tool manager QuestionMe installs with (https://docs.astral.sh/uv/)"
-    fetch_stdout https://astral.sh/uv/install.sh | sh
+    uv_installer=$(fetch_stdout https://astral.sh/uv/install.sh) \
+      || die "could not download the uv installer from astral.sh. Check your connection and try again."
+    printf '%s\n' "$uv_installer" | sh
     UV=$(find_uv) || die "uv was installed but cannot be found. Open a new terminal and run this command again."
   fi
 
@@ -83,8 +85,10 @@ main() {
   fi
 
   say "installing $WHAT"
-  # --force replaces an earlier install, so running this again updates QuestionMe.
-  "$UV" tool install --force --python "$PYTHON_VERSION" "questionme @ $SOURCE"
+  # --force replaces an earlier install, so running this again updates QuestionMe, and
+  # --refresh-package fetches the source again rather than reusing a cached build of it.
+  "$UV" tool install --force --refresh-package questionme --python "$PYTHON_VERSION" \
+    "questionme @ $SOURCE"
 
   setup_status=0
   BIN_DIR=$("$UV" tool dir --bin)
