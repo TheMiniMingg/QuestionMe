@@ -212,7 +212,7 @@ def test_chinese_questions_keep_the_numbers_and_contract(caplog: pytest.LogCaptu
         q.fingerprint: q.text for name, q in _asked_in_chinese(caplog) if name == "the fake export"
     }
     contract = by_check["chk:trades.contract_differs"]
-    assert "2026-12-01 09:45 美东时间" in contract
+    assert "美东时间 2026-12-01 09:45，你买入" in contract
     assert "FAKE 2027-01-15 $35.00 看跌期权" in contract
     assert "行权价 $40.00" in contract
     assert "比 myplans 计划价格区间的上限 $1.55 高" in by_check["chk:trades.price_outside"]
@@ -274,3 +274,24 @@ def test_trade_commands_and_doctor_follow_the_display_language(
     with use_language("zh-CN"):
         shown = doctor._trades(doctor.Context()).line()
     assert "读取交易：已为 webull (file) 开启" in shown
+
+
+def test_a_signals_own_words_follow_a_chinese_colon() -> None:
+    """The evidence behind a trade against a signal reads "...看跌信号：Trend turned down",
+    not a half-width colon between Chinese and the signal's own words."""
+    d = Fills()
+    d.add(call(50), Side.BUY, 1, 2.00, et(2, 10, 0))
+    signal = Signal(
+        source="myplans",
+        symbol="FAKE",
+        direction="bearish",
+        at=et(1, 15, 30),
+        title="Trend turned down",
+    )
+    bundle = PlanBundle(signals=[signal], provides={"signals"})
+    with use_language("zh-CN"), Store.open() as store:
+        issues, calcs, _ = find_issues(d.fills, bundle, CheckSettings(), now=NOW)  # type: ignore[arg-type]
+        record(store, issues, calcs, requested_by=Actor.user("t"), now=NOW)  # type: ignore[arg-type]
+        said = [e.summary for e in store.evidence.find() if "Trend turned down" in e.summary]
+    assert said
+    assert all("信号：Trend turned down" in s and ": " not in s for s in said), said

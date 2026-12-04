@@ -61,6 +61,7 @@ from questionme.review.quality import (
     Sharpener,
     normalize_text,
 )
+from questionme.review.scope import apply_domains
 from questionme.review.tools import ToolBox
 from questionme.schemas import (
     SETTLED_STATUSES,
@@ -78,6 +79,7 @@ from questionme.schemas import (
     QuestionProvenance,
     Review,
     ReviewIteration,
+    ReviewScope,
     ReviewStatus,
     Severity,
     StopReason,
@@ -240,6 +242,8 @@ class LoopReport(QMModel):
     unanswerable: dict[str, str] = Field(default_factory=dict)
     presentations_dropped: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why the question's chart, table or other format was refused."""
+    points_dropped: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why places its question named (files, lines, pages) were not kept."""
     memory: dict[str, Any] | None = None
     """What memory carried over, marked stale, deduplicated or reopened."""
     step_failures: list[str] = Field(default_factory=list)
@@ -278,6 +282,9 @@ class ReviewEngine:
     question_style: Sequence[str] = ()
     """The user's own guidance on how questions should be written (``settings.question_style``),
     shown with what their answers and taps say to the steps that write questions."""
+    scope: ReviewScope | None = None
+    """Topics and files the user asked this review to cover or leave out (with their
+    standing defaults). Files are enforced by the connectors; topics here."""
 
 
 class ReviewLoop:
@@ -288,6 +295,9 @@ class ReviewLoop:
         self.engine = engine
         self._attempts: Counter[str] = Counter()
         self._bounces: Counter[str] = Counter()
+        self._tried_out: set[str] = set()
+        """Hypotheses whose last investigation gathered nothing new: their tools are tried
+        out, so a missing tool fact is no reason to send their question back again."""
         self._generation_failed = False
         self.report: LoopReport | None = None
 
@@ -320,6 +330,9 @@ class ReviewLoop:
                 )
             if engine.memory is not None:
                 ctx = engine.memory.after_frame(ctx)
+            if engine.scope is not None and (engine.scope.domains or engine.scope.skip_domains):
+                # Before the exam gate, so a topic the user left out reads as theirs.
+                ctx.domains, ctx.left_out = apply_domains(engine.scope, ctx.domains)
             if engine.exam_policy is not None:
                 on, off = engine.exam_policy.split(ctx.domains)
                 ctx.domains = on
@@ -555,6 +568,10 @@ class ReviewLoop:
             )
         # A failed tool call still yields an INSUFFICIENT record; only verified evidence is new.
         gathered_new = any(ev.verification is not None for ev in new_evidence)
+        if gathered_new:
+            self._tried_out.discard(h.id)
+        else:
+            self._tried_out.add(h.id)
         updated, finding = self._apply_verdict(ctx, h, verdict, mine, gathered_new)
         stored = self.store.hypotheses.update(updated)
         ctx.hypotheses = [stored if x.id == h.id else x for x in ctx.hypotheses]
@@ -695,6 +712,7 @@ class ReviewLoop:
                 and not engine.meter.loop_exhausted
             ),
             reinvestigated=lambda hid: self._bounces[hid] > 0,
+            tools_tried_out=lambda hid: hid in self._tried_out,
             priorities=engine.priorities,
             sharpener=engine.sharpener,
             may_sharpen=lambda: not engine.meter.exhausted,
@@ -745,6 +763,9 @@ class ReviewLoop:
         for entry in self.report.screening:  # and the ones the quality gate took off
             if entry.gate is QualityGate.PRESENTATION and entry.hypothesis_id:
                 self.report.presentations_dropped[entry.hypothesis_id] = entry.reason[:500]
+        points_dropped = getattr(engine.asker, "points_dropped", None)
+        if isinstance(points_dropped, dict):
+            self.report.points_dropped = {str(k): str(v) for k, v in points_dropped.items()}
         unanswerable = getattr(engine.asker, "unanswerable", None)
         if isinstance(unanswerable, dict):
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}
@@ -1113,13 +1134,21 @@ def is_version_of(exact: str, configured: str) -> bool:
 
 
 def _tested_numbers(toolbox: ToolBox, refs: Sequence[str]) -> set[str]:
-    """Numbers shown by the outputs of the tested calculations ``refs`` name. Model-written
-    code is left out: its numbers reach a question only as figures labelled as such."""
-    from questionme.review.quality import output_numbers
+    """Numbers shown by what ``refs`` name: the outputs of tested calculations, and the whole
+    of each read (an evidence excerpt keeps only part of it, so a value the record holds
+    outside the parts kept, such as an exit rule's -40, was refused although it was read).
+    Model-written code is left out: its numbers reach a question only as figures labelled
+    as such."""
+    from questionme.review.quality import _allowed_numbers, output_numbers
+    from questionme.review.tools import item_text
     from questionme.sandbox.base import CodeOrigin
 
     out: set[str] = set()
     for ref in refs:
+        item = toolbox.fetched.get(ref)
+        if item is not None:
+            out |= _allowed_numbers([item_text(item)])
+            continue
         result = toolbox.calc_results.get(ref)
         if result is None or not result.outputs or result.origin is CodeOrigin.MODEL_WRITTEN:
             continue

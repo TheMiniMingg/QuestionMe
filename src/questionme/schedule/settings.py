@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Callable
 from datetime import date, time
 from decimal import Decimal
 from pathlib import Path
@@ -41,6 +42,29 @@ def _clock_times(values: list[str]) -> list[str]:
             raise ValueError(f"{value!r} is not a time of day such as 08:15") from None
         out.append(at.strftime("%H:%M"))
     return out
+
+
+#: What the decision sweep can read (``sweep.sources``).
+SWEEP_SOURCES = ("journal", "trades", "engines", "owner_controls", "data_health")
+#: How a journal call can be marked (``postmortem.journal_outcomes``).
+JOURNAL_OUTCOMES = ("right", "wrong", "mixed")
+
+
+def _one_of(allowed: tuple[str, ...]) -> Callable[[list[str]], list[str]]:
+    """A validator for a list of names from ``allowed``. A misspelt name is refused when the
+    file is read: left alone, it quietly turned that source or outcome off."""
+
+    def check(values: list[str]) -> list[str]:
+        out = []
+        for value in values:
+            name = str(value).strip().lower()
+            if name not in allowed:
+                raise ValueError(f"{value!r} is not one of {', '.join(allowed)}")
+            if name not in out:
+                out.append(name)
+        return out
+
+    return check
 
 
 class DigestSettings(QMModel):
@@ -84,17 +108,28 @@ class TopPicksSettings(QMModel):
 class SweepSettings(QMModel):
     times: list[str] = Field(default_factory=lambda: ["08:15", "12:30", "16:30"])
     """When decision sources are swept (ET, trading days). The 08:15 sweep feeds the digest."""
-    sources: list[str] = Field(
-        default_factory=lambda: ["journal", "trades", "engines", "owner_controls", "data_health"]
-    )
+    sources: list[str] = Field(default_factory=lambda: list(SWEEP_SOURCES))
     journal_authors: list[str] = Field(default_factory=list)
     """Only journal entries by these authors (part of the name). Empty means every author."""
     review_new_journal_calls: bool = True
     review_new_trades: bool = True
     first_lookback_days: int = Field(default=3, ge=1, le=14)
     """How far back the very first sweep looks."""
+    position_events: bool = True
+    """Read the events ahead for every name in your open book (earnings, company events, and
+    big news the price has not taken in yet) and queue a quick review for each new one, at
+    most three per sweep (Roadmap v3: "open positions with events ahead", "earnings on a
+    held name")."""
+    events_ahead_days: int = Field(default=7, ge=1, le=30)
+    """How many days ahead an event counts."""
+    tests_due: bool = True
+    """Read the Owner Lab evidence board and queue a quick review when a test is ready to
+    read, comes due within ``tests_due_days`` or is past its due date (Roadmap v3: "tests
+    coming due", "a test reaching its read date")."""
+    tests_due_days: int = Field(default=3, ge=0, le=30)
 
     _times = field_validator("times")(_clock_times)
+    _sources = field_validator("sources")(_one_of(SWEEP_SOURCES))
 
 
 class PostmortemSettings(QMModel):
@@ -103,9 +138,14 @@ class PostmortemSettings(QMModel):
     engine_loss_pct: float = Field(default=-25.0, le=0)
     """A postmortem review for an engine trade that closed at or below this result."""
     journal_outcomes: list[str] = Field(default_factory=lambda: ["wrong", "mixed"])
+    """A postmortem review for a journal call marked with one of these. A call marked wrong
+    is logged as a problem either way."""
     log_problem_loss_pct: float = Field(default=-25.0, le=0)
     """A closed trade at or below this result is logged as a problem (with suggested earlier
-    questions for you to confirm), so the caught-before rate counts it."""
+    questions for you to confirm), so the caught-before rate counts it. This holds whatever
+    the review settings above say: they only choose which outcomes also get a review."""
+
+    _outcomes = field_validator("journal_outcomes")(_one_of(JOURNAL_OUTCOMES))
 
 
 class LearningSettings(QMModel):

@@ -111,11 +111,11 @@ def test_a_user_spend_cap_stops_the_review_like_its_budget() -> None:
         check = gateway._check_and_reserve
         calls = {"n": 0}
 
-        def capped(review_id: Any, worst: Decimal) -> int:
+        def capped(review_id: Any, worst: Decimal, **kwargs: Any) -> int:
             calls["n"] += 1
             if calls["n"] > 3:  # the frame and first hypotheses pass, then the cap is hit
                 raise SpendCapError("this month's", Decimal(50), Decimal(50), worst)
-            return check(review_id, worst)
+            return check(review_id, worst, **kwargs)
 
         gateway._check_and_reserve = capped  # type: ignore[method-assign]
         done, _, _ = run(store, provider, settings, gateway)

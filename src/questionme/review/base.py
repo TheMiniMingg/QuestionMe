@@ -45,14 +45,27 @@ from questionme.schemas import (
     Evidence,
     Finding,
     Hypothesis,
+    HypothesisKind,
     HypothesisStatus,
     QMModel,
     Question,
     Review,
     ReviewIteration,
+    Severity,
     Snapshot,
     StopReason,
     Target,
+)
+
+#: Hypothesis kinds that name a problem; once the evidence supports one, what to do about it
+#: is still the user's judgement. (An ``unknown`` is a missing fact, not a problem.)
+PROBLEM_KINDS = frozenset(
+    {
+        HypothesisKind.CONTRADICTION,
+        HypothesisKind.FAILURE_MODE,
+        HypothesisKind.HIDDEN_ASSUMPTION,
+        HypothesisKind.BLIND_SPOT,
+    }
 )
 
 
@@ -135,6 +148,8 @@ class ReviewContext(QMModel):
     """Matched domains whose exam the current model has passed."""
     skipped_domains: list[Domain] = Field(default_factory=list)
     """Relevant domains skipped (exam not passed); reported in the coverage line."""
+    left_out: list[Domain] = Field(default_factory=list)
+    """Relevant domains the user's scope left out; reported in the coverage line."""
     answered_before: list[AnsweredBefore] = Field(default_factory=list)
     """Questions the user answered in earlier reviews of this target (set by memory), so
     open reasoning does not raise the same concern again in new words."""
@@ -161,17 +176,29 @@ class ReviewContext(QMModel):
         return by_stake(h for h in self.hypotheses if h.status is HypothesisStatus.UNRESOLVED)
 
     def triggered_checks(self) -> list[Hypothesis]:
-        """Pack checks whose trigger its tools established. Each is recorded as a finding,
-        and the judgement its check leaves for the user is still asked, with the finding
-        shown as evidence."""
+        """Problems its tools established that still leave a judgement for the user: pack
+        checks whose trigger fired, and the review's own hypotheses about a problem (a
+        contradiction, failure mode, hidden assumption or blind spot at medium stake or
+        more) that the evidence supported. Each is recorded as a finding, and the judgement
+        (intended or not, acceptable or not, what changes) is still asked, with the finding
+        shown as evidence; whether it is true is never asked.
+
+        Without the second kind, the better a review understood its target, the fewer of
+        its most important problems reached the user as a question: an engine trading
+        against its own model, once the tools showed it, became a finding only."""
         found = {f.hypothesis_id for f in self.findings}
         return by_stake(
             h
             for h in self.hypotheses
             if h.status is HypothesisStatus.SUPPORTED
-            and h.provenance is not None
-            and h.provenance.check_id
             and h.id in found
+            and (
+                (h.provenance is not None and bool(h.provenance.check_id))
+                or (
+                    h.kind in PROBLEM_KINDS
+                    and SEVERITY_RANK[h.stake_severity] <= SEVERITY_RANK[Severity.MEDIUM]
+                )
+            )
         )
 
     def askable_hypotheses(self) -> list[Hypothesis]:

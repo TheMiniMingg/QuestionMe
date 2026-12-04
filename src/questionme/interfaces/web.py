@@ -23,6 +23,7 @@ import html
 import ipaddress
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -47,7 +48,7 @@ from questionme.i18n import (
     use_language,
 )
 from questionme.i18n import current as current_language
-from questionme.present.html import STYLE, question_fragment
+from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
 from questionme.schemas import Question, QuestionStatus, ResponseKind
 from questionme.store import Store
@@ -98,7 +99,7 @@ form.respond button, form.inline button { font: inherit; font-size: 0.87rem; pad
   border-radius: 999px; border: 1px solid var(--line); background: var(--chip);
   color: var(--text); cursor: pointer; }
 form.inline { display:flex; flex-wrap:wrap; gap:6px; margin-top: 8px; }
-form.inline input[type=text] { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 0.87rem;
+form.inline input[type=text] { flex: 1 1 18em; min-width: 0; font: inherit; font-size: 0.87rem;
   padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
   color: var(--text); }
 .flash { background: var(--chip); border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }
@@ -141,8 +142,9 @@ form.settings legend { font-weight: 600; padding: 0 6px; }
   border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .actions button.primary { background: var(--accent); border-color: var(--accent);
   color: #ffffff; font-weight: 600; }
-pre.cli { white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); background: var(--chip);
+pre.cli, pre.log { white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); background: var(--chip);
   padding: 8px; border-radius: 6px; margin: 6px 0 0; overflow-wrap: anywhere; }
+details.log { margin-top: 16px; }
 """
 
 
@@ -154,6 +156,9 @@ def _settings_style() -> str:
     for choice in ("system", "serif", "rounded", "legible", "mono"):
         out = out.replace(f"FAMILY_{choice.upper()}", FONT_STACKS[FontChoice(choice)])
     return out
+
+
+_CODE = re.compile(r"`([^`]+)`")
 
 
 def _e(text: object) -> str:
@@ -178,6 +183,27 @@ LINE_LABELS = {
     2.1: N_("Very loose"),
 }
 DENSITIES = (("comfortable", N_("Comfortable")), ("compact", N_("Compact")))
+#: Longest line the context page shows whole (a minified file has lines of megabytes).
+CONTEXT_LINE_CHARS = 400
+
+
+def _cut_line(line: str) -> str:
+    return line if len(line) <= CONTEXT_LINE_CHARS else line[: CONTEXT_LINE_CHARS - 1] + "…"
+
+
+#: How sure the review is of what it read, in words (the context page).
+EVIDENCE_STATUS = {
+    "unchecked": N_("not checked yet"),
+    "insufficient": N_("not enough to tell"),
+    "supported": N_("confirmed"),
+    "contradicted": N_("contradicted"),
+    "stale": N_("out of date"),
+}
+EDITOR_LABELS = (
+    ("vscode", N_("VS Code")),
+    ("cursor", N_("Cursor")),
+    ("none", N_("No editor link")),
+)
 WIDTH_LABELS = (
     ("narrow", N_("Narrow")),
     ("normal", N_("Normal")),
@@ -310,6 +336,23 @@ class WebApp:
             "</main></body></html>"
         )
 
+    def not_found(self, message: str) -> str:
+        """A missing page or review, inside the usual page, so its links lead back."""
+        return self._page(tr("Not found"), f"<p>{_e(message)}</p>", here="")
+
+    def refusal(self, message: str) -> str:
+        """A refused request as a small page in the saved look and language. It has no
+        links: the reader is not signed in, or the request did not come from the page."""
+        d = self.display()
+        lang = HTML_LANG.get(current_language(), "en")
+        text = _CODE.sub(r"<code>\1</code>", _e(message))
+        return (
+            f'<!doctype html><html {root_attrs(d, lang)}><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>QuestionMe</title><style>{page_css(d)}{STYLE}{EXTRA_STYLE}</style></head>"
+            f"<body><main><h1>QuestionMe</h1><p>{text}</p></main></body></html>"
+        )
+
     def _respond_forms(self, q: Question, back: str) -> str:
         if q.status is not QuestionStatus.OPEN:
             reopen = (
@@ -345,9 +388,16 @@ class WebApp:
         )
 
     def _question_block(self, store: Any, q: Question, back: str, d: DisplaySettings) -> str:
+        from questionme.present.where import question_places
         from questionme.review.service import pending_proposals
 
-        block = question_fragment(q, expand=d.expand_details)
+        block = question_fragment(
+            q,
+            expand=d.expand_details,
+            places=question_places(store, q),
+            context=lambda i: f"/where/{q.id}/{i}",
+            editor=d.editor.value,
+        )
         proposals = pending_proposals(store, q.id)
         extra = ""
         for p in proposals:
@@ -418,6 +468,7 @@ class WebApp:
         return self._page(tr("Reviews"), table, here="/reviews")
 
     def review(self, review_id: str, flash: str | None = None) -> str | None:
+        from questionme.i18n.findings import shown_finding
         from questionme.review.attention import coverage_line
         from questionme.review.render import EXAMS_HINT, finding_view
 
@@ -442,7 +493,7 @@ class WebApp:
             if findings:
                 items = "".join(
                     f'<li><span class="chip sev-{_e(v["severity"])}">{_e(term(v["severity"]))}'
-                    f"</span> {_e(labelled(tr(v['meaning']), v['summary']))}</li>"
+                    f"</span> {_e(labelled(tr(v['meaning']), shown_finding(v['summary'])))}</li>"
                     for v in (finding_view(f) for f in findings)
                 )
                 heading = _e(tr("Findings, settled by its own tools"))
@@ -455,8 +506,109 @@ class WebApp:
                 parts.append(f'<p class="sub">{_e(coverage_line(r.coverage))}</p>')
                 if r.coverage.not_examined:
                     parts.append(f'<p class="sub">{_e(tr(EXAMS_HINT))}</p>')
+            parts.append(self._log_block(store, r.id))
         name = t.short_name if t else r.target_id
         return self._page(tr("Review of {name}", name=name), "".join(parts), flash, here=back, d=d)
+
+    def where_page(self, question_id: str, index: str) -> str | None:
+        """One place a question points at, with context: the lines around the ones it is
+        about (read now, through the same allowlisted local connectors a review uses), its
+        links, and what the review read there. ``None`` when there is no such place."""
+        from questionme.present.where import excerpt_window, question_places, read_local
+
+        if not index.isdigit():
+            return None
+        d = self.display()
+        with self._open_store() as store:
+            q = store.questions.get(question_id)
+            if q is None:
+                return None
+            places = question_places(store, q)
+            i = int(index)
+            if not 0 <= i < len(places):
+                return None
+            place = places[i]
+            evidence = [
+                ev
+                for ev in (store.evidence.get(e) for e in q.evidence_ids)
+                if ev is not None and any(src.locator == place.locator for src in ev.sources)
+            ]
+        parts = [
+            f'<p class="sub"><a href="/#{_e(q.id)}">{_e(lead(tr("Question:")))}</a>'
+            f"{_e(q.text)}</p>",
+            where_fragment([place], editor=d.editor.value, file_links=False),
+        ]
+        text = read_local(place.locator, self._base) if place.kind == "file" else None
+        if text is not None:
+            all_lines = text.splitlines()
+            first, last = excerpt_window(len(all_lines), place.lines)
+            marked = range(place.lines[0], place.lines[1] + 1) if place.lines else range(0)
+            rows = "".join(
+                f'<tr class="{"mark" if n in marked else ""}"><td class="ln">{n}</td>'
+                f"<td><code>{_e(_cut_line(all_lines[n - 1]))}</code></td></tr>"
+                for n in range(first, last + 1)
+            )
+            note = (
+                tr(
+                    "Lines {start} to {end} of {total}, as the review read them (revision {rev}).",
+                    start=first,
+                    end=last,
+                    total=len(all_lines),
+                    rev=place.revision[:12],
+                )
+                if place.revision
+                else tr(
+                    "Lines {start} to {end} of {total}, as the file is now (it may have "
+                    "changed since the review).",
+                    start=first,
+                    end=last,
+                    total=len(all_lines),
+                )
+            )
+            parts.append(
+                f'<h2>{_e(tr("Context"))}</h2><p class="sub">{_e(note)}</p>'
+                f'<table class="qm-code"><tbody>{rows}</tbody></table>'
+            )
+        elif place.kind == "file" and place.path:
+            cannot = tr(
+                "QuestionMe cannot show this file's lines now: it is outside the folders and "
+                "repositories your settings let it read, it has moved, or it is not text. "
+                "Open it with the links above."
+            )
+            parts.append(f'<p class="sub">{_e(cannot)}</p>')
+        if evidence:
+            items = []
+            for ev in evidence:
+                quoted = next(
+                    (
+                        src.excerpt
+                        for src in ev.sources
+                        if src.locator == place.locator and src.excerpt
+                    ),
+                    None,
+                )
+                items.append(
+                    f'<li><span class="chip">{_e(tr(EVIDENCE_STATUS.get(ev.status, ev.status)))}'
+                    f"</span> {_e(ev.summary)}"
+                    + (f'<pre class="desc">{_e(quoted)}</pre>' if quoted else "")
+                    + "</li>"
+                )
+            parts.append(
+                f'<h2>{_e(tr("What the review read here"))}</h2><ul class="q">{"".join(items)}</ul>'
+            )
+        return self._page(place.label, "".join(parts), here=f"/where/{q.id}/{i}", d=d)
+
+    def _log_block(self, store: Store, review_id: str) -> str:
+        """What the review did (Roadmap v3 transparency), folded away until opened."""
+        from questionme.review.transparency import log_lines, review_log
+
+        lines = log_lines(review_log(store, review_id))
+        summary = _e(tr("What this review did: every tool call, model call and reason"))
+        body = _e("\n".join(lines))
+        return (
+            f'<details class="log"><summary>{summary}</summary>'
+            f'<pre class="log">{body}</pre></details>'
+        )
 
     # -- settings ---------------------------------------------------------------------
 
@@ -544,6 +696,10 @@ class WebApp:
             radio("width", v, f"pw-{v}", _e(tr(label)), d.width.value == v)
             for v, label in WIDTH_LABELS
         )
+        editors = "".join(
+            radio("editor", v, f"ed-{v}", _e(tr(label)), d.editor.value == v)
+            for v, label in EDITOR_LABELS
+        )
 
         def check(name: str, ident: str, label: str, hint: str, on: bool) -> str:
             return (
@@ -591,6 +747,14 @@ class WebApp:
             + group(tr("Spacing between cards"), densities)
             + group(tr("Page width"), widths)
             + group(tr("Reading"), reading, cls="")
+            + group(
+                tr("Open files in"),
+                editors,
+                tr(
+                    'The editor that "Where to look" links open a file in, at the line the '
+                    "question is about."
+                ),
+            )
             + '<div class="actions">'
             f'<button class="primary" name="action" value="save">{_e(tr("Save"))}</button>'
             f'<button name="action" value="reset">{_e(tr("Reset to defaults"))}</button></div>'
@@ -666,6 +830,7 @@ class WebApp:
                     "line_height",
                     "density",
                     "width",
+                    "editor",
                 ):
                     if name in form:
                         changes[name] = parse_value(name, form[name])
@@ -853,13 +1018,15 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         def _get(self) -> None:
             app.touch()
             if not self._host_ok():
-                self._send(HTTPStatus.FORBIDDEN, tr("Wrong host."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Wrong host.")))
                 return
             url = urlsplit(self.path)
             if url.path == "/login":
                 token = parse_qs(url.query).get("t", [None])[0]
                 if not app.login_ok(token):
-                    self._send(HTTPStatus.FORBIDDEN, tr("This link is not valid any more."))
+                    self._send(
+                        HTTPStatus.FORBIDDEN, app.refusal(tr("This link is not valid any more."))
+                    )
                     return
                 cookie = f"{COOKIE}={app.session}; HttpOnly; SameSite=Strict; Path=/"
                 self._redirect("/", {"Set-Cookie": cookie})
@@ -867,7 +1034,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             if not app.login_ok(self._cookie()):
                 self._send(
                     HTTPStatus.FORBIDDEN,
-                    tr("Open QuestionMe with the link `questionme web` printed."),
+                    app.refusal(tr("Open QuestionMe with the link `questionme web` printed.")),
                 )
                 return
             path = url.path.rstrip("/") or "/"
@@ -877,14 +1044,21 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.reviews())
             elif path == "/settings":
                 self._send(HTTPStatus.OK, app.settings_page(self._flash()))
+            elif path.startswith("/where/") and path.count("/") == 3:
+                _, _, qid, index = path.split("/")
+                page = app.where_page(qid, index)
+                if page is None:
+                    self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
+                else:
+                    self._send(HTTPStatus.OK, page)
             elif path.startswith("/reviews/"):
                 page = app.review(path.split("/", 2)[2], self._flash())
                 if page is None:
-                    self._send(HTTPStatus.NOT_FOUND, tr("No such review."))
+                    self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("No such review.")))
                 else:
                     self._send(HTTPStatus.OK, page)
             else:
-                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
 
         do_HEAD = do_GET
 
@@ -897,23 +1071,25 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         def _post(self) -> None:
             app.touch()
             if not self._host_ok() or not app.login_ok(self._cookie()):
-                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Not allowed.")))
                 return
             origin = self.headers.get("Origin")
             if origin is not None and urlsplit(origin).netloc not in allowed_hosts:
-                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed from another site."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Not allowed from another site.")))
                 return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = -1
             if not 0 <= length <= MAX_BODY:
-                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, tr("Too large."))
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, app.refusal(tr("Too large.")))
                 return
             raw = self.rfile.read(length).decode("utf-8", "replace")
             form = {k: v[0] for k, v in parse_qs(raw, max_num_fields=20).items()}
             if not app.csrf_ok(form.get("csrf")):
-                self._send(HTTPStatus.FORBIDDEN, tr("The form expired. Reload the page."))
+                self._send(
+                    HTTPStatus.FORBIDDEN, app.refusal(tr("The form expired. Reload the page."))
+                )
                 return
             path = urlsplit(self.path).path
             if path == "/respond":
@@ -927,7 +1103,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 if problem:
                     self._set_flash(problem)
             else:
-                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
                 return
             self._redirect(safe_back(form.get("back")))
 

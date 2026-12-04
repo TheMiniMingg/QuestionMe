@@ -1,4 +1,4 @@
-"""Data commands: ``export``, ``import``, ``backup``, ``bundle`` and ``costs``."""
+"""Data commands: ``export``, ``import``, ``backup``, ``bundle``, ``costs`` and ``delete``."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ def register(app: typer.Typer) -> None:
     app.command("import")(import_)
     app.command("bundle")(bundle)
     app.command("costs")(costs)
+    app.command("delete")(delete)
     backup_app = typer.Typer(
         help="Back up the data folder to a folder you choose, now or on a schedule.",
         no_args_is_help=True,
@@ -99,6 +100,155 @@ def export(
     if not result.settings:
         typer.echo("  " + tr("settings not included"))
     typer.echo("  " + tr("keys are not in the export; they stay in your keychain or environment"))
+
+
+#: Table names as shown by ``questionme delete`` (stored names stay English for scripts).
+TABLE_NAMES = {
+    "targets": N_("targets"),
+    "snapshots": N_("snapshots"),
+    "decisions": N_("decisions"),
+    "reviews": N_("reviews"),
+    "review_iterations": N_("review rounds"),
+    "claims": N_("claims"),
+    "evidence": N_("evidence"),
+    "hypotheses": N_("hypotheses"),
+    "findings": N_("findings"),
+    "questions": N_("questions"),
+    "responses": N_("your answers"),
+    "problems": N_("problems you logged"),
+    "deliveries": N_("deliveries"),
+    "job_runs": N_("scheduled runs"),
+    "proposals": N_("learning proposals"),
+}
+
+
+def delete(
+    target: Annotated[
+        str | None,
+        typer.Option(
+            "--target",
+            help="A target's id or locator: delete it and everything recorded about it.",
+        ),
+    ] = None,
+    everything: Annotated[
+        bool,
+        typer.Option(
+            "--everything",
+            help="Delete every record and file made from your sources (settings, keys, exam "
+            "results and cost records stay).",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask before deleting.")] = False,
+) -> None:
+    """Delete what QuestionMe stored: one target and everything about it, or everything.
+
+    Nothing is deleted until you confirm. Backups, exports and bundles you made are kept."""
+    from questionme.data.delete import (
+        EMPTIED_FOLDERS,
+        KEPT_FOLDERS,
+        apply,
+        find_target,
+        plan_everything,
+        plan_target,
+    )
+    from questionme.store import Store
+
+    if (target is None) == (not everything):
+        typer.echo(tr("Give --target <id or locator>, or --everything."), err=True)
+        raise typer.Exit(2)
+    base = _base()
+    with Store.open(base) as store:
+        if everything:
+            plan = plan_everything(store)
+            what = tr("everything QuestionMe recorded from your sources")
+        else:
+            assert target is not None
+            found = find_target(store, target)
+            if found is None:
+                typer.echo(
+                    tr(
+                        "No target {target} (`questionme reviews` shows reviews and their "
+                        "targets; give the id or the exact locator).",
+                        target=target,
+                    ),
+                    err=True,
+                )
+                raise typer.Exit(2)
+            plan = plan_target(store, found.id)
+            what = tr(
+                "{name} ({locator}) and everything recorded about it",
+                name=found.short_name,
+                locator=found.locator,
+            )
+        rows = [f"{n} {tr(TABLE_NAMES.get(t, t))}" for t, n in plan.counts.items() if n]
+        typer.echo(tr("This deletes {what}:", what=what))
+        typer.echo("  " + (list_sep().join(rows) or tr("no records")))
+        if plan.files:
+            typer.echo(
+                "  "
+                + tr(
+                    "{count} file(s): delivered digests, review logs and copies of what was read",
+                    count=len(plan.files),
+                )
+            )
+        for folder in plan.folders:
+            if folder.name in EMPTIED_FOLDERS:
+                typer.echo("  " + tr("what is in the folder {folder}", folder=folder))
+            else:
+                typer.echo("  " + tr("the folder {folder}", folder=folder))
+        if plan.watched:
+            typer.echo(
+                "  "
+                + tr(
+                    "{count} of these target(s) are watched; deleting them stops the watch.",
+                    count=plan.watched,
+                )
+            )
+        if plan.trade_fills:
+            typer.echo(
+                "  "
+                + tr(
+                    "{count} broker trade(s) you imported (your broker sign-in stays; "
+                    "`questionme trades forget` removes it)",
+                    count=plan.trade_fills,
+                )
+            )
+        if plan.kept_deliveries:
+            typer.echo(
+                "  "
+                + tr(
+                    "{count} delivered digest(s) also quote other targets and are kept "
+                    "(`questionme delete --everything` removes them).",
+                    count=plan.kept_deliveries,
+                )
+            )
+        kept = [str(base / name) for name in KEPT_FOLDERS if (base / name).exists()]
+        typer.echo(
+            tr(
+                "Kept: your settings and keys, exam results, cost records{folders}, and any "
+                "backup you made.",
+                folders=(", " + list_sep().join(kept)) if kept else "",
+            )
+        )
+        if plan.empty:
+            typer.echo(tr("Nothing to delete."))
+            return
+        if plan.active_reviews:
+            typer.echo(
+                tr(
+                    "Not deleted: {count} review(s) of it are queued or running ({ids}). Wait "
+                    "for them, or cancel each with `questionme reviews <id> --cancel`.",
+                    count=len(plan.active_reviews),
+                    ids=list_sep().join(plan.active_reviews[:5]),
+                ),
+                err=True,
+            )
+            raise typer.Exit(1)
+        if not yes and not typer.confirm(tr("Delete it? This cannot be undone."), default=False):
+            typer.echo(tr("Nothing deleted."))
+            raise typer.Exit(1)
+        removed = apply(store, plan)
+    typer.echo(tr("Deleted {count} record(s).", count=removed))
 
 
 def import_(

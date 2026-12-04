@@ -12,7 +12,7 @@ diagram, worked example or code excerpt, with the point in question marked.
 | `timeline` | the order of events (a fill before a close, a filing after a trade) | events by their time |
 | `diagram` | how parts connect (an engine's steps, a data flow) | nodes or `a->b` edges |
 | `worked_example` | a calculation, or a scenario grid (price × date P/L) | output keys and grid cells |
-| `code` | a line of code or a diff | line numbers |
+| `code` | a line of code or a diff | the lines, found by their quoted text (`mark_text`); bare line numbers only with `start` and `end` |
 
 ## Values come from data, never from the model
 
@@ -31,6 +31,13 @@ their values.
 
 A diagram has no data to look up, so it must cite evidence from the same review, and every
 view of it says it was drawn by the model from that evidence.
+
+Lines are found by their text, never by a number the model counted: the model reads text
+without line numbers, so a count is often off by one. A code request gives `mark_text`
+(the line or lines in question, copied exactly); code finds them (indentation and spacing
+do not matter), marks them and places the excerpt around them. Text found in several places
+is ambiguous and dropped unless a line number the model gave picks the closer one
+(`questionme.present.lines.find_lines`).
 
 ## Quality checks
 
@@ -66,6 +73,37 @@ page = write_review_page(store, review)  # one page with every question of a rev
 
 `questionme.review.render.question_view(q)` includes a `"presentation"` key (format,
 title, text, marked, sources) for anything that prints JSON.
+
+## Where a question points
+
+Every question also says where to look: the file and line, the page, the data series or
+the repository it is about, most precise first:
+
+1. the lines a code excerpt marks (`src/engine/signal.py, line 14`),
+2. the places the question names, with or without a picture: the model adds
+   `"points_at": [{"ref": "tool:<call id>", "quote": "the line it is about"}]` and code
+   keeps a point only when the ref is one of the review's own reads and the quote is found
+   in it (`Question.points`; dropped ones are logged as `points_dropped`),
+3. the data its picture shows,
+4. the sources of the evidence it cites (a GitHub file, a FRED or BLS series, a Federal
+   Register document, an SEC filing, a Mingstreet page or tool read),
+5. what was reviewed.
+
+Places come only from locators QuestionMe itself read (never from text a model wrote),
+and every link is built by `questionme.present.where` from that locator: `https://` pages
+(GitHub at the line, FRED, BLS, the Federal Register, the SEC, Mingstreet), `file://` for
+files on this computer, and an editor link (`vscode://file/...:line`, or Cursor; the
+`editor` display setting) that opens a local file at the line. A link that would carry a
+password, a script or a control character is never made; a read with no page of its own
+(a call to another MCP server) is shown as text.
+
+| Surface | What you get |
+|---|---|
+| Local web page | "Where to look" under each question. Each place opens a context page (`/where/<question>/<n>`): the lines around the marked ones, read again at the revision the review read (through the same allowlisted, read-only local connectors a review uses, so nothing outside your settings is read), the editor link, the page link, and what the review read there |
+| CLI | `questionme questions`, `questionme review` and `questionme show` print "where to look:" with `path:line` (terminals open it at the line) or the link |
+| MCP | every question view has `where`: kind, label, locator, url, path with line, lines, revision, why, and `editor_url` |
+| Digest and notification files | "Where to look:" with up to three places as Markdown links and the local `path:line` |
+| Saved pages (`questionme show --open`) | "Where to look" with direct links, including `file://` (a page opened from disk can follow them) |
 
 ## Adding a format
 

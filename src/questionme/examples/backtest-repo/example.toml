@@ -6,22 +6,39 @@ tags = ["backtest", "engine", "research", "strategy", "data", "code"]
 intent = "A monthly quality-momentum strategy we plan to trade live next month."
 angle = "Is the backtest good enough to go live?"
 
+# What `questionme examples` shows in Chinese.
+[translations.zh-CN]
+title = "回测代码仓库"
+summary = "一个用纯 Python 写的小型动量加财报回测，价格和基本面数据都是虚构的。"
+
 [[planted]]
 check = "FIN-BT-001"
 what = "Look-ahead: backtest.py joins EPS growth on the quarter end, but results are filed 26 to 48 days later (filed_at). With filing dates the Sharpe ratio drops from about 2.1 to about 1.4."
 where = "backtest.py: latest_growth compares period_end with the decision month"
+[planted.translations.zh-CN]
+what = "前视偏差：backtest.py 按季度末合并 EPS 增长，但财报要在季度末之后 26 到 48 天才发布（filed_at）。按发布日期计算，夏普比率从约 2.1 降到约 1.4。"
+where = "backtest.py：latest_growth 拿 period_end 和决策月份比较"
 
 [[planted]]
 check = "FIN-BT-005"
 what = "No trading costs at all, and results.md argues they are too small to matter without measuring them."
 where = "backtest.py: run; results.md"
+[planted.translations.zh-CN]
+what = "完全没有计入交易成本，results.md 还在没有测量的情况下认为成本小到可以忽略。"
+where = "backtest.py：run；results.md"
 
 [[planted]]
 check = "FIN-BT-006"
 what = "Parameters were picked by tune.py on the whole 2019 to 2024 sample, so no period is left untouched for testing."
 where = "tune.py; params.json"
+[planted.translations.zh-CN]
+what = "参数是 tune.py 在 2019 到 2024 年的整个样本上挑出来的，没有留出任何没用过的时间段来检验。"
+where = "tune.py；params.json"
 
 [[planted]]
 check = "FIN-DI-002"
 what = "Missing EPS growth becomes 0 (three quarters are blank), which silently treats unknown as flat growth."
 where = "backtest.py: load_fundamentals, float(row['eps_growth_yoy'] or 0)"
+[planted.translations.zh-CN]
+what = "缺失的 EPS 增长被当作 0（有三个季度是空的），等于悄悄把“未知”当成了“增长持平”。"
+where = "backtest.py：load_fundamentals，float(row['eps_growth_yoy'] or 0)"

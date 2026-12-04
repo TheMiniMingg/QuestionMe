@@ -16,6 +16,7 @@ exists. Loaded objects satisfy the Pack and Check protocols in packs/base.py.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 import tomllib
@@ -914,3 +915,17 @@ def load_packs(dirs: Iterable[Path | str] | None = None) -> list[Pack]:
     if dupes:
         raise PackError("*", dupes)
     return [loaded[p] for p in order]
+
+
+@functools.cache
+def _builtin_check_titles() -> dict[str, str]:
+    return {c.id: c.title for p in load_packs() for c in p.check_list}
+
+
+def check_title(check_id: str) -> str | None:
+    """The title of a built-in pack check (``FIN-BT-001`` -> what it looks for), loaded once
+    per process; ``None`` for a check in a private pack or if the packs cannot be read."""
+    try:
+        return _builtin_check_titles().get(check_id)
+    except Exception:  # a display never fails over a title
+        return None

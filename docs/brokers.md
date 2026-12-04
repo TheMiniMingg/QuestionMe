@@ -252,6 +252,10 @@ for manual checks, set `"enabled": {"trade_check": false}` in `schedule.json`
 
 - Trades are stored in `trades/trades.db` inside QuestionMe's data folder (readable only by
   you), which is refused inside any git working tree, like the rest of the data folder.
+- The `trades/` folder (your trades and the Webull sign-in token) is never copied into an
+  export or backup, so a backup folder synced to the cloud holds neither, and `forget`
+  leaves no copy behind. Restoring a backup does not bring trades back: `questionme trades
+  sync` reads them again. An archive made before this rule still restores, without them.
 - Nothing is sent anywhere by the check: it runs on your computer without a model. Only the
   broker connections you turn on make network requests, and only to read.
 - The repository's guard blocks broker statements (`.ofx`, `.qfx`, `.qbo`, `.qif`, and

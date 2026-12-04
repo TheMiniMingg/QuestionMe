@@ -158,7 +158,7 @@ def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
     nothing to do)."""
     from questionme.exams.framework import PackExam
     from questionme.exams.standing import current_exams, on_for
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import exam_packs, load_installed
     from questionme.store import Store
 
     if settings.default_model is None:
@@ -166,7 +166,7 @@ def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
     choices = [c for c in settings.review_models() if c.provider.value != "mock"]
     if not choices:
         return {}
-    packs = [p for p in load_packs() if isinstance(p.exam(), PackExam)]
+    packs = [p for p in exam_packs(load_installed(settings)) if isinstance(p.exam(), PackExam)]
     exams = current_exams(packs)
     todo: dict[str, int] = {}
     with Store.open(base) as store:

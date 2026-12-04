@@ -14,7 +14,7 @@ Example (``questionme-pr-check.toml`` in the private repo)::
     [review]
     depth = "quick"
     max_questions = 5
-    max_cost_usd = "1.00"
+    max_cost_usd = "1.00"           # every call is checked against it before it is sent
     exam_results = "exam-results.json"
 
     [packs]
@@ -33,8 +33,9 @@ from __future__ import annotations
 import tomllib
 from decimal import Decimal
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field, StrictFloat, ValidationError, field_validator
+from pydantic import Field, StrictFloat, ValidationError, field_validator, model_validator
 
 from questionme.config.secrets import looks_like_secret
 from questionme.config.settings import ProviderKind, clean_thresholds
@@ -53,6 +54,12 @@ class ModelSection(QMModel):
     model: str = Field(default="mock-1.0.0", min_length=1, max_length=200)
     base_url: str | None = Field(default=None, max_length=500)
     """Only for ``openai_compatible``; must be https."""
+    price_in: Decimal | None = Field(default=None, ge=0, le=1000)
+    """The model's price per million input tokens, from the provider's price page. Needed
+    for a model QuestionMe has no price for (most ``openai_compatible`` ones): without it
+    every call is costed at the highest rate, and ``max_cost_usd`` stops the check early."""
+    price_out: Decimal | None = Field(default=None, ge=0, le=1000)
+    """The model's price per million output tokens (see ``price_in``)."""
 
     @field_validator("base_url")
     @classmethod
@@ -60,6 +67,12 @@ class ModelSection(QMModel):
         if value is not None and not value.startswith("https://"):
             raise ValueError("base_url must use https")
         return value
+
+    @model_validator(mode="after")
+    def _both_prices(self) -> Self:
+        if (self.price_in is None) != (self.price_out is None):
+            raise ValueError("set price_in and price_out together")
+        return self
 
 
 class ReviewSection(QMModel):

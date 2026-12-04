@@ -29,7 +29,7 @@ from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
 from questionme.i18n import N_, list_sep, tr
-from questionme.schemas import QMModel
+from questionme.schemas import Domain, QMModel, ReviewScope
 
 if TYPE_CHECKING:
     from questionme.brokers.settings import TradeSettings
@@ -211,6 +211,132 @@ class SandboxSettings(QMModel):
     strict mode, and are labelled model-written wherever they appear."""
 
 
+class ReviewDefaults(QMModel):
+    """How every review runs unless the user says otherwise (Roadmap v3 operator controls:
+    Preview and Scope)."""
+
+    preview: bool = True
+    """Before a review you start from the command line, show its scope, what it may read
+    and its estimated cost, and ask before it runs. Scheduled reviews rely on the spend
+    caps instead; ``questionme review --yes`` skips the question once."""
+    skip_domains: list[Domain] = Field(default_factory=list, max_length=40)
+    """Topics no review questions (``questionme review --skip-domain`` adds to these)."""
+    skip_paths: list[str] = Field(default_factory=list, max_length=50)
+    """File patterns no review reads, such as ``node_modules/*`` or ``*.ipynb``."""
+
+    @field_validator("skip_paths")
+    @classmethod
+    def _clean_paths(cls, values: list[str]) -> list[str]:
+        return ReviewScope(skip_paths=values).skip_paths
+
+    def scope(self) -> ReviewScope:
+        """These defaults as a scope, to merge with what one review asks for."""
+        return ReviewScope(skip_domains=self.skip_domains, skip_paths=self.skip_paths)
+
+
+class PackSettings(QMModel):
+    """Which packs reviews use (Roadmap v3 operator controls: "Packs: turn on or off; edit
+    knowledge and checks"). See :mod:`questionme.packs.configured` and ``questionme packs``."""
+
+    off: list[str] = Field(default_factory=list, max_length=500)
+    """Pack ids (``backtesting``) or single check ids (``FIN-BT-003``) reviews leave out."""
+    dirs: list[str] = Field(default_factory=list, max_length=20)
+    """Folders with packs of the user's own: one pack (it has a ``pack.toml``) or packs one
+    level down. A pack whose id is a built-in one replaces it."""
+
+    @field_validator("off")
+    @classmethod
+    def _clean_off(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            name = value.strip()
+            if not name:
+                continue
+            if len(name) > 100 or any(c.isspace() for c in name):
+                raise ValueError(f"{name[:40]!r} is not a pack or check id")
+            if name not in out:
+                out.append(name)
+        return out
+
+    @field_validator("dirs")
+    @classmethod
+    def _clean_dirs(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            folder = value.strip()
+            if not folder:
+                continue
+            if len(folder) > 1000:
+                raise ValueError("a pack folder path is too long")
+            if folder not in out:
+                out.append(folder)
+        return out
+
+
+#: What counts as engine or data code for the Claude Code hook (matched against the path
+#: inside the repository, lower case).
+CLAUDE_HOOK_PATHS = (
+    "*engine*",
+    "*backtest*",
+    "*strateg*",
+    "*signal*",
+    "*pricing*",
+    "*portfolio*",
+    "*position*",
+    "*risk*",
+    "*data*",
+    "*pipeline*",
+    "*etl*",
+    "*ingest*",
+    "*.sql",
+)
+#: Never engine or data code, whatever the folder (docs and lock files).
+CLAUDE_HOOK_SKIP = ("*.md", "*.rst", "*.txt", "*.lock", "*.png", "*.jpg", "*.svg")
+
+
+class ClaudeHookSettings(QMModel):
+    """The optional Claude Code hook (Roadmap v3: "an optional hook (off by default) when
+    Claude finishes a task that touches engine or data code"). See ``questionme hook`` and
+    :mod:`questionme.onboarding.claude_hook`."""
+
+    enabled: bool = False
+    paths: list[str] = Field(default_factory=lambda: list(CLAUDE_HOOK_PATHS), max_length=100)
+    """Patterns for engine or data code, matched against the changed file's path inside the
+    repository (``fnmatch``, lower case)."""
+    skip: list[str] = Field(default_factory=lambda: list(CLAUDE_HOOK_SKIP), max_length=100)
+    """Patterns never raised (matched against the path or the file name)."""
+    repos: list[str] = Field(default_factory=list, max_length=50)
+    """Only these repositories (their top folders). Empty: any repository Claude works in."""
+
+    @field_validator("paths", "skip")
+    @classmethod
+    def _clean_patterns(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            pattern = value.strip().lower()
+            if not pattern:
+                continue
+            if len(pattern) > 200:
+                raise ValueError("a pattern is too long")
+            if pattern not in out:
+                out.append(pattern)
+        return out
+
+    @field_validator("repos")
+    @classmethod
+    def _clean_repos(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            folder = value.strip()
+            if not folder:
+                continue
+            if len(folder) > 1000:
+                raise ValueError("a repository path is too long")
+            if folder not in out:
+                out.append(folder)
+        return out
+
+
 #: Free-data connector names a user can switch off (see ``connectors/free_data``).
 FREE_DATA_NAMES = ("fred", "edgar", "treasury", "bls", "bea", "cftc", "finra", "fedreg")
 
@@ -231,6 +357,12 @@ class FreeDataSettings(QMModel):
         if unknown:
             raise ValueError(f"unknown free-data sources {unknown}; known: {FREE_DATA_NAMES}")
         return sorted(set(value))
+
+
+#: The kinds of source a ``source_policies`` key can name (the part before ``:``).
+POLICY_SCHEMES = frozenset(
+    {"file", "git", "github", "mcp", "mingstreet", "http", "https", "alfred", *FREE_DATA_NAMES}
+)
 
 
 class SourcePolicy(StrEnum):
@@ -257,6 +389,12 @@ class Settings(QMModel):
     free_data: FreeDataSettings = Field(default_factory=FreeDataSettings)
     backup: BackupSettings = Field(default_factory=BackupSettings)
     sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
+    review: ReviewDefaults = Field(default_factory=ReviewDefaults)
+    """The preview before a review starts, and topics and files every review leaves out."""
+    packs: PackSettings = Field(default_factory=PackSettings)
+    """Packs and checks turned off, and folders with packs of the user's own."""
+    claude_hook: ClaudeHookSettings = Field(default_factory=ClaudeHookSettings)
+    """The optional Claude Code hook: off unless the user runs ``questionme hook on``."""
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources
@@ -409,6 +547,19 @@ class Settings(QMModel):
             choices.setdefault(key, choice)
         order = sorted(counts, key=lambda k: -counts[k])  # stable: ties keep step order
         return [choices[k] for k in order]
+
+    def unmatched_source_policies(self) -> list[str]:
+        """Keys of ``source_policies`` that name no source QuestionMe can read here: an
+        unknown kind of source, or an MCP server that is not set up. Such a policy keeps
+        nothing back, so content it was meant to protect goes to any model."""
+        servers = {s.name for s in self.connector_settings().mcp_servers}
+        out = []
+        for key in self.source_policies:
+            scheme, _, rest = key.partition(":")
+            server = rest.split("/", 1)[0].split("@", 1)[0]
+            if scheme not in POLICY_SCHEMES or (scheme == "mcp" and rest and server not in servers):
+                out.append(key)
+        return out
 
     def source_policy(self, source: str) -> SourcePolicy:
         best: tuple[int, SourcePolicy] | None = None

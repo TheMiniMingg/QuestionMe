@@ -50,7 +50,30 @@ def presentation_view(p: Presentation) -> dict[str, Any]:
     }
 
 
-def question_view(q: Question, *, detail: bool = True) -> dict[str, Any]:
+def where_view(store: Store, q: Question, editor: str | None = None) -> list[dict[str, Any]]:
+    """Where a question points (files and lines, pages, data series), as data with links.
+
+    Labels and locators are cleaned like every other text field; links are built by code
+    from locators QuestionMe read (``questionme.present.where``)."""
+    from questionme.present.where import question_places
+
+    out = []
+    for place in question_places(store, q):
+        view = place.view(editor)
+        view["label"] = clean(view["label"], 200)
+        view["locator"] = clean(view["locator"], 500)
+        out.append(view)
+    return out
+
+
+def question_view(
+    q: Question,
+    *,
+    detail: bool = True,
+    store: Store | None = None,
+    editor: str | None = None,
+) -> dict[str, Any]:
+    """A question as data. With ``store``, it also says where it points (``where``)."""
     view: dict[str, Any] = {
         "id": q.id,
         "kind": q.kind.value,
@@ -69,11 +92,18 @@ def question_view(q: Question, *, detail: bool = True) -> dict[str, Any]:
         "review_id": q.review_id,
         "target_id": q.target_id,
     }
+    if q.provenance.check_id:
+        from questionme.packs.loader import check_title
+
+        title = check_title(q.provenance.check_id)
+        view["check"] = {"id": q.provenance.check_id, "title": title}
     if q.priorities:
         view["your_priorities"] = [clean(p) for p in q.priorities]
         view["why_this_severity"] = "touches your priorities: " + ", ".join(
             clean(p) for p in q.priorities
         )
+    if store is not None:
+        view["where"] = where_view(store, q, editor)
     if q.presentation is not None:
         view["presentation"] = presentation_view(q.presentation)
         view["picture"] = f"show_question {q.id} (MCP) or questionme show {q.id} (CLI)"
@@ -123,7 +153,13 @@ def finding_view(f: Finding) -> dict[str, Any]:
     }
 
 
-def review_view(store: Store, review: Review, *, include_questions: bool = True) -> dict[str, Any]:
+def review_view(
+    store: Store,
+    review: Review,
+    *,
+    include_questions: bool = True,
+    editor: str | None = None,
+) -> dict[str, Any]:
     target = store.targets.get(review.target_id)
     view: dict[str, Any] = {
         "review_id": review.id,
@@ -151,6 +187,8 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
     if review.status.value in ("queued", "running"):
         done = store.review_iterations.count(review_id=review.id)
         view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
+    if not review.scope.empty:
+        view["scope"] = review.scope.model_dump(mode="json", exclude_defaults=True)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
         if review.coverage.not_examined:
@@ -158,10 +196,14 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
             view["exams"] = EXAMS_HINT
     if include_questions and review.question_ids:
         questions = [store.questions.get(i) for i in review.question_ids]
-        view["questions"] = [question_view(q) for q in questions if q is not None]
+        view["questions"] = [
+            question_view(q, store=store, editor=editor) for q in questions if q is not None
+        ]
     if include_questions and review.reopened_question_ids:
         reopened = [store.questions.get(i) for i in review.reopened_question_ids]
-        view["reopened_questions"] = [question_view(q) for q in reopened if q is not None]
+        view["reopened_questions"] = [
+            question_view(q, store=store, editor=editor) for q in reopened if q is not None
+        ]
     if include_questions and review.carried_question_ids:
         carried = [store.questions.get(i) for i in review.carried_question_ids]
         view["still_open_from_earlier"] = [

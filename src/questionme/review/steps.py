@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
+from datetime import timedelta
 from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
@@ -20,7 +21,7 @@ from questionme.config.priorities import Priority, prompt_block
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
-from questionme.i18n import EN, normalize, tr_in, use_language
+from questionme.i18n import CJK, EN, ZH_CN, normalize, tr_in, use_language
 from questionme.models.structured import decode_json_text
 from questionme.present import (
     DataSources,
@@ -55,6 +56,7 @@ from questionme.schemas import (
     Question,
     QuestionCategory,
     QuestionKind,
+    QuestionPoint,
     Review,
     Severity,
     Snapshot,
@@ -62,6 +64,7 @@ from questionme.schemas import (
     SourceKind,
     SourceRef,
     Target,
+    VerificationMethod,
     content_hash,
 )
 from questionme.store import Store
@@ -76,12 +79,74 @@ SeverityName = Literal["critical", "high", "medium", "low", "info"]
 # --------------------------------------------------------------------------------------
 
 
+#: Short names a model writes for a domain, beyond the words of its own name.
+_DOMAIN_ALIASES: dict[str, Domain] = {
+    "options": Domain.DERIVATIVES,
+    "option_pricing": Domain.DERIVATIVES,
+    "statistics": Domain.PROBABILITY_STATISTICS,
+    "stats": Domain.PROBABILITY_STATISTICS,
+    "backtest": Domain.QUANT_BACKTESTING,
+    "data_integrity": Domain.DATA_SYSTEMS_INTEGRITY,
+    "risk": Domain.PORTFOLIO_RISK,
+    "risk_management": Domain.PORTFOLIO_RISK,
+    "execution": Domain.MICROSTRUCTURE_EXECUTION,
+    "earnings": Domain.EARNINGS_CORPORATE_EVENTS,
+    "macro": Domain.MACRO_ECONOMICS,
+    "regime": Domain.MARKET_REGIMES,
+    "ml": Domain.ML_DATA_SCIENCE,
+    "machine_learning": Domain.ML_DATA_SCIENCE,
+    "math": Domain.MATH_NUMERICAL_METHODS,
+    "numerics": Domain.MATH_NUMERICAL_METHODS,
+    "security": Domain.SOFTWARE_SECURITY,
+    "ai": Domain.AI_LLM_ENGINEERING,
+    "llm": Domain.AI_LLM_ENGINEERING,
+    "bonds": Domain.FIXED_INCOME_CREDIT,
+    "fx": Domain.INTERNATIONAL_CURRENCY,
+    "currency": Domain.INTERNATIONAL_CURRENCY,
+    "tax": Domain.BROKER_ACCOUNT_TAX,
+    "sentiment": Domain.FLOWS_SENTIMENT_POSITIONING,
+    "behavior": Domain.GAME_THEORY_BEHAVIOR,
+    "behaviour": Domain.GAME_THEORY_BEHAVIOR,
+    "regulation": Domain.POLITICS_POLICY_REGULATION,
+    "policy": Domain.POLITICS_POLICY_REGULATION,
+    "reasoning": Domain.CORE_REASONING,
+    "ui": Domain.UI_QUALITY_OF_LIFE,
+    "infrastructure": Domain.INFRA_OPERATIONS_COST,
+}
+
+
+def _domain_words(text: str) -> frozenset[str]:
+    words = {w for w in re.split(r"[^a-z0-9]+", text.lower()) if w and w != "and"}
+    # "regime" and "regimes" are the same word here
+    return frozenset(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words)
+
+
+_WORDS_OF = {d: _domain_words(d.value) for d in Domain}
+
+
+def parse_domain(value: object) -> Domain | None:
+    """A domain the model named: its exact name, a known short name ("options",
+    "execution"), or words that fit exactly one domain's name ("probability",
+    "Probability & statistics"). Anything else is ``None``."""
+    text = str(value).strip().lower()
+    key = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    try:
+        return Domain(key)
+    except ValueError:
+        pass
+    if key in _DOMAIN_ALIASES:
+        return _DOMAIN_ALIASES[key]
+    words = _domain_words(text)
+    fits = [d for d, own in _WORDS_OF.items() if words and words <= own]
+    return fits[0] if len(fits) == 1 else None
+
+
 def parse_domains(values: Sequence[str]) -> list[Domain]:
     out: list[Domain] = []
     for v in values:
-        try:
-            d = Domain(str(v).strip().lower())
-        except ValueError:
+        d = parse_domain(v)
+        if d is None:
+            log.info("dropped a domain name that matches no domain: %r", str(v)[:80])
             continue
         if d not in out:
             out.append(d)
@@ -139,6 +204,58 @@ def claim_lines(claims: Sequence[Claim], limit: int = 60) -> str:
     if len(rows) < len(claims):
         text += f"\n({len(claims) - len(rows)} more claim(s) not shown.)"
     return text
+
+
+def background_block(bullets: Sequence[str], seen: set[str] | None = None) -> str:
+    """Pack knowledge on a concern's topic as prompt text ("" when there is none). Bullets
+    already shown in the same prompt are left out."""
+    seen = seen if seen is not None else set()
+    fresh = [b for b in bullets if b not in seen]
+    seen.update(fresh)
+    if not fresh:
+        return ""
+    return (
+        "Background on the topic (QuestionMe's reviewed, cited pack notes: general knowledge, "
+        "not evidence about this target; do not copy their numbers):\n"
+        + quote("\n".join(f"- {b}" for b in fresh), source="pack knowledge", limit=2000)
+    )
+
+
+#: Claims shown to a step that works on one concern (investigate, evaluate).
+RELEVANT_CLAIMS = 8
+
+
+def relevant_claims(claims: Sequence[Claim], text: str, n: int = RELEVANT_CLAIMS) -> str:
+    """The claims of the target's map that share the most words with ``text`` (one
+    concern), each with the source it cites, so a step that works on that concern knows
+    what the target was understood to do and where it says so ("" when none relate)."""
+    words = _words(text)
+    scored = sorted(
+        (
+            (-len(words & _words(c.statement)), i, c)
+            for i, c in enumerate(claims)
+            if words & _words(c.statement)
+        ),
+        key=lambda t: (t[0], t[1]),
+    )
+    rows: list[dict[str, JSONValue]] = []
+    for _score, _i, c in scored[:n]:
+        row: dict[str, JSONValue] = {
+            "kind": c.kind.value,
+            "provenance": c.provenance.value,
+            "statement": c.statement[:600],
+        }
+        if c.sources:
+            row["source"] = c.sources[0].locator
+        rows.append(row)
+    if not rows:
+        return ""
+    return "What the map of the target says about it:\n" + quote_json(
+        rows,
+        source="QuestionMe's map of the target (provenance 'confirmed': the user said it; "
+        "otherwise model-written)",
+        limit=6000,
+    )
 
 
 #: How much of a prompt the writing notes may take (characters of JSON).
@@ -208,7 +325,70 @@ def hypothesis_view(h: Hypothesis) -> dict[str, JSONValue]:
     }
 
 
-def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str:
+#: Characters of the hypotheses a later iteration is told not to repeat. Every statement is
+#: shown whole: cut at the default 6,000, the replay's later iterations saw 8 of 20.
+EXISTING_CHARS = 24_000
+#: Characters of a hypothesis's note in that list (what investigating it found so far).
+EXISTING_NOTE_CHARS = 300
+
+
+def existing_hypotheses(hypotheses: Sequence[Hypothesis], findings: Sequence[Finding]) -> str:
+    """The hypotheses already proposed, and the findings so far, for the step that proposes
+    new ones: compact rows with every statement whole, the notes clipped (and left out if
+    even that does not fit), so nothing already proposed is out of sight."""
+
+    def rows(note_chars: int) -> list[dict[str, JSONValue]]:
+        out: list[dict[str, JSONValue]] = []
+        for h in hypotheses:
+            row: dict[str, JSONValue] = {
+                "kind": h.kind.value,
+                "statement": h.statement,
+                "status": h.status.value,
+            }
+            if note_chars and h.resolution_note:
+                row["note"] = clean(h.resolution_note, note_chars)
+            out.append(row)
+        return out
+
+    listed = rows(EXISTING_NOTE_CHARS)
+    if len(json.dumps(listed, ensure_ascii=False)) > EXISTING_CHARS:
+        listed = rows(0)
+    text = "Existing hypotheses (do not repeat):\n" + quote_json(
+        listed, source="earlier hypotheses", limit=EXISTING_CHARS + 2000
+    )
+    if findings:
+        text += "\n\nFindings so far:\n" + quote_json(
+            [clean(f.summary, 600) for f in findings],
+            source="earlier findings",
+            limit=EXISTING_CHARS // 2,
+        )
+    return text
+
+
+#: Characters of each evidence excerpt shown when a step works on one concern's own
+#: evidence (planning, judging, asking). A focused read keeps up to this much.
+EVIDENCE_CHARS = 3000
+
+
+def age_text(delta: timedelta) -> str:
+    """A data age in words a reader can weigh: "40 min", "5 h", "9 days 4 h"."""
+    minutes = int(delta.total_seconds() // 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, days = minutes // 60, minutes // (60 * 24)
+    if days < 2:
+        return f"{hours} h"
+    rest = hours - days * 24
+    return f"{days} days" + (f" {rest} h" if rest else "")
+
+
+def evidence_block(
+    evidence: Sequence[Evidence], limit_chars: int = 2500, *, seen: set[str] | None = None
+) -> str:
+    """Evidence records and their excerpts as prompt text. An excerpt already shown in the
+    same prompt (``seen``: the same read repeated for several concerns) is named, not
+    repeated, so the room goes to what is new."""
+    seen = seen if seen is not None else set()
     parts: list[str] = []
     for ev in evidence:
         head: dict[str, object] = {
@@ -217,17 +397,89 @@ def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str
             "status": ev.status.value,
             "verified_by_tool": ev.verification is not None,
         }
-        # How old the data is, as each source states it, so a stale feed reads as stale.
+        # How old the data is, as each source states it, so a stale feed reads as stale: when
+        # it is from, and how old it already was when it was read (a model cannot tell the
+        # present date, so the age is worked out here).
         dated = {src.locator: src.as_of.isoformat() for src in ev.sources if src.as_of is not None}
         if dated:
             head["data_as_of"] = dated
+            ages = {
+                src.locator: age_text(src.retrieved_at - src.as_of)
+                for src in ev.sources
+                if src.as_of is not None and src.retrieved_at >= src.as_of
+            }
+            if ages:
+                head["age_when_read"] = ages
+        repeats = [
+            src.locator
+            for src in ev.sources
+            if src.excerpt and content_hash(src.locator + "\0" + src.excerpt) in seen
+        ]
+        if repeats:
+            head["excerpt"] = "same content as shown above for " + ", ".join(repeats)
         # Summaries name fetched locators (file names in a diff, listed items) and connector
         # errors, so the record is quoted as data like the excerpts.
         parts.append(quote_json(head, source=f"evidence {ev.id}", limit=limit_chars + 500))
         for src in ev.sources:
-            if src.excerpt:
-                parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
+            if not src.excerpt:
+                continue
+            key = content_hash(src.locator + "\0" + src.excerpt)
+            if key in seen:
+                continue
+            seen.add(key)
+            parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
     return "\n".join(parts) if parts else "(no evidence gathered)"
+
+
+#: Characters of the list of data a question may show (refs and shapes, no values). At the
+#: default 6,000 the replay's list was cut partway through its sixth entry.
+SHOWABLE_CHARS = 12_000
+
+#: Characters of each excerpt when questions are written: enough for a focused read's
+#: parts, so a question can name the models, trades and fields the evidence shows.
+ASK_EVIDENCE_CHARS = 2000
+
+#: Characters of the "what this review has read" outlines in one planning prompt.
+READS_CHARS = 8000
+
+
+def reads_block(toolbox: ToolBox, locators: Sequence[str] = ()) -> str:
+    """What this review has read, with the outline of each item's data (keys, no values),
+    so a plan can keep the part it needs (``focus``) or hand a series to a calculation by
+    reference. The latest read of each locator is listed, the target's own items first."""
+    from questionme.review.tools import outline
+
+    latest: dict[str, str] = {}
+    for call in toolbox.calls:
+        if call.ok and call.kind is ToolKind.FETCH and call.locator and call.ref in toolbox.fetched:
+            latest[call.locator] = call.ref
+    if not latest:
+        return ""
+    order = [loc for loc in locators if loc in latest] + [
+        loc for loc in latest if loc not in locators
+    ]
+    rows: list[dict[str, JSONValue]] = []
+    size = 0
+    for loc in order:
+        item = toolbox.fetched[latest[loc]]
+        row: dict[str, JSONValue] = {"ref": latest[loc], "locator": loc}
+        if item.data is not None:
+            row["outline"] = "data" + outline(item.data, 1800)
+        if item.text is not None:
+            row["text_lines"] = item.text.count("\n") + 1
+        n = len(json.dumps(row, ensure_ascii=False))
+        if rows and size + n > READS_CHARS:
+            break
+        rows.append(row)
+        size += n
+    return (
+        "What this review has read (outlines show keys, not values; data only). A fetch "
+        "can keep just the parts you need with focus paths such as "
+        '"data.results.matches[0].value.pop", and a calculation input can take a series '
+        'straight from a read: {"from": <locator or ref>, "path": "data.results.bars[*].c", '
+        '"as": "returns"}:\n'
+        + quote_json(rows, source="outlines of what was read", limit=READS_CHARS + 2000)
+    )
 
 
 def target_header(review: Review, target: Target) -> str:
@@ -564,7 +816,7 @@ class ModelHypothesisGenerator:
         self,
         client: ModelClient,
         *,
-        knowledge: Callable[[Sequence[Domain]], str] | None = None,
+        knowledge: Callable[[Sequence[Domain], Collection[str]], str] | None = None,
         first_batch: int = 6,
         later_batch: int = 4,
         priorities: Sequence[Priority] = (),
@@ -587,15 +839,21 @@ class ModelHypothesisGenerator:
                 prompt_block(self.priorities),
                 "Map of the target:\n" + claim_lines(ctx.claims),
                 (
-                    "Known failure modes for these domains (from QuestionMe's packs):\n"
-                    + self.knowledge(ctx.domains)
+                    "Known failure modes for these domains (from QuestionMe's packs; the ones "
+                    "already proposed or picked to be, and the ones judged not to apply, are "
+                    "left out):\n"
+                    + self.knowledge(
+                        ctx.domains,
+                        {
+                            h.provenance.check_id
+                            for h in ctx.hypotheses
+                            if h.provenance is not None and h.provenance.check_id
+                        },
+                    )
                 )
                 if self.knowledge
                 else "",
-                "Existing hypotheses (do not repeat):\n"
-                + quote_json(
-                    [hypothesis_view(h) for h in ctx.hypotheses], source="earlier hypotheses"
-                ),
+                existing_hypotheses(ctx.hypotheses, ctx.findings),
                 "Concerns the user already answered in earlier reviews of this target:\n"
                 + quote_json(
                     [
@@ -610,10 +868,6 @@ class ModelHypothesisGenerator:
                     source="earlier questions and the user's taps",
                 )
                 if ctx.answered_before
-                else "",
-                "Findings so far:\n"
-                + quote_json([f.summary for f in ctx.findings], source="earlier findings")
-                if ctx.findings
                 else "",
                 "Recent evidence:\n" + evidence_block(recent, 800) if recent else "",
             ]
@@ -665,7 +919,17 @@ class CallOut(StepOutput):
     inputs: dict[str, JSONValue] | None = None
     code: str | None = None
     """For ``tool="code"`` only: Python defining ``compute(inputs)``."""
+    focus: list[str] | None = None
+    """For ``tool="fetch"`` only: paths into the item whose parts the evidence keeps."""
     why: str = ""
+
+    @field_validator("focus", mode="before")
+    @classmethod
+    def _focus_as_list(cls, v: Any) -> Any:
+        # One path given as text, or none ("", "null"), is read as a list.
+        if isinstance(v, str):
+            return [v] if v.strip() not in ("", "null") else None
+        return v
 
     @field_validator("inputs", mode="before")
     @classmethod
@@ -714,30 +978,133 @@ _STOP = frozenset(
         "which",
         "per",
         "each",
+        # Words too common to say what a text is about (they matched a concern about a
+        # trade's size to notes on sunk costs and Goodhart's law).
+        *[
+            "about",
+            "after",
+            "against",
+            "all",
+            "also",
+            "any",
+            "been",
+            "before",
+            "being",
+            "both",
+            "does",
+            "did",
+            "even",
+            "every",
+            "few",
+            "had",
+            "has",
+            "have",
+            "how",
+            "just",
+            "less",
+            "like",
+            "make",
+            "makes",
+            "many",
+            "might",
+            "more",
+            "most",
+            "much",
+            "must",
+            "nothing",
+            "one",
+            "only",
+            "other",
+            "our",
+            "over",
+            "own",
+            "same",
+            "says",
+            "should",
+            "since",
+            "some",
+            "still",
+            "such",
+            "them",
+            "their",
+            "then",
+            "there",
+            "they",
+            "under",
+            "very",
+            "where",
+            "while",
+            "who",
+            "why",
+            "without",
+            "yet",
+            "you",
+            "your",
+            "come",
+        ],
     }
 )
 
 
-def _words(text: str) -> set[str]:
+def content_words(text: str) -> set[str]:
+    """The words of ``text`` that carry meaning (three letters or more, common ones left
+    out), for matching a concern to calculations, claims and pack notes."""
     return {w for w in _WORD.findall(text.lower()) if w not in _STOP}
 
 
-def tool_listing(specs: Sequence[ToolSpec]) -> str:
-    """Tools as prompt text: the ones with an input schema in full (JSON), the other
-    calculations one per line as ``name: summary``."""
+_words = content_words
+
+
+#: Calculations listed with their one-line summary in one prompt, besides the ones with a
+#: schema: the next closest matches. The rest are listed by name only, grouped by module.
+#: Every summary in every planning call ran to about 27,000 characters per call.
+SUMMARY_SHORTLIST = 24
+
+
+def rank_calcs(toolbox: ToolBox, text: str, exclude: Collection[str] = ()) -> list[str]:
+    """Calculations whose name or summary shares words with ``text``, closest first."""
+    words = _words(text)
+    scored: list[tuple[int, str]] = []
+    for name in toolbox.calc_names():
+        if name in exclude:
+            continue
+        fn = toolbox.calc_registry.get(name) if toolbox.calc_registry else None
+        summary = str(getattr(fn, "summary", "") or "")
+        score = len(words & _words(name.replace(".", " ").replace("_", " ") + " " + summary))
+        if score:
+            scored.append((score, name))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [name for _, name in scored]
+
+
+def tool_listing(specs: Sequence[ToolSpec], summaries_for: Collection[str] | None = None) -> str:
+    """Tools as prompt text: the ones with an input schema in full (JSON), then the other
+    calculations one per line as ``name: summary`` (all of them, or only those in
+    ``summaries_for``), then any others by name only, grouped by module."""
     full = [
         json.loads(s.model_dump_json(exclude_none=True))
         for s in specs
         if s.kind is not ToolKind.CALC or s.input_schema is not None
     ]
+    rest = [s for s in specs if s.kind is ToolKind.CALC and s.input_schema is None]
     brief = [
         f"- {s.name}: {s.description}"
-        for s in specs
-        if s.kind is ToolKind.CALC and s.input_schema is None
+        for s in rest
+        if summaries_for is None or s.name in summaries_for
     ]
+    groups: dict[str, list[str]] = {}
+    for s in rest:
+        if summaries_for is not None and s.name not in summaries_for:
+            module, _, short = s.name.rpartition(".")
+            groups.setdefault(module or "other", []).append(short)
     text = json.dumps(full, ensure_ascii=False)
     if brief:
         text += '\nOther tested calculations (tool "calc", name: summary):\n' + "\n".join(brief)
+    if groups:
+        text += (
+            '\nMore tested calculations by name (tool "calc", called as module.name):\n'
+            + "\n".join(f"- {m}: {', '.join(names)}" for m, names in groups.items())
+        )
     return text
 
 
@@ -766,52 +1133,50 @@ class ToolInvestigator:
         """The calculations shown with their input schema when planning for ``hypothesis``:
         the ones its pack check names, the ones already tried for it, and the closest matches
         to it by words. The rest are listed by name and summary."""
+        return self._shortlists(hypothesis, steps)[0]
+
+    def _shortlists(
+        self, hypothesis: Hypothesis, steps: Sequence[str]
+    ) -> tuple[set[str], set[str]]:
+        """(shown with a schema, shown with a summary) for planning ``hypothesis``."""
         names = self.toolbox.calc_names()
         chosen = {n for n in names if any(n in s for s in steps)}
         chosen |= self.tried.get(hypothesis.id, set()) & set(names)
-        words = _words(
-            " ".join(
-                [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
-            )
+        text = " ".join(
+            [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
         )
-        scored: list[tuple[int, str]] = []
-        for name in names:
-            if name in chosen:
-                continue
-            fn = self.toolbox.calc_registry.get(name) if self.toolbox.calc_registry else None
-            summary = str(getattr(fn, "summary", "") or "")
-            score = len(words & _words(name.replace(".", " ").replace("_", " ") + " " + summary))
-            if score:
-                scored.append((score, name))
-        scored.sort(key=lambda pair: (-pair[0], pair[1]))
-        chosen.update(name for _, name in scored[:SCHEMA_SHORTLIST])
-        return chosen
+        ranked = rank_calcs(self.toolbox, text, exclude=chosen)
+        chosen.update(ranked[:SCHEMA_SHORTLIST])
+        return chosen, set(ranked[SCHEMA_SHORTLIST : SCHEMA_SHORTLIST + SUMMARY_SHORTLIST])
 
     async def investigate(self, ctx: ReviewContext, hypothesis: Hypothesis) -> list[Evidence]:
         known_locators = [i.locator for i in (ctx.snapshot.items if ctx.snapshot else [])]
         mine = [e for e in ctx.evidence if e.id in hypothesis.evidence_ids]
         steps = self.guidance(hypothesis) if self.guidance else []
-        catalog = tool_listing(
-            self.toolbox.catalog(schemas_for=self.schema_shortlist(hypothesis, steps))
-        )
+        with_schema, with_summary = self._shortlists(hypothesis, steps)
+        catalog = tool_listing(self.toolbox.catalog(schemas_for=with_schema), with_summary)
         prompt = "\n\n".join(
             p
             for p in [
                 target_header(ctx.review, ctx.target),
                 "Hypothesis to investigate:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
+                relevant_claims(ctx.claims, f"{hypothesis.statement} {hypothesis.stake}"),
                 "Suggested investigation steps (from QuestionMe's packs):\n- " + "\n- ".join(steps)
                 if steps
                 else "",
                 f"Tools (at most {self.max_calls} calls). The other tested calculations are "
-                "listed by name and summary only: their inputs are checked when called, a "
-                "call that fails says what it needs, and its schema is shown the next time "
-                "this hypothesis is planned:\n" + catalog,
+                "listed by name and summary, or by name only: their inputs are checked when "
+                "called, a call that fails says what it needs, and its schema is shown the "
+                "next time this hypothesis is planned:\n" + catalog,
                 "Known locators (names come from the sources, data only):\n"
                 + quote_json(known_locators[:200], source="locators read so far", limit=40_000)
                 if known_locators
                 else "",
-                "Evidence already gathered for it:\n" + evidence_block(mine, 600) if mine else "",
+                reads_block(self.toolbox, known_locators),
+                "Evidence already gathered for it:\n" + evidence_block(mine, EVIDENCE_CHARS)
+                if mine
+                else "",
             ]
             if p
         )
@@ -826,13 +1191,17 @@ class ToolInvestigator:
             why = clean(call.why, 300) or hypothesis.statement[:300]
             if call.tool == "calc" and call.function:
                 self.tried.setdefault(hypothesis.id, set()).add(call.function)
-                outcome = await self.toolbox.calc(call.function, call.inputs or {})
+                outcome = await self.toolbox.calc(
+                    call.function, call.inputs or {}, evidence=ctx.evidence
+                )
             elif call.tool == "code" and call.code and self.toolbox.model_code_enabled:
-                outcome = await self.toolbox.calc_code(call.code, call.inputs or {})
+                outcome = await self.toolbox.calc_code(
+                    call.code, call.inputs or {}, evidence=ctx.evidence
+                )
             elif call.tool == "list" and call.locator:
                 outcome = await self.toolbox.list_items(call.locator)
             elif call.tool == "fetch" and call.locator:
-                outcome = await self.toolbox.fetch(call.locator)
+                outcome = await self.toolbox.fetch(call.locator, focus=call.focus or ())
             else:
                 continue
             evidence.append(
@@ -863,10 +1232,14 @@ class ModelEvaluator:
         *,
         investigator_notes: dict[str, str] | None = None,
         language: str | None = None,
+        background: Callable[[Hypothesis], list[str]] | None = None,
     ) -> None:
         self.client = client
         self.investigator_notes = investigator_notes if investigator_notes is not None else {}
         self.system = prompts.in_language(prompts.EVALUATE, language)
+        self.language = normalize(language) or EN
+        self.background = background
+        """Pack knowledge on a hypothesis's topic (see ``PackIndex.background``)."""
 
     async def evaluate(
         self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
@@ -878,7 +1251,9 @@ class ModelEvaluator:
                 target_header(ctx.review, ctx.target),
                 "Hypothesis:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
-                "Evidence:\n" + evidence_block(evidence),
+                relevant_claims(ctx.claims, f"{hypothesis.statement} {hypothesis.stake}"),
+                background_block(self.background(hypothesis)) if self.background else "",
+                "Evidence:\n" + evidence_block(evidence, EVIDENCE_CHARS),
                 "Why the investigation could not use a tool:\n"
                 + quote(note_hint, source="investigator's note (model-written)", limit=1000)
                 if note_hint
@@ -892,8 +1267,16 @@ class ModelEvaluator:
         status = HypothesisStatus(out.status)
         note = clean(out.note, 4000).strip() or "No reason given."
         if status is HypothesisStatus.UNRESOLVED and out.why_only_the_user_can_answer:
+            # The note is shown as "why it asks you", so the joining words are in the
+            # language the model wrote both halves in.
             note = clean(
-                f"{note} Only the user can answer because: {out.why_only_the_user_can_answer}", 4000
+                tr_in(
+                    self.language,
+                    "{note} Only the user can answer because: {reason}",
+                    note=note,
+                    reason=out.why_only_the_user_can_answer,
+                ),
+                4000,
             )
         valid = {e.id for e in evidence}
         cited = [i for i in out.evidence_ids if i in valid]
@@ -994,6 +1377,62 @@ def question_severity(h: Hypothesis, written: str | None) -> Severity:
     return severity
 
 
+class PointOut(StepOutput):
+    ref: str
+    """A ``tool:<call id>`` (or evidence id) under 'Data you can show'."""
+    quote: str | None = None
+    """The line or lines the question is about, copied exactly from that read's text. Code
+    finds them and works out the line numbers."""
+
+
+#: Most places a question may point at.
+MAX_POINTS = 3
+
+
+def resolve_points(
+    points: Sequence[PointOut], data: DataSources
+) -> tuple[list[QuestionPoint], list[str]]:
+    """The places a question names, checked against this review's own reads: the locator is
+    the read's (never model text), and lines are found by their text in what was read
+    (never a number the model counted). Returns the points kept and why any were dropped."""
+    from questionme.present.lines import LineNotFound, find_lines
+    from questionme.present.where import place_for
+
+    kept: list[QuestionPoint] = []
+    dropped: list[str] = []
+    for p in points[: MAX_POINTS * 2]:
+        name = clean(p.ref, 80)
+        try:
+            ref = data.canonical(p.ref)
+        except PresentationError:
+            dropped.append(f"{name}: not one of this review's reads")
+            continue
+        item = data.fetched.get(ref)
+        if item is None:
+            dropped.append(f"{name}: not one of this review's reads")
+            continue
+        lines: tuple[int, int] | None = None
+        if p.quote:
+            if item.text is None:
+                dropped.append(f"{name}: a quote given for data that is not text")
+                continue
+            try:
+                lines = find_lines(item.text, p.quote)
+            except LineNotFound as exc:
+                dropped.append(f"{name}: {exc}")
+                continue
+        locator = item.source.locator
+        if len(locator) > 2000 or place_for(locator, lines) is None:
+            dropped.append(f"{name}: no place to link to")
+            continue
+        point = QuestionPoint(locator=locator, lines=lines, ref=ref[:200])
+        if point not in kept:
+            kept.append(point)
+        if len(kept) == MAX_POINTS:
+            break
+    return kept, dropped
+
+
 class QuestionOut(StepOutput):
     hypothesis_id: str
     kind: Literal["substantive", "constructive"] = "substantive"
@@ -1010,6 +1449,18 @@ class QuestionOut(StepOutput):
     presentation: PresentationOut | None = None
     """Optional: a chart, table, comparison, timeline, diagram, worked example or code
     excerpt that shows the question better than words (refs and paths only)."""
+    points_at: list[PointOut] = Field(default_factory=list)
+    """Optional: the reads (and lines in them) the question is about, when narrower than
+    its evidence."""
+
+    @field_validator("points_at", mode="wrap")
+    @classmethod
+    def _points_never_fail_the_question(cls, v: Any, handler: Any) -> Any:
+        try:
+            return handler(v)
+        except ValidationError:
+            log.info("points_at dropped: not a list of the expected shape")
+            return []
 
     @field_validator("presentation", mode="wrap")
     @classmethod
@@ -1036,23 +1487,82 @@ def checked_items(
     finding, for a triggered pack check), framed in the question's ``language``."""
     items = [
         CheckedItem(
-            what=ev.summary[:1000],
+            what=checked_line(ev, language)[:1000],
             ref=(ev.verification.check_ref if ev.verification else ev.id)[:500],
         )
         for ev in evidence
         if ev.id in hypothesis.evidence_ids
     ]
     if finding is not None:
-        found = tr_in(language, "Found: {summary}", summary=finding.summary)
+        found = tr_in(language, "Found: {summary}", summary=finding_text(finding, language))
         items.insert(0, CheckedItem(what=found[:1000], ref=finding.id))
     if not items:
-        looked = tr_in(
-            language,
-            "Looked for a way to check it with its tools: {note}",
-            note=hypothesis.resolution_note,
+        note = hypothesis.resolution_note
+        looked = (
+            tr_in(language, "Looked for a way to check it with its tools: {note}", note=note)
+            if note and readable_in(note, language)
+            else tr_in(language, "Looked for a way to check it with its tools, and found none.")
         )
         items.append(CheckedItem(what=looked[:1000]))
     return items
+
+
+_CJK_RE = re.compile(f"[{CJK}]")
+
+
+def readable_in(text: str | None, language: str) -> bool:
+    """Whether ``text`` (written by a model or a pack) can be shown in a question written in
+    ``language``: anything for English, text with Chinese in it for Chinese. A model step
+    whose prompt has no language rule (the hypotheses, the investigator) writes English, and
+    a Chinese card never shows that untranslated."""
+    if not text:
+        return False
+    if language != ZH_CN:
+        return True
+    return bool(_CJK_RE.search(text))
+
+
+def checked_line(ev: Evidence, language: str = EN) -> str:
+    """One line for "Already checked": what code did, in ``language``.
+
+    English keeps the evidence summary (written by code) without the raw inputs and outputs
+    of a calculation, which the figures and the picture show. Other languages describe the
+    call from its record, since the summary's own words are English."""
+    summary = ev.summary
+    cut = summary.find(". Inputs {")
+    if cut < 0:
+        cut = summary.find(". Inputs [")
+    if cut >= 0:
+        summary = summary[:cut] + "."
+    if language == EN or readable_in(summary, language):
+        return summary
+    v, src = ev.verification, (ev.sources[0] if ev.sources else None)
+    if v is not None and v.method is VerificationMethod.SANDBOX and src is not None:
+        name = (src.title or "").removesuffix(" (model-written)") or src.locator
+        if src.untrusted:
+            return tr_in(
+                language,
+                "Ran a model-written calculation {name} (not a tested function).",
+                name=name,
+            )
+        return tr_in(language, "Ran the tested calculation {name}.", name=name)
+    if v is not None and v.method is VerificationMethod.TOOL and src is not None:
+        if (src.title or "").startswith("listing by"):
+            return tr_in(language, "Listed {locator}.", locator=src.locator)
+        return tr_in(language, "Read {locator}.", locator=src.locator)
+    if summary.startswith(("Could not read", "Calculation", "Model-written calculation")):
+        return tr_in(language, "A call it made failed (its log has the details).")
+    return summary
+
+
+def finding_text(finding: Finding, language: str = EN) -> str:
+    """A finding's summary in ``language`` when it has one (a pack check's own wording has a
+    Chinese version; a model writes its finding in the question language already)."""
+    from questionme.i18n.findings import translated_finding
+
+    if language == ZH_CN and not readable_in(finding.summary, language):
+        return translated_finding(finding.summary) or finding.summary
+    return finding.summary
 
 
 class ModelAsker:
@@ -1067,9 +1577,12 @@ class ModelAsker:
         priorities: Sequence[Priority] = (),
         check_categories: Callable[[Hypothesis], list[QuestionCategory]] | None = None,
         language: str | None = None,
+        background: Callable[[Hypothesis], list[str]] | None = None,
     ) -> None:
         self.client = client
         self.toolbox = toolbox
+        self.background = background
+        """Pack knowledge on a hypothesis's topic (see ``PackIndex.background``)."""
         self.system = prompts.in_language(prompts.ASK, language)
         self.language = normalize(language) or EN
         """The language questions are written in; their text versions follow it."""
@@ -1079,6 +1592,8 @@ class ModelAsker:
         self.unanswerable: dict[str, str] = {}
         self.presentations_dropped: dict[str, str] = {}
         """Hypothesis id -> why its question's presentation was refused (shown as text)."""
+        self.points_dropped: dict[str, str] = {}
+        """Hypothesis id -> why places its question named were not kept."""
 
     def data_sources(self, ctx: ReviewContext) -> DataSources:
         """Everything this review computed or fetched, which a presentation may show."""
@@ -1090,12 +1605,27 @@ class ModelAsker:
             evidence=ctx.evidence,
         )
 
+    def _why_you(self, h: Hypothesis) -> str:
+        """Why the question needs the user, in the question's language."""
+        if h.status is HypothesisStatus.SUPPORTED:
+            return tr_in(
+                self.language,
+                "Its tools established the problem (see what was checked); what to do about it "
+                "is the user's judgement.",
+            )
+        note = h.resolution_note
+        if note and readable_in(note, self.language):
+            return note
+        return tr_in(self.language, "Its tools could not settle it.")
+
     async def ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
         if not hypotheses:
             return []
         results = self.toolbox.calc_results if self.toolbox else {}
         by_id = {h.id: h for h in hypotheses}
         blocks: list[str] = []
+        shown: set[str] = set()  # an excerpt shared by several concerns is shown once
+        known: set[str] = set()  # and so is a pack note
         findings = {f.hypothesis_id: f for f in ctx.findings}
         for h in hypotheses:
             mine = [e for e in ctx.evidence if e.id in h.evidence_ids]
@@ -1107,7 +1637,8 @@ class ModelAsker:
                     for p in [
                         quote_json(
                             hypothesis_view(h),
-                            source="triggered pack check (established by its tools)"
+                            source="problem its tools established (a triggered pack check "
+                            "or a supported hypothesis)"
                             if finding
                             else "unresolved hypothesis (model-written)",
                         ),
@@ -1117,7 +1648,8 @@ class ModelAsker:
                         if finding
                         else "",
                         f"Suggested question pattern from a pack check: {hint}" if hint else "",
-                        "Evidence:\n" + evidence_block(mine, 600),
+                        background_block(self.background(h), known) if self.background else "",
+                        "Evidence:\n" + evidence_block(mine, ASK_EVIDENCE_CHARS, seen=shown),
                     ]
                     if p
                 )
@@ -1150,7 +1682,9 @@ class ModelAsker:
                 "Calculation results available for figures:\n" + json.dumps(calcs) if calcs else "",
                 formats_prompt() if (showable or ctx.evidence) else "",
                 "Data you can show (refs and the shape of their data; values are not listed):\n"
-                + quote_json(showable, source="shapes of fetched and computed data")
+                + quote_json(
+                    showable, source="shapes of fetched and computed data", limit=SHOWABLE_CHARS
+                )
                 if showable
                 else "",
             ]
@@ -1176,7 +1710,13 @@ class ModelAsker:
             premise = clean(q.hypothetical_premise, 2000).strip() if q.hypothetical_premise else ""
             if not premise and not h.evidence_ids:
                 premise = clean(
-                    tr_in(self.language, "If this holds: {statement}", statement=h.statement),
+                    tr_in(self.language, "If this holds: {statement}", statement=h.statement)
+                    if readable_in(h.statement, self.language)
+                    else tr_in(
+                        self.language,
+                        "Not checked by its tools: this question rests on a concern they "
+                        "could not check.",
+                    ),
                     2000,
                 )
             figures: list[Figure] = []
@@ -1204,6 +1744,9 @@ class ModelAsker:
                 except PresentationError as exc:
                     self.presentations_dropped[h.id] = clean(str(exc), 500)
                     log.info("presentation for %s dropped: %s", h.id, exc)
+            points, refused = resolve_points(q.points_at, data)
+            if refused:
+                self.points_dropped[h.id] = clean("; ".join(refused), 500)
             try:
                 question = Question(
                     id=Question.make_id(),
@@ -1212,7 +1755,12 @@ class ModelAsker:
                     hypothesis_id=h.id,
                     kind=QuestionKind(q.kind),
                     text=text,
-                    why_it_matters=clean(q.why_it_matters, 2000) or h.stake,
+                    why_it_matters=clean(q.why_it_matters, 2000)
+                    or (
+                        h.stake
+                        if readable_in(h.stake, self.language)
+                        else tr_in(self.language, "It could change a decision that rests on it.")
+                    ),
                     what_would_resolve=clean(q.what_would_resolve, 2000)
                     or tr_in(self.language, "An answer from you."),
                     categories=question_categories(
@@ -1229,20 +1777,12 @@ class ModelAsker:
                     checked=checked_items(
                         h, ctx.evidence, findings.get(h.id), language=self.language
                     ),
-                    why_tools_cannot_answer=(
-                        tr_in(
-                            self.language,
-                            "Its tools established the problem (see what was checked); what to "
-                            "do about it is the user's judgement.",
-                        )
-                        if h.status is HypothesisStatus.SUPPORTED
-                        else h.resolution_note
-                        or tr_in(self.language, "Its tools could not settle it.")
-                    )[:2000],
+                    why_tools_cannot_answer=self._why_you(h)[:2000],
                     provenance=self.client.provenance(
                         "ask", self.system, pack_refs=pack_refs, check_id=check_id
                     ),
                     presentation=presentation,
+                    points=points,
                 )
             except ValidationError as exc:
                 # One malformed question is skipped (the loop asks for it again), never the
@@ -1297,7 +1837,7 @@ class ModelSharpener:
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis")
                 if hypothesis
                 else "",
-                "Evidence it cites:\n" + evidence_block(cited, 1200) if cited else "",
+                "Evidence it cites:\n" + evidence_block(cited, ASK_EVIDENCE_CHARS) if cited else "",
             ]
             if p
         )
@@ -1327,9 +1867,17 @@ class ModelSelfAnswerCheck:
         self, ctx: ReviewContext, hypothesis: Hypothesis, question: Question
     ) -> str | None:
         specs = self.toolbox.catalog(schemas_for=())
+        related = rank_calcs(
+            self.toolbox,
+            " ".join([question.text, question.what_would_resolve, hypothesis.statement]),
+        )
         tried = [c.what for c in question.checked]
+        cited = {*question.evidence_ids, *hypothesis.evidence_ids}
+        mine = [e for e in ctx.evidence if e.id in cited]
+        known = [i.locator for i in (ctx.snapshot.items if ctx.snapshot else [])]
         prompt = "\n\n".join(
-            [
+            p
+            for p in [
                 target_header(ctx.review, ctx.target),
                 "Candidate question:\n"
                 + quote_json(
@@ -1338,8 +1886,16 @@ class ModelSelfAnswerCheck:
                 ),
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis"),
                 "Already checked:\n" + quote_json(tried, source="checks already run"),
-                "Tools:\n" + tool_listing(specs),
+                # Without what was read, the check could not tell a question whose answer
+                # sits in data the review already holds from one only the user can answer.
+                "Evidence the question rests on:\n" + evidence_block(mine, ASK_EVIDENCE_CHARS)
+                if mine
+                else "",
+                reads_block(self.toolbox, known),
+                "Tools:\n"
+                + tool_listing(specs, set(related[: SCHEMA_SHORTLIST + SUMMARY_SHORTLIST])),
             ]
+            if p
         )
         out = await self.client.structured(
             "self_answer", system=prompts.SELF_ANSWER, prompt=prompt, output=SelfAnswerOut
