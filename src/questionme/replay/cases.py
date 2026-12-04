@@ -13,7 +13,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
-from questionme.replay.pointintime import as_utc, is_after
+from questionme.replay.pointintime import as_utc, is_after, zone
 from questionme.schemas import QMModel
 
 CaseKind = Literal["replay", "live", "control"]
@@ -61,6 +61,10 @@ class ReplayInput(QMModel):
     starting_reads: list[str] = Field(default_factory=list)
     """Locators the review reads first (answered as of ``as_of`` like every other read).
     The review can read more as its hypotheses need, under the same rules."""
+    day_tz: str = "UTC"
+    """The time zone the sources' bare dates are days of (``America/New_York`` for a US
+    market source). An evening moment in New York is already the next day in UTC; without
+    the right zone, that next day's rows would pass as the moment's own day."""
 
     @field_validator("as_of")
     @classmethod
@@ -69,11 +73,23 @@ class ReplayInput(QMModel):
             raise ValueError("as_of must be timezone-aware")
         return as_utc(value)
 
+    @field_validator("day_tz")
+    @classmethod
+    def _zone(cls, value: str) -> str:
+        zone(value)
+        return value
+
+    def _after(self, fact: ContextFact) -> bool:
+        if fact.has_time:
+            return is_after(fact.as_of, True, self.as_of)
+        # A bare date is a day in the case's zone (stored as that day's UTC midnight).
+        return fact.as_of.date() > self.as_of.astimezone(zone(self.day_tz)).date()
+
     def visible_context(self) -> list[ContextFact]:
-        return [f for f in self.context if not is_after(f.as_of, f.has_time, self.as_of)]
+        return [f for f in self.context if not self._after(f)]
 
     def held_back_context(self) -> list[ContextFact]:
-        return [f for f in self.context if is_after(f.as_of, f.has_time, self.as_of)]
+        return [f for f in self.context if self._after(f)]
 
 
 class ExpectedProblem(QMModel):

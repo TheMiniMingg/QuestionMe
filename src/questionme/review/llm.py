@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from questionme.config.settings import ProviderKind
 from questionme.models.base import (
+    STEP_MAX_TOKENS,
+    TRUNCATED,
     Message,
     ModelError,
     ModelProvider,
@@ -86,7 +88,7 @@ class ModelClient:
         store: Store | None = None,
         meter: BudgetMeter | None = None,
         review_id: str | None = None,
-        max_tokens: int = 4096,
+        max_tokens: int = STEP_MAX_TOKENS,
         temperature: float | None = 0.0,
         gateway: Gateway | None = None,
         provider_kind: ProviderKind | None = None,
@@ -128,6 +130,12 @@ class ModelClient:
                     ),
                 ]
             response = await self._call(purpose, system, messages, schema)
+            if response.stop_reason in TRUNCATED and response.parsed is None:
+                # Thinking models count their thinking against max_tokens, so a long think
+                # can cut the answer off. Ask once more with room to finish, not "invalid".
+                response = await self._call(
+                    purpose, system, messages, schema, max_tokens=self.max_tokens * 2
+                )
             try:
                 if response.parsed is not None:
                     return output.model_validate(response.parsed)
@@ -143,7 +151,13 @@ class ModelClient:
         raise StepError(f"{purpose}: model output did not validate: {last_error}")
 
     async def _call(
-        self, purpose: str, system: str, messages: list[Message], schema: dict[str, object]
+        self,
+        purpose: str,
+        system: str,
+        messages: list[Message],
+        schema: dict[str, object],
+        *,
+        max_tokens: int | None = None,
     ) -> ModelResponse:
         if self.meter is not None:
             self.meter.ensure_model_available()
@@ -154,7 +168,7 @@ class ModelClient:
             messages=messages,
             response_schema=schema,
             review_id=self.review_id,
-            max_tokens=self.max_tokens,
+            max_tokens=max_tokens or self.max_tokens,
             temperature=self.temperature,
         )
         if self.gateway is not None:

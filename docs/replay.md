@@ -25,7 +25,13 @@ problems a good review names and, for controls, the questions it should not ask.
 key cannot reach a prompt by mistake.
 
 Context facts known after the moment are held back and listed in the result
-(`held_back_context`). A fact read today about an earlier state counts as known today: rebuild
+(`held_back_context`).
+
+`ReplayInput.day_tz` names the time zone the sources' bare dates are days of
+(`America/New_York` for a US market source; `UTC` by default). An evening moment in New York
+is already the next day in UTC, so with the wrong zone the next New York day's rows would pass
+as the moment's own day. The moment's own day, `clip_day`, `clip_until`, `day_ends`, the leak
+scan and the context facts all follow it, and a time written without a zone is read in it. A fact read today about an earlier state counts as known today: rebuild
 it with a point-in-time read instead.
 
 ## Point-in-time reads
@@ -38,7 +44,7 @@ answers a read only through an `AsOfRule`:
 | `source`, `when` | Which reads it covers: a locator without arguments (`mcp:mingstreet/get_journal`) or a prefix ending in `/` or `:`, narrowed by argument values (`{"dataset": "runs"}`). The most specific rule wins. |
 | `provenance` | `dated` (the source answered for the past moment: a daily archive), `rebuilt` (a current file filtered down to what existed then) or `static` (reference content). |
 | `args` | Rewrites the call: `clip_day()` asks for the moment's day by default and refuses a later day; `clip_until()` ends a history window at the moment; `refuse_args(...)` refuses arguments that read later state. |
-| `transform` | Filters the payload: `keep_rows(path, *date_keys, day_ends=False)` keeps rows dated at or before the moment (rows with no date are dropped; with `day_ends`, a daily row counts as known only once its day is over, so the moment's unfinished day is left out), `only_keys(path, *keys)` keeps an allowlist of fields, `drop_keys(*keys)` removes fields, `chain(...)` combines them. Write your own for anything else, such as moving trades that closed later back to open. A transform that cannot place an answer in time raises `NotAsOfError`, which refuses the read. |
+| `transform` | Filters the payload: `keep_rows(path, *date_keys, day_ends=False)` keeps rows dated at or before the moment (rows with no date are dropped; with `day_ends`, a daily row counts as known only once its day is over, so the moment's unfinished day is left out; an empty `path` filters a payload that is itself the list), `only_keys(path, *keys)` keeps an allowlist of fields, `drop_keys(*keys)` removes fields, `chain(...)` combines them. Write your own for anything else, such as moving trades that closed later back to open. A transform that cannot place an answer in time raises `NotAsOfError`, which refuses the read. |
 | `future_keys` | Keys whose dates point forward by nature (an option's expiry, a scheduled report). The leak scan skips them. |
 
 Then, for every item:

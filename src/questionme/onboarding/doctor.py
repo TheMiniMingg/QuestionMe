@@ -11,7 +11,7 @@ import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -300,6 +300,19 @@ def _scheduler(ctx: Context) -> Check:
     with Store.open(ctx.base) as store:
         last = state_get(store, SCHEDULER_STATE, "last_tick")
     if not last:
+        try:
+            age = now - datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
+        except OSError:
+            age = None
+        if age is not None and age > TICK_LATE:
+            # Installed a while ago and never ran: the agent did not load (a failed
+            # `launchctl bootstrap`, or no systemd user session).
+            return Check(
+                "Scheduler",
+                "warn",
+                f"installed {_ago(age)} but has never run, so it is probably not loaded",
+                "questionme schedule install",
+            )
         return Check("Scheduler", "warn", "installed, has not run yet (it runs every 5 minutes)")
     when = datetime.fromisoformat(last)
     if now - when > TICK_LATE:
