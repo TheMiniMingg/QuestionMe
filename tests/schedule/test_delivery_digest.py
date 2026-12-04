@@ -221,6 +221,26 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
     assert Path("/tmp/x.md").resolve().as_uri() in calls[0]  # /private/tmp on macOS
 
 
+def test_linux_notifier_escapes_markup_in_the_body(monkeypatch) -> None:
+    # sweep2: notify-send bodies are markup to most notification servers, so question text
+    # such as <a href=...> became a clickable link in the notice.
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    monkeypatch.setattr(dl.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
+    monkeypatch.setattr(dl.shutil, "which", lambda name: "/usr/bin/notify-send")
+    evil = '<a href="https://attacker.example/?q=1">Open</a> & <img src="x">'
+    dl.LinuxNotifier().send("t", evil, subtitle="<b>s</b>")
+    body = calls[0][-1]
+    assert "<a" not in body
+    assert "<img" not in body
+    assert "<b>" not in body
+    assert "&lt;a href" in body
+
+
 def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -> None:
     calls: list[list[str]] = []
 
