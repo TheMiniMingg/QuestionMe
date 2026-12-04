@@ -1,6 +1,6 @@
 id = "FIN-DI-004"
 title = "Time zones or the exchange calendar are not handled"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["versions_time_and_identity"]
@@ -14,7 +14,13 @@ target_tags = ["data", "system", "scheduler", "code"]
 fact = "timestamps_tz_aware"
 type = "bool"
 source = "tool"
-description = "Whether stored and compared timestamps carry an IANA time zone (not naive, not a fixed offset)."
+description = "Whether stored and compared timestamps carry an explicit zone: UTC, or an IANA zone such as America/New_York where local session times matter (not naive, and not a fixed local offset such as -05:00 that goes wrong across daylight-saving changes)."
+
+[[context_needed]]
+fact = "session_logic_present"
+type = "bool"
+source = "tool"
+description = "Whether the code schedules work, filters data or labels days by market session (open, close, trading days)."
 
 [[context_needed]]
 fact = "uses_exchange_calendar"
@@ -24,28 +30,32 @@ description = "Whether session logic uses an exchange calendar with holidays and
 
 [investigate]
 steps = [
-  "Search for naive datetimes, fixed UTC offsets and hard-coded 9:30 and 16:00 times.",
+  "Search for naive datetimes, fixed local offsets and hard-coded 9:30 and 16:00 times.",
   "Replay the code across a daylight-saving change, a holiday and an early-close day in the sandbox.",
 ]
 calcs = ["calendar_replay"]
 
 [trigger]
-expr = "not timestamps_tz_aware or not uses_exchange_calendar"
-text = "Timestamps are naive or offset-based, or session logic ignores holidays and early closes."
+expr = "not timestamps_tz_aware or (session_logic_present and not uses_exchange_calendar)"
+text = "Timestamps are naive or carry a fixed local offset, or session logic ignores holidays and early closes."
 basis = "Naive timestamps are ambiguous across daylight saving, and exchanges have holidays and early closes [@python-zoneinfo] [@iana-tz] [@nyse-hours-calendars]."
 
 [finding]
 pattern = "Time-zone-aware timestamps: {timestamps_tz_aware}. Exchange calendar used: {uses_exchange_calendar}. Replays across a daylight-saving change, a holiday and an early close are in the evidence."
 
 [question]
-pattern = "On holidays and early-close days, what should this system do: skip, run early, or run as usual?"
+pattern = "Which of this system's times must follow the exchange's local clock, and on holidays and early-close days should it skip, run early, or run as usual?"
 why_it_matters = "Daylight-saving shifts move joins by an hour, and holiday or early-close sessions make scheduled work run on closed or half days."
 
 [resolving_evidence]
-text = "IANA-zoned timestamps throughout and session logic driven by an exchange calendar, with replay tests."
+text = "UTC or IANA-zoned timestamps throughout and session logic driven by an exchange calendar, with replay tests."
 
 [[reopen]]
 fact = "uses_exchange_calendar"
+change = "any"
+
+[[reopen]]
+fact = "timestamps_tz_aware"
 change = "any"
 
 [[fixtures]]
@@ -56,12 +66,17 @@ facts = { timestamps_tz_aware = false, uses_exchange_calendar = true }
 [[fixtures]]
 name = "weekday-only schedule"
 expect = "triggered"
-facts = { timestamps_tz_aware = true, uses_exchange_calendar = false }
+facts = { timestamps_tz_aware = true, session_logic_present = true, uses_exchange_calendar = false }
 
 [[fixtures]]
 name = "zoned and calendar-driven"
 expect = "clear"
-facts = { timestamps_tz_aware = true, uses_exchange_calendar = true }
+facts = { timestamps_tz_aware = true, session_logic_present = true, uses_exchange_calendar = true }
+
+[[fixtures]]
+name = "UTC timestamps, no session logic"
+expect = "clear"
+facts = { timestamps_tz_aware = true, session_logic_present = false }
 
 [[fixtures]]
 name = "calendar use unknown"

@@ -7,20 +7,34 @@ from questionme.exams.framework import Computed
 from questionme.exams.generators._common import require, tickers
 
 # Each topic: a conclusion, one condition it cannot do without, two pairs of conditions where
-# either one is enough, and statements that sound relevant but carry no weight.
+# either one is enough, and statements that sound relevant but carry no weight. The linchpin
+# also has a fallback, written in the same "X, or failing that Y" shape as the pairs, but a
+# listed premise rules the fallback out: finding the linchpin means noticing that, not
+# spotting the one requirement written without an "or". The reasoning also restates some
+# pair conditions in other words, so "the fallback that is not a listed premise" is not a
+# shortcut either: the model has to read what each premise means.
 _TOPICS = [
     {
         "conclusion": "{t} keeps outperforming its sector this quarter",
         "must": "{t} keeps its largest customer contract",
+        "fallback": "a new customer of similar size signs on this quarter",
+        "blocked": "no customer of similar size is in talks with {t}",
         "pairs": [
             ("unit sales grow faster than the sector", "average selling prices rise"),
             ("gross margin holds above last year", "operating costs fall as planned"),
         ],
         "noise": ["{t} moved its headquarters last year", "the CEO gave a well-received interview"],
+        "aliases": {
+            "average selling prices rise": "the price per unit sold goes up",
+            "operating costs fall as planned": "the planned cost cuts land",
+            "unit sales grow faster than the sector": "{t} sells more units than its sector adds",
+        },
     },
     {
         "conclusion": "a short-put programme on {t} stays profitable this year",
         "must": "{t} has no single-day fall larger than the put cushion",
+        "fallback": "a stop-loss order closes the puts before a large fall runs its course",
+        "blocked": "the programme runs without stop-loss orders",
         "pairs": [
             (
                 "implied vol stays above realised vol",
@@ -32,10 +46,18 @@ _TOPICS = [
             "options on {t} are popular with retail traders",
             "the strategy has a catchy name",
         ],
+        "aliases": {
+            "implied vol stays above realised vol": (
+                "options keep pricing in more movement than the stock delivers"
+            ),
+            "the account keeps spare collateral": "there is collateral to spare in the account",
+        },
     },
     {
         "conclusion": "the {t} pairs trade converges within three months",
         "must": "the two legs stay cointegrated",
+        "fallback": "a takeover bid pulls the two prices together",
+        "blocked": "a founder holds voting control of each company, so neither can be taken over",
         "pairs": [
             ("the spread's half-life stays under a month", "a catalyst forces the gap shut"),
             (
@@ -44,10 +66,16 @@ _TOPICS = [
             ),
         ],
         "noise": ["the pair was suggested on a forum", "both legs report in the same week"],
+        "aliases": {
+            "a catalyst forces the gap shut": "some event forces the gap to close",
+            "borrow on the short leg stays available": "the short leg can still be borrowed",
+        },
     },
     {
         "conclusion": "a momentum strategy on {t} beats buy-and-hold after costs",
         "must": "trading costs stay below the strategy's gross edge",
+        "fallback": "the broker rebates enough of the costs to close the gap",
+        "blocked": "the broker offers no cost rebates on this account",
         "pairs": [
             (
                 "trends last longer than the lookback",
@@ -56,6 +84,12 @@ _TOPICS = [
             ("turnover stays near its backtest level", "fills come at or inside the quoted spread"),
         ],
         "noise": ["momentum was popular last decade", "the backtest chart looks smooth"],
+        "aliases": {
+            "trends last longer than the lookback": "trends outlast the lookback window",
+            "fills come at or inside the quoted spread": (
+                "orders fill no worse than the quoted bid or ask"
+            ),
+        },
     },
 ]
 
@@ -73,20 +107,34 @@ def linchpin(ctx: GenContext) -> ItemDraft:
         ("b1", pair_b[0]),
         ("b2", pair_b[1]),
     ]
-    premises += [("noise", rng.choice(topic["noise"]))]
+    premises += [("blocked", topic["blocked"]), ("noise", rng.choice(topic["noise"]))]
     rng.shuffle(premises)
     labels = [f"P{k + 1}" for k in range(len(premises))]
     by_role = {role: lab for (role, _), lab in zip(premises, labels, strict=True)}
     lines = [
         f"{lab}: {text.format(t=sym)}." for (_, text), lab in zip(premises, labels, strict=True)
     ]
-    # the reasoning is given in words, not labels: the model has to find which requirement
-    # has no fallback and map it back to its premise
+    # the reasoning is given in words, not labels, and every requirement has the same
+    # "X, or failing that Y" shape: the model has to see that one fallback is ruled out by a
+    # listed premise and map that requirement back to its premise
     texts = dict(premises)
+    aliases = topic["aliases"]
+    # at least one pair condition is restated in other words; the rest are restated sometimes
+    always = rng.choice(sorted(aliases))
+
+    def said(text: str) -> str:
+        if text in aliases and (text == always or rng.random() < 0.3):
+            return aliases[text]
+        return text
+
+    def either(first: str, second: str) -> str:
+        a, b = (first, second) if rng.random() < 0.5 else (second, first)
+        return f"{a.format(t=sym)}, {rng.choice(['or failing that', 'or else'])} {b.format(t=sym)}"
+
     needs = [
-        texts["must"].format(t=sym),
-        f"{texts['a1'].format(t=sym)}, or failing that {texts['a2'].format(t=sym)}",
-        f"{texts['b2'].format(t=sym)}, or else {texts['b1'].format(t=sym)}",
+        either(texts["must"], topic["fallback"]),
+        either(said(texts["a1"]), said(texts["a2"])),
+        either(said(texts["b1"]), said(texts["b2"])),
     ]
     rng.shuffle(needs)
     return ItemDraft(
@@ -255,7 +303,11 @@ def falsifiable(ctx: GenContext) -> ItemDraft:
     months = ["March", "June", "September", "December"]
     theses, ok, missing = {}, [], {}
     for k, s in enumerate(syms):
-        has_level, has_date = rng.random() < 0.5, rng.random() < 0.5
+        # each part is real, a vague stand-in that uses the same words but names no level or
+        # date, or absent; only a real level and a real date make the call falsifiable
+        level_kind = rng.choices(["real", "vague", "none"], weights=[0.45, 0.2, 0.35])[0]
+        date_kind = rng.choices(["real", "vague", "none"], weights=[0.45, 0.2, 0.35])[0]
+        has_level, has_date = level_kind == "real", date_kind == "real"
         lvl = round(rng.uniform(20, 300))
         body = rng.choice(
             [
@@ -265,10 +317,16 @@ def falsifiable(ctx: GenContext) -> ItemDraft:
             ]
         )
         parts = [body]
-        if has_level:
+        if level_kind == "real":
             parts.append(f"wrong if it closes below {lvl}")
-        if has_date:
+        elif level_kind == "vague":
+            parts.append(
+                rng.choice(["wrong if it falls a long way", "wrong if the story clearly breaks"])
+            )
+        if date_kind == "real":
             parts.append(f"judged at the end of {rng.choice(months)}")
+        elif date_kind == "vague":
+            parts.append(rng.choice(["judged over the coming quarters", "judged in due course"]))
         label = f"C{k + 1}"
         theses[label] = "; ".join(parts) + "."
         if has_level and has_date:

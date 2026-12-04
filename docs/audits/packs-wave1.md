@@ -147,3 +147,105 @@ errors around such events (check 0.1.1).
 | math_numerical | 46 → 50 | 50 | 43 → 51 | 13 |
 
 Pack versions: probability 0.4.0, the other six 0.3.0.
+
+## Pass 3: does QuestionMe understand what it is questioning
+
+Every wave 1 check (99) was read with its facts, trigger, finding and question side by
+side, asking four things: does the question ask about what the trigger actually found;
+can the trigger fire on a system that is fine (a false alarm); can it miss the problem it
+is named for; and would a model filling in the facts read each description the same way.
+The exam families were read for whether an item can be answered from its wording without
+understanding the idea.
+
+### Questions that asked about something else
+
+| Check | Problem | Now |
+| --- | --- | --- |
+| FIN-CR-004 | Fires when either the alternatives or the outside view are missing, but asked only about alternatives. | Asks what makes the decision worth doing against doing nothing, a simpler expression of the view, and how similar past decisions turned out. |
+| FIN-PS-006 | Fires when calibration was never checked, but asked as if it were already known to be off. | Asks what should happen if the scored calls show the probabilities run high or low. |
+| FIN-MN-008 | Fires on float equality tests too, but asked only about totals reconciling. | Asks which amounts must match the broker to the cent or the tick, kept in decimals or compared with a tolerance. |
+| FIN-MN-011 | The finding is a convention mismatch; the question asked whether the rate was a convenient proxy. | Asks whether every rate should be converted to one convention where it enters the system, and which. |
+| FIN-MN-012 | The finding is the approximation error; the question asked whether larger stress moves should be added. | Asks whether an estimate that misses full revaluation by this much is close enough for the moves that matter. |
+| FIN-MN-013 | Asked which option quotes to trust, though the density can come from a kernel estimate or a model. | Asks which probabilities drive decisions and whether they lean on the tails, where the data says least. |
+
+### False alarms removed
+
+| Check | Problem | Now |
+| --- | --- | --- |
+| FIN-BT-005 | Fired on every new strategy, because there are no fills yet to check the cost model against. | New fact `real_fills_available`: costs must still be modelled, but the fill check is asked only once fills exist (0.2.0). |
+| FIN-DI-001 | A review run at the weekend would find a feed days "stale". | When the market is closed, the age is measured at the last time the feed was due to update (the freshness calculation's `now`), so closed hours do not count. |
+| FIN-DI-004 | Treated UTC timestamps as wrong (UTC is a fixed offset) and demanded an exchange calendar from code with no session logic. | UTC or an IANA zone is fine; only a fixed local offset or a naive time fires. The calendar is required only where `session_logic_present` (0.2.0). |
+| FIN-DI-011 | Fired on any code that does not declare units, which is nearly all code. | Fires on a mismatch, or on an undeclared field whose values fit two readings (0.05 as 5% or 0.05%) (0.2.0). |
+| FIN-EX-004 | Applied to orders near the close, though the trigger is about the open only. | Applies to the open only. |
+| FIN-PS-018 | Compared an effect "per trade or per period" with a cost per trade, and an effect already net of costs would be charged twice. | The effect is per trade and before costs. |
+
+### Problems the checks could miss
+
+* **FIN-EX-003** fired on market orders only. A stop order becomes a market order once its
+  stop price is reached, so a stop on an option fills at whatever the quote allows. Stops
+  now fire too; a stop-limit does not (0.2.0).
+* **FIN-DV-008** checked the option quote's age and spread but not whether the underlying
+  price came from the same moment. An option quote at 4:15 p.m. against a 4:00 p.m. close
+  is a common case. New fact `underlying_time_gap_seconds`; design choice 60 seconds.
+  Wallmeier (2024) finds that a one-minute gap (OptionMetrics records option prices at
+  3:59 p.m.) already adds artificial variation to implied volatility spreads, and Boyle,
+  Byoun and Park (2002) find a significant implied volatility bias from the lead-lag
+  between the S&P 500 and its options. Hentschel (2003) adds that small price errors
+  become large implied volatility errors, most of all far from the money (0.2.0).
+
+### A claim corrected
+
+The premortem bullet in `core_reasoning` cited Mitchell, Russo and Pennington (1989) for
+"surfaces risks that ordinary review misses". The wave 2 audit read the paper's abstract,
+which does not say that: certainty framing changed the explanations people gave, and
+setting the event in the past or the future made little difference. The bullet is now
+two: the technique (Klein 2007; Kahneman 2011, ch. 24), and the disagreement between
+Klein's popular "30% more reasons" and what the cited experiment reports.
+
+### Exams
+
+* **CR-EX-01** (find the linchpin): the linchpin was the only requirement written without
+  an "or", so it could be found from the wording alone. Every requirement now has a
+  fallback in the same shape; the linchpin's fallback is ruled out by another listed
+  premise, and some conditions are restated in other words, so neither "the one without
+  an or" nor "the fallback that is not a listed premise" gives the answer.
+* **CR-EX-04** (is the call falsifiable): the words "wrong if" and "judged" gave the
+  answer. Some calls now carry vague stand-ins ("wrong if it falls a long way", "judged in
+  due course") that use the same words but name no level or date.
+* The other wave 1 families present a claim and ask for the calculation that tests it;
+  none could be answered from the wording, and they were left as they are.
+
+### Read and left as they are
+
+* FIN-PS-010 asks only above a lie factor of 1.5 or below 0.67, wider than Tufte's 0.95
+  to 1.05; the basis already says this is a design choice and why.
+* FIN-PS-022 picks stress days by the market, and `tail_risk` already notes that
+  correlation measured on extreme days is biased even when nothing changed.
+* FIN-PS-016 divides by the number of predictors; the trigger engine returns
+  "insufficient context" for a zero denominator rather than failing.
+* FIN-MN-008's scan counts an exact comparison with 0.0 used as a guard: kept, because a
+  computed value can miss zero by a rounding error.
+
+### Audit of the pass 3 fixes
+
+Each changed fact was traced to the calculation that fills it. FIN-DI-001's
+`data_age_minutes` is read straight from the freshness calculation, which measures
+wall-clock age from its `now` input, so the first wording (count only the minutes the
+feed was due to update) could not take effect. The description now says to measure at
+the last time the feed was due to update when the market is closed. FIN-PS-018's
+`effect_per_trade` comes from the effect-size calculation, which takes per-trade returns
+and subtracts the cost itself, consistent with "before trading costs".
+
+### Provenance by pack (after pass 3)
+
+| Pack | Claims (pass 2 → 3) | Claims with 2+ independent sources | Sources | Checks |
+| --- | --- | --- | --- | --- |
+| core_reasoning | 25 → 26 | 26 | 37 | 7 |
+| probability | 90 | 90 | 110 | 25 |
+| derivatives | 46 → 47 | 47 | 47 → 50 | 15 |
+| backtesting | 31 | 31 | 43 | 13 |
+| data_integrity | 19 | 19 | 30 | 12 |
+| execution | 31 | 31 | 51 | 14 |
+| math_numerical | 50 | 50 | 51 | 13 |
+
+Pack versions: probability 0.5.0, the other six 0.4.0.

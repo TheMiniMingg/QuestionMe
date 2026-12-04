@@ -1,6 +1,6 @@
 id = "FIN-MN-011"
 title = "A rate quoted in one convention used in another"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rates_and_time_value"]
@@ -45,7 +45,7 @@ basis = "The same rate means different values under different compounding and da
 pattern = "The rate is quoted as {quoted_convention} but used as {formula_convention}; converting it correctly changes the value by {value_gap_bps} basis points."
 
 [question]
-pattern = "Is this rate the right one for the horizon and the instrument, or a proxy you chose for convenience?"
+pattern = "Should every rate be converted to one convention where it enters the system, and which convention should that be?"
 why_it_matters = "Simple, compounded and continuous rates and different day counts give different discount factors; at long horizons or high rates the error is material, and nothing in the code shows it."
 
 [resolving_evidence]

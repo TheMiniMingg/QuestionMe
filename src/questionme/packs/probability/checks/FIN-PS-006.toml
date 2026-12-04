@@ -1,6 +1,6 @@
 id = "FIN-PS-006"
 title = "Stated probabilities never scored against outcomes"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["distributions_and_calibration"]
@@ -38,7 +38,7 @@ basis = "Probabilities have to be scored against outcomes to show calibration [@
 pattern = "{resolved_forecasts} probability calls have resolved and were never scored; a Brier score and calibration table are in the evidence."
 
 [question]
-pattern = "Should these probabilities keep driving ranking or sizing while their calibration is off by the amount shown?"
+pattern = "If the scored calls show these probabilities run too high or too low, should they keep driving ranking or sizing until they are fixed?"
 why_it_matters = "Probabilities that are never scored cannot be shown to be calibrated, and sizing or ranking built on them inherits any bias."
 
 [resolving_evidence]
