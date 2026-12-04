@@ -100,7 +100,7 @@ local model on a Mac gets, and what leaves the machine. Pass 1's fixes were chec
 
 | Area | Note |
 | --- | --- |
-| Exam passes | Any full-length pass counts for good: a later failed run of the same model version does not switch the domain off, and a failed exam can be re-run with new seeds until one passes. Pooling every full run's answers per model version would be the sturdier rule. A design choice for MiniMe. |
+| Exam passes | Any full-length pass counts for good: a later failed run of the same model version does not switch the domain off, and a failed exam can be re-run with new seeds until one passes. Pooling every full run's answers per model version would be the sturdier rule. A pass also outlives a new version of its pack: the pack audits of 2026-12-04 corrected some exam answers and moved packs to new versions, and a pass on the old exam would still count (no exam has been taken yet, so nothing is affected today). A design choice for MiniMe. |
 | OpenRouter cost | OpenRouter returns each call's cost (`usage.cost`, "Cost in credits"; its FAQ says "the base currency is US dollars", [FAQ](https://openrouter.ai/docs/faq)). It could replace the estimate for routed calls once a live run confirms the unit. |
 | `.localhost` | Names under `.localhost` count as this machine for `local_only` sources, as RFC 6761 reserves them. A resolver that answered them otherwise would defeat that; it needs the user to set such a URL. |
 | JSON-mode fallback | Any 400 or 422 from an `openai_compatible` server on a schema request is retried once in JSON mode, including one about prompt length: one wasted call before the error. |

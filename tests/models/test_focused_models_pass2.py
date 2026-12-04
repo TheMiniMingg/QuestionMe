@@ -115,14 +115,15 @@ def test_setup_takes_only_the_exams_not_passed_yet(monkeypatch: pytest.MonkeyPat
         default_model=ModelChoice(provider=ProviderKind.ANTHROPIC, model="claude-opus-5-5")
     )
     every = steps.exams_to_take(settings)
-    derivatives = next(p.id for p in load_packs() if p.domain is Domain.DERIVATIVES)
+    pack = next(p for p in load_packs() if p.domain is Domain.DERIVATIVES)
+    derivatives = pack.id
     assert derivatives in every
     with Store.open() as store:
         store.exam_results.add(
             ExamResult(
                 id=ExamResult.make_id(),
                 domain=Domain.DERIVATIVES,
-                pack_ref=f"{derivatives}@0.1.0",
+                pack_ref=pack.ref,
                 provider="anthropic",
                 model="claude-opus-5-5",
                 seed=7,
