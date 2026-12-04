@@ -48,10 +48,10 @@ def _save(settings: Settings, thresholds: dict[str, dict[str, float]]) -> None:
 
 
 def _all() -> list[Threshold]:
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import load_installed
     from questionme.packs.thresholds import all_thresholds
 
-    return all_thresholds(load_packs())
+    return all_thresholds(load_installed())
 
 
 def _fmt(value: float) -> str:
@@ -75,11 +75,11 @@ def _yours(mine: dict[str, dict[str, float]], t: Threshold) -> float | None:
 
 
 def _find(items: list[Threshold], check_id: str) -> list[Threshold]:
-    from questionme.packs.loader import load_packs
+    from questionme.packs.configured import load_installed
 
     found = [t for t in items if t.check_id == check_id.upper()]
     if not found:
-        exists = any(c.id == check_id.upper() for p in load_packs() for c in p.checks())
+        exists = any(c.id == check_id.upper() for p in load_installed() for c in p.checks())
         message = (
             tr(
                 "{check} has no thresholds to change (its trigger compares with 0 or 1 only).",
