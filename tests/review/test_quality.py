@@ -294,3 +294,22 @@ def test_premise_added_by_grounding_is_screened_for_numbers_and_copied_text() ->
         result = screen(ctx, [cand], untrusted_texts=lambda: [f"README: {copied}"])
         assert result.accepted == []
         assert any(s.gate is gate_ and s.action is GateAction.DROPPED for s in result.log)
+
+
+def test_pack_question_with_unmeasured_tool_facts_is_a_labelled_hypothetical() -> None:
+    """Reading something (verified evidence) does not establish a check's trigger."""
+    from questionme.schemas import Evidence, Verification, VerificationMethod
+
+    ctx, h = make_ctx()
+    ev = Evidence(
+        id=Evidence.make_id(),
+        target_id=ctx.target.id,
+        summary="Read the model file",
+        verification=Verification(method=VerificationMethod.TOOL, check_ref="tool:x", scope="x"),
+    )
+    ctx.evidence = [ev]
+    cand = q(ctx, h, evidence_ids=[ev.id], hypothetical_premise=None)
+    kept = screen(ctx, [cand]).accepted
+    assert kept[0].hypothetical_premise is None  # verified evidence, no pack facts missing
+    gaps = screen(ctx, [cand], tool_fact_gaps=lambda _h: ["terminal_share"]).accepted
+    assert gaps[0].hypothetical_premise == f"If this holds: {h.statement}"

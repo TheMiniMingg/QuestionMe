@@ -273,7 +273,10 @@ class QualityGates:
                         "removed figures that no calculation in this review produced",
                     )
                 verified = [e for e in cited if e in verified_ids]
-                if not verified and not q.hypothetical_premise:
+                # A pack check whose tool facts are still missing never established its
+                # trigger, whatever else was read: its question rests on an unverified premise.
+                gaps = self.tool_fact_gaps(hyp) if hyp and self.tool_fact_gaps else []
+                if (not verified or gaps) and not q.hypothetical_premise:
                     premise = f"If this holds: {hyp.statement}" if hyp else "Hypothetical"
                     update["hypothetical_premise"] = premise[:2000]
                     log(
