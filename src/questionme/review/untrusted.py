@@ -64,12 +64,22 @@ _DISPLAY_HIDDEN = re.compile(
 )
 
 
+#: Marks where :func:`clean` cut a text.
+CUT_MARK = " [...cut]"
+
+
 def clean(text: str, limit: int | None = None) -> str:
-    """Drop control characters and characters that hide or reorder text, and cut to
-    ``limit`` characters (marking the cut)."""
+    """Drop control characters and characters that hide or reorder text, and cut to at most
+    ``limit`` characters, marking the cut.
+
+    The mark counts toward ``limit``: callers pass a record field's maximum length, and a
+    result longer than it (the mark added after the cut) failed the whole review whenever
+    the model wrote more than the field holds.
+    """
     out = _CONTROL.sub("", _DISPLAY_HIDDEN.sub("", text))
     if limit is not None and len(out) > limit:
-        out = out[:limit] + " [...cut]"
+        keep = limit - len(CUT_MARK)
+        out = out[:keep] + CUT_MARK if keep > 0 else out[:limit]
     return out
 
 
