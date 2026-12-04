@@ -303,10 +303,13 @@ def change_at_switch(ctx: GenContext) -> ItemDraft:
     p = out["difference_p_value"]
     if p is None:
         raise ExamGenerationError("no p-value for this draw")
+    if abs(p - 0.05) < 0.01:
+        raise ExamGenerationError("p-value too close to the 5% cut-off")
     return ItemDraft(
         prompt=(
             "A track record mixes trades from two model versions; v2 replaced v1 part-way "
-            "through. Each trade's result is shown with its version, in percent."
+            "through. Each trade's result is shown with its version, in percent. Test the "
+            "difference in means with Welch's t-test (unequal variances, two-sided)."
         ),
         data={"results": results},
         answers=[

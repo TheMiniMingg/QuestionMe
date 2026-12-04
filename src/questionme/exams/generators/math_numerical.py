@@ -404,8 +404,13 @@ def fd_bumps(ctx: GenContext) -> ItemDraft:
     rows = out["rows"]
     estimates = {f"{float(r['relative_bump']):g}": round(float(r["estimate"]), 5) for r in rows}
     best = f"{float(out['best_bump']):g}"
+    errs = sorted(float(r["abs_error"]) for r in rows)
     small_err = float(rows[0]["abs_error"])
-    noisy = small_err > 10 * min(float(r["abs_error"]) for r in rows)
+    noisy = small_err > 10 * errs[0]
+    # The prompt shows estimates to 5 places, which moves each error by up to 5e-6: keep
+    # only draws whose best bump and noise call that rounding cannot flip.
+    require(errs[1] - errs[0] > 2e-5, "a clear best bump")
+    require(abs(small_err - 10 * errs[0]) > 1e-4, "clearly on one side of ten times")
     return ItemDraft(
         prompt=(
             f"A Monte Carlo pricer estimates the {greek} of a {t}-year call (spot 100, strike "
