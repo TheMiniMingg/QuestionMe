@@ -245,10 +245,10 @@ def _usage(raw: Any) -> Usage:
     # OpenAI counts reasoning tokens inside ``completion_tokens``. Gemini's and xAI's
     # OpenAI-style APIs leave them out (they appear only in ``total_tokens``) but bill them
     # as output, so whatever the total holds beyond the prompt is counted as output.
-    total = getattr(raw, "total_tokens", None)
-    if isinstance(total, int) and total > prompt + output:
+    total = _count(raw, "total_tokens") or None
+    if total is not None and total > prompt + output:
         output = total - prompt
-    elif not isinstance(total, int):
+    elif total is None:
         reasoning = _count(getattr(raw, "completion_tokens_details", None), "reasoning_tokens")
         if reasoning > output:  # more reasoning than all output: it was left out of it
             output += reasoning
@@ -258,9 +258,12 @@ def _usage(raw: Any) -> Usage:
 
 
 def _count(obj: Any, name: str) -> int:
-    """A non-negative token count from a usage object, 0 when it is missing or malformed."""
+    """A non-negative token count from a usage object (some servers write ``18.0``), 0 when
+    it is missing or malformed."""
     value = getattr(obj, name, None) if obj is not None else None
-    return value if isinstance(value, int) and value > 0 else 0
+    if isinstance(value, bool) or not isinstance(value, int | float) or not value > 0:
+        return 0
+    return int(value)
 
 
 def _responses_only(exc: openai.APIStatusError) -> bool:

@@ -119,6 +119,8 @@ def compatible(handler: Any, base_url: str = "https://example.test/v1") -> tuple
             },
             99,
         ),
+        # A server that writes counts as whole floats still has them counted.
+        ({"prompt_tokens": 15.0, "completion_tokens": 18.0, "total_tokens": 33.0}, 18),
     ],
 )
 def test_thinking_tokens_count_as_output_whichever_field_holds_them(

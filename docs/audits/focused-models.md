@@ -71,5 +71,6 @@ block in place and left its other `except` clauses unreachable; it was restructu
 #5, fixed in the same PR. A body that drops part-way on the OpenAI side was checked too: the
 OpenAI SDK reads non-streamed bodies inside its retry loop, so it is retried and reported as
 a transport failure already. The notes in #6 were checked not to fire for a dated version
-or the mock's own aliases. Tests were run with the fixes stashed: they fail, so they catch
+or the mock's own aliases. The stricter token counting in #1 at first read a count written
+as a whole float (`18.0`), which the old code accepted, as zero; it accepts those again. Tests were run with the fixes stashed: they fail, so they catch
 each finding. After the fixes: 4,537 passed, 3 skipped; ruff, ruff format and pyright clean.
