@@ -266,7 +266,10 @@ Both keep what lets QuestionMe go on working: your settings and keys (a broker s
 included; `questionme trades forget` removes it), exam results (about the model, not your
 data), the cost records the spend limits count (models, tokens and dollars, no content), a
 pause and the scheduler's clock, and the exports, bundles and backups you made. The database
-is compacted afterwards, so deleted rows do not linger in free pages or the write-ahead log.
+is compacted afterwards, so deleted rows do not linger in free pages or the write-ahead log
+(when the MCP server or the scheduler holds it busy, the rows are still deleted and SQLite
+reuses their pages). Nothing is deleted while a review of what you named is queued or
+running: wait for it, or cancel it with `questionme reviews <id> --cancel`.
 
 ## Bug reports
 

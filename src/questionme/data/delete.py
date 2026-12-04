@@ -72,6 +72,9 @@ class DeletePlan:
     files: list[Path] = field(default_factory=list)
     folders: list[Path] = field(default_factory=list)
     everything: bool = False
+    active_reviews: list[str] = field(default_factory=list)
+    """Reviews still queued or running on what would be deleted: the delete waits for them
+    (a running review would write records about a target that is gone)."""
     watched: int = 0
     """Deleted targets you watch (``questionme watch``): their watch stops with them."""
     trade_fills: int = 0
@@ -182,7 +185,17 @@ def plan_target(store: Store, target_id: str) -> DeletePlan:
     plan.counts = {table: len(ids) for table, ids in plan.ids.items() if ids}
     target = store.targets.get(target_id)
     plan.watched = int(target is not None and _is_watched(target))
+    plan.active_reviews = _active(store, target_id)
     return plan
+
+
+def _active(store: Store, target_id: str | None = None) -> list[str]:
+    from questionme.schemas import ReviewStatus
+
+    active = [ReviewStatus.QUEUED, ReviewStatus.RUNNING]
+    if target_id is None:
+        return _ids(store.reviews.find(status=active))
+    return _ids(store.reviews.find(target_id=target_id, status=active))
 
 
 def _is_watched(target: Any) -> bool:
@@ -231,6 +244,7 @@ def plan_everything(store: Store) -> DeletePlan:
     ]
     plan.trade_fills = _trade_fills(base)
     plan.watched = sum(1 for t in store.targets.find() if _is_watched(t))
+    plan.active_reviews = _active(store)
     return plan
 
 
@@ -332,10 +346,24 @@ def apply(store: Store, plan: DeletePlan) -> int:
         # (``questionme trades forget`` removes it).
         TradeStore(trades_dir(base)).forget(None)
     # Deleted rows can linger in free pages and the write-ahead log until both are rewritten.
-    store.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    store.execute("VACUUM")
-    store.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    compact(store)
     return removed
+
+
+def compact(store: Store) -> bool:
+    """Rewrite the database so deleted rows leave no trace in free pages or the write-ahead
+    log. ``False`` when another process (the MCP server, the scheduler) holds it busy: the
+    rows are deleted either way, and SQLite reuses their pages."""
+    import sqlite3
+
+    try:
+        store.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        store.execute("VACUUM")
+        store.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    except sqlite3.OperationalError:
+        log.warning("could not compact the database after deleting", exc_info=True)
+        return False
+    return True
 
 
 __all__ = [
@@ -344,6 +372,7 @@ __all__ = [
     "KEPT_FOLDERS",
     "DeletePlan",
     "apply",
+    "compact",
     "find_target",
     "plan_everything",
     "plan_target",

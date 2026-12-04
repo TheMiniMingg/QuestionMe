@@ -2324,6 +2324,11 @@ MESSAGES: dict[str, str] = {
     "Kept: your settings and keys, exam results, cost records{folders}, and any backup you "
     "made.": "保留：你的设置和密钥、能力测验结果、费用记录{folders}，以及你做过的备份。",
     "Nothing to delete.": "没有可删除的内容。",
+    "Not deleted: {count} review(s) of it are queued or running ({ids}). Wait for them, or "
+    "cancel each with `questionme reviews <id> --cancel`.": (
+        "未删除：有 {count} 个相关评审正在排队或运行（{ids}）。请等它们结束，"
+        "或用 `questionme reviews <id> --cancel` 逐个取消。"
+    ),
     "Delete it? This cannot be undone.": "确定删除吗？删除后无法恢复。",
     "Nothing deleted.": "未删除任何内容。",
     "Deleted {count} record(s).": "已删除 {count} 条记录。",

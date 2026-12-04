@@ -233,6 +233,17 @@ def delete(
         if plan.empty:
             typer.echo(tr("Nothing to delete."))
             return
+        if plan.active_reviews:
+            typer.echo(
+                tr(
+                    "Not deleted: {count} review(s) of it are queued or running ({ids}). Wait "
+                    "for them, or cancel each with `questionme reviews <id> --cancel`.",
+                    count=len(plan.active_reviews),
+                    ids=list_sep().join(plan.active_reviews[:5]),
+                ),
+                err=True,
+            )
+            raise typer.Exit(1)
         if not yes and not typer.confirm(tr("Delete it? This cannot be undone."), default=False):
             typer.echo(tr("Nothing deleted."))
             raise typer.Exit(1)

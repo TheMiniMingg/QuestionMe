@@ -252,3 +252,38 @@ def test_the_cli_reads_in_chinese(monkeypatch) -> None:  # type: ignore[no-untyp
     assert "这会删除" in out
     assert "1 评审对象" in out
     assert "未删除任何内容。" in out
+
+
+def test_a_target_with_a_review_still_running_is_not_deleted() -> None:
+    with Store.open() as store:
+        t = f.target("/tmp/fake-busy-target")
+        store.targets.add(t)
+        running = f.review(t).model_copy(update={"status": ReviewStatus.RUNNING})
+        store.reviews.add(running)
+        assert plan_target(store, t.id).active_reviews == [running.id]
+        assert plan_everything(store).active_reviews == [running.id]
+    result = runner.invoke(app, ["delete", "--target", t.id, "--yes"])
+    assert result.exit_code == 1
+    assert "queued or running" in result.output
+    with Store.open() as store:
+        assert store.targets.get(t.id) is not None
+
+
+def test_a_busy_database_still_deletes_and_skips_compacting(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import sqlite3
+
+    from questionme.data import delete as delete_mod
+
+    with Store.open() as store:
+        t = f.target("/tmp/fake-busy-db")
+        store.targets.add(t)
+        real = store.execute
+
+        def busy(sql: str, *args: object) -> object:
+            if sql == "VACUUM":
+                raise sqlite3.OperationalError("database is locked")
+            return real(sql, *args)
+
+        monkeypatch.setattr(store, "execute", busy)
+        assert delete_mod.apply(store, plan_target(store, t.id)) == 1
+        assert store.targets.get(t.id) is None
