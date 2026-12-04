@@ -18,6 +18,7 @@ as an unknown on the hypothesis instead of being asked.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
 from decimal import Decimal, InvalidOperation
@@ -41,6 +42,8 @@ from questionme.schemas import (
     Severity,
 )
 from questionme.store import Store
+
+log = logging.getLogger(__name__)
 
 
 class QualityGate(StrEnum):
@@ -432,5 +435,8 @@ class QualityGates:
             if gaps:
                 return "establish with tools: " + ", ".join(gaps)
         if self.self_answer is not None and hyp.status is HypothesisStatus.UNRESOLVED:
-            return await self.self_answer.plan(ctx, hyp, q)
+            try:
+                return await self.self_answer.plan(ctx, hyp, q)
+            except Exception as exc:  # a failed model call (or a spent budget) is no plan
+                log.warning("self-answer check for %s failed: %s", hyp.id, exc)
         return None

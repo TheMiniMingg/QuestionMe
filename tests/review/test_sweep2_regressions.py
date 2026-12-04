@@ -120,3 +120,34 @@ def test_investigation_guidance_names_functions_the_toolbox_can_run() -> None:
         names = line.split(": ", 1)[1].split(", ")
         assert names, check.id
         assert all(n in calc for n in names), (check.id, names)
+
+
+def _run_tracker(handlers: dict, **overrides: object):
+    from questionme.review.engine import build_engine
+    from questionme.review.loop import ReviewLoop
+    from questionme.review.service import create_review, resolve_target
+    from questionme.store import Store
+    from review_fakes import TRACKER, ScriptedProvider, ready_store, tracker_config
+
+    provider = ScriptedProvider(handlers)
+    with Store.open() as store:
+        ready_store(store)
+        target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE, tags=["engine"])
+        review = create_review(store, target, requested_by=Actor.user(), **overrides)  # type: ignore[arg-type]
+        engine = build_engine(store, review, tracker_config(provider))
+        done = asyncio.run(ReviewLoop(store, engine).run(review.id))
+        return done, provider
+
+
+def test_a_failing_self_answer_check_does_not_fail_the_review() -> None:
+    """The self-answer check runs inside the quality gates; a malformed or refused model
+    call there escaped the loop and marked the whole review failed."""
+    from questionme.schemas import ReviewStatus
+    from review_fakes import tracker_handlers
+
+    handlers = tracker_handlers()
+    handlers["self_answer"] = lambda r: {"tools_can_answer": "perhaps"}
+    done, provider = _run_tracker(handlers)
+    assert any(r.purpose == "self_answer" for r in provider.requests)
+    assert done.status is ReviewStatus.DONE, done.error
+    assert done.question_ids
