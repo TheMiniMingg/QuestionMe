@@ -61,8 +61,15 @@ def on(
 ) -> None:
     """Turn the hook on: when Claude finishes a task that changed engine or data code, it
     asks QuestionMe to question the change (a review, with its preview and cost)."""
-    from questionme.onboarding.claude_hook import install
+    from questionme.onboarding.claude import find_claude_cli
+    from questionme.onboarding.claude_hook import claude_settings_path, install
 
+    if find_claude_cli() is None and not claude_settings_path().parent.is_dir():
+        typer.echo(
+            tr("Claude Code was not found here, so there is nothing to add the hook to."),
+            err=True,
+        )
+        raise typer.Exit(code=2)
     settings = _settings()
     repos = list(settings.claude_hook.repos)
     for folder in repo or []:

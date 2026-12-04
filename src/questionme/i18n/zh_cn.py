@@ -2334,6 +2334,9 @@ MESSAGES: dict[str, str] = {
     "Deleted {count} record(s).": "已删除 {count} 条记录。",
     # The optional Claude Code hook (`questionme hook`)
     "{path} is not a folder.": "{path} 不是文件夹。",
+    "Claude Code was not found here, so there is nothing to add the hook to.": (
+        "这里没有找到 Claude Code，所以没有地方可以添加钩子。"
+    ),
     "Claude Code's settings were not changed: {detail}": "未改动 Claude Code 的设置：{detail}",
     "Claude Code hook on ({path}).": "Claude Code 钩子已开启（{path}）。",
     "Claude Code hook already on ({path}).": "Claude Code 钩子已经是开启状态（{path}）。",

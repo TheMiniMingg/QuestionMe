@@ -28,6 +28,7 @@ ON = ClaudeHookSettings(enabled=True)
 def claude_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Claude Code's settings in a temp folder, never the real ``~/.claude``."""
     folder = tmp_path / "claude-config"
+    folder.mkdir()  # as if Claude Code were installed (CI has no `claude` command)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(folder))
     return folder
 
@@ -64,7 +65,6 @@ def test_install_keeps_everything_else_and_uninstall_removes_only_ours(
 ) -> None:
     path = ch.claude_settings_path()
     assert path == claude_home / "settings.json"
-    claude_home.mkdir()
     theirs = {"type": "command", "command": "/usr/local/bin/my-own-stop-hook"}
     path.write_text(
         json.dumps(
@@ -95,7 +95,6 @@ def test_install_keeps_everything_else_and_uninstall_removes_only_ours(
 def test_an_old_install_is_pointed_at_this_one_and_an_empty_file_is_cleaned_up(
     claude_home: Path,
 ) -> None:
-    claude_home.mkdir()
     path = ch.claude_settings_path()
     old = {"type": "command", "command": "/old/venv/bin/questionme hook stop", "timeout": 5}
     path.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [old]}]}}))
@@ -107,7 +106,6 @@ def test_an_old_install_is_pointed_at_this_one_and_an_empty_file_is_cleaned_up(
 
 
 def test_a_settings_file_that_does_not_parse_is_left_alone(claude_home: Path) -> None:
-    claude_home.mkdir()
     path = ch.claude_settings_path()
     path.write_text("{ not json")
     change = ch.install()
@@ -231,3 +229,12 @@ def test_hook_status_reads_in_chinese(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("QUESTIONME_LANG", "zh-CN")
     out = runner.invoke(app, ["hook", "status"]).output
     assert "Claude Code 钩子：关闭" in out  # noqa: RUF001
+
+
+def test_hook_on_needs_claude_code(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "no-claude-here"))
+    monkeypatch.setattr("questionme.onboarding.claude.find_claude_cli", lambda: None)
+    result = runner.invoke(app, ["hook", "on"])
+    assert result.exit_code == 2
+    assert "Claude Code was not found" in result.output
+    assert not load_settings().claude_hook.enabled
