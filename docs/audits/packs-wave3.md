@@ -198,3 +198,31 @@ or changed fixture is part of the pack tests, so the behaviour is pinned.
 
 Wave 3 now has 86 checks and 119 knowledge bullets, every bullet with two read sources
 and every trigger with a basis.
+
+## Pass 4: consistency with the calculations and other packs, and every fix re-checked
+
+- **Facts shared across packs.** Every fact name used by a wave 3 check and by another check
+  was compared. `lie_factor` (1.5) and `recent_to_longrun_vol` (1.5) use the same lines
+  everywhere. `inventory_minus_cogs_growth` did not: FIN-FA-006 used 20 points and
+  FIN-SI-008 15 points for the same number from the same calculation. Both now use 15
+  points; FIN-FA-006 asks whether the reported sales hold up, FIN-SI-008 whether demand
+  does. `days_of_volume` has different lines in different checks because the flows differ
+  in size and timing (an index change over days, leveraged ETF rebalancing in the closing
+  minutes), each stated in its basis. `r_squared`, `operating_income_change` and
+  `data_age_minutes` come from different calculations in each check and are described there.
+- **Base rates.** FIN-FS-007 now agrees with FIN-PS-007 (a conditional claim needs its base
+  rate); before pass 3 it compared with a coin flip.
+- **Terminal growth.** FIN-VA-002 and FIN-VA-011 read the same `terminal_growth`, including
+  the growth an exit multiple implies, so an exit-multiple model is held to both.
+- **Calculation warnings** agree with the checks that use them: the DCF growth warning points
+  to the currency's risk-free rate, the unfunded-growth warning uses FIN-VA-011's 1 point,
+  and closing-line value warns under 50 bets, the sample FIN-OM-005 asks for.
+- **Facts from the model or the thesis.** Thirty-four tool facts are read from the model or
+  plan rather than computed (for example a model's discount rate or a plan's stake); each
+  description says where to read it.
+- **Every fix re-checked.** The seven pass 1 fixes are still in the code (loose category
+  labels and ongoing categories, end-of-year discounting of an exit multiple, creditable
+  withholding, facts named after outputs and pinned by tests, the day-trading restriction
+  wording, Kalshi-style fees, the ASC 280 line). Pass 2's rules hold: 119 of 119 bullets
+  have two read sources, 86 of 86 triggers have a basis, no source in a wave 3 pack goes
+  unused, and none is listed twice. Pass 3's changes each have fixtures that pin them.

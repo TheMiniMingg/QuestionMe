@@ -14,7 +14,7 @@ target_tags = ["valuation", "model"]
 fact = "terminal_growth"
 type = "float"
 source = "tool"
-description = "Perpetual growth rate in the model."
+description = "Perpetual growth rate in the model, or the rate an exit multiple implies (implied_terminal_growth from dcf_value)."
 
 [[context_needed]]
 fact = "discount_rate"
