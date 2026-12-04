@@ -1,6 +1,6 @@
 [project]
 name = "questionme"
-version = "0.1.2"
+version = "0.2.0"
 description = "Asks the questions you have not considered about market decisions, research and the systems behind them."
 readme = "README.md"
 license = "MIT"

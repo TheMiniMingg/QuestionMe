@@ -104,3 +104,52 @@ removing it.
 | 2 | Medium | Removing | Removing QuestionMe took five manual steps; missing one left a launchd or systemd job, or a Claude entry, pointing at a command that is gone. | `questionme uninstall` removes the scheduler, the backup job and both Claude entries, asks first, keeps the data and keys, and ends with the command that removes QuestionMe itself. [install.md](../install.md) and [costs.md](../costs.md) use it. |
 | 3 | Low | Show | `questionme show` took only a question id, while `questions` lists numbers and `respond 2 up` takes them. `show 2` said there was no such question. | `show` takes the number, the id or a unique part of it, like `respond`. |
 | 4 | Low | Doctor | Doctor did not say which version was installed or where from, so "a command in the README is missing" had no first clue. | Its first line is the version and source; with `--online` it also says when a newer release is out and how to update. |
+
+## Round 4: the README and guides against the code
+
+### Checked and working
+
+- After rounds 1 to 3, all 215 `questionme` commands in the README and the guides name
+  commands and flags that exist, and every link and anchor resolves.
+- The README's quick start, walked from this branch in a new home folder: the one-line
+  install, `setup --yes --provider mock`, `examples copy`, the review command it prints,
+  `questions`, `respond`, `examples answers` and `uninstall`. With the mock model no exam
+  is passed, so the review asks nothing and says why, as the README warns.
+- The README's numbers match the code: 31 packs, 3 to 5 questions in a quick review, up to 5
+  in the digest, change triggers every 15 minutes, the deep review on Saturdays, the page
+  stopping after 30 idle minutes, the cap defaults ($50, $2, $2, $1) and the default model.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | README | The DeepSeek example set `deepseek-v4-pro` at $0.50 in and $2 out per million tokens. Its price is $1.32 and $3.96 at peak (DeepSeek's pricing page, 2026-12-04), so someone copying the line would have their spend counted at less than half of what it is, and the caps would let through 2 to 2.6 times what they say. | The example uses the peak price and says when it was read, in English and Chinese. |
+| 2 | Low | README | The Chinese section still said `show <问题 id>` and did not mention `questionme uninstall`, `doctor --online` or answering by list number. | It does now. |
+| 3 | Low | Install guide | Help for slow or failing downloads (a proxy, a PyPI mirror) was only in the Chinese section. | [install.md](../install.md) has it too. |
+| 4 | Low | Uninstall | With no Claude desktop app, `uninstall` said "QuestionMe was not added" where setup and doctor say "not installed here". | It says "not installed here". |
+| 5 | Low | Respond | After `questionme questions` printed "No questions.", `respond 1 up` said to run `questionme questions` first, which had just been done. | It says the last list was empty, or how many it had. |
+| 6 | Low | CI | Round 2's PR failed lint: its Chinese example numbers use full-width punctuation. | The example tests may hold Chinese punctuation, like the other Chinese tests. |
+
+## Round 5: the final sweep
+
+Run after the other five audits had merged their last rounds (25 pull requests since round
+1), on `main` with rounds 1 to 4 on top.
+
+### Checked and working
+
+- The first run in Chinese, from the one-line install with `--yes --language zh-CN` and no
+  terminal through setup, `doctor --online`, `questions`, `respond`, `show` and
+  `uninstall`: every line is in Chinese apart from commands, paths and the click library's
+  `Invalid value:` prefix.
+- The same first run in English, then the README's quick start on the final tree.
+- All 255 `questionme` commands in the README and the guides exist with the flags they
+  name, and every link and anchor resolves.
+- The full suite, ruff, ruff format and pyright pass.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | README | The README said nothing about what the other audits added today, including the answer to "take me to the line this question is about": every question's "where to look" (file and line, page, data series), the context page on the local web page and the editor link. Nor did it mention the preview before a review, review scope, turning packs or checks off, packs of your own, replaying one of your own reviews, `questionme delete` or the Claude Code hook. | All of these are in the English and the Chinese sections, each with its command. |
+| 2 | Low | Setup | With no Claude app installed, setup's step line gave only a `claude mcp add` command (which needs Claude Code) while doctor said to use the command line or `questionme open`. | Setup says the same as doctor, and keeps the `claude mcp add` line for a Claude Code that setup cannot find. |
+| 3 | Low | Release | The version was still 0.1.2, the same as the release the one-line install gives, which predates everything since #42. | Version 0.2.0, and the pinned install lines name `v0.2.0`, which is published from `main` once this merges (MiniMe's choice on 2026-12-04). |

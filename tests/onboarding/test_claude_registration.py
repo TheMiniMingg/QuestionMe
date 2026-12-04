@@ -136,7 +136,9 @@ def test_unregistering_removes_only_questionme(tmp_path: Path) -> None:
     assert cl.unregister_claude_desktop(path).state == "updated"
     assert json.loads(path.read_text()) == {"mcpServers": {"other": {"command": "/y"}}}
     assert cl.unregister_claude_desktop(path).state == "already"
-    assert cl.unregister_claude_desktop(tmp_path / "missing" / "config.json").state == "already"
+    assert (
+        cl.unregister_claude_desktop(tmp_path / "missing" / "config.json").state == "not_installed"
+    )
 
 
 def test_uninstall_removes_what_setup_added_and_keeps_the_data(

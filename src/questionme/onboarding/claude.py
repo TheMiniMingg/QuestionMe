@@ -253,6 +253,8 @@ def unregister_claude_code(*, claude: str | None = None, run: Runner | None = No
 def unregister_claude_desktop(path: Path | None = None) -> Registration:
     """Remove ``mcpServers.questionme`` from the desktop app's config file."""
     path = path or desktop_config_path()
+    if not path.parent.is_dir():
+        return Registration("Claude desktop app", "not_installed", N_("not installed here"))
     if not desktop_mentions(path):
         return Registration("Claude desktop app", "already", N_("QuestionMe was not added"))
     try:
