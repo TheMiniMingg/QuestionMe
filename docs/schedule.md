@@ -88,7 +88,7 @@ run left `running` for 30 minutes (the computer slept mid-run) is failed as inte
 
 | Job | When (ET) | What |
 | --- | --- | --- |
-| `decision_sweep` | 08:15, 12:30, 16:30 | Reads the journal, Top Picks trades, engine trades, Owner controls and data health. New items become decisions with a short review; closed trades and marked calls get postmortems. |
+| `decision_sweep` | 08:15, 12:30, 16:30 | Reads the journal, Top Picks trades, engine trades, Owner controls and data health. New items become decisions with a short review; closed trades and marked calls get postmortems. It also reads what is ahead: events on the names you hold and Owner Lab tests coming due (below). |
 | `morning_digest` | 08:45 | 3 to 5 new or changed questions, the health line, sweep results and notices. |
 | `top_picks` | 11:00, 15:30 | Waits for the Top Picks run to be published, reviews each new pick, and sends 1 to 3 questions before it is placed. |
 | `learning_report` | 1st of the month, 18:00 | Proposed changes from last month's feedback. Nothing changes until you approve. |
@@ -99,14 +99,35 @@ returning a list of them), or `register_job()` at import. A job gets a `JobConte
 read-only fetches (`ctx.mingstreet(tool, **args)`), job state (`ctx.state_get/state_set`),
 `ctx.queue_review(...)`, `ctx.deliver_when_done(...)` and `ctx.notice(...)`.
 
+### Events ahead and tests coming due
+
+Each sweep also reads what is coming, not only what changed:
+
+- **Open positions with events ahead.** `get_event_risk` for your open book: for each name
+  you hold, earnings and company events within `events_ahead_days` (7 by default) and
+  high-impact news from the last two days that Mingstreet marks as not yet priced in. Each
+  new event is listed once under "Open positions with events ahead" and the first three
+  names (earnings first) get a quick review of up to 3 questions on a
+  `mingstreet:position/<SYMBOL>` target, which reads the events, the book's exposure to the
+  name and the earnings setup. These questions lead the digest.
+- **Tests coming due.** The Owner Lab evidence board (`get_feature quant`, dataset
+  `evidence`): a test that is ready to read, due within `tests_due_days` (3 by default) or
+  past its due date and still unread is listed once per due date and state under "Tests
+  coming due", and the new ones share one quick review that asks whether each can be read
+  as planned. These questions follow data health in the digest.
+
+Turn either off with `"position_events": false` or `"tests_due": false` under `sweep`. If
+one cannot be read (an account without the Owner Lab, say), the notice says so once and
+the sweep keeps trying; it never holds back the rest of the sweep.
+
 ## Deliveries
 
 Every delivery is written to `deliveries/<date>/<kind>-<id>.md` in the data folder (mode
 0600, never inside a git repository). The desktop notification is a short pointer to it.
 
 - **Digest.** Only questions asked or reopened since the last digest that no digest showed.
-  Ordered: open positions and newly failing audit checks, then trades, journal, rule
-  changes, data health, postmortems, the rest; within a group critical and
+  Ordered: open positions with events ahead and newly failing audit checks, then trades,
+  journal, rule changes, data health, tests coming due, postmortems, the rest; within a group critical and
   evidence-backed first. A critical, evidence-backed question always makes the list.
 - **Notification.** Waits for its reviews to finish (or until its due time), drops
   questions already sent, and sends the top few. Nothing new means nothing is sent.
@@ -180,7 +201,9 @@ back or pushed down by them.
   "top_picks": {"times": ["11:00", "15:30"], "wait_minutes": 60, "include_watch": false},
   "sweep": {"times": ["08:15", "12:30", "16:30"],
             "sources": ["journal", "trades", "engines", "owner_controls", "data_health"],
-            "journal_authors": []},
+            "journal_authors": [],
+            "position_events": true, "events_ahead_days": 7,
+            "tests_due": true, "tests_due_days": 3},
   "postmortem": {"engine_loss_pct": -25, "journal_outcomes": ["wrong", "mixed"]},
   "learning": {"day": 1, "at": "18:00", "min_questions": 5},
   "enabled": {"learning_report": true},

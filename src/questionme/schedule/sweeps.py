@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from questionme.connectors.base import ConnectorError
@@ -41,7 +41,15 @@ DIGEST_SECTIONS = "digest_sections"
 POSTMORTEMS = N_("Postmortems")
 DATA_HEALTH = N_("Data health")
 DECISION_SOURCES = N_("Decision sources")
+POSITIONS_AHEAD = N_("Open positions with events ahead")
+TESTS_DUE = N_("Tests coming due")
 MAX_SEEN = 3000
+#: Quick reviews one sweep queues for positions with new events (the rest are listed).
+MAX_POSITION_REVIEWS = 3
+#: Big news older than this is not news to a sweep any more.
+NEWS_WINDOW = timedelta(days=2)
+#: Owner Lab test states that are already read (nothing is coming due).
+READ_STATES = ("pass", "fail", "inconclusive")
 
 
 def parse_time(value: Any) -> datetime | None:
@@ -521,8 +529,268 @@ async def sweep_data_health(ctx: JobContext) -> list[str]:
 
 
 # --------------------------------------------------------------------------------------
+# Open positions with events ahead
+# --------------------------------------------------------------------------------------
+
+
+def _day(value: Any) -> date | None:
+    found = parse_time(value)
+    return found.astimezone(MARKET_TZ).date() if found is not None else None
+
+
+def _number(value: Any) -> str | None:
+    return f"{value:g}" if isinstance(value, int | float) and not isinstance(value, bool) else None
+
+
+def position_events(row: dict[str, Any], now: datetime, days: int) -> list[tuple[str, str]]:
+    """``(key, text)`` for each event ahead of one held name in ``get_event_risk``: earnings
+    and company events within ``days``, and recent high-impact news the price has not taken
+    in. Keys identify the event, so each one is reviewed once."""
+    today = now.astimezone(MARKET_TZ).date()
+    last = today + timedelta(days=days)
+    out: list[tuple[str, str]] = []
+    earnings = row.get("earnings")
+    if isinstance(earnings, dict):
+        when = _day(earnings.get("date"))
+        if when is not None and today <= when <= last:
+            text = tr(
+                "earnings {date} {session}",
+                date=when.isoformat(),
+                session=clean(str(earnings.get("session") or ""), 8),
+            ).strip()
+            implied = _number(earnings.get("implied_move_pct"))
+            past = _number(earnings.get("avg_past_move_pct"))
+            if implied and past:
+                text += tr(
+                    " (options imply a {implied}% move; past reports moved {past}% on average)",
+                    implied=implied,
+                    past=past,
+                )
+            out.append((f"earnings:{when.isoformat()}", text))
+    for event in row.get("company_events") or []:
+        if not isinstance(event, dict):
+            continue
+        when = _day(event.get("date"))
+        title = clean(str(event.get("title") or ""), 120)
+        if when is None or not title or not today <= when <= last:
+            continue
+        out.append(
+            (
+                f"event:{when.isoformat()}:{title[:60]}",
+                tr("{title} on {date}", title=title, date=when.isoformat()),
+            )
+        )
+    for news in row.get("big_news") or []:
+        if not isinstance(news, dict) or news.get("impact") != "high" or news.get("priced") != "no":
+            continue
+        at = parse_time(news.get("at"))
+        title = clean(str(news.get("title") or ""), 160)
+        if at is None or not title or now - at > NEWS_WINDOW:
+            continue
+        out.append(
+            (
+                f"news:{at.isoformat()}:{title[:60]}",
+                tr("news the price may not have taken in: {title}", title=title),
+            )
+        )
+    return out
+
+
+async def sweep_positions(ctx: JobContext) -> list[str]:
+    """Names in the open book with events ahead: one line each, and a quick review for the
+    first few with an event not seen before (earnings first)."""
+    days = ctx.settings.sweep.events_ahead_days
+    results, _ = await ctx.mingstreet("get_event_risk", days=days)
+    if not isinstance(results, dict):
+        raise ConnectorError("get_event_risk returned an unexpected shape")
+    seen = _seen(ctx, "position_events_seen")
+    found: list[tuple[int, str, list[str], list[tuple[str, str]]]] = []
+    for row in results.get("by_symbol") or []:
+        if not isinstance(row, dict):
+            continue
+        sym = symbol_of(row.get("symbol"))
+        held = [clean(str(h), 40) for h in row.get("held_by") or [] if isinstance(h, str) and h]
+        if sym is None or not held:  # not in the open book (the market-wide view)
+            continue
+        new = [(k, t) for k, t in position_events(row, ctx.now, days) if f"{sym}|{k}" not in seen]
+        if new:
+            rank = 0 if any(k.startswith("earnings:") for k, _ in new) else 1
+            found.append((rank, sym, held, new))
+    lines: list[str] = []
+    queued = 0
+    try:
+        for _, sym, held, new in sorted(found, key=lambda f: (f[0], f[1])):
+            events = item_sep().join(text for _, text in new)
+            line = tr(
+                "{symbol} (held by {held}): {events}",
+                symbol=sym,
+                held=list_sep().join(dict.fromkeys(held)),
+                events=events,
+            )
+            if queued < MAX_POSITION_REVIEWS:
+                target = resolve_target(
+                    ctx.store,
+                    f"{TARGET_SCHEME}position/{sym}",
+                    name=f"Position {sym}",
+                    attributes={"schedule_group": "position", "symbol": sym},
+                )
+                if recently_reviewed(ctx, target, timedelta(hours=6)):
+                    lines.append(line)
+                    for key, _ in new:
+                        seen[f"{sym}|{key}"] = ctx.now.isoformat()
+                    continue
+                review = ctx.queue_review(
+                    target,
+                    angle=tr(
+                        "You hold {symbol} ({held}) with events ahead: {events}. Question "
+                        "whether each position's plan accounts for them: its size, its exit, "
+                        "the implied move against past moves, and what each event could "
+                        "change before expiry.",
+                        symbol=sym,
+                        held=list_sep().join(dict.fromkeys(held)),
+                        events=events,
+                    ),
+                    max_questions=3,
+                )
+                if review:
+                    queued += 1
+                    line += tr(": review {id} queued", id=review.id)
+            # Seen only once handled: without a model the review raises, and nothing is
+            # recorded, so the next sweep tries again.
+            for key, _ in new:
+                seen[f"{sym}|{key}"] = ctx.now.isoformat()
+            lines.append(line)
+    finally:
+        _remember(ctx, "position_events_seen", seen)
+    add_digest_items(ctx, POSITIONS_AHEAD, lines)
+    return lines
+
+
+# --------------------------------------------------------------------------------------
+# Owner Lab tests coming due
+# --------------------------------------------------------------------------------------
+
+
+def _tests_of(results: Any) -> list[dict[str, Any]]:
+    tests = results.get("tests") if isinstance(results, dict) else results
+    if not isinstance(tests, list):
+        raise ConnectorError("the Owner Lab evidence board returned an unexpected shape")
+    return [t for t in tests if isinstance(t, dict) and t.get("id")]
+
+
+def due_line(test: dict[str, Any], today: date) -> str | None:
+    """Why ``test`` needs reading now (``None`` if it does not): ready, due soon or overdue."""
+    status = str(test.get("status") or "")
+    if status in READ_STATES:
+        return None
+    name = clean(str(test.get("name") or test.get("id")), 80)
+    due = _day(test.get("due"))
+    progress = test.get("progress") if isinstance(test.get("progress"), dict) else {}
+    have, need = _number((progress or {}).get("have")), _number((progress or {}).get("need"))
+    unit = clean(str((progress or {}).get("unit") or ""), 60)
+    count = (
+        tr(" ({have} of {need} {unit})", have=have, need=need, unit=unit).replace(" )", ")")
+        if have and need
+        else ""
+    )
+    if status == "ready":
+        return tr("{name}: ready to read{count}", name=name, count=count)
+    if due is None:
+        return None
+    left = (due - today).days
+    if left < 0:
+        projected = _day(test.get("projected"))
+        return tr(
+            "{name}: due {due}, not read yet{count}; now projected for {projected}",
+            name=name,
+            due=due.isoformat(),
+            count=count,
+            projected=projected.isoformat() if projected else tr("no date"),
+        )
+    return tr("{name}: due {due}{count}", name=name, due=due.isoformat(), count=count)
+
+
+async def sweep_tests_due(ctx: JobContext) -> list[str]:
+    """Owner Lab tests that are ready, due soon or overdue: listed once per due date and
+    state, with one quick review for the new ones."""
+    results, _ = await ctx.mingstreet(
+        "get_feature", feature_id="quant", dataset="evidence", path="tests", max_items=100
+    )
+    tests = _tests_of(results)
+    today = ctx.now.astimezone(MARKET_TZ).date()
+    horizon = ctx.settings.sweep.tests_due_days
+    seen = _seen(ctx, "tests_due_seen")
+    lines: list[str] = []
+    rules: list[str] = []
+    keys: list[str] = []
+    for test in tests:
+        due = _day(test.get("due"))
+        ready = test.get("status") == "ready"
+        if not ready and (due is None or (due - today).days > horizon):
+            continue
+        line = due_line(test, today)
+        if line is None:
+            continue
+        key = f"{clean(str(test['id']), 60)}|{due}|{test.get('status')}"
+        if key in seen:
+            continue
+        keys.append(key)
+        lines.append(line)
+        rule = clean(str(test.get("rule") or ""), 240)
+        if rule:
+            rules.append(labelled(clean(str(test.get("name") or test["id"]), 80), rule))
+    if lines:
+        target = resolve_target(
+            ctx.store,
+            f"{TARGET_SCHEME}feature/quant",
+            name="Mingstreet Owner Lab tests",
+            attributes={"schedule_group": "test_due"},
+        )
+        review = ctx.queue_review(
+            target,
+            angle=tr(
+                "Owner Lab tests are coming due or are past due: {tests}. Their rules: "
+                "{rules}. Question whether each can be read as planned: enough data, the "
+                "rule fixed before the read, what decision follows from each result, and "
+                "what an overdue read is waiting for.",
+                tests=item_sep().join(lines[:6]),
+                rules=item_sep().join(rules[:6]) or tr("none given"),
+            ),
+            max_questions=3,
+        )
+        if review:
+            lines.append(tr("Review {id} queued on the tests coming due", id=review.id))
+    for key in keys:  # after the review was queued, so a failure leaves them for next time
+        seen[key] = ctx.now.isoformat()
+    _remember(ctx, "tests_due_seen", seen)
+    add_digest_items(ctx, TESTS_DUE, lines)
+    return lines
+
+
+# --------------------------------------------------------------------------------------
 # The job
 # --------------------------------------------------------------------------------------
+
+
+def _report_once(ctx: JobContext, step: str, error: str | None) -> None:
+    """A notice when ``step`` starts failing or fails differently; nothing while the same
+    failure repeats (a Mingstreet account without the Owner Lab, say), and the record is
+    cleared once it reads again."""
+    failing: dict[str, str] = ctx.state_get("ahead_errors", {}) or {}
+    if error is None:
+        if failing.pop(step, None) is not None:
+            ctx.state_set("ahead_errors", failing)
+        return
+    if failing.get(step) == error:
+        return
+    failing[step] = error
+    ctx.state_set("ahead_errors", failing)
+    ctx.notice(
+        tr(
+            "Decision-source sweep could not read {error} (said once; it keeps trying)",
+            error=labelled(tr(step), error),
+        )
+    )
 
 
 async def run_sweep(ctx: JobContext) -> JobResult:
@@ -551,22 +819,41 @@ async def run_sweep(ctx: JobContext) -> JobResult:
         steps.append((N_("journal"), lambda: sweep_journal(ctx, since)))
     if "data_health" in sources:
         steps.append((N_("data health"), lambda: sweep_data_health(ctx)))
-    health_lines: list[str] = []
+    #: Steps that read what is ahead rather than what changed since the cursor: they
+    #: keep their own record of what they have seen, so a failure does not hold the
+    #: cursor back, and the same failure is reported once rather than every sweep.
+    ahead: list[tuple[str, Callable[[], Awaitable[list[str]]]]] = []
+    if ctx.settings.sweep.position_events:
+        ahead.append((N_("positions with events ahead"), lambda: sweep_positions(ctx)))
+    if ctx.settings.sweep.tests_due:
+        ahead.append((N_("Owner Lab tests"), lambda: sweep_tests_due(ctx)))
+    own_section: list[str] = []
     for name, step in steps:
         try:
             out = await step()
         except ConnectorError as exc:
             errors.append(labelled(tr(name), str(exc)))
             continue
-        (health_lines if name == "data health" else lines).extend(out)
-    if errors and len(errors) == len(steps):
-        raise ConnectorError(tr("every source failed: {errors}", errors=item_sep().join(errors)))
+        (own_section if name == "data health" else lines).extend(out)
+    ahead_errors: list[str] = []
+    for name, step in ahead:
+        try:
+            out = await step()
+        except ConnectorError as exc:
+            ahead_errors.append(labelled(tr(name), str(exc)))
+            _report_once(ctx, name, str(exc))
+            continue
+        _report_once(ctx, name, None)
+        own_section.extend(out)
+    every = [*errors, *ahead_errors]
+    if every and len(every) == len(steps) + len(ahead):
+        raise ConnectorError(tr("every source failed: {errors}", errors=item_sep().join(every)))
     for err in errors:
         ctx.notice(tr("Decision-source sweep could not read {error}", error=err))
     if not errors:  # a source that failed is read again from the same point next time
         ctx.state_set("cursor", ctx.now.isoformat())
-    add_digest_items(ctx, DECISION_SOURCES, lines)  # data health has its own section
-    lines += health_lines
+    add_digest_items(ctx, DECISION_SOURCES, lines)  # the others have their own sections
+    lines += own_section
     if ctx.problem_ids or ctx.decision_ids:
         lines.append(
             tr(
@@ -580,5 +867,5 @@ async def run_sweep(ctx: JobContext) -> JobResult:
     return JobResult(
         status=status,
         summary=summary[:4000],
-        details={"errors": errors, "since": since.isoformat()},
+        details={"errors": every, "since": since.isoformat()},
     )

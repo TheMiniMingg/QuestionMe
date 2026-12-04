@@ -2188,6 +2188,44 @@ MESSAGES: dict[str, str] = {
         "{count} 个知识包中开启 {on} 个，其中 {own} 个是你自己的，另有 {checks} 个检查项已关闭"
         "（`questionme packs list`）"
     ),
+    # Sweeps: open positions with events ahead, Owner Lab tests coming due
+    "Open positions with events ahead": "有事件临近的持仓",
+    "Tests coming due": "即将到期的测试",
+    "earnings {date} {session}": "财报 {date} {session}",
+    " (options imply a {implied}% move; past reports moved {past}% on average)": (
+        "（期权隐含波动 {implied}%；以往财报平均波动 {past}%）"
+    ),
+    "{title} on {date}": "{title}（日期 {date}）",
+    "news the price may not have taken in: {title}": "股价可能尚未反映的新闻：{title}",
+    "{symbol} (held by {held}): {events}": "{symbol}（持有方：{held}）：{events}",
+    "You hold {symbol} ({held}) with events ahead: {events}. Question whether each "
+    "position's plan accounts for them: its size, its exit, the implied move against past "
+    "moves, and what each event could change before expiry.": (
+        "你持有 {symbol}（{held}），近期有事件：{events}。"
+        "请就每个持仓的计划是否考虑到这些事件提问：仓位大小、退出方式、"
+        "隐含波动与以往波动的对比，以及每个事件在到期前可能带来的变化。"
+    ),
+    " ({have} of {need} {unit})": "（{need} {unit} 中已有 {have}）",
+    "{name}: ready to read{count}": "{name}：可以读取结果了{count}",
+    "{name}: due {due}, not read yet{count}; now projected for {projected}": (
+        "{name}：原定 {due} 到期，尚未读取{count}；现在预计 {projected}"
+    ),
+    "no date": "无日期",
+    "{name}: due {due}{count}": "{name}：{due} 到期{count}",
+    "Owner Lab tests are coming due or are past due: {tests}. Their rules: {rules}. "
+    "Question whether each can be read as planned: enough data, the rule fixed before the "
+    "read, what decision follows from each result, and what an overdue read is waiting for.": (
+        "Owner Lab 的测试即将到期或已经逾期：{tests}。它们的规则：{rules}。"
+        "请就每个测试能否按计划读取提问：数据是否足够、规则是否在读取前就已固定、"
+        "每种结果之后要做什么决定，以及逾期的读取还在等什么。"
+    ),
+    "none given": "未给出",
+    "Review {id} queued on the tests coming due": "已针对即将到期的测试排队评审 {id}",
+    "positions with events ahead": "有事件临近的持仓",
+    "Owner Lab tests": "Owner Lab 测试",
+    "Decision-source sweep could not read {error} (said once; it keeps trying)": (
+        "决策来源扫描无法读取 {error}（只提醒一次；会继续尝试）"
+    ),
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (
