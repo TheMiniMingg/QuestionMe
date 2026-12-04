@@ -195,8 +195,8 @@ then paste the same line into the Ubuntu window.
 `questionme setup`:
 
 ```sh
-uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.2.0
-pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.2.0
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.2.0
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.2.0
 ```
 
 Use `v0.1.2` or later with Claude: earlier versions send review steps a schema the

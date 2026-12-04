@@ -84,9 +84,10 @@ def latest_release(timeout_s: float = 5.0) -> str | None:
 
 
 def release_number(tag: str | None) -> tuple[int, ...] | None:
-    """``v0.1.2`` -> ``(0, 1, 2)``; None for anything that is not a release tag."""
+    """``v0.1.2`` or ``0.2.0`` -> a tuple of numbers; None for anything that is not a
+    release tag (a branch, or a commit even of digits only)."""
     import re
 
-    if tag is None or not re.fullmatch(r"v\d+(\.\d+)+", tag):
+    if tag is None or not re.fullmatch(r"v?\d+(\.\d+)+", tag):
         return None
     return tuple(int(part) for part in tag.lstrip("v").split("."))
