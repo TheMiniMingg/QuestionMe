@@ -105,3 +105,16 @@ def test_exams_run_rejects_unknown_packs_and_can_be_declined() -> None:
     assert declined.exit_code == 1
     with Store.open() as store:
         assert store.exam_results.find(provider="mock") == []
+
+
+def test_exams_run_says_when_the_model_answers_under_another_name() -> None:
+    # A router (OpenRouter) or a local server can answer under another name than the one
+    # in settings. The passes are stored for that name and the status would show "not
+    # taken", so the run says how to make the names match.
+    save_settings(
+        Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="router-auto"))
+    )
+    ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+    assert ran.exit_code == 0, ran.output
+    assert "answered as 'mock-router-auto', not 'router-auto'" in ran.output
+    assert "questionme setup --model mock-router-auto" in ran.output
