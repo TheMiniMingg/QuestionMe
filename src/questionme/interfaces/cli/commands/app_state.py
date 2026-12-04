@@ -284,9 +284,8 @@ def _full(base: Path, settings: Any) -> dict[str, Any]:
     # Mingstreet is for the private add-on: the app shows it only when "offered" (connected
     # already, or the add-on is installed), so the public app never mentions it otherwise.
     cfg = ms.current(settings)
-    offered = getattr(ms, "offered", None)
     out["mingstreet"] = {
-        "offered": bool(offered(settings)) if callable(offered) else cfg is not None,
+        "offered": ms.offered(settings),
         "connected": cfg is not None,
         "signed_in": None if cfg is None else ms.signed_in(cfg),
     }

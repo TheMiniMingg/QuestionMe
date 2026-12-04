@@ -40,7 +40,9 @@ install_ref="${install_ref:-$(git -C "$repo" rev-parse HEAD)}"
 case "$install_ref" in
   *[!A-Za-z0-9._/-]*) echo "build-app: unexpected characters in --install-ref" >&2; exit 2 ;;
 esac
-build_number=$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)
+# CFBundleVersion: the release number too (CI clones one commit, so a commit count
+# would always be 1).
+build_number="$version"
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
