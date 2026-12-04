@@ -83,7 +83,7 @@ had no test of their own (`critical_at_once`, `desktop`, `include_watch`,
   `top_picks.max_questions`, `journal_authors`, `learning.min_questions` and
   `extra_closures` each reach the code that uses them (existing tests).
 * The scheduler process shows text in the language saved in settings (it reads it per
-  string), so a digest follows `questionme settings language`.
+  string), so a digest follows `questionme settings set language`.
 * Cancelled scheduled reviews still count toward `reviews-per-day`; the cap counts reviews
   queued, as documented.
 
