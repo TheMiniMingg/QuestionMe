@@ -352,7 +352,7 @@ class ReviewLoop:
                             material = True
                 for h in ctx.open_hypotheses():
                     self._check_cancel(ctx.review.id)
-                    engine.meter.ensure_available()
+                    engine.meter.ensure_loop_available()
                     if await self._investigate_one(ctx, h):
                         changed.append(h.id)
                         if h.stake_severity is not Severity.INFO:
@@ -373,7 +373,7 @@ class ReviewLoop:
             )
             self.store.review_iterations.add(iteration)
             ctx.iterations.append(iteration)
-            if exhausted or engine.meter.exhausted:
+            if exhausted or engine.meter.loop_exhausted:
                 return StopReason.BUDGET
             reason = engine.stop_rule.should_stop(ctx, iteration)
             if reason is not None:
@@ -579,7 +579,7 @@ class ReviewLoop:
             calc_refs=(lambda: set(toolbox.calc_results)) if toolbox else None,
             may_reinvestigate=lambda hid: (
                 self._bounces[hid] < engine.settings.max_reinvestigations
-                and not engine.meter.exhausted
+                and not engine.meter.loop_exhausted
             ),
             reinvestigated=lambda hid: self._bounces[hid] > 0,
         )

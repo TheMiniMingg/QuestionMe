@@ -28,11 +28,21 @@ class BudgetExhaustedError(RuntimeError):
         )
 
 
+#: Share of a review's seconds and dollars the loop leaves for writing and screening its
+#: questions. Without it, a loop that spends the whole budget investigating ends with
+#: unresolved hypotheses and no question about any of them (the ask call is refused).
+ASK_RESERVE = Decimal("0.2")
+
+
 class BudgetMeter:
     """Tracks what one review has spent. Not thread-safe; one meter per running review."""
 
     def __init__(
-        self, budget: ReviewBudget, *, clock: Callable[[], float] = time.monotonic
+        self,
+        budget: ReviewBudget,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        ask_reserve: Decimal = ASK_RESERVE,
     ) -> None:
         self.budget = budget
         self._clock = clock
@@ -40,6 +50,7 @@ class BudgetMeter:
         self.tool_calls = 0
         self.cost_usd = Decimal(0)
         self.halted: str | None = None
+        self.ask_reserve = ask_reserve
 
     def usage(self) -> BudgetUsage:
         return BudgetUsage(
@@ -61,6 +72,35 @@ class BudgetMeter:
         """Raise :class:`BudgetExhaustedError` if any limit is already reached."""
         usage = self.usage()
         if self.halted is not None or usage.exceeds(self.budget):
+            raise BudgetExhaustedError(usage, self.budget)
+
+    @property
+    def loop_exhausted(self) -> bool:
+        """True once the loop should stop investigating: the budget is spent, or only the
+        share kept for asking (:data:`ASK_RESERVE` of the seconds and dollars) is left."""
+        if self.exhausted:
+            return True
+        usage = self.usage()
+        keep = 1 - self.ask_reserve
+        return (
+            usage.seconds >= float(self.budget.max_seconds * keep)
+            or usage.cost_usd >= self.budget.max_cost_usd * keep
+        )
+
+    def ensure_loop_available(self) -> None:
+        """Raise :class:`BudgetExhaustedError` once the loop should stop investigating."""
+        if self.loop_exhausted:
+            raise BudgetExhaustedError(self.usage(), self.budget)
+
+    def ensure_model_available(self) -> None:
+        """Raise before a model call the budget no longer allows. A model call is not a
+        tool call, so a spent tool-call allowance does not stop the questions being written."""
+        usage = self.usage()
+        if (
+            self.halted is not None
+            or usage.seconds >= self.budget.max_seconds
+            or usage.cost_usd >= self.budget.max_cost_usd
+        ):
             raise BudgetExhaustedError(usage, self.budget)
 
     def charge_tool_call(self) -> None:

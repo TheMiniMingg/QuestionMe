@@ -386,6 +386,45 @@ def test_self_answerable_question_kept_on_a_spent_budget_says_it_was_not_tried()
         assert any(n.startswith("Not tried, the review's budget was spent") for n in notes)
 
 
+def test_the_loop_leaves_budget_for_asking() -> None:
+    """Spending the whole budget on investigation left no money for the ask call: the
+    review ended with unresolved hypotheses and no question at all."""
+    budget = ReviewBudget(max_cost_usd=Decimal("1.00"))
+    meter = BudgetMeter(budget)
+
+    class CostlyInvestigator(StubInvestigator):
+        async def investigate(self, ctx: ReviewContext, hypothesis: Hypothesis) -> list[Evidence]:
+            meter.ensure_model_available()
+            meter.charge_cost(Decimal("0.45"))  # one investigation's model calls
+            return await super().investigate(ctx, hypothesis)
+
+    class MeteredAsker(StubAsker):
+        async def ask(self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]) -> list[Question]:
+            meter.ensure_model_available()  # the ask step is a model call too
+            return await super().ask(ctx, hypotheses)
+
+    gen = StubGenerator([lambda t: [hyp(t, f"issue {c}") for c in "abc"]])
+    inv = CostlyInvestigator({})
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(generators=[gen], investigator=inv, asker=MeteredAsker(), meter=meter),
+            budget=budget,
+        )
+        assert review.stop_reason is StopReason.BUDGET
+        assert len(inv.order) == 2  # the third would eat the share kept for asking
+        assert len(review.question_ids) == 2
+        assert review.budget_used.cost_usd <= budget.max_cost_usd
+
+
+def test_a_spent_tool_call_allowance_does_not_block_writing_questions() -> None:
+    meter = BudgetMeter(ReviewBudget(max_tool_calls=1))
+    meter.charge_tool_call()
+    assert meter.exhausted
+    assert meter.loop_exhausted
+    meter.ensure_model_available()  # a model call is not a tool call
+
+
 def test_a_domain_never_reached_before_the_budget_ran_out_is_not_checked_clear() -> None:
     budget = ReviewBudget(max_tool_calls=1)
     meter = BudgetMeter(budget)

@@ -24,6 +24,8 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    unresolved. Settled hypotheses become **findings** and are never asked.
 5. **Stop.** When the budget (tool calls, seconds, dollars) is spent, when an iteration
    changes nothing material, or at an iteration cap. The reason is stored on the review.
+   Investigation stops with a fifth of the seconds and dollars left, so the questions about
+   what it could not settle can still be written.
 6. **Ask.** Only unresolved, consequential hypotheses become questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    materiality, grounding, untrusted text, numbers, novelty and **self-answerable**. A

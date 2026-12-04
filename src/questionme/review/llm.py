@@ -146,7 +146,7 @@ class ModelClient:
         self, purpose: str, system: str, messages: list[Message], schema: dict[str, object]
     ) -> ModelResponse:
         if self.meter is not None:
-            self.meter.ensure_available()
+            self.meter.ensure_model_available()
         request = ModelRequest(
             model=self.model,
             purpose=purpose,
