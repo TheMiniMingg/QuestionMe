@@ -104,3 +104,28 @@ removing it.
 | 2 | Medium | Removing | Removing QuestionMe took five manual steps; missing one left a launchd or systemd job, or a Claude entry, pointing at a command that is gone. | `questionme uninstall` removes the scheduler, the backup job and both Claude entries, asks first, keeps the data and keys, and ends with the command that removes QuestionMe itself. [install.md](../install.md) and [costs.md](../costs.md) use it. |
 | 3 | Low | Show | `questionme show` took only a question id, while `questions` lists numbers and `respond 2 up` takes them. `show 2` said there was no such question. | `show` takes the number, the id or a unique part of it, like `respond`. |
 | 4 | Low | Doctor | Doctor did not say which version was installed or where from, so "a command in the README is missing" had no first clue. | Its first line is the version and source; with `--online` it also says when a newer release is out and how to update. |
+
+## Round 4: the README and guides against the code
+
+### Checked and working
+
+- After rounds 1 to 3, all 215 `questionme` commands in the README and the guides name
+  commands and flags that exist, and every link and anchor resolves.
+- The README's quick start, walked from this branch in a new home folder: the one-line
+  install, `setup --yes --provider mock`, `examples copy`, the review command it prints,
+  `questions`, `respond`, `examples answers` and `uninstall`. With the mock model no exam
+  is passed, so the review asks nothing and says why, as the README warns.
+- The README's numbers match the code: 31 packs, 3 to 5 questions in a quick review, up to 5
+  in the digest, change triggers every 15 minutes, the deep review on Saturdays, the page
+  stopping after 30 idle minutes, the cap defaults ($50, $2, $2, $1) and the default model.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | README | The DeepSeek example set `deepseek-v4-pro` at $0.50 in and $2 out per million tokens. Its price is $1.32 and $3.96 at peak (DeepSeek's pricing page, 2026-12-04), so someone copying the line would have their spend counted at less than half of what it is, and the caps would let through 2 to 2.6 times what they say. | The example uses the peak price and says when it was read, in English and Chinese. |
+| 2 | Low | README | The Chinese section still said `show <问题 id>` and did not mention `questionme uninstall`, `doctor --online` or answering by list number. | It does now. |
+| 3 | Low | Install guide | Help for slow or failing downloads (a proxy, a PyPI mirror) was only in the Chinese section. | [install.md](../install.md) has it too. |
+| 4 | Low | Uninstall | With no Claude desktop app, `uninstall` said "QuestionMe was not added" where setup and doctor say "not installed here". | It says "not installed here". |
+| 5 | Low | Respond | After `questionme questions` printed "No questions.", `respond 1 up` said to run `questionme questions` first, which had just been done. | It says the last list was empty, or how many it had. |
+| 6 | Low | CI | Round 2's PR failed lint: its Chinese example numbers use full-width punctuation. | The example tests may hold Chinese punctuation, like the other Chinese tests. |

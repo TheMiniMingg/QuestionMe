@@ -125,9 +125,9 @@ or with the newest `main` when your copy came from `main` (a release is older th
 `QUESTIONME_VERSION=<tag>` moves you to one). Setup skips everything that is already done.
 Packages you added to QuestionMe's environment from a folder, such as a private plan source,
 are added back after the update. `questionme doctor --online` says when a newer release is
-out. With uv directly, run the same `uv tool install` command
-with the new tag (that drops added packages). Your questions, answers and settings stay in
-your data folder and are not touched.
+out. With uv directly, run the same `uv tool install` command with the new tag (that drops
+added packages). Your questions, answers and settings stay in your data folder and are not
+touched.
 
 ## Uninstalling
 
@@ -162,6 +162,11 @@ background scheduler, also put it in `~/.config/environment.d/questionme.conf` a
 **Behind a company proxy.** uv uses the usual `HTTPS_PROXY` setting. If your proxy
 replaces certificates, set `UV_SYSTEM_CERTS=1` (`UV_NATIVE_TLS=1` on older uv) so uv
 trusts your system's certificates.
+
+**Slow or failing downloads.** The install reaches GitHub, astral.sh and PyPI. Set
+`HTTPS_PROXY` if you use a proxy. To fetch the Python packages from a PyPI mirror, set
+`UV_DEFAULT_INDEX` for the installer, for example
+`curl -LsSf .../install.sh | UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple sh`.
 
 **Something else.** `questionme doctor` names one fix per problem, and
 `questionme bundle` packages a redacted report you can attach to an issue.

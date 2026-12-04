@@ -216,8 +216,8 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright
 questionme setup
 ```
 
-The one-line install runs this for you. It is the only setup command. It asks only for what it cannot find out itself, usually
-just your model key, and then:
+The one-line install runs this for you. It is the only setup command. It asks only for what
+it cannot find out itself, usually just your model key, and then:
 
 - stores the key in the system keychain (never a file), with spend caps;
 - connects Mingstreet if you use it, reading its address from Claude Code and signing you in
@@ -281,7 +281,7 @@ Bedrock, are not supported yet.
 questionme setup --provider anthropic                     # asks for your key
 questionme setup --provider openai --model gpt-6.2-sol
 questionme setup --provider openai_compatible --base-url https://api.deepseek.com \
-  --model deepseek-v4-pro --price-in 0.5 --price-out 2     # example prices: use theirs
+  --model deepseek-v4-pro --price-in 1.32 --price-out 3.96  # its peak price on 2026-12-04
 questionme setup --provider openai_compatible --base-url http://localhost:11434/v1 \
   --model llama3.3                                          # local: no key, costs $0
 ```
@@ -351,8 +351,9 @@ A review is an iterative, evidence-driven loop, not a pipeline:
    findings. Whether a finding is true is never asked, but when a topic pack's check finds a
    problem, the judgement it leaves you (intended or not, acceptable or not) is asked, with
    the finding shown as evidence.
-5. **Ask:** only what stays unresolved and matters, plus those judgements. A question its own tools could answer
-   goes back to investigation instead of to you. Quick reviews ask 3 to 5 questions.
+5. **Ask:** only what stays unresolved and matters, plus those judgements. A question its
+   own tools could answer goes back to investigation instead of to you. Quick reviews ask
+   3 to 5 questions.
 
 Questions come labelled and categorized (logic flaw, edge case, assumption, data quality,
 missing context, alternative) and sorted by severity. You answer with one tap:
@@ -398,8 +399,8 @@ Your responses tune what it asks next time. Details: [docs/review.md](docs/revie
 When a picture is clearer than words, a question can carry a chart, table, comparison,
 timeline, diagram, worked example or code excerpt, built from evidence data with the point
 in question marked. The model only names which data to use; every value is drawn from that
-data. Each question always has a text version too. `questionme show <number or id>` writes the picture
-and prints the text. See [docs/question-formats.md](docs/question-formats.md).
+data. Each question always has a text version too. `questionme show <number or id>` writes
+the picture and prints the text. See [docs/question-formats.md](docs/question-formats.md).
 
 ## Schedules and watched targets
 
@@ -552,7 +553,7 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
   | UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple sh -s -- --language zh-CN
 ```
 
-其他安装方式、更新、卸载和常见问题见 [docs/install.md](docs/install.md)（英文）。
+以后要卸载时，先运行 `questionme uninstall`，它会移除后台调度程序和 Claude 里的条目，保留你的数据；再运行 `uv tool uninstall questionme` 删除命令本身。其他安装方式、更新和常见问题见 [docs/install.md](docs/install.md)（英文）。
 
 ### 设置
 
@@ -568,7 +569,7 @@ questionme setup
 - 询问是否在后台开始能力测验（见下文）；
 - 最后做一次运行检查。
 
-随时可以再运行一次，已经完成的步骤会自动跳过。`questionme doctor` 会检查每个部分，每个问题只给一条修复命令。
+随时可以再运行一次，已经完成的步骤会自动跳过。`questionme doctor` 会检查每个部分，每个问题只给一条修复命令；`questionme doctor --online` 还会查看有没有新版本发布。
 
 **选择模型。** QuestionMe 不绑定 Claude，任何一家受支持的服务都可以用你自己的密钥接入：
 
@@ -576,7 +577,7 @@ questionme setup
 questionme setup --provider anthropic                     # Claude，会询问密钥
 questionme setup --provider openai --model gpt-6.2-sol
 questionme setup --provider openai_compatible --base-url https://api.deepseek.com \
-  --model deepseek-v4-pro --price-in 0.5 --price-out 2     # 示例价格，请填写服务商的实际价格
+  --model deepseek-v4-pro --price-in 1.32 --price-out 3.96  # 2026-12-04 的高峰时段价格
 questionme setup --provider openai_compatible --base-url http://localhost:11434/v1 \
   --model llama3.3                                          # 本地模型：不需要密钥，费用为 0
 ```
@@ -617,7 +618,7 @@ questionme respond 2 dismiss --reason "…"   # 驳回：这个问题问得不�
 questionme respond --accept all             # 接受 Claude 代你提出的所有回答
 ```
 
-你的回答会影响它下一次问什么。
+指代某个问题时，可以用它在列表里的编号，也可以用它 id 中任意一段唯一的部分。你的回答会影响它下一次问什么。
 
 ### 问题是什么样的
 
@@ -643,7 +644,7 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 >
 > **由经过测试的代码算出：** 亏损后推翻比例 = 51.9%；盈利后 = 5.0%；亏钱的推翻 = 13 / 15；推翻规则带来的盈亏 = -$3,148.50（只有 15 次推翻，仅供粗略参考）
 
-能用图说得更清楚时，问题还会附上一张图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据数据，模型只负责指定用哪些数据；每个问题也都有纯文字版本。`questionme show <问题 id>` 会生成这张图并打印文字版。
+能用图说得更清楚时，问题还会附上一张图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据数据，模型只负责指定用哪些数据；每个问题也都有纯文字版本。`questionme show <编号或 id>` 会生成这张图并打印文字版。
 
 QuestionMe 能自己核实的事，会记为结论，不会问你真假，只问留给你判断的部分。它用自己的工具就能回答的问题，会回到调查环节，而不是推给你。
 

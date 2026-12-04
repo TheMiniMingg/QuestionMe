@@ -154,6 +154,20 @@ def test_respond_by_the_number_in_the_last_list(factory) -> None:
         assert store.questions.require(first).quality.value == "good"
 
 
+def test_a_number_says_why_it_names_no_question(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+
+    def error(*args: str) -> str:
+        result = cli(*args)
+        assert result.exit_code != 0
+        return " ".join(result.output.replace("│", " ").split())  # unwrap the error box
+
+    assert "run `questionme questions` first" in error("respond", "1", "up")
+    assert "No questions." in cli("questions").output
+    assert "list was empty" in error("respond", "1", "up")
+
+
 def test_accept_all_proposals_at_once(factory) -> None:
     with Store.open() as store:
         ready_store(store)

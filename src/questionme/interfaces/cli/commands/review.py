@@ -220,11 +220,19 @@ def resolve_question_ref(store: Any, ref: str) -> str:
         try:
             ids = json.loads((data_dir() / LAST_LIST).read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            ids = []
+            ids = None
         n = int(ref)
-        if not isinstance(ids, list) or not 1 <= n <= len(ids):
+        if not isinstance(ids, list):
             raise typer.BadParameter(
                 tr("no question {n} in your last list; run `questionme questions` first", n=n)
+            )
+        if not ids:
+            raise typer.BadParameter(
+                tr("no question {n}: your last `questionme questions` list was empty", n=n)
+            )
+        if not 1 <= n <= len(ids):
+            raise typer.BadParameter(
+                tr("no question {n}: your last list has {count}", n=n, count=len(ids))
             )
         return str(ids[n - 1])
     if len(ref) >= 6:

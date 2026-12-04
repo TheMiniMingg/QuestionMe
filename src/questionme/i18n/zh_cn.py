@@ -517,6 +517,10 @@ MESSAGES: dict[str, str] = {
     "no question {n} in your last list; run `questionme questions` first": (
         "上一次的列表中没有第 {n} 个问题；请先运行 `questionme questions`"
     ),
+    "no question {n}: your last `questionme questions` list was empty": (
+        "没有第 {n} 个问题：上一次 `questionme questions` 的列表是空的"
+    ),
+    "no question {n}: your last list has {count}": "没有第 {n} 个问题：上一次的列表只有 {count} 个",
     "{ref} matches more than one question; type more of it": (
         "{ref} 匹配到多个问题；请多输入几个字符"
     ),

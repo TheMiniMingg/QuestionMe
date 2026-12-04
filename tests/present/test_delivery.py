@@ -207,4 +207,4 @@ def test_cli_show_writes_files_and_prints_the_text_version(isolated_data_dir: Pa
     assert ">> 4 |" in by_part.output
     unknown = runner.invoke(app, ["show", "99"])
     assert unknown.exit_code != 0
-    assert "no question 99 in your last list" in unknown.output
+    assert "no question 99: your last list has 1" in unknown.output
