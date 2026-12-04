@@ -70,3 +70,19 @@ note gets none. The common-word list used to match concerns to calculations, cla
 notes grew from 23 to about 80 words.
 
 `PROMPT_VERSION` is `w6.6`. Tests: `tests/review/test_understanding_audit_r2.py`.
+
+## Round 3: fresh data, not stale
+
+Baseline: round 2. Checked how each read is dated, what the model is told about it, and
+whether anything reuses old reads. Nothing caches a read across reviews or within one
+(every fetch goes to the source); evidence carried into a resumed review is dropped when
+its source changed (`memory/staleness.py`); the Mingstreet read plan always includes the
+data-health read.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | **No step could tell how old its data was.** Evidence showed `data_as_of` but never the present, and a model cannot know today's date: in the replay, fear-and-greed history saved 220 hours before the trade read like that day's. No prompt said that old data describes its own moment. | Each reading shows `age_when_read` (worked out by code from when it was read and what it says it is from). Hypothesize, investigate, evaluate and ask are told that data describes its own moment, not the present, and that data older than the decision needed is a problem to test or ask about. |
+| 2 | Medium | **A replay dated every read on the day it ran,** so a past read's age could not be worked out (the replayed review would see data nine days younger than "now", or ten days old). | A replayed read is dated at the replayed moment. |
+| 3 | Medium | **A source's own staleness warning could be folded away.** When a wide record had to be folded to its top level, `warnings: ["STALE_SOURCE: saved 220 hours ago."]` became `[1 items]`. | `as_of`, `warnings`, `limitations` and `errors` at a record's top level are never folded, and come first when fields have to be left out. |
+
+`PROMPT_VERSION` is `w6.7`. Tests: `tests/review/test_understanding_audit_r3.py`.

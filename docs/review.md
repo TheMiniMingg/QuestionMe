@@ -101,6 +101,13 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   `log_returns` or `diff`. The evidence notes what was read and how many values. A
   reference to something not yet read is refused with "fetch it first", so a series is
   never typed by hand from a cut excerpt.
+- **How old the data is.** Each reading shows when its data is from (`data_as_of`) and how
+  old it already was when it was read (`age_when_read`, such as "9 days 4 h"), worked out
+  by code because a model cannot tell the present date. The steps that propose, plan,
+  judge and ask are told that data describes its own moment, not the present, and that
+  data older than the decision needed is a problem in itself. A source's own `as_of`,
+  `warnings` (Mingstreet's `STALE_SOURCE`) and `limitations` are never folded away. A
+  replay dates its reads at the replayed moment, so ages there are the ages then.
 - **No repeats.** Evidence shown once in a prompt is not shown again for the next
   hypothesis; it says "same content as shown above".
 - **The map and the topic, per concern.** Planning and judging one concern are shown the

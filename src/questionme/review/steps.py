@@ -12,6 +12,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Collection, Sequence
+from datetime import timedelta
 from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
@@ -329,6 +330,18 @@ def hypothesis_view(h: Hypothesis) -> dict[str, JSONValue]:
 EVIDENCE_CHARS = 3000
 
 
+def age_text(delta: timedelta) -> str:
+    """A data age in words a reader can weigh: "40 min", "5 h", "9 days 4 h"."""
+    minutes = int(delta.total_seconds() // 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, days = minutes // 60, minutes // (60 * 24)
+    if days < 2:
+        return f"{hours} h"
+    rest = hours - days * 24
+    return f"{days} days" + (f" {rest} h" if rest else "")
+
+
 def evidence_block(
     evidence: Sequence[Evidence], limit_chars: int = 2500, *, seen: set[str] | None = None
 ) -> str:
@@ -344,10 +357,19 @@ def evidence_block(
             "status": ev.status.value,
             "verified_by_tool": ev.verification is not None,
         }
-        # How old the data is, as each source states it, so a stale feed reads as stale.
+        # How old the data is, as each source states it, so a stale feed reads as stale: when
+        # it is from, and how old it already was when it was read (a model cannot tell the
+        # present date, so the age is worked out here).
         dated = {src.locator: src.as_of.isoformat() for src in ev.sources if src.as_of is not None}
         if dated:
             head["data_as_of"] = dated
+            ages = {
+                src.locator: age_text(src.retrieved_at - src.as_of)
+                for src in ev.sources
+                if src.as_of is not None and src.retrieved_at >= src.as_of
+            }
+            if ages:
+                head["age_when_read"] = ages
         repeats = [
             src.locator
             for src in ev.sources

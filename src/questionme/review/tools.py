@@ -625,22 +625,32 @@ def data_view(data: object, limit: int) -> str:
             return text
     trimmed = _trim(data, 1)
     for depth in range(_depth(trimmed) - 1, 0, -1):
-        folded = _folded_at(trimmed, depth)
+        folded = _pinned_out(_folded_at(trimmed, depth))
         text = _dump(_fold(trimmed, folded))
         if len(text) <= limit:
             return _dump(_fold(trimmed, _unfold(trimmed, folded, limit)))
     if isinstance(trimmed, dict):
         # Too many fields to list even folded: the first ones that fit, then the names of
         # the rest, so a focused read can still name them.
-        fitted = _fit_keys(_fold(trimmed, _folded_at(trimmed, 1)), limit)
+        fitted = _fit_keys(_fold(trimmed, _pinned_out(_folded_at(trimmed, 1))), limit)
         if fitted is not None:
             return fitted
     return text[:limit]
 
 
+#: Top-level fields a reader must always see: when the data is from and the source's own
+#: warnings (a stale source, cut lists). They are never folded, and they come first when
+#: fields have to be left out.
+PINNED_KEYS = ("as_of", "warnings", "limitations", "errors")
+
+
+def _pinned_out(folded: set[Path]) -> set[Path]:
+    return {path for path in folded if not (len(path) == 1 and path[0] in PINNED_KEYS)}
+
+
 def _fit_keys(record: object, limit: int) -> str | None:
     assert isinstance(record, dict)
-    keys = list(record)
+    keys = sorted(record, key=lambda k: 0 if k in PINNED_KEYS else 1)
 
     def note(rest: list[str]) -> str:
         names = ", ".join(str(k)[:40] for k in rest[:16])
