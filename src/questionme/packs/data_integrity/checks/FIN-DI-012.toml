@@ -1,0 +1,68 @@
+id = "FIN-DI-012"
+title = "Late records counted in the period they arrived, not when they happened"
+version = "0.1.0"
+severity = "medium"
+kind = "data_quality"
+knowledge = ["versions_time_and_identity"]
+sources = ["akidau-et-al-2015", "kleppmann-2017"]
+
+[applies_when]
+text = "A pipeline groups trades, fills, quotes or events into daily or intraday totals."
+target_tags = ["pipeline", "data", "report", "track_record"]
+
+[[context_needed]]
+fact = "late_records_found"
+type = "int"
+source = "tool"
+description = "How many records in the window arrived after the period their event time belongs to (event time earlier than the period's end, ingest time later)."
+
+[[context_needed]]
+fact = "windows_on_event_time"
+type = "bool"
+source = "tool"
+description = "Whether totals are grouped by when the event happened, with a stated rule for records that arrive late."
+
+[investigate]
+steps = [
+  "Compare each record's event timestamp with its ingest or processing timestamp.",
+  "Find how daily or intraday totals are bucketed and what happens to a record that arrives after its bucket closed.",
+]
+
+[trigger]
+expr = "late_records_found > 0 and not windows_on_event_time"
+text = "Some records arrived after their period closed, and totals are grouped by arrival rather than by when events happened."
+basis = "Event time and processing time differ and data arrive out of order, so correct windows are defined on event time with a rule for late data [@akidau-et-al-2015] [@kleppmann-2017]. Any late record above 0 lands in the wrong period."
+
+[finding]
+pattern = "{late_records_found} records arrived after their period closed, and totals are grouped by processing time."
+
+[question]
+pattern = "Some records arrive after their day has closed and are counted on the day they arrive. Should totals be restated by event time, and how late can a record be before it is treated separately?"
+why_it_matters = "Late fills or quotes counted on the wrong day shift daily profit and loss and track records, and the error is invisible in any single day's totals."
+
+[resolving_evidence]
+text = "Totals grouped by event time, with a stated rule for late arrivals."
+
+[[reopen]]
+fact = "late_records_found"
+change = "any"
+
+[[fixtures]]
+name = "late records bucketed by arrival"
+expect = "triggered"
+facts = { late_records_found = 12, windows_on_event_time = false }
+
+[[fixtures]]
+name = "no late records"
+expect = "clear"
+facts = { late_records_found = 0, windows_on_event_time = false }
+
+[[fixtures]]
+name = "event-time windows"
+expect = "clear"
+facts = { late_records_found = 12, windows_on_event_time = true }
+
+[[fixtures]]
+name = "arrival times not compared"
+expect = "insufficient_context"
+facts = { windows_on_event_time = false }

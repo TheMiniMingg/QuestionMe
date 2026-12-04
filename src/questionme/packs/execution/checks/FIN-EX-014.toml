@@ -1,0 +1,68 @@
+id = "FIN-EX-014"
+title = "Extended-hours orders handled like regular-hours orders"
+version = "0.1.0"
+severity = "high"
+kind = "edge_case"
+knowledge = ["halts_and_sessions"]
+sources = ["finra-rule-2265", "finra-extended-hours-insight", "investor-gov-circuit-breakers", "sec-2026-luld-amendment-27"]
+
+[applies_when]
+text = "Orders are placed, or stops and automated exits can fire, before the open, after the close or overnight."
+target_tags = ["execution", "engine", "trade", "risk"]
+
+[[context_needed]]
+fact = "orders_outside_regular_hours"
+type = "bool"
+source = "tool"
+description = "Whether the system places orders, or lets stops and exits fire, outside 9:30 a.m. to 4:00 p.m. Eastern."
+
+[[context_needed]]
+fact = "extended_hours_rules_defined"
+type = "bool"
+source = "tool"
+description = "Whether the code or plan sets separate rules for those sessions: limit orders only, smaller size, a maximum spread, and no reliance on regular-hours price bands."
+
+[investigate]
+steps = [
+  "Find the order sessions or time-in-force the system uses and when its jobs run.",
+  "Check whether order type, size and price limits change outside regular hours.",
+]
+
+[trigger]
+expr = "orders_outside_regular_hours and not extended_hours_rules_defined"
+text = "Orders can go out in extended or overnight hours with the same rules as in the regular session."
+basis = "Extended hours bring lower liquidity, higher volatility, wider spreads and prices that differ between venues [@finra-rule-2265] [@finra-extended-hours-insight]; the moving price bands run only in regular hours and the overnight bands are static and wide [@investor-gov-circuit-breakers] [@sec-2026-luld-amendment-27]. Any extended-hours order without its own rules asks."
+
+[finding]
+pattern = "Orders can be sent outside regular hours and no separate rules for those sessions were found."
+
+[question]
+pattern = "When the system trades before the open, after the close or overnight, should it use only limit orders with smaller size and a spread limit, or wait for the regular session?"
+why_it_matters = "Thin extended-hours markets can fill a market order or a triggered stop far from the last regular-hours price, with no price band to stop it."
+
+[resolving_evidence]
+text = "Session-specific order rules, or a rule that orders wait for the regular session."
+
+[[reopen]]
+fact = "extended_hours_rules_defined"
+change = "any"
+
+[[fixtures]]
+name = "overnight orders with regular rules"
+expect = "triggered"
+facts = { orders_outside_regular_hours = true, extended_hours_rules_defined = false }
+
+[[fixtures]]
+name = "regular hours only"
+expect = "clear"
+facts = { orders_outside_regular_hours = false }
+
+[[fixtures]]
+name = "session rules defined"
+expect = "clear"
+facts = { orders_outside_regular_hours = true, extended_hours_rules_defined = true }
+
+[[fixtures]]
+name = "rules not inspected"
+expect = "insufficient_context"
+facts = { orders_outside_regular_hours = true }

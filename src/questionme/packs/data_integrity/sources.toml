@@ -223,3 +223,19 @@ year = 2024
 title = "CRSP US Stock Database Data Descriptions Guide (PRC, CFACPR, CFACSHR, PERMNO)"
 venue = "Center for Research in Security Prices"
 url = "https://wrds-www.wharton.upenn.edu/documents/399/Data_Descriptions_Guide.pdf"
+
+[[source]]
+key = "ince-porter-2006"
+kind = "paper"
+authors = ["Ozgur S. Ince", "R. Burt Porter"]
+year = 2006
+title = "Individual equity return data from Thomson Datastream: Handle with care!"
+venue = "Journal of Financial Research 29(4): 463-479"
+
+[[source]]
+key = "akidau-et-al-2015"
+kind = "paper"
+authors = ["Tyler Akidau", "Robert Bradshaw", "Craig Chambers", "Slava Chernyak", "Rafael J. Fernández-Moctezuma", "Reuven Lax", "Sam McVeety", "Daniel Mills", "Frances Perry", "Eric Schmidt", "Sam Whittle"]
+year = 2015
+title = "The Dataflow Model: A practical approach to balancing correctness, latency, and cost in massive-scale, unbounded, out-of-order data processing"
+venue = "Proceedings of the VLDB Endowment 8(12): 1792-1803"

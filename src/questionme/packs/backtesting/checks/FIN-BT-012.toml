@@ -1,0 +1,63 @@
+id = "FIN-BT-012"
+title = "Strategy and benchmark count dividends differently"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["costs_and_baselines"]
+sources = ["crsp-data-descriptions", "sp-dji-index-mathematics"]
+
+[applies_when]
+text = "A strategy's or position's return is compared with a benchmark or index."
+target_tags = ["backtest", "track_record", "report", "strategy"]
+
+[[context_needed]]
+fact = "strategy_return_basis"
+type = "str"
+source = "tool"
+description = "Whether the strategy's returns include dividends: 'total' or 'price'."
+
+[[context_needed]]
+fact = "benchmark_return_basis"
+type = "str"
+source = "tool"
+description = "Whether the benchmark's returns include dividends: 'total' or 'price'."
+
+[investigate]
+steps = [
+  "Check whether the strategy's price series is adjusted for dividends or adds them back.",
+  "Check which version of the benchmark is used (price index, total-return index, or an ETF's price or adjusted price).",
+]
+
+[trigger]
+expr = "strategy_return_basis != benchmark_return_basis"
+text = "The strategy and its benchmark are measured with and without dividends."
+basis = "Price-return series exclude dividends and total-return series reinvest them [@crsp-data-descriptions] [@sp-dji-index-mathematics]; comparing across the two bases shifts the excess return by the dividend yield."
+
+[finding]
+pattern = "Strategy returns are on a {strategy_return_basis} basis and the benchmark on a {benchmark_return_basis} basis."
+
+[question]
+pattern = "The strategy and its benchmark count dividends differently. Does the edge hold when both are measured as total returns?"
+why_it_matters = "A mismatch adds or removes the dividend yield from the excess return every year, enough to create or erase a modest edge."
+
+[resolving_evidence]
+text = "Strategy and benchmark both on a total-return basis (or both on price), with the comparison rerun."
+
+[[reopen]]
+fact = "benchmark_return_basis"
+change = "any"
+
+[[fixtures]]
+name = "price strategy against total-return benchmark"
+expect = "triggered"
+facts = { strategy_return_basis = "price", benchmark_return_basis = "total" }
+
+[[fixtures]]
+name = "both total return"
+expect = "clear"
+facts = { strategy_return_basis = "total", benchmark_return_basis = "total" }
+
+[[fixtures]]
+name = "benchmark basis unknown"
+expect = "insufficient_context"
+facts = { strategy_return_basis = "price" }

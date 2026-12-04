@@ -142,7 +142,7 @@ maps each name to a tested function. Wave 1 needs these:
 
 ## Wave 1 packs
 
-### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.2.0`, domain 0)
+### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.3.0`, domain 0)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -152,8 +152,9 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-CR-004 | medium | alternative | No alternative or do-nothing comparison |
 | FIN-CR-005 | high | logic_flaw | Declared intent differs from observed behaviour |
 | FIN-CR-006 | medium | assumption | No condition would show the plan is wrong |
+| FIN-CR-007 | medium | logic_flaw | A thesis needs several things to all go right |
 
-### Probability, statistics, econometrics and data analysis (`probability@0.3.0`, domain 1)
+### Probability, statistics, econometrics and data analysis (`probability@0.4.0`, domain 1)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -183,7 +184,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-PS-024 | high | logic_flaw | A positive-expectancy bet that still shrinks capital |
 | FIN-PS-025 | high | edge_case | Size raised after losses (martingale betting) |
 
-### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.2.0`, domain 2)
+### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.3.0`, domain 2)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -201,8 +202,9 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DV-012 | medium | assumption | Hedge on a different underlying than the risk |
 | FIN-DV-013 | medium | assumption | One volatility used for every strike |
 | FIN-DV-014 | high | assumption | Model assumptions treated as facts |
+| FIN-DV-015 | high | edge_case | AM-settled index options held into settlement without a plan for the gap |
 
-### Quantitative finance, research and backtesting (`backtesting@0.2.0`, domain 3)
+### Quantitative finance, research and backtesting (`backtesting@0.3.0`, domain 3)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -216,8 +218,11 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-BT-008 | medium | alternative | No baseline facing the same constraints |
 | FIN-BT-009 | high | assumption | Apparent alpha that known factors already explain |
 | FIN-BT-010 | high | assumption | A risk premium mistaken for skill |
+| FIN-BT-011 | high | logic_flaw | Backtest fills at the price its own signal was computed from |
+| FIN-BT-012 | medium | logic_flaw | Strategy and benchmark count dividends differently |
+| FIN-BT-013 | medium | assumption | Short positions assume free and always-available borrow |
 
-### Data quality, integrity and systems (`data_integrity@0.2.0`, domain 4)
+### Data quality, integrity and systems (`data_integrity@0.3.0`, domain 4)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -232,8 +237,9 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DI-009 | high | data_quality | Carried or stale data shown as fresh |
 | FIN-DI-010 | medium | data_quality | Bad ticks and out-of-range values pass unchecked |
 | FIN-DI-011 | high | data_quality | Units or scale mixed between components |
+| FIN-DI-012 | medium | data_quality | Late records counted in the period they arrived, not when they happened |
 
-### Market structure, microstructure, high-frequency trading and execution (`execution@0.2.0`, domain 17)
+### Market structure, microstructure, high-frequency trading and execution (`execution@0.3.0`, domain 17)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -249,8 +255,10 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-EX-010 | medium | assumption | Limit fills judged without markouts |
 | FIN-EX-011 | high | edge_case | Decisions and orders act on stale quotes |
 | FIN-EX-012 | high | assumption | Backtest fills resting orders on touch, ignoring the queue |
+| FIN-EX-013 | medium | edge_case | Short sales assume the bid is always hittable |
+| FIN-EX-014 | high | edge_case | Extended-hours orders handled like regular-hours orders |
 
-### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.2.0`, domain 30)
+### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.3.0`, domain 30)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|

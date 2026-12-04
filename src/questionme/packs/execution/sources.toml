@@ -324,3 +324,85 @@ year = 2024
 title = "Disclosure of Order Execution Information, final rule, Release No. 34-99679"
 venue = "U.S. Securities and Exchange Commission"
 url = "https://www.sec.gov/files/rules/final/2024/34-99679.pdf"
+
+[[source]]
+key = "sec-rule-201-faq"
+kind = "regulator"
+year = 2026
+title = "Responses to Frequently Asked Questions Concerning Rule 201 of Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, Division of Trading and Markets"
+url = "https://www.sec.gov/divisions/marketreg/rule201faq.htm"
+
+[[source]]
+key = "ecfr-242-201"
+kind = "regulator"
+year = 2026
+title = "17 CFR 242.201: Circuit breaker (Regulation SHO Rule 201)"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-242/subject-group-ECFR1607681c7b4f78d/section-242.201"
+
+[[source]]
+key = "sec-reg-sho-key-points"
+kind = "regulator"
+year = 2022
+title = "Key Points About Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, investor publication"
+url = "https://www.sec.gov/investor/pubs/regsho.htm"
+
+[[source]]
+key = "investor-gov-t-plus-1-2024"
+kind = "regulator"
+year = 2024
+title = "New T+1 Settlement Cycle: What Investors Need To Know (Investor Bulletin)"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin"
+
+[[source]]
+key = "sec-t-plus-1-faq"
+kind = "regulator"
+year = 2024
+title = "Shortening the Securities Transaction Settlement Cycle: Frequently Asked Questions"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq"
+
+[[source]]
+key = "finra-rule-2265"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 2265: Extended Hours Trading Risk Disclosure"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/2265"
+
+[[source]]
+key = "finra-extended-hours-insight"
+kind = "regulator"
+year = 2026
+title = "Extended Hours Trading: Know the Facts"
+venue = "FINRA Investor Insights (December 2, 2026)"
+url = "https://www.finra.org/investors/insights/extended-hours-trading"
+
+[[source]]
+key = "sec-2026-tick-fee-extension"
+kind = "regulator"
+year = 2026
+title = "Statement of Chairman Paul S. Atkins on minimum pricing increments and access fee caps (June 11, 2026)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/newsroom/speeches-statements/atkins-statement-minimum-pricing-increments-access-fee-caps-061126"
+
+[[source]]
+key = "flextrade-2026-reg-nms"
+kind = "guide"
+authors = ["Ivy Schmerken"]
+year = 2026
+title = "SEC's broader Reg NMS overhaul could delay access fee, tick sizes"
+venue = "FlexTrade Systems"
+url = "https://flextrade.com/resources/secs-broader-reg-nms-overhaul-could-delay-access-fee-tick-sizes/"
+
+[[source]]
+key = "flextrade-2025-tick-delay"
+kind = "guide"
+authors = ["Ivy Schmerken"]
+year = 2025
+title = "Round-lots, odd-lots push forward, while SEC delays tick size and access fees"
+venue = "FlexTrade Systems"
+url = "https://flextrade.com/resources/round-lots-odd-lots-push-forward-while-sec-delays-tick-size-and-access-fees/"

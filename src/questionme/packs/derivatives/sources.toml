@@ -293,3 +293,84 @@ year = 2010
 title = "Regulatory Notice 10-36: Exercise cut-off time for expiring options on days with a modified close"
 venue = "FINRA"
 url = "https://www.finra.org/rules-guidance/notices/10-36"
+
+[[source]]
+key = "cboe-index-options-guide"
+kind = "exchange"
+year = 2026
+title = "Trading for the forward-thinking investor: index options guide"
+venue = "Cboe Global Markets"
+url = "https://res-certification.cboe.com/resources/spx/Cboe_IndexOptionsGuide_Digital.pdf"
+
+[[source]]
+key = "cboe-soq-settlement"
+kind = "exchange"
+year = 2025
+title = "SOQ settlement of standard AM-settled index futures and options"
+venue = "Cboe Global Indices"
+url = "https://cdn.cboe.com/api/global/us_indices/governance/SOQ-Settlement-of-Standard-AM-Settled-Index-Futures-and-Options.pdf"
+
+[[source]]
+key = "cme-am-pm-expirations"
+kind = "exchange"
+year = 2026
+title = "Understanding AM/PM expirations"
+venue = "CME Group Education"
+url = "https://www.cmegroup.com/education/courses/introduction-to-options/understanding-am-pm-expirations"
+
+[[source]]
+key = "cboe-spxo-notice-2026"
+kind = "exchange"
+year = 2026
+title = "Cboe Options to list S&P 500 AM-settled expiring weekly options"
+venue = "Cboe trade desk notice"
+url = "https://www.cboe.com/notices/content/?id=61537"
+
+[[source]]
+key = "ofek-richardson-whitelaw-2004"
+kind = "paper"
+authors = ["Eli Ofek", "Matthew Richardson", "Robert F. Whitelaw"]
+year = 2004
+title = "Limited arbitrage and short sales restrictions: evidence from the options markets"
+venue = "Journal of Financial Economics 74(2): 305-342"
+
+[[source]]
+key = "evans-et-al-2009-failure"
+kind = "paper"
+authors = ["Richard B. Evans", "Christopher C. Geczy", "David K. Musto", "Adam V. Reed"]
+year = 2009
+title = "Failure is an option: Impediments to short selling and options prices"
+venue = "Review of Financial Studies 22(5): 1955-1980"
+
+[[source]]
+key = "derman-1999-regimes"
+kind = "paper"
+authors = ["Emanuel Derman"]
+year = 1999
+title = "Regimes of volatility"
+venue = "Risk 12(4): 55-59"
+url = "https://www.risk.net/infrastructure/1530305/regimes-volatility"
+
+[[source]]
+key = "daglish-hull-suo-2007"
+kind = "paper"
+authors = ["Toby Daglish", "John Hull", "Wulin Suo"]
+year = 2007
+title = "Volatility surfaces: theory, rules of thumb, and empirical evidence"
+venue = "Quantitative Finance 7(5): 507-524"
+
+[[source]]
+key = "carr-wu-2009"
+kind = "paper"
+authors = ["Peter Carr", "Liuren Wu"]
+year = 2009
+title = "Variance risk premiums"
+venue = "Review of Financial Studies 22(3): 1311-1341"
+
+[[source]]
+key = "bakshi-kapadia-2003"
+kind = "paper"
+authors = ["Gurdip Bakshi", "Nikunj Kapadia"]
+year = 2003
+title = "Delta-hedged gains and the negative market volatility risk premium"
+venue = "Review of Financial Studies 16(2): 527-566"

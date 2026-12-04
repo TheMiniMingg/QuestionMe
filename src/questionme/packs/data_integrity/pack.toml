@@ -1,6 +1,6 @@
 id = "data_integrity"
 name = "Data quality, integrity and systems"
-version = "0.2.0"
+version = "0.3.0"
 domain = 4
 wave = 1
 check_prefix = "FIN-DI"

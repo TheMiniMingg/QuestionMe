@@ -1,0 +1,68 @@
+id = "FIN-BT-011"
+title = "Backtest fills at the price its own signal was computed from"
+version = "0.1.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["lookahead_and_timing"]
+sources = ["lopez-de-prado-2018", "palomar-2025-portfolio"]
+
+[applies_when]
+text = "A backtest or simulation turns bar data into signals and simulated fills."
+target_tags = ["backtest", "simulation", "strategy", "signal"]
+
+[[context_needed]]
+fact = "signal_uses_bar_close"
+type = "bool"
+source = "tool"
+description = "Whether the signal for a bar is computed from that bar's close (or its high, low or full-bar values)."
+
+[[context_needed]]
+fact = "fill_on_signal_bar"
+type = "bool"
+source = "tool"
+description = "Whether the simulated fill happens at a price from the same bar the signal used (its close, high, low or an average), rather than the next tradable price."
+
+[investigate]
+steps = [
+  "Find where signals are computed and which bar fields they read.",
+  "Find where fills are priced and check whether the fill bar index is the signal bar or a later one.",
+]
+
+[trigger]
+expr = "signal_uses_bar_close and fill_on_signal_bar"
+text = "Signals computed from a bar's close are filled at a price from that same bar."
+basis = "A fill may use only prices known when the decision was made; a bar's close is known only after the bar ends, so trading on it at that close is look-ahead [@lopez-de-prado-2018] [@palomar-2025-portfolio]."
+
+[finding]
+pattern = "Signals read the bar's close and fills are priced on the same bar."
+
+[question]
+pattern = "Signals use each bar's close and fill on that same bar. If fills move to the next bar's open, does the strategy still make money?"
+why_it_matters = "Same-bar fills trade on a price nobody could act on, which usually makes short-horizon strategies look far better than they can be."
+
+[resolving_evidence]
+text = "Fills at the next tradable price after the signal, with results rerun on that basis."
+
+[[reopen]]
+fact = "fill_on_signal_bar"
+change = "any"
+
+[[fixtures]]
+name = "close signal filled at the same close"
+expect = "triggered"
+facts = { signal_uses_bar_close = true, fill_on_signal_bar = true }
+
+[[fixtures]]
+name = "filled at next open"
+expect = "clear"
+facts = { signal_uses_bar_close = true, fill_on_signal_bar = false }
+
+[[fixtures]]
+name = "signal from prior bars only"
+expect = "clear"
+facts = { signal_uses_bar_close = false, fill_on_signal_bar = true }
+
+[[fixtures]]
+name = "fill timing not inspected"
+expect = "insufficient_context"
+facts = { signal_uses_bar_close = true }

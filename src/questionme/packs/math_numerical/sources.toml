@@ -342,3 +342,68 @@ authors = ["Victor DeMiguel", "Lorenzo Garlappi", "Francisco J. Nogales", "Raman
 year = 2009
 title = "A generalized approach to portfolio optimization: Improving performance by constraining portfolio norms"
 venue = "Management Science 55(5): 798-812"
+
+[[source]]
+key = "welford-1962"
+kind = "paper"
+authors = ["B. P. Welford"]
+year = 1962
+title = "Note on a method for calculating corrected sums of squares and products"
+venue = "Technometrics 4(3): 419-420"
+
+[[source]]
+key = "chan-golub-leveque-1983"
+kind = "paper"
+authors = ["Tony F. Chan", "Gene H. Golub", "Randall J. LeVeque"]
+year = 1983
+title = "Algorithms for computing the sample variance: analysis and recommendations"
+venue = "The American Statistician 37(3): 242-247"
+
+[[source]]
+key = "blanchard-higham-higham-2021"
+kind = "paper"
+authors = ["Pierre Blanchard", "Desmond J. Higham", "Nicholas J. Higham"]
+year = 2021
+title = "Accurately computing the log-sum-exp and softmax functions"
+venue = "IMA Journal of Numerical Analysis 41(4): 2311-2330"
+url = "https://eprints.maths.manchester.ac.uk/2765/"
+
+[[source]]
+key = "higham-1993-summation"
+kind = "paper"
+authors = ["Nicholas J. Higham"]
+year = 1993
+title = "The accuracy of floating point summation"
+venue = "SIAM Journal on Scientific Computing 14(4): 783-799"
+
+[[source]]
+key = "lecuyer-et-al-2017-parallel"
+kind = "paper"
+authors = ["Pierre L'Ecuyer", "David Munger", "Boris Oreshkin", "Richard Simard"]
+year = 2017
+title = "Random numbers for parallel computers: Requirements and methods, with emphasis on GPUs"
+venue = "Mathematics and Computers in Simulation 135: 3-17"
+
+[[source]]
+key = "matsumoto-et-al-2007-seeding"
+kind = "paper"
+authors = ["Makoto Matsumoto", "Isaku Wada", "Ai Kuramoto", "Hyo Ashihara"]
+year = 2007
+title = "Common defects in initialization of pseudorandom number generators"
+venue = "ACM Transactions on Modeling and Computer Simulation 17(4): 15"
+
+[[source]]
+key = "owen-1997-scrambled"
+kind = "paper"
+authors = ["Art B. Owen"]
+year = 1997
+title = "Scrambled net variance for integrals of smooth functions"
+venue = "Annals of Statistics 25(4): 1541-1562"
+
+[[source]]
+key = "lecuyer-lemieux-2002"
+kind = "paper"
+authors = ["Pierre L'Ecuyer", "Christiane Lemieux"]
+year = 2002
+title = "Recent advances in randomized quasi-Monte Carlo methods"
+venue = "In Dror, L'Ecuyer and Szidarovszky (eds.), Modeling Uncertainty, Kluwer: 419-474"
