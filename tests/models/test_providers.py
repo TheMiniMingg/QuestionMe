@@ -259,3 +259,25 @@ def test_timeouts_are_transport_errors() -> None:
     provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, http_client=http)
     with pytest.raises(ModelTransportError):
         asyncio.run(provider.complete(req(model="gpt-6.2-sol")))
+
+
+def test_a_call_uses_the_configured_timeout_unless_it_names_its_own() -> None:
+    """A thinking model's answer can take minutes and an OpenAI call is not streamed, so the
+    configured provider timeout (600 s by default) applies, not a fixed 120 s."""
+    seen: list[dict[str, object]] = []
+
+    async def create(**kwargs: object) -> object:
+        seen.append(kwargs)
+        raise ModelTransportError("stop here")
+
+    provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, timeout_s=900)
+    provider._client.chat.completions.create = create  # type: ignore[method-assign]
+    for request in (req(model="gpt-6.2-sol"), req(model="gpt-6.2-sol", timeout_s=60)):
+        with pytest.raises(ModelTransportError):
+            asyncio.run(provider.complete(request))
+    assert "timeout" not in seen[0]  # the client's own 900 s applies
+    assert seen[1]["timeout"] == 60
+    assert (
+        ModelRequest(model="m", purpose="p", messages=[Message(role="user", content="x")]).timeout_s
+        is None
+    )

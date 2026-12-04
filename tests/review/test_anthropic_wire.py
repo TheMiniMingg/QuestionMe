@@ -1,0 +1,108 @@
+"""A whole review through the real Anthropic adapter, on canned HTTP replies.
+
+The scripted model answers as usual, but every call goes through ``AnthropicProvider`` and
+an HTTP transport that refuses (with the API's 400) any structured-output schema outside
+the subset the API takes, and returns the answer the way the API would: a free-form
+presentation request comes back as JSON text. Before sweep 4, every review step on Claude
+was refused this way, and only exams worked.
+"""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+from pydantic import SecretStr
+
+from models.test_anthropic_schema import anthropic_problems
+from questionme.models.anthropic_provider import AnthropicProvider
+from questionme.models.base import ModelRequest, ModelResponse, Pricing
+from questionme.schemas import ExamResult, ReviewStatus
+from questionme.store import Store
+from review.test_presentations_in_loop import FILLS_REF
+from review.test_thin_slice import run_tracker
+from review_fakes import EXACT_MODEL, ScriptedProvider, prompt_of, ready_store, tracker_handlers
+
+from fakes import FAKE_ANTHROPIC_KEY, anthropic_sse
+
+
+class AnthropicOverHttp:
+    """The scripted answers, served through the Anthropic adapter and a strict fake API."""
+
+    def __init__(self, scripted: ScriptedProvider) -> None:
+        self.scripted = scripted
+        self.refused: list[str] = []
+        self.calls = 0
+
+    @property
+    def name(self) -> str:
+        return "anthropic"
+
+    def pricing(self, model: str) -> Pricing | None:
+        return Pricing(input_per_mtok=Decimal(1), output_per_mtok=Decimal(5))
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        scripted = await self.scripted.complete(request)
+        answer: Any = json.loads(scripted.text)
+        for q in answer.get("questions", []) if isinstance(answer, dict) else []:
+            if isinstance(q.get("presentation"), dict) and "request" in q["presentation"]:
+                q["presentation"]["request"] = json.dumps(q["presentation"]["request"])
+
+        def handler(http_request: httpx2.Request) -> httpx2.Response:
+            self.calls += 1
+            body = json.loads(http_request.content)
+            schema = body.get("output_config", {}).get("format", {}).get("schema")
+            problems = anthropic_problems(schema) if schema is not None else []
+            if problems:
+                self.refused.append(f"{request.purpose}: {problems[:3]}")
+                return httpx2.Response(
+                    400,
+                    json={
+                        "type": "error",
+                        "error": {"type": "invalid_request_error", "message": problems[0]},
+                    },
+                )
+            return anthropic_sse(json.dumps(answer), model=EXACT_MODEL)
+
+        http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+        provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=0, http_client=http)
+        return await provider.complete(request)
+
+
+def test_a_review_on_claude_is_not_refused_and_keeps_its_presentations() -> None:
+    handlers = tracker_handlers()
+    ask = handlers["ask"]
+
+    def ask_with_a_table(r: ModelRequest) -> dict[str, Any]:
+        out = json.loads(json.dumps(ask(r)))
+        fills = FILLS_REF.search(prompt_of(r))
+        if fills and out["questions"]:
+            out["questions"][0]["presentation"] = {
+                "format": "table",
+                "title": "How fills are priced",
+                "mark_note": "the price source",
+                "request": {
+                    "ref": fills.group(1),
+                    "path": "data.fills",
+                    "highlight": [{"row": 0, "column": "price_source"}],
+                },
+            }
+        return out
+
+    handlers["ask"] = ask_with_a_table
+    wire = AnthropicOverHttp(ScriptedProvider(handlers))
+    with Store.open() as store:
+        ready_store(store)
+        for result in store.exam_results.find():
+            store.exam_results.add(
+                result.model_copy(update={"id": ExamResult.make_id(), "provider": "anthropic"})
+            )
+        review, _ = run_tracker(store, wire)  # type: ignore[arg-type]
+        assert wire.refused == []
+        assert review.status is ReviewStatus.DONE, review.error
+        assert {r.purpose for r in wire.scripted.requests} >= {"frame", "hypothesize", "ask"}
+        questions = [store.questions.require(i) for i in review.question_ids]
+    assert questions
+    assert any(q.presentation is not None and q.presentation.format == "table" for q in questions)

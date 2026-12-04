@@ -114,6 +114,15 @@ def drawdown(inputs: DrawdownInput) -> DrawdownOutput:
     """Maximum drawdown, its dates, recovery and time spent under water."""
     x = arr(inputs.values)
     if inputs.kind == "returns":
+        if np.any(x < -1):
+            raise CalcError("a return below -100% is not possible; pass kind='equity' for levels")
+        if float(np.median(np.abs(x))) >= 0.5:
+            # An equity curve or price series sent as returns (the default) compounds into
+            # nonsense, or into a plausible-looking but wrong drawdown when it sits near 1.
+            raise CalcError(
+                "these look like equity or price levels, not returns (median size "
+                f"{float(np.median(np.abs(x))):.2f}); pass kind='equity'"
+            )
         eq = np.concatenate([[1.0], np.cumprod(1 + x)])
     else:
         eq = x

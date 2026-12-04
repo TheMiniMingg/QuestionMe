@@ -4,7 +4,10 @@
   values never hit HTTP timeouts.
 * ``temperature`` is not sent: the API version this SDK uses rejects sampling parameters.
 * Structured output uses ``output_config.format`` (JSON Schema); the result is validated
-  again here before it is exposed as ``parsed``.
+  again here, against the schema as asked, before it is exposed as ``parsed``. The API
+  accepts only a subset of JSON Schema (every object needs ``additionalProperties: false``;
+  no length or range limits; every value typed) and answers 400 to anything else, so the
+  schema is rewritten for it first (:func:`anthropic_schema`).
 * No server-side model fallback is requested. A fallback would let a model that has not
   passed QuestionMe's exams answer; a refusal is returned as ``stop_reason="refusal"``.
 * The SDK retries rate limits, overloads and network errors (``max_retries``).
@@ -12,6 +15,7 @@
 
 from __future__ import annotations
 
+import copy
 import time
 from typing import Any
 
@@ -69,11 +73,16 @@ class AnthropicProvider:
             kwargs["system"] = request.system
         if request.response_schema is not None:
             kwargs["output_config"] = {
-                "format": {"type": "json_schema", "schema": request.response_schema}
+                "format": {
+                    "type": "json_schema",
+                    "schema": anthropic_schema(request.response_schema),
+                }
             }
+        if request.timeout_s is not None:
+            kwargs["timeout"] = request.timeout_s
         started = time.monotonic()
         try:
-            async with self._client.messages.stream(**kwargs, timeout=request.timeout_s) as stream:
+            async with self._client.messages.stream(**kwargs) as stream:
                 message = await stream.get_final_message()
         except anthropic.APIStatusError as exc:
             raise ModelError(
@@ -119,6 +128,44 @@ class AnthropicProvider:
             stop_reason=message.stop_reason,
             latency_ms=latency_ms,
         )
+
+
+_TYPED = ("type", "anyOf", "oneOf", "allOf", "const", "enum", "$ref")
+_ANY_VALUE_NOTE = "Any JSON value, written as JSON text."
+
+
+def anthropic_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """``schema`` rewritten into the JSON Schema subset Anthropic's structured outputs take.
+
+    The SDK's ``transform_schema`` closes every object (``additionalProperties: false``),
+    turns ``oneOf`` into ``anyOf`` and moves unsupported keywords (lengths, ranges, defaults)
+    into the description. It refuses a value with no type at all (a free-form JSON field),
+    which the API cannot express either, so such a value is asked for as JSON text; the
+    reader of that field decodes it. Validation still uses the original schema.
+    """
+    return anthropic.transform_schema(_type_free_values(copy.deepcopy(schema)))
+
+
+def _type_free_values(node: Any) -> Any:
+    if not isinstance(node, dict):
+        return node
+    if not any(key in node for key in _TYPED) and "properties" not in node:
+        described = node.get("description")
+        note = f"{described} {_ANY_VALUE_NOTE}" if described else _ANY_VALUE_NOTE
+        out: dict[str, Any] = {"type": "string", "description": note}
+        if "title" in node:
+            out["title"] = node["title"]
+        return out
+    out = dict(node)
+    for key in ("properties", "$defs", "definitions"):
+        if isinstance(out.get(key), dict):
+            out[key] = {name: _type_free_values(sub) for name, sub in out[key].items()}
+    for key in ("anyOf", "oneOf", "allOf", "prefixItems"):
+        if isinstance(out.get(key), list):
+            out[key] = [_type_free_values(sub) for sub in out[key]]
+    if isinstance(out.get("items"), dict):
+        out["items"] = _type_free_values(out["items"])
+    return out
 
 
 def _error_type(exc: anthropic.APIStatusError) -> str:

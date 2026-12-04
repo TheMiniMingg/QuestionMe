@@ -55,6 +55,10 @@ from questionme.store import Store
 log = logging.getLogger(__name__)
 
 _MICROS = Decimal(1_000_000)
+#: ``SpendCapError.scope`` when the review's own budget refused the call.
+REVIEW_SCOPE = "this review's"
+#: The least output room :meth:`ModelClient.fit_to_review_budget` shrinks a call to.
+MIN_FITTED_TOKENS = 4096
 
 
 class SpendCapError(ModelError):
@@ -189,7 +193,7 @@ class ModelClient:
         response_schema: dict[str, JSONValue] | None = None,
         review_id: RecordId | None = None,
         temperature: float | None = None,
-        timeout_s: float = 120,
+        timeout_s: float | None = None,
     ) -> tuple[ModelRequest, ModelChoice]:
         """A request for ``purpose`` using the model configured for that step."""
         choice = self._settings.model_for(purpose)
@@ -268,6 +272,53 @@ class ModelClient:
         log.info("model call: %s", call.cost_line)
         return call
 
+    def fit_to_review_budget(
+        self,
+        request: ModelRequest,
+        *,
+        provider: ProviderKind | None = None,
+        floor: int = MIN_FITTED_TOKENS,
+    ) -> ModelRequest:
+        """``request`` with ``max_tokens`` lowered so its worst case fits what is left of
+        its review's budget, never below ``floor``.
+
+        Every call is checked at its worst case (the full ``max_tokens`` of output), which
+        on a thinking model is far above what a call usually costs. Near the end of a small
+        budget that would refuse the call that writes the questions even though the money
+        it is likely to use is there. Unchanged when it already fits, when it has no review,
+        or when even ``floor`` tokens would not fit (the cap check then refuses it).
+        """
+        if request.review_id is None:
+            return request
+        kind = provider or self._settings.model_for(request.purpose).provider
+        impl = self._provider(kind)
+        base_url = self._settings.provider_config(kind).base_url
+        price, _ = self._prices.lookup_or_fallback(impl.name, request.model, base_url=base_url)
+        with self._check_lock:
+            room = (
+                self._review_cap(request.review_id)
+                - self._ledger.recorded_for_review(request.review_id)
+                - self._ledger.reserved(request.review_id)
+            )
+        if worst_case_cost(request, price) <= room:
+            return request
+        lo, hi = floor, request.max_tokens - 1
+        if hi < lo or worst_case_cost(request.model_copy(update={"max_tokens": lo}), price) > room:
+            return request
+        while lo < hi:  # the largest max_tokens whose worst case fits
+            mid = (lo + hi + 1) // 2
+            if worst_case_cost(request.model_copy(update={"max_tokens": mid}), price) <= room:
+                lo = mid
+            else:
+                hi = mid - 1
+        log.info(
+            "%s: output room lowered from %d to %d tokens to fit the review's budget",
+            request.purpose,
+            request.max_tokens,
+            lo,
+        )
+        return request.model_copy(update={"max_tokens": lo})
+
     # -- helpers ---------------------------------------------------------------------------
 
     def provider(self, kind: ProviderKind) -> ModelProvider:
@@ -325,7 +376,7 @@ class ModelClient:
                     review_id
                 )
                 if spent + worst > cap:
-                    raise SpendCapError("this review's", cap, spent, worst)
+                    raise SpendCapError(REVIEW_SCOPE, cap, spent, worst)
             if spend.monthly_usd is not None:
                 spent = self._ledger.recorded_since(month_start(utcnow())) + self._ledger.reserved()
                 if spent + worst > spend.monthly_usd:

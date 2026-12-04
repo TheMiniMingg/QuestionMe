@@ -9,6 +9,7 @@ as plain text instead.
 from __future__ import annotations
 
 import contextlib
+import json
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -29,7 +30,17 @@ class PresentationOut(BaseModel):
     mark_note: str = ""
     """What the marker points at, in a few words."""
     request: JSONValue = Field(default_factory=dict)
-    """Checked by the format's handler, so a malformed request drops only this presentation."""
+    """Checked by the format's handler, so a malformed request drops only this presentation.
+    Providers that cannot take a free-form object in structured output (Anthropic) ask for
+    it as JSON text, which is decoded here."""
+
+    @field_validator("request", mode="before")
+    @classmethod
+    def _decode_json_text(cls, v: Any) -> Any:
+        if isinstance(v, str) and v.strip()[:1] in ("{", "["):
+            with contextlib.suppress(ValueError, RecursionError):
+                return json.loads(v)
+        return v
 
     @field_validator("format", "title", "mark_note", mode="before")
     @classmethod

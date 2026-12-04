@@ -13,6 +13,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,7 @@ LABEL = "io.github.questionme.scheduler"
 UNIT = "questionme-scheduler"
 INTERVAL_SECONDS = 300
 COPIED_ENV = ("QUESTIONME_DATA_DIR", "QUESTIONME_ENGINE_FACTORY")
+BOOTSTRAP_TRIES = 3
 SAFE_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -110,6 +112,7 @@ def install(
     platform: str | None = None,
     python: str | None = None,
     base: Path | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> InstallResult:
     platform = platform or sys.platform
     if platform == "darwin":
@@ -119,7 +122,14 @@ def install(
         os.chmod(path, 0o644)
         domain = f"gui/{os.getuid()}"
         run(["launchctl", "bootout", f"{domain}/{LABEL}"])  # an older copy, if loaded
-        result = run(["launchctl", "bootstrap", domain, str(path)])
+        # bootout returns before launchd has finished removing the old copy, so a bootstrap
+        # straight after it (setup run a second time) can fail with "5: Input/output error".
+        for attempt in range(BOOTSTRAP_TRIES):
+            result = run(["launchctl", "bootstrap", domain, str(path)])
+            if result.returncode == 0:
+                break
+            if attempt + 1 < BOOTSTRAP_TRIES:
+                sleep(1.0 + attempt)
         ok = result.returncode == 0
         msg = "loaded" if ok else f"launchctl bootstrap failed: {result.stderr.strip()[:300]}"
         return InstallResult(path, ok, msg)
