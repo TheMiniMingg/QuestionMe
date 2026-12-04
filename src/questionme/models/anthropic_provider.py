@@ -10,17 +10,24 @@
   schema is rewritten for it first (:func:`anthropic_schema`).
 * No server-side model fallback is requested. A fallback would let a model that has not
   passed QuestionMe's exams answer; a refusal is returned as ``stop_reason="refusal"``.
-* The SDK retries rate limits, overloads and network errors (``max_retries``).
+* The SDK retries rate limits, overloads and network errors (``max_retries``), but not an
+  error that arrives inside a stream after its 200 reply ("The SDK doesn't retry an error in
+  a stream", API errors page), nor a connection that drops or stalls part-way (raised as
+  ``httpx2.TransportError``, same page). Both are retried here, as often as ``max_retries``
+  allows, a few seconds apart. A stream still dropping after that is reported as a transport
+  failure, so its worst case is recorded: the request reached the API and may be billed.
 """
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
 import time
 from typing import Any
 
 import anthropic
+import httpx2
 from pydantic import SecretStr
 
 from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pricing, Usage
@@ -31,6 +38,12 @@ from questionme.models.structured import parse_structured
 log = logging.getLogger(__name__)
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
+#: Error types worth another try when they arrive inside a stream (its HTTP status is 200).
+_RETRYABLE_STREAM_ERRORS = frozenset(
+    {"overloaded_error", "api_error", "timeout_error", "rate_limit_error"}
+)
+#: Seconds to wait before each retry of a stream that failed part-way.
+_STREAM_RETRY_DELAYS_S = (2.0, 5.0, 10.0, 20.0)
 # Named explicitly so a stray ANTHROPIC_BASE_URL in the environment can never send the key
 # somewhere the settings do not name.
 DEFAULT_BASE_URL = "https://api.anthropic.com"
@@ -48,6 +61,7 @@ class AnthropicProvider:
         http_client: Any | None = None,
     ) -> None:
         self._prices = prices or PriceTable()
+        self._stream_retries = max_retries
         self._client = anthropic.AsyncAnthropic(
             # With no key the SDK resolves its own credentials (an `ant auth login`
             # profile, for example); QuestionMe never reads those itself.
@@ -86,27 +100,31 @@ class AnthropicProvider:
         if request.timeout_s is not None:
             kwargs["timeout"] = request.timeout_s
         started = time.monotonic()
-        try:
-            async with self._client.messages.stream(**kwargs) as stream:
-                message = await stream.get_final_message()
-        except anthropic.APIStatusError as exc:
-            raise ModelError(
-                f"anthropic returned HTTP {exc.status_code} for model {request.model!r}: "
-                f"{_error_type(exc)}",
-                retryable=exc.status_code in _RETRYABLE_STATUS,
-            ) from None
-        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
-            raise ModelTransportError(f"anthropic request failed: {type(exc).__name__}") from None
-        except anthropic.AnthropicError as exc:
-            raise ModelError(f"anthropic client error: {type(exc).__name__}") from None
-        except TypeError as exc:
-            # The SDK raises TypeError when it finds no key and no signed-in profile.
-            if "authentication" in str(exc).lower():
-                raise ModelError(
-                    "No Anthropic credentials. Run `questionme setup`, set "
-                    "ANTHROPIC_API_KEY, or sign in with `ant auth login`."
-                ) from None
-            raise
+        attempt = 0
+        while True:
+            try:
+                message = await self._stream(kwargs, request)
+                break
+            except _StreamFailedError as failed:
+                if attempt >= self._stream_retries:
+                    if failed.dropped:
+                        raise ModelTransportError(
+                            f"anthropic stream for model {request.model!r} dropped part-way: "
+                            f"{failed.error_type}"
+                        ) from None
+                    raise ModelError(
+                        f"anthropic stream for model {request.model!r} failed part-way: "
+                        f"{failed.error_type}",
+                        retryable=True,
+                    ) from None
+                delay = _STREAM_RETRY_DELAYS_S[min(attempt, len(_STREAM_RETRY_DELAYS_S) - 1)]
+                log.info(
+                    "anthropic stream failed part-way (%s); retrying in %.0f s",
+                    failed.error_type,
+                    delay,
+                )
+                attempt += 1
+                await _pause(delay)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         text = "".join(
@@ -133,6 +151,47 @@ class AnthropicProvider:
             stop_reason=message.stop_reason,
             latency_ms=latency_ms,
         )
+
+    async def _stream(self, kwargs: dict[str, Any], request: ModelRequest) -> Any:
+        """One streamed request, collected into the final message."""
+        try:
+            async with self._client.messages.stream(**kwargs) as stream:
+                return await stream.get_final_message()
+        except anthropic.APIStatusError as exc:
+            if _failed_in_stream(exc):
+                raise _StreamFailedError(_error_type(exc)) from None
+            raise ModelError(
+                f"anthropic returned HTTP {exc.status_code} for model {request.model!r}: "
+                f"{_error_type(exc)}",
+                retryable=exc.status_code in _RETRYABLE_STATUS,
+                status_code=exc.status_code,
+            ) from None
+        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
+            raise ModelTransportError(f"anthropic request failed: {type(exc).__name__}") from None
+        except httpx2.TransportError as exc:
+            # The SDK wraps a failure to connect, but not one while the stream is read: a
+            # connection that drops, or a read that waits longer than the timeout.
+            raise _StreamFailedError(type(exc).__name__, dropped=True) from None
+        except anthropic.AnthropicError as exc:
+            raise ModelError(f"anthropic client error: {type(exc).__name__}") from None
+        except TypeError as exc:
+            # The SDK raises TypeError when it finds no key and no signed-in profile.
+            if "authentication" in str(exc).lower():
+                raise ModelError(
+                    "No Anthropic credentials. Run `questionme setup`, set "
+                    "ANTHROPIC_API_KEY, or sign in with `ant auth login`."
+                ) from None
+            raise
+
+
+class _StreamFailedError(Exception):
+    """An overload or server error that arrived inside a stream (see ``_failed_in_stream``),
+    or, with ``dropped``, a connection that dropped or stalled while the stream was read."""
+
+    def __init__(self, error_type: str, *, dropped: bool = False) -> None:
+        super().__init__(error_type)
+        self.error_type = error_type
+        self.dropped = dropped
 
 
 _TYPED = ("type", "anyOf", "oneOf", "allOf", "const", "enum", "$ref")
@@ -180,6 +239,16 @@ def _type_free_values(node: Any) -> Any:
     if isinstance(out.get("items"), dict):
         out["items"] = _type_free_values(out["items"])
     return out
+
+
+def _failed_in_stream(exc: anthropic.APIStatusError) -> bool:
+    """An overload or server error sent as an ``error`` event inside a stream, after the
+    reply's 200 status (the SDK raises it with that status and does not retry it)."""
+    return exc.status_code == 200 and _error_type(exc) in _RETRYABLE_STREAM_ERRORS
+
+
+async def _pause(seconds: float) -> None:
+    await asyncio.sleep(seconds)
 
 
 def _error_type(exc: anthropic.APIStatusError) -> str:

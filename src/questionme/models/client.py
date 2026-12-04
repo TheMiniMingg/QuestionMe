@@ -426,15 +426,34 @@ class ModelClient:
             usage_estimated = True
             response = response.model_copy(update={"usage": usage})
         record = cost_record_for(impl, request, response)
-        price, price_estimated = self._prices.lookup_or_fallback(
-            impl.name, response.model, base_url=base_url
-        )
+        price, price_estimated = self._price_answered(impl, request, response, base_url)
         return record.model_copy(
             update={
                 "cost_usd": price.cost(usage),
                 "cost_is_estimate": price_estimated or usage_estimated,
             }
         )
+
+    def _price_answered(
+        self,
+        impl: ModelProvider,
+        request: ModelRequest,
+        response: ModelResponse,
+        base_url: str | None,
+    ) -> tuple[PriceEntry, bool]:
+        """``(price, is_estimate)`` for the model that answered. A server can answer under
+        another name than the one asked for (OpenRouter names the model its router picked;
+        a local server, the model it has loaded). That name has no price of its own, so the
+        price set for the model asked for is used, marked an estimate, rather than the
+        provider's highest rate (which overstated a $0.01 call as about $1 and spent the
+        monthly cap within a few dozen calls)."""
+        entry = self._prices.lookup(impl.name, response.model, base_url=base_url)
+        if entry is not None:
+            return entry, False
+        entry = self._prices.lookup(impl.name, request.model, base_url=base_url)
+        if entry is not None:
+            return entry, True
+        return self._prices.lookup_or_fallback(impl.name, response.model, base_url=base_url)
 
 
 def worst_case_usage(request: ModelRequest) -> Usage:

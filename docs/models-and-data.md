@@ -67,9 +67,12 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   server URLs. When an `openai_compatible` server refuses a `json_schema` response format
   (DeepSeek's API takes only `json_object`), the provider retries once in JSON mode with
   the schema written into the system prompt, and keeps using JSON mode for that server.
-- **One model or one per step.** `default_model` in settings, and `step_models` keyed by
-  purpose or a prefix ending in `:` (for example `exam:` for every exam). A provider is set
-  up on first use, so one missing its key fails only the steps routed to it.
+- **Which model.** `default_model` in settings, and `step_models` keyed by purpose or a
+  prefix ending in `:`. A review uses one model for every step, `step_models["review"]`
+  (else the default), and `exams run` examines that same model, because a pass switches
+  domains on only for the model that took the exam; per-step entries such as `exam:` or
+  `frame` do not apply. A provider is set up on first use, so one missing its key fails only
+  the calls routed to it.
 - **Endpoints.** Anthropic and OpenAI calls go to their official endpoints unless
   settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored.
 - **Every call writes one cost record** with the exact model version, tokens (uncached,
@@ -91,9 +94,25 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   against `max_tokens`, so an answer cut off at the limit is asked once more with twice the
   room. The worst case a spend cap reserves grows with it. Near the end of a review's
   budget, a step's output room is lowered to fit what is left (not below 4,096 tokens).
-- **Timeouts.** A call may take up to the provider's `timeout_s` (600 seconds by default,
-  in `providers` in settings). OpenAI calls are not streamed, so nothing arrives until the
-  model has finished thinking.
+- **Timeouts and retries.** A call may take up to the provider's `timeout_s` (600 seconds
+  by default, in `providers` in settings). OpenAI calls are not streamed, so nothing arrives
+  until the model has finished thinking. The SDKs retry rate limits, overloads and network
+  errors `max_retries` times (2 by default). An overload that arrives part-way through a
+  Claude stream, or a connection that drops or stalls part-way, which the SDK does not
+  retry, is retried as often, a few seconds apart; a stream that keeps dropping counts its
+  worst case, like any call that may have reached the provider.
+- **Thinking tokens.** They are billed as output everywhere. Gemini's and xAI's
+  OpenAI-style APIs leave them out of `completion_tokens` and count them only in
+  `total_tokens`, so output is taken as the total minus the prompt. `max_tokens` bounds
+  thinking plus answer on Anthropic, OpenAI, Gemini and DeepSeek; xAI says its limit does
+  not cover reasoning, so a call there can cost more than the worst case a cap reserved
+  (it is still recorded in full afterwards).
+- **Sampling.** No `temperature` goes to Claude (the API refuses it), to OpenAI's reasoning
+  models, to Gemini (its docs warn that a value below 1.0 can make Gemini 3 loop), or to an
+  OpenAI reasoning model behind a gateway. Other models get temperature 0.
+- **Answered under another name.** A cost is priced for the model that answered; when that
+  name has no price (a router picked the model), the price for the model asked for is used
+  and the cost is marked an estimate.
 - **Anthropic structured output.** The API takes a subset of JSON Schema (every object
   closed, no length or range limits, every value typed) and refuses anything else, so each
   step's schema is rewritten for it; the answer is still checked against the full schema.

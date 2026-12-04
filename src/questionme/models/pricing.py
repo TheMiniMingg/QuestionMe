@@ -5,7 +5,7 @@ Prices are US dollars per million tokens at each provider's standard tier, as pu
 settings (``prices``), and a model with no entry is costed at a deliberately high fallback
 price and flagged ``cost_is_estimate`` so a spend cap still holds.
 
-Sources (checked 2026-12-03):
+Sources (checked 2026-12-04):
 
 * Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
 * OpenAI: https://developers.openai.com/api/docs/pricing
@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 from questionme.models.base import Pricing, Usage
 
-PRICES_AS_OF = "2026-12-03"
+PRICES_AS_OF = "2026-12-04"
 
 D = Decimal
 
@@ -115,12 +115,14 @@ KNOWN_PRICES: dict[str, dict[str, PriceEntry]] = {
         "claude-mythos-5-2": _anthropic("8", "40", "0.20"),
         "claude-fable-5-1": _anthropic("10", "50", "0.25"),
         "claude-mythos-5-1": _anthropic("10", "50", "0.25"),
-        "claude-fable-5": _anthropic("10", "50"),
+        "claude-fable-5": _anthropic("10", "50", "1"),
         "claude-opus-5-5": _anthropic("4", "20", "0.20"),
+        "claude-mythos-5": _anthropic("10", "50", "1"),
         "claude-opus-5": _anthropic("5", "25"),
         "claude-opus-4-8": _anthropic("5", "25"),
         "claude-opus-4-7": _anthropic("5", "25"),
         "claude-opus-4-6": _anthropic("5", "25"),
+        "claude-opus-4-5": _anthropic("5", "25"),  # deprecated, retires 2027-01-22
         "claude-sonnet-5-5": _anthropic("2", "10", "0.10"),
         "claude-sonnet-5": _anthropic("2", "10"),
         "claude-sonnet-4-6": _anthropic("3", "15"),

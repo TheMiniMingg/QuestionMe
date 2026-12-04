@@ -145,6 +145,7 @@ def run(
         typer.echo(f"{exc}\nRun `questionme setup` to add the key.", err=True)
         raise typer.Exit(code=2) from exc
     failed = 0
+    answered: set[str] = set()
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
         for p in packs:
@@ -157,11 +158,18 @@ def run(
                 continue
             result = done.result.model_copy(update={"cost_record_ids": gated.cost_record_ids})
             store.exam_results.add(result)
+            answered.add(result.model)
             state = "passed" if result.passed else "not passed"
             typer.echo(
                 f"  {p.id:<24} {state} ({result.items_correct}/{result.items_total}, "
                 f"needs {result.pass_threshold:.0%})"
             )
     typer.echo(f"\nSeed {run_seed}. Reviews now inspect the domains marked passed.")
+    from questionme.interfaces.cli.commands.setup import answered_as_note
+
+    for name in sorted(answered):
+        note = answered_as_note(choice.model, name)
+        if note:
+            typer.echo(note.strip(), err=True)
     if failed:
         raise typer.Exit(code=1)
