@@ -1,6 +1,6 @@
 id = "FIN-UI-004"
 title = "Up and down shown only by red and green"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["access_and_speed"]
@@ -37,7 +37,7 @@ text = "Status relies on two colours of nearly the same lightness and nothing el
 pattern = "Colour only: {status_by_colour_only}. Contrast between status colours: {status_colour_contrast}."
 
 [question]
-pattern = "Can a reader with red-green colour blindness tell a gain from a loss on this screen?"
+pattern = "Should status on this screen carry a second cue besides colour, such as a sign, an arrow or a label?"
 why_it_matters = "Red and green of similar lightness look alike to about one man in twelve."
 
 [resolving_evidence]

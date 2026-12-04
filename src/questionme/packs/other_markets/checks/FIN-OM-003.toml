@@ -1,6 +1,6 @@
 id = "FIN-OM-003"
 title = "Same-game legs priced as independent"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["odds_and_margins"]
@@ -43,7 +43,7 @@ text = "Correlated same-game legs are multiplied as if independent."
 pattern = "Same game: {legs_from_same_game}. Correlation: {leg_outcome_correlation}. Independence assumed: {model_assumes_independence}."
 
 [question]
-pattern = "How does the joint probability change with the legs' correlation, and has the book already priced it?"
+pattern = "With the legs priced as correlated, is the parlay still the bet you want, or would the legs be better taken one by one?"
 why_it_matters = "Positive correlation makes the combination likelier than the product; books price that in, negative correlation makes it less likely."
 
 [resolving_evidence]
