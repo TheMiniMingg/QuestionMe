@@ -325,3 +325,77 @@ def test_setup_can_skip_mingstreet(keyring: MemoryKeyring, isolated_data_dir: Pa
     from questionme.onboarding import mingstreet as ms
 
     assert ms.current(load_settings()) is None
+
+
+def test_setup_for_a_hosted_compatible_api_warns_without_a_price_and_saves_one(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    from questionme.models.client import price_table_from
+
+    common = (
+        "setup",
+        "--yes",
+        "--provider",
+        "openai_compatible",
+        "--base-url",
+        "https://api.deepseek.com",
+        "--model",
+        "deepseek-v4-pro",
+        "--no-check",
+        "--no-mingstreet",
+        "--no-claude",
+        "--no-schedule",
+        "--no-exams",
+    )
+    out = invoke(*common)
+    assert out.exit_code == 0, out.output
+    assert "no price for openai_compatible / deepseek-v4-pro" in out.output
+    assert "price: unknown" in out.output
+
+    out = invoke(*common, "--price-in", "0.5", "--price-out", "2")
+    assert out.exit_code == 0, out.output
+    assert "price: unknown" not in out.output
+    s = load_settings()
+    entry = price_table_from(s).lookup(
+        "openai_compatible", "deepseek-v4-pro", base_url="https://api.deepseek.com"
+    )
+    assert entry is not None
+    assert (entry.base.input_per_mtok, entry.base.output_per_mtok) == (0.5, 2)
+
+    # Setting it again replaces the price rather than adding a second one.
+    out = invoke(*common, "--price-in", "0.6", "--price-out", "2.4")
+    assert out.exit_code == 0, out.output
+    assert len(load_settings().prices) == 1
+
+    out = invoke(*common, "--price-in", "0.6")
+    assert out.exit_code == 2
+    assert "Give both --price-in and --price-out." in out.output
+
+
+def test_interactive_setup_asks_for_a_missing_price(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    out = invoke(
+        "setup",
+        "--provider",
+        "openai_compatible",
+        "--base-url",
+        "https://openrouter.ai/api/v1",
+        "--model",
+        "some/new-model",
+        "--no-check",
+        "--no-mingstreet",
+        "--no-claude",
+        "--no-schedule",
+        "--no-exams",
+        # server URL, key (skip), input price, output price, then defaults for the rest
+        input="\n\n1.25\n10\n" + "\n" * 10,
+    )
+    assert out.exit_code == 0, out.output
+    (price,) = load_settings().prices
+    assert (price.model, price.input_per_mtok, price.output_per_mtok) == (
+        "some/new-model",
+        1.25,
+        10,
+    )
