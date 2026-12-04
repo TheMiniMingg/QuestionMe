@@ -152,11 +152,12 @@ def brew_can_install_notifier() -> bool:
 
 
 def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
-    """The exams the review model has not passed yet: pack id to its number of questions
-    (empty: nothing to do)."""
+    """The exams that have not switched their topic on for the review model yet (never
+    taken, taken only on an earlier version of the exam, or below the pass mark): pack id
+    to its number of questions (empty: nothing to do)."""
     from questionme.exams.framework import PackExam
+    from questionme.exams.standing import current_exams, on_for
     from questionme.packs.loader import load_packs
-    from questionme.review.loop import is_version_of
     from questionme.store import Store
 
     if settings.default_model is None:
@@ -164,18 +165,11 @@ def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
     choice = settings.model_for("review")
     if choice.provider.value == "mock":
         return {}
+    packs = [p for p in load_packs() if isinstance(p.exam(), PackExam)]
+    exams = current_exams(packs)
     with Store.open(base) as store:
-        passed = {
-            r.domain
-            for r in store.exam_results.find(provider=choice.provider.value)
-            if r.passed and is_version_of(r.model, choice.model)
-        }
-    todo: dict[str, int] = {}
-    for pack in load_packs():
-        exam = pack.exam()
-        if isinstance(exam, PackExam) and pack.domain not in passed:
-            todo[pack.id] = exam.items_per_run
-    return todo
+        on = on_for(store, choice.provider.value, choice.model, exams)
+    return {p.id: exams[p.domain].items_per_run for p in packs if p.domain not in on}
 
 
 def start_exams_in_background(packs: Iterable[str], base: Path | None = None) -> StepResult:

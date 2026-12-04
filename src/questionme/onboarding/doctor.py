@@ -252,6 +252,7 @@ def _reviews(ctx: Context) -> Check:
 
 
 def _exams(ctx: Context) -> Check | None:
+    from questionme.exams.standing import builtin_exams, on_for
     from questionme.review.loop import is_version_of
     from questionme.store import Store
 
@@ -268,15 +269,17 @@ def _exams(ctx: Context) -> Check | None:
             for r in store.exam_results.find(provider=choice.provider.value)
             if is_version_of(r.model, choice.model)
         ]
-    passed = {r.domain for r in mine if r.passed}
+        exams = builtin_exams()
+        passed = on_for(store, choice.provider.value, choice.model, exams)
     if not passed and mine:
         return Check(
             "Exams",
             "warn",
             tr(
-                "your model took {count} exam(s) so far and passed none, so reviews skip every "
-                "domain; `questionme exams` shows the scores, and the end of "
-                "`questionme exams run` says when the answers could not be read",
+                "your model took {count} exam(s) so far and passed none (or took them on an "
+                "earlier version of the exam), so reviews skip every domain; `questionme exams` "
+                "shows the scores, and the end of `questionme exams run` says when the answers "
+                "could not be read",
                 count=len({r.domain for r in mine}),
             ),
             tr("questionme exams run (fresh questions), or a stronger model: questionme setup"),

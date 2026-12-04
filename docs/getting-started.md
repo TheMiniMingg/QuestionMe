@@ -55,9 +55,12 @@ A review only inspects a domain, such as backtesting or your own trading process
 review model has passed that domain's exam. The exams are generated fresh each run with
 answers computed by code, and they test judgement: picking the right calculation and
 inputs, and reading what comes out. Results are saved per exact model version, so switching
-models means taking them again. You can run a subset: `questionme exams run own_process
-portfolio_risk`, or take every exam again with `questionme exams run --all`. When most
-answers cannot be read, the run says so: the model or its server is not returning JSON.
+models means taking them again. A topic is on while all of its full runs score the pass
+mark together, and when a QuestionMe update changes a topic's exam, only that exam needs
+taking again (`questionme exams` shows which). You can run a subset: `questionme exams run
+own_process portfolio_risk`, or take every exam again with `questionme exams run --all`.
+When most answers cannot be read, the run says so: the model or its server is not returning
+JSON.
 
 ## 3. Copy an example
 

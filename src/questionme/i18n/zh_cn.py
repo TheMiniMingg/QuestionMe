@@ -846,10 +846,11 @@ MESSAGES: dict[str, str] = {
         "{total} 个领域中已开启 {passed} 个，评审会跳过其余领域（`questionme exams` 列出每个领域；"
         "`questionme exams run` 会测验尚未通过的领域）"
     ),
-    "your model took {count} exam(s) so far and passed none, so reviews skip every domain; "
-    "`questionme exams` shows the scores, and the end of `questionme exams run` says when "
-    "the answers could not be read": (
-        "你的模型目前参加了 {count} 项能力测验，一项都没有通过，所以评审会跳过所有领域；"
+    "your model took {count} exam(s) so far and passed none (or took them on an earlier "
+    "version of the exam), so reviews skip every domain; `questionme exams` shows the scores, "
+    "and the end of `questionme exams run` says when the answers could not be read": (
+        "你的模型目前参加了 {count} 项能力测验，一项都没有通过（或者是在旧版能力测验上参加的），"
+        "所以评审会跳过所有领域；"
         "`questionme exams` 会显示分数，`questionme exams run` 结束时会说明是否有回答无法读取"
     ),
     "questionme exams run (fresh questions), or a stronger model: questionme setup": (
@@ -1031,9 +1032,17 @@ MESSAGES: dict[str, str] = {
     "Review model: {model}": "评审模型：{model}",
     "not taken": "未参加",
     "Run them with: questionme exams run": "运行测验：questionme exams run",
-    "{state} ({correct}/{total}, needs {threshold})": (
-        "{state}（{correct}/{total}，需要 {threshold}）"
+    "{state} ({correct}/{total} over {runs}, needs {threshold})": (
+        "{state}（{runs}共答对 {correct}/{total}，需要 {threshold}）"
     ),
+    "; {runs} on an earlier exam version not counted": "；另有 {runs}基于旧版能力测验，不计入",
+    "no full run yet ({runs})": "还没有完整测验（{runs}）",
+    "{count} run": "{count} 次测验",
+    "{count} runs": "{count} 次测验",
+    "{count} try-out": "{count} 次试测",
+    "{count} try-outs": "{count} 次试测",
+    "{count} full run": "{count} 次完整测验",
+    "{count} full runs": "{count} 次完整测验",
     "passed": "已通过",
     "not passed": "未通过",
     # questionme info
@@ -1072,8 +1081,14 @@ MESSAGES: dict[str, str] = {
     ),
     "skipped: {reason}": "已跳过：{reason}",
     "warning: {text}": "警告：{text}",
-    "Wrote {count} passed exam result(s) to {path}.": (
-        "已将 {count} 条通过的能力测验结果写入 {path}。"
+    "Wrote {count} exam run(s) to {path}; they switch on {topics} topic(s): {names}.": (
+        "已将 {count} 次测验写入 {path}；它们开启了 {topics} 个领域：{names}。"
+    ),
+    "Wrote {count} exam run(s) to {path}; they switch on {topics} topic(s).": (
+        "已将 {count} 次测验写入 {path}；它们开启了 {topics} 个领域。"
+    ),
+    "Left out {count} try-out(s) or run(s) on an earlier exam version.": (
+        "未包含 {count} 次试测或基于旧版能力测验的测验。"
     ),
     "Wrote {path} ({count} question(s)).": "已写入 {path}（{count} 个问题）。",
     # Problems you log (事件, so they never read as 问题, a question)
@@ -1632,14 +1647,26 @@ MESSAGES: dict[str, str] = {
     ),
     "unknown version": "未知版本",
     "no code": "没有返回授权码",
-    "; a try-out: only a full run of {count} items can pass": (
-        "；这是试测：只有完整跑完 {count} 道题才能通过"
+    "; a try-out: only a full run of {count} items can count": (
+        "；这是试测：只有 {count} 道题的完整测验才计入"
+    ),
+    "{correct}/{total} right (needs {threshold})": "答对 {correct}/{total}（需要 {threshold}）",
+    ": latest {result}": "：最近一次 {result}",
+    "A topic is on while all its full runs on the current exam together score the pass mark; "
+    "a run on an earlier version of the exam no longer counts.": (
+        "一个领域在当前版本能力测验上的所有完整测验合计达到及格线时即为开启；"
+        "在旧版能力测验上的测验不再计入。"
+    ),
+    "Topic on": "领域已开启",
+    "Topic off": "领域未开启",
+    "{state} ({correct}/{total} over {count} full runs)": (
+        "{state}（{count} 次完整测验共答对 {correct}/{total}）"
     ),
     " Each exam's cost is shown as it finishes.": "每项测验完成时会显示它的花费。",
     "stopped: {error}. Cost {cost}": "已停止：{error}。花费 {cost}",
-    "{result}. Cost {cost}": "{result}。花费 {cost}",
-    "Spent {cost}. Seed {seed}. Reviews now inspect the domains marked passed.": (
-        "共花费 {cost}。随机种子 {seed}。评审现在会检查标为已通过的领域。"
+    "{result}. Cost {cost}. {topic}": "{result}。花费 {cost}。{topic}",
+    "Spent {cost}. Seed {seed}. Reviews inspect the topics marked on.": (
+        "共花费 {cost}。随机种子 {seed}。评审会检查标为开启的领域。"
     ),
     "Model spend this month: {spent} (no monthly cap).": "本月模型花费：{spent}（未设每月上限）。",
     "Model spend this month: {spent} of your {cap} cap, which exams count toward; if they "

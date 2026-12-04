@@ -192,7 +192,8 @@ def load_exam_results(config: PRCheckConfig) -> list[ExamResult]:
         raise PRCheckConfigError(f"exam results file {path.name} not found") from exc
     except (json.JSONDecodeError, ValidationError) as exc:
         raise PRCheckConfigError(f"exam results file {path.name} is not valid: {exc}") from exc
-    return [r for r in results if r.passed]
+    # Every run is kept, the failed ones too: the competence gate pools them per topic.
+    return results
 
 
 def build_check_provider(
