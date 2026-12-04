@@ -273,6 +273,70 @@ class PackSettings(QMModel):
         return out
 
 
+#: What counts as engine or data code for the Claude Code hook (matched against the path
+#: inside the repository, lower case).
+CLAUDE_HOOK_PATHS = (
+    "*engine*",
+    "*backtest*",
+    "*strateg*",
+    "*signal*",
+    "*pricing*",
+    "*portfolio*",
+    "*position*",
+    "*risk*",
+    "*data*",
+    "*pipeline*",
+    "*etl*",
+    "*ingest*",
+    "*.sql",
+)
+#: Never engine or data code, whatever the folder (docs and lock files).
+CLAUDE_HOOK_SKIP = ("*.md", "*.rst", "*.txt", "*.lock", "*.png", "*.jpg", "*.svg")
+
+
+class ClaudeHookSettings(QMModel):
+    """The optional Claude Code hook (Roadmap v3: "an optional hook (off by default) when
+    Claude finishes a task that touches engine or data code"). See ``questionme hook`` and
+    :mod:`questionme.onboarding.claude_hook`."""
+
+    enabled: bool = False
+    paths: list[str] = Field(default_factory=lambda: list(CLAUDE_HOOK_PATHS), max_length=100)
+    """Patterns for engine or data code, matched against the changed file's path inside the
+    repository (``fnmatch``, lower case)."""
+    skip: list[str] = Field(default_factory=lambda: list(CLAUDE_HOOK_SKIP), max_length=100)
+    """Patterns never raised (matched against the path or the file name)."""
+    repos: list[str] = Field(default_factory=list, max_length=50)
+    """Only these repositories (their top folders). Empty: any repository Claude works in."""
+
+    @field_validator("paths", "skip")
+    @classmethod
+    def _clean_patterns(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            pattern = value.strip().lower()
+            if not pattern:
+                continue
+            if len(pattern) > 200:
+                raise ValueError("a pattern is too long")
+            if pattern not in out:
+                out.append(pattern)
+        return out
+
+    @field_validator("repos")
+    @classmethod
+    def _clean_repos(cls, values: list[str]) -> list[str]:
+        out: list[str] = []
+        for value in values:
+            folder = value.strip()
+            if not folder:
+                continue
+            if len(folder) > 1000:
+                raise ValueError("a repository path is too long")
+            if folder not in out:
+                out.append(folder)
+        return out
+
+
 #: Free-data connector names a user can switch off (see ``connectors/free_data``).
 FREE_DATA_NAMES = ("fred", "edgar", "treasury", "bls", "bea", "cftc", "finra", "fedreg")
 
@@ -329,6 +393,8 @@ class Settings(QMModel):
     """The preview before a review starts, and topics and files every review leaves out."""
     packs: PackSettings = Field(default_factory=PackSettings)
     """Packs and checks turned off, and folders with packs of the user's own."""
+    claude_hook: ClaudeHookSettings = Field(default_factory=ClaudeHookSettings)
+    """The optional Claude Code hook: off unless the user runs ``questionme hook on``."""
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources

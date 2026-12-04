@@ -2363,6 +2363,49 @@ MESSAGES: dict[str, str] = {
     "Delete it? This cannot be undone.": "确定删除吗？删除后无法恢复。",
     "Nothing deleted.": "未删除任何内容。",
     "Deleted {count} record(s).": "已删除 {count} 条记录。",
+    # The optional Claude Code hook (`questionme hook`)
+    "{path} is not a folder.": "{path} 不是文件夹。",
+    "Claude Code was not found here, so there is nothing to add the hook to.": (
+        "这里没有找到 Claude Code，所以没有地方可以添加钩子。"
+    ),
+    "Claude Code's settings were not changed: {detail}": "未改动 Claude Code 的设置：{detail}",
+    "Claude Code hook on ({path}).": "Claude Code 钩子已开启（{path}）。",
+    "Claude Code hook already on ({path}).": "Claude Code 钩子已经是开启状态（{path}）。",
+    "Repositories: {repos}": "仓库：{repos}",
+    "Repositories: any repository Claude works in.": "仓库：Claude 工作的任何仓库。",
+    "Each new change to engine or data code asks for one review, which shows its estimated "
+    "cost first and stays within your spend limits. Start a new Claude Code session to load "
+    "the hook. `questionme hook off` turns it off.": (
+        "每次对引擎或数据代码的新改动都会请求一次评审，评审会先显示预计费用，并且不会超出你的花费上限。"
+        "请新开一个 Claude Code 会话来加载钩子。`questionme hook off` 可以关闭它。"
+    ),
+    "Turned off in QuestionMe, so it stays quiet, but Claude Code's settings were not "
+    "changed: {detail}": (
+        "已在 QuestionMe 中关闭，因此它不会再提示，但未改动 Claude Code 的设置：{detail}"
+    ),
+    "Claude Code hook off.": "Claude Code 钩子已关闭。",
+    "Claude Code hook: on ({path}).": "Claude Code 钩子：开启（{path}）。",
+    "Claude Code hook: on in QuestionMe, but missing from {path}; run `questionme hook on` "
+    "again.": (
+        "Claude Code 钩子：在 QuestionMe 中已开启，但 {path} 中没有它；"
+        "请再运行一次 `questionme hook on`。"
+    ),
+    "Claude Code hook: off (it is still in {path}, and stays quiet; `questionme hook off` "
+    "removes it).": (
+        "Claude Code 钩子：关闭（它仍在 {path} 中，但不会提示；`questionme hook off` 可以移除它）。"
+    ),
+    "Claude Code hook: off (`questionme hook on` turns it on).": (
+        "Claude Code 钩子：关闭（`questionme hook on` 可以开启它）。"
+    ),
+    "Engine or data code: {patterns}": "引擎或数据代码：{patterns}",
+    "off (still in {path}, and quiet)": "关闭（仍在 {path} 中，但不会提示）",
+    "on, but missing from {path}, so Claude never runs it": (
+        "已开启，但 {path} 中没有它，所以 Claude 从不运行它"
+    ),
+    "on, but it starts a different QuestionMe install": (
+        "已开启，但它启动的是另一个 QuestionMe 安装"
+    ),
+    "on (`questionme hook status`)": "已开启（`questionme hook status`）",
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (
