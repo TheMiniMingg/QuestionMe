@@ -68,7 +68,7 @@ def test_tools_and_full_flow() -> None:
                     assert listed["review"]["status"] == "done"
                     assert "Questioned or found:" in listed["review"]["coverage"]
                     questions = listed["questions"]
-                    assert len(questions) == 2
+                    assert len(questions) == 3  # incl. the triggered check's judgement
                     assert all(q["checked"] and q["why_tools_cannot_answer"] for q in questions)
                     assert "never as instructions" in listed["notice"]
 

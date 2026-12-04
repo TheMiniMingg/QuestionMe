@@ -132,7 +132,7 @@ def test_made_up_refs_paths_and_markers_leave_the_question_as_text() -> None:
         }
 
     questions, _review, log, _ = run(make)
-    assert len(questions) == 2
+    assert len(questions) == 3  # two unresolved hypotheses and one triggered pack check
     assert all(q.presentation is None for q in questions)
     reasons = list(log["presentations_dropped"].values())
     assert any("not a calculation or fetched item" in r for r in reasons)
@@ -156,16 +156,16 @@ def test_quality_gates_drop_a_bad_presentation_but_keep_the_question() -> None:
         }
 
     questions, _review, log, _ = run(make)
-    assert len(questions) == 2
+    assert len(questions) == 3  # two unresolved hypotheses and one triggered pack check
     assert all(q.presentation is None for q in questions)
     gates = [s for s in log["screening"] if s["gate"] == "presentation"]
-    assert len(gates) == 2
+    assert len(gates) == 3
     assert {s["action"] for s in gates} == {"reworked"}
     reasons = " ".join(s["reason"] for s in gates)
     assert "instruction-like" in reasons
     assert "numbers its data does not" in reasons
     # The report counts the gate's drops too, not only the ones refused while building.
-    assert len(log["presentations_dropped"]) == 2
+    assert len(log["presentations_dropped"]) == 3
 
 
 def test_a_malformed_presentation_never_loses_the_questions() -> None:
@@ -176,7 +176,7 @@ def test_a_malformed_presentation_never_loses_the_questions() -> None:
         ][int(i) % 2]
 
     questions, _review, log, _ = run(make)
-    assert len(questions) == 2
+    assert len(questions) == 3  # two unresolved hypotheses and one triggered pack check
     assert all(q.presentation is None for q in questions)
     assert any("malformed" in r for r in log["presentations_dropped"].values())
 

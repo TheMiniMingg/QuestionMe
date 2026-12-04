@@ -183,7 +183,10 @@ class QualityGates:
         self, ctx: ReviewContext, gate: GateAssessment, candidates: Sequence[Question]
     ) -> ScreenResult:
         result = ScreenResult()
-        unresolved = {h.id: h for h in ctx.unresolved_hypotheses()}
+        unresolved = {h.id: h for h in ctx.askable_hypotheses()}
+        # Triggered pack checks: their tools settled the problem (a finding); the question is
+        # the judgement the check leaves for the user, which no tool can answer.
+        judgement = {h.id for h in ctx.triggered_checks()}
         evidence_ids = {e.id for e in ctx.evidence}
         verified_ids = {e.id for e in ctx.evidence if e.verification is not None}
         calc_refs = self._calc_refs()
@@ -221,7 +224,7 @@ class QualityGates:
                     QualityGate.LINKAGE,
                     GateAction.DROPPED,
                     q,
-                    "does not ask about an unresolved hypothesis; settled ones are findings",
+                    "does not ask about an unresolved hypothesis or a triggered pack check",
                 )
                 continue
             # understanding ------------------------------------------------------------
@@ -343,7 +346,7 @@ class QualityGates:
                 )
                 continue
             # self-answerable ----------------------------------------------------------
-            if hyp is not None:
+            if hyp is not None and hyp.id not in judgement:
                 plan = await self._self_answer_plan(ctx, hyp, q)
                 if plan:
                     if self._may_reinvestigate(hyp.id):

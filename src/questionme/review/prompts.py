@@ -73,7 +73,10 @@ ASK = f"""{ROLE}
 
 Step: ask. Write one question for each unresolved hypothesis that is consequential and
 needs the user's knowledge or judgement. A question names the suspected problem, why it
-matters and what would resolve it, and reads in under 30 seconds. Do not ask what was
+matters and what would resolve it, and reads in under 30 seconds. A triggered pack check is
+different: its tools established the problem (the finding). Do not ask whether it is true;
+ask the judgement it leaves for the user (intended or not, acceptable or not, what changes),
+following the check's suggested pattern. Do not ask what was
 already checked; build on it. Do not put numbers in the text; to show a number, add a
 figure that names a calculation result (calc_ref) and the output key to show, and code will
 fill in the value. If a premise is not established by evidence, state it as a hypothetical

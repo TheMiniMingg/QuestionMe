@@ -21,9 +21,9 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 uv tool install git+https://github.com/TheMiniMingg/QuestionMe   # installs `questionme`
 ```
 
-To pin a release, add its tag: `git+https://github.com/TheMiniMingg/QuestionMe@v0.0.1`.
-`v0.0.1` is the first tag and predates most of what this page describes, so install from
-`main` until the next tag.
+To pin a release, add its tag, for example
+`git+https://github.com/TheMiniMingg/QuestionMe@v0.1.1`. Tags before `v0.1.1` predate the
+second full audit's fixes.
 
 For development, clone it instead:
 
@@ -97,8 +97,10 @@ A review is an iterative, evidence-driven loop, not a pipeline:
 3. **Investigate:** check the most consequential ones first, with connectors and tested
    calculations. Every number comes from code, not the model.
 4. **Revise:** a hypothesis is settled only by evidence a tool produced. Settled ones become
-   findings and are never asked.
-5. **Ask:** only what stays unresolved and matters. A question its own tools could answer
+   findings. Whether a finding is true is never asked, but when a topic pack's check finds a
+   problem, the judgement it leaves you (intended or not, acceptable or not) is asked, with
+   the finding shown as evidence.
+5. **Ask:** only what stays unresolved and matters, plus those judgements. A question its own tools could answer
    goes back to investigation instead of to you. Quick reviews ask 3 to 5 questions.
 
 Questions come labelled and categorized (logic flaw, edge case, assumption, data quality,

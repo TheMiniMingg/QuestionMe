@@ -504,9 +504,14 @@ STALENESS_REF = re.compile(r'"calc_ref": "(calc:[0-9a-f]+)", "function": "data.f
 
 def _ask(r: ModelRequest) -> Mapping[str, Any]:
     out = dict(DEFAULTS["ask"](r))
-    ref = STALENESS_REF.search(prompt_of(r))
-    for q in out["questions"]:
-        if ref and "DATA-INT-002" in prompt_of(r):
+    prompt = prompt_of(r)
+    ref = STALENESS_REF.search(prompt)
+    # The question about the DATA-INT-002 hypothesis: the one whose block names the check.
+    starts = sorted((prompt.find(str(q["hypothesis_id"])), q) for q in out["questions"])
+    at = prompt.find("DATA-INT-002")
+    owner = [q for pos, q in starts if 0 <= pos <= at][-1:] if at >= 0 else []
+    for q in owner:
+        if ref:
             q["figures"] = [
                 {
                     "label": "largest feed gap (days)",

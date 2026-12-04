@@ -593,9 +593,7 @@ class ReviewLoop:
             gate = self._gate(ctx)
             if gate.holds_loop:
                 return await self._finish_clarifying(ctx, gate, stop=stop)
-            asked = [
-                h for h in ctx.unresolved_hypotheses() if h.stake_severity is not Severity.INFO
-            ]
+            asked = [h for h in ctx.askable_hypotheses() if h.stake_severity is not Severity.INFO]
             try:
                 candidates = await engine.asker.ask(ctx, asked) if asked else []
             except (StepError, BudgetExhaustedError) as exc:
