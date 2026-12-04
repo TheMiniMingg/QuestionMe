@@ -55,6 +55,8 @@ class WorkedRequest(RequestModel):
     mark: list[str] = Field(default_factory=list, max_length=4)
     """Output keys the question is about."""
     grid: GridRequest | None = None
+    labels: dict[str, str] | None = None
+    """Names to show for input and output keys ("max_drawdown" -> "Largest drawdown")."""
 
 
 class Item(SpecModel):
@@ -79,6 +81,11 @@ class WorkedSpec(SpecModel):
     inputs: list[Item]
     outputs: list[Item]
     grid: Grid | None = None
+    labels: dict[str, str] = Field(default_factory=dict)
+
+    def name(self, key: str) -> str:
+        """An input or output as it is shown: its label when it has one."""
+        return self.labels.get(key, key)
 
 
 def _fmt(v: Cell) -> str:
@@ -121,7 +128,8 @@ class WorkedExampleHandler(FormatHandler):
         '{"ref": calc ref (or a fetched item for a grid), "inputs": [key]|null, "outputs": '
         '[key]|null, "mark": [output keys in question], "grid": null | {"path": path to rows '
         'of numbers, "rows": path to row labels|null, "columns": path to column labels|null, '
-        '"row_label": str, "column_label": str, "mark": [{"row": i, "col": j}]}}'
+        '"row_label": str, "column_label": str, "mark": [{"row": i, "col": j}]}, "labels": '
+        "{key: name}|null (names in the question's language for keys named like code fields)}"
     )
     request_model = WorkedRequest
     spec_model = WorkedSpec
@@ -154,6 +162,11 @@ class WorkedExampleHandler(FormatHandler):
             inputs=inputs,
             outputs=outputs,
             grid=grid,
+            labels={
+                k: str(v)[:40]
+                for k, v in (req.labels or {}).items()
+                if v and k in {i.key for i in [*inputs, *outputs]}
+            },
         )
         return Resolved(spec=spec, refs=[source.ref])
 
@@ -195,11 +208,11 @@ class WorkedExampleHandler(FormatHandler):
             else tr("Worked example from {source}.", source=s.source)
         ]
         if s.inputs:
-            items = item_sep().join(f"{i.key} = {_fmt(i.value)}" for i in s.inputs)
+            items = item_sep().join(f"{s.name(i.key)} = {_fmt(i.value)}" for i in s.inputs)
             lines.append(tr("Inputs: {items}.", items=items))
         if s.outputs:
             items = item_sep().join(
-                f"{'>> ' if o.marked else ''}{o.key} = {_fmt(o.value)}" for o in s.outputs
+                f"{'>> ' if o.marked else ''}{s.name(o.key)} = {_fmt(o.value)}" for o in s.outputs
             )
             lines.append(tr("Outputs: {items}.", items=items))
         if s.grid:
@@ -229,7 +242,8 @@ class WorkedExampleHandler(FormatHandler):
 
     def model_texts(self, spec: Any) -> list[str]:
         s: WorkedSpec = spec
-        return [s.grid.row_label, s.grid.column_label] if s.grid else []
+        grid = [s.grid.row_label, s.grid.column_label] if s.grid else []
+        return [*grid, *s.labels.values()]
 
     def size(self, spec: Any) -> tuple[float, float]:
         s: WorkedSpec = spec
@@ -261,8 +275,8 @@ class WorkedExampleHandler(FormatHandler):
     @staticmethod
     def _draw_items(s: WorkedSpec, ax: Any) -> None:
         ax.axis("off")
-        rows = [[tr(KIND_INPUT), i.key, _fmt(i.value)] for i in s.inputs] + [
-            [tr(KIND_OUTPUT), o.key, _fmt(o.value)] for o in s.outputs
+        rows = [[tr(KIND_INPUT), s.name(i.key), _fmt(i.value)] for i in s.inputs] + [
+            [tr(KIND_OUTPUT), s.name(o.key), _fmt(o.value)] for o in s.outputs
         ]
         table = ax.table(
             cellText=[[a, style.short(b, 30), style.short(c, 24)] for a, b, c in rows],
@@ -330,7 +344,7 @@ class WorkedExampleHandler(FormatHandler):
         if s.inputs or s.outputs:
             rows = "".join(
                 f'<tr class="{"markrow" if i.marked else ""}"><th>{html.escape(tr(kind))}</th>'
-                f"<td>{html.escape(i.key)}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
+                f"<td>{html.escape(s.name(i.key))}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
                 for kind, items in ((KIND_INPUT, s.inputs), (KIND_OUTPUT, s.outputs))
                 for i in items
             )

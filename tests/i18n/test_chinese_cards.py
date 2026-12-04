@@ -232,3 +232,34 @@ def test_trade_questions_name_their_comparison_rows_in_chinese() -> None:
         assert "quantity" not in html
         assert "看跌" in html
         assert ">put<" not in html
+
+
+def test_table_columns_can_be_named_for_readers() -> None:
+    data, refs = sources()
+    request = requests(refs)["table"] | {
+        "labels": {"fill_price": "成交价", "model_price": "模型价", "nope": "无此列"}
+    }
+    with use_language("zh-CN"):
+        p = build_presentation(
+            PresentationOut(format="table", title="成交记录", request=request), data
+        )
+        html = render.native_html(p) or ""
+    assert "<th>成交价</th>" in html
+    assert "fill_price" not in html
+    assert "成交价 = " in p.description
+    assert "无此列" not in p.spec["labels"].values()  # only columns the table shows
+    assert p.spec["columns"][-1] != "成交价"  # the data keeps its own names
+
+
+def test_worked_example_keys_can_be_named_for_readers() -> None:
+    data, refs = sources()
+    request = requests(refs)["worked_example"] | {"labels": {"delta": "Delta 值", "price": "价格"}}
+    with use_language("zh-CN"):
+        p = build_presentation(
+            PresentationOut(format="worked_example", title="定价", request=request), data
+        )
+        html = render.native_html(p) or ""
+    assert "价格" in html
+    assert ">delta<" not in html
+    assert ">> Delta 值 = " in p.description
+    assert [o["key"] for o in p.spec["outputs"]] == ["price", "delta"]

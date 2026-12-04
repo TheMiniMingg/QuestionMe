@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime
@@ -320,6 +320,12 @@ def list_sep() -> str:
 def item_sep() -> str:
     """Separator between items that may hold commas themselves (an English semicolon)."""
     return "；" if current() == ZH_CN else "; "
+
+
+def join_sentences(items: Iterable[str]) -> str:
+    """Sentences joined into one line with :func:`item_sep`, each without its own full stop
+    (no "。；" or ".; " between them)."""
+    return item_sep().join(i.removesuffix("。").removesuffix(".") for i in items)
 
 
 def system_language() -> str | None:

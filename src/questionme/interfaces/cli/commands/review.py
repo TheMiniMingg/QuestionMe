@@ -106,9 +106,12 @@ def _print_review(view: dict[str, Any]) -> None:
                 count=len(findings),
             )
         )
+        from questionme.i18n.findings import shown_finding
+
         for f in findings:
             meaning = tr(f["meaning"])
-            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, f["summary"]))
+            summary = shown_finding(f["summary"])
+            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, summary))
     qs = view.get("questions") or []
     if qs:
         typer.echo("\n" + tr("Questions ({count}):", count=len(qs)))
@@ -234,7 +237,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
 
 
 def _print_question(q: dict[str, Any], number: int | None = None) -> None:
-    from questionme.i18n import item_sep, labelled, list_sep, term, tr
+    from questionme.i18n import join_sentences, labelled, list_sep, term, tr
 
     label = tr("hypothetical: ") if q.get("hypothetical_premise") else ""
     lead = f"{number}. " if number is not None else ""
@@ -267,7 +270,7 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     if checked:
         typer.echo(
             "    "
-            + tr("already checked: {items}", items=item_sep().join(c["what"] for c in checked[:3]))
+            + tr("already checked: {items}", items=join_sentences(c["what"] for c in checked[:3]))
         )
     if q.get("why_tools_cannot_answer"):
         typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))

@@ -438,6 +438,7 @@ class WebApp:
         return self._page(tr("Reviews"), table, here="/reviews")
 
     def review(self, review_id: str, flash: str | None = None) -> str | None:
+        from questionme.i18n.findings import shown_finding
         from questionme.review.attention import coverage_line
         from questionme.review.render import EXAMS_HINT, finding_view
 
@@ -462,7 +463,7 @@ class WebApp:
             if findings:
                 items = "".join(
                     f'<li><span class="chip sev-{_e(v["severity"])}">{_e(term(v["severity"]))}'
-                    f"</span> {_e(labelled(tr(v['meaning']), v['summary']))}</li>"
+                    f"</span> {_e(labelled(tr(v['meaning']), shown_finding(v['summary'])))}</li>"
                     for v in (finding_view(f) for f in findings)
                 )
                 heading = _e(tr("Findings, settled by its own tools"))

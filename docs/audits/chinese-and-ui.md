@@ -77,3 +77,47 @@ formats in the text version; those were found here too and are not changed twice
 - A topic pack's own finding ("已查明：Of 3 inputs, 1 became available after…") is still
   shown in English on a Chinese card and in the review's findings list. Round 2 translates
   the 357 finding patterns.
+
+## Round 2
+
+### Fixed
+
+**High**
+
+- *Every topic-pack finding was English on a Chinese card.* A pack check states what its
+  tools established with an English pattern, and that text was shown as "已查明：Of 3
+  inputs, 1 became available after…" under "Already checked", in the review's findings list
+  on the web page and in `questionme reviews <id>`. All 357 patterns now have a Chinese
+  version (`i18n/zh_cn_findings.py`, keyed by the English pattern like the interface
+  catalog). The stored finding stays English, because the review and the model read it; at
+  display time the English sentence is matched back to its pattern and the Chinese pattern is
+  filled with the same values. Numbers are never rewritten; yes/no/not measured become
+  是/否/未测量, and the fixed choices of the 23 text facts (long/short, real/nominal,
+  announced/final...) are named in Chinese. A test fails when a check's English wording
+  changes without its translation.
+
+**Medium**
+
+- *Tables and worked examples showed code field names* (fill_price, model_price, worst,
+  spot) as headings in a Chinese question. Like the comparison in round 1, a table can now
+  name its columns and a worked example its inputs and outputs for readers (`labels`), and
+  the format menu the model reads asks for names in the question's language. The data and
+  every check on it keep the field names.
+
+**Low**
+
+- The terminal's "already checked" line joined full sentences with "。；" (and ".; " in
+  English); each item now drops its own full stop before the join.
+
+### Seen and left as they are
+
+- A plan source's own reason for blocking a plan is shown as the source wrote it, in
+  brackets ("（an Owner set this name to avoid）"): it is quoted data, like a fetched file.
+- Calculation and input names in brackets inside a model's question (earnings_date) are
+  code names, kept on purpose.
+
+### Still open after round 2
+
+- The web page answers an unknown address with a bare "找不到该页面。" and no way back
+  (both languages). Round 3, with the terminal, digest and notifications.
+

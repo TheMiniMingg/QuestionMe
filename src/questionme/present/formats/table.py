@@ -48,6 +48,9 @@ class TableRequest(RequestModel):
     columns: list[str] | None = None
     """For records: which keys to show, in order. For lists: the header names."""
     highlight: list[HighlightRequest] = Field(min_length=1, max_length=10)
+    labels: dict[str, str] | None = None
+    """Headings to show for columns whose names are field names ("fill_price" -> "Fill
+    price"); highlights still name the column itself."""
 
 
 class TableRow(SpecModel):
@@ -69,6 +72,11 @@ class TableSpec(SpecModel):
     total_rows: int
     columns_named_by_model: bool = False
     """True when the rows had no names and the model named the columns (checked as labels)."""
+    labels: dict[str, str] = Field(default_factory=dict)
+
+    def heading(self, column: str) -> str:
+        """A column as it is shown: its label when it has one."""
+        return self.labels.get(column, column)
 
 
 def _fmt(value: Cell) -> str:
@@ -90,7 +98,8 @@ class TableHandler(FormatHandler):
     request_help = (
         '{"ref": ref, "path": path to a list of records or rows, "columns": [str]|null, '
         '"highlight": [{"row": position} | {"where": {"column": value}}, optionally with '
-        '"column": name to highlight one cell] (1 to 10)}'
+        '"column": name to highlight one cell] (1 to 10), "labels": {column: heading}|null '
+        "(headings in the question's language for columns named like code fields)}"
     )
     request_model = TableRequest
     spec_model = TableSpec
@@ -161,16 +170,17 @@ class TableHandler(FormatHandler):
             highlights=highlights,
             total_rows=len(matrix),
             columns_named_by_model=named_by_model,
+            labels={k: str(v)[:40] for k, v in (req.labels or {}).items() if k in keys and v},
         )
         return Resolved(spec=spec, refs=[data.canonical(req.ref)])
 
     def model_texts(self, spec: Any) -> list[str]:
         s: TableSpec = spec
-        return list(s.columns) if s.columns_named_by_model else []
+        return [*(s.columns if s.columns_named_by_model else []), *s.labels.values()]
 
     def describe(self, spec: Any) -> str:
         s: TableSpec = spec
-        columns = list_sep().join(s.columns)
+        columns = list_sep().join(s.heading(c) for c in s.columns)
         lines = [
             tr(
                 "Table of {total} rows with columns {columns} ({shown} shown).",
@@ -193,13 +203,14 @@ class TableHandler(FormatHandler):
                     tr(
                         "Highlighted cell: row {row}, {column} = {value}.",
                         row=h.row + 1,
-                        column=s.columns[h.column],
+                        column=s.heading(s.columns[h.column]),
                         value=_fmt(row.cells[h.column]),
                     )
                 )
             else:
                 cells = item_sep().join(
-                    f"{c} = {_fmt(v)}" for c, v in zip(s.columns, row.cells, strict=False)
+                    f"{s.heading(c)} = {_fmt(v)}"
+                    for c, v in zip(s.columns, row.cells, strict=False)
                 )
                 lines.append(tr("Highlighted row {row}: {cells}.", row=h.row + 1, cells=cells))
         return "\n".join(lines)
@@ -215,7 +226,7 @@ class TableHandler(FormatHandler):
         cells = [[style.short(_fmt(v), 22) for v in r.cells] for r in s.rows]
         table = ax.table(
             cellText=cells,
-            colLabels=[style.short(c, 18) for c in s.columns],
+            colLabels=[style.short(s.heading(c), 18) for c in s.columns],
             rowLabels=[str(r.index + 1) for r in s.rows],
             loc="upper center",
             bbox=(0.0, 0.0, 1.0, 1.0),
@@ -243,7 +254,7 @@ class TableHandler(FormatHandler):
     def html(self, spec: Any) -> str:
         s: TableSpec = spec
         marks = {(h.row, h.column) for h in s.highlights}
-        head = "".join(f"<th>{html.escape(c)}</th>" for c in s.columns)
+        head = "".join(f"<th>{html.escape(s.heading(c))}</th>" for c in s.columns)
         body: list[str] = []
         last = -1
         for r in s.rows:
