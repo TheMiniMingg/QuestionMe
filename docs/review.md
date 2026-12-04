@@ -342,9 +342,11 @@ claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
 | `get_review` | One review in full |
-| `show_question` | One question with its picture (PNG) and text version |
+| `show_question` | One question with its picture (chart, table, timeline...) as an image, its text version, a page you can open, and where it points (files with line numbers, pages, data series); see [question-formats.md](question-formats.md) |
 | `respond` | Records a **proposal** (Claude cannot tap for you); where the app can show a form, it asks you to confirm in one click, which makes it your own response |
 | `cancel_review` | Stops a queued or running review |
+| `log_problem` | Records a problem you hit and suggests earlier questions that may have named it; see [memory.md](memory.md#problems) |
+| `list_problems` | Logged problems, newest first, and whether an earlier question named each one |
 
 Every question these tools return carries `where` (each place it points at: kind, label,
 link, local `path:line`, lines, revision, why it is listed and an `editor_url`) and, when

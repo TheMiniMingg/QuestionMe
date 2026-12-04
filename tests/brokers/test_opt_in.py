@@ -264,6 +264,17 @@ def test_cli_enable_asks_first_and_no_leaves_it_off(tmp_path: Path) -> None:
     assert service.load_trade_settings().enabled is True
 
 
+def test_webull_sign_in_without_keys_names_a_command_that_exists() -> None:
+    """Roadmap coverage audit, round 2: the message pointed at `questionme keys set`, which
+    does not exist."""
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    result = runner.invoke(app, ["trades", "webull-signin", "wb"])
+    assert result.exit_code == 2
+    assert "questionme keys" not in result.output
+    assert "`questionme trades enable wb --kind webull_mcp`" in result.output
+
+
 def test_cli_refuses_to_read_while_off(tripwires: list[str]) -> None:
     for args in (
         ["sync"],
