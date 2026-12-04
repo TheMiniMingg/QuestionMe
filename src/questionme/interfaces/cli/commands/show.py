@@ -34,7 +34,13 @@ def _open(path: str) -> None:
 
 
 def show(
-    question_id: Annotated[str | None, typer.Argument(help="The question to show.")] = None,
+    question_id: Annotated[
+        str | None,
+        typer.Argument(
+            help="The question to show: its number in the last `questionme questions` list, "
+            "its id, or a unique part of its id."
+        ),
+    ] = None,
     review_id: Annotated[
         str | None, typer.Option("--review", help="Write one page for a whole review.")
     ] = None,
@@ -70,6 +76,9 @@ def show(
                 _open(str(page))
             return
         assert question_id is not None
+        from questionme.interfaces.cli.commands.review import resolve_question_ref
+
+        question_id = resolve_question_ref(store, question_id)
         q = store.questions.get(question_id)
         if q is None:
             raise typer.BadParameter(tr("no question {id}", id=question_id))

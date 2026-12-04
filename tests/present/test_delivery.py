@@ -197,3 +197,14 @@ def test_cli_show_writes_files_and_prints_the_text_version(isolated_data_dir: Pa
     listed = runner.invoke(app, ["questions", "--review", rv.id])
     assert "shown as a code excerpt:" in listed.output
     assert f"questionme show {q.id}" in listed.output
+
+    # Like `respond`, it takes the number from the last list or a unique part of the id.
+    by_number = runner.invoke(app, ["show", "1"])
+    assert by_number.exit_code == 0, by_number.output
+    assert ">> 4 |" in by_number.output
+    by_part = runner.invoke(app, ["show", q.id[-8:]])
+    assert by_part.exit_code == 0, by_part.output
+    assert ">> 4 |" in by_part.output
+    unknown = runner.invoke(app, ["show", "99"])
+    assert unknown.exit_code != 0
+    assert "no question 99 in your last list" in unknown.output

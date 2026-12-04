@@ -227,6 +227,47 @@ def register_claude_desktop(path: Path | None = None) -> Registration:
     return Registration("Claude desktop app", state, N_("restart the app to load it"))
 
 
+def unregister_claude_code(*, claude: str | None = None, run: Runner | None = None) -> Registration:
+    """Remove the entry setup added to Claude Code (user scope)."""
+    run = run or _run  # looked up now, so a test can replace it
+    claude = claude or find_claude_cli()
+    if claude is None:
+        return Registration("Claude Code", "not_installed", "the `claude` command was not found")
+    registered, _argv = claude_code_registration(claude=claude, run=run)
+    if not registered:
+        return Registration("Claude Code", "already", N_("QuestionMe was not added"))
+    try:
+        run([claude, "mcp", "remove", "--scope", "user", SERVER_NAME])
+    except (OSError, subprocess.SubprocessError) as exc:
+        return Registration("Claude Code", "failed", f"{type(exc).__name__}: {exc}")
+    if claude_code_registration(claude=claude, run=run)[0]:
+        # Added in a project or local scope by hand; those are the user's to remove.
+        return Registration(
+            "Claude Code",
+            "failed",
+            tr("still added in another scope: `claude mcp remove {name}`", name=SERVER_NAME),
+        )
+    return Registration("Claude Code", "updated", N_("removed"))
+
+
+def unregister_claude_desktop(path: Path | None = None) -> Registration:
+    """Remove ``mcpServers.questionme`` from the desktop app's config file."""
+    path = path or desktop_config_path()
+    if not desktop_mentions(path):
+        return Registration("Claude desktop app", "already", N_("QuestionMe was not added"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["mcpServers"][SERVER_NAME]
+        _write_json(path, data)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return Registration(
+            "Claude desktop app",
+            "failed",
+            tr("could not write {path}: {error}", path=path, error=type(exc).__name__),
+        )
+    return Registration("Claude desktop app", "updated", N_("removed; restart the app"))
+
+
 def _write_json(path: Path, data: dict[str, object]) -> None:
     """Write atomically, keeping the file's permissions."""
     mode = path.stat().st_mode & 0o777 if path.exists() else 0o600

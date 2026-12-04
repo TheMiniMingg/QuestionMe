@@ -15,7 +15,11 @@ def register(app: typer.Typer) -> None:
 
 def doctor(
     online: Annotated[
-        bool, typer.Option("--online", help="Also make one read from Mingstreet.")
+        bool,
+        typer.Option(
+            "--online",
+            help="Also check GitHub for a newer release and make one read from Mingstreet.",
+        ),
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:

@@ -123,22 +123,24 @@ Things to know about WSL (not yet tested there, so tell us what you find):
 Run the one-line install again. It replaces the installed version with the latest release,
 or with the newest `main` when your copy came from `main` (a release is older than `main`;
 `QUESTIONME_VERSION=<tag>` moves you to one). Setup skips everything that is already done.
-With uv directly, run the same `uv tool install` command with the new tag. Your questions,
-answers and settings stay in your data folder and are not touched.
+Packages you added to QuestionMe's environment from a folder, such as a private plan source,
+are added back after the update. `questionme doctor --online` says when a newer release is
+out. With uv directly, run the same `uv tool install` command
+with the new tag (that drops added packages). Your questions, answers and settings stay in
+your data folder and are not touched.
 
 ## Uninstalling
 
 ```sh
-questionme schedule uninstall              # stop the background jobs
-questionme backup unschedule               # stop scheduled backups, if you set them up
-claude mcp remove --scope user questionme  # if setup added it to Claude Code
-uv tool uninstall questionme               # or: pipx uninstall questionme
+questionme uninstall            # removes the scheduler, scheduled backups and the Claude entries
+uv tool uninstall questionme    # or: pipx uninstall questionme
 ```
 
-Run the `questionme` lines before `uv tool uninstall`, which removes the command. Setup
-also adds a `questionme` entry under `mcpServers` in the Claude desktop app's
-`claude_desktop_config.json`; remove that entry if you added QuestionMe there. Your data
-folder (`questionme info` shows where) and the keychain entries under the service name
+`questionme uninstall` undoes what setup changed outside the data folder: the background
+scheduler, a backup job (`questionme backup schedule`), the entry in Claude Code and the
+one in the Claude desktop app's `claude_desktop_config.json` (restart the app afterwards).
+It asks first, and ends with the command that removes QuestionMe itself. Your data folder
+(`questionme info` shows where) and the keychain entries under the service name
 `questionme` are kept until you delete them; [costs.md](costs.md#removing-it-completely)
 says how. To stop it for a while instead, `questionme pause`.
 

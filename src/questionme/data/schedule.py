@@ -81,9 +81,10 @@ def install(
     *,
     home: Path | None = None,
     platform: str | None = None,
-    runner: Runner = _run,
+    runner: Runner | None = None,
     dry_run: bool = False,
 ) -> ScheduleResult:
+    runner = runner or _run  # looked up now, so a test can replace it
     home = home or Path.home()
     plat = _platform(platform)
     base = data_dir()
@@ -161,8 +162,9 @@ def install(
 
 
 def uninstall(
-    *, home: Path | None = None, platform: str | None = None, runner: Runner = _run
+    *, home: Path | None = None, platform: str | None = None, runner: Runner | None = None
 ) -> ScheduleResult:
+    runner = runner or _run  # looked up now, so a test can replace it
     home = home or Path.home()
     plat = _platform(platform)
     result = ScheduleResult(plat)

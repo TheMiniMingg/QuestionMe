@@ -169,20 +169,15 @@ backups, which call no model.
 ### Removing it completely
 
 ```sh
-questionme pause                               # nothing new starts while you remove it
-questionme schedule uninstall                  # remove the background scheduler
-questionme backup unschedule                   # remove the backup schedule, if set
-questionme info                                # note the data folder's path
-claude mcp remove --scope user questionme      # if setup added it to Claude Code
+questionme uninstall                           # the scheduler, backup job and Claude entries
 uv tool uninstall questionme                   # or: pipx uninstall questionme
 ```
 
-Then, if you want nothing left behind:
+`questionme uninstall` names your data folder before it ends. Then, if you want nothing
+left behind:
 
-* **The Claude desktop app**: remove the `questionme` entry under `mcpServers` in
-  `claude_desktop_config.json`.
 * **Your data** (reviews, questions, answers, cost records): delete the data folder that
-  `questionme info` showed, and any backup folder you set.
+  `questionme uninstall` (or `questionme info`) showed, and any backup folder you set.
 * **Keys and sign-ins** are in the system keychain under the service name `questionme`. On
   macOS, open Keychain Access and delete every item named `questionme`, or run
   `while security delete-generic-password -s questionme >/dev/null 2>&1; do :; done`. On

@@ -44,7 +44,7 @@ instruction, or when a number in a label is not in the data or the cited evidenc
 | Surface | What you get |
 |---|---|
 | Stored question | `Question.presentation`: format, title, plain-text description, `mark_note`, the resolved spec and its sources |
-| CLI | `questionme review` prints the description under each question; `questionme show <id> [--open]` writes the picture and page; `questionme show --review <id>` writes one page for a whole review |
+| CLI | `questionme review` prints the description under each question; `questionme show <number or id> [--open]` (the number from the last `questionme questions` list) writes the picture and page; `questionme show --review <id>` writes one page for a whole review |
 | MCP | `show_question` returns the question as JSON plus the picture as PNG image content |
 | Digest and notification files | "Shown as a chart: <title>", the text version in a quoted block, and a link to the page with the picture (`write_visuals`), plus `questionme show <id> --open` |
 | Local web page (`questionme open`) | the picture or native table under the question (`questionme.present.html.question_fragment`), its text version one click away, and the data it came from |

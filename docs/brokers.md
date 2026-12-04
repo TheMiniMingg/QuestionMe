@@ -163,8 +163,10 @@ there), editable so that pulling the plugin's repository updates it:
 uv pip install --python "$(uv tool dir)/questionme/bin/python" --no-deps -e /path/to/plugin
 ```
 
-Updating QuestionMe rebuilds that environment and removes the plugin; `questionme doctor`
-then says the plan source is not installed. Run the same command again.
+Updating QuestionMe rebuilds that environment. The one-line install notes plugins installed
+from a folder this way before it rebuilds, and adds them back afterwards. Updating another
+way (`uv tool install --force`, for example) removes the plugin; `questionme doctor` then
+says the plan source is not installed. Run the same command again.
 `context.fetch` reads connector locators (an MCP tool, for example) read-only. A private
 package can add one for its own research tool's picks, signals and journal.
 

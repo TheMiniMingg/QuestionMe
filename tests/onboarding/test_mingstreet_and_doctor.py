@@ -149,6 +149,47 @@ def test_doctor_names_one_fix_for_each_problem(tmp_path: Path) -> None:
             assert check.fix or check.name in ("Model key",), check
 
 
+def test_doctor_shows_the_version_and_online_says_when_a_newer_release_is_out(
+    tmp_path: Path,
+) -> None:
+    from questionme import __version__
+    from questionme.onboarding.install import INSTALL_COMMAND, release_number
+
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+
+    def version(source: str | None, latest: str | None, *, online: bool) -> doctor.Check:
+        checks = doctor.run_checks(
+            _ctx(
+                tmp_path,
+                settings,
+                online=online,
+                installed_from=lambda: source,
+                latest_release=lambda: latest,
+            )
+        )
+        return _by_name(checks)["Version"]
+
+    offline = version("v0.1.2", "v9.0.0", online=False)
+    assert offline.state == "ok"
+    assert offline.detail == f"{__version__} (installed from v0.1.2)"
+    older = version("v0.1.2", "v0.2.0", online=True)
+    assert older.state == "warn"
+    assert "a newer release, v0.2.0, is out" in older.detail
+    assert older.fix is not None
+    assert INSTALL_COMMAND in older.fix
+    # Up to date, from main or a folder, or GitHub could not be read: nothing to do.
+    assert version("v0.2.0", "v0.2.0", online=True).state == "ok"
+    assert version("main", "v0.2.0", online=True).state == "ok"
+    assert version("a local folder", "v0.2.0", online=True).state == "ok"
+    assert version("v0.1.2", None, online=True).state == "ok"
+    assert version(None, "v0.2.0", online=True).detail == __version__
+
+    assert release_number("v0.10.1") == (0, 10, 1)
+    assert release_number("v0.10.1") > release_number("v0.9.9")  # type: ignore[operator]
+    assert release_number("main") is None
+    assert release_number("3145326") is None  # a commit, even one of digits only
+
+
 def test_doctor_does_not_send_you_round_to_setup_without_a_claude_app(tmp_path: Path) -> None:
     """With neither Claude Code nor the desktop app installed, setup has nothing to add
     QuestionMe to, so "run setup" would only go round: say how to use it without Claude."""

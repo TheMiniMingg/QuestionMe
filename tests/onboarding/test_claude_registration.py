@@ -116,3 +116,73 @@ def test_uvx_environments_count_as_ephemeral() -> None:
     assert ephemeral_install("/Users/x/Library/Caches/uv/builds-v0/.tmp/bin/python")
     assert not ephemeral_install("/Users/x/.local/share/uv/tools/questionme/bin/python")
     assert not ephemeral_install("/Users/x/code/QuestionMe/.venv/bin/python")
+
+
+# -- questionme uninstall --------------------------------------------------------------------
+
+
+def test_unregistering_removes_only_questionme(tmp_path: Path) -> None:
+    fake = FakeClaude([*questionme_argv(), "mcp"])
+    reg = cl.unregister_claude_code(claude="claude", run=fake)
+    assert reg.state == "updated"
+    assert fake.registered is None
+    assert ["claude", "mcp", "remove", "--scope", "user", "questionme"] in fake.calls
+    assert cl.unregister_claude_code(claude="claude", run=fake).state == "already"
+
+    path = tmp_path / "claude_desktop_config.json"
+    path.write_text(
+        json.dumps({"mcpServers": {"questionme": {"command": "/x"}, "other": {"command": "/y"}}})
+    )
+    assert cl.unregister_claude_desktop(path).state == "updated"
+    assert json.loads(path.read_text()) == {"mcpServers": {"other": {"command": "/y"}}}
+    assert cl.unregister_claude_desktop(path).state == "already"
+    assert cl.unregister_claude_desktop(tmp_path / "missing" / "config.json").state == "already"
+
+
+def test_uninstall_removes_what_setup_added_and_keeps_the_data(
+    isolated_data_dir: Path, monkeypatch
+) -> None:
+    import sys
+
+    from typer.testing import CliRunner
+
+    from questionme.data import schedule as backup_schedule
+    from questionme.interfaces.cli.app import build_app
+    from questionme.schedule import install as scheduler
+
+    home = Path.home()  # the tests' own home folder (conftest)
+    if sys.platform == "darwin":
+        agent = scheduler.launchd_path(home)
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        agent.write_text("<plist/>")
+    else:
+        unit_dir = scheduler.systemd_dir(home)
+        unit_dir.mkdir(parents=True, exist_ok=True)
+        for name, text in scheduler.systemd_units().items():
+            (unit_dir / name).write_text(text)
+    assert scheduler.installed(home=home) is not None
+    desktop = cl.desktop_config_path(home)
+    desktop.parent.mkdir(parents=True, exist_ok=True)
+    desktop.write_text(json.dumps({"mcpServers": {"questionme": {"command": "/x"}}}))
+    fake = FakeClaude([*questionme_argv(), "mcp"])
+    monkeypatch.setattr(cl, "find_claude_cli", lambda home=None: "claude")
+    monkeypatch.setattr(cl, "_run", fake)
+
+    runner = CliRunner()
+    app = build_app(plugins=False)
+    refused = runner.invoke(app, ["uninstall"], input="n\n")
+    assert refused.exit_code == 1
+    assert "Nothing was removed" in refused.output
+    assert scheduler.installed(home=home) is not None
+
+    out = runner.invoke(app, ["uninstall", "--yes"])
+    assert out.exit_code == 0, out.output
+    assert scheduler.installed(home=home) is None
+    assert backup_schedule.installed(home=home) is None
+    assert fake.registered is None
+    assert json.loads(desktop.read_text()) == {"mcpServers": {}}
+    assert "Scheduler: removed" in out.output
+    assert "Scheduled backups: were not set up" in out.output
+    assert "Claude desktop app: removed; restart the app" in out.output
+    assert str(isolated_data_dir) in out.output  # the data folder is kept, and named
+    assert "Last step, which removes the command itself:" in out.output

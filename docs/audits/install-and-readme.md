@@ -60,3 +60,47 @@ Severity is the impact on a user before the fix.
   Mingstreet one. Doctor says so and its `install` puts it back (round 3).
 - The README's Layout leaves out `data`, `i18n`, `jobs`, `memory`, `onboarding`, `privacy`
   and `replay` (round 2, with the README update).
+
+## Round 2: the README
+
+[#89](https://github.com/TheMiniMingg/QuestionMe/pull/89), on `main`.
+
+### Checked and working
+
+- The install line and the key points are still at the very top, and the example questions
+  name nothing Mingstreet-related.
+- Every number in the two Chinese example questions is computed from the example projects
+  by the same test that checks the English ones, so they cannot drift from the data.
+- The README renders cleanly with a CommonMark and tables renderer, the Chinese section
+  included, and its `#简体中文` anchor works.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | README | There was no Chinese explanation for people who scroll past the English. | A Simplified Chinese section after the English: what QuestionMe is, installing (with `--language zh-CN`, and a proxy or PyPI mirror when downloads are slow), setup, choosing a model, the examples, using it on your own work, answering, two example questions, the Chinese interface, costs, exams, trade reading, data and privacy, and status. A link at the top points to it. |
+| 2 | Low | README | The key points left out the spend caps, `pause` and the Chinese interface. | A "Spending you control" point, and the language in "Use it where you work". |
+| 3 | Low | README | The Layout left out seven packages. | It lists every package. |
+
+## Round 3: updating, removing and finding your way back
+
+Walked as a user who has used QuestionMe for a while: an update over a private plan source,
+`show` with the number from `questionme questions`, doctor before and after an update, and
+removing it.
+
+### Checked and working
+
+- `questionme doctor --online` against the real GitHub releases page reads the latest
+  release (v0.1.2 today) and compares it with the installed one.
+- `questionme uninstall` in a new home folder with the scheduler, a backup job and both
+  Claude entries in place removes all four, keeps the data folder and the keychain items,
+  and says so.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | Installer | Updating with the one-line install, as the README says, rebuilt QuestionMe's environment and removed every package added to it from a folder, such as a private plan source, checks or jobs. Nothing said so until the next `doctor`. | The installer notes those packages before it installs and adds each back afterwards (editable ones stay editable), saying which. CI installs an add-on, updates, and checks it is still there. |
+| 2 | Medium | Removing | Removing QuestionMe took five manual steps; missing one left a launchd or systemd job, or a Claude entry, pointing at a command that is gone. | `questionme uninstall` removes the scheduler, the backup job and both Claude entries, asks first, keeps the data and keys, and ends with the command that removes QuestionMe itself. [install.md](../install.md) and [costs.md](../costs.md) use it. |
+| 3 | Low | Show | `questionme show` took only a question id, while `questions` lists numbers and `respond 2 up` takes them. `show 2` said there was no such question. | `show` takes the number, the id or a unique part of it, like `respond`. |
+| 4 | Low | Doctor | Doctor did not say which version was installed or where from, so "a command in the README is missing" had no first clue. | Its first line is the version and source; with `--online` it also says when a newer release is out and how to update. |

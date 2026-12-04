@@ -886,8 +886,34 @@ MESSAGES: dict[str, str] = {
     "running in the background (progress: {log}; `questionme exams` shows results)": (
         "正在后台运行（进度：{log}；用 `questionme exams` 查看结果）"
     ),
+    # -- Uninstall -----------------------------------------------------------------------
+    "Remove QuestionMe's background jobs and its entries in Claude? Your data folder and "
+    "keychain items are kept.": (
+        "要移除 QuestionMe 的后台任务以及它在 Claude 中的条目吗？"
+        "你的数据文件夹和钥匙串中的条目会保留。"
+    ),
+    "Nothing was removed.": "没有移除任何内容。",
+    "Scheduled backups": "定时备份",
+    "removed": "已移除",
+    "removed; restart the app": "已移除；请重启应用",
+    "was not installed": "原本就没有安装",
+    "were not set up": "原本就没有设置",
+    "not installed here": "这台电脑上没有安装",
+    "QuestionMe was not added": "原本就没有添加 QuestionMe",
+    "still added in another scope: `claude mcp remove {name}`": (
+        "在其他作用域中仍有添加：`claude mcp remove {name}`"
+    ),
+    "Kept: your data folder ({folder}) and the keychain items under the service name "
+    "questionme. docs/costs.md (Removing it completely) says how to delete them.": (
+        "已保留：你的数据文件夹（{folder}），以及钥匙串中服务名为 questionme 的条目。"
+        "删除方法见 docs/costs.md 的 Removing it completely 一节。"
+    ),
+    "Last step, which removes the command itself: {command}": (
+        "最后一步，移除这个命令本身：{command}"
+    ),
     # -- Doctor --------------------------------------------------------------------------
     "doctor|Reviews": "评审",
+    "Version": "版本",
     "Data folder": "数据文件夹",
     "Model key": "模型密钥",
     "Mingstreet": "Mingstreet",
@@ -964,6 +990,8 @@ MESSAGES: dict[str, str] = {
         "以下应用启动的是另一个 QuestionMe 安装：{apps}"
     ),
     "added to {apps}": "已添加到 {apps}",
+    "{version}; a newer release, {newest}, is out": "{version}；已有更新的版本 {newest}",
+    "run the one-line install again: {command}": "再运行一次一键安装命令：{command}",
     "QuestionMe is not added to Claude, so you cannot ask for reviews or answer there": (
         "QuestionMe 还没有添加到 Claude，所以无法在 Claude 中发起评审或回答问题"
     ),
@@ -2666,9 +2694,10 @@ MESSAGES: dict[str, str] = {
     ),
     "on, but every source is turned off": "已开启，但所有来源都已关闭",
     "on for {names}; plan source {missing} is not installed in QuestionMe's environment, so its "
-    "plans are not compared (updating QuestionMe removes added packages)": (
+    "plans are not compared (an update made without the one-line install removes added "
+    "packages)": (
         "已为 {names} 开启；计划来源 {missing} 未安装在 QuestionMe 的环境中，所以不会对照它的计划"
-        "（更新 QuestionMe 会移除额外安装的包）"
+        "（不用一键安装命令更新 QuestionMe 时，会移除额外安装的包）"
     ),
     "install the package that provides it (docs/brokers.md, Plan sources)": (
         "安装提供它的包（见 docs/brokers.md 的 Plan sources 一节）"
