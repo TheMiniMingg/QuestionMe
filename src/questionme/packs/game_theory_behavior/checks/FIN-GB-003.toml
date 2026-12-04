@@ -33,6 +33,7 @@ calcs = ["disposition_effect"]
 [trigger]
 expr = "realizations_counted >= 30 and disposition_z > 1.96"
 text = "Gains are realized at a significantly higher rate than losses over at least 30 sales."
+basis = "Design choice: at least 30 sales, and z above 1.96 (5% two-sided), the usual significance level, so chance alone rarely triggers it."
 
 [finding]
 pattern = "Disposition z-statistic: {disposition_z} over {realizations_counted} sales."

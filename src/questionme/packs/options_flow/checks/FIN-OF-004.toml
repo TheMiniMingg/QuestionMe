@@ -33,6 +33,7 @@ calcs = ["greeks"]
 [trigger]
 expr = "flow_read_directional and flow_measure != 'delta'"
 text = "A directional call rests on premium or contract totals rather than delta."
+basis = "Design choice: no number; any directional call measured in premium or contract counts rather than delta."
 
 [finding]
 pattern = "Flow is totalled by {flow_measure}, not delta."

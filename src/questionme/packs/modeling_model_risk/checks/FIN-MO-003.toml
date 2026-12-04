@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "models_in_use > models_with_challenger"
 text = "Some models are never compared with an alternative."
+basis = "Design choice: every model in use needs an alternative to compare against."
 
 [finding]
 pattern = "Models in use: {models_in_use}. Compared with a challenger: {models_with_challenger}; where a challenger was run, disagreements that change the decision are listed."

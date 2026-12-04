@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "model_outputs_traced > 0 and unverified_outputs_used > 0"
 text = "Model output feeds a decision without being checked."
+basis = "Design choice: one case is enough to ask, because any single unchecked output that reaches a decision can be a confident error."
 
 [finding]
 pattern = "Model outputs traced: {model_outputs_traced}. Used without verification: {unverified_outputs_used}, each with what it feeds."

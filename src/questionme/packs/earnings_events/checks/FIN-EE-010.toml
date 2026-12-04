@@ -32,6 +32,7 @@ calcs = ["cost_sensitivity", "random_entry_baseline"]
 [trigger]
 expr = "drift_signal_used and not drift_tested_after_costs"
 text = "A drift rule is used without a recent test net of costs."
+basis = "Design choice: no number; any drift rule needs a recent test after costs, because published anomalies have weakened after publication [@mclean-pontiff-2016]."
 
 [finding]
 pattern = "Drift rule used: {drift_signal_used}; tested on recent data after costs: {drift_tested_after_costs}."

@@ -33,6 +33,7 @@ calcs = ["event_study", "conditional_vs_base_rate"]
 [trigger]
 expr = "mapping_evidence in ['none', 'anecdote'] or n_historical_episodes < 5"
 text = "The link from outcome to price rests on a story or on fewer than five episodes."
+basis = "Design choice: fewer than five historical episodes, or evidence that is only a story or anecdote."
 
 [finding]
 pattern = "Evidence for the link: {mapping_evidence}. Comparable episodes: {n_historical_episodes}."

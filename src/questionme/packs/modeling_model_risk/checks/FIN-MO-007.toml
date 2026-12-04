@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "models_found > models_documented"
 text = "Some models on decision paths have no written purpose or limits."
+basis = "Design choice: every model on a decision path needs a written purpose and limits."
 
 [finding]
 pattern = "Models on decision paths: {models_found}. Documented with purpose, inputs, assumptions and limits: {models_documented}. Drafts for the rest are attached."

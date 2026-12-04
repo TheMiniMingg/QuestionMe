@@ -33,6 +33,7 @@ calcs = ["real_nominal_conversion"]
 [trigger]
 expr = "breakeven_used_as_forecast and not premia_adjusted"
 text = "Breakeven inflation is treated as expected inflation with no allowance for risk or liquidity premia."
+basis = "Design choice: no number; any breakeven used as a forecast without a premia adjustment is enough to ask."
 
 [finding]
 pattern = "Breakeven used as expected inflation: {breakeven_used_as_forecast}. Premia addressed: {premia_adjusted}."

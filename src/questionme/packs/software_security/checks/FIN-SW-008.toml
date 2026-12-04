@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "dangerous_sinks > 0 and sinks_reachable_by_untrusted_input > 0"
 text = "Outside input can reach a call that runs it as code or a command."
+basis = "Design choice: one case is enough to ask, because a single sink reachable by outside input can run attacker-controlled code."
 
 [finding]
 pattern = "Code-running calls: {dangerous_sinks}. Reachable by untrusted input: {sinks_reachable_by_untrusted_input}, each with the input path."

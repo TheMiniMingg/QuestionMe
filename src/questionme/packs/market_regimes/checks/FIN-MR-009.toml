@@ -33,6 +33,7 @@ calcs = ["regime_split", "edge_interval"]
 [trigger]
 expr = "sized_from_full_history and post_publication_edge_ratio < 0.5"
 text = "The edge after publication is less than half the edge before, but sizing uses the full-history average."
+basis = "Design choice: less than half the pre-publication edge. [@mclean-pontiff-2016] found returns about 58% lower after publication than in sample on average, so a ratio this low is common, not rare."
 
 [finding]
 pattern = "Sized from the full-history edge: {sized_from_full_history}. Edge after publication over edge before: {post_publication_edge_ratio}."

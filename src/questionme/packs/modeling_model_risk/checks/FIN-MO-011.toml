@@ -33,6 +33,7 @@ calcs = ["results_by_version"]
 [trigger]
 expr = "material_model_changes > changes_revalidated"
 text = "Some material model changes went live without a validation run."
+basis = "Design choice: every material change needs a validation run before going live."
 
 [finding]
 pattern = "Material model changes: {material_model_changes}. Followed by validation: {changes_revalidated}."

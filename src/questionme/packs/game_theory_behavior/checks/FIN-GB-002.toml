@@ -33,6 +33,7 @@ calcs = ["crowding_metrics"]
 [trigger]
 expr = "position_is_short and days_to_cover > 5"
 text = "The position is short a stock whose short interest would take more than five days of volume to cover."
+basis = "Design choice: more than five days to cover marks a crowded short where a squeeze can outlast a stop."
 
 [finding]
 pattern = "Days to cover: {days_to_cover}."

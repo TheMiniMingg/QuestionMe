@@ -39,6 +39,7 @@ calcs = ["stop_gap_scan"]
 [trigger]
 expr = "uses_stop_orders and not gap_fills_modelled and worst_gap_through_stop > 0.02"
 text = "Stops are assumed to fill at the stop, and history shows prices gapping more than 2% through it."
+basis = "Design choice: past gaps of more than 2% through the stop level."
 
 [finding]
 pattern = "Uses stop orders: {uses_stop_orders}. Gap fills modelled: {gap_fills_modelled}. Worst historical fill beyond the stop: {worst_gap_through_stop}."

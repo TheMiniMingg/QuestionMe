@@ -23,10 +23,10 @@ source = "tool"
 description = "Scored calls or trades behind the decision to raise size."
 
 [[context_needed]]
-fact = "calls_needed"
+fact = "n_needed"
 type = "int"
 source = "tool"
-description = "Calls needed to detect the claimed edge with 80% power at 5% significance."
+description = "Calls needed to detect the claimed edge with 80% power at 5% significance (power_analysis's n_needed)."
 
 [investigate]
 steps = [
@@ -37,11 +37,12 @@ steps = [
 calcs = ["power_analysis", "wilson_interval"]
 
 [trigger]
-expr = "size_raised_after_streak and calls_scored < calls_needed"
+expr = "size_raised_after_streak and calls_scored < n_needed"
 text = "Size was raised on fewer results than it takes to tell the claimed edge from luck."
+basis = "Design choice: 80% power at 5% significance, the usual conventions for sizing a test."
 
 [finding]
-pattern = "Size raised after a streak: {size_raised_after_streak}; scored calls behind it: {calls_scored}; needed to detect the claimed edge: {calls_needed}."
+pattern = "Size raised after a streak: {size_raised_after_streak}; scored calls behind it: {calls_scored}; needed to detect the claimed edge: {n_needed}."
 
 [question]
 pattern = "Should size stay at its earlier level until the record reaches enough calls to show the edge is real?"
@@ -58,17 +59,17 @@ threshold = 0.5
 [[fixtures]]
 name = "doubled size after 12 wins"
 expect = "triggered"
-facts = { size_raised_after_streak = true, calls_scored = 15, calls_needed = 180 }
+facts = { size_raised_after_streak = true, calls_scored = 15, n_needed = 180 }
 
 [[fixtures]]
 name = "enough evidence"
 expect = "clear"
-facts = { size_raised_after_streak = true, calls_scored = 400, calls_needed = 180 }
+facts = { size_raised_after_streak = true, calls_scored = 400, n_needed = 180 }
 
 [[fixtures]]
 name = "size unchanged"
 expect = "clear"
-facts = { size_raised_after_streak = false, calls_scored = 15, calls_needed = 180 }
+facts = { size_raised_after_streak = false, calls_scored = 15, n_needed = 180 }
 
 [[fixtures]]
 name = "power not computed"

@@ -32,6 +32,7 @@ calcs = ["drawdown"]
 [trigger]
 expr = "not drawdown_limit_defined or not drawdown_action_defined"
 text = "There is no drawdown limit, or reaching it changes nothing."
+basis = "Design choice: no number; a missing limit, or a limit with no action, is enough to ask."
 
 [finding]
 pattern = "Drawdown limit defined: {drawdown_limit_defined}; action at the limit defined: {drawdown_action_defined}."

@@ -33,6 +33,7 @@ calcs = ["decimal_reconciliation"]
 [trigger]
 expr = "serialization_boundaries > 0 and boundaries_losing_information > 0"
 text = "A round trip through a text format changes some values."
+basis = "Design choice: one case is enough to ask, because a single lossy round trip changes values without an error."
 
 [finding]
 pattern = "Boundaries: {serialization_boundaries}. Changing values on a round trip: {boundaries_losing_information}, each with an example."

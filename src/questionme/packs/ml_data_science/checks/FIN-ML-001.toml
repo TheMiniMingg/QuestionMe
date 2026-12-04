@@ -33,6 +33,7 @@ calcs = ["purged_split_check"]
 [trigger]
 expr = "splits_reviewed > 0 and splits_with_future_in_train > 0"
 text = "Training data overlaps or follows the test period."
+basis = "Design choice: one case is enough to ask, because a single split with future data in training inflates the score."
 
 [finding]
 pattern = "Splits reviewed: {splits_reviewed}. With future data in training: {splits_with_future_in_train}; the purged walk-forward score is reported beside the original."

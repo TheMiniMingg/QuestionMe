@@ -33,6 +33,7 @@ calcs = ["historical_event_moves", "scenario_grid"]
 [trigger]
 expr = "loss_at_largest_past_move > position_loss_limit"
 text = "Repeating the largest past event-day move would lose more than the position limit."
+basis = "Design choice: no extra margin; the threshold is the position's own loss limit, and the stress is the largest past event-day move."
 
 [finding]
 pattern = "Loss at the largest past event-day move: {loss_at_largest_past_move} of equity; per-position limit: {position_loss_limit}."

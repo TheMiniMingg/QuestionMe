@@ -33,6 +33,7 @@ calcs = ["nash_equilibrium"]
 [trigger]
 expr = "depends_on_others and not others_incentives_considered"
 text = "The payoff depends on others' actions and their incentives are not considered."
+basis = "Design choice: no number; any payoff that depends on others with their incentives unexamined is enough to ask."
 
 [finding]
 pattern = "Depends on others: {depends_on_others}; their incentives considered: {others_incentives_considered}."

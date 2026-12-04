@@ -39,6 +39,7 @@ calcs = ["leveraged_etf_decay", "realised_volatility"]
 [trigger]
 expr = "leveraged_etf_positions > 0 and longest_holding_days > 5 and abs(decay_vs_target) > 0.02"
 text = "A daily-reset leveraged or inverse fund is held for more than a week and has strayed more than 2 points from its multiple over such periods."
+basis = "FINRA warns that these funds are typically unsuitable for retail investors who hold them for more than one trading session [@finra-notice-09-31]. Five days and a 2-point gap from the target multiple are design choices that flag holdings well past that."
 
 [finding]
 pattern = "Leveraged or inverse ETF positions: {leveraged_etf_positions}; longest hold: {longest_holding_days} trading days; replayed gap from the multiple: {decay_vs_target}."

@@ -40,6 +40,7 @@ calcs = ["merton_distance_to_default", "bond_risk"]
 [trigger]
 expr = "not credit_view_considered and (bond_price_pct_par < 80 or distance_to_default < 1.5)"
 text = "Bonds trade at distressed prices or the structural model puts default close, and the equity case does not address it."
+basis = "Design choice: a bond price under 80% of par (a market shorthand for distress) or a distance to default under 1.5 standard deviations."
 
 [finding]
 pattern = "Lowest senior bond price: {bond_price_pct_par}% of par. Distance to default: {distance_to_default}. Credit view addressed: {credit_view_considered}."

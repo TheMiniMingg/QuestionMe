@@ -33,6 +33,7 @@ calcs = ["multiple_testing_correction"]
 [trigger]
 expr = "features_monitored > 0 and features_drifted > 0"
 text = "Some inputs no longer look like the data the model learned from."
+basis = "Design choice: one case is enough to ask, because a single drifted feature can move every prediction that uses it."
 
 [finding]
 pattern = "Features compared: {features_monitored}. Drifted materially: {features_drifted}, each with its shift and the change in live error."

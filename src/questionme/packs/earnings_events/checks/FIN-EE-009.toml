@@ -33,6 +33,7 @@ calcs = ["event_overlap", "correlation"]
 [trigger]
 expr = "peer_events_before_exit > peer_events_considered"
 text = "Related companies report before exit and the plan does not consider all of them."
+basis = "Design choice: one case is enough to ask, because every related company reporting before exit can move the stock."
 
 [finding]
 pattern = "Related-company announcements before exit: {peer_events_before_exit}; considered in the plan: {peer_events_considered}."

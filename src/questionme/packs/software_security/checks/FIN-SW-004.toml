@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "dependencies_scanned > 0 and vulnerable_dependencies > 0"
 text = "An installed dependency has a known, unfixed vulnerability."
+basis = "Design choice: one case is enough to ask, because a single known, unfixed vulnerability can be exploitable."
 
 [finding]
 pattern = "Dependencies scanned: {dependencies_scanned}. With a known vulnerability in the installed version: {vulnerable_dependencies}, each with the advisory, reachability and fixed version."

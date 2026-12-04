@@ -39,6 +39,7 @@ calcs = ["markov_switching_filter"]
 [trigger]
 expr = "regime_labels_in_backtest and not labels_real_time and label_disagreement_share > 0.02"
 text = "The backtest switches on labels that used future data, and real-time labels differ on more than 2% of dates."
+basis = "Design choice: real-time and full-sample labels disagreeing on more than 2% of dates."
 
 [finding]
 pattern = "Backtest decisions use regime labels: {regime_labels_in_backtest}. Labels use only past data: {labels_real_time}. Dates where real-time and full-sample labels differ: {label_disagreement_share}."

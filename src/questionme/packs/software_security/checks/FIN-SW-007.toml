@@ -26,6 +26,7 @@ steps = [
 [trigger]
 expr = "secrets_found > 0"
 text = "A credential is readable where it should not be."
+basis = "Design choice: one case is enough to ask, because a single exposed credential is enough for misuse."
 
 [finding]
 pattern = "Secrets found: {secrets_found}, each with its location and type (values withheld)."

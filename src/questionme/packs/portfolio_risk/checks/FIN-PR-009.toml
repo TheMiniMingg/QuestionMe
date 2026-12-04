@@ -27,6 +27,7 @@ calcs = ["liquidation_horizon", "book_walk_cost"]
 [trigger]
 expr = "max_days_to_exit > 1"
 text = "At least one position needs more than a day to exit at 10% of daily volume."
+basis = "Design choice: more than one day to exit while trading no more than 10% of daily volume, a participation rate low enough to keep market impact modest."
 
 [finding]
 pattern = "Least liquid position: {max_days_to_exit} days to exit at 10% of average daily volume."

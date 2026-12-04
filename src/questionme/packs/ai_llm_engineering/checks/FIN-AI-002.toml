@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "untrusted_text_paths > 0 and paths_reaching_actions_unguarded > 0"
 text = "Outside text reaches a model that can act, with nothing between them."
+basis = "Design choice: one case is enough to ask, because a single injected instruction on an unguarded path can trigger the action."
 
 [finding]
 pattern = "Untrusted text paths: {untrusted_text_paths}. Paths reaching tools or actions unguarded: {paths_reaching_actions_unguarded}, each with the tools exposed and the planted-instruction result."

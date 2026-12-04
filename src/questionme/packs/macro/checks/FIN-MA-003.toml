@@ -39,6 +39,7 @@ calcs = ["release_surprise"]
 [trigger]
 expr = "not revisions_considered and abs(net_prior_revision) > abs(headline_surprise)"
 text = "Revisions to earlier months outweigh the headline surprise, and the reading ignores them."
+basis = "Design choice: no margin; revisions larger than the headline surprise are enough to ask."
 
 [finding]
 pattern = "Headline surprise: {headline_surprise}. Net revision to prior months: {net_prior_revision}. Revisions addressed: {revisions_considered}."

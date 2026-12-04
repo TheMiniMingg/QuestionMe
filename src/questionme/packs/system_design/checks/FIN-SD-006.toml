@@ -33,6 +33,7 @@ calcs = ["idempotence_test", "duplicate_scan"]
 [trigger]
 expr = "retried_actions > 0 and non_idempotent_retried_actions > 0"
 text = "Something that can be retried changes the result when it runs twice."
+basis = "Design choice: one case is enough to ask, because a single non-idempotent retried action can double an effect."
 
 [finding]
 pattern = "Actions that can repeat: {retried_actions}. Actions not safe to repeat: {non_idempotent_retried_actions}, each with what doubles."

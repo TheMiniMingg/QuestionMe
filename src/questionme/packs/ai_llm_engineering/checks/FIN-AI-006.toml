@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "judge_decisions_used > 0 and judge_items_checked_by_people < 30"
 text = "A model judge is trusted with too few checks against people."
+basis = "Design choice: about 30 human-checked items is the smallest sample that gives a usable agreement rate (a 95% interval of roughly 17 points either side at 50%); fewer is too thin to trust the judge."
 
 [finding]
 pattern = "Judge decisions acted on: {judge_decisions_used}. Judge verdicts compared with a person's label: {judge_items_checked_by_people}."

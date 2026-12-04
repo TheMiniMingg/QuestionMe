@@ -33,6 +33,7 @@ calcs = ["bootstrap_ci"]
 [trigger]
 expr = "outputs_displayed > outputs_with_uncertainty"
 text = "Some model outputs are shown as exact numbers with no sense of how uncertain they are."
+basis = "Design choice: every displayed output needs some sense of its uncertainty."
 
 [finding]
 pattern = "Model outputs shown: {outputs_displayed}. Shown with uncertainty or limits: {outputs_with_uncertainty}; computed intervals for the others are attached."

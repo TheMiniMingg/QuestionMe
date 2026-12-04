@@ -33,6 +33,7 @@ calcs = ["covenant_headroom"]
 [trigger]
 expr = "ebitda_decline_to_breach < stress_ebitda_decline"
 text = "A downturn like a recent one would breach a covenant."
+basis = "Design choice: no extra margin; the covenant's own headroom is compared with a recent stress."
 
 [finding]
 pattern = "EBITDA fall that breaches the tightest covenant: {ebitda_decline_to_breach}. Stress fall seen in a recent downturn: {stress_ebitda_decline}."

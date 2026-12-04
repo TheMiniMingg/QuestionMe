@@ -39,6 +39,7 @@ calcs = ["carry_rolldown", "realised_volatility"]
 [trigger]
 expr = "not rate_scenarios_shown and breakeven_yield_rise_bp < yield_move_1sd_bp"
 text = "An ordinary one-standard-deviation rate move would wipe out the carry, and the case shows only the unchanged-curve return."
+basis = "Design choice: carry that a one-standard-deviation yield move would erase is too thin to show the unchanged-curve return alone."
 
 [finding]
 pattern = "Yield rise that wipes out carry and roll-down: {breakeven_yield_rise_bp}bp. One-standard-deviation yield move over the period: {yield_move_1sd_bp}bp. Rate scenarios shown: {rate_scenarios_shown}."

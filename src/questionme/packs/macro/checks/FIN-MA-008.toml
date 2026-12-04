@@ -39,6 +39,7 @@ calcs = ["seasonal_check"]
 [trigger]
 expr = "not seasonally_adjusted and comparison_period in ['mom', 'qoq'] and abs(seasonal_share_of_change) > 0.3"
 text = "Unadjusted data are compared with the prior period, and the usual seasonal move explains much of the change."
+basis = "Design choice: the usual seasonal move explaining 30% or more of the change."
 
 [finding]
 pattern = "Seasonally adjusted: {seasonally_adjusted}. Comparison: {comparison_period}. Share of the change matching the usual seasonal move: {seasonal_share_of_change}."

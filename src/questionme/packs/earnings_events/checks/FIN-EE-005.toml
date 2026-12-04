@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether an announced index addition, deletion or weight change takes effect before the planned exit."
 
 [[context_needed]]
-fact = "rebalance_days_of_volume"
+fact = "days_of_volume"
 type = "float"
 source = "tool"
-description = "Shares index funds must trade (weight change x indexed assets / price) in days of average volume."
+description = "Shares index funds must trade (weight change x indexed assets / price) in days of average volume (supply_demand_shock's days_of_volume)."
 
 [investigate]
 steps = [
@@ -30,11 +30,12 @@ steps = [
 calcs = ["supply_demand_shock"]
 
 [trigger]
-expr = "index_change_pending and rebalance_days_of_volume > 1"
+expr = "index_change_pending and days_of_volume > 1"
 text = "A pending index change requires more than a day of volume from index funds."
+basis = "Design choice: more than one day of average volume is where index demand becomes a material share of trading around the effective date."
 
 [finding]
-pattern = "Index change pending: {index_change_pending}; required index trading: {rebalance_days_of_volume} days of volume."
+pattern = "Index change pending: {index_change_pending}; required index trading: {days_of_volume} days of volume."
 
 [question]
 pattern = "Is the expected price pressure around the effective date part of the plan, including the reversal often seen after it?"
@@ -44,7 +45,7 @@ why_it_matters = "Forced index trading moves prices around the effective date re
 text = "A plan for the effective date (entry, exit or hedge timing) or a position closed before it."
 
 [[reopen]]
-fact = "rebalance_days_of_volume"
+fact = "days_of_volume"
 change = "relative"
 threshold = 0.3
 
@@ -55,17 +56,17 @@ change = "any"
 [[fixtures]]
 name = "added to a major index, 4 days of volume"
 expect = "triggered"
-facts = { index_change_pending = true, rebalance_days_of_volume = 4.0 }
+facts = { index_change_pending = true, days_of_volume = 4.0 }
 
 [[fixtures]]
 name = "small reweight"
 expect = "clear"
-facts = { index_change_pending = true, rebalance_days_of_volume = 0.3 }
+facts = { index_change_pending = true, days_of_volume = 0.3 }
 
 [[fixtures]]
 name = "no change"
 expect = "clear"
-facts = { index_change_pending = false, rebalance_days_of_volume = 6.0 }
+facts = { index_change_pending = false, days_of_volume = 6.0 }
 
 [[fixtures]]
 name = "size not estimated"

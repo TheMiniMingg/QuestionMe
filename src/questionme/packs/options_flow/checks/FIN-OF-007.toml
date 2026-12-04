@@ -32,6 +32,7 @@ calcs = ["summary_statistics", "effective_sample_size"]
 [trigger]
 expr = "unusual_volume_claimed and baseline_days < 20"
 text = "Volume is called unusual against fewer than 20 sessions."
+basis = "Design choice: 20 sessions, about one trading month, as the shortest baseline for calling volume unusual."
 
 [finding]
 pattern = "Baseline length: {baseline_days} trading days."

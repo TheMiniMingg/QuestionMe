@@ -33,6 +33,7 @@ calcs = ["implied_event_move", "ex_event_iv"]
 [trigger]
 expr = "event_in_option_life and not event_premium_measured"
 text = "A political event sits inside the option's life and the event's share of the implied volatility is not measured."
+basis = "Design choice: no number; any political event inside the option's life whose share of implied volatility is unmeasured."
 
 [finding]
 pattern = "Political event before expiry: {event_in_option_life}. Event premium separated out: {event_premium_measured}."

@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "paged_fetches > 0 and fetches_that_can_truncate > 0"
 text = "Some fetches can stop at the first page or a limit without saying so."
+basis = "Design choice: one case is enough to ask, because a single silently truncated fetch hides missing data."
 
 [finding]
 pattern = "Paged or limited fetches: {paged_fetches}. Able to truncate silently: {fetches_that_can_truncate}."

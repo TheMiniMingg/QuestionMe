@@ -39,6 +39,7 @@ calcs = ["release_surprise"]
 [trigger]
 expr = "move_attributed_to_release and not consensus_compared and abs(standardized_surprise) < 1"
 text = "A move is put down to a release that was close to expectations, judged by its level rather than its surprise."
+basis = "Design choice: a surprise under one standard deviation is within the normal range of forecast misses, so a large move needs another explanation."
 
 [finding]
 pattern = "Move attributed to the release: {move_attributed_to_release}. Compared with consensus: {consensus_compared}. Standardised surprise: {standardized_surprise}."

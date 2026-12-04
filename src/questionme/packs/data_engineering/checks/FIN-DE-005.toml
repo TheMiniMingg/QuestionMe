@@ -33,6 +33,7 @@ calcs = ["vintage_comparison"]
 [trigger]
 expr = "revisable_tables > 0 and tables_overwritten_in_place > 0"
 text = "Revisions overwrite history, so the past cannot be replayed as it was known."
+basis = "Design choice: one case is enough to ask, because a revisable table overwritten in place means past decisions can no longer be replayed as they were known."
 
 [finding]
 pattern = "Revisable tables: {revisable_tables}. Overwritten in place: {tables_overwritten_in_place}."

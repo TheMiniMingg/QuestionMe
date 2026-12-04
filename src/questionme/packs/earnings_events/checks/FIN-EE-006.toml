@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether a lockup expiry falls before the planned exit."
 
 [[context_needed]]
-fact = "unlock_share_of_float"
+fact = "shock_share_of_float"
 type = "float"
 source = "tool"
-description = "Shares freed by the expiry as a share of the current float."
+description = "Shares freed by the expiry as a share of the current float (supply_demand_shock's shock_share_of_float)."
 
 [investigate]
 steps = [
@@ -30,11 +30,12 @@ steps = [
 calcs = ["supply_demand_shock", "event_overlap"]
 
 [trigger]
-expr = "lockup_before_exit and unlock_share_of_float > 0.1"
+expr = "lockup_before_exit and shock_share_of_float > 0.1"
 text = "A lockup expiring before exit frees more than 10% of the float."
+basis = "Design choice: 10% of the float freed at once is a supply shock large enough to matter for the price."
 
 [finding]
-pattern = "Lockup expiry before exit: {lockup_before_exit}; shares freed: {unlock_share_of_float} of float."
+pattern = "Lockup expiry before exit: {lockup_before_exit}; shares freed: {shock_share_of_float} of float."
 
 [question]
 pattern = "Should this position be reduced or hedged before the lockup ends, given the supply that becomes free to sell?"
@@ -44,7 +45,7 @@ why_it_matters = "Prices tend to fall around lockup expiries even though the dat
 text = "A plan for the lockup date, or the position closed or hedged before it."
 
 [[reopen]]
-fact = "unlock_share_of_float"
+fact = "shock_share_of_float"
 change = "absolute"
 threshold = 0.05
 
@@ -55,17 +56,17 @@ change = "any"
 [[fixtures]]
 name = "half the float unlocks"
 expect = "triggered"
-facts = { lockup_before_exit = true, unlock_share_of_float = 0.5 }
+facts = { lockup_before_exit = true, shock_share_of_float = 0.5 }
 
 [[fixtures]]
 name = "small unlock"
 expect = "clear"
-facts = { lockup_before_exit = true, unlock_share_of_float = 0.04 }
+facts = { lockup_before_exit = true, shock_share_of_float = 0.04 }
 
 [[fixtures]]
 name = "after exit"
 expect = "clear"
-facts = { lockup_before_exit = false, unlock_share_of_float = 0.8 }
+facts = { lockup_before_exit = false, shock_share_of_float = 0.8 }
 
 [[fixtures]]
 name = "terms not read"

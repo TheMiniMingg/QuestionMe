@@ -33,6 +33,7 @@ calcs = ["historical_event_moves", "implied_event_move", "expected_move"]
 [trigger]
 expr = "(premium_side == 'long' and implied_to_historical_ratio > 1.25) or (premium_side == 'short' and implied_to_historical_ratio < 0.8)"
 text = "Buying an event move at least 25% richer than history, or selling one at least 20% cheaper."
+basis = "Design choice: options priced 25% richer than the historical move (for a buyer) or 20% cheaper, the reciprocal of 1.25 (for a seller), is a gap large enough to matter given the noise in a short event history."
 
 [finding]
 pattern = "Premium side: {premium_side}; implied event move is {implied_to_historical_ratio} times the mean past event-day move."

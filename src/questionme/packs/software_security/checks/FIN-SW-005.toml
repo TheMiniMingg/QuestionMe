@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "not lockfile_present or unpinned_direct_dependencies > 0"
 text = "Installs can pull in a different version than the one tested."
+basis = "Design choice: no lockfile, or any unpinned direct dependency."
 
 [finding]
 pattern = "Lockfile used by installs: {lockfile_present}. Direct dependencies installed unpinned: {unpinned_direct_dependencies}."

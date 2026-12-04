@@ -33,6 +33,7 @@ calcs = ["trade_side_classification"]
 [trigger]
 expr = "flow_read_as_new_positions and could_all_be_closing"
 text = "Volume is read as new positions, yet open interest did not rise."
+basis = "Design choice: no number; volume that could all be closing trades is enough to ask."
 
 [finding]
 pattern = "Read as new positions: {flow_read_as_new_positions}; open interest did not rise, so all of it could be closing: {could_all_be_closing}."

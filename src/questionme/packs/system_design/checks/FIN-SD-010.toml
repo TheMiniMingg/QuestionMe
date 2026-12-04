@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "upstream_dependencies > dependencies_with_defined_degraded_mode"
 text = "For some dependencies, what happens during an outage is whatever the code happens to do."
+basis = "Design choice: every upstream dependency needs a defined degraded mode."
 
 [finding]
 pattern = "Upstream dependencies: {upstream_dependencies}. With a chosen and tested outage behaviour: {dependencies_with_defined_degraded_mode}. What each of the others does now is listed."

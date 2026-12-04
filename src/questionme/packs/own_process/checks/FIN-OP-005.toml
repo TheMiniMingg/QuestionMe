@@ -32,6 +32,7 @@ calcs = ["summary_statistics"]
 [trigger]
 expr = "decisions_total >= 5 and decisions_with_prior_forecast < 0.8 * decisions_total"
 text = "Fewer than 80% of decisions have a forecast written before entry."
+basis = "Design choice: at least five decisions, with fewer than 80% carrying a forecast written before entry."
 
 [finding]
 pattern = "Decisions: {decisions_total}; with a forecast written before entry: {decisions_with_prior_forecast}."

@@ -32,6 +32,7 @@ calcs = ["payoff_decomposition"]
 [trigger]
 expr = "positions_checked > 0 and positions_without_exit_condition > 0"
 text = "Some positions were opened with no exit condition recorded."
+basis = "Design choice: one case is enough to ask, because a single position without an exit condition has no plan for being wrong."
 
 [finding]
 pattern = "Positions checked: {positions_checked}; without an exit condition at entry: {positions_without_exit_condition}."

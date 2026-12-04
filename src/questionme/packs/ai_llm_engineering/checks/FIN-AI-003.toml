@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "eval_items > 0 and eval_items_leaked > 0"
 text = "Some evaluation items are visible to the model through another route."
+basis = "Design choice: one case is enough to ask, because with any leaked item the score no longer measures performance on unseen data."
 
 [finding]
 pattern = "Evaluation items: {eval_items}. Leaked through prompts, tuning data, retrieval or the public web: {eval_items_leaked}; the score on the clean subset is reported beside the full score."
