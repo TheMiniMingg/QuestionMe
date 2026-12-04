@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any
 
 from questionme.calc import registry
@@ -77,7 +78,8 @@ def test_planning_shows_a_shortlist_of_schemas_and_names_the_rest() -> None:
     assert "backtest.cost_sensitivity" in shown  # named by the pack check
     assert len(shown) <= 1 + 12
     assert "options.black_scholes" not in shown
-    assert "- options.black_scholes:" in prompt  # still listed, by name and summary
+    # Still listed: unrelated ones by name only, grouped by module (understanding audit r2).
+    assert re.search(r"^- options: .*\bblack_scholes\b", prompt, re.MULTILINE)
 
 
 def test_a_calculation_tried_once_shows_its_schema_the_next_time() -> None:

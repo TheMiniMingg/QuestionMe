@@ -22,7 +22,7 @@ optional richer fields of W7's loader (``context_needed[].source``, ``trigger_te
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -34,7 +34,13 @@ from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.quality import numbers_in
-from questionme.review.steps import EVIDENCE_CHARS, claim_lines, evidence_block, target_header
+from questionme.review.steps import (
+    EVIDENCE_CHARS,
+    claim_lines,
+    content_words,
+    evidence_block,
+    target_header,
+)
 from questionme.review.tools import ToolBox
 from questionme.review.untrusted import clean
 from questionme.sandbox.base import CodeOrigin
@@ -157,16 +163,80 @@ class PackIndex:
         wanted = set(domains)
         return [(p, c) for p, c in self._checks.values() if pack_domain(p) in wanted]
 
-    def knowledge_digest(self, domains: Sequence[Domain], limit: int = 40) -> str:
+    def knowledge_digest(
+        self, domains: Sequence[Domain], limit: int = 40, *, skip: Collection[str] = ()
+    ) -> str:
+        """The packs' known failure modes for ``domains``, as prompt lines: every domain gets
+        its turn (most severe checks first) rather than the first packs loaded filling the
+        list, and checks in ``skip`` (already proposed, or judged not to apply) are left out
+        to make room."""
+        queues: dict[Domain | None, list[tuple[Pack, object]]] = {}
+        for pack, check in self.for_domains(domains):
+            if str(_get(check, "id")) not in skip:
+                queues.setdefault(pack_domain(pack), []).append((pack, check))
+        rank = {d: i for i, d in enumerate(domains)}
+        order = sorted(queues, key=lambda d: rank.get(d, len(rank)) if d else len(rank))
+        for d in order:
+            queues[d].sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))
+        total = sum(len(q) for q in queues.values())
+        picked: list[tuple[Pack, object]] = []
+        while len(picked) < limit and any(queues[d] for d in order):
+            for d in order:
+                if queues[d] and len(picked) < limit:
+                    picked.append(queues[d].pop(0))
         lines = []
-        for pack, check in self.for_domains(domains)[:limit]:
+        for pack, check in picked:
             applies = _get(check, "applies_when", "")
             applies = _get(applies, "text", applies) if not isinstance(applies, str) else applies
             lines.append(
                 f"- {_get(check, 'id')} ({pack.id}): {_get(check, 'title', '')}. "
                 f"Applies when: {applies}"
             )
+        if total > len(picked):
+            lines.append(f"({total - len(picked)} more, less severe, not listed.)")
         return "\n".join(lines) or "(no pack checks for these domains)"
+
+    def background(self, h: Hypothesis, *, n: int = 3, limit: int = 1200) -> list[str]:
+        """Up to ``n`` bullets of the packs' cited knowledge that bear on ``h``, so the steps
+        that judge and ask about it understand the topic, not only the target. A pack
+        check's own knowledge notes come first; for the model's own hypotheses, the notes of
+        its domains, and only bullets that share at least two words with it."""
+        found = self.check(h.provenance.check_id if h.provenance else None)
+        if found is not None:
+            pack, check = found
+            refs = set(map(str, _get(check, "knowledge", ()) or _get(check, "knowledge_refs", ())))
+            own = list(getattr(pack, "knowledge_notes", ()))
+            notes = [note for note in own if note.name in refs] or own
+            text = " ".join(
+                str(_get(check, k, "") or "") for k in ("title", "trigger_text", "why_it_matters")
+            )
+            least = 1
+        else:
+            notes = [
+                note
+                for pack in self.packs
+                if pack_domain(pack) in h.domains
+                for note in getattr(pack, "knowledge_notes", ())
+            ]
+            text = f"{h.statement} {h.stake}"
+            least = 2
+        words = content_words(text)
+        scored: list[tuple[int, int, str]] = []
+        for note in notes:
+            for claim in getattr(note, "claims", ()):
+                bullet = " ".join(str(claim.text).lstrip("- ").split())
+                score = len(words & content_words(bullet))
+                if score >= least:
+                    scored.append((-score, len(scored), bullet))
+        out: list[str] = []
+        size = 0
+        for _score, _i, bullet in sorted(scored)[:n]:
+            bullet = bullet[:600]
+            if out and size + len(bullet) > limit:
+                break
+            out.append(bullet)
+            size += len(bullet)
+        return out
 
     def guidance(self, h: Hypothesis) -> list[str]:
         found = self.check(h.provenance.check_id if h.provenance else None)
@@ -232,12 +302,18 @@ class PackCheckGenerator:
         if not candidates:
             return []
         candidates = self._by_tags(ctx, candidates)
-        if self.client is not None and len(candidates) > 1:
-            offered = candidates
-            candidates = await self._select(ctx, offered)
-            if candidates:  # an empty pick is more likely a slip than "none apply": ask again
-                picked = {str(_get(c, "id")) for _p, c in candidates}
+        # Checks the model already picked (cut by the cap last time) are not offered to it
+        # again: asking twice costs a call, and a second answer could drop a check the
+        # first one said applies.
+        kept = [(p, c) for p, c in candidates if str(_get(c, "id")) in self.chosen]
+        fresh = [(p, c) for p, c in candidates if str(_get(c, "id")) not in self.chosen]
+        if self.client is not None and len(fresh) > 1:
+            offered = fresh
+            fresh = await self._select(ctx, offered)
+            if fresh:  # an empty pick is more likely a slip than "none apply": ask again
+                picked = {str(_get(c, "id")) for _p, c in fresh}
                 self.declined |= {str(_get(c, "id")) for _p, c in offered} - picked
+        candidates = [*kept, *fresh]
         for p, c in candidates:
             self.chosen.setdefault(str(_get(c, "id")), pack_domain(p))
         candidates.sort(key=lambda pc: _severity_rank(_severity(_get(pc[1], "severity"))))

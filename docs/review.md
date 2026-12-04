@@ -22,14 +22,16 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    to achieve is worth asking even when nothing looks broken. It is shown the questions you
    already answered about this target (thumbs up, thumbs down, Dismiss with its reason) and
    told not to raise them again in new words unless what they rest on changed. Checks the
-   model said do not apply are not offered to it again.
+   model said do not apply are not offered to it again, and checks it already picked (cut by
+   the cap) are proposed later without asking it again.
 3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
    toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
    logged. Evidence summaries are written by code, and each successful call carries a
    verification that names it. To keep each planning call small, only a shortlist of
    calculations is shown with its input schema (the ones the pack check names, the ones
-   already tried for that hypothesis, and the closest matches to it); the rest are listed
-   by name and summary, and a call that fails on its inputs gets the schema next time.
+   already tried for that hypothesis, and the 12 closest matches to it), the next 24
+   closest by name and summary, and the rest by name only, grouped by module; a call that
+   fails on its inputs gets the schema next time.
    The planner is shown the shape of everything already read (see
    [What the model sees of what it read](#what-the-model-sees-of-what-it-read)), so it can
    ask for the exact parts it needs and take a calculation's data straight from a read
@@ -101,6 +103,17 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   never typed by hand from a cut excerpt.
 - **No repeats.** Evidence shown once in a prompt is not shown again for the next
   hypothesis; it says "same content as shown above".
+- **The map and the topic, per concern.** Planning and judging one concern are shown the
+  claims of the target's map that share the most words with it (up to 8, each with the
+  source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
+  knowledge on its topic: a pack check's own notes, or for the model's own concern the
+  notes of its domains that share at least two words with it. They are marked as general
+  knowledge, not evidence about the target, and their numbers may not be copied.
+- **Known failure modes from every domain.** Open reasoning is shown up to 40 pack checks
+  as known failure modes, taken in turn from each switched-on domain, most severe first,
+  leaving out the ones already proposed or judged not to apply. A domain name the model
+  writes a little differently ("probability", "execution", "Market regime") still counts;
+  an ambiguous one ("data") is dropped and logged, never guessed.
 - **Counts and JSON numbers in facts.** A pack fact that counts things (`int`) is accepted
   when the model lists the items and every one is in the evidence; the count is the number
   of distinct items, so a count need not be written in the source. A number quoted from

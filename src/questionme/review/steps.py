@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
@@ -77,12 +77,74 @@ SeverityName = Literal["critical", "high", "medium", "low", "info"]
 # --------------------------------------------------------------------------------------
 
 
+#: Short names a model writes for a domain, beyond the words of its own name.
+_DOMAIN_ALIASES: dict[str, Domain] = {
+    "options": Domain.DERIVATIVES,
+    "option_pricing": Domain.DERIVATIVES,
+    "statistics": Domain.PROBABILITY_STATISTICS,
+    "stats": Domain.PROBABILITY_STATISTICS,
+    "backtest": Domain.QUANT_BACKTESTING,
+    "data_integrity": Domain.DATA_SYSTEMS_INTEGRITY,
+    "risk": Domain.PORTFOLIO_RISK,
+    "risk_management": Domain.PORTFOLIO_RISK,
+    "execution": Domain.MICROSTRUCTURE_EXECUTION,
+    "earnings": Domain.EARNINGS_CORPORATE_EVENTS,
+    "macro": Domain.MACRO_ECONOMICS,
+    "regime": Domain.MARKET_REGIMES,
+    "ml": Domain.ML_DATA_SCIENCE,
+    "machine_learning": Domain.ML_DATA_SCIENCE,
+    "math": Domain.MATH_NUMERICAL_METHODS,
+    "numerics": Domain.MATH_NUMERICAL_METHODS,
+    "security": Domain.SOFTWARE_SECURITY,
+    "ai": Domain.AI_LLM_ENGINEERING,
+    "llm": Domain.AI_LLM_ENGINEERING,
+    "bonds": Domain.FIXED_INCOME_CREDIT,
+    "fx": Domain.INTERNATIONAL_CURRENCY,
+    "currency": Domain.INTERNATIONAL_CURRENCY,
+    "tax": Domain.BROKER_ACCOUNT_TAX,
+    "sentiment": Domain.FLOWS_SENTIMENT_POSITIONING,
+    "behavior": Domain.GAME_THEORY_BEHAVIOR,
+    "behaviour": Domain.GAME_THEORY_BEHAVIOR,
+    "regulation": Domain.POLITICS_POLICY_REGULATION,
+    "policy": Domain.POLITICS_POLICY_REGULATION,
+    "reasoning": Domain.CORE_REASONING,
+    "ui": Domain.UI_QUALITY_OF_LIFE,
+    "infrastructure": Domain.INFRA_OPERATIONS_COST,
+}
+
+
+def _domain_words(text: str) -> frozenset[str]:
+    words = {w for w in re.split(r"[^a-z0-9]+", text.lower()) if w and w != "and"}
+    # "regime" and "regimes" are the same word here
+    return frozenset(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words)
+
+
+_WORDS_OF = {d: _domain_words(d.value) for d in Domain}
+
+
+def parse_domain(value: object) -> Domain | None:
+    """A domain the model named: its exact name, a known short name ("options",
+    "execution"), or words that fit exactly one domain's name ("probability",
+    "Probability & statistics"). Anything else is ``None``."""
+    text = str(value).strip().lower()
+    key = re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    try:
+        return Domain(key)
+    except ValueError:
+        pass
+    if key in _DOMAIN_ALIASES:
+        return _DOMAIN_ALIASES[key]
+    words = _domain_words(text)
+    fits = [d for d, own in _WORDS_OF.items() if words and words <= own]
+    return fits[0] if len(fits) == 1 else None
+
+
 def parse_domains(values: Sequence[str]) -> list[Domain]:
     out: list[Domain] = []
     for v in values:
-        try:
-            d = Domain(str(v).strip().lower())
-        except ValueError:
+        d = parse_domain(v)
+        if d is None:
+            log.info("dropped a domain name that matches no domain: %r", str(v)[:80])
             continue
         if d not in out:
             out.append(d)
@@ -140,6 +202,58 @@ def claim_lines(claims: Sequence[Claim], limit: int = 60) -> str:
     if len(rows) < len(claims):
         text += f"\n({len(claims) - len(rows)} more claim(s) not shown.)"
     return text
+
+
+def background_block(bullets: Sequence[str], seen: set[str] | None = None) -> str:
+    """Pack knowledge on a concern's topic as prompt text ("" when there is none). Bullets
+    already shown in the same prompt are left out."""
+    seen = seen if seen is not None else set()
+    fresh = [b for b in bullets if b not in seen]
+    seen.update(fresh)
+    if not fresh:
+        return ""
+    return (
+        "Background on the topic (QuestionMe's reviewed, cited pack notes: general knowledge, "
+        "not evidence about this target; do not copy their numbers):\n"
+        + quote("\n".join(f"- {b}" for b in fresh), source="pack knowledge", limit=2000)
+    )
+
+
+#: Claims shown to a step that works on one concern (investigate, evaluate).
+RELEVANT_CLAIMS = 8
+
+
+def relevant_claims(claims: Sequence[Claim], text: str, n: int = RELEVANT_CLAIMS) -> str:
+    """The claims of the target's map that share the most words with ``text`` (one
+    concern), each with the source it cites, so a step that works on that concern knows
+    what the target was understood to do and where it says so ("" when none relate)."""
+    words = _words(text)
+    scored = sorted(
+        (
+            (-len(words & _words(c.statement)), i, c)
+            for i, c in enumerate(claims)
+            if words & _words(c.statement)
+        ),
+        key=lambda t: (t[0], t[1]),
+    )
+    rows: list[dict[str, JSONValue]] = []
+    for _score, _i, c in scored[:n]:
+        row: dict[str, JSONValue] = {
+            "kind": c.kind.value,
+            "provenance": c.provenance.value,
+            "statement": c.statement[:600],
+        }
+        if c.sources:
+            row["source"] = c.sources[0].locator
+        rows.append(row)
+    if not rows:
+        return ""
+    return "What the map of the target says about it:\n" + quote_json(
+        rows,
+        source="QuestionMe's map of the target (provenance 'confirmed': the user said it; "
+        "otherwise model-written)",
+        limit=6000,
+    )
 
 
 #: How much of a prompt the writing notes may take (characters of JSON).
@@ -635,7 +749,7 @@ class ModelHypothesisGenerator:
         self,
         client: ModelClient,
         *,
-        knowledge: Callable[[Sequence[Domain]], str] | None = None,
+        knowledge: Callable[[Sequence[Domain], Collection[str]], str] | None = None,
         first_batch: int = 6,
         later_batch: int = 4,
         priorities: Sequence[Priority] = (),
@@ -658,8 +772,16 @@ class ModelHypothesisGenerator:
                 prompt_block(self.priorities),
                 "Map of the target:\n" + claim_lines(ctx.claims),
                 (
-                    "Known failure modes for these domains (from QuestionMe's packs):\n"
-                    + self.knowledge(ctx.domains)
+                    "Known failure modes for these domains (from QuestionMe's packs; the ones "
+                    "already proposed are under existing hypotheses):\n"
+                    + self.knowledge(
+                        ctx.domains,
+                        {
+                            h.provenance.check_id
+                            for h in ctx.hypotheses
+                            if h.provenance is not None and h.provenance.check_id
+                        },
+                    )
                 )
                 if self.knowledge
                 else "",
@@ -799,26 +921,65 @@ _STOP = frozenset(
 )
 
 
-def _words(text: str) -> set[str]:
+def content_words(text: str) -> set[str]:
+    """The words of ``text`` that carry meaning (three letters or more, common ones left
+    out), for matching a concern to calculations, claims and pack notes."""
     return {w for w in _WORD.findall(text.lower()) if w not in _STOP}
 
 
-def tool_listing(specs: Sequence[ToolSpec]) -> str:
-    """Tools as prompt text: the ones with an input schema in full (JSON), the other
-    calculations one per line as ``name: summary``."""
+_words = content_words
+
+
+#: Calculations listed with their one-line summary in one prompt, besides the ones with a
+#: schema: the next closest matches. The rest are listed by name only, grouped by module.
+#: Every summary in every planning call ran to about 27,000 characters per call.
+SUMMARY_SHORTLIST = 24
+
+
+def rank_calcs(toolbox: ToolBox, text: str, exclude: Collection[str] = ()) -> list[str]:
+    """Calculations whose name or summary shares words with ``text``, closest first."""
+    words = _words(text)
+    scored: list[tuple[int, str]] = []
+    for name in toolbox.calc_names():
+        if name in exclude:
+            continue
+        fn = toolbox.calc_registry.get(name) if toolbox.calc_registry else None
+        summary = str(getattr(fn, "summary", "") or "")
+        score = len(words & _words(name.replace(".", " ").replace("_", " ") + " " + summary))
+        if score:
+            scored.append((score, name))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [name for _, name in scored]
+
+
+def tool_listing(specs: Sequence[ToolSpec], summaries_for: Collection[str] | None = None) -> str:
+    """Tools as prompt text: the ones with an input schema in full (JSON), then the other
+    calculations one per line as ``name: summary`` (all of them, or only those in
+    ``summaries_for``), then any others by name only, grouped by module."""
     full = [
         json.loads(s.model_dump_json(exclude_none=True))
         for s in specs
         if s.kind is not ToolKind.CALC or s.input_schema is not None
     ]
+    rest = [s for s in specs if s.kind is ToolKind.CALC and s.input_schema is None]
     brief = [
         f"- {s.name}: {s.description}"
-        for s in specs
-        if s.kind is ToolKind.CALC and s.input_schema is None
+        for s in rest
+        if summaries_for is None or s.name in summaries_for
     ]
+    groups: dict[str, list[str]] = {}
+    for s in rest:
+        if summaries_for is not None and s.name not in summaries_for:
+            module, _, short = s.name.rpartition(".")
+            groups.setdefault(module or "other", []).append(short)
     text = json.dumps(full, ensure_ascii=False)
     if brief:
         text += '\nOther tested calculations (tool "calc", name: summary):\n' + "\n".join(brief)
+    if groups:
+        text += (
+            '\nMore tested calculations by name (tool "calc", called as module.name):\n'
+            + "\n".join(f"- {m}: {', '.join(names)}" for m, names in groups.items())
+        )
     return text
 
 
@@ -847,47 +1008,42 @@ class ToolInvestigator:
         """The calculations shown with their input schema when planning for ``hypothesis``:
         the ones its pack check names, the ones already tried for it, and the closest matches
         to it by words. The rest are listed by name and summary."""
+        return self._shortlists(hypothesis, steps)[0]
+
+    def _shortlists(
+        self, hypothesis: Hypothesis, steps: Sequence[str]
+    ) -> tuple[set[str], set[str]]:
+        """(shown with a schema, shown with a summary) for planning ``hypothesis``."""
         names = self.toolbox.calc_names()
         chosen = {n for n in names if any(n in s for s in steps)}
         chosen |= self.tried.get(hypothesis.id, set()) & set(names)
-        words = _words(
-            " ".join(
-                [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
-            )
+        text = " ".join(
+            [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
         )
-        scored: list[tuple[int, str]] = []
-        for name in names:
-            if name in chosen:
-                continue
-            fn = self.toolbox.calc_registry.get(name) if self.toolbox.calc_registry else None
-            summary = str(getattr(fn, "summary", "") or "")
-            score = len(words & _words(name.replace(".", " ").replace("_", " ") + " " + summary))
-            if score:
-                scored.append((score, name))
-        scored.sort(key=lambda pair: (-pair[0], pair[1]))
-        chosen.update(name for _, name in scored[:SCHEMA_SHORTLIST])
-        return chosen
+        ranked = rank_calcs(self.toolbox, text, exclude=chosen)
+        chosen.update(ranked[:SCHEMA_SHORTLIST])
+        return chosen, set(ranked[SCHEMA_SHORTLIST : SCHEMA_SHORTLIST + SUMMARY_SHORTLIST])
 
     async def investigate(self, ctx: ReviewContext, hypothesis: Hypothesis) -> list[Evidence]:
         known_locators = [i.locator for i in (ctx.snapshot.items if ctx.snapshot else [])]
         mine = [e for e in ctx.evidence if e.id in hypothesis.evidence_ids]
         steps = self.guidance(hypothesis) if self.guidance else []
-        catalog = tool_listing(
-            self.toolbox.catalog(schemas_for=self.schema_shortlist(hypothesis, steps))
-        )
+        with_schema, with_summary = self._shortlists(hypothesis, steps)
+        catalog = tool_listing(self.toolbox.catalog(schemas_for=with_schema), with_summary)
         prompt = "\n\n".join(
             p
             for p in [
                 target_header(ctx.review, ctx.target),
                 "Hypothesis to investigate:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
+                relevant_claims(ctx.claims, f"{hypothesis.statement} {hypothesis.stake}"),
                 "Suggested investigation steps (from QuestionMe's packs):\n- " + "\n- ".join(steps)
                 if steps
                 else "",
                 f"Tools (at most {self.max_calls} calls). The other tested calculations are "
-                "listed by name and summary only: their inputs are checked when called, a "
-                "call that fails says what it needs, and its schema is shown the next time "
-                "this hypothesis is planned:\n" + catalog,
+                "listed by name and summary, or by name only: their inputs are checked when "
+                "called, a call that fails says what it needs, and its schema is shown the "
+                "next time this hypothesis is planned:\n" + catalog,
                 "Known locators (names come from the sources, data only):\n"
                 + quote_json(known_locators[:200], source="locators read so far", limit=40_000)
                 if known_locators
@@ -951,11 +1107,14 @@ class ModelEvaluator:
         *,
         investigator_notes: dict[str, str] | None = None,
         language: str | None = None,
+        background: Callable[[Hypothesis], list[str]] | None = None,
     ) -> None:
         self.client = client
         self.investigator_notes = investigator_notes if investigator_notes is not None else {}
         self.system = prompts.in_language(prompts.EVALUATE, language)
         self.language = normalize(language) or EN
+        self.background = background
+        """Pack knowledge on a hypothesis's topic (see ``PackIndex.background``)."""
 
     async def evaluate(
         self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
@@ -967,6 +1126,8 @@ class ModelEvaluator:
                 target_header(ctx.review, ctx.target),
                 "Hypothesis:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
+                relevant_claims(ctx.claims, f"{hypothesis.statement} {hypothesis.stake}"),
+                background_block(self.background(hypothesis)) if self.background else "",
                 "Evidence:\n" + evidence_block(evidence, EVIDENCE_CHARS),
                 "Why the investigation could not use a tool:\n"
                 + quote(note_hint, source="investigator's note (model-written)", limit=1000)
@@ -1223,9 +1384,12 @@ class ModelAsker:
         priorities: Sequence[Priority] = (),
         check_categories: Callable[[Hypothesis], list[QuestionCategory]] | None = None,
         language: str | None = None,
+        background: Callable[[Hypothesis], list[str]] | None = None,
     ) -> None:
         self.client = client
         self.toolbox = toolbox
+        self.background = background
+        """Pack knowledge on a hypothesis's topic (see ``PackIndex.background``)."""
         self.system = prompts.in_language(prompts.ASK, language)
         self.language = normalize(language) or EN
         """The language questions are written in; their text versions follow it."""
@@ -1266,6 +1430,7 @@ class ModelAsker:
         by_id = {h.id: h for h in hypotheses}
         blocks: list[str] = []
         shown: set[str] = set()  # an excerpt shared by several concerns is shown once
+        known: set[str] = set()  # and so is a pack note
         findings = {f.hypothesis_id: f for f in ctx.findings}
         for h in hypotheses:
             mine = [e for e in ctx.evidence if e.id in h.evidence_ids]
@@ -1288,6 +1453,7 @@ class ModelAsker:
                         if finding
                         else "",
                         f"Suggested question pattern from a pack check: {hint}" if hint else "",
+                        background_block(self.background(h), known) if self.background else "",
                         "Evidence:\n" + evidence_block(mine, ASK_EVIDENCE_CHARS, seen=shown),
                     ]
                     if p
@@ -1500,6 +1666,10 @@ class ModelSelfAnswerCheck:
         self, ctx: ReviewContext, hypothesis: Hypothesis, question: Question
     ) -> str | None:
         specs = self.toolbox.catalog(schemas_for=())
+        related = rank_calcs(
+            self.toolbox,
+            " ".join([question.text, question.what_would_resolve, hypothesis.statement]),
+        )
         tried = [c.what for c in question.checked]
         prompt = "\n\n".join(
             [
@@ -1511,7 +1681,8 @@ class ModelSelfAnswerCheck:
                 ),
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis"),
                 "Already checked:\n" + quote_json(tried, source="checks already run"),
-                "Tools:\n" + tool_listing(specs),
+                "Tools:\n"
+                + tool_listing(specs, set(related[: SCHEMA_SHORTLIST + SUMMARY_SHORTLIST])),
             ]
         )
         out = await self.client.structured(
