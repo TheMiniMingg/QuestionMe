@@ -69,8 +69,8 @@ setting that lets it read that folder or site. Before each review it shows what 
 read, which topics it may question and the estimated cost, and asks (`--yes` skips that).
 To have it keep looking on its own,
 `questionme watch <folder | owner/repo | URL>` (as many as you like): a quick review when
-it changes and a deep one every Saturday. Pointed at nothing and without Mingstreet, it
-reviews only what you ask; `questionme doctor` says what it watches.
+it changes and a deep one every Saturday. Pointed at nothing, it reviews only what you
+ask; `questionme doctor` says what it watches.
 
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
 tested with a mock model and fake data. The first runs with a real model and the first
@@ -224,9 +224,8 @@ questionme setup
 The one-line install runs this for you. It is the only setup command. It asks only for what
 it cannot find out itself, usually just your model key, and then:
 
-- stores the key in the system keychain (never a file), with spend caps;
-- connects Mingstreet if you use it, reading its address from Claude Code and signing you in
-  once in the browser (the token stays in the keychain);
+- stores the key in the system keychain (never a file), with spend caps, and sends one short
+  test call; if the provider refuses the key, it asks for the right one there and then;
 - adds QuestionMe to Claude Code and the Claude desktop app;
 - installs the background scheduler;
 - offers to take the exams in the background, which decide the topics your model may ask
@@ -234,12 +233,12 @@ it cannot find out itself, usually just your model key, and then:
 - ends with a health check.
 
 Run it again any time: each step notices what is already done. Skip a step with
-`--no-mingstreet`, `--no-claude`, `--no-schedule` or `--no-exams`, or point it at Mingstreet
-with `--mingstreet-url`.
+`--no-claude`, `--no-schedule` or `--no-exams`. Typed the wrong key? `questionme setup
+--replace-key` asks for it again.
 
 ```sh
 questionme doctor             # checks everything and names one fix per problem
-questionme doctor --online    # also checks for a newer release and reads Mingstreet once
+questionme doctor --online    # also checks for a newer release
 questionme exams              # which topics are on, for which model
 questionme thresholds list    # the numbers checks fire on; `thresholds set` changes one
 questionme models             # which model each review step uses, and what each cost
@@ -592,7 +591,7 @@ questionme setup
 - 询问是否在后台开始能力测验（见下文）；
 - 最后做一次运行检查。
 
-随时可以再运行一次，已经完成的步骤会自动跳过。`questionme doctor` 会检查每个部分，每个问题只给一条修复命令；`questionme doctor --online` 还会查看有没有新版本发布。
+随时可以再运行一次，已经完成的步骤会自动跳过。密钥输错了？运行 `questionme setup --replace-key` 重新输入。`questionme doctor` 会检查每个部分，每个问题只给一条修复命令；`questionme doctor --online` 还会查看有没有新版本发布。
 
 **选择模型。** QuestionMe 不绑定 Claude，任何一家受支持的服务都可以用你自己的密钥接入：
 

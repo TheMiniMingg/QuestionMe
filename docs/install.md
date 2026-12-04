@@ -150,6 +150,12 @@ says how. To stop it for a while instead, `questionme pause`.
 `~/.local/bin` to your PATH through your shell's startup file, which only new terminals
 read. `~/.local/bin/questionme` works straight away.
 
+**Wrong model key (`HTTP 401` / `authentication_error`).** Run `questionme setup
+--replace-key`, paste the right key (it does not show as you type), then let it start the
+exams, or run `questionme exams run`. In a terminal, setup also asks for the right key by
+itself when the test call is refused. If the key comes from an environment variable such as
+`ANTHROPIC_API_KEY`, that variable is read before the keychain: correct or unset it instead.
+
 **No keychain on Linux.** QuestionMe keeps keys in the system keychain, which on Linux
 means a Secret Service such as GNOME Keyring or KWallet. Servers and WSL often have none,
 and setup then says the key was not stored. Set the key in an environment variable instead,

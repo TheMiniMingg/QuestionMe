@@ -20,10 +20,8 @@ From a clone, run `uv sync` and then commands as `uv run questionme ...`.
 itself, usually just your model key, and then:
 
 - stores the key in the system keychain (never a file), with spend caps per review, per
-  month and per call;
-- connects Mingstreet when you use it: the address comes from Claude Code if it has it,
-  and you sign in once in the browser (the token stays in the keychain and refreshes on
-  its own);
+  month and per call, and sends one short test call; if the provider refuses the key, setup
+  asks for the right one there and then (`questionme setup --replace-key` does it any time);
 - adds QuestionMe to Claude Code (for every project) and to the Claude desktop app;
 - installs the background scheduler (morning digest, Top Picks follow-ups, sweeps);
 - on macOS, offers to install `terminal-notifier` so a notification click opens your
@@ -33,12 +31,12 @@ itself, usually just your model key, and then:
 
 Run it again whenever you like: every step notices what is already done. No data-source
 sign-ups are needed (`questionme setup --more-keys` adds optional ones for higher limits).
-Each step has a flag to skip it (`--no-mingstreet`, `--no-claude`, `--no-schedule`,
-`--no-exams`); `--yes` never asks anything.
+Each step has a flag to skip it (`--no-claude`, `--no-schedule`, `--no-exams`); `--yes`
+never asks anything.
 
 ```sh
 questionme doctor            # what works, and the one command that fixes what does not
-questionme doctor --online   # also checks for a newer release and reads Mingstreet once
+questionme doctor --online   # also checks for a newer release
 ```
 
 To try the plumbing offline with no key at all, use `questionme setup --yes --provider

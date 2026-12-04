@@ -651,7 +651,7 @@ def check_cmd(
 def plans_add(
     name: Annotated[str, typer.Argument(help="A short name, such as myplans.")],
     kind: Annotated[
-        str, typer.Option(help="file, or an installed plan source such as mingstreet.")
+        str, typer.Option(help="file, or the name of an installed plan source.")
     ] = "file",
     path: Annotated[Path | None, typer.Option(help="file: a TOML or JSON plans file.")] = None,
 ) -> None:

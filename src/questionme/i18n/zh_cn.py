@@ -726,6 +726,19 @@ MESSAGES: dict[str, str] = {
         "（如果已用 `ant auth login` 登录，直接按回车跳过）"
     ),
     "{provider} API key": "{provider} API 密钥",
+    "{provider} did not accept the key in your {where}. It is used before the keychain, so "
+    "correct it there or unset it, then run `questionme setup` again.": (
+        "{provider} 不接受{where}中的密钥。它比钥匙串中的密钥先被使用，"
+        "所以请在那里改正它或取消设置，然后再运行一次 `questionme setup`。"
+    ),
+    "{provider} did not accept the key. Replace it with `questionme setup --replace-key`.": (
+        "{provider} 不接受这个密钥。请用 `questionme setup --replace-key` 换一个。"
+    ),
+    "{provider} did not accept the key. Paste the right {provider} API key (Enter to leave "
+    "it for now)": "{provider} 不接受这个密钥。请粘贴正确的 {provider} API 密钥（按回车暂时跳过）",
+    "Replace it later with `questionme setup --replace-key`.": (
+        "之后可以用 `questionme setup --replace-key` 换一个密钥。"
+    ),
     "No {provider} key. Set {var} or use --key-stdin.": (
         "没有 {provider} 密钥。请设置 {var}，或使用 --key-stdin。"
     ),
@@ -877,10 +890,10 @@ MESSAGES: dict[str, str] = {
         "某个领域的测验通过之前，评审会跳过该领域。"
     ),
     "not taken yet: `questionme exams run`": "尚未进行：`questionme exams run`",
-    "not started, because the test call failed. Fix the model or its key (run setup again), "
-    "then `questionme exams run`": (
-        "没有开始，因为测试调用失败了。请先修好模型或它的密钥（再运行一次设置），"
-        "然后运行 `questionme exams run`"
+    "not started, because the test call failed. Fix the model, or replace its key with "
+    "`questionme setup --replace-key`, then `questionme exams run`": (
+        "没有开始，因为测试调用失败了。请先修好模型，或用 `questionme setup --replace-key` "
+        "换一个密钥，然后运行 `questionme exams run`"
     ),
     "Health check (`questionme doctor` shows this any time):": (
         "运行检查（随时可用 `questionme doctor` 查看）："
@@ -1015,6 +1028,7 @@ MESSAGES: dict[str, str] = {
     "questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)": (
         "questionme watch <文件夹、仓库或 URL>（或连接 Mingstreet：questionme setup）"
     ),
+    "questionme watch <folder, repo or URL>": "questionme watch <文件夹、仓库或 URL>",
     "this version cannot keep connectors in settings yet; scheduled sweeps and Top Picks "
     "follow-ups are off": "这个版本还不能在设置中保存连接器；定时扫描和 Top Picks 跟进已关闭",
     "not connected: scheduled sweeps and Top Picks follow-ups are off": (

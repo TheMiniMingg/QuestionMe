@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pydantic import Field
 
 from questionme.config.settings import ModelChoice, ProviderKind, Settings, check_no_secrets
@@ -135,12 +136,14 @@ def _by_name(checks: list[doctor.Check]) -> dict[str, doctor.Check]:
     return {c.name: c for c in checks}
 
 
-def test_doctor_names_one_fix_for_each_problem(tmp_path: Path) -> None:
+def test_doctor_names_one_fix_for_each_problem(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: True)  # the private add-on
     settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
     checks = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
     assert checks["Model"].state == "warn"
     assert checks["Mingstreet"].state == "off"
     assert "sweeps" in checks["Mingstreet"].detail
+    assert "Mingstreet" in (checks["Watching"].fix or "")
     assert checks["Claude"].state == "warn"
     assert checks["Claude"].fix == "questionme setup"
     assert checks["Scheduler"].state == "warn"
@@ -440,3 +443,59 @@ def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: P
     partly = exams_line()
     assert partly.state == "ok"
     assert f"1 of {len(exams)} domains switched on" in partly.detail
+
+
+def test_doctor_never_mentions_mingstreet_to_anyone_else(tmp_path: Path) -> None:
+    """Mingstreet is one person's site: without its add-on, and not connected, doctor (and so
+    the end of setup) says nothing about it."""
+    assert not mingstreet.addon_installed()  # this checkout has no add-on
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    checks = doctor.run_checks(_ctx(tmp_path, settings))
+    shown = " ".join(f"{c.name} {c.detail} {c.fix or ''}" for c in checks)
+    assert "Mingstreet" not in shown
+    assert _by_name(checks)["Watching"].fix == "questionme watch <folder, repo or URL>"
+
+
+def test_doctor_still_shows_mingstreet_once_it_is_connected(tmp_path: Path, monkeypatch) -> None:
+    settings = mingstreet.with_mingstreet(
+        WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")),
+        "https://fake-mingstreet.example/mcp",
+    )
+    monkeypatch.setattr(mingstreet, "signed_in", lambda cfg: True)
+    assert mingstreet.offered(settings)  # connected, so no add-on is needed
+    checks = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert checks["Mingstreet"].state == "ok"
+    assert "Mingstreet" in checks["Watching"].detail
+
+
+def _entry_point(name: str, group: str, dist_name: str) -> Any:
+    """What ``importlib.metadata.entry_points()`` yields, as far as the check reads it."""
+    from types import SimpleNamespace
+
+    dist = SimpleNamespace(metadata={"Name": dist_name})
+    return SimpleNamespace(name=name, group=group, dist=dist)
+
+
+@pytest.mark.parametrize(
+    ("eps", "expected"),
+    [
+        ([], False),
+        # The private add-on's plan source.
+        ([("mingstreet", "questionme.plan_sources", "questionme-mingstreet")], True),
+        # Any other add-on that brings Mingstreet, through any QuestionMe group.
+        ([("mingstreet", "questionme.jobs", "someone-else")], True),
+        # Not an add-on for Mingstreet.
+        ([("other", "questionme.plan_sources", "questionme-other")], False),
+        ([("mingstreet", "console_scripts", "unrelated")], False),
+        # QuestionMe itself never counts, so a public install never offers it.
+        ([("mingstreet", "questionme.jobs", "QuestionMe")], False),
+    ],
+)
+def test_the_mingstreet_add_on_is_found_by_its_entry_point(
+    monkeypatch, eps: list[tuple[str, str, str]], expected: bool
+) -> None:
+    from importlib import metadata
+
+    found = [_entry_point(*e) for e in eps]
+    monkeypatch.setattr(metadata, "entry_points", lambda: found)
+    assert mingstreet.addon_installed() is expected

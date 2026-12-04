@@ -137,7 +137,8 @@ them.
 
 1. Revoke or rotate the key with its provider first (Anthropic console,
    OpenAI dashboard, GitHub token settings, FRED account page).
-2. Store the new key in the Keychain with `questionme setup`.
+2. Store the new key in the Keychain with `questionme setup --replace-key` (plain
+   `questionme setup` keeps using the stored key).
 3. Then remove it from the branch. Rewriting history is only worth it before
    the push; after, rotation is what protects you.
 

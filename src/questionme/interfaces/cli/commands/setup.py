@@ -1,14 +1,19 @@
 """``questionme setup``: the one command that gets QuestionMe running, and keeps it so.
 
-It chooses the model and stores its key in the keychain, connects Mingstreet (one browser
-sign-in), adds QuestionMe to Claude Code and the Claude desktop app, installs the background
-scheduler, offers to take the exams, and ends with the same checks as ``questionme doctor``.
-Run it again at any time: every step notices what is already done.
+It chooses the model and stores its key in the keychain, adds QuestionMe to Claude Code and
+the Claude desktop app, installs the background scheduler, offers to take the exams, and ends
+with the same checks as ``questionme doctor``. Run it again at any time: every step notices
+what is already done. When the model's key is refused, it asks for a new one there and then
+(``--replace-key`` asks for one up front).
 
 Setup asks only for what it cannot find out itself. Keys already in the environment or the
 keychain are used as they are; a local model server that is running is offered; the SEC
-contact defaults to your git identity; Mingstreet's address comes from Claude Code when it
-has it. Everything else gets a sensible default you can change with a flag.
+contact defaults to your git identity. Everything else gets a sensible default you can change
+with a flag.
+
+Mingstreet (one browser sign-in, its address read from Claude Code) comes up only when it is
+connected already, its private add-on is installed, or ``--mingstreet`` asks for it: setup
+never asks anyone else about it.
 
 Non-interactive use (scripts, CI): ``questionme setup --yes --provider anthropic`` with the
 key in ``ANTHROPIC_API_KEY`` or piped in with ``--key-stdin``.
@@ -218,11 +223,20 @@ def setup(
         typer.Option(
             "--mingstreet-url",
             help="Mingstreet's MCP address (found from Claude Code when it has it).",
+            hidden=True,  # its owner's site: not shown to everyone else
         ),
     ] = None,
     mingstreet: Annotated[
-        bool, typer.Option("--mingstreet/--no-mingstreet", help="Connect Mingstreet.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--mingstreet/--no-mingstreet",
+            help=(
+                "Connect Mingstreet. When not given, setup brings it up only if it is "
+                "connected already or its private add-on is installed."
+            ),
+            hidden=True,
+        ),
+    ] = None,
     claude: Annotated[
         bool,
         typer.Option(
@@ -251,7 +265,6 @@ def setup(
     ] = None,
 ) -> None:
     """Set up QuestionMe: model provider and key, data sources, spend caps and backups."""
-    import asyncio
 
     from questionme.config.paths import UnsafeLocationError, data_dir
     from questionme.config.secrets import (
@@ -274,8 +287,6 @@ def setup(
     )
     from questionme.data.backup import BackupError, backup_folder
     from questionme.i18n import normalize
-    from questionme.models.base import ModelError
-    from questionme.store import Store
 
     interactive = not yes and not key_stdin and _stdin_is_tty()
     if language is not None and normalize(language) is None:
@@ -620,26 +631,9 @@ def setup(
         check = interactive  # one short call; its cost is shown
     check_failed = False
     if check:
-        from questionme.models.registry import build_client
-
-        try:
-            with Store.open(base) as store:
-                client = build_client(store, new, secrets)
-                call = asyncio.run(
-                    client.ask(
-                        "setup:check", "Reply with the word OK.", max_tokens=1024, timeout_s=60
-                    )
-                )
-        except (ModelError, SettingsError) as exc:
-            typer.echo(tr("Test call failed: {error}", error=exc), err=True)
-            check_failed = True
-        else:
-            typer.echo(tr("Test call worked: {cost}", cost=call.cost_line))
-            note = answered_as_note(
-                new.model_for("setup:check").model, call.response.model, setup_hint=True
-            )
-            if note:
-                typer.echo(note)
+        error = _test_call(base, new, secrets)
+        error = _replace_refused_key(error, base, new, secrets, interactive=interactive)
+        check_failed = error is not None
 
     new = _connect_mingstreet(
         new,
@@ -660,6 +654,112 @@ def setup(
     )
     if check_failed:
         raise typer.Exit(1)
+
+
+def _test_call(base: Path, settings: Any, secrets: SecretStore) -> Exception | None:
+    """One short call to prove the model and its key work. Says how it went; returns the
+    error when it failed."""
+    import asyncio
+
+    from questionme.config.settings import SettingsError
+    from questionme.models.base import ModelError
+    from questionme.models.registry import build_client
+    from questionme.store import Store
+
+    try:
+        with Store.open(base) as store:
+            client = build_client(store, settings, secrets)
+            call = asyncio.run(
+                client.ask("setup:check", "Reply with the word OK.", max_tokens=1024, timeout_s=60)
+            )
+    except (ModelError, SettingsError) as exc:
+        typer.echo(tr("Test call failed: {error}", error=exc), err=True)
+        return exc
+    typer.echo(tr("Test call worked: {cost}", cost=call.cost_line))
+    note = answered_as_note(
+        settings.model_for("setup:check").model, call.response.model, setup_hint=True
+    )
+    if note:
+        typer.echo(note)
+    return None
+
+
+#: How many new keys setup takes in one run after the provider refuses one.
+_KEY_TRIES = 3
+
+
+def _replace_refused_key(
+    error: Exception | None,
+    base: Path,
+    settings: Any,
+    secrets: SecretStore,
+    *,
+    interactive: bool,
+) -> Exception | None:
+    """When the provider refused the key (HTTP 401), ask for the right one there and then,
+    store it and test again; without a terminal, say the one command that does it. Before
+    this, a refused key stayed in the keychain and setup kept using it, so running setup
+    again never fixed it. Returns the error that is left, if any."""
+    from questionme.config.secrets import KeychainUnavailableError, SecretError, SecretSource
+    from questionme.config.settings import PROVIDER_SECRET
+
+    provider = settings.model_for("setup:check").provider
+    name = PROVIDER_SECRET.get(provider)
+    tries = 0
+    while name is not None and getattr(error, "status_code", None) == 401:
+        found = secrets.get(name)
+        if found is not None and found.source is SecretSource.ENV:
+            # A new key in the keychain would change nothing: the variable is read first.
+            typer.echo(
+                tr(
+                    "{provider} did not accept the key in your {where}. It is used before the "
+                    "keychain, so correct it there or unset it, then run `questionme setup` "
+                    "again.",
+                    provider=provider.value,
+                    where=found.where,
+                ),
+                err=True,
+            )
+            return error
+        if not interactive or tries >= _KEY_TRIES:
+            typer.echo(
+                tr(
+                    "{provider} did not accept the key. Replace it with `questionme setup "
+                    "--replace-key`.",
+                    provider=provider.value,
+                ),
+                err=True,
+            )
+            return error
+        key = typer.prompt(
+            tr(
+                "{provider} did not accept the key. Paste the right {provider} API key "
+                "(Enter to leave it for now)",
+                provider=provider.value,
+            ),
+            hide_input=True,
+            default="",
+            show_default=False,
+        ).strip()
+        if not key:
+            typer.echo(tr("Replace it later with `questionme setup --replace-key`."))
+            return error
+        if provider is ProviderKind.ANTHROPIC and not key.startswith("sk-ant-"):
+            typer.echo(tr("Note: Anthropic keys usually start with sk-ant-."))
+        try:
+            secrets.set(name, key)
+        except (KeychainUnavailableError, SecretError) as exc:
+            typer.echo(tr("Model key NOT stored: {error}", error=exc), err=True)
+            return error
+        typer.echo(
+            tr(
+                "Model key: stored in the system keychain ({keychain}).",
+                keychain=secrets.keychain_name(),
+            )
+        )
+        tries += 1
+        error = _test_call(base, settings, secrets)
+    return error
 
 
 def answered_as_note(configured: str, answered: str, *, setup_hint: bool = False) -> str | None:
@@ -842,10 +942,14 @@ def _connect_mingstreet(
     secrets: SecretStore,
     *,
     url: str | None,
-    enabled: bool,
+    enabled: bool | None,
     interactive: bool,
 ) -> Any:
-    """Point QuestionMe at Mingstreet and sign in once. Returns the (saved) settings."""
+    """Point QuestionMe at Mingstreet and sign in once. Returns the (saved) settings.
+
+    ``enabled`` is ``--mingstreet``: ``None`` (not given) does this only when Mingstreet is
+    connected already or its add-on is installed (:func:`questionme.onboarding.mingstreet.
+    offered`), so nobody else is asked about it."""
     import asyncio
     import webbrowser
 
@@ -853,9 +957,12 @@ def _connect_mingstreet(
     from questionme.connectors.base import ConnectorError
     from questionme.onboarding import mingstreet as ms
 
-    typer.echo("")
-    if not enabled:
+    if enabled is False:
         return settings
+    if enabled is None and not url and not ms.offered(settings):
+        # Mingstreet is one person's site: nobody else is asked about it or told it is off.
+        return settings
+    typer.echo("")
     if not ms.supported(settings):
         typer.echo(
             tr(
@@ -993,8 +1100,8 @@ def _background_steps(
                 "Exams",
                 False,
                 tr(
-                    "not started, because the test call failed. Fix the model or its key "
-                    "(run setup again), then `questionme exams run`"
+                    "not started, because the test call failed. Fix the model, or replace its "
+                    "key with `questionme setup --replace-key`, then `questionme exams run`"
                 ),
             )
         )
