@@ -151,7 +151,7 @@ struct PageWebView: NSViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
-            NSWorkspace.shared.open(target)
+            Self.leave(to: target)
             decisionHandler(.cancel)
         }
 
@@ -159,8 +159,18 @@ struct PageWebView: NSViewRepresentable {
             _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
             for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
-            if let target = navigationAction.request.url { NSWorkspace.shared.open(target) }
+            if let target = navigationAction.request.url { Self.leave(to: target) }
             return nil
+        }
+
+        /// A link off the page: see `ExternalLink` for what opens, what is only shown in
+        /// the Finder, and what is ignored.
+        static func leave(to target: URL) {
+            switch ExternalLink.action(for: target) {
+            case .open: NSWorkspace.shared.open(target)
+            case .reveal: NSWorkspace.shared.activateFileViewerSelecting([target])
+            case .ignore: break
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

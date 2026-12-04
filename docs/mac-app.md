@@ -49,7 +49,9 @@ The window shows each step as it happens:
    never written to a file or shown again.
 3. **Your questions.** The main window shows the same page as `questionme open`: your
    questions, their evidence and the places they point at. Links to other sites open in
-   your browser.
+   your browser, "open in the editor" opens VS Code or Cursor at the line, and a link to a
+   file on your Mac shows it in the Finder (the app never opens a file itself: it may be a
+   script from a repository under review).
 
 If QuestionMe was already installed from the terminal, the app skips setup and opens your
 questions.

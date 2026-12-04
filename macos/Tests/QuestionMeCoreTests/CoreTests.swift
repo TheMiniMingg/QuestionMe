@@ -238,3 +238,22 @@ final class LanguageTests: XCTestCase {
         XCTAssertEqual(tr("{count} questions waiting", ["count": "3"]), "3 questions waiting")
     }
 }
+
+final class ExternalLinkTests: XCTestCase {
+    func testWebPagesMailAndEditorsOpen() {
+        for link in ["https://github.com/a/b/blob/c/x.py#L3", "http://example.com", "mailto:a@b.c",
+                     "vscode://file/Users/me/repo/x.py:12", "cursor://file/Users/me/repo/x.py:12"] {
+            XCTAssertEqual(ExternalLink.action(for: URL(string: link)!), .open, link)
+        }
+    }
+
+    func testLocalFilesAreShownNotOpened() {
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "file:///Users/me/repo/run.command")!), .reveal)
+    }
+
+    func testEverythingElseIsIgnored() {
+        for link in ["smb://server/share", "javascript:alert(1)", "x-apple.systempreferences:", "ssh://host"] {
+            XCTAssertEqual(ExternalLink.action(for: URL(string: link)!), .ignore, link)
+        }
+    }
+}

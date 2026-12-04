@@ -145,6 +145,25 @@ public enum WebPageLink {
     }
 }
 
+/// What the questions window does with a link that leaves the page. A browser would not
+/// follow `file:` links from the page, nor open other apps' links without asking; the app
+/// is no looser: web pages, mail and the editors the page links to (`questionme settings`,
+/// editor) open in their own app, a local file is shown in the Finder (never opened: it may
+/// be a script from a repository under review), and anything else is ignored.
+public enum ExternalLink: Equatable, Sendable {
+    case open
+    case reveal
+    case ignore
+
+    public static let openSchemes: Set<String> = ["https", "http", "mailto", "vscode", "cursor"]
+
+    public static func action(for url: URL) -> ExternalLink {
+        guard let scheme = url.scheme?.lowercased() else { return .ignore }
+        if scheme == "file" { return url.path.isEmpty ? .ignore : .reveal }
+        return openSchemes.contains(scheme) ? .open : .ignore
+    }
+}
+
 /// Checks for amounts typed in the app, the same rules `questionme caps` uses.
 public enum Amount {
     /// "2", "2.50", "$2.50" -> "2.50"; nil when it is not a dollar amount from 0 to 100,000.
