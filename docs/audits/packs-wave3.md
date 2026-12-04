@@ -161,7 +161,7 @@ or changed fixture is part of the pack tests, so the behaviour is pinned.
 | FIN-UI-008 | Rounded shares not adding to 100 fired even when the page says why. | A visible rounding note clears it. |
 | FIN-VA-001 | The 75% line sat inside the usual 70 to 80% terminal share, so it fired on many ordinary DCFs. | Raised to 85%, above the usual range; the exam generator now draws enough short, terminal-heavy models to test both sides. |
 | FIN-VA-002 | A fixed 4% growth cap flagged sound models in high-inflation currencies. | The cap is the risk-free rate of the model's own currency and basis. |
-| FIN-FA-008 | The M-score was applied to banks and insurers, which Beneish's sample left out. | Financial firms are excluded (CBIZ 2023 and Maniatis 2022, both read), with a new knowledge bullet. |
+| FIN-FA-008 | The M-score was applied to banks and insurers, which Beneish's sample left out. | Financial firms are excluded (CBIZ 2023 and Maniatis 2022, both read), with a new knowledge bullet. Both attribute the exclusion to Beneish's 1999 sample; his paper itself was not re-read for it. |
 
 ### Misses closed
 
