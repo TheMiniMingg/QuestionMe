@@ -84,6 +84,8 @@ class EngineConfig:
     """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
     priorities: Sequence[Priority] = ()
     """The user's priorities (``settings.priorities``): told to the model, enforced by code."""
+    question_style: Sequence[str] = ()
+    """The user's own guidance on how questions are written (``settings.question_style``)."""
 
 
 def build_engine(
@@ -175,6 +177,7 @@ def build_engine(
         log_dir=config.log_dir or store.path.parent / "review-logs",
         memory=memory,
         priorities=config.priorities,
+        question_style=config.question_style,
     )
 
 
@@ -308,6 +311,7 @@ def default_engine_factory(
             provider_kind=choice.provider,
             model_code=settings.sandbox.model_code,
             priorities=settings.priorities,
+            question_style=settings.question_style,
         ),
         cancel_event=cancel_event,
     )

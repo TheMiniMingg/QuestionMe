@@ -10,7 +10,9 @@ The loop calls three hooks (see ``review/loop.py``):
      since they were gathered are marked stale (:mod:`questionme.memory.staleness`);
    * **context**: the user's own answers (confirmed claims) and stated intent from earlier
      reviews join the map, so a restart keeps context and answers, and the understanding
-     gate sees what the user already said.
+     gate sees what the user already said;
+   * **writing notes**: what the user's answers and taps say about how they want questions
+     written, for the steps that write them (:mod:`questionme.memory.writing`).
 
 2. :meth:`MemoryHooks.dedupe`, after the quality gates and before the attention budget:
    every screened question is matched against earlier questions about the same target and
@@ -33,6 +35,7 @@ from typing import Any
 from questionme.memory.reopen import OPEN_LIKE, Action, Decision, ReopenCheck, decide
 from questionme.memory.similarity import SAME_QUESTION, fingerprint, question_similarity
 from questionme.memory.staleness import StaleReport, changed_items, propagate
+from questionme.memory.writing import writing_notes
 from questionme.review.base import AnsweredBefore, ReviewContext
 from questionme.schemas import (
     ClaimKind,
@@ -149,6 +152,9 @@ class MemoryHooks:
             self._resume(ctx, ctx.review.resumed_from)
         self._prior_context(ctx)
         self._answered_before(ctx)
+        ctx.writing = writing_notes(self.store, ctx.target.id, ctx.claims).model_copy(
+            update={"guidance": ctx.writing.guidance}
+        )
         return ctx
 
     def _answered_before(self, ctx: ReviewContext) -> None:

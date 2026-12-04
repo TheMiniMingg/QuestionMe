@@ -221,6 +221,9 @@ class ReviewEngine:
     """The user's priorities: hypotheses and questions touching one are raised to its severity."""
     sharpener: Sharpener | None = None
     """Rewrites a vague question once so it names what is involved and what it could cause."""
+    question_style: Sequence[str] = ()
+    """The user's own guidance on how questions should be written (``settings.question_style``),
+    shown with what their answers and taps say to the steps that write questions."""
 
 
 class ReviewLoop:
@@ -250,6 +253,10 @@ class ReviewLoop:
         try:
             ctx = await engine.framer.frame(review, target)
             ctx = self._persist_frame(ctx)
+            if engine.question_style:
+                ctx.writing = ctx.writing.model_copy(
+                    update={"guidance": list(engine.question_style)}
+                )
             if engine.memory is not None:
                 ctx = engine.memory.after_frame(ctx)
             if engine.exam_policy is not None:
@@ -803,6 +810,8 @@ class ReviewLoop:
         assert self.report is not None
         self.report.screening.extend(screened.log)
         accepted, plan = self._remember(ctx, screened.accepted)
+        if plan is not None:
+            accepted += _still_needed(plan)
         return self._finish(ctx, StopReason.NEEDS_CONTEXT if stop is None else stop, accepted, plan)
 
     def _finish(
@@ -960,6 +969,31 @@ def _empty_plan() -> MemoryPlan:
     from questionme.memory.hooks import MemoryPlan
 
     return MemoryPlan()
+
+
+def _still_needed(plan: MemoryPlan) -> list[Question]:
+    """The clarifying question memory would drop because an earlier copy was resolved.
+
+    The review cannot start without its answer, so it is asked again rather than dropped:
+    otherwise a thumbs up or a Dismiss on it, with no answer, would leave every later review
+    stopping with nothing to show.
+    """
+    from questionme.memory.reopen import Action
+
+    dropped = plan.with_action(Action.DROP_RESOLVED, Action.DROP_NOT_MATERIAL)
+    plan.placed = [p for p in plan.placed if p not in dropped]
+    return [
+        p.candidate.model_copy(
+            update={
+                "why_it_matters": (
+                    "The review cannot start without this, and it still has no answer to it: "
+                    "tap Answer (or review with --intent) and the next review starts. "
+                    + p.candidate.why_it_matters
+                )[:2000]
+            }
+        )
+        for p in dropped
+    ]
 
 
 def _severity_rank(severity: Severity) -> int:

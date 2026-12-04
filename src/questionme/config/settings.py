@@ -33,6 +33,9 @@ if TYPE_CHECKING:
 
 SETTINGS_FILENAME = "settings.json"
 SETTINGS_FORMAT_VERSION = 1
+#: ``question_style``: at most this many entries, each at most this many characters.
+MAX_STYLE_LINES = 20
+MAX_STYLE_CHARS = 300
 
 
 class SettingsError(RuntimeError):
@@ -207,6 +210,11 @@ class Settings(QMModel):
     """What matters most to the user (data, trade decisions, budget, ...): a question touching
     one is shown at its ``min_severity`` or higher and says so. See
     :mod:`questionme.config.priorities`."""
+    question_style: list[str] = Field(default_factory=list)
+    """How the user wants questions written, in their own words (for example "Name the
+    models and trades involved" or "Ask what a choice was meant to achieve"). Shown to the
+    steps that write questions, with what the user's answers and taps say; it shapes
+    wording and emphasis, never the rules on evidence and numbers."""
     connectors: dict[str, Any] = Field(default_factory=dict)
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
@@ -216,6 +224,24 @@ class Settings(QMModel):
     @classmethod
     def _valid_priorities(cls, value: list[Priority]) -> list[Priority]:
         return validate_priorities(value)
+
+    @field_validator("question_style")
+    @classmethod
+    def _valid_question_style(cls, value: list[str]) -> list[str]:
+        out: list[str] = []
+        for v in value:
+            line = " ".join(v.split())
+            if not line:
+                continue
+            if len(line) > MAX_STYLE_CHARS:
+                raise ValueError(
+                    f"question_style: each entry is at most {MAX_STYLE_CHARS} characters"
+                )
+            if line.lower() not in (o.lower() for o in out):
+                out.append(line)
+        if len(out) > MAX_STYLE_LINES:
+            raise ValueError(f"question_style: at most {MAX_STYLE_LINES} entries")
+        return out
 
     @field_validator("connectors")
     @classmethod

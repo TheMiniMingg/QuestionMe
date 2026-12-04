@@ -29,6 +29,7 @@ from questionme.schemas import (
     ClaimProvenance,
     ClaimStatus,
     Question,
+    QuestionKind,
     QuestionStatus,
     Response,
     ResponseKind,
@@ -92,6 +93,10 @@ def open_follow_up(store: Store, question: Question, response: Response) -> Ques
             return existing
     when = response.created_at.date().isoformat()
     why = f"You marked this as addressed, needs work on {when}: {question.text}"
+    # Named in the text itself, so the follow-up reads on its own in a list of questions.
+    original = " ".join(question.text.split())
+    if len(original) > 600:
+        original = original[:597].rstrip() + "..."
     if response.note:
         why += f" Your note: {response.note}"
     follow = Question(
@@ -101,7 +106,7 @@ def open_follow_up(store: Store, question: Question, response: Response) -> Ques
         snapshot_id=question.snapshot_id,
         hypothesis_id=question.hypothesis_id,
         kind=question.kind,
-        text="What is the fix for this, and what will show that it worked?",
+        text=f'What is the fix for "{original}", and what will show that it worked?',
         why_it_matters=why[:2000],
         what_would_resolve=question.what_would_resolve,
         categories=list(question.categories),
@@ -128,10 +133,26 @@ def open_follow_up(store: Store, question: Question, response: Response) -> Ques
     return store.questions.add(follow)
 
 
+def is_intent_question(question: Question) -> bool:
+    """True for the clarifying question the understanding gate asks when nothing says what
+    the target is for (its reason is listed under what was checked)."""
+    from questionme.review.gate import NO_INTENT
+
+    return question.kind is QuestionKind.CLARIFYING and any(
+        NO_INTENT in c.what for c in question.checked
+    )
+
+
 def answer_claim(store: Store, question: Question, response: Response) -> Claim:
-    """The user's answer or note as a claim they confirmed (context for the next review)."""
+    """The user's answer or note as a claim they confirmed (context for the next review).
+
+    An answer to the gate's "what is this for" question is the user declaring the target's
+    intent, so it is kept as declared intent: the next review can then start, instead of
+    asking the same clarifying question again.
+    """
     note = response.note or ""
-    statement = f"Asked {question.text!r}, the user said: {note}"
+    intent = response.kind is ResponseKind.ANSWER and is_intent_question(question)
+    statement = note if intent else f"Asked {question.text!r}, the user said: {note}"
     supersedes: str | None = None
     if response.revision_of:
         for old in store.claims.find(target_id=question.target_id, status=ClaimStatus.ACTIVE):
@@ -145,7 +166,7 @@ def answer_claim(store: Store, question: Question, response: Response) -> Claim:
         target_id=question.target_id,
         snapshot_id=question.snapshot_id,
         statement=statement[:4000],
-        kind=ClaimKind.FACT,
+        kind=ClaimKind.DECLARED_INTENT if intent else ClaimKind.FACT,
         provenance=ClaimProvenance.CONFIRMED,
         confirmed_by=response.responder,
         sources=[
