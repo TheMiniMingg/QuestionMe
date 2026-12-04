@@ -7,6 +7,8 @@ from typing import Annotated
 
 import typer
 
+from questionme.i18n import N_, item_sep, labelled, tr
+
 
 def register(app: typer.Typer) -> None:
     app.command("export")(export)
@@ -83,13 +85,20 @@ def export(
             known_secrets=_secret_store().known_values(),
         )
     except (ArchiveError, UnsafeLocationError) as exc:
-        typer.echo(f"Export failed: {exc}", err=True)
+        typer.echo(tr("Export failed: {error}", error=exc), err=True)
         raise typer.Exit(1) from exc
     total = sum(result.counts.values())
-    typer.echo(f"Exported {total} records and {result.files} files to {result.path}")
+    typer.echo(
+        tr(
+            "Exported {records} records and {files} files to {path}",
+            records=total,
+            files=result.files,
+            path=result.path,
+        )
+    )
     if not result.settings:
-        typer.echo("  settings not included")
-    typer.echo("  keys are not in the export; they stay in your keychain or environment")
+        typer.echo("  " + tr("settings not included"))
+    typer.echo("  " + tr("keys are not in the export; they stay in your keychain or environment"))
 
 
 def import_(
@@ -117,7 +126,7 @@ def import_(
     from questionme.data.archive import ArchiveError, import_archive
 
     if on_conflict not in ("keep-local", "fail"):
-        raise typer.BadParameter("--on-conflict must be keep-local or fail")
+        raise typer.BadParameter(tr("--on-conflict must be keep-local or fail"))
     base = _base()
     try:
         report = import_archive(
@@ -130,23 +139,33 @@ def import_(
             known_secrets=_secret_store().known_values(),
         )
     except (ArchiveError, UnsafeLocationError, SettingsError) as exc:
-        typer.echo(f"Import failed: {exc}", err=True)
+        typer.echo(tr("Import failed: {error}", error=exc), err=True)
         raise typer.Exit(1) from exc
-    verb = "Would add" if dry_run else "Added"
-    typer.echo(f"{verb} {sum(report.added.values())} records and {report.files_added} files.")
+    template = (
+        N_("Would add {records} records and {files} files.")
+        if dry_run
+        else N_("Added {records} records and {files} files.")
+    )
+    typer.echo(tr(template, records=sum(report.added.values()), files=report.files_added))
     for table, n in report.added.items():
         if n:
             typer.echo(f"  {table}: +{n}")
     unchanged = sum(report.unchanged.values()) + report.files_unchanged
     if unchanged:
-        typer.echo(f"  {unchanged} already here and identical")
+        typer.echo("  " + tr("{count} already here and identical", count=unchanged))
     if report.conflicts:
-        typer.echo(f"  {len(report.conflicts)} differ from your copy and were left as they are:")
+        typer.echo(
+            "  "
+            + tr(
+                "{count} differ from your copy and were left as they are:",
+                count=len(report.conflicts),
+            )
+        )
         for table, ident in report.conflicts[:20]:
             typer.echo(f"    {table} {ident}")
         if len(report.conflicts) > 20:
-            typer.echo(f"    ... and {len(report.conflicts) - 20} more")
-    typer.echo(f"  settings: {report.settings}")
+            typer.echo("    " + tr("... and {count} more", count=len(report.conflicts) - 20))
+    typer.echo("  " + labelled(tr("settings"), tr(report.settings)))
 
 
 # --------------------------------------------------------------------------------------
@@ -178,18 +197,30 @@ def backup_run(
             known_secrets=_secret_store().known_values(),
         )
     except (BackupError, ArchiveError, UnsafeLocationError) as exc:
-        typer.echo(f"Backup failed: {exc}", err=True)
+        typer.echo(tr("Backup failed: {error}", error=exc), err=True)
         raise typer.Exit(1) from exc
     except OSError as exc:  # a file in the way, no permission, a full disk
-        where = f" {exc.filename}" if exc.filename else ""
-        typer.echo(f"Backup failed: cannot write to{where} ({exc.strerror or exc}).", err=True)
+        typer.echo(
+            tr(
+                "Backup failed: cannot write to {path} ({error}).",
+                path=exc.filename or "-",
+                error=exc.strerror or exc,
+            ),
+            err=True,
+        )
         raise typer.Exit(1) from exc
     if result.export is None:
-        typer.echo(f"No backup needed: {result.skipped_reason}")
+        typer.echo(tr("No backup needed: {why}", why=tr(result.skipped_reason or "")))
         return
-    typer.echo(f"Backed up {sum(result.export.counts.values())} records to {result.export.path}")
+    typer.echo(
+        tr(
+            "Backed up {records} records to {path}",
+            records=sum(result.export.counts.values()),
+            path=result.export.path,
+        )
+    )
     for old in result.pruned:
-        typer.echo(f"  removed old backup {old.name}")
+        typer.echo("  " + tr("removed old backup {name}", name=old.name))
 
 
 def backup_status() -> None:
@@ -202,18 +233,32 @@ def backup_status() -> None:
     try:
         folder = backup_folder(settings, base=base)
     except Exception as exc:  # unsafe or missing folder: report it, do not crash
-        typer.echo(f"Backup folder: {exc}")
+        typer.echo(str(exc))  # it names the folder, or says none is set
         folder = None
     if folder is not None:
         backups = list_backups(folder)
-        typer.echo(f"Backup folder: {folder}")
-        typer.echo(f"  backups kept: {len(backups)} of {settings.backup.keep}")
+        typer.echo(tr("Backup folder: {path}", path=folder))
+        typer.echo(
+            "  "
+            + tr("backups kept: {count} of {keep}", count=len(backups), keep=settings.backup.keep)
+        )
         if backups:
-            typer.echo(f"  last backup: {backups[-1][0].isoformat()} ({backups[-1][1].name})")
-        typer.echo(f"  due now: {'yes' if is_due(settings, folder) else 'no'}")
-    typer.echo(f"  every {settings.backup.every_hours} hours when scheduled")
+            typer.echo(
+                "  "
+                + tr(
+                    "last backup: {time} ({name})",
+                    time=backups[-1][0].astimezone().strftime("%Y-%m-%d %H:%M"),
+                    name=backups[-1][1].name,
+                )
+            )
+        typer.echo(
+            "  " + labelled(tr("due now"), tr("yes") if is_due(settings, folder) else tr("no"))
+        )
+    typer.echo("  " + tr("every {hours} hours when scheduled", hours=settings.backup.every_hours))
     job = schedule.installed()
-    typer.echo(f"Schedule: {'installed at ' + str(job) if job else 'not installed'}")
+    typer.echo(
+        tr("Schedule: installed at {path}", path=job) if job else tr("Schedule: not installed")
+    )
 
 
 def backup_schedule(
@@ -230,18 +275,29 @@ def backup_schedule(
     try:
         backup_folder(settings, base=base)
     except Exception as exc:
-        typer.echo(f"Set a backup folder first: {exc}", err=True)
+        typer.echo(tr("Set a backup folder first: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
     result = schedule.install(dry_run=dry_run)
     for warning in result.warnings:
-        typer.echo(f"Note: {warning}")
+        typer.echo(tr("Note: {text}", text=warning))
     for path in result.files:
-        typer.echo(f"{'Would write' if dry_run else 'Wrote'} {path}")
+        typer.echo(
+            tr("Would write {path}", path=path) if dry_run else tr("Wrote {path}", path=path)
+        )
     for cmd in result.commands:
-        typer.echo(f"{'Would run' if dry_run else 'Ran'}: {' '.join(cmd)}")
+        shown = " ".join(cmd)
+        typer.echo(
+            tr("Would run: {command}", command=shown)
+            if dry_run
+            else tr("Ran: {command}", command=shown)
+        )
     if result.failed:
         typer.echo(
-            "Some commands failed: " + "; ".join(" ".join(c) for c in result.failed), err=True
+            tr(
+                "Some commands failed: {commands}",
+                commands=item_sep().join(" ".join(c) for c in result.failed),
+            ),
+            err=True,
         )
         raise typer.Exit(1)
     if not result.files and not dry_run:
@@ -255,9 +311,9 @@ def backup_unschedule() -> None:
     result = schedule.uninstall()
     if result.files:
         for path in result.files:
-            typer.echo(f"Removed {path}")
+            typer.echo(tr("Removed {paths}", paths=path))
     else:
-        typer.echo("No scheduled backup was installed.")
+        typer.echo(tr("No scheduled backup was installed."))
 
 
 # --------------------------------------------------------------------------------------
@@ -286,10 +342,10 @@ def bundle(
             secrets=_secret_store(),
         )
     except (BundleLeakError, UnsafeLocationError, ValueError) as exc:
-        typer.echo(f"Bundle not written: {exc}", err=True)
+        typer.echo(tr("Bundle not written: {error}", error=exc), err=True)
         raise typer.Exit(1) from exc
-    typer.echo(f"Wrote {result.path}")
-    typer.echo("Read bundle.json inside it before you share it.")
+    typer.echo(tr("Wrote {path}", path=result.path))
+    typer.echo(tr("Read bundle.json inside it before you share it."))
 
 
 def costs(
@@ -318,29 +374,40 @@ def costs(
     until: datetime | None = None
     if all_time or review:
         since = None
-        label = "all time" if not review else f"review {review}"
+        label = tr("all time") if not review else tr("review {id}", id=review)
     elif month:
         try:
             since = datetime.strptime(month, "%Y-%m").replace(tzinfo=UTC)
         except ValueError:
-            raise typer.BadParameter("--month must look like 2026-12") from None
+            raise typer.BadParameter(tr("--month must look like 2026-12")) from None
         until = (since.replace(day=28) + timedelta(days=4)).replace(day=1)
         label = month
     else:
         since = month_start(utcnow())
-        label = f"{since:%Y-%m} so far"
+        label = tr("{month} so far", month=f"{since:%Y-%m}")
 
     with Store.open(base) as store:
         lines = spend_by_model(store, since=since, until=until, review_id=review)
-        typer.echo(f"Model spend, {label}: ${total(lines):.4f}")
+        typer.echo(tr("Model spend, {period}: {usd}", period=label, usd=f"${total(lines):.4f}"))
         cap = settings.spend.monthly_usd
         if cap is not None and not (all_time or review or month):
-            typer.echo(f"  monthly cap: ${cap}")
+            typer.echo("  " + tr("monthly cap: {usd}", usd=f"${cap}"))
         for line in lines:
-            est = f" ({line.estimated_calls} estimated)" if line.estimated_calls else ""
+            est = (
+                tr(" ({count} estimated)", count=line.estimated_calls)
+                if line.estimated_calls
+                else ""
+            )
             typer.echo(
-                f"  {line.provider}/{line.model}: {line.calls} calls, {line.input_tokens} in, "
-                f"{line.output_tokens} out, ${line.cost_usd:.4f}{est}"
+                f"  {line.provider}/{line.model}: "
+                + tr(
+                    "{calls} calls, {input} in, {output} out, {usd}",
+                    calls=line.calls,
+                    input=line.input_tokens,
+                    output=line.output_tokens,
+                    usd=f"${line.cost_usd:.4f}",
+                )
+                + est
             )
         if recent:
             calls = (
@@ -351,10 +418,16 @@ def costs(
                 else store.cost_records.find(order_by="created_at", descending=True, limit=recent)
             )
             if calls:
-                typer.echo("Recent calls:")
+                typer.echo(tr("Recent calls:"))
             for c in calls:
-                est = " (estimated price)" if c.cost_is_estimate else ""
+                est = tr(" (estimated price)") if c.cost_is_estimate else ""
                 typer.echo(
                     f"  {c.created_at:%Y-%m-%d %H:%M} {c.provider}/{c.model} {c.purpose}: "
-                    f"{c.input_tokens} in, {c.output_tokens} out, ${c.cost_usd:.6f}{est}"
+                    + tr(
+                        "{input} in, {output} out, {usd}",
+                        input=c.input_tokens,
+                        output=c.output_tokens,
+                        usd=f"${c.cost_usd:.6f}",
+                    )
+                    + est
                 )

@@ -59,7 +59,7 @@ def register_with_claude() -> list[StepResult]:
         }
         detail = verb.get(reg.state, reg.detail)
         if reg.state in ("added", "updated") and reg.detail:
-            detail += f" ({tr(reg.detail)})"
+            detail += tr(" ({detail})", detail=tr(reg.detail))
         failed = tr("failed: {detail}", detail=reg.detail)
         out.append(StepResult(reg.app, reg.ok, detail if reg.ok else failed))
     if not out:

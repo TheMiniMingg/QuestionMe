@@ -15,6 +15,9 @@ from typing import Annotated, Any
 
 import typer
 
+from questionme.i18n import term, tr
+from questionme.interfaces.cli.commands import json_in_english
+
 problem_app = typer.Typer(
     help="Log problems you hit and link each to the earlier question that named it.",
     no_args_is_help=True,
@@ -45,7 +48,7 @@ def _when(value: str | None) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError as exc:
-        raise typer.BadParameter("give the time as an ISO date, such as 2026-12-01") from exc
+        raise typer.BadParameter(tr("give the time as an ISO date, such as 2026-12-01")) from exc
     return parsed if parsed.tzinfo is not None else parsed.astimezone()
 
 
@@ -58,26 +61,49 @@ def _target_id(store: Any, target: str | None) -> str | None:
 
     found = store.targets.find(locator=service.normalize_locator(target))
     if len(found) != 1:
-        raise typer.BadParameter(f"no single target matches {target!r}; use its tgt_ id")
+        raise typer.BadParameter(
+            tr("no single target matches {target}; use its tgt_ id", target=repr(target))
+        )
     return found[0].id
 
 
 def _print_problem(view: dict[str, Any]) -> None:
-    typer.echo(f"{view['id']}  [{view['severity']}] {view['title']}  ({view['occurred_at']})")
+    sev, when = term(view["severity"]), view["occurred_at"]
+    typer.echo(f"{view['id']}  [{sev}] {view['title']}  ({when})")
     if view.get("description"):
         typer.echo(f"  {view['description']}")
-    typer.echo(f"  link: {view['link']}")
+    typer.echo("  " + tr("link: {state}", state=tr(view["link"])))
     named = view.get("named_by")
     if named:
         typer.echo(
-            f"  named first by {named['question_id']}, {named['lead_time_days']} days before"
+            "  "
+            + tr(
+                "named first by {id}, {days} days before",
+                id=named["question_id"],
+                days=named["lead_time_days"],
+            )
         )
     if view.get("proposed_question_id"):
-        typer.echo(f"  proposed: {view['proposed_question_id']}; accept with: {view['to_confirm']}")
+        typer.echo(
+            "  "
+            + tr(
+                "proposed: {id}; accept with: {command}",
+                id=view["proposed_question_id"],
+                command=view["to_confirm"],
+            )
+        )
     for s in view.get("maybe_named_by") or []:
-        typer.echo(f"  maybe named by {s['id']} ({s['asked_at'][:10]}): {s['text']}")
+        typer.echo(
+            "  "
+            + tr(
+                "maybe named by {id} ({day}): {text}",
+                id=s["id"],
+                day=s["asked_at"][:10],
+                text=s["text"],
+            )
+        )
     if view.get("to_decide"):
-        typer.echo(f"  decide with: {view['to_decide']}")
+        typer.echo("  " + tr("decide with: {command}", command=view["to_decide"]))
 
 
 @problem_app.command("log")
@@ -99,15 +125,18 @@ def log(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Record a problem you hit, and which earlier question named it (if any)."""
+    json_in_english(as_json)
     from questionme.memory.problems import ProblemError, log_problem
     from questionme.memory.views import problem_view
     from questionme.schemas import Severity
     from questionme.store import Store
 
     if severity not in SEVERITIES:
-        raise typer.BadParameter(f"severity must be one of {', '.join(SEVERITIES)}")
+        raise typer.BadParameter(
+            tr("severity must be one of {choices}", choices=", ".join(SEVERITIES))
+        )
     if question and none:
-        raise typer.BadParameter("give --question or --none, not both")
+        raise typer.BadParameter(tr("give --question or --none, not both"))
     with Store.open() as store:
         try:
             problem = log_problem(
@@ -135,6 +164,7 @@ def list_(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Logged problems, newest first."""
+    json_in_english(as_json)
     from questionme.memory.views import problem_view
     from questionme.store import Store
 
@@ -151,7 +181,7 @@ def list_(
         _print_json(views)
         return
     if not views:
-        typer.echo('No problems logged. Log one with: questionme problem log "what went wrong"')
+        typer.echo(tr('No problems logged. Log one with: questionme problem log "what went wrong"'))
     for v in views:
         _print_problem(v)
 
@@ -162,13 +192,14 @@ def show(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Show one problem."""
+    json_in_english(as_json)
     from questionme.memory.views import problem_view
     from questionme.store import Store
 
     with Store.open() as store:
         problem = store.problems.get(problem_id)
         if problem is None:
-            raise typer.BadParameter(f"no problem {problem_id}")
+            raise typer.BadParameter(tr("no problem {id}", id=problem_id))
         view = problem_view(store, problem)
     _print_json(view) if as_json else _print_problem(view)
 
@@ -186,7 +217,7 @@ def link(
     from questionme.store import Store
 
     if bool(question_id) == none:
-        raise typer.BadParameter("give a question id, or --none")
+        raise typer.BadParameter(tr("give a question id, or --none"))
     with Store.open() as store:
         try:
             problem = link_problem(
@@ -195,9 +226,11 @@ def link(
         except ProblemError as exc:
             raise typer.BadParameter(str(exc)) from exc
     if problem.no_earlier_question:
-        typer.echo(f"{problem.id}: recorded that no earlier question named it.")
+        typer.echo(tr("{id}: recorded that no earlier question named it.", id=problem.id))
     else:
-        typer.echo(f"{problem.id}: linked to {problem.earlier_question_id}.")
+        typer.echo(
+            tr("{id}: linked to {question}.", id=problem.id, question=problem.earlier_question_id)
+        )
 
 
 @problem_app.command("accept")
@@ -211,7 +244,9 @@ def accept(problem_id: Annotated[str, typer.Argument()]) -> None:
             problem = accept_link(store, problem_id, user=_user())
         except ProblemError as exc:
             raise typer.BadParameter(str(exc)) from exc
-    typer.echo(f"{problem.id}: linked to {problem.earlier_question_id}.")
+    typer.echo(
+        tr("{id}: linked to {question}.", id=problem.id, question=problem.earlier_question_id)
+    )
 
 
 def stats(
@@ -221,6 +256,7 @@ def stats(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Success measures: caught before, lead time, time to act, hit rate and burden."""
+    json_in_english(as_json)
     from datetime import timedelta
 
     from questionme.memory.measures import measures
@@ -236,17 +272,40 @@ def stats(
     p, q = m["problems"], m["questions"]
     lead, act, burden = m["lead_time_days"], m["time_to_act_minutes"], m["burden"]
     typer.echo(
-        f"Problems: {p['logged']} logged; {p['caught_before']} named first by a question, "
-        f"{p['missed']} missed, {p['awaiting_your_link']} waiting for you to link"
+        tr(
+            "Problems: {logged} logged; {caught} named first by a question, {missed} missed, "
+            "{waiting} waiting for you to link",
+            logged=p["logged"],
+            caught=p["caught_before"],
+            missed=p["missed"],
+            waiting=p["awaiting_your_link"],
+        )
     )
     if lead["count"]:
-        typer.echo(f"Lead time: median {lead['median']} days over {lead['count']} problem(s)")
+        typer.echo(
+            tr(
+                "Lead time: median {days} days over {count} problem(s)",
+                days=lead["median"],
+                count=lead["count"],
+            )
+        )
     typer.echo(
-        f"Questions: {q['asked']} asked, {q['responded']} answered by you, "
-        f"{q['good_or_changed_decision']} marked ! or changed a decision, "
-        f"{q['reopened']} reopened, {q['follow_ups']} follow-ups"
+        tr(
+            "Questions: {asked} asked, {answered} answered by you, {good} marked ! or changed a "
+            "decision, {reopened} reopened, {follow_ups} follow-ups",
+            asked=q["asked"],
+            answered=q["responded"],
+            good=q["good_or_changed_decision"],
+            reopened=q["reopened"],
+            follow_ups=q["follow_ups"],
+        )
     )
     if act["count"]:
-        typer.echo(f"Time to act: median {act['median']} minutes")
+        typer.echo(tr("Time to act: median {minutes} minutes", minutes=act["median"]))
     if burden["questions_per_problem_caught"] is not None:
-        typer.echo(f"Burden: {burden['questions_per_problem_caught']} questions per problem caught")
+        typer.echo(
+            tr(
+                "Burden: {count} questions per problem caught",
+                count=burden["questions_per_problem_caught"],
+            )
+        )

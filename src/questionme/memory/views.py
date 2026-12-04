@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from questionme.i18n import N_, tr
 from questionme.memory.problems import lead_time_days
 from questionme.review.untrusted import clean
 from questionme.schemas import Problem
@@ -26,18 +27,18 @@ def problem_view(store: Store, p: Problem) -> dict[str, Any]:
             "question_id": p.earlier_question_id,
             "lead_time_days": lead_time_days(store, p),
         }
-        view["link"] = "confirmed by you"
+        view["link"] = N_("confirmed by you")
     elif p.no_earlier_question:
-        view["link"] = "you said no earlier question named it"
+        view["link"] = N_("you said no earlier question named it")
     elif p.earlier_question_id:
-        view["link"] = "proposed, not yet confirmed by you"
+        view["link"] = N_("proposed, not yet confirmed by you")
         view["proposed_question_id"] = p.earlier_question_id
         view["to_confirm"] = f"questionme problem accept {p.id}"
     else:
-        view["link"] = "not decided yet"
-        view["to_decide"] = (
-            f"questionme problem link {p.id} <question id>, or "
-            f"questionme problem link {p.id} --none"
+        view["link"] = N_("not decided yet")
+        view["to_decide"] = tr(
+            "questionme problem link {id} <question id>, or questionme problem link {id} --none",
+            id=p.id,
         )
     if p.suggested_question_ids:
         suggestions = []

@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import tr
 from questionme.present import style
 from questionme.present.data import DataSources, PresentationError, rows_around, same_value
 from questionme.present.formats.base import (
@@ -108,8 +109,20 @@ class TimelineHandler(FormatHandler):
         s: TimelineSpec = spec
         first, last = s.events[0].at, s.events[-1].at
         lines = [
-            f"Timeline of {s.total_events} events from {first} to {last}"
-            + (f" ({len(s.events)} shown)." if len(s.events) < s.total_events else ".")
+            tr(
+                "Timeline of {total} events from {first} to {last} ({shown} shown).",
+                total=s.total_events,
+                first=first,
+                last=last,
+                shown=len(s.events),
+            )
+            if len(s.events) < s.total_events
+            else tr(
+                "Timeline of {total} events from {first} to {last}.",
+                total=s.total_events,
+                first=first,
+                last=last,
+            )
         ]
         lines += [f"{'>> ' if e.marked else '   '}{e.at}  {e.label}" for e in s.events]
         return "\n".join(lines)

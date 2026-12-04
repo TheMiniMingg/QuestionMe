@@ -28,6 +28,7 @@ from types import TracebackType
 from typing import Any, Self
 
 from questionme.config.paths import db_path, ensure_outside_git
+from questionme.i18n import tr
 from questionme.schemas import (
     ChangeProposal,
     Claim,
@@ -348,8 +349,12 @@ def migrate(conn: sqlite3.Connection) -> int:
         current = schema_version(conn)  # re-read under the write lock
         if current > LATEST_VERSION:
             raise SchemaTooNewError(
-                f"database schema v{current} is newer than this QuestionMe (v{LATEST_VERSION}); "
-                "upgrade QuestionMe"
+                tr(
+                    "database schema v{current} is newer than this QuestionMe (v{latest}); "
+                    "upgrade QuestionMe",
+                    current=current,
+                    latest=LATEST_VERSION,
+                )
             )
         for migration in MIGRATIONS:
             if migration.version <= current:

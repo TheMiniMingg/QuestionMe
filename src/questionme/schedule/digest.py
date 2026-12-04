@@ -147,7 +147,7 @@ def build_and_send(
         ]
     for heading, items in extra_sections or []:
         if items:
-            lines += ["", f"## {heading}", "", *(f"- {clean(i, 500)}" for i in items)]
+            lines += ["", f"## {tr(heading)}", "", *(f"- {clean(i, 500)}" for i in items)]
     # A failed or missed run is in the health notices already; its own notice would repeat it.
     told = {r.id for r in (*health.failed, *health.missed)}
     notice_lines = [

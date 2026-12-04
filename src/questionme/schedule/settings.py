@@ -17,6 +17,7 @@ from pydantic import Field, ValidationError, field_validator
 
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.secrets import looks_like_secret
+from questionme.i18n import N_, tr
 from questionme.schemas import QMModel
 
 SCHEDULE_FILENAME = "schedule.json"
@@ -53,7 +54,7 @@ class DigestSettings(QMModel):
     @field_validator("copy_to")
     @classmethod
     def _outside_git(cls, value: Path | None) -> Path | None:
-        return ensure_outside_git(value, "digest folder") if value is not None else None
+        return ensure_outside_git(value, N_("digest folder")) if value is not None else None
 
 
 class NotificationSettings(QMModel):
@@ -145,16 +146,18 @@ def load_schedule_settings(base: Path | None = None) -> ScheduleSettings:
     try:
         return ScheduleSettings.model_validate_json(raw)
     except ValidationError as exc:
-        raise ScheduleSettingsError(f"{path} is not valid schedule settings:\n{exc}") from exc
+        raise ScheduleSettingsError(
+            tr("{path} is not valid schedule settings:", path=path) + f"\n{exc}"
+        ) from exc
 
 
 def save_schedule_settings(settings: ScheduleSettings, base: Path | None = None) -> Path:
     text = settings.model_dump_json(indent=2)
     if looks_like_secret(text):
         raise ScheduleSettingsError(
-            "Refusing to save schedule settings: a value looks like a key or token."
+            tr("Refusing to save schedule settings: a value looks like a key or token.")
         )
-    folder = ensure_outside_git(base if base is not None else data_dir(), "settings folder")
+    folder = ensure_outside_git(base if base is not None else data_dir(), N_("settings folder"))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".schedule-", suffix=".tmp", dir=folder)
     try:

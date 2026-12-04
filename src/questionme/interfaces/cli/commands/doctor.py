@@ -6,6 +6,8 @@ from typing import Annotated
 
 import typer
 
+from questionme.interfaces.cli.commands import json_in_english
+
 
 def register(app: typer.Typer) -> None:
     app.command("doctor")(doctor)
@@ -18,6 +20,7 @@ def doctor(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Check the model, key, Mingstreet, Claude, the scheduler and notifications."""
+    json_in_english(as_json)
     import json
 
     from questionme.onboarding.doctor import Context, run_checks, worst

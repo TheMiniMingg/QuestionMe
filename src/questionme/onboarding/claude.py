@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from questionme.i18n import N_
+from questionme.i18n import N_, tr
 from questionme.onboarding.install import questionme_argv
 
 SERVER_NAME = "questionme"
@@ -189,16 +189,24 @@ def register_claude_desktop(path: Path | None = None) -> Registration:
             return Registration(
                 "Claude desktop app",
                 "failed",
-                f"{path} could not be read ({type(exc).__name__}); left it unchanged",
+                tr(
+                    "{path} could not be read ({error}); left it unchanged",
+                    path=path,
+                    error=type(exc).__name__,
+                ),
             )
         if not isinstance(loaded, dict):
-            return Registration("Claude desktop app", "failed", f"{path} is not a JSON object")
+            return Registration(
+                "Claude desktop app", "failed", tr("{path} is not a JSON object", path=path)
+            )
         data = loaded
     servers = data.get("mcpServers")
     if servers is None:
         servers = {}
     if not isinstance(servers, dict):
-        return Registration("Claude desktop app", "failed", "mcpServers is not a JSON object")
+        return Registration(
+            "Claude desktop app", "failed", tr("{path} is not a JSON object", path="mcpServers")
+        )
     want = _desktop_entry()
     current = servers.get(SERVER_NAME)
     if isinstance(current, dict) and _same(current, want):
@@ -211,7 +219,11 @@ def register_claude_desktop(path: Path | None = None) -> Registration:
     try:
         _write_json(path, data)
     except OSError as exc:
-        return Registration("Claude desktop app", "failed", f"could not write {path}: {exc}")
+        return Registration(
+            "Claude desktop app",
+            "failed",
+            tr("could not write {path}: {error}", path=path, error=exc),
+        )
     return Registration("Claude desktop app", state, N_("restart the app to load it"))
 
 

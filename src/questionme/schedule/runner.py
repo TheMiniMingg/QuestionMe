@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from questionme.config.paths import data_dir
+from questionme.i18n import N_, fmt_market_time, item_sep, labelled, list_sep, tr
 from questionme.schedule.calendar import MarketCalendar
 from questionme.schedule.delivery import (
     Notifier,
@@ -42,7 +43,7 @@ from questionme.schedule.delivery import (
     push_data_problems,
     queue_notice,
 )
-from questionme.schedule.health import SCHEDULER_STATE, local
+from questionme.schedule.health import SCHEDULER_STATE
 from questionme.schedule.jobs import (
     Fetch,
     Job,
@@ -84,6 +85,18 @@ Launcher = Callable[[str], None]
 """Starts a queued review in the background, given its id."""
 
 
+#: What a tick did, in the order its summary lists it.
+_SUMMARY_LABELS = (
+    ("ran", N_("ran")),
+    ("missed", N_("missed")),
+    ("skipped", N_("skipped")),
+    ("failed", N_("failed")),
+    ("waiting", N_("waiting")),
+    ("sent", N_("sent")),
+    ("started_reviews", N_("started reviews")),
+)
+
+
 @dataclass
 class TickReport:
     ran: list[str] = field(default_factory=list)
@@ -98,13 +111,13 @@ class TickReport:
 
     def summary(self) -> str:
         if self.locked:
-            return "another scheduler tick is running"
+            return tr("another scheduler tick is running")
         parts = []
-        for name in ("ran", "missed", "skipped", "failed", "waiting", "sent", "started_reviews"):
+        for name, label in _SUMMARY_LABELS:
             items = getattr(self, name)
             if items:
-                parts.append(f"{name.replace('_', ' ')}: {', '.join(items)}")
-        return "; ".join(parts) or "nothing due"
+                parts.append(labelled(tr(label), list_sep().join(items)))
+        return item_sep().join(parts) or tr("nothing due")
 
 
 # --------------------------------------------------------------------------------------
@@ -250,7 +263,7 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
             get_engine_factory()  # fail before the job records anything it cannot review
         result = await asyncio.wait_for(job.run(ctx), timeout=job.timeout.total_seconds())
     except TimeoutError:
-        error = f"timed out after {job.timeout}"
+        error = tr("timed out after {duration}", duration=job.timeout)
     except EngineUnavailableError as exc:
         error = str(exc)
     except JobError as exc:
@@ -275,7 +288,16 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
             **links,
         )
         _tell(
-            rt, job, f"{job.name} for {local(run.slot)} failed: {error}", cause=error, run_id=run.id
+            rt,
+            job,
+            tr(
+                "{job} for {time} failed: {error}",
+                job=job.name,
+                time=fmt_market_time(run.slot),
+                error=error,
+            ),
+            cause=error,
+            run_id=run.id,
         )
         return failed
     assert result is not None
@@ -355,10 +377,10 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
     if slots and not rt.connected(job.needs_source):
         # Not set up is not a failure: record the slots as skipped, tell nobody, and let
         # `questionme doctor` and `schedule status` say what would switch the job on.
-        why = f"{job.needs_source} is not connected (run `questionme setup`)"
+        why = tr("{source} is not connected (run `questionme setup`)", source=job.needs_source)
         for slot in slots:
             if _record(store, job, slot, JobRunStatus.SKIPPED, why, rt.now) is not None:
-                report.skipped.append(f"{job.name}@{local(slot)}")
+                report.skipped.append(f"{job.name}@{fmt_market_time(slot)}")
         state_set(store, job.name, "_last_seen", rt.now.isoformat())
         return
     in_window = [s for s in slots if rt.now - s <= job.catch_up]
@@ -374,12 +396,14 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
                     job,
                     slot,
                     JobRunStatus.MISSED,
-                    "the computer was asleep or off, or the scheduler was not "
-                    "running, past this job's catch-up window",
+                    tr(
+                        "the computer was asleep or off, or the scheduler was not "
+                        "running, past this job's catch-up window"
+                    ),
                     rt.now,
                 )
                 if rec is not None:
-                    report.missed.append(f"{job.name}@{local(slot)}")
+                    report.missed.append(f"{job.name}@{fmt_market_time(slot)}")
                     missed.append(slot)
         else:
             later = to_run[-1] if to_run else None
@@ -388,22 +412,35 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
                 job,
                 slot,
                 JobRunStatus.SKIPPED,
-                f"covered by the run for {local(later)}" if later else "covered",
+                (
+                    tr("covered by the run for {time}", time=fmt_market_time(later))
+                    if later
+                    else tr("covered")
+                ),
                 rt.now,
             )
             if rec is not None:
-                report.skipped.append(f"{job.name}@{local(slot)}")
+                report.skipped.append(f"{job.name}@{fmt_market_time(slot)}")
     if missed:  # one notice per job, however long the computer was off
         when = (
-            f"for {local(missed[0])}"
+            tr("for {time}", time=fmt_market_time(missed[0]))
             if len(missed) == 1
-            else f"{len(missed)} times, from {local(missed[0])} to {local(missed[-1])}"
+            else tr(
+                "{count} times, from {start} to {end}",
+                count=len(missed),
+                start=fmt_market_time(missed[0]),
+                end=fmt_market_time(missed[-1]),
+            )
         )
         _tell(
             rt,
             job,
-            f"{job.name} was missed {when} (the computer was asleep or off, or the "
-            "scheduler was not running).",
+            tr(
+                "{job} was missed {when} (the computer was asleep or off, or the scheduler was "
+                "not running).",
+                job=job.name,
+                when=when,
+            ),
         )
     just_ran: set[str] = set()
     for slot in to_run:
@@ -436,10 +473,18 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
                     run,
                     status=JobRunStatus.FAILED,
                     finished_at=rt.now,
-                    error="interrupted: the scheduler stopped while it ran",
+                    error=tr("interrupted: the scheduler stopped while it ran"),
                 )
                 _file(report, job, failed)
-                _tell(rt, job, f"{job.name} for {local(run.slot)} was interrupted.")
+                _tell(
+                    rt,
+                    job,
+                    tr(
+                        "{job} for {time} was interrupted.",
+                        job=job.name,
+                        time=fmt_market_time(run.slot),
+                    ),
+                )
             continue
         if rt.now > run.slot + job.retry_until:
             failed = _finish(
@@ -447,13 +492,18 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
                 run,
                 status=JobRunStatus.FAILED,
                 finished_at=rt.now,
-                error=f"gave up waiting: {run.summary or 'source not ready'}",
+                error=tr("gave up waiting: {why}", why=run.summary or tr("source not ready")),
             )
             _file(report, job, failed)
             _tell(
                 rt,
                 job,
-                f"{job.name} for {local(run.slot)} gave up: {run.summary or 'source not ready'}",
+                tr(
+                    "{job} for {time} gave up: {why}",
+                    job=job.name,
+                    time=fmt_market_time(run.slot),
+                    why=run.summary or tr("source not ready"),
+                ),
             )
             continue
         if run.id in just_ran:
@@ -474,7 +524,7 @@ async def run_job(rt: Runtime, job: Job, report: TickReport) -> None:
 
 
 def _file(report: TickReport, job: Job, run: JobRun) -> None:
-    label = f"{job.name}@{local(run.slot)}"
+    label = f"{job.name}@{fmt_market_time(run.slot)}"
     {
         JobRunStatus.DONE: report.ran,
         JobRunStatus.SKIPPED: report.skipped,
@@ -637,7 +687,7 @@ async def _run_now(
 ) -> JobRun:
     job = next((j for j in (jobs or all_jobs()) if j.name == job_name), None)
     if job is None:
-        raise JobError(f"no job named {job_name!r}")
+        raise JobError(tr("no job named {name}", name=repr(job_name)))
     settings = settings or load_schedule_settings(base)
     now = now or utcnow()
     sources: frozenset[str] | None = None
@@ -656,8 +706,12 @@ async def _run_now(
     if not rt.connected(job.needs_source):
         # As the tick does: not set up is not a failure, so nothing is recorded or told.
         raise JobError(
-            f"{job.name} needs {job.needs_source}, which is not connected yet; "
-            "connect it with `questionme setup`"
+            tr(
+                "{job} needs {source}, which is not connected yet; connect it with "
+                "`questionme setup`",
+                job=job.name,
+                source=job.needs_source,
+            )
         )
     run = store.job_runs.add(
         JobRun.for_slot(

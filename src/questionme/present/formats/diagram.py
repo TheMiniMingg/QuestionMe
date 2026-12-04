@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
+from questionme.i18n import N_, list_sep, tr
 from questionme.present import style
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats.base import (
@@ -70,7 +71,7 @@ class DiagramEdge(SpecModel):
 class DiagramSpec(SpecModel):
     nodes: list[DiagramNode]
     edges: list[DiagramEdge]
-    drawn_by: str = "model, from cited evidence"
+    drawn_by: str = N_("model, from cited evidence")
 
 
 def _layers(ids: list[str], edges: list[tuple[str, str]]) -> dict[str, int]:
@@ -167,9 +168,17 @@ class DiagramHandler(FormatHandler):
     def describe(self, spec: Any) -> str:
         s: DiagramSpec = spec
         label = {n.id: n.label for n in s.nodes}
-        lines = [f"Diagram ({s.drawn_by}) of {len(s.nodes)} parts:"]
+        lines = [
+            tr(
+                "Diagram ({drawn_by}) of {count} parts:",
+                drawn_by=tr(s.drawn_by),
+                count=len(s.nodes),
+            )
+        ]
         for e in s.edges:
-            arrow = f"{label[e.source]} -> {label[e.target]}" + (f" ({e.label})" if e.label else "")
+            arrow = f"{label[e.source]} -> {label[e.target]}" + (
+                tr(" ({detail})", detail=e.label) if e.label else ""
+            )
             lines.append(f"{'>> ' if e.marked else '   '}{arrow}")
         lonely = {n.id for n in s.nodes} - {e.source for e in s.edges} - {e.target for e in s.edges}
         for n in s.nodes:
@@ -177,7 +186,7 @@ class DiagramHandler(FormatHandler):
                 lines.append(f"{'>> ' if n.marked else '   '}{n.label}")
         marked = [n.label for n in s.nodes if n.marked]
         if marked:
-            lines.append("Marked: " + ", ".join(marked) + ".")
+            lines.append(tr("Marked: {items}.", items=list_sep().join(marked)))
         return "\n".join(lines)
 
     def model_texts(self, spec: Any) -> list[str]:
@@ -255,7 +264,7 @@ class DiagramHandler(FormatHandler):
         ax.text(
             0.0,
             0.0,
-            f"Drawn by the {s.drawn_by}",
+            tr("Drawn by the {drawn_by}", drawn_by=tr(s.drawn_by)),
             transform=ax.transAxes,
             fontsize=7.5,
             color=style.TEXT_2,

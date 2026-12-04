@@ -25,6 +25,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import N_, list_sep, tr
 from questionme.schedule.cadence import every, weekly
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import Job, JobContext, JobResult
@@ -138,9 +139,14 @@ async def current_hashes(
 
 
 def _angle(name: str, changed: Sequence[str]) -> str:
-    shown = ", ".join(c.rsplit("/", 1)[-1] for c in sorted(changed)[:5])
-    more = f" and {len(changed) - 5} more" if len(changed) > 5 else ""
-    return f"{name} changed since the last review ({shown}{more}). What does the change affect?"
+    shown = list_sep().join(c.rsplit("/", 1)[-1] for c in sorted(changed)[:5])
+    if len(changed) > 5:
+        shown = tr("{items} and {count} more", items=shown, count=len(changed) - 5)
+    return tr(
+        "{name} changed since the last review ({items}). What does the change affect?",
+        name=name,
+        items=shown,
+    )
 
 
 async def run_change_triggers(ctx: JobContext) -> JobResult:
@@ -148,7 +154,7 @@ async def run_change_triggers(ctx: JobContext) -> JobResult:
 
     targets = [(t, s) for t, s in watched(ctx.store) if s.changes]
     if not targets:
-        return JobResult(status=JobRunStatus.SKIPPED, summary="no watched targets")
+        return JobResult(status=JobRunStatus.SKIPPED, summary=tr("no watched targets"))
     state: dict[str, Any] = dict(ctx.state_get("targets", {}) or {})
     queued: list[str] = []
     checked = 0
@@ -156,7 +162,12 @@ async def run_change_triggers(ctx: JobContext) -> JobResult:
         mine = dict(state.get(target.id) or {})
         snapshot = latest_snapshot(ctx.store, target.id)
         if snapshot is None:
-            ctx.note(f"{target.name}: not reviewed yet, so there is nothing to compare with.")
+            ctx.note(
+                tr(
+                    "{name}: not reviewed yet, so there is nothing to compare with.",
+                    name=target.name,
+                )
+            )
             continue
         if _active_review(ctx.store, target.id):
             continue  # the review in progress will take a fresh snapshot
@@ -164,7 +175,13 @@ async def run_change_triggers(ctx: JobContext) -> JobResult:
         now_hashes, failed = await current_hashes(ctx, list(baseline))
         checked += 1
         if failed and not now_hashes:
-            ctx.note(f"{target.name}: none of its {len(failed)} item(s) could be read.")
+            ctx.note(
+                tr(
+                    "{name}: none of its {count} item(s) could be read.",
+                    name=target.name,
+                    count=len(failed),
+                )
+            )
             continue
         changed = sorted(loc for loc, h in now_hashes.items() if baseline.get(loc) != h)
         if not changed:
@@ -189,15 +206,20 @@ async def run_change_triggers(ctx: JobContext) -> JobResult:
         )
         if review is None:
             break  # the daily cap is reached; the note says so
-        ctx.deliver_when_done([review.id], title=f"{target.name} changed", max_questions=3)
+        ctx.deliver_when_done(
+            [review.id], title=tr("{name} changed", name=target.name), max_questions=3
+        )
         mine.update(triggered=fp, last_at=ctx.now.isoformat())
         mine.pop("pending", None)
         state[target.id] = mine
         queued.append(review.id)
     ctx.state_set("targets", state)
     if not queued:
-        return JobResult(status=JobRunStatus.SKIPPED, summary=f"{checked} target(s), no changes")
-    return JobResult(summary=f"{len(queued)} changed target(s) queued for review")
+        return JobResult(
+            status=JobRunStatus.SKIPPED,
+            summary=tr("{count} target(s), no changes", count=checked),
+        )
+    return JobResult(summary=tr("{count} changed target(s) queued for review", count=len(queued)))
 
 
 # --------------------------------------------------------------------------------------
@@ -217,7 +239,7 @@ def _recent_deep(store: Store, target_id: str, now: datetime) -> bool:
 async def run_weekly_deep(ctx: JobContext) -> JobResult:
     targets = [t for t, s in watched(ctx.store) if s.weekly]
     if not targets:
-        return JobResult(status=JobRunStatus.SKIPPED, summary="no targets watched weekly")
+        return JobResult(status=JobRunStatus.SKIPPED, summary=tr("no targets watched weekly"))
     queued: list[str] = []
     for target in targets:
         if _active_review(ctx.store, target.id) or _recent_deep(ctx.store, target.id, ctx.now):
@@ -225,27 +247,29 @@ async def run_weekly_deep(ctx: JobContext) -> JobResult:
         review = ctx.queue_review(
             target,
             depth=ReviewDepth.DEEP,
-            angle="Weekly deep review: what has the week changed, and what is still assumed?",
+            angle=tr("Weekly deep review: what has the week changed, and what is still assumed?"),
         )
         if review is None:
             break
         queued.append(review.id)
     if not queued:
-        return JobResult(status=JobRunStatus.SKIPPED, summary="nothing needed a deep review")
+        return JobResult(status=JobRunStatus.SKIPPED, summary=tr("nothing needed a deep review"))
     ctx.deliver_when_done(
         queued,
         kind=DeliveryKind.REPORT,
-        title=f"Weekly deep review of {len(queued)} target(s)",
+        title=tr("Weekly deep review of {count} target(s)", count=len(queued)),
         max_questions=None,
         due_in=timedelta(hours=8),
     )
-    return JobResult(summary=f"{len(queued)} deep review(s) queued")
+    return JobResult(summary=tr("{count} deep review(s) queued", count=len(queued)))
 
 
 CHANGE_TRIGGERS = Job(
     name="change_triggers",
-    description="Every 15 minutes: queue a quick review of a watched target whose content "
-    "changed (`questionme watch`).",
+    description=N_(
+        "Every 15 minutes: queue a quick review of a watched target whose content "
+        "changed (`questionme watch`)."
+    ),
     cadence=every(15),
     run=run_change_triggers,
     catch_up=timedelta(minutes=20),
@@ -257,7 +281,9 @@ CHANGE_TRIGGERS = Job(
 
 WEEKLY_DEEP_REVIEW = Job(
     name="weekly_deep_review",
-    description="Saturdays 09:00 ET: a deep review of every watched target, sent as one report.",
+    description=N_(
+        "Saturdays 09:00 ET: a deep review of every watched target, sent as one report."
+    ),
     cadence=weekly("sat", "09:00", tz=MARKET_TZ),
     run=run_weekly_deep,
     catch_up=timedelta(days=2),

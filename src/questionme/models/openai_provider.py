@@ -24,6 +24,7 @@ from typing import Any
 import openai
 from pydantic import SecretStr
 
+from questionme.i18n import tr
 from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pricing, Usage
 from questionme.models.errors import ModelTransportError
 from questionme.models.pricing import PriceTable
@@ -63,7 +64,7 @@ class OpenAIProvider:
         self._base_url = base_url
         key = api_key.get_secret_value() if api_key is not None else None
         if key is None and self.provider_name == "openai":
-            raise ModelError("No OpenAI key. Run `questionme setup` or set OPENAI_API_KEY.")
+            raise ModelError(tr("No OpenAI key. Run `questionme setup` or set OPENAI_API_KEY."))
         self._client = openai.AsyncOpenAI(
             api_key=key or _NO_KEY,
             base_url=base_url or DEFAULT_BASE_URL,

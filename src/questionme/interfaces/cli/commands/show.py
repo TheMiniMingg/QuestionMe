@@ -15,6 +15,7 @@ from typing import Annotated
 import typer
 
 from questionme.i18n import tr
+from questionme.interfaces.cli.commands import json_in_english
 
 
 def register(app: typer.Typer) -> None:
@@ -41,6 +42,7 @@ def show(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Show a question's picture (chart, table, timeline...) or a review's page."""
+    json_in_english(as_json)
     from questionme.config.paths import UnsafeLocationError
     from questionme.present import files
     from questionme.present.render import describe

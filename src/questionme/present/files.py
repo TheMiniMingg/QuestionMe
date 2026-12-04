@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.i18n import N_
 from questionme.present import html, render
 from questionme.schemas import Question, Review
 from questionme.store import Store
@@ -35,7 +36,7 @@ class VisualFiles:
 
 
 def visuals_dir(base: Path | None = None) -> Path:
-    root = ensure_outside_git(base if base is not None else data_dir(), "visuals folder")
+    root = ensure_outside_git(base if base is not None else data_dir(), N_("visuals folder"))
     path = root / VISUALS_DIR
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path

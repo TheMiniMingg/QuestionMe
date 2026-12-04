@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
+from questionme.i18n import tr
+
 if TYPE_CHECKING:
     from questionme.models.base import ModelProvider
 
@@ -33,7 +35,7 @@ def _review_choice() -> Any:
         settings = load_settings()
         return settings, settings.model_for("review")
     except SettingsError as exc:
-        typer.echo(f"{exc}\nRun `questionme setup` to choose a model first.", err=True)
+        typer.echo(str(exc), err=True)  # it says how to fix it (`questionme setup`)
         raise typer.Exit(code=2) from exc
 
 
@@ -46,7 +48,9 @@ def _exam_packs(only: list[str] | None) -> list[Any]:
         unknown = sorted(set(only) - {p.id for p in packs})
         if unknown:
             known = ", ".join(sorted(p.id for p in packs))
-            raise typer.BadParameter(f"no exam for {', '.join(unknown)} (exams: {known})")
+            raise typer.BadParameter(
+                tr("no exam for {packs} (exams: {known})", packs=", ".join(unknown), known=known)
+            )
         packs = [p for p in packs if p.id in only]
     return packs
 
@@ -60,7 +64,7 @@ def status(ctx: typer.Context) -> None:
     from questionme.store import Store
 
     _, choice = _review_choice()
-    typer.echo(f"Review model: {choice.provider.value} {choice.model}")
+    typer.echo(tr("Review model: {model}", model=f"{choice.provider.value} {choice.model}"))
     with Store.open() as store:
         for pack in _exam_packs(None):
             results = [
@@ -72,16 +76,20 @@ def status(ctx: typer.Context) -> None:
                 if is_version_of(r.model, choice.model)
             ]
             best = max(results, key=lambda r: (r.passed, r.score), default=None)
-            if best is None:
-                line = "not taken"
-            else:
-                state = "passed" if best.passed else "not passed"
-                line = (
-                    f"{state} ({best.items_correct}/{best.items_total}, "
-                    f"needs {best.pass_threshold:.0%})"
-                )
+            line = tr("not taken") if best is None else _score(best)
             typer.echo(f"  {pack.id:<24} {line}")
-    typer.echo("\nRun them with: questionme exams run")
+    typer.echo("\n" + tr("Run them with: questionme exams run"))
+
+
+def _score(result: Any) -> str:
+    """``passed (17/20, needs 80%)``."""
+    return tr(
+        "{state} ({correct}/{total}, needs {threshold})",
+        state=tr("passed") if result.passed else tr("not passed"),
+        correct=result.items_correct,
+        total=result.items_total,
+        threshold=f"{result.pass_threshold:.0%}",
+    )
 
 
 class _GatedProvider:
@@ -132,17 +140,21 @@ def run(
     packs = _exam_packs(pack)
     total = sum(items or p.exam().items_per_run for p in packs)
     typer.echo(
-        f"{len(packs)} exam(s), {total} questions, one model call each, "
-        f"to {choice.provider.value} {choice.model}."
+        tr(
+            "{exams} exam(s), {total} questions, one model call each, to {model}.",
+            exams=len(packs),
+            total=total,
+            model=f"{choice.provider.value} {choice.model}",
+        )
     )
-    if not yes and not typer.confirm("Start?", default=True):
+    if not yes and not typer.confirm(tr("Start?"), default=True):
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
     secret_store = SecretStore()
     try:
         inner = build_provider(choice.provider, settings, secret_store)
     except ModelError as exc:
-        typer.echo(f"{exc}\nRun `questionme setup` to add the key.", err=True)
+        typer.echo(f"{exc}\n" + tr("Run `questionme setup` to add the key."), err=True)
         raise typer.Exit(code=2) from exc
     failed = 0
     answered: set[str] = set()
@@ -154,17 +166,15 @@ def run(
                 done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
             except ExamRunAborted as exc:
                 failed += 1
-                typer.echo(f"  {p.id:<24} stopped: {exc}", err=True)
+                typer.echo(f"  {p.id:<24} " + tr("stopped: {error}", error=exc), err=True)
                 continue
             result = done.result.model_copy(update={"cost_record_ids": gated.cost_record_ids})
             store.exam_results.add(result)
             answered.add(result.model)
-            state = "passed" if result.passed else "not passed"
-            typer.echo(
-                f"  {p.id:<24} {state} ({result.items_correct}/{result.items_total}, "
-                f"needs {result.pass_threshold:.0%})"
-            )
-    typer.echo(f"\nSeed {run_seed}. Reviews now inspect the domains marked passed.")
+            typer.echo(f"  {p.id:<24} {_score(result)}")
+    typer.echo(
+        "\n" + tr("Seed {seed}. Reviews now inspect the domains marked passed.", seed=run_seed)
+    )
     from questionme.interfaces.cli.commands.setup import answered_as_note
 
     for name in sorted(answered):

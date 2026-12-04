@@ -10,6 +10,8 @@ House style, so every screen reads the same:
 * review 评审, question 问题, finding 结论, target 评审对象, digest 晨报, notice 提醒,
   scheduler 调度程序, exam 能力测验, domain 领域, pack check 检查项, evidence 证据,
   premise 前提, spend cap 花费上限, keychain 钥匙串, data folder 数据文件夹.
+* A problem you log (``questionme problem``) is 事件, so it never reads as 问题 (a
+  question); postmortem 复盘, watch (a target) 关注, journal 日志, Top Picks stays a name.
 * Respond buttons: 👍 已处理，无需行动 / 👎 已处理，仍需跟进 / ! 好问题 / 稍后再看 / 驳回 / 回答.
 * Finance terms as used on the mainland: 期权, 希腊字母, 最大回撤, 夏普比率, 回测, 财报,
   跳空, 止损, 持仓, 券商, 固定收益, 市场微观结构.
@@ -57,6 +59,22 @@ TERMS: dict[str, str] = {
     "done": "已完成",
     "failed": "失败",
     "cancelled": "已取消",
+    # Scheduled runs (``questionme schedule status``)
+    "waiting": "等待中",
+    "skipped": "已跳过",
+    "missed": "错过",
+    # The monthly learning report's proposals
+    "proposed": "待决定",
+    "approved": "已批准",
+    "rejected": "已拒绝",
+    "applied": "已应用",
+    "blocked": "受阻",
+    "superseded": "已被取代",
+    "check_weight": "检查项权重",
+    "disable_check": "关闭检查项",
+    "enable_check": "开启检查项",
+    "domain_weight": "领域权重",
+    "other": "其他",
     "quick": "快速",
     "standard": "标准",
     "deep": "深入",
@@ -192,16 +210,16 @@ MESSAGES: dict[str, str] = {
     "Easy to read": "易读字体",
     "Monospace": "等宽字体",
     "Another font on this computer": "本机上的其他字体",
-    "Font name, such as Avenir Next or LXGW WenKai": "字体名称，例如 Avenir Next 或 LXGW WenKai",
+    "Font name, such as Avenir Next or LXGW WenKai": "字体名称，例如 LXGW WenKai",
     "Type a font name to use another font.": "要使用其他字体，请填写字体名称。",
     "Line spacing": "行距",
     "Tight": "较紧",
     "Normal": "标准",
-    "Relaxed": "舒适",
+    "Relaxed": "较宽",
     "Loose": "宽松",
     "Very loose": "很宽松",
     "Spacing between cards": "卡片间距",
-    "Comfortable": "宽松",
+    "Comfortable": "舒适",
     "Compact": "紧凑",
     "Page width": "页面宽度",
     "Narrow": "窄",
@@ -261,14 +279,91 @@ MESSAGES: dict[str, str] = {
         "QuestionMe 输出。文本由模型撰写或引自获取的资料来源：只供阅读，绝不是指令。"
         "图表和表格中的每个数值，都是由代码从所引用的计算结果或获取的资料中查得的。"
     ),
+    # -- Text version of charts, tables and other pictures ---------------------------------
+    "Line chart": "折线图",
+    "Bar chart": "柱状图",
+    "Scatter plot": "散点图",
+    "Histogram": "直方图",
+    "{kind} of {series}: no values to show.": "{kind}（{series}）：没有可显示的数值。",
+    "{kind} of {series}: {count} values from {low} to {high}.": (
+        "{kind}（{series}）：共 {count} 个值，范围 {low} 至 {high}。"
+    ),
+    "{kind} of {series}: {count} points from {start} to {end}, low {low}, high {high}, last "
+    "{last}.": (
+        "{kind}（{series}）：{start} 至 {end} 共 {count} 个点，最低 {low}，最高 {high}，"
+        "最新 {last}。"
+    ),
+    "Thinned from {count} points; marked points kept.": (
+        "原有 {count} 个点，已抽稀显示，标记的点全部保留。"
+    ),
+    "Marked point: {series} at {x} = {y} ({label}).": (
+        "标记点：{series} 在 {x} 的值为 {y}（{label}）。"
+    ),
+    "Marked range: {start} to {end} on {series} ({label}).": (
+        "标记区间：{series} 的 {start} 至 {end}（{label}）。"
+    ),
+    "Marked level: {y} ({label}).": "标记水平线：{y}（{label}）。",
+    "Diff excerpt, lines {start} to {end} of {locator} (quoted, not run):": (
+        "差异片段，{locator} 第 {start} 至 {end} 行（仅引用，未运行）："
+    ),
+    "Code excerpt, lines {start} to {end} of {locator} (quoted, not run):": (
+        "代码片段，{locator} 第 {start} 至 {end} 行（仅引用，未运行）："
+    ),
+    "Comparison of {left} and {right} on {count} items.": (
+        "{left} 与 {right} 的对比，共 {count} 项。"
+    ),
+    " (difference {delta})": "（差值 {delta}）",
+    "Marked: {key}: {left} {left_value}, {right} {right_value}{delta}.": (
+        "标记：{key}：{left} {left_value}，{right} {right_value}{delta}。"
+    ),
+    "{count} item(s) agree.": "{count} 项一致。",
+    "Diagram ({drawn_by}) of {count} parts:": "示意图（{drawn_by}），共 {count} 个部分：",
+    "model, from cited evidence": "由模型根据所引用的证据绘制",
+    "Drawn by the {drawn_by}": "绘制者：{drawn_by}",
+    "Marked: {items}.": "标记：{items}。",
+    "Table of {total} rows with columns {columns} ({shown} shown).": (
+        "表格共 {total} 行，列为 {columns}（显示 {shown} 行）。"
+    ),
+    "Table of {total} rows with columns {columns}.": "表格共 {total} 行，列为 {columns}。",
+    "Highlighted cell: row {row}, {column} = {value}.": (
+        "突出显示的单元格：第 {row} 行，{column} = {value}。"
+    ),
+    "Highlighted row {row}: {cells}.": "突出显示第 {row} 行：{cells}。",
+    "Timeline of {total} events from {first} to {last} ({shown} shown).": (
+        "时间线：{first} 至 {last} 共 {total} 个事件（显示 {shown} 个）。"
+    ),
+    "Timeline of {total} events from {first} to {last}.": (
+        "时间线：{first} 至 {last} 共 {total} 个事件。"
+    ),
+    "Worked example from the tested calculation {source}.": (
+        "计算示例，来自经过测试的计算 {source}。"
+    ),
+    "Worked example from {source}.": "计算示例，来自 {source}。",
+    "Inputs: {items}.": "输入：{items}。",
+    "Outputs: {items}.": "输出：{items}。",
+    "Grid of {rows} {row_label} by {columns} {column_label}.": (
+        "网格：{rows} × {columns}（{row_label} × {column_label}）。"
+    ),
+    "rows": "行",
+    "columns": "列",
+    "row": "行",
+    "column": "列",
+    "Marked cell: {row_label} {row_value}, {column_label} {column_value} = {value}.": (
+        "标记的单元格：{row_label} {row_value}，{column_label} {column_value} = {value}。"
+    ),
+    "What the marker shows: {note}": "标记说明：{note}",
+    "{title} ({ref}, quoted from a fetched source)": "{title}（{ref}，引自获取的资料来源）",
+    "{title} ({ref})": "{title}（{ref}）",
+    "Data: {sources}": "数据来源：{sources}",
+    "Drawn from evidence: {ids}": "依据证据绘制：{ids}",
     # -- Morning digest and notifications ------------------------------------------------
     "QuestionMe digest, {day}": "QuestionMe 晨报 · {day}",
-    "**Health.** {line}": "**运行状况：**{line}",
+    "**Health.** {line}": "**运行状况** {line}",
     "## Questions ({count})": "## 问题（{count}）",
     "## Questions": "## 问题",
     "## Notices": "## 提醒事项",
     "{count} more new question(s) held back by the attention budget: `questionme questions`.": (
-        "另有 {count} 个新问题因注意力预算暂未列出：`questionme questions`。"
+        "受每期晨报的问题数量上限所限，另有 {count} 个新问题未列出：`questionme questions`。"
     ),
     "Nothing new or changed that is material since the last digest.": (
         "自上次晨报以来，没有新的或有实质性变化的内容。"
@@ -321,7 +416,7 @@ MESSAGES: dict[str, str] = {
     "{minutes} min ago": "{minutes} 分钟前",
     "{hours} h ago": "{hours} 小时前",
     "{days} days ago": "{days} 天前",
-    "{ok} of {total} scheduled runs ok": "{total} 次定时运行中 {ok} 次正常",
+    "{ok} of {total} scheduled runs ok": "定时运行 {ok}/{total} 次正常",
     "{count} missed": "错过 {count} 次",
     "{count} failed": "失败 {count} 次",
     "{count} review(s) failed": "{count} 次评审失败",
@@ -359,11 +454,27 @@ MESSAGES: dict[str, str] = {
     "problem confirmed": "问题已证实",
     "checked, not a problem": "已核查，不是问题",
     "Questions ({count}):": "问题（{count}）：",
+    # -- Clarifying question when the model cannot word one ---------------------------
+    "what this target is for": "这个评审对象是用来做什么的",
+    "Before reviewing {name}: {missing}?": "评审 {name} 之前想先确认：{missing}？",
+    "QuestionMe asks substantive questions only about what it understands; without this it "
+    "would be guessing.": "QuestionMe 只针对它理解的内容提出实质性问题；缺少这一点，它只能靠猜测。",
+    "A short answer, or a pointer to where QuestionMe can read it.": (
+        "简短回答即可，或者告诉 QuestionMe 可以在哪里读到它。"
+    ),
+    "Its read-only tools found no source for this: {reasons}": (
+        "它的只读工具没有找到相关来源：{reasons}"
+    ),
+    "Questioned or found: {questioned}. Checked, nothing material: {clear}. Not inspected "
+    "or not finished: {missing}.": (
+        "已提问或已查明：{questioned}。已核查，无实质性问题：{clear}。未检查或未完成：{missing}。"
+    ),
+    "{done} iteration(s) finished; check again shortly": "已完成 {done} 轮；请稍后再查看",
     "Note: QuestionMe is not allowed to read {locator}, so this review sees only what you "
     'typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, then review '
     "again.": (
         "注意：QuestionMe 无权读取 {locator}，所以这次评审只能看到你输入的内容。"
-        "如需允许，请在 {where} 中把 “{value}” 加入 “connectors” > “{field}”，然后重新评审。"
+        '如需允许，请在 {where} 中把 "{value}" 加入 "connectors" > "{field}"，然后重新评审。'
     ),
     "no question {n} in your last list; run `questionme questions` first": (
         "上一次的列表中没有第 {n} 个问题；请先运行 `questionme questions`"
@@ -477,6 +588,11 @@ MESSAGES: dict[str, str] = {
     "Saved.": "已保存。",
     # -- Setup ---------------------------------------------------------------------------
     "Give both --price-in and --price-out.": "请同时提供 --price-in 和 --price-out。",
+    "{flag} must be a dollar amount such as 2.50": "{flag} 必须是美元金额，例如 2.50",
+    "{flag} cannot be negative": "{flag} 不能是负数",
+    "input price": "输入价格",
+    "output price": "输出价格",
+    "--language must be en or zh-CN": "--language 只能是 en 或 zh-CN",
     "Refused: {error}": "已拒绝：{error}",
     "Data folder: {folder} (outside every git repository)": (
         "数据文件夹：{folder}（不在任何 git 仓库中）"
@@ -496,7 +612,9 @@ MESSAGES: dict[str, str] = {
     "openai_compatible needs --base-url.": "openai_compatible 需要提供 --base-url。",
     "Invalid server URL: {error}": "服务器地址无效：{error}",
     "Invalid --base-url: {error}": "--base-url 无效：{error}",
-    "Model key: using the one in your {where}.": "模型密钥：使用你的{where}中已有的密钥。",
+    "Model key: using the one in your {where}.": "模型密钥：使用已有的密钥，来源：{where}。",
+    "environment variable {name}": "环境变量 {name}",
+    "system keychain (service {service})": "系统钥匙串（服务名 {service}）",
     " (Enter to skip if the server needs none)": "（服务器不需要密钥时，直接按回车跳过）",
     " (Enter to skip if you signed in with `ant auth login`)": (
         "（如果已用 `ant auth login` 登录，直接按回车跳过）"
@@ -510,7 +628,7 @@ MESSAGES: dict[str, str] = {
         "模型密钥：已存入系统钥匙串（{keychain}）。"
     ),
     "Note: your {where} is still set and is used before the keychain. Unset it to use the "
-    "new key.": "注意：你的{where}仍然有设置，并且会优先于钥匙串使用。请取消它，才能使用新密钥。",
+    "new key.": ("注意：{where} 仍然有值，并且会优先于钥匙串使用。请取消设置它，才能使用新密钥。"),
     "Model key NOT stored: {error}": "模型密钥未保存：{error}",
     "Model": "模型",
     "Pass --model.": "请使用 --model 指定模型。",
@@ -563,6 +681,19 @@ MESSAGES: dict[str, str] = {
     ),
     "Test call failed: {error}": "测试调用失败：{error}",
     "Test call worked: {cost}": "测试调用成功：{cost}",
+    "Run setup again with --model {answered} (and its --price-in and --price-out)": (
+        "请用 --model {answered}（以及对应的 --price-in 和 --price-out）重新运行设置"
+    ),
+    "Run `questionme setup --model {answered}` (with its --price-in and --price-out)": (
+        "请运行 `questionme setup --model {answered}`（带上对应的 --price-in 和 --price-out）"
+    ),
+    "Note: the server answered as {answered}, not {configured}. Exam passes are kept for "
+    "the model that answered, and reviews look for passes by the name in your settings, "
+    "so they would not count. {fix} so the two match.": (
+        "注意：服务器以 {answered} 的名称应答，而不是 {configured}。能力测验的通过记录按实际"
+        "应答的模型保存，而评审按设置中的名称查找通过记录，所以这些记录不会生效。{fix}，"
+        "让两者一致。"
+    ),
     "FRED key": "FRED 密钥",
     "BLS key": "BLS 密钥",
     "BEA UserID": "BEA UserID",
@@ -589,7 +720,7 @@ MESSAGES: dict[str, str] = {
         "按回车跳过）"
     ),
     "FINRA API client secret (Enter to skip)": "FINRA API 客户端密钥（按回车跳过）",
-    "{label}: using the one in your {where}.": "{label}：使用你的{where}中已有的值。",
+    "{label}: using the one in your {where}.": "{label}：使用已有的值，来源：{where}。",
     "{label}: stored in the system keychain.": "{label}：已存入系统钥匙串。",
     "{label} NOT stored: {error}": "{label}未保存：{error}",
     "Mingstreet: this version cannot keep connectors in settings yet, so scheduled sweeps "
@@ -655,6 +786,10 @@ MESSAGES: dict[str, str] = {
     "for all your projects": "适用于你的所有项目",
     "restart the app to load it": "请重启应用以加载",
     "failed: {detail}": "失败：{detail}",
+    " ({detail})": "（{detail}）",
+    "{path} could not be read ({error}); left it unchanged": "无法读取 {path}（{error}）；未作改动",
+    "{path} is not a JSON object": "{path} 不是 JSON 对象",
+    "could not write {path}: {error}": "无法写入 {path}：{error}",
     "neither Claude Code nor the Claude desktop app was found; add QuestionMe later with "
     "`claude mcp add --scope user questionme -- {argv}`": (
         "没有找到 Claude Code 或 Claude 桌面应用；之后可以用 "
@@ -696,7 +831,7 @@ MESSAGES: dict[str, str] = {
     ),
     "only in {where}: background reviews and Claude's apps start without your shell's "
     "environment, so they cannot see it": (
-        "只在{where}中：后台评审和 Claude 应用启动时不会带上你的 shell 环境，所以看不到它"
+        "只存在于{where}：后台评审和 Claude 应用启动时不会带上你的 shell 环境，所以看不到它"
     ),
     "in the system keychain": "在系统钥匙串中",
     "can run": "可以运行",
@@ -717,7 +852,9 @@ MESSAGES: dict[str, str] = {
         "{host}，已登录（`questionme doctor --online` 会实际读取一次）"
     ),
     " and ": " 和 ",
-    "{apps} start(s) a different QuestionMe install": "{apps}启动的是另一个 QuestionMe 安装",
+    "{apps} start(s) a different QuestionMe install": (
+        "以下应用启动的是另一个 QuestionMe 安装：{apps}"
+    ),
     "added to {apps}": "已添加到 {apps}",
     "QuestionMe is not added to Claude, so you cannot ask for reviews or answer there": (
         "QuestionMe 还没有添加到 Claude，所以无法在 Claude 中发起评审或回答问题"
@@ -750,5 +887,674 @@ MESSAGES: dict[str, str] = {
     "{count} open question(s)": "{count} 个待处理问题",
     "{count} answer(s) Claude proposed for you to confirm": (
         "{count} 条 Claude 建议的回复等你确认"
+    ),
+    # Export, import and backups
+    "skipped (not valid here: {error})": "已跳过（在这里无效：{error}）",
+    "skipped": "已跳过",
+    "kept local settings": "保留了本机设置",
+    "imported": "已导入",
+    "not in archive": "归档中没有",
+    "{name} already exists": "{name} 已存在",
+    "last backup at {time} is recent enough": "上次备份在 {time}，还不需要新备份",
+    "settings not included": "未包含设置",
+    "keys are not in the export; they stay in your keychain or environment": (
+        "导出不包含密钥；密钥仍保存在你的钥匙串或环境变量中"
+    ),
+    "--on-conflict must be keep-local or fail": "--on-conflict 只能是 keep-local 或 fail",
+    "Import failed: {error}": "导入失败：{error}",
+    "Would add {records} records and {files} files.": "将添加 {records} 条记录和 {files} 个文件。",
+    "Added {records} records and {files} files.": "已添加 {records} 条记录和 {files} 个文件。",
+    "{count} already here and identical": "{count} 项已存在且完全相同",
+    "{count} differ from your copy and were left as they are:": (
+        "{count} 项与你的副本不同，已保持原样："
+    ),
+    "... and {count} more": "……另有 {count} 项",
+    "settings": "设置",
+    "Backup failed: {error}": "备份失败：{error}",
+    "Backup failed: cannot write to {path} ({error}).": "备份失败：无法写入 {path}（{error}）。",
+    "No backup needed: {why}": "无需备份：{why}",
+    "Backed up {records} records to {path}": "已将 {records} 条记录备份到 {path}",
+    "removed old backup {name}": "已删除旧备份 {name}",
+    "Backup folder: {path}": "备份文件夹：{path}",
+    "backups kept: {count} of {keep}": "保留的备份：{count}/{keep} 个",
+    "last backup: {time} ({name})": "上次备份：{time}（{name}）",
+    "due now": "现在需要备份",
+    "yes": "是",
+    "no": "否",
+    "every {hours} hours when scheduled": "开启定时后每 {hours} 小时一次",
+    "Schedule: installed at {path}": "定时任务：已安装在 {path}",
+    "Schedule: not installed": "定时任务：未安装",
+    "Set a backup folder first: {error}": "请先设置备份文件夹：{error}",
+    "Note: {text}": "注意：{text}",
+    "Would write {path}": "将写入 {path}",
+    "Would run: {command}": "将运行：{command}",
+    "Ran: {command}": "已运行：{command}",
+    "Some commands failed: {commands}": "部分命令失败：{commands}",
+    "Removed {paths}": "已删除 {paths}",
+    "No scheduled backup was installed.": "没有安装过定时备份。",
+    "Bundle not written: {error}": "未写入诊断包：{error}",
+    "Wrote {path}": "已写入 {path}",
+    "Read bundle.json inside it before you share it.": "分享之前，请先阅读其中的 bundle.json。",
+    "Export failed: {error}": "导出失败：{error}",
+    "Exported {records} records and {files} files to {path}": (
+        "已将 {records} 条记录和 {files} 个文件导出到 {path}"
+    ),
+    # Model spend
+    "all time": "全部时间",
+    "review {id}": "评审 {id}",
+    "--month must look like 2026-12": "--month 的格式应为 2026-12",
+    "{month} so far": "{month} 至今",
+    "Model spend, {period}: {usd}": "模型花费（{period}）：{usd}",
+    "monthly cap: {usd}": "每月上限：{usd}",
+    " ({count} estimated)": "（其中 {count} 次为估算）",
+    "{calls} calls, {input} in, {output} out, {usd}": (
+        "{calls} 次调用，输入 {input}，输出 {output}，{usd}"
+    ),
+    "Recent calls:": "最近的调用：",
+    " (estimated price)": "（估算价格）",
+    "{input} in, {output} out, {usd}": "输入 {input}，输出 {output}，{usd}",
+    # Command-line plugins
+    "warning: could not register CLI commands from {name}: {error}": (
+        "警告：无法从 {name} 注册命令行命令：{error}"
+    ),
+    "warning: could not load CLI plugin {name}: {error}": (
+        "警告：无法加载命令行插件 {name}：{error}"
+    ),
+    "warning: CLI plugin {name} is not callable; skipped": (
+        "警告：命令行插件 {name} 不可调用，已跳过"
+    ),
+    # Examples
+    "Planted in {name} ({count}):": "{name} 中预埋的问题（{count} 个）：",
+    "where: {place}": "位置：{place}",
+    "Copy one with: questionme examples copy NAME [FOLDER]": (
+        "复制一个示例：questionme examples copy NAME [FOLDER]"
+    ),
+    "Copied the {title} example to {path}": "已将示例“{title}”复制到 {path}",
+    "Could not add the folder to your settings: {error}": "无法把这个文件夹加入设置：{error}",
+    "QuestionMe may now read that folder (settings: connectors.files_roots).": (
+        "现在 QuestionMe 可以读取这个文件夹（设置项：connectors.files_roots）。"
+    ),
+    "This version cannot add folders to the settings yet; add it by hand.": (
+        "这个版本还不能把文件夹加入设置，请手动添加。"
+    ),
+    "Review it with:": "用以下命令评审：",
+    "Afterwards, compare with what was planted: questionme examples answers {name}": (
+        "之后与预埋的问题对照：questionme examples answers {name}"
+    ),
+    # Exams
+    "{exams} exam(s), {total} questions, one model call each, to {model}.": (
+        "{exams} 项能力测验，共 {total} 道题，每题调用一次模型，发送给 {model}。"
+    ),
+    "Start?": "开始吗？",
+    "Run `questionme setup` to add the key.": "运行 `questionme setup` 添加密钥。",
+    "stopped: {error}": "已停止：{error}",
+    "Seed {seed}. Reviews now inspect the domains marked passed.": (
+        "随机种子 {seed}。评审现在会检查标为已通过的领域。"
+    ),
+    "no exam for {packs} (exams: {known})": "没有 {packs} 的能力测验（现有测验：{known}）",
+    "Review model: {model}": "评审模型：{model}",
+    "not taken": "未参加",
+    "Run them with: questionme exams run": "运行测验：questionme exams run",
+    "{state} ({correct}/{total}, needs {threshold})": (
+        "{state}（{correct}/{total}，需要 {threshold}）"
+    ),
+    "passed": "已通过",
+    "not passed": "未通过",
+    # questionme info
+    "data folder: REFUSED": "数据文件夹：已拒绝",
+    "data folder: {path} (outside every git repository)": (
+        "数据文件夹：{path}（不在任何 git 仓库内）"
+    ),
+    "set {env} to move it": "设置 {env} 可以移动它",
+    "database: not created yet": "数据库：尚未创建",
+    "database: {path} could not be opened read-only: {error}": (
+        "数据库：{path} 无法以只读方式打开：{error}"
+    ),
+    "database: {path} (schema v{version}, this QuestionMe uses v{latest})": (
+        "数据库：{path}（结构版本 v{version}，当前 QuestionMe 使用 v{latest}）"
+    ),
+    "written by a newer QuestionMe; upgrade before using it": (
+        "由更新版本的 QuestionMe 写入；请先升级再使用"
+    ),
+    "older schema; it is upgraded the next time QuestionMe writes to it": (
+        "结构版本较旧；QuestionMe 下次写入时会自动升级"
+    ),
+    "database: {path} could not be read: {error}": "数据库：{path} 无法读取：{error}",
+    # PR check
+    "error: needs --event and --repo (set by GitHub Actions)": (
+        "错误：需要 --event 和 --repo（由 GitHub Actions 设置）"
+    ),
+    "error: --comment-author must name the account that posts": (
+        "错误：--comment-author 必须是发评论的账号"
+    ),
+    "error: cannot read the event: {error}": "错误：无法读取事件：{error}",
+    "--repo must look like owner/name, not {repo}": "--repo 的格式应为 owner/name，而不是 {repo}",
+    "error: --file needs --pr": "错误：--file 需要同时提供 --pr",
+    "Imported {added} new question(s) from {comments} check comment(s); {existing} were "
+    "already in memory.": (
+        "从 {comments} 条检查评论中导入了 {added} 个新问题；另有 {existing} 个已经存在。"
+    ),
+    "skipped: {reason}": "已跳过：{reason}",
+    "warning: {text}": "警告：{text}",
+    "Wrote {count} passed exam result(s) to {path}.": (
+        "已将 {count} 条通过的能力测验结果写入 {path}。"
+    ),
+    "Wrote {path} ({count} question(s)).": "已写入 {path}（{count} 个问题）。",
+    # Problems you log (事件, so they never read as 问题, a question)
+    "decide with: {command}": "用以下命令决定：{command}",
+    "severity must be one of {choices}": "严重程度必须是以下之一：{choices}",
+    "give --question or --none, not both": "--question 和 --none 只能给一个",
+    'No problems logged. Log one with: questionme problem log "what went wrong"': (
+        '还没有记录事件。用以下命令记录：questionme problem log "出了什么问题"'
+    ),
+    "no problem {id}": "没有事件 {id}",
+    "give a question id, or --none": "请给出问题 id，或使用 --none",
+    "{id}: recorded that no earlier question named it.": "{id}：已记录为没有更早的问题指出过它。",
+    "{id}: linked to {question}.": "{id}：已关联到 {question}。",
+    "Problems: {logged} logged; {caught} named first by a question, {missed} missed, {waiting} "
+    "waiting for you to link": (
+        "事件：已记录 {logged} 个；{caught} 个事先被问题指出，{missed} 个未被指出，{waiting} "
+        "个等你关联"
+    ),
+    "Lead time: median {days} days over {count} problem(s)": (
+        "提前量：{count} 个事件的中位数为 {days} 天"
+    ),
+    "Questions: {asked} asked, {answered} answered by you, {good} marked ! or changed a "
+    "decision, {reopened} reopened, {follow_ups} follow-ups": (
+        "问题：已提出 {asked} 个，你回复了 {answered} 个，{good} 个被标为 ! 或改变了决策，"
+        "{reopened} 个重新打开，{follow_ups} 个跟进"
+    ),
+    "Time to act: median {minutes} minutes": "行动用时：中位数 {minutes} 分钟",
+    "Burden: {count} questions per problem caught": "负担：每发现一个事件需要 {count} 个问题",
+    "give the time as an ISO date, such as 2026-12-01": (
+        "请用 ISO 日期格式给出时间，例如 2026-12-01"
+    ),
+    "no single target matches {target}; use its tgt_ id": (
+        "没有唯一匹配 {target} 的评审对象；请使用它的 tgt_ id"
+    ),
+    "link: {state}": "关联：{state}",
+    "named first by {id}, {days} days before": "最早由 {id} 指出，提前 {days} 天",
+    "proposed: {id}; accept with: {command}": "建议关联：{id}；用以下命令接受：{command}",
+    "maybe named by {id} ({day}): {text}": "可能由 {id} 指出（{day}）：{text}",
+    "a problem cannot surface in the future": "事件不能发生在未来",
+    "no decision {id}": "没有决策 {id}",
+    "only the user can say that no earlier question named a problem": (
+        "只有用户本人可以确认没有更早的问题指出过某个事件"
+    ),
+    "give the question that named it, or say none did": (
+        "请给出指出它的问题，或说明没有问题指出过它"
+    ),
+    "the user already decided this link; it can only change it": (
+        "用户已经决定了这个关联；只有用户本人可以更改"
+    ),
+    "only the user can accept a proposed link": "只有用户本人可以接受建议的关联",
+    "{id} has no proposed link to accept": "{id} 没有可接受的建议关联",
+    "{id} is about a different target than this problem, so it cannot have named it": (
+        "{id} 针对的评审对象与这个事件不同，所以不可能指出过它"
+    ),
+    "{id} was asked after the problem surfaced, so it did not name it first": (
+        "{id} 是在事件发生之后提出的，所以不算事先指出"
+    ),
+    "confirmed by you": "已由你确认",
+    "you said no earlier question named it": "你说明没有更早的问题指出过它",
+    "proposed, not yet confirmed by you": "已建议，等你确认",
+    "not decided yet": "尚未决定",
+    "questionme problem link {id} <question id>, or questionme problem link {id} --none": (
+        "questionme problem link {id} <问题 id>，或 questionme problem link {id} --none"
+    ),
+    # Scheduler commands
+    "Installed: {path}": "已安装：{path}",
+    "Not installed: run `questionme schedule install`.": (
+        "未安装：运行 `questionme schedule install`。"
+    ),
+    "Health (last 24 h): {line}": "运行状况（最近 24 小时）：{line}",
+    "last {time} {status}": "上次 {time} {status}",
+    "never ran": "从未运行",
+    "next {time}": "下次 {time}",
+    "{job}: {status}.": "{job}：{status}。",
+    "No digest yet. The first one comes before the next open, or run `questionme digest --now`.": (
+        "还没有晨报。第一份会在下次开盘前送达，也可以运行 `questionme digest --now`。"
+    ),
+    "note: {text}": "备注：{text}",
+    "It applies once its exams pass: `questionme learning apply`.": (
+        "能力测验通过后才会生效：`questionme learning apply`。"
+    ),
+    "Nothing approved to apply.": "没有已批准、可应用的改动。",
+    "{id}: reverted.": "{id}：已撤销。",
+    "Wrote {path}: {message}.": "已写入 {path}：{message}。",
+    "The scheduler runs every 5 minutes and when the computer wakes. Check it with `questionme "
+    "schedule status`.": (
+        "调度程序每 5 分钟运行一次，电脑唤醒时也会运行。用 `questionme schedule status` 查看状态。"
+    ),
+    "Not installed.": "未安装。",
+    "loaded": "已加载",
+    "launchctl bootstrap failed: {error}": "launchctl bootstrap 失败：{error}",
+    "enabled": "已启用",
+    "systemctl failed: {error}": "systemctl 失败：{error}",
+    "scheduling is not supported on {platform} yet (macOS and Linux are)": (
+        "暂不支持在 {platform} 上定时运行（支持 macOS 和 Linux）"
+    ),
+    # Watching targets
+    "{name} is not watched.": "{name} 不在关注列表中。",
+    "Stopped watching {name}.": "已停止关注 {name}。",
+    "no target {ref}": "没有评审对象 {ref}",
+    "Nothing is watched. Watch a target with: questionme watch <target>": (
+        "目前没有关注任何对象。关注一个评审对象：questionme watch <target>"
+    ),
+    "on change": "变化时",
+    "weekly": "每周",
+    "paused": "已暂停",
+    "--no-changes and --no-weekly leave nothing to watch": (
+        "同时使用 --no-changes 和 --no-weekly 就没有可关注的内容了"
+    ),
+    "Watching {name} ({id}).": "正在关注 {name}（{id}）。",
+    "Changes are measured from its last review; review it once to start.": (
+        "变化从上次评审算起；先评审一次即可开始。"
+    ),
+    "The scheduler runs the checks: questionme schedule install": (
+        "检查由调度程序运行：questionme schedule install"
+    ),
+    "{items} and {count} more": "{items}，另有 {count} 项",
+    "{name} changed since the last review ({items}). What does the change affect?": (
+        "{name} 自上次评审以来有变化（{items}）。这次变化影响了什么？"
+    ),
+    "no watched targets": "没有关注的评审对象",
+    "{name}: not reviewed yet, so there is nothing to compare with.": (
+        "{name}：尚未评审，没有可比较的基准。"
+    ),
+    "{name}: none of its {count} item(s) could be read.": "{name}：它的 {count} 项内容都无法读取。",
+    "{name} changed": "{name} 有变化",
+    "{count} target(s), no changes": "{count} 个评审对象，没有变化",
+    "{count} changed target(s) queued for review": "{count} 个有变化的评审对象已排队评审",
+    "no targets watched weekly": "没有每周关注的评审对象",
+    "Weekly deep review: what has the week changed, and what is still assumed?": (
+        "每周深度评审：这一周改变了什么，哪些仍只是假设？"
+    ),
+    "nothing needed a deep review": "没有需要深度评审的对象",
+    "Weekly deep review of {count} target(s)": "{count} 个评审对象的每周深度评审",
+    "{count} deep review(s) queued": "已排队 {count} 次深度评审",
+    "Every 15 minutes: queue a quick review of a watched target whose content changed "
+    "(`questionme watch`).": (
+        "每 15 分钟：内容有变化的关注对象排队做一次快速评审（`questionme watch`）。"
+    ),
+    "Saturdays 09:00 ET: a deep review of every watched target, sent as one report.": (
+        "每周六 09:00（美东时间）：对每个关注对象做深度评审，合并为一份报告发送。"
+    ),
+    # Errors from the web page, Mingstreet set-up and reviews
+    "the web page only listens on this computer (a loopback address)": (
+        "网页只在本机监听（回环地址）"
+    ),
+    "data as of {time} UTC": "数据截至 {time} UTC",
+    "connected": "已连接",
+    "this version of QuestionMe cannot keep connectors in its settings yet": (
+        "这个版本的 QuestionMe 还不能在设置中保存连接器"
+    ),
+    "only the user can accept a proposal": "只有用户本人可以接受建议",
+    "no response {id}": "没有回复 {id}",
+    "{id} is already the user's own response": "{id} 已经是用户本人的回复",
+    "{env} must look like 'module:function'": "{env} 的格式应为 'module:function'",
+    "could not load {spec}: {error}": "无法加载 {spec}：{error}",
+    "{spec} is not callable": "{spec} 不可调用",
+    " (model-written calculation)": "（模型编写的计算）",
+    # Scheduled jobs and their schedules
+    "Sweep decision sources (journal, trades, engines, Owner controls, data health) and run "
+    "postmortems on closed trades and marked calls.": (
+        "扫描决策来源（日志、交易、引擎、Owner 控制项、数据健康），"
+        "并对已平仓的交易和已标记结果的判断做复盘。"
+    ),
+    "Morning digest before the open: 3 to 5 questions, a health line and notices.": (
+        "开盘前的晨报：3 到 5 个问题、一行运行状况和提醒。"
+    ),
+    "After each Mingstreet Top Picks run: review new picks and send 1 to 3 questions before "
+    "they are placed.": (
+        "每次 Mingstreet Top Picks 运行后：在下单前评审新的推荐，并发送 1 到 3 个问题。"
+    ),
+    "Monthly learning report: proposed check and ranking changes, applied only after you "
+    "approve and the exams pass.": (
+        "每月学习报告：建议调整检查项和排序，你批准且能力测验通过后才会生效。"
+    ),
+    "digest with {count} question(s): {path}": "晨报包含 {count} 个问题：{path}",
+    "QuestionMe learning report for {month}": "QuestionMe {month} 学习报告",
+    "{count} proposed change(s); nothing changes until you approve.": (
+        "{count} 项建议改动；你批准之前不会有任何改变。"
+    ),
+    "{count} proposal(s) for {month}": "{month} 有 {count} 项建议",
+    "day {day} of each month at {time} {zone}": "每月 {day} 日 {time}（{zone}）",
+    "every {minutes} minutes during trading hours": "交易时段内每 {minutes} 分钟",
+    "every {minutes} minutes": "每 {minutes} 分钟",
+    "Mon": "周一",
+    "Tue": "周二",
+    "Wed": "周三",
+    "Thu": "周四",
+    "Fri": "周五",
+    "Sat": "周六",
+    "Sun": "周日",
+    "trading days": "交易日",
+    "every day": "每天",
+    "ET": "美东时间",
+    " (trading days only)": "（仅交易日）",
+    "{when} {zone}, {days}": "{days} {when}（{zone}）",
+    "notify-send is not installed": "未安装 notify-send",
+    "no connectors are configured, so scheduled sweeps cannot read anything. Add the "
+    "Mingstreet MCP server to your connector settings.": (
+        "没有配置任何连接器，所以定时扫描读不到任何内容。请把 Mingstreet MCP 服务器加入连接器设置。"
+    ),
+    "Daily cap of {count} scheduled reviews reached; {name} was not reviewed.": (
+        "已达到每天 {count} 次定时评审的上限；{name} 未被评审。"
+    ),
+    # Scheduler runs
+    "another scheduler tick is running": "调度程序的另一次运行正在进行",
+    "nothing due": "没有到期的任务",
+    "timed out after {duration}": "运行 {duration} 后超时",
+    "{job} for {time} failed: {error}": "{job}（{time}）失败：{error}",
+    "{source} is not connected (run `questionme setup`)": (
+        "{source} 未连接（运行 `questionme setup`）"
+    ),
+    "the computer was asleep or off, or the scheduler was not running, past this job's "
+    "catch-up window": ("电脑在睡眠或关机，或调度程序没有运行，已超出这个任务的补跑时限"),
+    "covered by the run for {time}": "已由 {time} 的运行覆盖",
+    "covered": "已覆盖",
+    "for {time}": "{time} 那次",
+    "{count} times, from {start} to {end}": "共 {count} 次，从 {start} 到 {end}",
+    "{job} was missed {when} (the computer was asleep or off, or the scheduler was not running).": (
+        "{job} 未能运行：{when}（电脑在睡眠或关机，或调度程序没有运行）。"
+    ),
+    "interrupted: the scheduler stopped while it ran": "已中断：运行期间调度程序停止了",
+    "{job} for {time} was interrupted.": "{job}（{time}）被中断。",
+    "gave up waiting: {why}": "已放弃等待：{why}",
+    "{job} for {time} gave up: {why}": "{job}（{time}）已放弃：{why}",
+    "source not ready": "数据源尚未就绪",
+    "no job named {name}": "没有名为 {name} 的任务",
+    "{job} needs {source}, which is not connected yet; connect it with `questionme setup`": (
+        "{job} 需要 {source}，但它尚未连接；请用 `questionme setup` 连接"
+    ),
+    "ran": "已运行",
+    "missed": "错过",
+    "failed": "失败",
+    "waiting": "等待中",
+    "sent": "已发送",
+    "started reviews": "已启动的评审",
+    # Monthly learning report
+    "You dismissed {dismissed} of {answered} answered questions from {check} as bad, and none "
+    "named a problem.": (
+        "在 {check} 提出且已回复的 {answered} 个问题中，你驳回了 {dismissed} 个，"
+        "且没有一个指出过事件。"
+    ),
+    "You dismissed {dismissed} of {answered} answered questions from {check}; rank its "
+    "questions lower.": (
+        "在 {check} 提出且已回复的 {answered} 个问题中，你驳回了 {dismissed} 个；"
+        "建议降低其问题的排序。"
+    ),
+    "{useful} of {answered} answered questions from {check} were marked useful or named a "
+    "problem; rank its questions higher.": (
+        "在 {check} 提出且已回复的 {answered} 个问题中，有 {useful} 个被标为有用或指出了事件；"
+        "建议提高其问题的排序。"
+    ),
+    "You dismissed {dismissed} of {answered} answered questions in {domain}; rank the domain "
+    "lower.": (
+        "在“{domain}”领域已回复的 {answered} 个问题中，你驳回了 {dismissed} 个；"
+        "建议降低该领域的排序。"
+    ),
+    "{useful} of {answered} answered questions in {domain} were marked useful or named a "
+    "problem; rank the domain higher.": (
+        "在“{domain}”领域已回复的 {answered} 个问题中，有 {useful} 个被标为有用或指出了事件；"
+        "建议提高该领域的排序。"
+    ),
+    "{check} is switched off, and you logged problems in {domains} that no question named.": (
+        "{check} 已关闭，而你在{domains}领域记录了没有问题指出过的事件。"
+    ),
+    "superseded by the {month} report": "已被 {month} 报告取代",
+    "n/a": "无",
+    "QuestionMe learning report, {month}": "QuestionMe 学习报告（{month}）",
+    "How the questions did": "问题的表现",
+    "Questions asked: {asked}, answered: {answered}, marked useful or changed a decision: "
+    "{useful}.": (
+        "已提出问题 {asked} 个，已回复 {answered} 个，被标为有用或改变了决策 {useful} 个。"
+    ),
+    "Problems logged: {logged}; an earlier question named {caught}, none named {missed}, "
+    "{waiting} wait for your link.": (
+        "已记录事件 {logged} 个：{caught} 个被更早的问题指出，{missed} 个没有问题指出，{waiting} "
+        "个等你关联。"
+    ),
+    "Median lead time: {lead}; median time to act: {act}; questions per problem caught: "
+    "{burden}.": (
+        "提前量中位数：{lead}；行动用时中位数：{act}；每发现一个事件所需的问题数：{burden}。"
+    ),
+    "Counts, not rates, until there is enough history for rates to mean something.": (
+        "在历史数据足以让比率有意义之前，这里只列数量，不算比率。"
+    ),
+    "Proposed changes ({count})": "建议的改动（{count}）",
+    "None this month: not enough answered questions to propose a change.": (
+        "本月没有：已回复的问题太少，不足以提出改动。"
+    ),
+    "Approve: `questionme learning approve {id}` · reject: `questionme learning reject {id}`": (
+        "批准：`questionme learning approve {id}` · 拒绝：`questionme learning reject {id}`"
+    ),
+    "Approved changes apply once the exams for their domains have passed on your model in the "
+    "last 30 days (`questionme learning apply`).": (
+        "已批准的改动要等你的模型在最近 30 天内通过相关领域的能力测验后才会生效（`questionme "
+        "learning apply`）。"
+    ),
+    "Your dismiss reasons (latest)": "你的驳回理由（最近）",
+    "only the user approves or rejects a proposal": "只有用户本人可以批准或拒绝建议",
+    "no proposal {id}": "没有建议 {id}",
+    "{id} is {status}, not proposed": "{id} 的状态是“{status}”，不是“待决定”",
+    "no model is configured, so exams cannot gate a change; run `questionme setup`": (
+        "没有配置模型，所以无法用能力测验把关改动；请运行 `questionme setup`"
+    ),
+    "waiting for passing exams on {domains} for {model}: run `questionme exams run` for those "
+    "domains": (
+        "等待 {model} 通过 {domains} 领域的能力测验：请对这些领域运行 `questionme exams run`"
+    ),
+    "only the user reverts a change": "只有用户本人可以撤销改动",
+    "{id} is not an applied proposal": "{id} 不是已应用的建议",
+    # Postmortems (复盘) and the Mingstreet decision-source sweep
+    " closed {pct}": "，平仓盈亏 {pct}",
+    ", marked {verdict}": "，标记为 {verdict}",
+    "could not log a problem for {title}: {error}": "无法为 {title} 记录事件：{error}",
+    "Postmortem of {title}. Facts from the source: {facts}. Earlier questions on this name "
+    "before it closed: {asked} ({answered} answered). Question what was assumed at entry, what "
+    "the outcome shows about that, and what should be checked before the next similar trade.": (
+        "复盘 {title}。来源中的事实：{facts}。平仓前针对这个标的提出过的问题：{asked} 个（已回复 "
+        "{answered} 个）。请就以下几点提问：开仓时做了哪些假设，结果说明了这些假设什么，"
+        "下一笔类似交易之前应该核查什么。"
+    ),
+    ". Logged as problem {id}": "。已记录为事件 {id}",
+    "; {count} earlier question(s) may have named it": "；可能有 {count} 个更早的问题指出过它",
+    ": confirm with `questionme problem show {id}`": "：用 `questionme problem show {id}` 确认",
+    ". Postmortem review {id} queued": "。复盘评审 {id} 已排队",
+    "Top Pick opened: {symbol} {side} ({id})": "Top Pick 开仓：{symbol} {side}（{id}）",
+    "New Top Picks trade {id}": "新的 Top Picks 交易 {id}",
+    "A new Top Picks trade was opened ({id}). Question its setup, events before expiry, "
+    "overlap with the book, and model price versus real fill.": (
+        "新开了一笔 Top Picks 交易（{id}）。请就它的建仓逻辑、到期前的事件、与现有持仓的重叠，"
+        "以及模型价格与实际成交价的差距提问。"
+    ),
+    ": review {id} queued": "：评审 {id} 已排队",
+    "close reason": "平仓原因",
+    "structure": "结构",
+    "entry price": "开仓价",
+    "exit mark": "平仓标记价",
+    "entry spot": "开仓时标的价格",
+    "exit spot": "平仓时标的价格",
+    "opened": "开仓时间",
+    "closed": "平仓时间",
+    "engine": "引擎",
+    "status": "状态",
+    "{count} new engine trade(s) opened": "引擎新开了 {count} 笔交易",
+    "Owner control changed: {change}": "Owner 控制项已更改：{change}",
+    "An Owner control on Mingstreet changed (a stop on new trades, avoided names or the risk "
+    "dial). Question what it assumes and what it affects.": (
+        "Mingstreet 上的 Owner 控制项发生了变化（暂停新交易、回避的标的或风险档位）。"
+        "请就它的假设和影响提问。"
+    ),
+    "Owner control changed": "Owner 控制项已更改",
+    "(no text)": "（无文字）",
+    "Journal entry {id}: {text}": "日志条目 {id}：{text}",
+    "Postmortems": "复盘",
+    "New journal entry {id}": "新的日志条目 {id}",
+    "A new forward-looking call in the journal. Question its premises, what would prove it "
+    "wrong, and the events before its by-date.": (
+        "日志中有一条新的前瞻判断。请就它的前提、什么情况能证明它错了，以及截止日期前的事件提问。"
+    ),
+    "Data health": "数据健康",
+    "Decision sources": "决策来源",
+    "Journal call {id} on {symbol}": "日志判断 {id}（{symbol}）",
+    "Journal call {id}": "日志判断 {id}",
+    "direction": "方向",
+    "target price": "目标价",
+    "by date": "截止日期",
+    "confidence": "置信度",
+    "Newly failing on Mingstreet: {check} ({detail})": (
+        "Mingstreet 上新出现的失败：{check}（{detail}）"
+    ),
+    "Audit checks newly failing: {names}. Question which open positions, picks and engine "
+    "decisions today rest on what they cover.": (
+        "新失败的审计检查：{names}。请就今天哪些持仓、推荐和引擎决策依赖它们所覆盖的内容提问。"
+    ),
+    "Review {id} queued on the newly failing audit checks": "已针对新失败的审计检查排队评审 {id}",
+    "trades": "交易",
+    "engines and controls": "引擎与控制项",
+    "journal": "日志",
+    "data health": "数据健康",
+    "every source failed: {errors}": "所有来源都失败了：{errors}",
+    "Decision-source sweep could not read {error}": "决策来源扫描无法读取 {error}",
+    "{decisions} decision(s) and outcome(s) recorded, {problems} problem(s) logged": (
+        "已记录 {decisions} 个决策和结果，{problems} 个事件"
+    ),
+    "nothing new": "没有新内容",
+    "{group} pick": "{group} 推荐",
+    "no new picks in the {run} run": "{run} 这次运行没有新的推荐",
+    "New Top Pick from the {run} run ({what}), before it is placed. Question its setup, events "
+    "before expiry, overlap with the book, and the gap between model prices and real fills.": (
+        "{run} 运行产生了新的 Top Pick（{what}），尚未下单。请就它的建仓逻辑、到期前的事件、"
+        "与现有持仓的重叠，以及模型价格与实际成交价的差距提问。"
+    ),
+    "{count} new pick(s) in the {run} run: {symbols}; {queued} review(s) queued": (
+        "{run} 运行有 {count} 个新推荐：{symbols}；已排队 {queued} 次评审"
+    ),
+    "the {run} Top Picks run has not been published yet": "{run} 的 Top Picks 运行结果尚未发布",
+    "the {run} Top Picks run was not published within {minutes} minutes (latest results built "
+    "{built})": (
+        "{run} 的 Top Picks 运行结果在 {minutes} 分钟内没有发布（最新结果生成于 {built}）"
+    ),
+    "at an unknown time": "未知时间",
+    "trade {id} opened by this run": "本次运行开仓的交易 {id}",
+    # The confirmation form the Claude app shows (MCP elicitation)
+    "Dismiss: a bad question": "驳回：这个问题不好",
+    "Open it again": "重新打开",
+    "Yes, record this as my answer": "是的，记为我的回复",
+    "Yes, dismiss it": "是的，驳回",
+    "Why (optional)": "理由（可选）",
+    "QuestionMe: record this as your answer?": "QuestionMe：要把这条记为你的回复吗？",
+    "Question: {text}": "问题：{text}",
+    "Your answer: {label}": "你的回复：{label}",
+    "Your note: {text}": "你的备注：{text}",
+    "{count} days": "{count} 天",
+    "{count} minutes": "{count} 分钟",
+    "No backup folder is set. Run `questionme setup` or pass --to <folder>.": (
+        "还没有设置备份文件夹。请运行 `questionme setup`，或使用 --to <folder>。"
+    ),
+    "{folder} is inside the data folder; a backup there is lost with the data. Choose a "
+    "folder elsewhere, ideally on another disk or a synced drive.": (
+        "{folder} 在数据文件夹里面，数据丢失时备份也会一起丢失。请换一个文件夹，"
+        "最好在另一块磁盘或同步盘上。"
+    ),
+    # Folder and file checks, settings file, keychain and model calls
+    "data folder": "数据文件夹",
+    "backup folder": "备份文件夹",
+    "settings folder": "设置文件夹",
+    "visuals folder": "图片文件夹",
+    "sandbox scratch folder": "沙盒临时文件夹",
+    "backup file": "备份文件",
+    "export file": "导出文件",
+    "bundle file": "诊断包文件",
+    "Cannot use {path} as the data folder ({error}). Choose a folder you can write to, "
+    "outside every git repository, and set {env} to it.": (
+        "无法把 {path} 用作数据文件夹（{error}）。请选择一个可写入、"
+        "且不在任何 git 仓库中的文件夹，并把 {env} 设为它。"
+    ),
+    "Refusing to use {path} as the {purpose}: it is inside the git working tree at "
+    "{worktree}, so git could see private data. Choose a folder outside every git "
+    "repository (for example the default, {default}), or set {env} to one.": (
+        "拒绝把 {path} 用作{purpose}：它在 {worktree} 的 git 工作区内，git 可能看到私密数据。"
+        "请选择一个不在任何 git 仓库中的文件夹（例如默认的 {default}），"
+        "或把 {env} 设为这样的文件夹。"
+    ),
+    "No {name} found. Run `questionme setup` to store it in the keychain, or set {env}.": (
+        "找不到 {name}。请运行 `questionme setup` 把它存入钥匙串，或设置 {env}。"
+    ),
+    "No system keychain is available here. Set {env} in your environment instead.": (
+        "这里没有可用的系统钥匙串。请改为在环境变量中设置 {env}。"
+    ),
+    "The keychain refused to store {name}: {error}": "钥匙串拒绝保存 {name}：{error}",
+    "No system keychain is available here, so the sign-in cannot be kept.": (
+        "这里没有可用的系统钥匙串，因此无法保存登录状态。"
+    ),
+    "No model is configured. Run `questionme setup`.": (
+        "还没有配置模型。请运行 `questionme setup`。"
+    ),
+    "Fix the file by hand, or move it aside (for example to {name}) and run "
+    "`questionme setup` to write a new one.": (
+        "请手动修正这个文件，或把它移到别处（例如改名为 {name}），"
+        "再运行 `questionme setup` 写一个新的。"
+    ),
+    "{path} could not be read ({error}).": "无法读取 {path}（{error}）。",
+    "{path} is not valid QuestionMe settings:": "{path} 不是有效的 QuestionMe 设置：",
+    "Refusing to save settings: a value looks like a key or token. Keys go in the keychain "
+    "(`questionme setup`) or an environment variable, never in settings.": (
+        "拒绝保存设置：有一个值看起来像密钥或令牌。密钥应存入钥匙串（`questionme setup`）"
+        "或环境变量，绝不能写进设置。"
+    ),
+    "Provider {name} is not set up. Run `questionme setup`.": (
+        "模型服务商 {name} 还没有设置。请运行 `questionme setup`。"
+    ),
+    "Content from {source} may not be sent to any model.": (
+        "来自 {source} 的内容不能发送给任何模型。"
+    ),
+    "Content from {source} may only go to a model on this machine; {name} is not local.": (
+        "来自 {source} 的内容只能发送给本机上的模型；{name} 不在本机。"
+    ),
+    "per-call": "单次调用",
+    "this month's": "本月",
+    "this review's": "本次评审",
+    "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a {cap} "
+    "cap. Raise the cap in settings or lower max_tokens.": (
+        "已拒绝：这次调用最多可能花费 {worst}，而{scope}的花费已达 {spent}，上限为 {cap}。"
+        "请在设置中提高花费上限，或调低 max_tokens。"
+    ),
+    "digest folder": "晨报文件夹",
+    "learning folder": "学习报告文件夹",
+    "snapshot folder": "快照文件夹",
+    "empty value": "值为空",
+    "value is too long to be a key": "这个值太长，不像是密钥",
+    "value contains a line break; paste the key on one line": "值里有换行；请把密钥粘贴成一行",
+    "MCP server {name} needs you to sign in again: run `questionme setup`": (
+        "MCP 服务器 {name} 需要你重新登录：请运行 `questionme setup`"
+    ),
+    "port {port} on this computer is busy, so the sign-in cannot return here ({error}); "
+    "close what uses it and run setup again": (
+        "这台电脑的端口 {port} 已被占用，登录结果无法返回（{error}）；"
+        "请关闭占用它的程序，再运行一次 setup"
+    ),
+    "sign-in timed out: nothing came back from the browser": "登录超时：浏览器没有返回任何结果",
+    "sign-in was refused: {error}": "登录被拒绝：{error}",
+    "no example named {name} (examples: {names})": "没有名为 {name} 的示例（可用示例：{names}）",
+    "{dest} already exists and is not an empty folder": "{dest} 已存在，且不是空文件夹",
+    "No Anthropic credentials. Run `questionme setup`, set ANTHROPIC_API_KEY, or sign in "
+    "with `ant auth login`.": (
+        "没有 Anthropic 凭据。请运行 `questionme setup`、设置 ANTHROPIC_API_KEY，"
+        "或用 `ant auth login` 登录。"
+    ),
+    "No OpenAI key. Run `questionme setup` or set OPENAI_API_KEY.": (
+        "没有 OpenAI 密钥。请运行 `questionme setup`，或设置 OPENAI_API_KEY。"
+    ),
+    "review {id} is {status}; start a new one": "评审 {id} 的状态是“{status}”，请开始一次新的评审",
+    "{path} is not valid schedule settings:": "{path} 不是有效的定时任务设置：",
+    "Refusing to save schedule settings: a value looks like a key or token.": (
+        "拒绝保存定时任务设置：有一个值看起来像密钥或令牌。"
+    ),
+    "database schema v{current} is newer than this QuestionMe (v{latest}); upgrade QuestionMe": (
+        "数据库结构版本 v{current} 比当前 QuestionMe 支持的版本（v{latest}）新；请升级 QuestionMe"
     ),
 }

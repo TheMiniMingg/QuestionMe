@@ -12,6 +12,8 @@ from typing import Annotated, Any
 
 import typer
 
+from questionme.interfaces.cli.commands import json_in_english
+
 DEPTHS = ("quick", "standard", "deep")
 RESPONSE_WORDS = {
     "up": "thumbs_up",
@@ -48,7 +50,7 @@ def _print_json(payload: object) -> None:
 
 
 def _print_review(view: dict[str, Any]) -> None:
-    from questionme.i18n import term, tr
+    from questionme.i18n import labelled, term, tr
 
     target = view.get("target") or {}
     typer.echo(
@@ -86,7 +88,7 @@ def _print_review(view: dict[str, Any]) -> None:
         )
         for f in findings:
             meaning = tr(f["meaning"])
-            typer.echo(f"  [{term(f['severity'])}] {meaning}: {f['summary']}")
+            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, f["summary"]))
     qs = view.get("questions") or []
     if qs:
         typer.echo("\n" + tr("Questions ({count}):", count=len(qs)))
@@ -210,7 +212,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
 
 
 def _print_question(q: dict[str, Any], number: int | None = None) -> None:
-    from questionme.i18n import list_sep, term, tr
+    from questionme.i18n import item_sep, labelled, list_sep, term, tr
 
     label = tr("hypothetical: ") if q.get("hypothetical_premise") else ""
     lead = f"{number}. " if number is not None else ""
@@ -228,11 +230,13 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     typer.echo("    " + tr("why it matters: {text}", text=q["why_it_matters"]))
     typer.echo("    " + tr("what would resolve it: {text}", text=q["what_would_resolve"]))
     for fig in q.get("figures") or []:
-        typer.echo(f"    {fig['label']}: {fig['value']} ({fig['calc_ref']})")
+        value = fig["value"] + tr(" ({detail})", detail=fig["calc_ref"])
+        typer.echo("    " + labelled(fig["label"], value))
     checked = q.get("checked") or []
     if checked:
         typer.echo(
-            "    " + tr("already checked: {items}", items="; ".join(c["what"] for c in checked[:3]))
+            "    "
+            + tr("already checked: {items}", items=item_sep().join(c["what"] for c in checked[:3]))
         )
     if q.get("why_tools_cannot_answer"):
         typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))
@@ -264,6 +268,7 @@ def review(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Review a target: investigate first, then ask only what its tools could not answer."""
+    json_in_english(as_json)
     from questionme.i18n import tr
     from questionme.review import service
     from questionme.review.render import review_view
@@ -348,6 +353,7 @@ def reviews(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """List recent reviews, or show (or cancel) one."""
+    json_in_english(as_json)
     from questionme.i18n import pad, term, tr
     from questionme.review import service
     from questionme.review.render import review_view
@@ -389,7 +395,8 @@ def questions(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Show questions waiting for you, most severe first."""
-    from questionme.i18n import term, tr
+    json_in_english(as_json)
+    from questionme.i18n import labelled, term, tr
     from questionme.review import service
     from questionme.review.render import question_view
     from questionme.review.untrusted import clean
@@ -435,9 +442,12 @@ def questions(
         )
         for p in proposals:
             typer.echo(
-                f"  {p.id}: "
-                + tr("{response} on {question}", response=term(p.kind), question=p.question_id)
-                + (f" ({clean(p.note, 500)})" if p.note else "")
+                "  "
+                + labelled(
+                    p.id,
+                    tr("{response} on {question}", response=term(p.kind), question=p.question_id),
+                )
+                + (tr(" ({detail})", detail=clean(p.note, 500)) if p.note else "")
             )
         typer.echo(
             "  "

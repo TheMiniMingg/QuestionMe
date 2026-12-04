@@ -17,6 +17,7 @@ from typing import Annotated, Any
 import typer
 
 from questionme.i18n import N_
+from questionme.interfaces.cli.commands import json_in_english
 
 app = typer.Typer(
     help="Language, theme, font, text size and spacing (also on the web page's Settings).",
@@ -90,6 +91,7 @@ def main(ctx: typer.Context) -> None:
 @app.command("show")
 def show(as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False) -> None:
     """Show the language and display settings."""
+    json_in_english(as_json)
     from questionme.config.settings import settings_path
     from questionme.i18n import tr
 

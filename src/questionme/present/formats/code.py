@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import N_, tr
 from questionme.present import style
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats.base import (
@@ -88,8 +89,12 @@ class CodeHandler(FormatHandler):
     def describe(self, spec: Any) -> str:
         s: CodeSpec = spec
         end = s.start + len(s.lines) - 1
-        kind = "Diff" if s.is_diff else "Code"
-        out = [f"{kind} excerpt, lines {s.start} to {end} of {s.locator} (quoted, not run):"]
+        head = (
+            N_("Diff excerpt, lines {start} to {end} of {locator} (quoted, not run):")
+            if s.is_diff
+            else N_("Code excerpt, lines {start} to {end} of {locator} (quoted, not run):")
+        )
+        out = [tr(head, start=s.start, end=end, locator=s.locator)]
         width = len(str(end))
         for i, ln in enumerate(s.lines):
             n = s.start + i

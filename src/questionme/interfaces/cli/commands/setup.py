@@ -94,9 +94,11 @@ def _money(value: str | None, flag: str) -> Decimal | None:
     try:
         amount = Decimal(value)
     except InvalidOperation:
-        raise typer.BadParameter(f"{flag} must be a dollar amount such as 2.50") from None
+        raise typer.BadParameter(
+            tr("{flag} must be a dollar amount such as 2.50", flag=flag)
+        ) from None
     if amount < 0:
-        raise typer.BadParameter(f"{flag} cannot be negative")
+        raise typer.BadParameter(tr("{flag} cannot be negative", flag=flag))
     return amount
 
 
@@ -246,7 +248,7 @@ def setup(
 
     interactive = not yes and not key_stdin and _stdin_is_tty()
     if language is not None and normalize(language) is None:
-        raise typer.BadParameter("--language must be en or zh-CN")
+        raise typer.BadParameter(tr("--language must be en or zh-CN"))
     secrets = _secret_store()
     review_cap_d = _money(review_cap, "--review-cap")
     price_in_d = _money(price_in, "--price-in")
@@ -434,9 +436,10 @@ def setup(
                 show_default=False,
             )
             if answer_in:
-                price_in_d = _money(answer_in, "input price")
+                price_in_d = _money(answer_in, tr("input price"))
                 price_out_d = _money(
-                    typer.prompt("  " + tr("Dollars per million output tokens")), "output price"
+                    typer.prompt("  " + tr("Dollars per million output tokens")),
+                    tr("output price"),
                 )
     if price_in_d is not None and price_out_d is not None:
         prices = [p for p in prices if not (p.provider is provider and p.model == suggested)] + [

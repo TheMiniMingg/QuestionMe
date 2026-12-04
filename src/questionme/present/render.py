@@ -11,10 +11,14 @@ import logging
 import threading
 from typing import Any
 
+from questionme.i18n import N_, item_sep, tr
 from questionme.present.formats import get_handler
 from questionme.schemas import Presentation
 
 log = logging.getLogger(__name__)
+# A Chinese fallback font with one weight makes matplotlib log "Failed to find font weight"
+# for every chart; the text still draws.
+logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
 
 #: matplotlib's figure machinery is not thread-safe; the MCP server renders from threads.
 _LOCK = threading.Lock()
@@ -25,16 +29,19 @@ def describe(p: Presentation) -> str:
     """Plain-text form: title, the description and where the data came from."""
     lines = [f"[{p.format.replace('_', ' ')}] {p.title}", p.description]
     if p.sources:
-        lines.append(
-            "Data: "
-            + "; ".join(
-                f"{s.title or s.ref} ({s.ref}"
-                + (", quoted from a fetched source)" if s.untrusted else ")")
-                for s in p.sources
+        sources = item_sep().join(
+            tr(
+                N_("{title} ({ref}, quoted from a fetched source)")
+                if s.untrusted
+                else N_("{title} ({ref})"),
+                title=s.title or s.ref,
+                ref=s.ref,
             )
+            for s in p.sources
         )
+        lines.append(tr("Data: {sources}", sources=sources))
     elif p.evidence_ids:
-        lines.append("Drawn from evidence: " + ", ".join(p.evidence_ids))
+        lines.append(tr("Drawn from evidence: {ids}", ids=", ".join(p.evidence_ids)))
     return "\n".join(lines)
 
 

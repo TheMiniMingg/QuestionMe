@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from questionme.i18n import N_
+from questionme.i18n import N_, tr
 from questionme.review.attention import coverage_line
 from questionme.review.untrusted import clean
 from questionme.schemas import Finding, Presentation, Question, Review
@@ -143,7 +143,7 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
         view["error"] = clean(review.error, 1000)
     if review.status.value in ("queued", "running"):
         done = store.review_iterations.count(review_id=review.id)
-        view["progress"] = f"{done} iteration(s) finished; check again shortly"
+        view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
     if include_questions and review.question_ids:

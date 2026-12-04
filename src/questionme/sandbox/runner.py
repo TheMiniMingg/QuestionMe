@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.i18n import N_
 from questionme.sandbox import model_code
 from questionme.sandbox.base import (
     CalcRegistry,
@@ -158,7 +159,7 @@ class SubprocessSandbox:
 
     def _scratch_base(self) -> Path:
         base = self._scratch_root or (data_dir() / "sandbox")
-        base = ensure_outside_git(base, "sandbox scratch folder")
+        base = ensure_outside_git(base, N_("sandbox scratch folder"))
         base.mkdir(mode=0o700, parents=True, exist_ok=True)
         return base
 

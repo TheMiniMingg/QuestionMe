@@ -27,6 +27,7 @@ from questionme.config.display import DisplaySettings
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
+from questionme.i18n import N_, tr
 from questionme.schemas import QMModel
 
 if TYPE_CHECKING:
@@ -146,7 +147,7 @@ class BackupSettings(QMModel):
     def _outside_git(cls, value: Path | None) -> Path | None:
         if value is None:
             return None
-        return ensure_outside_git(value, "backup folder")
+        return ensure_outside_git(value, N_("backup folder"))
 
 
 class SandboxSettings(QMModel):
@@ -266,7 +267,7 @@ class Settings(QMModel):
         if best is not None:
             return best[1]
         if self.default_model is None:
-            raise SettingsError("No model is configured. Run `questionme setup`.")
+            raise SettingsError(tr("No model is configured. Run `questionme setup`."))
         return self.default_model
 
     def source_policy(self, source: str) -> SourcePolicy:
@@ -289,20 +290,25 @@ def load_settings(base: Path | None = None) -> Settings:
     out of it: ``questionme setup`` reads the same file, so it cannot repair it in place.
     """
     path = settings_path(base)
-    fix = (
-        f"\nFix the file by hand, or move it aside (for example to {path.name}.broken) and "
-        "run `questionme setup` to write a new one."
+    fix = "\n" + tr(
+        "Fix the file by hand, or move it aside (for example to {name}) and run "
+        "`questionme setup` to write a new one.",
+        name=f"{path.name}.broken",
     )
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
     except (OSError, UnicodeDecodeError) as exc:
-        raise SettingsError(f"{path} could not be read ({type(exc).__name__}).{fix}") from exc
+        raise SettingsError(
+            tr("{path} could not be read ({error}).", path=path, error=type(exc).__name__) + fix
+        ) from exc
     try:
         return Settings.model_validate_json(raw)
     except ValidationError as exc:
-        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}{fix}") from exc
+        raise SettingsError(
+            tr("{path} is not valid QuestionMe settings:", path=path) + f"\n{exc}{fix}"
+        ) from exc
 
 
 def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:
@@ -310,8 +316,10 @@ def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None)
     text = settings.model_dump_json(indent=2)
     if contains_known_secret(text, known_secrets or []) or looks_like_secret(text):
         raise SettingsError(
-            "Refusing to save settings: a value looks like a key or token. Keys go in the "
-            "keychain (`questionme setup`) or an environment variable, never in settings."
+            tr(
+                "Refusing to save settings: a value looks like a key or token. Keys go in the "
+                "keychain (`questionme setup`) or an environment variable, never in settings."
+            )
         )
     return text
 
@@ -321,7 +329,7 @@ def save_settings(
 ) -> Path:
     """Write settings atomically, readable only by this user. Refuses key-like values."""
     text = check_no_secrets(settings, known_secrets)
-    folder = ensure_outside_git(base if base is not None else data_dir(), "settings folder")
+    folder = ensure_outside_git(base if base is not None else data_dir(), N_("settings folder"))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / SETTINGS_FILENAME
     fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=folder)

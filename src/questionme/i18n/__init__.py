@@ -101,10 +101,17 @@ def normalize(code: object) -> str | None:
 
 
 def _settings_file(base: Path | None) -> Path | None:
+    """Where ``settings.json`` would be. Only the language is read from it, so the data
+    folder is not checked or created here (that asks git, which is too slow to do for every
+    string); commands that use the data folder check it themselves."""
+    if base is not None:
+        return base / "settings.json"
     try:
-        from questionme.config.paths import data_dir
+        from questionme.config.paths import DATA_DIR_ENV, default_data_dir
 
-        return (base if base is not None else data_dir()) / "settings.json"
+        configured = os.environ.get(DATA_DIR_ENV)
+        folder = Path(configured).expanduser() if configured else default_data_dir()
+        return folder / "settings.json"
     except Exception:  # an unusable data folder is reported by the command itself
         return None
 
@@ -242,6 +249,12 @@ _IS_CJK = re.compile(rf"[{CJK}]")
 _CJK_PUNCT = re.compile("[\u3000-\u303f\uff00-\uffef]")
 
 
+def lead(label: str) -> str:
+    """A translated label that ends in a colon, ready for the text after it: a space after
+    an English colon, none after a Chinese one (the full-width colon has its own room)."""
+    return label if label.endswith("\uff1a") else label + " "
+
+
 def width(text: str) -> int:
     """Columns ``text`` takes in a terminal (Chinese characters take two)."""
     import unicodedata
@@ -284,6 +297,11 @@ def term(value: object) -> str:
 def list_sep() -> str:
     """How items in a list are joined (``", "``; Chinese uses the enumeration comma)."""
     return "、" if current() == ZH_CN else ", "
+
+
+def item_sep() -> str:
+    """Separator between items that may hold commas themselves (an English semicolon)."""
+    return "；" if current() == ZH_CN else "; "
 
 
 def system_language() -> str | None:

@@ -29,10 +29,11 @@ def list_cmd(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is not None:
         return
     from questionme.examples import list_examples
+    from questionme.i18n import tr
 
     for ex in list_examples():
         typer.echo(f"{ex.name:<15} {ex.title}: {ex.summary}")
-    typer.echo("\nCopy one with: questionme examples copy NAME [FOLDER]")
+    typer.echo("\n" + tr("Copy one with: questionme examples copy NAME [FOLDER]"))
 
 
 def allow_folder(path: Path) -> bool:
@@ -66,6 +67,7 @@ def copy(
 ) -> None:
     """Copy an example's files and print the command that reviews them."""
     from questionme.examples import ExampleError, copy_example, get_example
+    from questionme.i18n import tr
 
     try:
         ex = get_example(name)
@@ -73,21 +75,31 @@ def copy(
     except ExampleError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(f"Copied the {ex.title.lower()} example to {dest}")
+    typer.echo(tr("Copied the {title} example to {path}", title=ex.title.lower(), path=dest))
     if allow:
         from questionme.config.settings import SettingsError
 
         try:
             allowed = allow_folder(dest)
         except SettingsError as exc:
-            typer.echo(f"Could not add the folder to your settings: {exc}", err=True)
+            typer.echo(
+                tr("Could not add the folder to your settings: {error}", error=exc), err=True
+            )
             allowed = None
         if allowed:
-            typer.echo("QuestionMe may now read that folder (settings: connectors.files_roots).")
+            typer.echo(
+                tr("QuestionMe may now read that folder (settings: connectors.files_roots).")
+            )
         elif allowed is False:
-            typer.echo("This version cannot add folders to the settings yet; add it by hand.")
-    typer.echo("\nReview it with:\n  questionme " + shlex.join(ex.review_args(dest)))
-    typer.echo(f"\nAfterwards, compare with what was planted: questionme examples answers {name}")
+            typer.echo(tr("This version cannot add folders to the settings yet; add it by hand."))
+    typer.echo("\n" + tr("Review it with:") + "\n  questionme " + shlex.join(ex.review_args(dest)))
+    typer.echo(
+        "\n"
+        + tr(
+            "Afterwards, compare with what was planted: questionme examples answers {name}",
+            name=name,
+        )
+    )
 
 
 @app.command("answers")
@@ -96,12 +108,13 @@ def answers(
 ) -> None:
     """Show the issues planted in an example on purpose, and the check that covers each."""
     from questionme.examples import ExampleError, get_example
+    from questionme.i18n import tr
 
     try:
         ex = get_example(name)
     except ExampleError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(f"Planted in {ex.name} ({len(ex.planted)}):")
+    typer.echo(tr("Planted in {name} ({count}):", name=ex.name, count=len(ex.planted)))
     for p in ex.planted:
-        typer.echo(f"\n  {p.check}: {p.what}\n    where: {p.where}")
+        typer.echo(f"\n  {p.check}: {p.what}\n    " + tr("where: {place}", place=p.where))

@@ -15,6 +15,7 @@ from typing import Any
 
 from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
 from questionme.connectors.mingstreet import SERVER_NAME, server_config
+from questionme.i18n import tr
 from questionme.onboarding.claude import find_claude_cli
 
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -69,7 +70,9 @@ def with_mingstreet(settings: Any, url: str) -> Any:
     from questionme.schedule.runner import connector_settings
 
     if not supported(settings):
-        raise ValueError("this version of QuestionMe cannot keep connectors in its settings yet")
+        raise ValueError(
+            tr("this version of QuestionMe cannot keep connectors in its settings yet")
+        )
     conn = connector_settings(settings) or ConnectorSettings()
     existing = next((s for s in conn.mcp_servers if s.name == SERVER_NAME), None)
     if existing is not None and existing.transport == "http":
@@ -114,4 +117,4 @@ async def check(cfg: McpServerConfig) -> str:
         mcp_locator(SERVER_NAME, "get_data_health", {"problems_only": True})
     )
     as_of = item.source.as_of
-    return f"data as of {as_of:%Y-%m-%d %H:%M} UTC" if as_of else "connected"
+    return tr("data as of {time} UTC", time=f"{as_of:%Y-%m-%d %H:%M}") if as_of else tr("connected")

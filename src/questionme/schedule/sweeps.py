@@ -19,6 +19,7 @@ from typing import Any
 
 from questionme.connectors.base import ConnectorError
 from questionme.connectors.mingstreet import TARGET_SCHEME
+from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 from questionme.review.service import record_decision, resolve_target
 from questionme.review.untrusted import clean
 from questionme.schedule import postmortem
@@ -35,6 +36,10 @@ from questionme.schemas import (
 
 SYMBOL = re.compile(r"^[A-Z][A-Z0-9.\-]{0,7}$")
 DIGEST_SECTIONS = "digest_sections"
+#: Digest section headings (stored in English, shown translated).
+POSTMORTEMS = N_("Postmortems")
+DATA_HEALTH = N_("Data health")
+DECISION_SOURCES = N_("Decision sources")
 MAX_SEEN = 3000
 JOURNAL_OUTCOMES = ("right", "wrong", "mixed")
 
@@ -152,25 +157,28 @@ async def _sweep_trades(
         side = clean(str(trade.get("side") or ""), 20)
         decision, _ = record_decision(
             ctx.store,
-            f"Top Pick opened: {sym} {side} ({tid})",
+            tr("Top Pick opened: {symbol} {side} ({id})", symbol=sym, side=side, id=tid),
             decided_by=Actor(kind=ActorKind.SYSTEM, name="mingstreet:top_picks"),
             kind=DecisionKind.TRADE_OPEN,
             instrument=sym,
         )
         ctx.decision_ids.append(decision.id)
         target = _top_pick_target(ctx, sym, f"Top Pick {sym} {side}", "trade")
-        line = f"New Top Picks trade {tid}"
+        line = tr("New Top Picks trade {id}", id=tid)
         if settings.sweep.review_new_trades and not recently_reviewed(
             ctx, target, timedelta(hours=6)
         ):
             review = ctx.queue_review(
                 target,
-                angle=f"A new Top Picks trade was opened ({tid}). Question its setup, events "
-                "before expiry, overlap with the book, and model price versus real fill.",
+                angle=tr(
+                    "A new Top Picks trade was opened ({id}). Question its setup, events "
+                    "before expiry, overlap with the book, and model price versus real fill.",
+                    id=tid,
+                ),
                 max_questions=3,
             )
             if review:
-                line += f": review {review.id} queued"
+                line += tr(": review {id} queued", id=review.id)
         lines.append(line)
     for trade in results.get("recent_closed") or []:
         if not isinstance(trade, dict):
@@ -194,14 +202,14 @@ async def _sweep_trades(
             closed_at=closed_at,
             result_pct=float(pnl) if isinstance(pnl, int | float) else None,
             facts={
-                "close reason": trade.get("close_reason") or trade.get("status"),
-                "structure": trade.get("structure"),
-                "entry price": trade.get("entry_price"),
-                "exit mark": trade.get("mark_price"),
-                "entry spot": trade.get("entry_spot"),
-                "exit spot": trade.get("last_spot"),
-                "opened": trade.get("entry_date"),
-                "closed": trade.get("exit_date"),
+                N_("close reason"): trade.get("close_reason") or trade.get("status"),
+                N_("structure"): trade.get("structure"),
+                N_("entry price"): trade.get("entry_price"),
+                N_("exit mark"): trade.get("mark_price"),
+                N_("entry spot"): trade.get("entry_spot"),
+                N_("exit spot"): trade.get("last_spot"),
+                N_("opened"): trade.get("entry_date"),
+                N_("closed"): trade.get("exit_date"),
             },
             related_locators=[f"{TARGET_SCHEME}top_pick/{sym}", f"{TARGET_SCHEME}stock/{sym}"],
         )
@@ -212,7 +220,7 @@ async def _sweep_trades(
             problem_below_pct=settings.postmortem.log_problem_loss_pct,
         )
         if done:
-            add_digest_items(ctx, "Postmortems", [done.line])
+            add_digest_items(ctx, POSTMORTEMS, [done.line])
     return lines
 
 
@@ -249,10 +257,10 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
             closed_at=parse_time(trade.get("closed")),
             result_pct=result_pct,
             facts={
-                "engine": engine,
-                "status": trade.get("status"),
-                "opened": trade.get("opened"),
-                "closed": trade.get("closed"),
+                N_("engine"): engine,
+                N_("status"): trade.get("status"),
+                N_("opened"): trade.get("opened"),
+                N_("closed"): trade.get("closed"),
             },
             related_locators=[f"{TARGET_SCHEME}engine/{engine}", f"{TARGET_SCHEME}stock/{sym}"],
         )
@@ -263,7 +271,7 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
             problem_below_pct=settings.postmortem.log_problem_loss_pct,
         )
         if done:
-            add_digest_items(ctx, "Postmortems", [done.line])
+            add_digest_items(ctx, POSTMORTEMS, [done.line])
     opened = [t for t in engine_block.get("opened") or [] if isinstance(t, dict)]
     new_opens = 0
     for trade in opened:
@@ -275,7 +283,7 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
             seen[key] = "open"
             new_opens += 1
     if new_opens:
-        lines.append(f"{new_opens} new engine trade(s) opened")
+        lines.append(tr("{count} new engine trade(s) opened", count=new_opens))
     return lines
 
 
@@ -302,7 +310,7 @@ async def sweep_changes(
             _remember(ctx, "controls_seen", seen_controls)
             decision, target = record_decision(
                 ctx.store,
-                f"Owner control changed: {text}",
+                tr("Owner control changed: {change}", change=text),
                 decided_by=Actor(kind=ActorKind.SYSTEM, name="mingstreet:owner_controls"),
                 kind=DecisionKind.RULE_CHANGE,
             )
@@ -315,12 +323,15 @@ async def sweep_changes(
             ctx.decision_ids.append(decision.id)
             review = ctx.queue_review(
                 target,
-                angle="An Owner control on Mingstreet changed (a stop on new trades, avoided "
-                "names or the risk dial). Question what it assumes and what it affects.",
+                angle=tr(
+                    "An Owner control on Mingstreet changed (a stop on new trades, avoided "
+                    "names or the risk dial). Question what it assumes and what it affects."
+                ),
                 max_questions=3,
             )
             lines.append(
-                "Owner control changed" + (f": review {review.id} queued" if review else "")
+                tr("Owner control changed")
+                + (tr(": review {id} queued", id=review.id) if review else "")
             )
     return lines
 
@@ -371,10 +382,10 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                 seen[eid] = verdict
                 if written is not None and written < since:
                     continue  # written before QuestionMe was watching
-                summary = clean(str(entry.get("text") or ""), 1500) or "(no text)"
+                summary = clean(str(entry.get("text") or ""), 1500) or tr("(no text)")
                 decision, target = record_decision(
                     ctx.store,
-                    f"Journal entry {eid}: {summary}",
+                    tr("Journal entry {id}: {text}", id=eid, text=summary),
                     decided_by=Actor(kind=ActorKind.SYSTEM, name="mingstreet:journal"),
                     kind=DecisionKind.RESEARCH_CALL,
                     instrument=subject,
@@ -386,16 +397,18 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                     attributes={"schedule_group": "journal", "journal_id": eid},
                 )
                 ctx.decision_ids.append(decision.id)
-                line = f"New journal entry {eid}"
+                line = tr("New journal entry {id}", id=eid)
                 if call and ctx.settings.sweep.review_new_journal_calls:
                     review = ctx.queue_review(
                         target,
-                        angle="A new forward-looking call in the journal. Question its premises, "
-                        "what would prove it wrong, and the events before its by-date.",
+                        angle=tr(
+                            "A new forward-looking call in the journal. Question its premises, "
+                            "what would prove it wrong, and the events before its by-date."
+                        ),
                         max_questions=3,
                     )
                     if review:
-                        line += f": review {review.id} queued"
+                        line += tr(": review {id} queued", id=review.id)
                 lines.append(line)
                 continue
             if verdict and seen.get(eid) != verdict:
@@ -404,16 +417,20 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                     continue
                 outcome = postmortem.Outcome(
                     key=f"journal:{eid}:{verdict}",
-                    title=f"Journal call {eid}" + (f" on {subject}" if subject else ""),
+                    title=(
+                        tr("Journal call {id} on {symbol}", id=eid, symbol=subject)
+                        if subject
+                        else tr("Journal call {id}", id=eid)
+                    ),
                     kind=DecisionKind.RESEARCH_CALL,
                     instrument=subject,
                     closed_at=None,
                     verdict=verdict,
                     facts={
-                        "direction": call.get("direction") if call else None,
-                        "target price": call.get("target") if call else None,
-                        "by": call.get("by") if call else None,
-                        "confidence": call.get("confidence") if call else None,
+                        N_("direction"): call.get("direction") if call else None,
+                        N_("target price"): call.get("target") if call else None,
+                        N_("by date"): call.get("by") if call else None,
+                        N_("confidence"): call.get("confidence") if call else None,
                     },
                     related_locators=[
                         t.locator
@@ -424,7 +441,7 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                 )
                 done = postmortem.handle(ctx, outcome, review=True, problem_below_pct=None)
                 if done:
-                    add_digest_items(ctx, "Postmortems", [done.line])
+                    add_digest_items(ctx, POSTMORTEMS, [done.line])
     finally:  # what was recorded stays recorded, even if a later entry fails
         _remember(ctx, "journal_seen", seen)
     return lines
@@ -460,7 +477,10 @@ async def sweep_data_health(ctx: JobContext) -> list[str]:
         mingstreet_problems=len(failing),
         mingstreet_as_of=item.source.as_of.isoformat() if item.source.as_of else None,
     )
-    lines = [f"Newly failing on Mingstreet: {k.split(':', 1)[1]} ({v})" for k, v in new.items()]
+    lines = [
+        tr("Newly failing on Mingstreet: {check} ({detail})", check=k.split(":", 1)[1], detail=v)
+        for k, v in new.items()
+    ]
     new_audit = [k for k in new if k.startswith("audit:")]
     if new_audit:
         target = resolve_target(
@@ -469,16 +489,19 @@ async def sweep_data_health(ctx: JobContext) -> list[str]:
             name="Mingstreet data health and audit",
             attributes={"schedule_group": "audit"},
         )
-        names = ", ".join(k.split(":", 1)[1] for k in new_audit[:8])
+        names = list_sep().join(k.split(":", 1)[1] for k in new_audit[:8])
         review = ctx.queue_review(
             target,
-            angle=f"Audit checks newly failing: {names}. Question which open positions, picks "
-            "and engine decisions today rest on what they cover.",
+            angle=tr(
+                "Audit checks newly failing: {names}. Question which open positions, picks "
+                "and engine decisions today rest on what they cover.",
+                names=names,
+            ),
             max_questions=3,
         )
         if review:
-            lines.append(f"Review {review.id} queued on the newly failing audit checks")
-    add_digest_items(ctx, "Data health", lines)
+            lines.append(tr("Review {id} queued on the newly failing audit checks", id=review.id))
+    add_digest_items(ctx, DATA_HEALTH, lines)
     return lines
 
 
@@ -499,42 +522,45 @@ async def run_sweep(ctx: JobContext) -> JobResult:
     errors: list[str] = []
     steps: list[tuple[str, Callable[[], Awaitable[list[str]]]]] = []
     if "trades" in sources:
-        steps.append(("trades", lambda: sweep_trades(ctx, since)))
+        steps.append((N_("trades"), lambda: sweep_trades(ctx, since)))
     if "engines" in sources or "owner_controls" in sources:
         steps.append(
             (
-                "engines and controls",
+                N_("engines and controls"),
                 lambda: sweep_changes(
                     ctx, since, engines="engines" in sources, controls="owner_controls" in sources
                 ),
             )
         )
     if "journal" in sources:
-        steps.append(("journal", lambda: sweep_journal(ctx, since)))
+        steps.append((N_("journal"), lambda: sweep_journal(ctx, since)))
     if "data_health" in sources:
-        steps.append(("data health", lambda: sweep_data_health(ctx)))
+        steps.append((N_("data health"), lambda: sweep_data_health(ctx)))
     health_lines: list[str] = []
     for name, step in steps:
         try:
             out = await step()
         except ConnectorError as exc:
-            errors.append(f"{name}: {exc}")
+            errors.append(labelled(tr(name), str(exc)))
             continue
         (health_lines if name == "data health" else lines).extend(out)
     if errors and len(errors) == len(steps):
-        raise ConnectorError("every source failed: " + "; ".join(errors))
+        raise ConnectorError(tr("every source failed: {errors}", errors=item_sep().join(errors)))
     for err in errors:
-        ctx.notice(f"Decision-source sweep could not read {err}")
+        ctx.notice(tr("Decision-source sweep could not read {error}", error=err))
     if not errors:  # a source that failed is read again from the same point next time
         ctx.state_set("cursor", ctx.now.isoformat())
-    add_digest_items(ctx, "Decision sources", lines)  # data health has its own section
+    add_digest_items(ctx, DECISION_SOURCES, lines)  # data health has its own section
     lines += health_lines
     if ctx.problem_ids or ctx.decision_ids:
         lines.append(
-            f"{len(ctx.decision_ids)} decision(s) and outcome(s) recorded, "
-            f"{len(ctx.problem_ids)} problem(s) logged"
+            tr(
+                "{decisions} decision(s) and outcome(s) recorded, {problems} problem(s) logged",
+                decisions=len(ctx.decision_ids),
+                problems=len(ctx.problem_ids),
+            )
         )
-    summary = "; ".join(lines) if lines else "nothing new"
+    summary = item_sep().join(lines) if lines else tr("nothing new")
     status = JobRunStatus.DONE if lines or ctx.queued else JobRunStatus.SKIPPED
     return JobResult(
         status=status,

@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Protocol
 
 from questionme.config.paths import data_dir
-from questionme.i18n import list_sep, term, tr
+from questionme.i18n import item_sep, list_sep, term, tr
 from questionme.review.untrusted import clean
 from questionme.schedule.overrides import Overrides, load_overrides
 from questionme.schedule.overrides import apply as apply_overrides
@@ -180,7 +180,7 @@ class LinuxNotifier:
     ) -> None:
         exe = shutil.which("notify-send")
         if exe is None:
-            raise NotifyError("notify-send is not installed")
+            raise NotifyError(tr("notify-send is not installed"))
         body = _short(message, 400)
         if subtitle:
             body = _short(subtitle, 120) + "\n" + body
@@ -296,7 +296,7 @@ def question_block(store: Store, q: Question, number: int) -> str:
             )
         )
     if q.figures:
-        figs = "; ".join(f"{_short(f.label, 80)} {f.value}" for f in q.figures[:4])
+        figs = item_sep().join(f"{_short(f.label, 80)} {f.value}" for f in q.figures[:4])
         lines.append("   - " + tr("Figures (computed): {figures}", figures=figs))
     if q.reopens:
         lines.append("   - " + tr("Reopened: {reason}", reason=_short(q.reopens[-1].reason, 200)))
@@ -500,7 +500,7 @@ def flush_pending(
                 tr(
                     "{count} review(s) failed: {errors}",
                     count=len(failed_reviews),
-                    errors="; ".join(
+                    errors=item_sep().join(
                         _short(r.error or tr("unknown error"), 160) for r in failed_reviews[:3]
                     ),
                 )

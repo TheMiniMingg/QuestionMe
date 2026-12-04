@@ -16,6 +16,7 @@ from pathlib import Path
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.settings import Settings
 from questionme.data.archive import ExportResult, write_archive
+from questionme.i18n import N_, tr
 from questionme.schemas import utcnow
 
 BACKUP_PREFIX = "questionme-backup-"
@@ -39,13 +40,18 @@ def backup_folder(
 ) -> Path:
     folder = override if override is not None else settings.backup.folder
     if folder is None:
-        raise BackupError("No backup folder is set. Run `questionme setup` or pass --to <folder>.")
-    folder = ensure_outside_git(folder, "backup folder")
+        raise BackupError(
+            tr("No backup folder is set. Run `questionme setup` or pass --to <folder>.")
+        )
+    folder = ensure_outside_git(folder, N_("backup folder"))
     data = (base if base is not None else data_dir(create=False)).expanduser().resolve()
     if folder == data or data in folder.parents:
         raise BackupError(
-            f"{folder} is inside the data folder; a backup there is lost with the data. "
-            "Choose a folder elsewhere, ideally on another disk or a synced drive."
+            tr(
+                "{folder} is inside the data folder; a backup there is lost with the data. "
+                "Choose a folder elsewhere, ideally on another disk or a synced drive.",
+                folder=folder,
+            )
         )
     return folder
 
@@ -90,11 +96,13 @@ def run_backup(
     folder = backup_folder(settings, to, base=base)
     now = (now or utcnow()).astimezone(UTC)
     if if_due and not is_due(settings, folder, now):
-        return BackupResult(None, [], f"last backup at {last_backup(folder)} is recent enough")
+        last = last_backup(folder)
+        when = last.astimezone().strftime("%Y-%m-%d %H:%M") if last else "-"
+        return BackupResult(None, [], tr("last backup at {time} is recent enough", time=when))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     dest = folder / f"{BACKUP_PREFIX}{now.strftime(_STAMP)}.zip"
     if dest.exists():
-        return BackupResult(None, [], f"{dest.name} already exists")
+        return BackupResult(None, [], tr("{name} already exists", name=dest.name))
     export = write_archive(dest, base=base, kind="backup", known_secrets=known_secrets, now=now)
     pruned: list[Path] = []
     backups = list_backups(folder)

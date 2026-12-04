@@ -28,6 +28,8 @@ from typing import Any
 
 from pydantic import SecretStr
 
+from questionme.i18n import tr
+
 KEYRING_SERVICE = "questionme"
 NO_KEYRING_ENV = "QUESTIONME_NO_KEYRING"
 MAX_SECRET_LENGTH = 4096
@@ -97,10 +99,14 @@ class SecretError(RuntimeError):
 class MissingSecretError(SecretError):
     def __init__(self, name: SecretName) -> None:
         self.name = name
-        env = " or ".join(ENV_VARS[name])
+        env = " / ".join(ENV_VARS[name])
         super().__init__(
-            f"No {name.value} found. Run `questionme setup` to store it in the keychain, "
-            f"or set {env}."
+            tr(
+                "No {name} found. Run `questionme setup` to store it in the keychain, or set "
+                "{env}.",
+                name=name.value,
+                env=env,
+            )
         )
 
 
@@ -124,8 +130,8 @@ class FoundSecret:
     def where(self) -> str:
         """Where the value came from, for display. Never the value itself."""
         if self.source is SecretSource.ENV:
-            return f"environment variable {self.env_var}"
-        return f"system keychain (service {KEYRING_SERVICE!r})"
+            return tr("environment variable {name}", name=self.env_var)
+        return tr("system keychain (service {service})", service=repr(KEYRING_SERVICE))
 
 
 def _register_with_redactor(value: str) -> None:
@@ -143,11 +149,11 @@ def _register_with_redactor(value: str) -> None:
 def _clean(value: str, max_length: int = MAX_SECRET_LENGTH) -> str:
     value = value.strip()
     if not value:
-        raise SecretError("empty value")
+        raise SecretError(tr("empty value"))
     if len(value) > max_length:
-        raise SecretError("value is too long to be a key")
+        raise SecretError(tr("value is too long to be a key"))
     if any(ch in value for ch in "\r\n\x00"):
-        raise SecretError("value contains a line break; paste the key on one line")
+        raise SecretError(tr("value contains a line break; paste the key on one line"))
     return value
 
 
@@ -272,14 +278,20 @@ class SecretStore:
         backend = self._keyring()
         if backend is None:
             raise KeychainUnavailableError(
-                "No system keychain is available here. Set "
-                f"{ENV_VARS[name][0]} in your environment instead."
+                tr(
+                    "No system keychain is available here. Set {env} in your environment instead.",
+                    env=ENV_VARS[name][0],
+                )
             )
         try:
             backend.set_password(KEYRING_SERVICE, name.value, value)
         except Exception as exc:
             raise KeychainUnavailableError(
-                f"The keychain refused to store {name.value}: {type(exc).__name__}"
+                tr(
+                    "The keychain refused to store {name}: {error}",
+                    name=name.value,
+                    error=type(exc).__name__,
+                )
             ) from None
         _register_with_redactor(value)
 
@@ -301,13 +313,17 @@ class SecretStore:
         backend = self._keyring()
         if backend is None:
             raise KeychainUnavailableError(
-                "No system keychain is available here, so the sign-in cannot be kept."
+                tr("No system keychain is available here, so the sign-in cannot be kept.")
             )
         try:
             backend.set_password(KEYRING_SERVICE, account, value)
         except Exception as exc:
             raise KeychainUnavailableError(
-                f"The keychain refused to store {account}: {type(exc).__name__}"
+                tr(
+                    "The keychain refused to store {name}: {error}",
+                    name=account,
+                    error=type(exc).__name__,
+                )
             ) from None
 
     def delete_raw(self, account: str) -> None:

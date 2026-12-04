@@ -7,6 +7,7 @@ read from Mingstreet. A check that is not OK names the one command that fixes it
 from __future__ import annotations
 
 import plistlib
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -189,13 +190,21 @@ def _model_key(ctx: Context) -> Check | None:
     return Check("Model key", "ok", tr("in the system keychain"))
 
 
+def _first_sentence(text: str) -> str:
+    """The first sentence of a message, in English (". ") or Chinese ("。")."""
+    match = re.match(r"(.+?(?:\.(?= )|。))", text, re.DOTALL)
+    if match:
+        return match.group(1)
+    return text if text.endswith((".", "。")) else text + "."
+
+
 def _reviews(ctx: Context) -> Check:
     from questionme.review.service import EngineUnavailableError, get_engine_factory
 
     try:
         get_engine_factory()
     except EngineUnavailableError as exc:
-        return Check("Reviews", "fail", str(exc).split(". ")[0] + ".", "questionme setup")
+        return Check("Reviews", "fail", _first_sentence(str(exc)), "questionme setup")
     return Check("Reviews", "ok", tr("can run"))
 
 

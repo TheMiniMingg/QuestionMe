@@ -37,6 +37,7 @@ from questionme.config.settings import (
     save_settings,
     settings_path,
 )
+from questionme.i18n import N_, tr
 from questionme.schemas import Record, utcnow
 from questionme.store import LATEST_VERSION, Store
 from questionme.store.sqlite import SPECS, TableSpec
@@ -93,7 +94,7 @@ class ImportReport:
     """``(table or "file", id or path)`` kept as they were locally."""
     files_added: int = 0
     files_unchanged: int = 0
-    settings: str = "not in archive"
+    settings: str = N_("not in archive")
     dry_run: bool = False
 
     @property
@@ -173,9 +174,9 @@ def write_archive(
 ) -> ExportResult:
     """Write the whole data folder to the zip file ``dest`` (created readable only by you)."""
     base = base if base is not None else data_dir()
-    dest = ensure_outside_git(dest, f"{kind} file")
+    dest = ensure_outside_git(dest, N_("backup file") if kind == "backup" else N_("export file"))
     if dest.exists():
-        raise ArchiveError(f"{dest} already exists")
+        raise ArchiveError(tr("{name} already exists", name=dest))
     if base.exists():
         Store.open(base).close()  # bring an old schema up to date before copying
 
@@ -379,17 +380,17 @@ def import_archive(
             fh.write(data)
 
     if archive.settings_error is not None:
-        report.settings = f"skipped (not valid here: {archive.settings_error})"
+        report.settings = tr("skipped (not valid here: {error})", error=archive.settings_error)
     elif archive.settings is None:
-        report.settings = "not in archive"
+        report.settings = N_("not in archive")
     elif not include_settings:
-        report.settings = "skipped"
+        report.settings = N_("skipped")
     elif settings_path(base).exists() and not replace_settings:
-        report.settings = "kept local settings"
+        report.settings = N_("kept local settings")
     else:
         if not dry_run:
             save_settings(archive.settings, base, known_secrets=known_secrets)
-        report.settings = "imported"
+        report.settings = N_("imported")
     return report
 
 

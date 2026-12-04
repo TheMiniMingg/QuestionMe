@@ -29,6 +29,7 @@ from questionme import __version__
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.secrets import SecretStore, contains_known_secret
 from questionme.config.settings import Settings
+from questionme.i18n import N_
 from questionme.models.costs import spend_by_model
 from questionme.models.pricing import is_local_url
 from questionme.schemas import utcnow
@@ -267,7 +268,7 @@ def write_bundle(
             "Not written: the bundle would have contained " + ", ".join(problems) + "."
         )
     dest = out or base / "bundles" / f"questionme-bundle-{now.strftime('%Y%m%dT%H%M%SZ')}.zip"
-    dest = ensure_outside_git(dest, "bundle file")
+    dest = ensure_outside_git(dest, N_("bundle file"))
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".qm-bundle-", suffix=".tmp", dir=dest.parent)
     os.close(fd)

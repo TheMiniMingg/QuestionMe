@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import tr
 from questionme.present import style
 from questionme.present.data import (
     DataSources,
@@ -146,17 +147,33 @@ class ComparisonHandler(FormatHandler):
 
     def describe(self, spec: Any) -> str:
         s: ComparisonSpec = spec
-        lines = [f"Comparison of {s.left_label} and {s.right_label} on {len(s.rows)} items."]
+        lines = [
+            tr(
+                "Comparison of {left} and {right} on {count} items.",
+                left=s.left_label,
+                right=s.right_label,
+                count=len(s.rows),
+            )
+        ]
         for r in s.rows:
             if r.marked:
-                delta = f" (difference {_fmt(r.delta)})" if r.delta is not None else ""
+                delta = (
+                    tr(" (difference {delta})", delta=_fmt(r.delta)) if r.delta is not None else ""
+                )
                 lines.append(
-                    f"Marked: {r.key}: {s.left_label} {_fmt(r.left)}, "
-                    f"{s.right_label} {_fmt(r.right)}{delta}."
+                    tr(
+                        "Marked: {key}: {left} {left_value}, {right} {right_value}{delta}.",
+                        key=r.key,
+                        left=s.left_label,
+                        left_value=_fmt(r.left),
+                        right=s.right_label,
+                        right_value=_fmt(r.right),
+                        delta=delta,
+                    )
                 )
         same = sum(1 for r in s.rows if not r.differs)
         if same:
-            lines.append(f"{same} item(s) agree.")
+            lines.append(tr("{count} item(s) agree.", count=same))
         return "\n".join(lines)
 
     def model_texts(self, spec: Any) -> list[str]:

@@ -350,6 +350,10 @@ Your responses tune what it asks next time. Details: [docs/review.md](docs/revie
   that stops after 30 minutes unused. On macOS, clicking a notification about new questions
   opens it too. It listens on 127.0.0.1 only and needs the link's session token. See
   [docs/web.md](docs/web.md).
+- **In English or Simplified Chinese (简体中文):** one click on the page's header, or
+  `questionme settings set language zh-CN`, switches the page, digest, notifications, the
+  command line and new questions. The page also has fonts, text size, line spacing, dark
+  mode and width. See [docs/display-and-language.md](docs/display-and-language.md).
 - **Pull request check:** a GitHub Action posts one short comment with the questions a pull
   request has not answered. It is stateless, skips public repositories and forks, never
   reads secret files, and `questionme pr-check import` brings its questions home. See

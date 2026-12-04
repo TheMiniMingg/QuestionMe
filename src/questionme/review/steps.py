@@ -20,6 +20,7 @@ from questionme.config.priorities import Priority, prompt_block
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
+from questionme.i18n import EN, normalize, tr_in, use_language
 from questionme.models.structured import decode_json_text
 from questionme.present import (
     DataSources,
@@ -885,6 +886,8 @@ class ModelAsker:
         self.client = client
         self.toolbox = toolbox
         self.system = prompts.in_language(prompts.ASK, language)
+        self.language = normalize(language) or EN
+        """The language questions are written in; their text versions follow it."""
         self.question_hint = question_hint
         self.check_categories = check_categories
         self.priorities = list(priorities)
@@ -985,7 +988,7 @@ class ModelAsker:
                     continue
                 label = clean(f.label, 160) or f.output_key
                 if result.origin is CodeOrigin.MODEL_WRITTEN:
-                    label += " (model-written calculation)"
+                    label += tr_in(self.language, " (model-written calculation)")
                 figures.append(
                     Figure(
                         label=label,
@@ -998,7 +1001,8 @@ class ModelAsker:
             presentation = None
             if q.presentation is not None and q.presentation.format not in ("", "text"):
                 try:
-                    presentation = build_presentation(q.presentation, data)
+                    with use_language(self.language):
+                        presentation = build_presentation(q.presentation, data)
                 except PresentationError as exc:
                     self.presentations_dropped[h.id] = clean(str(exc), 500)
                     log.info("presentation for %s dropped: %s", h.id, exc)
@@ -1146,7 +1150,7 @@ class ModelClarifier:
 
     def __init__(self, client: ModelClient, *, language: str | None = None) -> None:
         self.client = client
-        self.fallback = DefaultClarifier()
+        self.fallback = DefaultClarifier(language)
         self.system = prompts.in_language(prompts.CLARIFY, language)
 
     async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:

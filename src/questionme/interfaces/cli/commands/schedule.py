@@ -18,6 +18,8 @@ from typing import Annotated, Any
 
 import typer
 
+from questionme.interfaces.cli.commands import json_in_english
+
 schedule_app = typer.Typer(
     help="Run QuestionMe on a schedule: digest, Top Picks follow-ups, sweeps, reports.",
     no_args_is_help=True,
@@ -49,28 +51,36 @@ def _user() -> Any:
 @schedule_app.command("install")
 def install_cmd() -> None:
     """Install the background scheduler (launchd on macOS, systemd user timer on Linux)."""
+    from questionme.i18n import tr
     from questionme.schedule.install import install
 
     try:
         result = install()
     except RuntimeError as exc:
         raise typer.BadParameter(str(exc)) from exc
-    typer.echo(f"Wrote {result.path}: {result.message}.")
+    typer.echo(tr("Wrote {path}: {message}.", path=result.path, message=tr(result.message)))
     if not result.loaded:
         raise typer.Exit(1)
     typer.echo(
-        "The scheduler runs every 5 minutes and when the computer wakes. Check it with "
-        "`questionme schedule status`."
+        tr(
+            "The scheduler runs every 5 minutes and when the computer wakes. Check it with "
+            "`questionme schedule status`."
+        )
     )
 
 
 @schedule_app.command("uninstall")
 def uninstall_cmd() -> None:
     """Remove the background scheduler. Stored runs and digests are kept."""
+    from questionme.i18n import list_sep, tr
     from questionme.schedule.install import uninstall
 
     removed = uninstall()
-    typer.echo("Removed " + ", ".join(str(p) for p in removed) if removed else "Not installed.")
+    typer.echo(
+        tr("Removed {paths}", paths=list_sep().join(str(p) for p in removed))
+        if removed
+        else tr("Not installed.")
+    )
 
 
 @schedule_app.command("status")
@@ -78,8 +88,10 @@ def status(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Health line, each job's last and next run, and recent misses or failures."""
+    json_in_english(as_json)
+    from questionme.i18n import fmt_market_time, item_sep, term, tr
     from questionme.schedule.calendar import MarketCalendar
-    from questionme.schedule.health import compute, local
+    from questionme.schedule.health import compute
     from questionme.schedule.install import installed
     from questionme.schedule.jobs import all_jobs
     from questionme.schedule.settings import load_schedule_settings
@@ -101,10 +113,10 @@ def status(
                     "job": job.name,
                     "enabled": job.enabled(settings),
                     "when": cadence.describe(),
-                    "next": local(nxt) if nxt else None,
+                    "next": fmt_market_time(nxt) if nxt else None,
                     "last": (
                         {
-                            "slot": local(last[0].slot),
+                            "slot": fmt_market_time(last[0].slot),
                             "status": last[0].status.value,
                             "summary": last[0].summary,
                             "error": last[0].error,
@@ -124,18 +136,31 @@ def status(
         typer.echo(json.dumps(payload, indent=2, default=str))
         return
     typer.echo(
-        ("Installed: " + payload["installed"])
+        tr("Installed: {path}", path=payload["installed"])
         if payload["installed"]
-        else "Not installed: run `questionme schedule install`."
+        else tr("Not installed: run `questionme schedule install`.")
     )
-    typer.echo(f"Health (last 24 h): {payload['health']}")
+    typer.echo(tr("Health (last 24 h): {line}", line=payload["health"]))
     for n in payload["notices"]:
         typer.echo(f"  {n}")
     for j in jobs:
-        state = "on " if j["enabled"] else "off"
         last = j["last"]
-        last_txt = f"last {last['slot']} {last['status']}" if last else "never ran"
-        typer.echo(f"[{state}] {j['job']:<16} {j['when']}; next {j['next']}; {last_txt}")
+        last_txt = (
+            tr("last {time} {status}", time=last["slot"], status=term(last["status"]))
+            if last
+            else tr("never ran")
+        )
+        parts = [j["when"], tr("next {time}", time=j["next"] or "-"), last_txt]
+        name = j["job"].ljust(max(16, *(len(x["job"]) for x in jobs)))
+        typer.echo(f"[{_state(j['enabled'])}] {name} " + item_sep().join(parts))
+
+
+def _state(enabled: bool) -> str:
+    """``on``/``off`` for a job, padded to one width."""
+    from questionme.i18n import pad, trc, width
+
+    on, off = trc("job switch", "on"), trc("job switch", "off")
+    return pad(on if enabled else off, max(width(on), width(off)))
 
 
 @schedule_app.command("tick")
@@ -154,6 +179,7 @@ def run_cmd(
     job: Annotated[str, typer.Argument(help="Job name, such as morning_digest or top_picks.")],
 ) -> None:
     """Run one job now, outside its schedule (reviews it queues start on the next tick)."""
+    from questionme.i18n import term, tr
     from questionme.schedule.jobs import JobError
     from questionme.schedule.runner import run_now, tick
     from questionme.schemas import JobRunStatus
@@ -164,7 +190,8 @@ def run_cmd(
             run = run_now(store, job)
         except JobError as exc:
             raise typer.BadParameter(str(exc)) from exc
-        typer.echo(f"{run.job}: {run.status.value}. {run.summary or run.error or ''}".strip())
+        said = tr("{job}: {status}.", job=run.job, status=term(run.status))
+        typer.echo(f"{said} {run.summary or run.error or ''}".strip())
         tick(store, only="__none__")  # deliver and start queued reviews now
     if run.status is JobRunStatus.FAILED:
         raise typer.Exit(code=1)
@@ -173,14 +200,18 @@ def run_cmd(
 @schedule_app.command("jobs")
 def jobs_cmd() -> None:
     """List every scheduled job, built in or added by a plugin."""
+    from questionme.i18n import tr
     from questionme.schedule.jobs import all_jobs
     from questionme.schedule.settings import load_schedule_settings
 
     settings = load_schedule_settings()
-    for job in all_jobs():
-        state = "on " if job.enabled(settings) else "off"
-        typer.echo(f"[{state}] {job.name:<16} {job.cadence_for(settings).describe()}")
-        typer.echo(f"      {job.description}")
+    jobs = all_jobs()
+    columns = max(16, *(len(job.name) for job in jobs))
+    for job in jobs:
+        state = _state(job.enabled(settings))
+        name = job.name.ljust(columns)
+        typer.echo(f"[{state}] {name} {job.cadence_for(settings).describe()}")
+        typer.echo(f"      {tr(job.description)}")
 
 
 # --------------------------------------------------------------------------------------
@@ -192,6 +223,7 @@ def digest(
     now: Annotated[bool, typer.Option("--now", help="Build and send a digest now.")] = False,
 ) -> None:
     """Show the latest morning digest (or build one now with --now)."""
+    from questionme.i18n import tr
     from questionme.schedule.digest import last_digest
     from questionme.store import Store
 
@@ -203,8 +235,10 @@ def digest(
         latest = last_digest(store)
     if latest is None:
         typer.echo(
-            "No digest yet. The first one comes before the next open, or run "
-            "`questionme digest --now`."
+            tr(
+                "No digest yet. The first one comes before the next open, or run "
+                "`questionme digest --now`."
+            )
         )
         return
     if latest.path and Path(latest.path).exists():
@@ -226,18 +260,19 @@ def learning_list(
     ] = None,
 ) -> None:
     """Proposals from the monthly learning reports."""
+    from questionme.i18n import term, tr
     from questionme.store import Store
 
     with Store.open() as store:
         filters: dict[str, Any] = {"status": status} if status else {}
         for p in store.proposals.find(order_by="created_at", descending=True, limit=100, **filters):
             typer.echo(
-                f"{p.id} [{p.status.value}] {p.report_month} {p.kind.value} "
+                f"{p.id} [{term(p.status)}] {p.report_month} {term(p.kind)} "
                 f"{p.subject} {json.dumps(p.change)}"
             )
             typer.echo(f"    {p.rationale}")
             if p.note:
-                typer.echo(f"    note: {p.note}")
+                typer.echo("    " + tr("note: {text}", text=p.note))
 
 
 @learning_app.command("report")
@@ -258,6 +293,7 @@ def learning_report(
 
 
 def _decide(proposal_id: str, approve: bool, note: str | None) -> None:
+    from questionme.i18n import term, tr
     from questionme.schedule.learning import LearningError, decide
     from questionme.store import Store
 
@@ -266,9 +302,9 @@ def _decide(proposal_id: str, approve: bool, note: str | None) -> None:
             p = decide(store, proposal_id, user=_user(), approve=approve, note=note)
         except LearningError as exc:
             raise typer.BadParameter(str(exc)) from exc
-    typer.echo(f"{p.id}: {p.status.value}.")
+    typer.echo(tr("{job}: {status}.", job=p.id, status=term(p.status)))
     if approve:
-        typer.echo("It applies once its exams pass: `questionme learning apply`.")
+        typer.echo(tr("It applies once its exams pass: `questionme learning apply`."))
 
 
 @learning_app.command("approve")
@@ -292,6 +328,7 @@ def learning_reject(
 @learning_app.command("apply")
 def learning_apply() -> None:
     """Apply approved proposals whose exams have passed on your model."""
+    from questionme.i18n import term, tr
     from questionme.schedule.learning import LearningError, apply_approved
     from questionme.store import Store
 
@@ -301,14 +338,16 @@ def learning_apply() -> None:
         except LearningError as exc:
             raise typer.BadParameter(str(exc)) from exc
     if not done:
-        typer.echo("Nothing approved to apply.")
+        typer.echo(tr("Nothing approved to apply."))
     for p in done:
-        typer.echo(f"{p.id}: {p.status.value}" + (f" ({p.note})" if p.note else ""))
+        note = tr(" ({detail})", detail=p.note) if p.note else ""
+        typer.echo(tr("{job}: {status}.", job=p.id, status=term(p.status) + note))
 
 
 @learning_app.command("revert")
 def learning_revert(proposal_id: Annotated[str, typer.Argument()]) -> None:
     """Undo an applied change."""
+    from questionme.i18n import tr
     from questionme.schedule.learning import LearningError, revert
     from questionme.store import Store
 
@@ -317,4 +356,4 @@ def learning_revert(proposal_id: Annotated[str, typer.Argument()]) -> None:
             p = revert(store, proposal_id, user=_user())
         except LearningError as exc:
             raise typer.BadParameter(str(exc)) from exc
-    typer.echo(f"{p.id}: reverted.")
+    typer.echo(tr("{id}: reverted.", id=p.id))

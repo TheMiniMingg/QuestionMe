@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
+from questionme.i18n import N_, tr
 from questionme.present import style
 from questionme.present.data import DataSources, PresentationError, as_number, same_value
 from questionme.present.formats.base import (
@@ -242,35 +243,72 @@ class ChartHandler(FormatHandler):
 
     def describe(self, spec: Any) -> str:
         s: ChartSpec = spec
-        kind = {"line": "Line chart", "bar": "Bar chart", "scatter": "Scatter plot"}.get(
-            s.chart, "Histogram"
+        kind = tr(
+            {"line": N_("Line chart"), "bar": N_("Bar chart"), "scatter": N_("Scatter plot")}.get(
+                s.chart, N_("Histogram")
+            )
         )
         lines = []
         for ser in s.series:
             vals = [v for v in ser.y if v is not None]
             if not vals:
-                lines.append(f"{kind} of {ser.name}: no values to show.")
+                lines.append(
+                    tr("{kind} of {series}: no values to show.", kind=kind, series=ser.name)
+                )
             elif s.chart == "histogram":
                 lines.append(
-                    f"{kind} of {ser.name}: {len(vals)} values from {_fmt(min(vals))} "
-                    f"to {_fmt(max(vals))}."
+                    tr(
+                        "{kind} of {series}: {count} values from {low} to {high}.",
+                        kind=kind,
+                        series=ser.name,
+                        count=len(vals),
+                        low=_fmt(min(vals)),
+                        high=_fmt(max(vals)),
+                    )
                 )
             else:
                 lines.append(
-                    f"{kind} of {ser.name}"
-                    + (f" ({s.y_label})" if s.y_label else "")
-                    + f": {len(ser.x)} points from {ser.x[0]} to {ser.x[-1]}, "
-                    f"low {_fmt(min(vals))}, high {_fmt(max(vals))}, last {_fmt(vals[-1])}."
+                    tr(
+                        "{kind} of {series}: {count} points from {start} to {end}, low {low}, "
+                        "high {high}, last {last}.",
+                        kind=kind,
+                        series=ser.name
+                        + (tr(" ({detail})", detail=s.y_label) if s.y_label else ""),
+                        count=len(ser.x),
+                        start=ser.x[0],
+                        end=ser.x[-1],
+                        low=_fmt(min(vals)),
+                        high=_fmt(max(vals)),
+                        last=_fmt(vals[-1]),
+                    )
                 )
         if s.points_total > max(len(ser.x) for ser in s.series):
-            lines.append(f"Thinned from {s.points_total} points; marked points kept.")
+            lines.append(
+                tr("Thinned from {count} points; marked points kept.", count=s.points_total)
+            )
         for m in s.marks:
             if m.kind == "point":
-                lines.append(f"Marked point: {m.series} at {m.x} = {_fmt(m.y)} ({m.label}).")
+                lines.append(
+                    tr(
+                        "Marked point: {series} at {x} = {y} ({label}).",
+                        series=m.series,
+                        x=m.x,
+                        y=_fmt(m.y),
+                        label=m.label,
+                    )
+                )
             elif m.kind == "range":
-                lines.append(f"Marked range: {m.x} to {m.x_end} on {m.series} ({m.label}).")
+                lines.append(
+                    tr(
+                        "Marked range: {start} to {end} on {series} ({label}).",
+                        start=m.x,
+                        end=m.x_end,
+                        series=m.series,
+                        label=m.label,
+                    )
+                )
             else:
-                lines.append(f"Marked level: {_fmt(m.y)} ({m.label}).")
+                lines.append(tr("Marked level: {y} ({label}).", y=_fmt(m.y), label=m.label))
         return "\n".join(lines)
 
     def model_texts(self, spec: Any) -> list[str]:
@@ -415,9 +453,28 @@ class ChartHandler(FormatHandler):
         if s.x_is_date:
             from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 
+            from questionme.i18n import ZH_CN, current
+
             locator = AutoDateLocator()
             ax.xaxis.set_major_locator(locator)
-            ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+            if current() == ZH_CN:
+                # Month names would be English; Chinese dates are numbers with 年/月.
+                formatter = ConciseDateFormatter(
+                    locator,
+                    formats=["%Y年", "%m月", "%d", "%H:%M", "%H:%M", "%S.%f"],
+                    zero_formats=["", "%Y年", "%m月", "%m-%d", "%H:%M", "%H:%M"],
+                    offset_formats=[
+                        "",
+                        "%Y年",
+                        "%Y年%m月",
+                        "%Y-%m-%d",
+                        "%Y-%m-%d",
+                        "%Y-%m-%d %H:%M",
+                    ],
+                )
+            else:
+                formatter = ConciseDateFormatter(locator)
+            ax.xaxis.set_major_formatter(formatter)
 
 
 register(ChartHandler())

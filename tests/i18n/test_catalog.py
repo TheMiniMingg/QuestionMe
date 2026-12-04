@@ -16,6 +16,9 @@ from questionme.i18n.zh_cn import MESSAGES, TERMS
 from questionme.schemas import (
     BUILTIN_FORMATS,
     Domain,
+    JobRunStatus,
+    ProposalKind,
+    ProposalStatus,
     QuestionCategory,
     QuestionStatus,
     ResponseKind,
@@ -37,6 +40,10 @@ NO_CJK = frozenset(
         "QuestionMe: {name}",
         "{mark}: {parts}.",
         "{response} on {question}",
+        " ({detail})",
+        "{title} ({ref})",
+        "{job}: {status}.",
+        "{when} {zone}, {days}",
     }
 )
 
@@ -164,6 +171,9 @@ def test_spacing_between_chinese_and_latin_or_digits() -> None:
         ReviewDepth,
         StopReason,
         Domain,
+        JobRunStatus,
+        ProposalStatus,
+        ProposalKind,
     ],
 )
 def test_every_shown_stored_value_reads_in_chinese(enum: type) -> None:
@@ -177,7 +187,16 @@ def test_every_question_format_reads_in_chinese() -> None:
 
 def test_terms_are_unique_within_a_group() -> None:
     """Two severities, statuses or domains must not read the same."""
-    for enum in (Severity, QuestionStatus, ReviewStatus, Domain, QuestionCategory):
+    for enum in (
+        Severity,
+        QuestionStatus,
+        ReviewStatus,
+        Domain,
+        QuestionCategory,
+        JobRunStatus,
+        ProposalStatus,
+        ProposalKind,
+    ):
         shown = [TERMS[m.value] for m in enum]
         assert len(shown) == len(set(shown)), enum
 

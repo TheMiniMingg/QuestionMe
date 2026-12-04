@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from questionme.i18n import tr
+
 if TYPE_CHECKING:
     from questionme.prcheck.config import PRCheckConfig
 
@@ -40,7 +42,7 @@ def _config(path: Path | None) -> PRCheckConfig:
     try:
         return load_config(path)
     except PRCheckConfigError as exc:
-        typer.echo(f"error: {exc}", err=True)
+        typer.echo(tr("error: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
 
 
@@ -77,13 +79,15 @@ def run(
     try:
         result = run_pr_check(info, diff.read_text(encoding="utf-8"), cfg)
     except (DiffError, PRCheckConfigError) as exc:
-        typer.echo(f"error: {exc}", err=True)
+        typer.echo(tr("error: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
     payload = result.payload()
     body = compose(payload, show_settled=cfg.comment.show_findings, notes=result.notes)
     if out:
         out.write_text(body, encoding="utf-8")
-        typer.echo(f"Wrote {out} ({len(payload.questions)} question(s)).")
+        typer.echo(
+            tr("Wrote {path} ({count} question(s)).", path=out, count=len(payload.questions))
+        )
     else:
         typer.echo(body)
 
@@ -110,15 +114,15 @@ def action(
     from questionme.prcheck.action import ActionOptions, load_event, run_action, write_outputs
 
     if event is None or not repo:
-        typer.echo("error: needs --event and --repo (set by GitHub Actions)", err=True)
+        typer.echo(tr("error: needs --event and --repo (set by GitHub Actions)"), err=True)
         raise typer.Exit(2)
     if not comment_author.strip():
-        typer.echo("error: --comment-author must name the account that posts", err=True)
+        typer.echo(tr("error: --comment-author must name the account that posts"), err=True)
         raise typer.Exit(2)
     try:
         event_data = load_event(event)
     except (OSError, ValueError) as exc:
-        typer.echo(f"error: cannot read the event: {exc}", err=True)
+        typer.echo(tr("error: cannot read the event: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
     opts = ActionOptions(
         config=_config(config),
@@ -168,12 +172,14 @@ def import_(
 
     owner, _, name = repo.partition("/")
     if not owner or not name or "/" in name:
-        raise typer.BadParameter(f"--repo must look like owner/name, not {repo!r}")
+        raise typer.BadParameter(
+            tr("--repo must look like owner/name, not {repo}", repo=repr(repo))
+        )
     authors = tuple(author) if author else DEFAULT_AUTHORS
     with Store.open() as store:
         if file is not None:
             if pr is None:
-                typer.echo("error: --file needs --pr", err=True)
+                typer.echo(tr("error: --file needs --pr"), err=True)
                 raise typer.Exit(2)
             comment = {
                 "id": "file",
@@ -193,16 +199,21 @@ def import_(
                     authors=authors,
                 )
             except GitHubAPIError as exc:
-                typer.echo(f"error: {exc}", err=True)
+                typer.echo(tr("error: {error}", error=exc), err=True)
                 raise typer.Exit(1) from exc
     typer.echo(
-        f"Imported {report.questions_added} new question(s) from {report.payloads} check "
-        f"comment(s); {report.questions_existing} were already in memory."
+        tr(
+            "Imported {added} new question(s) from {comments} check comment(s); {existing} were "
+            "already in memory.",
+            added=report.questions_added,
+            comments=report.payloads,
+            existing=report.questions_existing,
+        )
     )
     for reason in report.rejected:
-        typer.echo(f"  skipped: {reason}", err=True)
+        typer.echo("  " + tr("skipped: {reason}", reason=reason), err=True)
     for warning in report.warnings:
-        typer.echo(f"  warning: {warning}", err=True)
+        typer.echo("  " + tr("warning: {text}", text=warning), err=True)
 
 
 def export_exams(
@@ -223,4 +234,4 @@ def export_exams(
             if is_version_of(r.model, model)
         ]
     out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    typer.echo(f"Wrote {len(results)} passed exam result(s) to {out}.")
+    typer.echo(tr("Wrote {count} passed exam result(s) to {path}.", count=len(results), path=out))

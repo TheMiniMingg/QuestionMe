@@ -35,7 +35,17 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from questionme.config.display import DisplaySettings, load_display
-from questionme.i18n import HTML_LANG, LANGUAGES, N_, SHORT_NAMES, term, tr, use_language
+from questionme.i18n import (
+    HTML_LANG,
+    LANGUAGES,
+    N_,
+    SHORT_NAMES,
+    labelled,
+    lead,
+    term,
+    tr,
+    use_language,
+)
 from questionme.i18n import current as current_language
 from questionme.present.html import STYLE, question_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
@@ -70,6 +80,7 @@ form.seg { display:inline-flex; margin:0; border: 1px solid var(--line); border-
 form.seg button { font: inherit; font-size: 0.8rem; line-height: 1.4; padding: 4px 10px;
   border: 0; background: transparent; color: var(--text2); cursor: pointer; min-width: 32px; }
 form.seg button + button { border-left: 1px solid var(--line); }
+form.seg button svg { display: block; margin: 2px 0; }
 form.seg button[aria-pressed="true"] { background: var(--chip); color: var(--text);
   font-weight: 600; }
 a.gear { font-size: 0.8rem; line-height: 1.4; padding: 4px 12px; border-radius: 999px;
@@ -177,6 +188,21 @@ QUESTION_LANGUAGES = (
 )
 
 
+# Theme icons drawn inline (not font glyphs, which differ from one computer to the next).
+_SVG = (
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" '
+    'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">'
+)
+_ICON_SUN = (
+    f'{_SVG}<circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15'
+    'M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/></svg>'
+)
+_ICON_AUTO = (
+    f'{_SVG}<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg>'
+)
+_ICON_MOON = f'{_SVG}<path d="M13.5 9.6A6 6 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1z"/></svg>'
+
+
 class WebApp:
     """Routes and rendering, independent of the HTTP server (so tests can call it)."""
 
@@ -230,9 +256,9 @@ class WebApp:
             f'<button name="theme" value="{value}" title="{_e(tr(label))}" '
             f'aria-label="{_e(tr(label))}"{pressed(d.theme.value == value)}>{icon}</button>'
             for value, label, icon in (
-                ("light", "Light", "☀\ufe0e"),
-                ("system", "Follow the computer", "◐"),
-                ("dark", "Dark", "☾"),
+                ("light", "Light", _ICON_SUN),
+                ("system", "Follow the computer", _ICON_AUTO),
+                ("dark", "Dark", _ICON_MOON),
             )
         )
         sizes = (
@@ -341,8 +367,8 @@ class WebApp:
                 f"<ul>{items}</ul></details>"
             )
         if q.why_tools_cannot_answer:
-            why = _e(tr("Why it asks you:"))
-            detail += f'<div class="src">{why} {_e(q.why_tools_cannot_answer)}</div>'
+            why = _e(lead(tr("Why it asks you:")))
+            detail += f'<div class="src">{why}{_e(q.why_tools_cannot_answer)}</div>'
         forms = self._respond_forms(q, back)
         # Put the forms and details inside the question's own card.
         return block.replace("</section>", f"{detail}{extra}{forms}</section>", 1)
@@ -400,12 +426,13 @@ class WebApp:
                 sub += tr(" · stopped: {reason}", reason=term(r.stop_reason))
             parts = [f'<p class="sub">{_e(sub)}</p>']
             if r.angle:
-                parts.append(f'<p class="sub">{_e(tr("Angle:"))} {_e(r.angle)}</p>')
+                parts.append(f'<p class="sub">{_e(lead(tr("Angle:")))}{_e(r.angle)}</p>')
             if r.error:
-                parts.append(f'<p class="flash">{_e(tr("Error:"))} {_e(r.error)}</p>')
+                parts.append(f'<p class="flash">{_e(lead(tr("Error:")))}{_e(r.error)}</p>')
             if findings:
                 items = "".join(
-                    f"<li><b>{_e(term(v['severity']))}</b> {_e(v['summary'])}</li>"
+                    f'<li><span class="chip sev-{_e(v["severity"])}">{_e(term(v["severity"]))}'
+                    f"</span> {_e(labelled(tr(v['meaning']), v['summary']))}</li>"
                     for v in (finding_view(f) for f in findings)
                 )
                 heading = _e(tr("Findings, settled by its own tools"))
@@ -893,7 +920,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
 def make_server(host: str = "127.0.0.1", port: int = 0, app: WebApp | None = None):
     """A server bound to a loopback address only. Returns (server, app, login URL)."""
     if not ipaddress.ip_address(host).is_loopback:
-        raise ValueError("the web page only listens on this computer (a loopback address)")
+        raise ValueError(tr("the web page only listens on this computer (a loopback address)"))
     app = app or WebApp()
     server = ThreadingHTTPServer((host, port), make_handler(app, set()))
     real_port = server.server_address[1]

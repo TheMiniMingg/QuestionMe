@@ -13,6 +13,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from questionme.i18n import tr
 from questionme.schemas import TargetKind
 
 ROOT = Path(__file__).resolve().parent
@@ -81,7 +82,9 @@ def get_example(name: str) -> Example:
         if ex.name == name:
             return ex
     names = ", ".join(e.name for e in list_examples())
-    raise ExampleError(f"no example named {name!r} (examples: {names})")
+    raise ExampleError(
+        tr("no example named {name} (examples: {names})", name=repr(name), names=names)
+    )
 
 
 def copy_example(name: str, dest: Path) -> Path:
@@ -92,7 +95,7 @@ def copy_example(name: str, dest: Path) -> Path:
     ex = get_example(name)
     dest = dest.expanduser().resolve()
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
-        raise ExampleError(f"{dest} already exists and is not an empty folder")
+        raise ExampleError(tr("{dest} already exists and is not an empty folder", dest=dest))
     shutil.copytree(
         ex.project,
         dest,

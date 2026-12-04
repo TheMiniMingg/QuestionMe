@@ -22,6 +22,7 @@ from typing import cast
 import typer
 
 from questionme import __version__
+from questionme.i18n import tr
 from questionme.interfaces.cli import commands as _commands_pkg
 
 ENTRY_POINT_GROUP = "questionme.cli"
@@ -55,10 +56,20 @@ def plugin_registrars() -> list[tuple[str, Register]]:
         try:
             register = ep.load()
         except Exception as exc:  # a broken plugin must not break the CLI
-            typer.echo(f"warning: could not load CLI plugin {ep.name!r}: {exc}", err=True)
+            typer.echo(
+                tr(
+                    "warning: could not load CLI plugin {name}: {error}",
+                    name=repr(ep.name),
+                    error=exc,
+                ),
+                err=True,
+            )
             continue
         if not callable(register):
-            typer.echo(f"warning: CLI plugin {ep.name!r} is not callable; skipped", err=True)
+            typer.echo(
+                tr("warning: CLI plugin {name} is not callable; skipped", name=repr(ep.name)),
+                err=True,
+            )
             continue
         found.append((f"plugin:{ep.name}", cast(Register, register)))
     return found
@@ -95,7 +106,14 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
         try:
             register(app)
         except Exception as exc:  # a broken plugin must not break the CLI
-            typer.echo(f"warning: could not register CLI commands from {name}: {exc}", err=True)
+            typer.echo(
+                tr(
+                    "warning: could not register CLI commands from {name}: {error}",
+                    name=name,
+                    error=exc,
+                ),
+                err=True,
+            )
     return app
 
 

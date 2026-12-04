@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from pydantic import Field
 
 from questionme.config.priorities import Priority, floor, touched
+from questionme.i18n import term, tr
 from questionme.review.attention import coverage, select
 from questionme.review.base import (
     Asker,
@@ -105,27 +106,43 @@ class Clarifier(Protocol):
 
 
 class DefaultClarifier:
-    """A plain clarifying question built from what the gate says is missing."""
+    """A plain clarifying question built from what the gate says is missing, in the
+    language questions are written in."""
+
+    def __init__(self, language: str | None = None) -> None:
+        from questionme.i18n import EN, normalize
+
+        self.language = normalize(language) or EN
 
     async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:
-        missing = gate.missing or ["what this target is for"]
-        text = f"Before reviewing {ctx.target.name}: {missing[0]}?"
+        from questionme.i18n import tr_in
+
+        lang = self.language
+        missing = gate.missing or [tr_in(lang, "what this target is for")]
+        text = tr_in(
+            lang, "Before reviewing {name}: {missing}?", name=ctx.target.name, missing=missing[0]
+        )
         return Question(
             id=Question.make_id(),
             target_id=ctx.target.id,
             review_id=ctx.review.id,
             kind=QuestionKind.CLARIFYING,
             text=text[:1000],
-            why_it_matters=(
+            why_it_matters=tr_in(
+                lang,
                 "QuestionMe asks substantive questions only about what it understands; without "
-                "this it would be guessing."
+                "this it would be guessing.",
             ),
-            what_would_resolve="A short answer, or a pointer to where QuestionMe can read it.",
+            what_would_resolve=tr_in(
+                lang, "A short answer, or a pointer to where QuestionMe can read it."
+            ),
             categories=[QuestionCategory.MISSING_CONTEXT],
             severity=Severity.MEDIUM,
             checked=[CheckedItem(what=r) for r in gate.reasons[:5]],
-            why_tools_cannot_answer=(
-                "Its read-only tools found no source for this: " + "; ".join(gate.reasons)
+            why_tools_cannot_answer=tr_in(
+                lang,
+                "Its read-only tools found no source for this: {reasons}",
+                reasons="; ".join(gate.reasons),
             )[:2000],
             provenance=QuestionProvenance(provider="questionme", model="deterministic"),
         )
@@ -239,7 +256,13 @@ class ReviewLoop:
         store, engine = self.store, self.engine
         review = store.reviews.require(review_id)
         if review.status not in (ReviewStatus.QUEUED, ReviewStatus.RUNNING):
-            raise ReviewStateError(f"review {review_id} is {review.status}; start a new one")
+            raise ReviewStateError(
+                tr(
+                    "review {id} is {status}; start a new one",
+                    id=review_id,
+                    status=term(review.status),
+                )
+            )
         self.report = LoopReport(review_id=review_id)
         if review.status is ReviewStatus.QUEUED:
             review = self._save_review(

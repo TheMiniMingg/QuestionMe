@@ -12,7 +12,17 @@ import html
 from collections.abc import Sequence
 
 from questionme.config.display import DisplaySettings, load_display
-from questionme.i18n import HTML_LANG, N_, current, list_sep, term, tr
+from questionme.i18n import (
+    HTML_LANG,
+    N_,
+    current,
+    item_sep,
+    labelled,
+    lead,
+    list_sep,
+    term,
+    tr,
+)
 from questionme.present import render
 from questionme.present.theme import page_css, root_attrs
 from questionme.schemas import Question, Review
@@ -57,7 +67,9 @@ code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
 details { margin-top: 8px; } summary { cursor: pointer; color: var(--text2); font-size: 0.87rem; }
 pre.desc { white-space: pre-wrap; font: 0.83rem/1.5 var(--mono);
   background: var(--chip); padding: 8px; border-radius: 6px; }
-.src { font-size: 0.8rem; color: var(--text2); margin-top: 6px; }
+.src { font-size: 0.8rem; color: var(--text2); margin-top: 6px;
+  word-break: keep-all; overflow-wrap: anywhere; }
+.nw { white-space: nowrap; }
 .notice { font-size: 0.8rem; color: var(--text2); }
 """
 
@@ -77,7 +89,7 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
         if svg is not None:
             data = base64.b64encode(svg.encode("utf-8")).decode("ascii")
             body = f'<img alt="{_e(p.description[:1000])}" src="data:image/svg+xml;base64,{data}">'
-    sources = "; ".join(
+    sources = item_sep().join(
         f"{_e(s.title or s.ref)} <code>{_e(s.ref)}</code>"
         + (tr(" (quoted from a fetched source)") if s.untrusted else "")
         for s in p.sources
@@ -91,14 +103,14 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
     if body:
         parts.append(body)
     if p.mark_note:
-        parts.append(f'<div class="src">{_e(tr("Marked:"))} {_e(p.mark_note)}</div>')
+        parts.append(f'<div class="src">{_e(lead(tr("Marked:")))}{_e(p.mark_note)}</div>')
     opened = " open" if expand or not body else ""
     parts.append(
         f"<details{opened}><summary>{_e(tr('Text version'))}</summary>"
         f'<pre class="desc">{_e(p.description)}</pre></details>'
     )
     if sources:
-        parts.append(f'<div class="src">{_e(tr("Data:"))} {sources}</div>')
+        parts.append(f'<div class="src">{_e(lead(tr("Data:")))}{sources}</div>')
     parts.append("</div>")
     return "".join(parts)
 
@@ -116,12 +128,15 @@ def question_fragment(question: Question, *, expand: bool = False) -> str:
     if q.hypothetical_premise:
         rows.insert(0, (tr("Hypothetical premise"), q.hypothetical_premise))
     figures = "".join(
-        f"<li>{_e(f.label)}: <b>{_e(f.value)}</b> <code>{_e(f.calc_ref)}</code></li>"
+        f"<li>{_e(labelled(f.label, ''))}<b>{_e(f.value)}</b> <code>{_e(f.calc_ref)}</code></li>"
         for f in q.figures
     )
     dl = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in rows)
     status = tr("Question {id} · status {status}", id="\x00", status=term(q.status))
-    status = _e(status).replace("\x00", f"<code>{_e(q.id)}</code>")
+    head, sep, tail = _e(status).partition(" · ")
+    if tail:  # "status: open" never breaks across lines on a phone
+        tail = f'<span class="nw">{tail}</span>'
+    status = (head + sep + tail).replace("\x00", f"<code>{_e(q.id)}</code>")
     return (
         f'<section class="q" id="{_e(q.id)}"><div class="chips">{"".join(chips)}</div>'
         f"<h2>{_e(q.text)}</h2>"

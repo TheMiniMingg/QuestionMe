@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import parse_qs, urlsplit
 
 from questionme.connectors.base import ConnectorError
+from questionme.i18n import tr
 
 if TYPE_CHECKING:
     import httpx
@@ -201,12 +202,18 @@ def build_auth(
 
     async def no_browser(_url: str) -> None:
         raise SignInNeededError(
-            f"MCP server {config.name} needs you to sign in again: run `questionme setup`"
+            tr(
+                "MCP server {name} needs you to sign in again: run `questionme setup`",
+                name=config.name,
+            )
         )
 
     async def no_callback() -> tuple[str, str | None]:
         raise SignInNeededError(
-            f"MCP server {config.name} needs you to sign in again: run `questionme setup`"
+            tr(
+                "MCP server {name} needs you to sign in again: run `questionme setup`",
+                name=config.name,
+            )
         )
 
     class Provider(OAuthClientProvider):
@@ -334,8 +341,12 @@ class CallbackServer:
             self._server = HTTPServer(("127.0.0.1", self.port), Handler)
         except OSError as exc:
             raise ConnectorError(
-                f"port {self.port} on this computer is busy, so the sign-in cannot return "
-                f"here ({exc.strerror or exc}); close what uses it and run setup again"
+                tr(
+                    "port {port} on this computer is busy, so the sign-in cannot return here "
+                    "({error}); close what uses it and run setup again",
+                    port=self.port,
+                    error=exc.strerror or exc,
+                )
             ) from None
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
         return self
@@ -347,10 +358,10 @@ class CallbackServer:
 
     def wait_blocking(self, timeout: float = SIGN_IN_TIMEOUT_S) -> tuple[str, str | None]:
         if not self._done.wait(timeout):
-            raise ConnectorError("sign-in timed out: nothing came back from the browser")
+            raise ConnectorError(tr("sign-in timed out: nothing came back from the browser"))
         code, state, error = self._result
         if error or not code:
-            raise ConnectorError(f"sign-in was refused: {error or 'no code'}")
+            raise ConnectorError(tr("sign-in was refused: {error}", error=error or "no code"))
         return code, state
 
     async def wait(self) -> tuple[str, str | None]:

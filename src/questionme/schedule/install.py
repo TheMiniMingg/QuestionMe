@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from questionme.config.paths import data_dir
+from questionme.i18n import N_, tr
 
 LABEL = "io.github.questionme.scheduler"
 UNIT = "questionme-scheduler"
@@ -131,7 +132,11 @@ def install(
             if attempt + 1 < BOOTSTRAP_TRIES:
                 sleep(1.0 + attempt)
         ok = result.returncode == 0
-        msg = "loaded" if ok else f"launchctl bootstrap failed: {result.stderr.strip()[:300]}"
+        msg = (
+            N_("loaded")
+            if ok
+            else tr("launchctl bootstrap failed: {error}", error=result.stderr.strip()[:300])
+        )
         return InstallResult(path, ok, msg)
     if platform.startswith("linux"):
         folder = systemd_dir(home)
@@ -141,9 +146,15 @@ def install(
         run(["systemctl", "--user", "daemon-reload"])
         result = run(["systemctl", "--user", "enable", "--now", f"{UNIT}.timer"])
         ok = result.returncode == 0
-        msg = "enabled" if ok else f"systemctl failed: {result.stderr.strip()[:300]}"
+        msg = (
+            N_("enabled")
+            if ok
+            else tr("systemctl failed: {error}", error=result.stderr.strip()[:300])
+        )
         return InstallResult(folder / f"{UNIT}.timer", ok, msg)
-    raise RuntimeError(f"scheduling is not supported on {platform} yet (macOS and Linux are)")
+    raise RuntimeError(
+        tr("scheduling is not supported on {platform} yet (macOS and Linux are)", platform=platform)
+    )
 
 
 def uninstall(

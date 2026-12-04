@@ -15,6 +15,8 @@ from pathlib import Path
 
 import platformdirs
 
+from questionme.i18n import N_, tr
+
 APP_NAME = "questionme"
 DATA_DIR_ENV = "QUESTIONME_DATA_DIR"
 DB_FILENAME = "questionme.db"
@@ -28,10 +30,16 @@ class UnsafeLocationError(RuntimeError):
         self.worktree = worktree
         self.purpose = purpose
         super().__init__(
-            f"Refusing to use {path} as the {purpose}: it is inside the git working tree at "
-            f"{worktree}, so git could see private data. Choose a folder outside every git "
-            f"repository (for example the default, {default_data_dir()}), or set "
-            f"{DATA_DIR_ENV} to one."
+            tr(
+                "Refusing to use {path} as the {purpose}: it is inside the git working tree at "
+                "{worktree}, so git could see private data. Choose a folder outside every git "
+                "repository (for example the default, {default}), or set {env} to one.",
+                path=path,
+                purpose=tr(purpose),
+                worktree=worktree,
+                default=default_data_dir(),
+                env=DATA_DIR_ENV,
+            )
         )
 
 
@@ -110,7 +118,7 @@ def find_git_worktree(path: str | os.PathLike[str]) -> Path | None:
     return _git_toplevel(start)
 
 
-def ensure_outside_git(path: str | os.PathLike[str], purpose: str = "data folder") -> Path:
+def ensure_outside_git(path: str | os.PathLike[str], purpose: str = N_("data folder")) -> Path:
     """Return ``path`` normalised, or raise :class:`UnsafeLocationError` if git can see it."""
     normalized = _normalize(path)
     worktree = find_git_worktree(normalized)
@@ -133,9 +141,13 @@ def data_dir(*, create: bool = True) -> Path:
         except OSError as exc:
             raise DataFolderError(
                 exc.errno,
-                f"Cannot use {path} as the data folder ({exc.strerror or type(exc).__name__}). "
-                f"Choose a folder you can write to, outside every git repository, and set "
-                f"{DATA_DIR_ENV} to it.",
+                tr(
+                    "Cannot use {path} as the data folder ({error}). Choose a folder you can "
+                    "write to, outside every git repository, and set {env} to it.",
+                    path=path,
+                    error=exc.strerror or type(exc).__name__,
+                    env=DATA_DIR_ENV,
+                ),
             ) from exc
     return path
 

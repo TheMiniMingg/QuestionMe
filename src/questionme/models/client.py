@@ -36,6 +36,7 @@ from questionme.config.settings import (
     Settings,
     SourcePolicy,
 )
+from questionme.i18n import N_, tr
 from questionme.models.base import (
     Message,
     ModelError,
@@ -56,7 +57,7 @@ log = logging.getLogger(__name__)
 
 _MICROS = Decimal(1_000_000)
 #: ``SpendCapError.scope`` when the review's own budget refused the call.
-REVIEW_SCOPE = "this review's"
+REVIEW_SCOPE = N_("this review's")
 #: The least output room :meth:`ModelClient.fit_to_review_budget` shrinks a call to.
 MIN_FITTED_TOKENS = 4096
 
@@ -70,8 +71,14 @@ class SpendCapError(ModelError):
         self.spent = spent
         self.worst_case = worst_case
         super().__init__(
-            f"Refused: this call could cost up to ${worst_case:.4f}, and {scope} spend is "
-            f"${spent:.4f} of a ${cap:.2f} cap. Raise the cap in settings or lower max_tokens.",
+            tr(
+                "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a "
+                "{cap} cap. Raise the cap in settings or lower max_tokens.",
+                worst=f"${worst_case:.4f}",
+                scope=tr(scope),
+                spent=f"${spent:.4f}",
+                cap=f"${cap:.2f}",
+            ),
             retryable=False,
         )
 
@@ -330,7 +337,10 @@ class ModelClient:
             if kind not in self._providers:
                 if self._factory is None:
                     raise ModelError(
-                        f"Provider {kind.value} is not set up. Run `questionme setup`."
+                        tr(
+                            "Provider {name} is not set up. Run `questionme setup`.",
+                            name=kind.value,
+                        )
                     )
                 # Built on first use; a ModelError here (a missing key, say) fails only
                 # the calls routed to this provider.
@@ -356,11 +366,17 @@ class ModelClient:
         for source in sources:
             policy = self._settings.source_policy(source)
             if policy is SourcePolicy.NEVER:
-                raise SourcePolicyError(f"Content from {source!r} may not be sent to any model.")
+                raise SourcePolicyError(
+                    tr("Content from {source} may not be sent to any model.", source=repr(source))
+                )
             if policy is SourcePolicy.LOCAL_ONLY and not self.is_local(kind):
                 raise SourcePolicyError(
-                    f"Content from {source!r} may only go to a model on this machine; "
-                    f"{kind.value} is not local."
+                    tr(
+                        "Content from {source} may only go to a model on this machine; {name} is "
+                        "not local.",
+                        source=repr(source),
+                        name=kind.value,
+                    )
                 )
 
     def _check_and_reserve(self, review_id: RecordId | None, worst: Decimal) -> int:
@@ -369,7 +385,7 @@ class ModelClient:
         # headroom; the reservation is visible to the next check before this one returns.
         with self._check_lock:
             if spend.per_call_usd is not None and worst > spend.per_call_usd:
-                raise SpendCapError("per-call", spend.per_call_usd, Decimal(0), worst)
+                raise SpendCapError(N_("per-call"), spend.per_call_usd, Decimal(0), worst)
             if review_id is not None:
                 cap = self._review_cap(review_id)
                 spent = self._ledger.recorded_for_review(review_id) + self._ledger.reserved(
@@ -380,7 +396,7 @@ class ModelClient:
             if spend.monthly_usd is not None:
                 spent = self._ledger.recorded_since(month_start(utcnow())) + self._ledger.reserved()
                 if spent + worst > spend.monthly_usd:
-                    raise SpendCapError("this month's", spend.monthly_usd, spent, worst)
+                    raise SpendCapError(N_("this month's"), spend.monthly_usd, spent, worst)
             return self._ledger.reserve(review_id, worst)
 
     def _review_cap(self, review_id: RecordId) -> Decimal:
