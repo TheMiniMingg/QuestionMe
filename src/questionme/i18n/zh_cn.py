@@ -122,6 +122,33 @@ TERMS: dict[str, str] = {
     "modeling_model_risk": "建模与模型风险",
     "math_numerical_methods": "数学与数值方法",
     "core_reasoning": "核心推理",
+    # Review log (`questionme reviews <id> --log`): gate states, screening, tool kinds
+    "unknown": "未知",
+    "partial": "部分了解",
+    "ready": "已理解",
+    "stale": "已过时",
+    "disputed": "有争议",
+    "linkage": "关联性",
+    "understanding": "理解程度",
+    "relevance": "相关性",
+    "specificity": "具体性",
+    "priority": "优先事项",
+    "materiality": "重要性",
+    "untrusted_text": "不可信文本",
+    "grounding": "依据",
+    "numbers": "数字",
+    "novelty": "新颖性",
+    "self_answerable": "可自行回答",
+    "answerability": "可回答性",
+    "presentation": "呈现方式",
+    "dropped": "已舍弃",
+    "reworked": "已修改",
+    "reinvestigate": "重新调查",
+    "recorded_unknown": "记为未知",
+    "flagged": "已标注",
+    "list": "列出",
+    "fetch": "读取",
+    "calc": "计算",
 }
 
 MESSAGES: dict[str, str] = {
@@ -2227,6 +2254,84 @@ MESSAGES: dict[str, str] = {
     "Decision-source sweep could not read {error} (said once; it keeps trying)": (
         "决策来源扫描无法读取 {error}（只提醒一次；会继续尝试）"
     ),
+    # What a review did (`questionme reviews <id> --log`, the review page, get_review)
+    "Model calls: {count}, ${cost}": "模型调用：{count} 次，${cost}",
+    "No run log for this review: it has not run yet, or it ran before logs were kept or in "
+    "another data folder.": (
+        "这次评审没有运行日志：它还没有运行，或者运行时还没有记录日志，或者日志在另一个数据文件夹中。"
+    ),
+    "Understanding gate": "理解关卡",
+    "Tool calls: {count} ({failed} failed); sources: {sources}": (
+        "工具调用：{count} 次（{failed} 次失败）；来源：{sources}"
+    ),
+    "Why each question was kept, reworked or dropped:": "每个问题被保留、修改或舍弃的原因：",
+    "Held back by the attention budget ({count}):": "因注意力预算而暂缓的问题（{count} 个）：",
+    "Could not be answered by any tool:": "没有工具能回答：",
+    "No question could be written:": "无法写成问题：",
+    "Chart, table or other format refused:": "未采用的图表、表格或其他形式：",
+    "Model steps that failed:": "失败的模型步骤：",
+    "What review {id} did:": "评审 {id} 做了什么：",
+    "Every tool call, model call and why each question was kept: `questionme reviews {id} --log`": (
+        "每次工具调用、模型调用以及每个问题被保留的原因：`questionme reviews {id} --log`"
+    ),
+    "What this review did: every tool call, model call and reason": (
+        "这次评审做了什么：每次工具调用、模型调用及原因"
+    ),
+    # Deleting what QuestionMe stored (`questionme delete`)
+    "targets": "评审对象",
+    "snapshots": "快照",
+    "decisions": "决策",
+    "reviews": "评审",
+    "review rounds": "评审轮次",
+    "claims": "论断",
+    "evidence": "证据",
+    "hypotheses": "假设",
+    "findings": "结论",
+    "questions": "问题",
+    "your answers": "你的回答",
+    "problems you logged": "你记录的事件",
+    "deliveries": "已发送的晨报",
+    "scheduled runs": "定时运行记录",
+    "learning proposals": "学习建议",
+    "Give --target <id or locator>, or --everything.": (
+        "请给出 --target <id 或位置>，或者 --everything。"
+    ),
+    "everything QuestionMe recorded from your sources": "QuestionMe 从你的来源记录的全部内容",
+    "No target {target} (`questionme reviews` shows reviews and their targets; give the id "
+    "or the exact locator).": (
+        "没有评审对象 {target}（`questionme reviews` 会列出评审及其对象；请给出 id 或准确的位置）。"
+    ),
+    "{name} ({locator}) and everything recorded about it": "{name}（{locator}）及其全部记录",
+    "This deletes {what}:": "这会删除{what}：",
+    "no records": "没有记录",
+    "{count} file(s): delivered digests, review logs and copies of what was read": (
+        "{count} 个文件：已发送的晨报、评审日志和读取内容的副本"
+    ),
+    "what is in the folder {folder}": "文件夹 {folder} 中的内容",
+    "{count} of these target(s) are watched; deleting them stops the watch.": (
+        "其中 {count} 个评审对象正在关注中；删除后关注也会停止。"
+    ),
+    "the folder {folder}": "文件夹 {folder}",
+    "{count} broker trade(s) you imported (your broker sign-in stays; "
+    "`questionme trades forget` removes it)": (
+        "你导入的 {count} 笔券商交易（券商登录会保留；`questionme trades forget` 可以删除它）"
+    ),
+    "{count} delivered digest(s) also quote other targets and are kept "
+    "(`questionme delete --everything` removes them).": (
+        "{count} 份已发送的晨报也引用了其他评审对象，因此会保留"
+        "（`questionme delete --everything` 会删除它们）。"
+    ),
+    "Kept: your settings and keys, exam results, cost records{folders}, and any backup you "
+    "made.": "保留：你的设置和密钥、能力测验结果、费用记录{folders}，以及你做过的备份。",
+    "Nothing to delete.": "没有可删除的内容。",
+    "Not deleted: {count} review(s) of it are queued or running ({ids}). Wait for them, or "
+    "cancel each with `questionme reviews <id> --cancel`.": (
+        "未删除：有 {count} 个相关评审正在排队或运行（{ids}）。请等它们结束，"
+        "或用 `questionme reviews <id> --cancel` 逐个取消。"
+    ),
+    "Delete it? This cannot be undone.": "确定删除吗？删除后无法恢复。",
+    "Nothing deleted.": "未删除任何内容。",
+    "Deleted {count} record(s).": "已删除 {count} 条记录。",
     # Reading your broker trades (`questionme trades`), the trade check and its questions
     "QuestionMe can see what was filled and what was planned, but not why the trade was made "
     "this way; only you know that.": (

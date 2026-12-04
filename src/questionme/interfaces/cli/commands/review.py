@@ -121,6 +121,14 @@ def _print_review(view: dict[str, Any]) -> None:
         typer.echo(f"\n{view['coverage']}")
     if view.get("exams"):
         typer.echo(tr(view["exams"]))
+    typer.echo(
+        "\n"
+        + tr(
+            "Every tool call, model call and why each question was kept: "
+            "`questionme reviews {id} --log`",
+            id=view["review_id"],
+        )
+    )
 
 
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
@@ -473,6 +481,14 @@ def reviews(
     review_id: Annotated[str | None, typer.Argument(help="Show one review in full.")] = None,
     limit: Annotated[int, typer.Option(min=1, max=200)] = 20,
     cancel: Annotated[bool, typer.Option("--cancel", help="Cancel the given review.")] = False,
+    show_log: Annotated[
+        bool,
+        typer.Option(
+            "--log",
+            help="What the review did: every tool call, model call and why each question "
+            "was kept or dropped.",
+        ),
+    ] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """List recent reviews, or show (or cancel) one."""
@@ -493,6 +509,17 @@ def reviews(
             if rev is None:
                 raise typer.BadParameter(tr("no review {id}", id=review_id))
             view = review_view(store, rev, editor=_editor())
+            if show_log:
+                from questionme.review.transparency import log_lines, review_log
+
+                log = review_log(store, rev.id)
+                if as_json:
+                    _print_json(log)
+                    return
+                typer.echo(tr("What review {id} did:", id=rev.id))
+                for line in log_lines(log):
+                    typer.echo(line)
+                return
             _print_json(view) if as_json else _print_review(view)
             return
         rows = [

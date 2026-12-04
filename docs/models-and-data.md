@@ -39,6 +39,7 @@ piped with `--key-stdin` replaces the stored one.
 | Model keys, optional data keys, tokens | Keychain (service `questionme`) or environment variables | Never |
 | Settings (no secrets) | `settings.json` in the data folder | Exports and backups; bundles get only its shape |
 | Records, cost log | `questionme.db` in the data folder | Exports and backups; bundles get counts and structure |
+| Review run logs, delivered digests, scheduler output | `review-logs/`, `deliveries/`, `logs/` in the data folder | Exports and backups (not `logs/`); never bundles |
 | Broker trades you imported, the Webull sign-in token | `trades/` in the data folder | Never |
 
 Secrets are read in this order: `QUESTIONME_<NAME>` (for example
@@ -237,6 +238,38 @@ that runs every hour and at login; launchd catches up after the Mac sleeps, and
 `backup run --if-due` does nothing until a backup is due (every 24 hours by default). On
 Linux it is a systemd user timer with `Persistent=true`. Only the newest 14 backups are kept;
 only files named `questionme-backup-*.zip` are ever deleted.
+
+## Deleting what QuestionMe stored
+
+Everything is kept until you delete it. Two commands do, and each shows what it will remove
+and asks first (`--yes` skips the question):
+
+```sh
+questionme delete --target <id or locator>   # one target and everything about it
+questionme delete --everything               # every record and file made from your sources
+```
+
+`--target` takes a target's id or the locator `questionme reviews` shows (a local path works
+too). It removes the target and its snapshots and saved copies of what they read, decisions,
+reviews with their rounds and run logs, claims, evidence, hypotheses, findings, questions and
+your answers to them, problems logged against it, and the delivered digests that showed only
+its questions (a digest that also quotes other targets is kept, and the plan says so). A
+problem of another target that named one of its questions as the earlier question goes back
+to "not linked yet". A target you watch stops being watched.
+
+`--everything` removes every record, the saved copies, run logs, delivered digests, replay
+runs and model-code scratch, empties `logs/`, and removes the broker trades you imported.
+What the scheduled jobs remembered about your sources (items already seen, digest lines)
+goes too, so a sweep may ask again about something still in your sources.
+
+Both keep what lets QuestionMe go on working: your settings and keys (a broker sign-in
+included; `questionme trades forget` removes it), exam results (about the model, not your
+data), the cost records the spend limits count (models, tokens and dollars, no content), a
+pause and the scheduler's clock, and the exports, bundles and backups you made. The database
+is compacted afterwards, so deleted rows do not linger in free pages or the write-ahead log
+(when the MCP server or the scheduler holds it busy, the rows are still deleted and SQLite
+reuses their pages). Nothing is deleted while a review of what you named is queued or
+running: wait for it, or cancel it with `questionme reviews <id> --cancel`.
 
 ## Bug reports
 
