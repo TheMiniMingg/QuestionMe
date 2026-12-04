@@ -27,7 +27,7 @@ from questionme.config.display import DisplaySettings
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
-from questionme.i18n import N_, tr
+from questionme.i18n import N_, list_sep, tr
 from questionme.schemas import QMModel
 
 if TYPE_CHECKING:
@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 
 SETTINGS_FILENAME = "settings.json"
 SETTINGS_FORMAT_VERSION = 1
+#: ``question_style``: at most this many entries, each at most this many characters.
+MAX_STYLE_LINES = 20
+MAX_STYLE_CHARS = 300
 
 
 class SettingsError(RuntimeError):
@@ -211,6 +214,11 @@ class Settings(QMModel):
     :mod:`questionme.config.priorities`."""
     display: DisplaySettings = Field(default_factory=DisplaySettings)
     """Language, theme, font, text size and spacing: see :mod:`questionme.config.display`."""
+    question_style: list[str] = Field(default_factory=list)
+    """How the user wants questions written, in their own words (for example "Name the
+    models and trades involved" or "Ask what a choice was meant to achieve"). Shown to the
+    steps that write questions, with what the user's answers and taps say; it shapes
+    wording and emphasis, never the rules on evidence and numbers."""
     connectors: dict[str, Any] = Field(default_factory=dict)
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
@@ -220,6 +228,24 @@ class Settings(QMModel):
     @classmethod
     def _valid_priorities(cls, value: list[Priority]) -> list[Priority]:
         return validate_priorities(value)
+
+    @field_validator("question_style")
+    @classmethod
+    def _valid_question_style(cls, value: list[str]) -> list[str]:
+        out: list[str] = []
+        for v in value:
+            line = " ".join(v.split())
+            if not line:
+                continue
+            if len(line) > MAX_STYLE_CHARS:
+                raise ValueError(
+                    f"question_style: each entry is at most {MAX_STYLE_CHARS} characters"
+                )
+            if line.lower() not in (o.lower() for o in out):
+                out.append(line)
+        if len(out) > MAX_STYLE_LINES:
+            raise ValueError(f"question_style: at most {MAX_STYLE_LINES} entries")
+        return out
 
     @field_validator("connectors")
     @classmethod
@@ -306,9 +332,45 @@ def load_settings(base: Path | None = None) -> Settings:
     try:
         return Settings.model_validate_json(raw)
     except ValidationError as exc:
+        unknown = sorted(
+            {
+                str(err["loc"][0])
+                for err in exc.errors()
+                if err["type"] == "extra_forbidden" and len(err["loc"]) == 1
+            }
+        )
+        newer = (
+            "\n"
+            + tr(
+                N_(
+                    "This version of QuestionMe ({version}) does not know {keys}. If a guide told "
+                    "you to add it, it may describe a newer version than yours: update QuestionMe "
+                    "(docs/install.md says how), or remove the setting."
+                )
+                if len(unknown) == 1
+                else N_(
+                    "This version of QuestionMe ({version}) does not know {keys}. If a guide told "
+                    "you to add them, it may describe a newer version than yours: update "
+                    "QuestionMe (docs/install.md says how), or remove the setting."
+                ),
+                version=_version(),
+                keys=list_sep().join(repr(k) for k in unknown),
+            )
+            if unknown
+            else ""
+        )
         raise SettingsError(
-            tr("{path} is not valid QuestionMe settings:", path=path) + f"\n{exc}{fix}"
+            tr("{path} is not valid QuestionMe settings:", path=path) + f"\n{exc}{newer}{fix}"
         ) from exc
+
+
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("questionme")
+    except PackageNotFoundError:
+        return tr("unknown version")
 
 
 def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:

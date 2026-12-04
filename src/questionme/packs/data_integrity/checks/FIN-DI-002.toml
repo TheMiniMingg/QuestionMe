@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values"]
-sources = ["pandas-series-sum", "polyzotis-et-al-2019"]
+sources = ["pandas-series-sum", "breck-et-al-2019", "numpy-nansum"]
 
 [applies_when]
 text = "Code aggregates, scores or ranks inputs where some values can be missing."
@@ -33,6 +33,7 @@ calcs = ["missing_rate", "rerun_with_missing_preserved"]
 [trigger]
 expr = "missing_becomes_zero and missing_rate > 0"
 text = "Missing inputs occur and the code turns them into zeros."
+basis = "Summing missing values gives 0 by default in pandas and NumPy, turning no data into zero [@pandas-series-sum] [@numpy-nansum]; any missing rate above 0 matters."
 
 [finding]
 pattern = "The code turns missing values into zero, and {missing_rate} of recent inputs are missing; the outputs that change when missing is kept as missing are in the evidence."

@@ -13,7 +13,7 @@ from typing import ClassVar, Self
 from pydantic import ConfigDict, Field, model_validator
 
 from questionme.schemas.common import Actor, Record, RecordId
-from questionme.schemas.question import QualitySignal, Question, QuestionStatus
+from questionme.schemas.question import QualitySignal, Question, QuestionKind, QuestionStatus
 
 
 class ResponseKind(StrEnum):
@@ -27,7 +27,8 @@ class ResponseKind(StrEnum):
     """Bad question; ``reason`` optional."""
     DEFER = "defer"
     ANSWER = "answer"
-    """A written answer or note; changes no state by itself."""
+    """A written answer or note. It changes no state by itself, except that it addresses an
+    open clarifying question (status ``addressed_no_action``)."""
     REOPEN = "reopen"
 
 
@@ -82,6 +83,14 @@ def apply_response(question: Question, response: Response) -> Question:
     update: dict[str, object] = {}
     if response.kind in STATUS_EFFECT:
         update["status"] = STATUS_EFFECT[response.kind]
+    elif (
+        response.kind is ResponseKind.ANSWER
+        and question.kind is QuestionKind.CLARIFYING
+        and question.status is QuestionStatus.OPEN
+    ):
+        # A clarifying question asks for context, so the answer is what addresses it; left
+        # open, it would sit in the list as if still unanswered.
+        update["status"] = QuestionStatus.ADDRESSED_NO_ACTION
     if response.kind is ResponseKind.GOOD_QUESTION:
         update["quality"] = QualitySignal.GOOD
     if not update:

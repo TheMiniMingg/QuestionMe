@@ -32,6 +32,7 @@ calcs = ["vintage_comparison"]
 [trigger]
 expr = "series_revised and not vintage_used"
 text = "The series is revised, and past dates hold today's revised values."
+basis = "Economic series are revised, so backtests need the vintage available on the decision date [@croushore-stark-2001] [@alfred]."
 
 [finding]
 pattern = "The series is revised after release and past dates hold today's revised values; the first-release values and typical revision are in the evidence."

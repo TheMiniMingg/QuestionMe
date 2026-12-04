@@ -173,3 +173,177 @@ authors = ["Antti Ilmanen"]
 year = 2011
 title = "Expected Returns: An Investor's Guide to Harvesting Market Rewards"
 venue = "John Wiley & Sons"
+
+[[source]]
+key = "sec-form-10q"
+kind = "regulator"
+year = 2026
+title = "Form 10-Q general instructions (filing deadlines by filer status)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/files/form10-q.pdf"
+
+[[source]]
+key = "sec-2026-semiannual-proposal"
+kind = "regulator"
+year = 2026
+title = "SEC proposes amendments to permit optional semiannual reporting by public companies (press release 2026-42, Release No. 33-11414)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/newsroom/press-releases/2026-42-sec-proposes-amendments-permit-optional-semiannual-reporting-public-companies"
+
+[[source]]
+key = "chen-velikov-2023"
+kind = "paper"
+authors = ["Andrew Y. Chen", "Mihail Velikov"]
+year = 2023
+title = "Zeroing in on the expected returns of anomalies"
+venue = "Journal of Financial and Quantitative Analysis 58(3): 968-1004"
+url = "https://www.federalreserve.gov/econres/feds/zeroing-in-on-the-expected-returns-of-anomalies.htm"
+
+[[source]]
+key = "frazzini-israel-moskowitz-2018"
+kind = "paper"
+authors = ["Andrea Frazzini", "Ronen Israel", "Tobias J. Moskowitz"]
+year = 2018
+title = "Trading costs"
+venue = "Working paper, SSRN 3229719"
+url = "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3229719"
+
+[[source]]
+key = "hou-xue-zhang-2015"
+kind = "paper"
+authors = ["Kewei Hou", "Chen Xue", "Lu Zhang"]
+year = 2015
+title = "Digesting anomalies: An investment approach"
+venue = "Review of Financial Studies 28(3): 650-705"
+
+[[source]]
+key = "aqr-data-library"
+kind = "docs"
+year = 2026
+title = "AQR Data Library: factor and style data sets"
+venue = "AQR Capital Management"
+url = "https://www.aqr.com/Insights/Datasets"
+
+[[source]]
+key = "jacobs-muller-2020"
+kind = "paper"
+authors = ["Heiko Jacobs", "Sebastian Müller"]
+year = 2020
+title = "Anomalies across the globe: Once public, no longer existent?"
+venue = "Journal of Financial Economics 135(1): 213-230"
+
+[[source]]
+key = "sandve-et-al-2013"
+kind = "paper"
+authors = ["Geir Kjetil Sandve", "Anton Nekrutenko", "James Taylor", "Eivind Hovig"]
+year = 2013
+title = "Ten simple rules for reproducible computational research"
+venue = "PLoS Computational Biology 9(10): e1003285"
+
+[[source]]
+key = "crsp-data-descriptions"
+kind = "docs"
+year = 2024
+title = "CRSP US Stock Database Data Descriptions Guide (PRC, CFACPR, CFACSHR)"
+venue = "Center for Research in Security Prices"
+url = "https://wrds-www.wharton.upenn.edu/documents/399/Data_Descriptions_Guide.pdf"
+
+[[source]]
+key = "lintner-1965"
+kind = "paper"
+authors = ["John Lintner"]
+year = 1965
+title = "The valuation of risk assets and the selection of risky investments in stock portfolios and capital budgets"
+venue = "Review of Economics and Statistics 47(1): 13-37"
+
+[[source]]
+key = "racine-2000"
+kind = "paper"
+authors = ["Jeff Racine"]
+year = 2000
+title = "Consistent cross-validatory model-selection for dependent data: hv-block cross-validation"
+venue = "Journal of Econometrics 99(1): 39-61"
+
+[[source]]
+key = "pbo-cran"
+kind = "docs"
+authors = ["Matt Barry"]
+year = 2022
+title = "pbo: Probability of Backtest Overfitting (R package)"
+venue = "CRAN"
+url = "https://cran.r-project.org/package=pbo"
+
+[[source]]
+key = "beaver-mcnichols-price-2007"
+kind = "paper"
+authors = ["William Beaver", "Maureen McNichols", "Richard Price"]
+year = 2007
+title = "Delisting returns and their effect on accounting-based market anomalies"
+venue = "Journal of Accounting and Economics 43(2-3): 341-368"
+
+[[source]]
+key = "deloitte-2026-semiannual"
+kind = "guide"
+year = 2026
+title = "Heads Up: SEC proposes optional semiannual reporting for public companies in lieu of quarterly reporting (May 8, 2026)"
+venue = "Deloitte"
+url = "https://dart.deloitte.com/USDART/home/publications/deloitte/heads-up/2026/sec-proposes-semi-annual-reporting"
+
+[[source]]
+key = "palomar-2025-portfolio"
+kind = "book"
+authors = ["Daniel P. Palomar"]
+year = 2025
+title = "Portfolio Optimization: Theory and Application (section 8.2, The seven sins of quantitative investing)"
+venue = "Cambridge University Press"
+url = "https://portfoliooptimizationbook.com/book/8.2-seven-sins.html"
+
+[[source]]
+key = "sec-reg-sho-key-points"
+kind = "regulator"
+year = 2022
+title = "Key Points About Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, investor publication"
+url = "https://www.sec.gov/investor/pubs/regsho.htm"
+
+[[source]]
+key = "davolio-2002"
+kind = "paper"
+authors = ["Gene D'Avolio"]
+year = 2002
+title = "The market for borrowing stock"
+venue = "Journal of Financial Economics 66(2-3): 271-306"
+
+[[source]]
+key = "drechsler-drechsler-2016"
+kind = "paper"
+authors = ["Itamar Drechsler", "Qingyi Freda Song Drechsler"]
+year = 2016
+title = "The shorting premium and asset pricing anomalies"
+venue = "NBER Working Paper 20282"
+url = "https://www.nber.org/papers/w20282"
+
+[[source]]
+key = "sp-dji-index-mathematics"
+kind = "docs"
+year = 2026
+title = "Index Mathematics Methodology"
+venue = "S&P Dow Jones Indices"
+url = "https://www.spglobal.com/spdji/en/methodology/article/index-mathematics-methodology"
+
+[[source]]
+key = "booth-fama-1992"
+kind = "paper"
+authors = ["David G. Booth", "Eugene F. Fama"]
+year = 1992
+title = "Diversification returns and asset contributions"
+venue = "Financial Analysts Journal 48(3): 26-32"
+
+[[source]]
+key = "cheng-madhavan-2009"
+kind = "paper"
+authors = ["Minder Cheng", "Ananth Madhavan"]
+year = 2009
+title = "The dynamics of leveraged and inverse exchange-traded funds"
+venue = "Journal of Investment Management 7(4): 43-62"
+url = "https://www.joim.com/the-dynamics-of-leveraged-and-inverse-exchange-traded-funds/"

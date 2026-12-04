@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["universe_and_survivorship"]
-sources = ["brown-et-al-1992-survivorship", "elton-gruber-blake-1996", "shumway-1997"]
+sources = ["brown-et-al-1992-survivorship", "elton-gruber-blake-1996", "shumway-1997", "beaver-mcnichols-price-2007"]
 
 [applies_when]
 text = "A backtest or study runs over a list of instruments chosen at some point in time (an index, a watch list, a screen)."
@@ -33,6 +33,7 @@ calcs = ["universe_rebuild"]
 [trigger]
 expr = "not universe_point_in_time or not delisted_included"
 text = "The universe is not point-in-time, or names that later failed are missing."
+basis = "Testing only today's survivors biases returns upward [@brown-et-al-1992-survivorship] [@elton-gruber-blake-1996], and delisting returns must be included [@shumway-1997] [@beaver-mcnichols-price-2007]."
 
 [finding]
 pattern = "The universe is point-in-time: {universe_point_in_time}. Later-delisted names included: {delisted_included}."

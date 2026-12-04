@@ -378,3 +378,27 @@ def test_reopens_and_fingerprint_round_trip_on_questions() -> None:
     again = Question.model_validate_json(q.model_dump_json())
     assert again == q
     assert again.reopens[0].by.kind is ActorKind.SYSTEM
+
+
+@pytest.mark.parametrize(
+    ("locator", "short"),
+    [
+        ("file:/Users/fake/code/backtest-repo", "backtest-repo"),
+        ("/Users/fake/notes/thesis.md", "thesis.md"),
+        ("git:/Users/fake/code/engine", "engine"),
+        ("~/qm-examples/trade-journal/", "trade-journal"),
+        ("fake-owner/fake-repo", "fake-owner/fake-repo"),
+        ("mcp:mingstreet/top_pick/NVDA", "mcp:mingstreet/top_pick/NVDA"),
+        ("https://fake.example", "fake.example"),
+        ("https://fake.example/report", "fake.example/report"),
+        ("https://fake.example/a/b/report.pdf", "fake.example/…/report.pdf"),
+    ],
+)
+def test_a_target_shows_a_short_name_unless_it_was_given_one(locator: str, short: str) -> None:
+    from questionme.schemas import Target, TargetKind
+
+    assert Target.create(TargetKind.OTHER, locator).short_name == short
+    assert Target.create(TargetKind.OTHER, locator, "My engine").short_name == "My engine"
+    long = Target.create(TargetKind.OTHER, "/x/" + "y" * 200)
+    assert len(long.short_name) == 80
+    assert long.short_name.endswith("…")

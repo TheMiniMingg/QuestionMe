@@ -1,6 +1,6 @@
 id = "math_numerical"
 name = "Linear algebra, calculus, optimization and numerical methods"
-version = "0.1.0"
+version = "0.3.0"
 domain = 30
 wave = 1
 check_prefix = "FIN-MN"

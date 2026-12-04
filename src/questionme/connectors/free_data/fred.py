@@ -69,6 +69,10 @@ FRED_BASE = f"https://{FRED_HOST}/fred"
 GRAPH_HOST = "fred.stlouisfed.org"
 GRAPH_CSV = f"https://{GRAPH_HOST}/graph/fredgraph.csv"
 _KEYLESS_PARAMS = frozenset({"start", "end", "limit"})
+#: What to do when the keyless route fails (it is a public download, not FRED's API).
+KEY_HINT = (
+    "A free FRED key uses FRED's API instead, which is steadier: `questionme setup --more-keys`."
+)
 #: FRED's published limit is 120 requests per minute; stay a little under it.
 FRED_REQUESTS_PER_SECOND = 1.8
 MAX_PAGE = 100_000
@@ -294,8 +298,20 @@ class FredConnector:
             raise ConnectorError(f"fred: {canon}: response too large")
         if resp.status_code == 404:
             raise ConnectorError(f"fred: {canon}: series not found")
+        if resp.status_code in (401, 403):
+            # Since about mid-2026 FRED refuses keyless downloads of some series.
+            raise ConnectorError(
+                f"fred: {canon}: FRED refused the download without a key (HTTP "
+                f"{resp.status_code}). {KEY_HINT}"
+            )
         if resp.status_code != 200:
             raise ConnectorError(scrub(f"fred: {canon}: HTTP {resp.status_code}"))
+        media = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+        if media in ("text/html", "application/xhtml+xml") or body.lstrip()[:1] == b"<":
+            raise ConnectorError(
+                f"fred: {canon}: series not found, or FRED is down for maintenance or "
+                f"refusing the download (it sent a web page, not the CSV). {KEY_HINT}"
+            )
         rows = parse_graph_csv(body, loc.series_id, canon)
         if "start" in p:
             rows = [r for r in rows if r["date"] >= p["start"]]

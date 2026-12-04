@@ -200,6 +200,18 @@ def test_decision_quality_ignores_zero_signs() -> None:
     ]
     out = run("process.decision_quality", {"decisions": ds})
     assert out["reviews_following_outcome_share"] == pytest.approx(1.0)
+    assert out["reviews_disagreeing"] == 1
+
+
+def test_decision_quality_reports_the_share_denominator() -> None:
+    # One graded call out of 20 where outcome and process disagree gives a share of 1.0;
+    # the count lets a check ask for enough such calls before reading the share.
+    ds = [{"expected_value": 5, "outcome": 10, "grade": "good"} for _ in range(19)]
+    ds.append({"expected_value": 5, "outcome": -10, "grade": "bad"})
+    out = run("process.decision_quality", {"decisions": ds})
+    assert out["reviews_total"] == 20
+    assert out["reviews_disagreeing"] == 1
+    assert out["reviews_following_outcome_share"] == pytest.approx(1.0)
 
 
 def test_tail_ratio_undefined_when_median_move_is_zero() -> None:

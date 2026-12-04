@@ -54,6 +54,31 @@ def normalize_locator(locator: str) -> str:
     return loc
 
 
+SHORT_NAME_MAX = 80
+
+
+def short_locator(locator: str) -> str:
+    """A locator shortened for display: ``file:/Users/me/code/backtest`` -> ``backtest``,
+    ``https://example.com/a/b/report`` -> ``example.com/…/report``. Others (``owner/repo``,
+    ``mcp:`` resources) are already short and are kept, up to :data:`SHORT_NAME_MAX`."""
+    from urllib.parse import urlsplit
+
+    loc = normalize_locator(locator)
+    out = loc
+    if loc.startswith(("http://", "https://")):
+        parts = urlsplit(loc)
+        segments = [s for s in parts.path.split("/") if s]
+        if len(segments) > 1:
+            out = f"{parts.netloc}/…/{segments[-1]}"
+        else:
+            out = parts.netloc + "".join(f"/{s}" for s in segments)
+    else:
+        path = loc.split(":", 1)[1] if loc.startswith(("file:", "git:")) else loc
+        if path.startswith(("/", "~", ".")) or (len(path) > 2 and path[1] == ":"):
+            out = path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] or loc
+    return out if len(out) <= SHORT_NAME_MAX else out[: SHORT_NAME_MAX - 1] + "…"
+
+
 class Target(Record):
     """Anything QuestionMe reviews: a trade idea, a position, an engine, a repo, a document.
 
@@ -74,6 +99,17 @@ class Target(Record):
     gate_state: GateState = GateState.UNKNOWN
     attributes: dict[str, JSONValue] = Field(default_factory=dict)
     updated_at: AwareDatetime = Field(default_factory=utcnow)
+
+    @property
+    def short_name(self) -> str:
+        """The name to show in lists, notifications and page titles.
+
+        The name you gave it, or else the telling part of its locator: a folder's or file's
+        own name rather than its whole path, a site's host and last path part.
+        """
+        if self.name != self.locator:
+            return self.name
+        return short_locator(self.locator)
 
     @staticmethod
     def stable_id_for(kind: TargetKind, locator: str) -> str:

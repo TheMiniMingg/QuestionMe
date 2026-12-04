@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["stochastic_processes"]
-sources = ["hamilton-1989", "norris-1997"]
+sources = ["hamilton-1989", "norris-1997", "hamilton-1994"]
 
 [applies_when]
 text = "A regime model, state machine or Markov chain drives decisions (risk-on or risk-off, trend or chop) with transition probabilities estimated from history."
@@ -33,6 +33,7 @@ calcs = ["markov_chain_stats"]
 [trigger]
 expr = "min_transitions_observed < 10 or transition_ci_width > 0.3"
 text = "Some state was left fewer than ten times, or a transition probability is very uncertain."
+basis = "Expected regime duration is one over the exit probability, so rare transitions are estimated poorly [@norris-1997] [@hamilton-1994, ch. 22] [@hamilton-1989]. Design choice: fewer than 10 observed transitions, or a transition-probability interval wider than 0.3."
 
 [finding]
 pattern = "Fewest exits from any state in the data: {min_transitions_observed}. Widest 95% interval on a transition probability: {transition_ci_width}."

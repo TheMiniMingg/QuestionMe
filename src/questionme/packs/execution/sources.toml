@@ -148,3 +148,261 @@ year = 2026
 title = "NYSE holidays and trading hours"
 venue = "New York Stock Exchange"
 url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "kissell-2013"
+kind = "book"
+authors = ["Robert Kissell"]
+year = 2013
+title = "The Science of Algorithmic Trading and Portfolio Management"
+venue = "Academic Press"
+
+[[source]]
+key = "cartea-jaimungal-penalva-2015"
+kind = "book"
+authors = ["Alvaro Cartea", "Sebastian Jaimungal", "Jose Penalva"]
+year = 2015
+title = "Algorithmic and High-Frequency Trading"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "chan-chung-johnson-1995"
+kind = "paper"
+authors = ["Kalok Chan", "Y. Peter Chung", "Herb Johnson"]
+year = 1995
+title = "The intraday behavior of bid-ask spreads for NYSE stocks and CBOE options"
+venue = "Journal of Financial and Quantitative Analysis 30(3): 329-346"
+
+[[source]]
+key = "nyse-mwcb-faq"
+kind = "exchange"
+year = 2026
+title = "Market-Wide Circuit Breakers FAQ (NYSE Rule 7.12)"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/publicdocs/nyse/NYSE_MWCB_FAQ.pdf"
+
+[[source]]
+key = "luld-plan"
+kind = "regulator"
+year = 2026
+title = "Plan to Address Extraordinary Market Volatility (Limit Up-Limit Down Plan)"
+venue = "National market system plan approved by the SEC"
+url = "https://luldplan.com/"
+
+[[source]]
+key = "cboe-hours-holidays"
+kind = "exchange"
+year = 2026
+title = "U.S. options hours and holidays, including early-close sessions"
+venue = "Cboe Global Markets"
+url = "https://www.cboe.com/about/hours/"
+
+[[source]]
+key = "nasdaq-holidays"
+kind = "exchange"
+year = 2026
+title = "Nasdaq Stock Market holiday schedule and early closes"
+venue = "Nasdaq"
+url = "https://www.nasdaqtrader.com/Trader.aspx?id=Calendar"
+
+[[source]]
+key = "hagstromer-norden-2013"
+kind = "paper"
+authors = ["Björn Hagströmer", "Lars Nordén"]
+year = 2013
+title = "The diversity of high-frequency traders"
+venue = "Journal of Financial Markets 16(4): 741-770"
+
+[[source]]
+key = "hirschey-2021"
+kind = "paper"
+authors = ["Nicholas Hirschey"]
+year = 2021
+title = "Do high-frequency traders anticipate buying and selling pressure?"
+venue = "Management Science 67(6): 3321-3345"
+
+[[source]]
+key = "foucault-kozhan-tham-2017"
+kind = "paper"
+authors = ["Thierry Foucault", "Roman Kozhan", "Wing Wah Tham"]
+year = 2017
+title = "Toxic arbitrage"
+venue = "Review of Financial Studies 30(4): 1053-1094"
+
+[[source]]
+key = "copeland-galai-1983"
+kind = "paper"
+authors = ["Thomas E. Copeland", "Dan Galai"]
+year = 1983
+title = "Information effects on the bid-ask spread"
+venue = "Journal of Finance 38(5): 1457-1469"
+
+[[source]]
+key = "sec-2021-staff-report-early-2021"
+kind = "regulator"
+year = 2021
+title = "Staff Report on Equity and Options Market Structure Conditions in Early 2021"
+venue = "US Securities and Exchange Commission"
+url = "https://www.sec.gov/files/staff-report-equity-options-market-struction-conditions-early-2021.pdf"
+
+[[source]]
+key = "finra-rn-21-23"
+kind = "regulator"
+year = 2021
+title = "Regulatory Notice 21-23: Best execution guidance for options, fixed income and payment for order flow"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/21-23"
+
+[[source]]
+key = "angel-harris-spatt-2015"
+kind = "paper"
+authors = ["James J. Angel", "Lawrence E. Harris", "Chester S. Spatt"]
+year = 2015
+title = "Equity trading in the 21st century: An update"
+venue = "Quarterly Journal of Finance 5(1): 1550002"
+
+[[source]]
+key = "nyse-auctions"
+kind = "exchange"
+year = 2026
+title = "NYSE opening and closing auctions"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/trade/auctions"
+
+[[source]]
+key = "sec-2026-luld-amendment-27"
+kind = "regulator"
+year = 2026
+title = "Order Granting Approval of the Twenty-Seventh Amendment to the LULD Plan to Establish Temporary Price Band Protections in Overnight Trading, Release No. 34-106042"
+venue = "U.S. Securities and Exchange Commission; 91 FR 51515 (August 10, 2026)"
+url = "https://www.govinfo.gov/content/pkg/FR-2026-08-10/html/2026-16201.htm"
+
+[[source]]
+key = "nyse-arca-rm-26-08"
+kind = "exchange"
+year = 2026
+title = "Regulatory Memo RM-26-08: Extended Hours Trading for Equities"
+venue = "NYSE Arca"
+url = "https://www.nyse.com/publicdocs/nyse/markets/nyse-arca/rule-interpretations/2026/Extended_Hours_Trading_(Arca_Equities)_(11.10.2026).pdf"
+
+[[source]]
+key = "cboe-luld-amendment-18"
+kind = "exchange"
+year = 2020
+title = "LULD Amendment 18 Update"
+venue = "Cboe Global Markets, Limit Up-Limit Down FAQ"
+url = "https://www.cboe.com/document/tech-spec/content/technical-specifications/cboe-limit-updown-faq/luld-amendment-18-update"
+
+[[source]]
+key = "nasdaq-utp-2019-09"
+kind = "exchange"
+year = 2019
+title = "UTP Vendor Alert #2019-9: LULD Plan Amendment 18"
+venue = "Nasdaq Trader"
+url = "https://www.nasdaqtrader.com/TraderNews.aspx?id=UTP2019-09"
+
+[[source]]
+key = "sec-2025-rule-605-extension"
+kind = "regulator"
+year = 2025
+title = "Disclosure of Order Execution Information: extension of compliance date, Release No. 34-104147"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/files/rules/final/2025/34-104147.pdf"
+
+[[source]]
+key = "sec-2026-rule-605-exemptions"
+kind = "regulator"
+year = 2026
+title = "Order Granting Limited Exemptions from Rule 605 of Regulation NMS and Modifying and Rescinding Certain Exemptions, Release No. 34-105136"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/files/rules/exorders/2026/34-105136.pdf"
+
+[[source]]
+key = "sec-2024-rule-605-release"
+kind = "regulator"
+year = 2024
+title = "Disclosure of Order Execution Information, final rule, Release No. 34-99679"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/files/rules/final/2024/34-99679.pdf"
+
+[[source]]
+key = "sec-rule-201-faq"
+kind = "regulator"
+year = 2026
+title = "Responses to Frequently Asked Questions Concerning Rule 201 of Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, Division of Trading and Markets"
+url = "https://www.sec.gov/divisions/marketreg/rule201faq.htm"
+
+[[source]]
+key = "ecfr-242-201"
+kind = "regulator"
+year = 2026
+title = "17 CFR 242.201: Circuit breaker (Regulation SHO Rule 201)"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-242/subject-group-ECFR1607681c7b4f78d/section-242.201"
+
+[[source]]
+key = "sec-reg-sho-key-points"
+kind = "regulator"
+year = 2022
+title = "Key Points About Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, investor publication"
+url = "https://www.sec.gov/investor/pubs/regsho.htm"
+
+[[source]]
+key = "investor-gov-t-plus-1-2024"
+kind = "regulator"
+year = 2024
+title = "New T+1 Settlement Cycle: What Investors Need To Know (Investor Bulletin)"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin"
+
+[[source]]
+key = "sec-t-plus-1-faq"
+kind = "regulator"
+year = 2024
+title = "Shortening the Securities Transaction Settlement Cycle: Frequently Asked Questions"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq"
+
+[[source]]
+key = "finra-rule-2265"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 2265: Extended Hours Trading Risk Disclosure"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/2265"
+
+[[source]]
+key = "finra-extended-hours-insight"
+kind = "regulator"
+year = 2026
+title = "Extended Hours Trading: Know the Facts"
+venue = "FINRA Investor Insights (December 2, 2026)"
+url = "https://www.finra.org/investors/insights/extended-hours-trading"
+
+[[source]]
+key = "sec-2026-tick-fee-extension"
+kind = "regulator"
+year = 2026
+title = "Statement of Chairman Paul S. Atkins on minimum pricing increments and access fee caps (June 11, 2026)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/newsroom/speeches-statements/atkins-statement-minimum-pricing-increments-access-fee-caps-061126"
+
+[[source]]
+key = "flextrade-2026-reg-nms"
+kind = "guide"
+authors = ["Ivy Schmerken"]
+year = 2026
+title = "SEC's broader Reg NMS overhaul could delay access fee, tick sizes"
+venue = "FlexTrade Systems"
+url = "https://flextrade.com/resources/secs-broader-reg-nms-overhaul-could-delay-access-fee-tick-sizes/"
+
+[[source]]
+key = "flextrade-2025-tick-delay"
+kind = "guide"
+authors = ["Ivy Schmerken"]
+year = 2025
+title = "Round-lots, odd-lots push forward, while SEC delays tick size and access fees"
+venue = "FlexTrade Systems"
+url = "https://flextrade.com/resources/round-lots-odd-lots-push-forward-while-sec-delays-tick-size-and-access-fees/"

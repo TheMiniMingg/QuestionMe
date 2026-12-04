@@ -76,20 +76,45 @@ def status(ctx: typer.Context) -> None:
                 if is_version_of(r.model, choice.model)
             ]
             best = max(results, key=lambda r: (r.passed, r.score), default=None)
-            line = tr("not taken") if best is None else _score(best)
+            line = tr("not taken") if best is None else _result_line(best)
             typer.echo(f"  {pack.id:<24} {line}")
     typer.echo("\n" + tr("Run them with: questionme exams run"))
 
 
-def _score(result: Any) -> str:
-    """``passed (17/20, needs 80%)``."""
+def _month_line(settings: Any) -> str:
+    """This month's recorded model spend against the monthly cap, which exams count toward."""
+    from questionme.models.client import SpendLedger, month_start
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    with Store.open() as store:
+        spent = SpendLedger(store).recorded_since(month_start(utcnow()))
+    cap = settings.spend.monthly_usd
+    if cap is None:
+        return tr("Model spend this month: {spent} (no monthly cap).", spent=f"${spent:.2f}")
     return tr(
+        "Model spend this month: {spent} of your {cap} cap, which exams count toward; if they "
+        "reach it, the rest stop and reviews wait for next month or a higher cap "
+        "(`spend.monthly_usd` in settings).",
+        spent=f"${spent:.2f}",
+        cap=f"${cap:.2f}",
+    )
+
+
+def _result_line(result: Any) -> str:
+    """``passed (17/20, needs 80%)``, and why a short run cannot pass."""
+    line = tr(
         "{state} ({correct}/{total}, needs {threshold})",
         state=tr("passed") if result.passed else tr("not passed"),
         correct=result.items_correct,
         total=result.items_total,
         threshold=f"{result.pass_threshold:.0%}",
     )
+    if not result.passed and not result.full_length:
+        line += tr(
+            "; a try-out: only a full run of {count} items can pass", count=result.items_required
+        )
+    return line
 
 
 class _GatedProvider:
@@ -121,7 +146,12 @@ def run(
         list[str] | None, typer.Argument(help="Pack ids to examine (default: every exam).")
     ] = None,
     items: Annotated[
-        int | None, typer.Option(min=1, max=200, help="Items per exam (default: the pack's).")
+        int | None,
+        typer.Option(
+            min=1,
+            max=200,
+            help="Items per exam (default: the pack's). Fewer is a try-out and cannot pass.",
+        ),
     ] = None,
     seed: Annotated[int | None, typer.Option(help="Seed for the generated items.")] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask before starting.")] = False,
@@ -134,6 +164,7 @@ def run(
     from questionme.exams.runner import ExamRunAborted, run_exam
     from questionme.models.base import ModelError
     from questionme.models.registry import build_client, build_provider
+    from questionme.schemas import utcnow
     from questionme.store import Store
 
     settings, choice = _review_choice()
@@ -147,6 +178,7 @@ def run(
             model=f"{choice.provider.value} {choice.model}",
         )
     )
+    typer.echo(_month_line(settings) + tr(" Each exam's cost is shown as it finishes."))
     if not yes and not typer.confirm(tr("Start?"), default=True):
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
@@ -160,20 +192,37 @@ def run(
     answered: set[str] = set()
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
+        run_started = utcnow()
         for p in packs:
             gated = _GatedProvider(client, choice.provider, inner)
+            pack_started = utcnow()
             try:
                 done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
             except ExamRunAborted as exc:
                 failed += 1
-                typer.echo(f"  {p.id:<24} " + tr("stopped: {error}", error=exc), err=True)
+                spent = client.ledger.recorded_since(pack_started)
+                typer.echo(
+                    f"  {p.id:<24} "
+                    + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
+                    err=True,
+                )
                 continue
             result = done.result.model_copy(update={"cost_record_ids": gated.cost_record_ids})
             store.exam_results.add(result)
             answered.add(result.model)
-            typer.echo(f"  {p.id:<24} {_score(result)}")
+            spent = client.ledger.recorded_since(pack_started)
+            typer.echo(
+                f"  {p.id:<24} "
+                + tr("{result}. Cost {cost}", result=_result_line(result), cost=f"${spent:.2f}")
+            )
+        spent = client.ledger.recorded_since(run_started)
     typer.echo(
-        "\n" + tr("Seed {seed}. Reviews now inspect the domains marked passed.", seed=run_seed)
+        "\n"
+        + tr(
+            "Spent {cost}. Seed {seed}. Reviews now inspect the domains marked passed.",
+            cost=f"${spent:.2f}",
+            seed=run_seed,
+        )
     )
     from questionme.interfaces.cli.commands.setup import answered_as_note
 

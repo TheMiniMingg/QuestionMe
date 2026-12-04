@@ -72,5 +72,59 @@ block in place and left its other `except` clauses unreachable; it was restructu
 OpenAI SDK reads non-streamed bodies inside its retry loop, so it is retried and reported as
 a transport failure already. The notes in #6 were checked not to fire for a dated version
 or the mock's own aliases. The stricter token counting in #1 at first read a count written
-as a whole float (`18.0`), which the old code accepted, as zero; it accepts those again. Tests were run with the fixes stashed: they fail, so they catch
-each finding. After the fixes: 4,537 passed, 3 skipped; ruff, ruff format and pyright clean.
+as a whole float (`18.0`), which the old code accepted, as zero; it accepts those again.
+Tests were run with the fixes stashed: they fail, so they catch each finding. After the
+fixes, rebased on main: 4,594 passed, 3 skipped; ruff, ruff format and pyright clean; CI
+green on Linux and macOS. Merged as #51.
+
+## Pass 2
+
+A fresh look at the same area from the other end: what the first real run will do in
+order (setup, the exams, then reviews), what it costs against the default caps, what a
+local model on a Mac gets, and what leaves the machine. Pass 1's fixes were checked again
+(below). Baseline: main at `568443e`.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 10 | Medium | Exam gating | Any run that reached 80% passed its domain for good, however short. `exams run --items 1` with one right answer switched a topic on, although the packs' exams are 10 to 32 questions long. | A pass needs a full-length run (the pack's `items_per_run`) or the private held-out set. Shorter runs are saved and shown as "a try-out: only a full run of N items can pass". `ExamResult` records `items_required`, and its check enforces the rule; results saved before it are unchanged. |
+| 11 | Medium | Cost (setup) | Setup counted only the exams not passed yet, but then started `exams run --yes` for every exam. Running setup again, as the README invites, paid for all of them again (about 435 questions) to fill one gap. | Setup passes the pack ids still to take. |
+| 12 | Medium | Cost (exams) | Exams count toward the monthly cap ($50 by default) and nothing said so or showed a figure. On a thinking model a full first run (about 435 calls) can plausibly take a large share of the month; once the cap is reached the remaining exams stop and every review is refused until the month ends. | `exams run` shows this month's spend against the cap before it starts, with what happens if exams reach it, then each exam's cost and the total. |
+| 13 | Medium | Local models | Ollama gives models a 4k-token context on computers with less than 24 GiB of GPU memory and its OpenAI-style API cannot raise it ("The OpenAI API does not have a way of setting the context size for a model", [OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility); "< 24 GiB VRAM: 4k context", [context length](https://docs.ollama.com/context-length), checked 2026-12-04). A review step's prompt plus 8,192 tokens of output room does not fit, so a local model on a typical Mac would work from a cut-down prompt. Nothing said so. | Setup prints how to raise it (`OLLAMA_CONTEXT_LENGTH=64000`, Ollama's own advice for agents and coding tools, or the app's slider) when the server is Ollama on this machine; README and `models-and-data.md` say it too. |
+| 14 | Low | Privacy | The OpenAI SDK fills `OpenAI-Organization` and `OpenAI-Project` from `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID`, and sent them to DeepSeek, OpenRouter or any other `openai_compatible` server (reproduced with a fake server). They are account ids, not keys, but they identify the user's OpenAI account to another company. | `openai_compatible` omits both headers; the `openai` provider still sends them to OpenAI. |
+| 15 | Low | Review steps | A refusal (`refusal`; OpenAI's `content_filter`) or a full context window (`model_context_window_exceeded`) was treated as invalid JSON and asked again with "that output was invalid", which cannot change either, cost a call, and ended with a misleading "did not validate". Opus 5.5's broader classifiers make refusals likelier than before. | The step fails at once and says the model declined, or that the prompt and answer filled the context. A cut-off answer is still asked again with twice the room. |
+| 16 | Low | Docs | A router's automatic choice (`openrouter/auto`) can never pass an exam (a run must come from one model version), and nothing said so. | `models-and-data.md` says to pick a fixed model, and describes the exam rules above. |
+
+### Logged, not changed
+
+| Area | Note |
+| --- | --- |
+| Exam passes | Any full-length pass counts for good: a later failed run of the same model version does not switch the domain off, and a failed exam can be re-run with new seeds until one passes. Pooling every full run's answers per model version would be the sturdier rule. A pass also outlives a new version of its pack: the pack audits of 2026-12-04 corrected some exam answers and moved packs to new versions, and a pass on the old exam would still count (no exam has been taken yet, so nothing is affected today). A design choice for MiniMe. |
+| OpenRouter cost | OpenRouter returns each call's cost (`usage.cost`, "Cost in credits"; its FAQ says "the base currency is US dollars", [FAQ](https://openrouter.ai/docs/faq)). It could replace the estimate for routed calls once a live run confirms the unit. |
+| `.localhost` | Names under `.localhost` count as this machine for `local_only` sources, as RFC 6761 reserves them. A resolver that answered them otherwise would defeat that; it needs the user to set such a URL. |
+| JSON-mode fallback | Any 400 or 422 from an `openai_compatible` server on a schema request is retried once in JSON mode, including one about prompt length: one wasted call before the error. |
+| Retry room near the end of a budget | A cut-off answer's retry with twice the room can be fitted back down to 4,096 tokens near the end of a review's budget (sweep 4's floor), so it may not help there. |
+| PR check | The GitHub PR check calls its provider directly, not through the model client, so it has no worst-case check before a call (the review's meter stops after the budget is spent, so it can go over by one call), no cost for a call lost in transit, and a model with no known price is costed at $0, where the client would use the high fallback. On Claude, as the private repo's check is set up, only the one-call overshoot applies (about $0.20 on Opus 5.5 against its $1). An `openai_compatible` PR-check model would need a price in the check's config before its budget could limit spend, which the config cannot take yet. |
+
+### Pass 1 checked again
+
+* #1: Gemini, xAI, OpenAI and no-total usage shapes re-run, and whole-float counts (fixed
+  before merge). #2: a priced answered name still wins; local servers stay free. #3: the
+  name after the last `/` is what is matched, so `google/gemini-...` and `openai/o4-mini`
+  are caught and `gpt-oss`, `grok` and `deepseek` are not. #4 and #5: three attempts, 2 then
+  5 seconds apart, then a costed transport failure. #6: no note for dated versions or the
+  mock. #7 to #9: unchanged on main.
+* Opus 5.5, the default: thinking is always on and medium effort by default; QuestionMe
+  sends no `thinking`, `tools`, `tool_choice` or sampling parameters, so none of its 400s
+  apply. Exam answers use a closed schema and go through the same rewrite.
+* Source policies: `local_only` content goes only to the mock or a loopback server.
+
+### Audit of the fixes
+
+Read back against the same docs. An assistant-turn change considered during the pass was
+dropped because the API rule behind it could not be confirmed in the docs. The tests were
+run with the source fixes stashed: 10 fail, one or more for each finding. The exam rule was
+checked against every pack (31 exams, 10 to 32 questions, 435 in all), and the private
+held-out path still passes. After the fixes, rebased on main: 4,628 passed, 3 skipped; ruff,
+ruff format and pyright clean.

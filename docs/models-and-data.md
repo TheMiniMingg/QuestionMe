@@ -74,7 +74,21 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   `frame` do not apply. A provider is set up on first use, so one missing its key fails only
   the calls routed to it.
 - **Endpoints.** Anthropic and OpenAI calls go to their official endpoints unless
-  settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored.
+  settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored. An
+  `openai_compatible` server never gets `OPENAI_API_KEY`, nor the `OpenAI-Organization` and
+  `OpenAI-Project` headers the SDK would fill from `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID`.
+- **Exams.** A pass needs a full-length run (the pack's `items_per_run`, 10 to 32 questions)
+  at 80%; `exams run --items N` with fewer is a try-out that is saved but cannot pass. Setup
+  takes only the exams not passed yet. `exams run` shows this month's spend against the cap
+  before it starts (exams count toward it) and what each exam cost. All answers in a run must
+  come from one model version, so a router's automatic choice (`openrouter/auto`) cannot
+  pass: pick a fixed model.
+- **Local servers need room.** A review step's prompt plus its 8,192 tokens of output room
+  must fit the model's context. Ollama gives models 4k tokens of context on computers with
+  less than 24 GiB of GPU memory and the OpenAI-style API cannot raise it, so start Ollama
+  with `OLLAMA_CONTEXT_LENGTH=64000` (its advice for agents and coding tools) or use the
+  context length slider in its settings; setup says so when it sees Ollama. In LM Studio,
+  check the context length a model is loaded with.
 - **Every call writes one cost record** with the exact model version, tokens (uncached,
   cached, cache writes, output), dollars and latency. Prices come from the built-in table
   (`models/pricing.py`, with its date and sources), or your overrides in `prices` (setup
@@ -113,12 +127,20 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 - **Answered under another name.** A cost is priced for the model that answered; when that
   name has no price (a router picked the model), the price for the model asked for is used
   and the cost is marked an estimate.
+- **Refusals.** A step the model declines (`refusal`, or OpenAI's `content_filter`), or whose
+  prompt and answer fill the model's context window, fails at once with that reason instead
+  of being asked again.
 - **Anthropic structured output.** The API takes a subset of JSON Schema (every object
   closed, no length or range limits, every value typed) and refuses anything else, so each
   step's schema is rewritten for it; the answer is still checked against the full schema.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
-  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.
+  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`. A policy also covers what a review
+  carries in from earlier ones (questions you answered, your answers, resumed work): an item
+  built from a source the policy keeps from this model is left out. Policies cover what a
+  review sends to its model. Questions you read through QuestionMe's MCP server go to the
+  app you connected it to, so with a model on your computer and a `local_only` source, read
+  those questions with `questionme open` instead.
 
 `questionme costs` shows spend by model for this month (or `--month 2026-11`, `--all`,
 `--review <id>`) and the most recent calls with their cost.

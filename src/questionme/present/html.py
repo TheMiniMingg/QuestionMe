@@ -120,6 +120,9 @@ def question_fragment(question: Question, *, expand: bool = False) -> str:
     q = question
     chips = [f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}</span>']
     chips += [f'<span class="chip">{_e(term(c))}</span>' for c in q.categories]
+    chips += [
+        f'<span class="chip">{_e(tr("your priority: {name}", name=p))}</span>' for p in q.priorities
+    ]
     chips += [f'<span class="chip">{_e(term(d))}</span>' for d in q.domains]
     rows = [
         (tr("Why it matters"), q.why_it_matters),

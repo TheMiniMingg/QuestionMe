@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["market_structure", "hft_latency_queue"]
-sources = ["glosten-milgrom-1985", "brogaard-hendershott-riordan-2014", "harris-2003"]
+sources = ["glosten-milgrom-1985", "brogaard-hendershott-riordan-2014", "harris-2003", "copeland-galai-1983"]
 
 [applies_when]
 text = "Passive limit orders are used, and their fills are counted as good executions because they were at or inside the spread."
@@ -32,6 +32,7 @@ calcs = ["markouts"]
 [trigger]
 expr = "passive_fills >= 10 and not markout_measured"
 text = "There are enough passive fills to measure adverse selection, and nobody has."
+basis = "Passive fills suffer adverse selection, measured by markouts [@glosten-milgrom-1985] [@copeland-galai-1983] [@brogaard-hendershott-riordan-2014]. Design choice: 10 passive fills before markouts are expected."
 
 [finding]
 pattern = "{passive_fills} passive fills exist and markouts were not measured; the average move after each fill is in the evidence."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["evidence_and_falsifiability", "assumptions"]
-sources = ["popper-1959-logic", "tetlock-2015-superforecasting", "klein-2007-premortem"]
+sources = ["popper-1959-logic", "tetlock-2015-superforecasting", "klein-2007-premortem", "thornton-sep-popper", "kent-1964-estimative"]
 
 [applies_when]
 text = "The target is a forward-looking call: a trade thesis, a forecast, an engine signal, a research hypothesis."
@@ -31,6 +31,7 @@ steps = [
 [trigger]
 expr = "not has_invalidation_condition or not has_time_frame"
 text = "The call has no observable outcome that would count against it, or no date to judge it by."
+basis = "A claim no outcome could contradict cannot be tested [@popper-1959-logic] [@thornton-sep-popper], and forecasts need a stated outcome and time frame to be scored [@tetlock-2015-superforecasting] [@kent-1964-estimative]."
 
 [finding]
 pattern = "Written invalidation condition found: {has_invalidation_condition}. Time frame found: {has_time_frame}."

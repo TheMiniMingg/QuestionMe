@@ -826,9 +826,6 @@ MESSAGES: dict[str, str] = {
         "mock（仅用于测试和演示：不会提出有用的问题）"
     ),
     "none stored": "未保存",
-    " (fine if you signed in another way or the server needs none)": (
-        "（如果你已用其他方式登录，或服务器不需要密钥，则没有问题）"
-    ),
     "only in {where}: background reviews and Claude's apps start without your shell's "
     "environment, so they cannot see it": (
         "只存在于{where}：后台评审和 Claude 应用启动时不会带上你的 shell 环境，所以看不到它"
@@ -987,10 +984,6 @@ MESSAGES: dict[str, str] = {
     ),
     "Start?": "开始吗？",
     "Run `questionme setup` to add the key.": "运行 `questionme setup` 添加密钥。",
-    "stopped: {error}": "已停止：{error}",
-    "Seed {seed}. Reviews now inspect the domains marked passed.": (
-        "随机种子 {seed}。评审现在会检查标为已通过的领域。"
-    ),
     "no exam for {packs} (exams: {known})": "没有 {packs} 的能力测验（现有测验：{known}）",
     "Review model: {model}": "评审模型：{model}",
     "not taken": "未参加",
@@ -1128,9 +1121,7 @@ MESSAGES: dict[str, str] = {
     ),
     "Not installed.": "未安装。",
     "loaded": "已加载",
-    "launchctl bootstrap failed: {error}": "launchctl bootstrap 失败：{error}",
     "enabled": "已启用",
-    "systemctl failed: {error}": "systemctl 失败：{error}",
     "scheduling is not supported on {platform} yet (macOS and Linux are)": (
         "暂不支持在 {platform} 上定时运行（支持 macOS 和 Linux）"
     ),
@@ -1557,4 +1548,132 @@ MESSAGES: dict[str, str] = {
     "database schema v{current} is newer than this QuestionMe (v{latest}); upgrade QuestionMe": (
         "数据库结构版本 v{current} 比当前 QuestionMe 支持的版本（v{latest}）新；请升级 QuestionMe"
     ),
+    # Merged from main: settings versions, exam costs, labels, keychain copy, scheduler fixes
+    "This version of QuestionMe ({version}) does not know {keys}. If a guide told you to add "
+    "it, it may describe a newer version than yours: update QuestionMe (docs/install.md says "
+    "how), or remove the setting.": (
+        "当前版本的 QuestionMe（{version}）不认识 {keys}。如果是某份指南让你添加的，"
+        "它说的可能是比你更新的版本：请升级 QuestionMe（方法见 docs/install.md），或删除这项设置。"
+    ),
+    "This version of QuestionMe ({version}) does not know {keys}. If a guide told you to add "
+    "them, it may describe a newer version than yours: update QuestionMe (docs/install.md "
+    "says how), or remove the setting.": (
+        "当前版本的 QuestionMe（{version}）不认识 {keys}。如果是某份指南让你添加的，"
+        "它说的可能是比你更新的版本：请升级 QuestionMe（方法见 docs/install.md），或删除这些设置。"
+    ),
+    "unknown version": "未知版本",
+    "no code": "没有返回授权码",
+    "; a try-out: only a full run of {count} items can pass": (
+        "；这是试测：只有完整跑完 {count} 道题才能通过"
+    ),
+    " Each exam's cost is shown as it finishes.": "每项测验完成时会显示它的花费。",
+    "stopped: {error}. Cost {cost}": "已停止：{error}。花费 {cost}",
+    "{result}. Cost {cost}": "{result}。花费 {cost}",
+    "Spent {cost}. Seed {seed}. Reviews now inspect the domains marked passed.": (
+        "共花费 {cost}。随机种子 {seed}。评审现在会检查标为已通过的领域。"
+    ),
+    "Model spend this month: {spent} (no monthly cap).": "本月模型花费：{spent}（未设每月上限）。",
+    "Model spend this month: {spent} of your {cap} cap, which exams count toward; if they "
+    "reach it, the rest stop and reviews wait for next month or a higher cap "
+    "(`spend.monthly_usd` in settings).": (
+        "本月模型花费：{spent}，每月上限 {cap}，能力测验也计入其中；达到上限后，"
+        "其余测验会停止，评审要等到下个月或提高上限后才能继续（设置中的 `spend.monthly_usd`）。"
+    ),
+    "labels: {labels}": "标签：{labels}",
+    "about {name}": "评审对象：{name}",
+    "About: {name}": "评审对象：{name}",
+    "your priority: {name}": "你的优先事项：{name}",
+    "SEC contact: {name} <{email}>, from your git settings. SEC EDGAR receives it with every "
+    "lookup (the SEC asks automated clients for one). Change it with --sec-name and "
+    "--sec-email.": (
+        "SEC 联系人：{name} <{email}>，取自你的 git 设置。每次查询 SEC EDGAR 都会附带它"
+        "（SEC 要求自动化客户端提供联系人）。可用 --sec-name 和 --sec-email 更改。"
+    ),
+    "Note: Ollama gives models a 4k-token context on computers with less than 24 GiB of GPU "
+    "memory, too small for a review step's prompt and answer. Raise it to at least 64000, "
+    "Ollama's advice for agents and coding tools: start Ollama with `OLLAMA_CONTEXT_LENGTH="
+    "64000 ollama serve`, or use the context length slider in the Ollama app's settings.": (
+        "注意：在 GPU 显存小于 24 GiB 的电脑上，Ollama 只给模型 4k token 的上下文，"
+        "装不下一个评审步骤的提示词和回答。请至少调到 64000（Ollama 对智能体和编程工具的建议）："
+        "用 `OLLAMA_CONTEXT_LENGTH=64000 ollama serve` 启动 Ollama，"
+        "或在 Ollama 应用的设置中拖动上下文长度滑块。"
+    ),
+    "the background scheduler and Claude's apps cannot see it": (
+        "后台调度程序和 Claude 应用都看不到它"
+    ),
+    "Note: {unseen}. To fix: {command}": "注意：{unseen}。解决方法：{command}",
+    "It is only in your shell, so {unseen}. Keep a copy in the system keychain?": (
+        "它只存在于你的 shell 中，所以{unseen}。要在系统钥匙串中保存一份副本吗？"
+    ),
+    "Model key: copied to the system keychain ({keychain}).": (
+        "模型密钥：已复制到系统钥匙串（{keychain}）。"
+    ),
+    "Model key NOT copied: {error}": "模型密钥未复制：{error}",
+    "none stored, and {host} is not on this computer, so it most likely needs one": (
+        "未保存，而 {host} 不在这台电脑上，所以很可能需要密钥"
+    ),
+    "none stored (a server on this computer usually needs none)": (
+        "未保存（本机上的服务器通常不需要密钥）"
+    ),
+    " (fine if you signed in with `ant auth login`)": (
+        "（如果你已用 `ant auth login` 登录，则没有问题）"
+    ),
+    "in the system keychain (your {where} is used first where it is set)": (
+        "在系统钥匙串中（设置了{where}时会优先使用它）"
+    ),
+    "installed, but {agent} has not loaded it, so it does not run": (
+        "已安装，但 {agent} 没有加载它，所以不会运行"
+    ),
+    "questionme schedule install (it shows why it could not load)": (
+        "questionme schedule install（会显示无法加载的原因）"
+    ),
+    " Skipped until this model passes their exam: {domains}.": (
+        "在这个模型通过相应能力测验之前跳过：{domains}。"
+    ),
+    "This model may ask only about topics whose exam it has passed. `questionme exams` shows "
+    "where each stands (setup may still be running them); `questionme exams run` takes them.": (
+        "这个模型只能就已通过能力测验的领域提问。`questionme exams` 显示各领域的进度"
+        "（设置可能仍在后台运行测验）；`questionme exams run` 进行测验。"
+    ),
+    "launchctl bootstrap failed: {error}. {fix}": "launchctl bootstrap 失败：{error}。{fix}",
+    "systemctl failed: {error}. {fix}": "systemctl 失败：{error}。{fix}",
+    "Check that System Settings > General > Login Items & Extensions lets it run in the "
+    "background (it may be listed as python3), then run `questionme schedule install`": (
+        "请在“系统设置 > 通用 > 登录项与扩展”中确认允许它在后台运行（它可能显示为 python3），"
+        "然后运行 `questionme schedule install`"
+    ),
+    "Then run `questionme schedule install`": "然后运行 `questionme schedule install`",
+    "This system has no systemd user services, so run `questionme schedule tick` every 5 "
+    "minutes another way (cron, for example)": (
+        "这个系统没有 systemd 用户服务，请用其他方式（例如 cron）每 5 分钟运行一次 "
+        "`questionme schedule tick`"
+    ),
+    "It needs a systemd user session: log in normally (not over plain SSH), or run "
+    "`loginctl enable-linger $USER`, then run `questionme schedule install`": (
+        "它需要 systemd 用户会话：请正常登录（不要只通过 SSH），或运行 "
+        "`loginctl enable-linger $USER`，然后运行 `questionme schedule install`"
+    ),
+    "exit status {code}": "退出状态 {code}",
+    # Text QuestionMe itself writes into a question (in the question's language)
+    "You marked this as addressed, needs work on {when}: {text}": (
+        "你在 {when} 把这个问题标为“已处理，仍需跟进”：{text}"
+    ),
+    " Your note: {note}": "你的备注：{note}",
+    'What is the fix for "{original}", and what will show that it worked?': (
+        "“{original}”的修复方案是什么？怎样能确认它奏效了？"
+    ),
+    "You marked the original question as needing work on {when}": (
+        "你在 {when} 把原问题标为仍需跟进"
+    ),
+    "Only you know what fix is planned. QuestionMe rechecks the target once it changes.": (
+        "只有你知道打算怎么修复。评审对象有变化后，QuestionMe 会重新检查。"
+    ),
+    "Found: {summary}": "已查明：{summary}",
+    "Looked for a way to check it with its tools: {note}": ("尝试过用自己的工具核查：{note}"),
+    "An answer from you.": "需要你的回答。",
+    "Its tools established the problem (see what was checked); what to do about it is the "
+    "user's judgement.": (
+        "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"
+    ),
+    "Its tools could not settle it.": "QuestionMe 的工具无法查明这一点。",
 }

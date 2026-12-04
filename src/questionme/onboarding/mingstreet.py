@@ -8,6 +8,7 @@ token lives in the keychain (``connectors.oauth``). The read allowlist is the pr
 
 from __future__ import annotations
 
+import contextlib
 import re
 import subprocess
 from collections.abc import Callable, Sequence
@@ -40,13 +41,19 @@ def detect_url(*, claude: str | None = None, run: Runner = _run) -> str | None:
         return None
     if out.returncode != 0:
         return None
+    found: list[tuple[int, str]] = []
     for line in out.stdout.splitlines():
         if SERVER_NAME not in line.lower():
             continue
-        found = _URL.search(line)
-        if found:
-            return found.group(0).rstrip(".,;:")
-    return None
+        url = _URL.search(line)
+        if url is None:
+            continue
+        # A server named exactly Mingstreet wins over one that only has the word in its
+        # name (``mingstreet-dev``) or its address.
+        name = line.split(": ", 1)[0].strip().lower().removeprefix("claude.ai ").strip()
+        rank = 0 if name == SERVER_NAME else 1 if SERVER_NAME in name else 2
+        found.append((rank, url.group(0).rstrip(".,;:")))
+    return min(found, key=lambda f: f[0])[1] if found else None
 
 
 def supported(settings: Any) -> bool:
@@ -100,9 +107,19 @@ def signed_in(cfg: McpServerConfig) -> bool:
     if cfg.auth != "oauth":
         return True
     try:
-        return TokenStore(cfg.name, KeychainKeyValue()).signed_in()
+        return TokenStore(cfg.name, KeychainKeyValue(), url=cfg.url).signed_in()
     except Exception:
         return False
+
+
+def forget_sign_in(cfg: McpServerConfig) -> None:
+    """Drop the stored sign-in for ``cfg``'s server name (its address changed): the old
+    server's token must never be sent to a new address."""
+    from questionme.connectors.oauth import KeychainKeyValue, TokenStore
+
+    # Nothing stored, or no keychain: nothing to forget.
+    with contextlib.suppress(Exception):
+        TokenStore(cfg.name, KeychainKeyValue()).forget()
 
 
 async def check(cfg: McpServerConfig) -> str:

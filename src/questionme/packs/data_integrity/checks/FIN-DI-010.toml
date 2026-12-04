@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values"]
-sources = ["brownlees-gallo-2006", "polyzotis-et-al-2019"]
+sources = ["brownlees-gallo-2006", "breck-et-al-2019", "barndorff-nielsen-et-al-2009-cleaning"]
 
 [applies_when]
 text = "Prices, volumes or quotes from a feed drive signals or displays."
@@ -32,6 +32,7 @@ calcs = ["bad_tick_scan"]
 [trigger]
 expr = "not range_checks_exist and outliers_found > 0"
 text = "Likely bad values exist and nothing checks values before use."
+basis = "High-frequency data contain bad ticks that must be filtered [@brownlees-gallo-2006] [@barndorff-nielsen-et-al-2009-cleaning]."
 
 [finding]
 pattern = "{outliers_found} likely bad values found in recent data, and no range check runs before use; each is listed with the signals it touched."

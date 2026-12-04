@@ -128,3 +128,28 @@ def test_no_tap_ever_marks_evidence(kind: ResponseKind, who: Actor) -> None:
         note = "FAKE note" if kind is ResponseKind.ANSWER else None
         service.respond(store, q.id, kind, responder=who, note=note)
         assert [e.model_dump() for e in store.evidence.find()] == before
+
+
+def test_a_follow_up_is_written_in_the_language_questions_are_written_in() -> None:
+    """The follow-up is a question QuestionMe writes itself, so it follows the question
+    language setting, whatever language the response came in through (Claude's is English)."""
+    from questionme.config.display import DisplaySettings, save_display
+    from questionme.i18n import tr_in
+
+    save_display(DisplaySettings(question_language="zh-CN"))
+    with Store.open() as store:
+        q, _ = stored(store)
+        result = service.respond(store, q.id, ResponseKind.THUMBS_DOWN, responder=ME, note="n")
+    follow = result.follow_up
+    assert follow is not None
+    original = " ".join(q.text.split())
+    template = 'What is the fix for "{original}", and what will show that it worked?'
+    assert follow.text == tr_in("zh-CN", template, original=original)
+    when = result.response.created_at.date().isoformat()
+    marked = tr_in("zh-CN", "You marked this as addressed, needs work on {when}: {text}",
+                   when=when, text=q.text)  # fmt: skip
+    assert follow.why_it_matters.startswith(marked)
+    assert follow.why_tools_cannot_answer == tr_in(
+        "zh-CN",
+        "Only you know what fix is planned. QuestionMe rechecks the target once it changes.",
+    )

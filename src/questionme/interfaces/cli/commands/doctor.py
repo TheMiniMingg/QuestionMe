@@ -24,8 +24,9 @@ def doctor(
     import json
 
     from questionme.onboarding.doctor import Context, run_checks, worst
+    from questionme.schedule.install import loaded
 
-    checks = run_checks(Context(online=online))
+    checks = run_checks(Context(online=online, scheduler_loaded=loaded))
     if as_json:
         typer.echo(
             json.dumps(

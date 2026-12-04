@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["lookahead_and_timing"]
-sources = ["lopez-de-prado-2018", "sec-form-10k", "croushore-stark-2001", "alfred"]
+sources = ["lopez-de-prado-2018", "sec-form-10k", "sec-form-10q", "croushore-stark-2001", "alfred"]
 
 [applies_when]
 text = "A backtest or replay simulates decisions using time-varying inputs (prices, fundamentals, economic data, signals, news)."
@@ -39,6 +39,7 @@ calcs = ["availability_timing_test"]
 [trigger]
 expr = "inputs_checked > 0 and (inputs_without_availability_time > 0 or inputs_available_after_decision > 0)"
 text = "Some inputs have no availability timestamp, or became available after the decision that used them."
+basis = "An input can be used only after its publication time; filings arrive weeks after period end and data are revised [@sec-form-10k] [@sec-form-10q] [@croushore-stark-2001] [@lopez-de-prado-2018]. Any input without an availability time, or available after the decision, is look-ahead."
 
 [finding]
 pattern = "Of {inputs_checked} inputs, {inputs_available_after_decision} became available after the decisions that used them and {inputs_without_availability_time} have no availability time; the rerun with availability-shifted inputs is in the evidence."

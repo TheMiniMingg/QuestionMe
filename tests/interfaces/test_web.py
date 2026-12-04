@@ -153,6 +153,51 @@ def test_respond_needs_the_form_token_and_saves_the_users_own_tap(server) -> Non
     assert "Saved: thumbs up." in page
 
 
+def test_a_browser_tap_carries_the_pages_own_origin(server) -> None:
+    """Under `Referrer-Policy: no-referrer` a browser sends `Origin: null` with every form
+    POST (Fetch standard), so the Origin check refused every tap on the page. The policy
+    must let a same-origin form send its own origin; `null` itself stays refused."""
+    q, _rv = stored()
+    client, app, url = server
+    client.login(url)
+    _, headers, _ = client.request("GET", "/")
+    assert headers["referrer-policy"] == "same-origin"
+    form = {"question_id": q.id, "kind": "thumbs_up", "back": "/", "csrf": app.csrf}
+    assert client.request("POST", "/respond", form, {"Origin": "null"})[0] == 403
+    own = {"Origin": f"http://{client.host}"}
+    assert client.request("POST", "/respond", form, own)[0] == 303
+    with Store.open() as store:
+        assert store.questions.require(q.id).status is QuestionStatus.ADDRESSED_NO_ACTION
+
+
+def test_a_review_page_says_what_it_did_not_inspect_and_why(server) -> None:
+    """A review with no questions because the model has not passed the exams must say so,
+    not just show "Questions (0)"."""
+    from questionme.schemas import Coverage, Domain
+
+    _q, rv = stored()
+    with Store.open() as store:
+        store.reviews.update(
+            rv.model_copy(
+                update={
+                    "question_ids": [],
+                    "coverage": Coverage(
+                        not_inspected=[Domain.VALUATION, Domain.DERIVATIVES],
+                        not_examined=[Domain.VALUATION],
+                    ),
+                }
+            )
+        )
+    client, _, url = server
+    client.login(url)
+    _, _, page = client.request("GET", f"/reviews/{rv.id}")
+    assert "Not inspected or not finished: valuation, derivatives." in page
+    assert "Skipped until this model passes their exam: valuation." in page
+    assert "questionme exams run" in page
+    _, _, home = client.request("GET", "/")
+    assert "About: Fake engine" in home
+
+
 def test_answer_needs_text_and_dismiss_keeps_its_reason(server) -> None:
     q, _ = stored()
     client, app, url = server

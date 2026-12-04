@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["time_series"]
-sources = ["granger-newbold-1974", "engle-granger-1987", "dickey-fuller-1979"]
+sources = ["granger-newbold-1974", "engle-granger-1987", "dickey-fuller-1979", "phillips-1986"]
 
 [applies_when]
 text = "A relationship, hedge ratio or signal is estimated by regressing one price level, index level or other trending series on another."
@@ -39,6 +39,7 @@ calcs = ["adf_test", "engle_granger_test", "ols_regression"]
 [trigger]
 expr = "levels_regressed and residual_adf_pvalue > 0.10 and r_squared > 0.2"
 text = "Levels are regressed on levels with a sizeable fit, and the residuals look non-stationary."
+basis = "Regressions of non-stationary levels give spurious fits; the residuals must be stationary [@granger-newbold-1974] [@phillips-1986] [@engle-granger-1987]. Design choice: residual unit-root p-value above 0.10 (cannot reject a unit root even at 10%) together with R-squared above 0.2."
 
 [finding]
 pattern = "The regression is in levels with R-squared {r_squared}, but its residuals fail a cointegration test (p = {residual_adf_pvalue}), so nothing shows the series are tied together."

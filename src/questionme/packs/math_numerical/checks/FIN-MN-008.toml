@@ -33,6 +33,7 @@ calcs = ["float_comparison_scan", "decimal_reconciliation"]
 [trigger]
 expr = "float_equality_comparisons > 0 or reconciliation_error_cents >= 1"
 text = "Computed floats are compared for equality, or float money totals drift by a cent or more."
+basis = "Binary floating point cannot represent most decimal fractions and equality tests on floats are unreliable [@goldberg-1991] [@ieee-754-2019] [@python-decimal]. Any float equality comparison, or a reconciliation error of 1 cent or more, asks."
 
 [finding]
 pattern = "Equality tests on computed floats: {float_equality_comparisons}. Largest gap between float and exact decimal totals (cents): {reconciliation_error_cents}."

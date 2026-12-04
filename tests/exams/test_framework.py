@@ -252,7 +252,7 @@ def test_run_against_the_mock_provider(tmp_path: Path) -> None:
     assert run.result.passed
     assert run.result.items_correct == 6
     assert run.result.model == "mock-1.0.0"
-    assert run.result.pack_ref == "core_reasoning@0.1.0"
+    assert run.result.pack_ref == load_pack(CORE).ref
     assert len(run.result.cost_record_ids) == 6
 
     blank = asyncio.run(run_exam(exam, MockProvider(), "mock", seed=7))
@@ -269,6 +269,32 @@ def test_run_against_the_mock_provider(tmp_path: Path) -> None:
     )
     assert held.result.held_out
     assert held.result.items_total == 2
+
+
+def test_a_shorter_run_is_a_try_out_and_cannot_pass(tmp_path: Path) -> None:
+    """Focused model audit, pass 2: ``exams run --items 1`` with one right answer used to
+    switch the domain on for good, on one or two lucky answers."""
+    exam = build_exam(make_pack(tmp_path), InProcessRunner())
+    assert exam is not None
+    assert exam.items_per_run == 6
+    keys = iter([oracle(i.expected) for i in exam.generate(7, 2)])
+    short = asyncio.run(
+        run_exam(exam, MockProvider(responder=lambda _r: next(keys)), "mock", seed=7, n=2)
+    )
+    assert short.result.items_correct == 2 == short.result.items_total
+    assert not short.result.passed
+    # A held-out set from the private repo is as long as it is, and can pass.
+    held_keys = iter([oracle(i.expected) for i in short.items])
+    held = asyncio.run(
+        run_exam(
+            exam,
+            MockProvider(responder=lambda _r: next(held_keys)),
+            "mock",
+            seed=7,
+            items=short.items,
+        )
+    )
+    assert held.result.passed
 
 
 def test_parse_answer() -> None:

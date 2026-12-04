@@ -81,15 +81,22 @@ def _ols(i: OLSInput):
     else:
         res = model.fit()
     ci = np.asarray(res.conf_int(alpha=1 - i.confidence))
+    # An exact fit (a constant y, or y a straight combination of the x) leaves residuals of
+    # rounding size, which would give t-statistics near 1e16: they are undefined instead.
+    exact = math.sqrt(max(float(res.scale), 0.0)) <= 1e-9 * max(float(np.abs(y).mean()), 1e-300)
+
+    def inferential(value: float) -> float | None:
+        return None if exact else finite(value)
+
     coefs = [
         Coefficient(
             name=n,
             estimate=float(res.params[j]),
-            std_error=finite(res.bse[j]),
-            t_stat=finite(res.tvalues[j]),
-            p_value=finite(res.pvalues[j]),
-            lower=finite(ci[j, 0]),
-            upper=finite(ci[j, 1]),
+            std_error=inferential(res.bse[j]),
+            t_stat=inferential(res.tvalues[j]),
+            p_value=inferential(res.pvalues[j]),
+            lower=inferential(ci[j, 0]),
+            upper=inferential(ci[j, 1]),
         )
         for j, n in enumerate(names)
     ]
@@ -99,6 +106,11 @@ def _ols(i: OLSInput):
         for j in range(start, xm.shape[1]):
             vif[names[j]] = finite(variance_inflation_factor(xm, j))
     warnings = small_sample_warning(y.size)
+    if exact:
+        warnings.append(
+            "y is fitted exactly (no residual variation), so standard errors, t-statistics "
+            "and p-values are undefined."
+        )
     if any(v is not None and v > 10 for v in vif.values()):
         warnings.append(
             "A variance inflation factor above 10: regressors are collinear, so "

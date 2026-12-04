@@ -57,6 +57,19 @@ SECRET_NAME_PATTERNS: tuple[str, ...] = (
     "*.kdbx",
     "*.keychain",
     "*.keychain-db",
+    # Tokens, passwords and keys under names that do not say "secret".
+    "token.json",
+    ".pgpass",
+    ".htpasswd",
+    ".boto",
+    "kubeconfig",
+    "*.kubeconfig",
+    "*.tfstate",
+    "*.tfstate.*",
+    "*.tfvars",
+    "*.ovpn",
+    "*.p8",
+    "*.ppk",
 )
 
 #: Folder names never entered (git internals can hold tokens; the rest is noise).

@@ -461,8 +461,13 @@ def seasonal_check(inputs: SeasonalInput) -> SeasonalOutput:
     c = float(ch[-1])
     share = finite(s / c) if c != 0 else None
     warnings = []
-    if share is not None and abs(share) > 0.3:
+    if share is not None and share > 0.3:
         warnings.append("The usual seasonal move explains much of this change.")
+    elif share is not None and share < -0.3:
+        warnings.append(
+            "The change runs against the usual seasonal move, so the seasonally adjusted "
+            "change is larger than the raw one."
+        )
     if len(earlier) < 5:
         warnings.append(f"Seasonal pattern from only {len(earlier)} earlier years.")
     return SeasonalOutput(

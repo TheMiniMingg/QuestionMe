@@ -10,7 +10,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -90,8 +90,7 @@ def install_scheduler() -> StepResult:
     except RuntimeError as exc:
         return StepResult("Scheduler", False, str(exc))
     if not result.loaded:
-        last = [line for line in result.message.splitlines() if line.strip()][-1:]
-        return StepResult("Scheduler", False, (last[0] if last else result.message)[:300])
+        return StepResult("Scheduler", False, result.message)
     return StepResult(
         "Scheduler",
         True,
@@ -107,7 +106,7 @@ def install_scheduler() -> StepResult:
 # --------------------------------------------------------------------------------------
 
 
-def clickable_notifications(*, install: bool, run: Runner = _run) -> StepResult | None:
+def clickable_notifications(*, install: bool, run: Runner | None = None) -> StepResult | None:
     """On macOS, ``terminal-notifier`` makes a notification click open your questions.
     Installs it with Homebrew only when ``install`` is true (you said yes)."""
     if sys.platform != "darwin" or shutil.which("terminal-notifier"):
@@ -122,6 +121,7 @@ def clickable_notifications(*, install: bool, run: Runner = _run) -> StepResult 
             False,
             tr("they show, but a click opens nothing; `brew install terminal-notifier` fixes that"),
         )
+    run = run or _run  # looked up now, so a test can replace it
     out = run([brew, "install", "terminal-notifier"])
     if out.returncode != 0:
         return StepResult(
@@ -151,34 +151,38 @@ def brew_can_install_notifier() -> bool:
 # --------------------------------------------------------------------------------------
 
 
-def exams_to_take(settings: Any, base: Path | None = None) -> int:
-    """How many exam questions the review model has not passed yet (0: nothing to do)."""
+def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
+    """The exams the review model has not passed yet: pack id to its number of questions
+    (empty: nothing to do)."""
     from questionme.exams.framework import PackExam
     from questionme.packs.loader import load_packs
     from questionme.review.loop import is_version_of
     from questionme.store import Store
 
     if settings.default_model is None:
-        return 0
+        return {}
     choice = settings.model_for("review")
     if choice.provider.value == "mock":
-        return 0
+        return {}
     with Store.open(base) as store:
         passed = {
             r.domain
             for r in store.exam_results.find(provider=choice.provider.value)
             if r.passed and is_version_of(r.model, choice.model)
         }
-    total = 0
+    todo: dict[str, int] = {}
     for pack in load_packs():
         exam = pack.exam()
         if isinstance(exam, PackExam) and pack.domain not in passed:
-            total += exam.items_per_run
-    return total
+            todo[pack.id] = exam.items_per_run
+    return todo
 
 
-def start_exams_in_background(base: Path | None = None) -> StepResult:
-    """``questionme exams run --yes`` in the background; its output goes to the logs."""
+def start_exams_in_background(packs: Iterable[str], base: Path | None = None) -> StepResult:
+    """``questionme exams run --yes <packs>`` in the background; its output goes to the logs.
+
+    Only ``packs`` (the exams not passed yet) are taken: running setup again must not pay
+    for every exam the model has already passed."""
     from questionme.config.paths import data_dir
     from questionme.onboarding.install import questionme_argv
 
@@ -187,7 +191,7 @@ def start_exams_in_background(base: Path | None = None) -> StepResult:
     log_path = logs / "exams.log"
     with open(log_path, "a", encoding="utf-8") as log:
         subprocess.Popen(  # noqa: S603 - our own program, fixed arguments
-            [*questionme_argv(), "exams", "run", "--yes"],
+            [*questionme_argv(), "exams", "run", "--yes", *packs],
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,

@@ -121,7 +121,12 @@ def coverage(
         ):
             not_inspected.append(d)
     checked_clear = [d for d in ctx.domains if d not in questioned and d not in not_inspected]
-    return Coverage(questioned=questioned, checked_clear=checked_clear, not_inspected=not_inspected)
+    return Coverage(
+        questioned=questioned,
+        checked_clear=checked_clear,
+        not_inspected=not_inspected,
+        not_examined=[d for d in not_inspected if d in ctx.skipped_domains],
+    )
 
 
 def coverage_line(cov: Coverage) -> str:
@@ -130,10 +135,16 @@ def coverage_line(cov: Coverage) -> str:
     def names(ds: list[Domain]) -> str:
         return list_sep().join(term(d) for d in ds) or tr("none")
 
-    return tr(
+    line = tr(
         "Questioned or found: {questioned}. Checked, nothing material: {clear}. Not inspected "
         "or not finished: {missing}.",
         questioned=names(cov.questioned),
         clear=names(cov.checked_clear),
         missing=names(cov.not_inspected),
     )
+    if cov.not_examined:
+        line += tr(
+            " Skipped until this model passes their exam: {domains}.",
+            domains=names(cov.not_examined),
+        )
+    return line

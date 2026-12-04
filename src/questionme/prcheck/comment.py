@@ -132,11 +132,13 @@ def render(
             parts.append(f"questioned {_domain_list(cov.questioned)}")
         if cov.checked_clear:
             parts.append(f"checked and clear {_domain_list(cov.checked_clear)}")
-        if cov.not_inspected:
+        if cov.not_examined:
             parts.append(
-                f"not inspected or not finished {_domain_list(cov.not_inspected)} (no passed "
-                "exam for this model, or the review's budget ran out first)"
+                f"not inspected {_domain_list(cov.not_examined)} (exam not passed by this model)"
             )
+        others = [d for d in cov.not_inspected if d not in cov.not_examined]
+        if others:
+            parts.append(f"not inspected or not finished {_domain_list(others)}")
         if parts:
             lines += ["", "Coverage: " + "; ".join(parts) + "."]
     for note in notes[:5]:

@@ -24,6 +24,12 @@ DATA_NOTICE = (
 )
 
 
+EXAMS_HINT = N_(
+    "This model may ask only about topics whose exam it has passed. `questionme exams` shows "
+    "where each stands (setup may still be running them); `questionme exams run` takes them."
+)
+
+
 def presentation_view(p: Presentation) -> dict[str, Any]:
     """A question's chart, table or other format as data: its text form always included.
 
@@ -124,7 +130,8 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
         "status": review.status.value,
         "target": {
             "id": review.target_id,
-            "name": clean(target.name) if target else None,
+            "name": clean(target.short_name) if target else None,
+            "locator": clean(target.locator) if target else None,
             "kind": target.kind.value if target else None,
             "gate_state": target.gate_state.value if target else None,
         },
@@ -146,6 +153,9 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
         view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
+        if review.coverage.not_examined:
+            view["not_examined"] = [d.value for d in review.coverage.not_examined]
+            view["exams"] = EXAMS_HINT
     if include_questions and review.question_ids:
         questions = [store.questions.get(i) for i in review.question_ids]
         view["questions"] = [question_view(q) for q in questions if q is not None]

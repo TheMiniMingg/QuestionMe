@@ -93,7 +93,7 @@ def test_bottom_tracker_end_to_end() -> None:
         assert [(f.label, f.value) for f in stale_q.figures] == [("largest feed gap (days)", "3")]
         assert stale_q.figures[0].calc_ref in toolbox.calc_results
         assert stale_q.provenance.check_id == "DATA-INT-002"
-        assert "data_integrity@0.1.0" in stale_q.provenance.pack_refs
+        assert any(r.startswith("data_integrity@") for r in stale_q.provenance.pack_refs)
         assert "acceptable_staleness_days" in stale_q.why_tools_cannot_answer
 
         # Coverage: probability had no passed exam, so it was not inspected and not asked.

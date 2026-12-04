@@ -28,20 +28,26 @@ type = "float"
 source = "tool"
 description = "Share of those calls that were right (brier_score's base_rate)."
 
+[[context_needed]]
+fact = "upper"
+type = "float"
+source = "tool"
+description = "Upper end of the 95% Wilson interval for the hit rate (wilson_interval's upper, with the right calls as successes and n as trials)."
+
 [investigate]
 steps = [
   "Collect resolved calls with stated probabilities.",
-  "Compare the average stated probability with the hit rate, and build a calibration table.",
+  "Compare the average stated probability with the hit rate and its 95% Wilson interval, and build a calibration table.",
 ]
 calcs = ["calibration_table", "brier_score", "wilson_interval"]
 
 [trigger]
-expr = "n >= 20 and mean_stated_probability - base_rate > 0.1"
-text = "Over twenty or more calls, stated confidence is more than ten points above the hit rate."
-basis = "Design choice: at least 20 scored calls, with stated probability more than 10 points above the hit rate."
+expr = "n >= 20 and mean_stated_probability - base_rate > 0.05 and mean_stated_probability > upper"
+text = "Over twenty or more calls, stated confidence is more than five points above the hit rate and above the top of the hit rate's 95% interval."
+basis = "Design choice: at least 20 scored calls, a gap of more than 5 points, and stated confidence above the upper end of the 95% Wilson interval for the hit rate, so the gap is both material and more than sampling noise."
 
 [finding]
-pattern = "Scored calls: {n}; average stated probability: {mean_stated_probability}; hit rate: {base_rate}."
+pattern = "Scored calls: {n}; average stated probability: {mean_stated_probability}; hit rate: {base_rate} (95% interval up to {upper})."
 
 [question]
 pattern = "Should stated probabilities be shaded toward your measured hit rate before they drive sizing or ranking?"
@@ -63,17 +69,22 @@ threshold = 0.05
 [[fixtures]]
 name = "80% stated, 58% right"
 expect = "triggered"
-facts = { n = 60, mean_stated_probability = 0.8, base_rate = 0.58 }
+facts = { n = 60, mean_stated_probability = 0.8, base_rate = 0.58, upper = 0.7 }
+
+[[fixtures]]
+name = "70% stated, 60% right over 20 calls: within noise"
+expect = "clear"
+facts = { n = 20, mean_stated_probability = 0.7, base_rate = 0.6, upper = 0.78 }
 
 [[fixtures]]
 name = "well calibrated"
 expect = "clear"
-facts = { n = 60, mean_stated_probability = 0.65, base_rate = 0.62 }
+facts = { n = 60, mean_stated_probability = 0.65, base_rate = 0.62, upper = 0.73 }
 
 [[fixtures]]
 name = "too few calls"
 expect = "clear"
-facts = { n = 8, mean_stated_probability = 0.9, base_rate = 0.5 }
+facts = { n = 8, mean_stated_probability = 0.9, base_rate = 0.5, upper = 0.81 }
 
 [[fixtures]]
 name = "outcomes not resolved"

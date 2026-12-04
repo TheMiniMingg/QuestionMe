@@ -39,6 +39,7 @@ calcs = ["expected_move", "distance_in_expected_moves"]
 [trigger]
 expr = "short_option_into_expiry and distance_in_expected_moves < 1.0 and not expiry_plan_stated"
 text = "A short option sits within one expected move of its strike on expiration day, with no plan for how it ends."
+basis = "Holders decide exercise after the close, up to the cut-off, so a short option near the strike has uncertain assignment [@oic-exercise-faq] [@finra-2021-exercise-cutoff] [@finra-2026-early-close-cutoff]. Design choice: within 1.0 expected move of the strike counts as near."
 
 [finding]
 pattern = "A short option is open on expiration day {distance_in_expected_moves} expected moves from its strike. Holders can decide to exercise until the cut-off after the close, so assignment cannot be known at the close."

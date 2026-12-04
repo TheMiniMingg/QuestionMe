@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["halts_and_sessions"]
-sources = ["finra-2026-early-close-cutoff", "nyse-hours-calendars"]
+sources = ["finra-2026-early-close-cutoff", "nyse-hours-calendars", "finra-rn-10-36"]
 
 [applies_when]
 text = "Jobs, orders or expiry decisions are timed relative to the close."
@@ -32,6 +32,7 @@ calcs = ["calendar_replay"]
 [trigger]
 expr = "jobs_after_early_close_time > 0 and not uses_session_calendar"
 text = "Afternoon jobs assume a full session and would miss an early close."
+basis = "Early closes move the close and the exercise cut-off [@finra-2026-early-close-cutoff] [@finra-rn-10-36] [@nyse-hours-calendars]."
 
 [finding]
 pattern = "{jobs_after_early_close_time} afternoon jobs or order windows assume a full session; on the next early-close day they run after the close."

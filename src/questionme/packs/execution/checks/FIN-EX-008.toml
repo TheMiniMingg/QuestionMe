@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["costs_and_fills"]
-sources = ["perold-1988"]
+sources = ["perold-1988", "kissell-2013"]
 
 [applies_when]
 text = "A track record is built from signals or picks, some of which were placed as orders that may not have filled."
@@ -32,6 +32,7 @@ calcs = ["filled_only_record"]
 [trigger]
 expr = "signals_in_record > 0 and signals_never_filled > 0"
 text = "The record counts signals that never became filled trades."
+basis = "Unfilled orders are part of implementation shortfall; a record of signals is not a record of trades [@perold-1988] [@kissell-2013]."
 
 [finding]
 pattern = "{signals_never_filled} of {signals_in_record} signals in the record never filled at the recorded price; the filled-only record is in the evidence."

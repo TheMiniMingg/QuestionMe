@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["costs_and_fills", "market_structure"]
-sources = ["mcinish-wood-1992", "harris-2003"]
+sources = ["mcinish-wood-1992", "harris-2003", "chan-chung-johnson-1995"]
 
 [applies_when]
 text = "Orders are scheduled or placed near the open (or the close), by a person, a schedule or an agent."
@@ -32,6 +32,7 @@ calcs = ["intraday_spread_profile"]
 [trigger]
 expr = "minutes_after_open < 15 and spread_vs_midday > 1.5"
 text = "Orders go in during the first 15 minutes, when spreads are over half again as wide as midday."
+basis = "Spreads are widest right after the open [@mcinish-wood-1992] [@chan-chung-johnson-1995]. Design choice: within 15 minutes of the open and a spread more than 1.5 times the midday level."
 
 [finding]
 pattern = "Orders go in {minutes_after_open} minutes after the open, when spreads are {spread_vs_midday} times their midday width."

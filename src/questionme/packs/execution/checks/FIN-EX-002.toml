@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["costs_and_fills"]
-sources = ["perold-1988", "almgren-chriss-2001"]
+sources = ["perold-1988", "almgren-chriss-2001", "kissell-2013"]
 
 [applies_when]
 text = "Real orders are placed from signals or decisions, and results are judged."
@@ -38,6 +38,7 @@ calcs = ["implementation_shortfall"]
 [trigger]
 expr = "not decision_price_recorded or (real_fills > 0 and not shortfall_measured)"
 text = "Decision prices are not stored, or real fills exist and nobody measures the gap."
+basis = "Implementation shortfall against the decision price is the measure of real trading cost [@perold-1988] [@kissell-2013]."
 
 [finding]
 pattern = "Decision prices stored: {decision_price_recorded}. {real_fills} real fills exist and shortfall measured: {shortfall_measured}. The computed shortfall per fill is in the evidence."

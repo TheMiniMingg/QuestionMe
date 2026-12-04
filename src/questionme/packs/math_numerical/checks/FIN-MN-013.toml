@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["calculus_and_approximation", "numerical_methods"]
-sources = ["breeden-litzenberger-1978", "press-et-al-2007"]
+sources = ["breeden-litzenberger-1978", "press-et-al-2007", "hull-2021"]
 
 [applies_when]
 text = "A probability distribution is derived numerically (from option prices, a kernel estimate or a model) and used for probabilities or expected values."
@@ -33,6 +33,7 @@ calcs = ["implied_density", "density_integral"]
 [trigger]
 expr = "abs(density_integral - 1) > 0.01 or min_density_ratio < -0.001"
 text = "The density does not integrate to one, or it is negative somewhere."
+basis = "An implied density must be non-negative and integrate to 1; butterfly arbitrage shows up as negative density [@breeden-litzenberger-1978] [@hull-2021, Volatility smiles chapter, appendix]. Design choice: an integral off by more than 0.01, or a density below -0.001 relative to its peak."
 
 [finding]
 pattern = "Integral of the density: {density_integral}. Lowest density relative to the peak: {min_density_ratio}."

@@ -8,11 +8,11 @@ Roadmap v3 step 4. Code: `src/questionme/memory/`, hooked into the review loop
 | You tap | Question status | What else happens |
 | --- | --- | --- |
 | thumbs up | addressed, no action | A note becomes context for the next review. |
-| thumbs down | addressed, needs work | Opens one follow-up question ("What is the fix, and what will show it worked?"), linked by `follow_up_of`. A note becomes context. |
+| thumbs down | addressed, needs work | Opens one follow-up question ("What is the fix for "<the question>", and what will show that it worked?"), linked by `follow_up_of`. A note becomes context. |
 | ! | unchanged | Quality signal: good question. |
-| Dismiss (optional reason) | dismissed | The reason feeds the learning report. A critical, evidence-backed question is never silenced: it can come back if the target changes materially. |
+| Dismiss (optional reason) | dismissed | The reason feeds the learning report and how later questions are written. A critical, evidence-backed question is never silenced: it can come back if the target changes materially. |
 | defer | deferred | Carried, not asked again. |
-| answer (a note) | unchanged | Becomes a claim you confirmed; a revised answer supersedes it. |
+| answer (a note) | unchanged; a clarifying question becomes addressed, no action | Becomes a claim you confirmed; a revised answer supersedes it. Your answer to "what is this target for" is kept as your declared intent, so the next review starts instead of asking again. |
 
 Only your own taps count. Claude, through the MCP server, can only propose a response; you
 accept it in the app's confirmation form, on the page (`questionme open`), or with `questionme respond --accept <response id>`. **No tap ever touches evidence**:
@@ -32,7 +32,10 @@ Every review snapshots its target. When the next review runs:
    runs after stale propagation: a hypothesis whose evidence went stale comes back open
    and is investigated again, and its old finding is not carried.
 3. **Context.** Your answers and stated intent from earlier reviews join the map, so a
-   restart keeps context and answers.
+   restart keeps context and answers. They are listed first, so a large map never cuts them
+   off. What your answers and taps say about how you want questions written goes to the
+   steps that write them (see "How you answered before shapes the questions" in
+   [review.md](review.md)).
 4. **Dedup.** Each screened question is matched to earlier questions about the target, by
    fingerprint (`chk:<check id>` for pack checks) or by word overlap of the question and its
    hypothesis (no model involved). Then (`memory/reopen.py`):

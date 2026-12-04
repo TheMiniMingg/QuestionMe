@@ -18,6 +18,7 @@ from questionme.review.untrusted import clean
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.delivery import (
     Notifier,
+    _short,
     pushed_question_ids,
     question_block,
     rank_key,
@@ -192,7 +193,7 @@ def build_and_send(
         notifier,
         message=message,
         body=body,
-        subtitle=health.line()[:120],
+        subtitle=_short(health.line(), 120),
         question_ids=[q.id for q in shown],
         base=base,
         # Quiet by default: a morning with nothing new and nothing broken is a file, not a

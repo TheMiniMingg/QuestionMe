@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["multiple_testing", "samples_and_dependence"]
-sources = ["bailey-lopez-de-prado-2014-dsr", "white-2000", "lo-2002"]
+sources = ["bailey-lopez-de-prado-2014-dsr", "white-2000", "lo-2002", "hansen-2005-spa"]
 
 [applies_when]
 text = "A Sharpe ratio or return figure is reported for a strategy chosen from several variants (parameters, filters, universes, horizons)."
@@ -33,6 +33,7 @@ calcs = ["deflated_sharpe_ratio", "sharpe_standard_error"]
 [trigger]
 expr = "variants_tried > 1 and not selection_adjusted"
 text = "The reported figure is the best of several and is not adjusted for that selection."
+basis = "The best of several variants must be judged against the whole search [@white-2000] [@bailey-lopez-de-prado-2014-dsr] [@hansen-2005-spa]."
 
 [finding]
 pattern = "The reported figure is the best of {variants_tried} variants with no selection adjustment; the deflated Sharpe ratio is in the evidence."

@@ -18,11 +18,12 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from enum import StrEnum
 
 from pydantic import AwareDatetime, Field
 
+from questionme.config.secrets import SECRET_PATTERNS, looks_like_secret
 from questionme.connectors.base import (
     Connector,
     FetchedItem,
@@ -159,7 +160,13 @@ class ToolBox:
     def can_read(self, locator: str) -> bool:
         return self.connector_for(locator) is not None
 
-    def catalog(self) -> list[ToolSpec]:
+    def catalog(self, *, schemas_for: Collection[str] | None = None) -> list[ToolSpec]:
+        """Every tool this review may use.
+
+        ``schemas_for``: when given, only those calculations carry their input schema and the
+        rest are listed by name and summary. With every schema the list runs to about 250,000
+        characters, too much to send with every planning call.
+        """
         specs: list[ToolSpec] = []
         for connector in self.connectors:
             try:
@@ -173,11 +180,12 @@ class ToolBox:
         if self.calc_registry is not None:
             for name in self.calc_registry.names():
                 fn = self.calc_registry.get(name)
-                schema: dict[str, JSONValue] | None
-                try:
-                    schema = fn.input_model.model_json_schema()
-                except Exception:
-                    schema = None
+                schema: dict[str, JSONValue] | None = None
+                if schemas_for is None or name in schemas_for:
+                    try:
+                        schema = fn.input_model.model_json_schema()
+                    except Exception:
+                        schema = None
                 doc = (type(fn).__doc__ or getattr(fn, "__doc__", None) or name).strip()
                 specs.append(
                     ToolSpec(
@@ -257,6 +265,7 @@ class ToolBox:
                     item = item.model_copy(
                         update={"source": item.source.model_copy(update={"untrusted": True})}
                     )
+                item = redact_item(item)
                 result.item = item
                 call.ok = True
                 self.fetched[call.ref] = item
@@ -419,7 +428,7 @@ class ToolBox:
                 sources.append(
                     src.model_copy(
                         update={
-                            "excerpt": text[:EXCERPT_CHARS] if text else src.excerpt,
+                            "excerpt": evidence_excerpt(item, text),
                             "content_hash": src.content_hash
                             or (content_hash(text) if text else None),
                         }
@@ -467,6 +476,106 @@ class ToolBox:
             sources=sources,
             verification=verification,
         )
+
+
+def evidence_excerpt(item: FetchedItem, text: str, limit: int = EXCERPT_CHARS) -> str | None:
+    """What the review keeps of a fetched item to show the model and check numbers against.
+
+    Led by the connector's own excerpt when it chose one rather than just cutting the content
+    (the free-data sources put the latest values there). Then the content: structured data
+    as compact JSON whose long lists keep both their first and last rows (see
+    :func:`data_view`), other text from its start. Cutting pretty-printed JSON from the start
+    showed a Mingstreet read's envelope and its oldest rows, never the latest ones.
+    """
+    own = item.source.excerpt
+    chosen = own if own and not (text and text.startswith(own)) else None
+    structured = item.data is not None and (
+        item.text is None or item.media_type == "application/json"
+    )
+    if not text and not structured:
+        return own
+    lead = f"{chosen[: limit // 2].rstrip()}\n---\n" if chosen else ""
+    body = data_view(item.data, limit - len(lead)) if structured else text
+    return f"{lead}{body}"[:limit]
+
+
+def data_view(data: object, limit: int) -> str:
+    """``data`` as compact JSON in at most ``limit`` characters.
+
+    When it does not fit, every long list keeps its first and last few items around a note
+    of how many were left out (a series can run oldest-first or newest-first, so both ends
+    stay), and long strings are shortened, with fewer items kept until it fits.
+    """
+    text = _dump(data)
+    if len(text) <= limit:
+        return text
+    for keep in (8, 5, 3, 2, 1):
+        text = _dump(_trim(data, keep))
+        if len(text) <= limit:
+            return text
+    return text[:limit]
+
+
+def _dump(value: object) -> str:
+    return json.dumps(value, default=str, ensure_ascii=False, separators=(",", ":"))
+
+
+def _trim(value: object, keep: int) -> object:
+    if isinstance(value, dict):
+        return {k: _trim(v, keep) for k, v in value.items()}
+    if isinstance(value, list):
+        if len(value) <= 2 * keep + 1:
+            return [_trim(v, keep) for v in value]
+        left_out = f"... {len(value) - 2 * keep} more ..."
+        return [
+            *(_trim(v, keep) for v in value[:keep]),
+            left_out,
+            *(_trim(v, keep) for v in value[-keep:]),
+        ]
+    if isinstance(value, str) and len(value) > 40 * keep:
+        return value[: 40 * keep] + "..."
+    return value
+
+
+#: What a credential-shaped value in fetched content is replaced with.
+REDACTED = "[redacted: looks like a credential]"
+
+
+def redact_item(item: FetchedItem) -> FetchedItem:
+    """``item`` with anything shaped like a key or token replaced, in its text, its data and
+    its excerpt, so a key someone left in a file, a commit or a page never reaches the model
+    provider or a question's figure. The citation's content hash stays that of the original.
+    """
+
+    def scrub(value: object) -> object:
+        if isinstance(value, str):
+            for pattern in SECRET_PATTERNS:
+                value = pattern.sub(REDACTED, value)
+            return value
+        if isinstance(value, dict):
+            return {scrub(k): scrub(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [scrub(v) for v in value]
+        return value
+
+    texts = [item.text or "", item.source.excerpt or "", item.source.title or ""]
+    if item.data is not None:
+        texts.append(json.dumps(item.data, default=str, ensure_ascii=False))
+    if not any(looks_like_secret(t) for t in texts if t):
+        return item
+    source = item.source.model_copy(
+        update={
+            "excerpt": scrub(item.source.excerpt) if item.source.excerpt else None,
+            "title": scrub(item.source.title) if item.source.title else None,
+        }
+    )
+    return item.model_copy(
+        update={
+            "source": source,
+            "text": scrub(item.text) if item.text is not None else None,
+            "data": scrub(item.data) if item.data is not None else None,
+        }
+    )
 
 
 def item_text(item: FetchedItem) -> str:

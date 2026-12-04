@@ -96,6 +96,8 @@ def _print_review(view: dict[str, Any]) -> None:
             _print_question(q)
     if view.get("coverage"):
         typer.echo(f"\n{view['coverage']}")
+    if view.get("exams"):
+        typer.echo(tr(view["exams"]))
 
 
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
@@ -219,6 +221,15 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     typer.echo(f"\n  {lead}{q['id']}  [{term(q['severity'])}] {label}{q['text']}")
     if q.get("hypothetical_premise"):
         typer.echo("    " + tr("premise: {text}", text=q["hypothetical_premise"]))
+    labels = [
+        *(term(c) for c in q.get("categories") or []),
+        *(term(d) for d in q.get("domains") or []),
+    ]
+    parts = [tr("labels: {labels}", labels=list_sep().join(labels))] if labels else []
+    if q.get("target_name"):
+        parts.append(tr("about {name}", name=q["target_name"]))
+    if parts:
+        typer.echo("    " + " · ".join(parts))
     if q.get("your_priorities"):
         typer.echo(
             "    "
@@ -410,6 +421,12 @@ def questions(
     with Store.open() as store:
         qs = service.list_questions(store, review_id=review_id, status=wanted, limit=limit)
         views = [question_view(q) for q in qs]
+        names: dict[str, str] = {}
+        for v in views:
+            if v["target_id"] not in names:
+                t = store.targets.get(v["target_id"])
+                names[v["target_id"]] = clean(t.short_name) if t else v["target_id"]
+            v["target_name"] = names[v["target_id"]]
         proposals = service.pending_proposals(store)
     if as_json:
         _print_json(

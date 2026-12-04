@@ -1,0 +1,68 @@
+id = "FIN-EX-013"
+title = "Short sales assume the bid is always hittable"
+version = "0.1.0"
+severity = "medium"
+kind = "edge_case"
+knowledge = ["market_structure"]
+sources = ["sec-rule-201-faq", "ecfr-242-201", "sec-reg-sho-key-points"]
+
+[applies_when]
+text = "Automated or planned orders sell stock short, including hedges and pairs legs."
+target_tags = ["execution", "engine", "trade", "strategy"]
+
+[[context_needed]]
+fact = "short_sales_planned"
+type = "bool"
+source = "tool"
+description = "Whether the strategy or system sells stock short (not just buys puts)."
+
+[[context_needed]]
+fact = "price_test_handled"
+type = "bool"
+source = "tool"
+description = "Whether the code or plan handles the short-sale price test (Rule 201): orders priced above the bid, waiting, or skipping the trade while the restriction is on."
+
+[investigate]
+steps = [
+  "Find where short-sale orders are created and how they are priced.",
+  "Look for handling of the short-sale restriction flag, or for marketable short orders that assume they can sell at the bid.",
+]
+
+[trigger]
+expr = "short_sales_planned and not price_test_handled"
+text = "The system sells short and nothing handles the short-sale price test after a sharp fall."
+basis = "After a 10% fall from the prior close, short sales may not execute or display at or below the national best bid for the rest of that day and the next [@ecfr-242-201] [@sec-rule-201-faq] [@sec-reg-sho-key-points]. Any planned short sale without handling asks."
+
+[finding]
+pattern = "Short sales are planned and no handling of the short-sale price test was found."
+
+[question]
+pattern = "If a stock you plan to short has already fallen far enough to trigger the short-sale price test, should the system rest its order above the bid, wait for the restriction to lift, or skip the trade?"
+why_it_matters = "Short sales are most tempting after a sharp fall, which is exactly when the price test stops them from hitting the bid; a hedge or pairs leg can then go unfilled."
+
+[resolving_evidence]
+text = "Defined behaviour when the short-sale restriction is on, tested against a restricted day."
+
+[[reopen]]
+fact = "price_test_handled"
+change = "any"
+
+[[fixtures]]
+name = "shorts with no price-test handling"
+expect = "triggered"
+facts = { short_sales_planned = true, price_test_handled = false }
+
+[[fixtures]]
+name = "long only"
+expect = "clear"
+facts = { short_sales_planned = false }
+
+[[fixtures]]
+name = "price test handled"
+expect = "clear"
+facts = { short_sales_planned = true, price_test_handled = true }
+
+[[fixtures]]
+name = "handling not inspected"
+expect = "insufficient_context"
+facts = { short_sales_planned = true }

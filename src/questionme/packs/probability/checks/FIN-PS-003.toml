@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["samples_and_dependence"]
-sources = ["hansen-hodrick-1980", "newey-west-1987", "politis-romano-1994", "lo-2002"]
+sources = ["hansen-hodrick-1980", "newey-west-1987", "politis-romano-1994", "lo-2002", "valkanov-2003"]
 
 [applies_when]
 text = "Returns or outcomes are measured over a horizon longer than the step between observations, for example 20-day forward returns sampled every day."
@@ -39,6 +39,7 @@ calcs = ["newey_west_tstat", "block_bootstrap", "effective_sample_size"]
 [trigger]
 expr = "step_bars < horizon_bars and not dependence_adjusted"
 text = "Windows overlap and the statistics treat them as independent."
+basis = "Overlapping windows (step shorter than horizon) make observations autocorrelated, so naive standard errors are too small [@hansen-hodrick-1980] [@valkanov-2003]."
 
 [finding]
 pattern = "Outcomes span {horizon_bars} bars but are sampled every {step_bars}, and the statistics treat them as independent; Newey-West and block-bootstrap results are in the evidence."

@@ -50,6 +50,36 @@ LOCAL_SERVERS = (
 )
 
 
+def ollama_context_note(url: str | None) -> str | None:
+    """Advice for Ollama on this machine, whose default context is too small for reviews.
+
+    Ollama's docs (docs.ollama.com/context-length, checked 2026-12-04): "< 24 GiB VRAM: 4k
+    context", "Tasks which require large context like web search, agents, and coding tools
+    should be set to at least 64000 tokens", and the OpenAI-compatible API "does not have a
+    way of setting the context size". A review step's prompt plus its 8,192 tokens of output
+    room does not fit in 4k, so the prompt would be cut short.
+    """
+    from urllib.parse import urlsplit
+
+    from questionme.models.pricing import is_local_url
+
+    if not url or not is_local_url(url):
+        return None
+    try:
+        port = urlsplit(url).port
+    except ValueError:
+        return None
+    if port != 11434:
+        return None
+    return "  " + tr(
+        "Note: Ollama gives models a 4k-token context on computers with less than 24 GiB of "
+        "GPU memory, too small for a review step's prompt and answer. Raise it to at least "
+        "64000, Ollama's advice for agents and coding tools: start Ollama with "
+        "`OLLAMA_CONTEXT_LENGTH=64000 ollama serve`, or use the context length slider in the "
+        "Ollama app's settings."
+    )
+
+
 def detect_local_servers(timeout_s: float = 0.4) -> list[tuple[str, str, list[str]]]:
     """Local OpenAI-compatible servers that answer right now: (name, base_url, models)."""
     import json
@@ -328,6 +358,9 @@ def setup(
         except ValueError as exc:
             typer.echo(tr("Invalid server URL: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
+        note = ollama_context_note(url)
+        if note:
+            typer.echo(note)
     elif base_url is not None:
         try:
             providers[provider] = settings.provider_config(provider).model_copy(
@@ -346,6 +379,8 @@ def setup(
         # (a rotated key, for example).
         if found is not None and not (replace_key or key_stdin):
             typer.echo(tr("Model key: using the one in your {where}.", where=found.where))
+            if found.source is SecretSource.ENV and not secrets.in_keychain(secret_name):
+                _offer_keychain_copy(secrets, found, interactive=interactive)
         else:
             key: str | None = None
             if key_stdin:
@@ -466,8 +501,10 @@ def setup(
     sec = settings.sec_edgar
     name = sec_name or (sec.name if sec else None)
     email = sec_email or (sec.email if sec else None)
+    from_git = False
     if name is None or email is None:
         git_name, git_email = git_identity()
+        from_git = bool((name is None and git_name) or (email is None and git_email))
         name = name or git_name
         email = email or git_email
     if interactive and not (name and email):
@@ -480,6 +517,17 @@ def setup(
         except ValueError as exc:
             typer.echo(tr("SEC contact not saved: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
+        if from_git:
+            # It leaves this computer with every EDGAR request, so say where it came from.
+            typer.echo(
+                tr(
+                    "SEC contact: {name} <{email}>, from your git settings. SEC EDGAR receives "
+                    "it with every lookup (the SEC asks automated clients for one). Change it "
+                    "with --sec-name and --sec-email.",
+                    name=sec.name,
+                    email=sec.email,
+                )
+            )
     else:
         sec = None
         typer.echo(tr("SEC contact: not set (EDGAR lookups stay off until it is)."))
@@ -716,6 +764,42 @@ _FREE_DATA_KEYS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+def _offer_keychain_copy(secrets: SecretStore, found: Any, *, interactive: bool) -> None:
+    """A key only in the shell's environment is invisible to the background scheduler and
+    to Claude's apps, which start without that environment. Offer to keep a copy in the
+    keychain (asked, since it copies a secret somewhere new)."""
+    from questionme.config.secrets import KeychainUnavailableError, SecretError
+
+    unseen = tr("the background scheduler and Claude's apps cannot see it")
+    if not interactive:
+        typer.echo(
+            tr(
+                "Note: {unseen}. To fix: {command}",
+                unseen=unseen,
+                command=f'echo "${found.env_var}" | questionme setup --key-stdin',
+            )
+        )
+        return
+    if not typer.confirm(
+        tr(
+            "It is only in your shell, so {unseen}. Keep a copy in the system keychain?",
+            unseen=unseen,
+        ),
+        default=True,
+    ):
+        return
+    try:
+        secrets.set(found.name, found.value.get_secret_value())
+        typer.echo(
+            tr(
+                "Model key: copied to the system keychain ({keychain}).",
+                keychain=secrets.keychain_name(),
+            )
+        )
+    except (KeychainUnavailableError, SecretError) as exc:
+        typer.echo(tr("Model key NOT copied: {error}", error=exc), err=True)
+
+
 def _optional_key(
     secrets: SecretStore, secret: str, label: str, ask: str, *, interactive: bool
 ) -> None:
@@ -811,6 +895,12 @@ def _connect_mingstreet(
         save_settings(updated, base, known_secrets=secrets.known_values())
     cfg = ms.current(updated)
     assert cfg is not None
+    if existing is not None and existing.url and cfg.url:
+        from questionme.connectors.oauth import same_server
+
+        if not same_server(existing.url, cfg.url):
+            # The sign-in belongs to the old address; never send its token to the new one.
+            ms.forget_sign_in(cfg)
     if not ms.signed_in(cfg):
         if not interactive:
             typer.echo(
@@ -890,7 +980,8 @@ def _background_steps(
     notifier = steps.clickable_notifications(install=install_notifier)
     if notifier is not None:
         results.append(notifier)
-    to_take = steps.exams_to_take(settings, base) if exams is not False else 0
+    todo = steps.exams_to_take(settings, base) if exams is not False else {}
+    to_take = sum(todo.values())
     if to_take:
         take = exams
         if take is None and interactive:
@@ -903,7 +994,7 @@ def _background_steps(
                 default=True,
             )
         if take:
-            results.append(steps.start_exams_in_background(base))
+            results.append(steps.start_exams_in_background(todo, base))
         else:
             results.append(
                 steps.StepResult("Exams", False, tr("not taken yet: `questionme exams run`"))
@@ -914,5 +1005,7 @@ def _background_steps(
             typer.echo(result.line())
     typer.echo("")
     typer.echo(tr("Health check (`questionme doctor` shows this any time):"))
-    for check in run_checks(Context(base=base)):
+    from questionme.schedule.install import loaded
+
+    for check in run_checks(Context(base=base, scheduler_loaded=loaded)):
         typer.echo("  " + check.line().replace("\n", "\n  "))

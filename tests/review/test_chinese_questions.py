@@ -174,3 +174,17 @@ def test_question_language_follows_the_interface_language_by_default() -> None:
     assert load_settings().display.questions_in() == "zh-CN"
     save_display(DisplaySettings(language="zh-CN", question_language="en"))
     assert load_settings().display.questions_in() == "en"
+
+
+def test_what_questionme_checked_is_framed_in_the_questions_language() -> None:
+    from questionme.i18n import tr_in
+    from questionme.review.steps import checked_items
+
+    from factories import hypothesis, target
+
+    h = hypothesis(target()).model_copy(update={"evidence_ids": [], "resolution_note": "无来源"})
+    (item,) = checked_items(h, [], None, language="zh-CN")
+    looked = tr_in("zh-CN", "Looked for a way to check it with its tools: {note}", note="无来源")
+    assert item.what == looked
+    (english,) = checked_items(h, [], None)
+    assert english.what.startswith("Looked for a way to check it with its tools")

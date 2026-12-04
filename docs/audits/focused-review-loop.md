@@ -82,3 +82,83 @@ second priority pass replaced the priorities the first pass had listed (now merg
 * The `sharpen` call runs before the self-answer check, so a question sent back to
   investigation may have paid for a rewrite it then discards.
 * Everything in the sweeps' "Logged, not changed" lists about the review loop still stands.
+
+## Pass 2
+
+An independent second look, from different angles: the paths a user takes after the first
+review (answering, closing and dismissing questions, then reviewing again), how questions
+are shown in the CLI and on the page, and, at MiniMe's request, whether the way the user
+answered before shapes how the next questions are written. Baseline: main at `e17a2cd`
+(after #49 and #50). The pass-1 fixes were re-read on main and exercised again with a
+mock-provider run of the `backtest-repo` example through the CLI.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | When the framer found no intent, the review asked "what is this target for?". The user's answer was stored as a plain fact, but the understanding gate only accepts intent, so **every later review of that target asked the same question again and never started** (only `--intent` got past it). The answered question also stayed open. | An answer to that question is kept as the user's declared intent, so the next review starts. Answering any clarifying question marks it addressed. |
+| 2 | High | The question writer never saw how the user answered before. Answers reached only the hypothesis step; "!", thumbs down and Dismiss reasons only fed dedup, reopens and the monthly learning report. So a question could ask again what the user had already said, and nothing taught it the wording the user values. | The steps that write questions (ask, sharpen, clarify) are shown the user's answers about the target, the questions they valued there ("!", `changed_my_decision`, thumbs down), what the questions they valued anywhere have in common (counts only, so nothing from another target's sources reaches the prompt), their Dismiss reasons, and their own `question_style` lines from `settings.json`. Only the user's own taps count; a reopened dismissal does not. `PROMPT_VERSION` is `w6.4`. |
+| 3 | Medium | A thumbs up or Dismiss on that intent question without answering it made every later review **stop with no questions at all**: memory dropped the repeat as already resolved, and the review cannot start without it. | Memory no longer drops the clarifying question a review is blocked on: it is asked again, and says why. An open one is still carried, not repeated. |
+| 4 | Medium | The user's answers were cut out of the hypothesis prompt for most real targets. The map of the target was cut at 6,000 characters, mid-JSON, and the user's answers were appended last, after every claim the framer wrote. It was also labelled "model-written claims". | The user's own claims (answers, declared intent) come first, only whole claims are shown (up to 12,000 characters, with a count of any left out), and the label says which are the user's. |
+| 5 | Medium | Labels were produced (pass 1, #2) but not shown in the CLI, the main way questions are read; the page did not show which of the user's priorities a question touches. | The CLI prints each question's labels; the page shows a chip per priority. |
+| 6 | Low | The follow-up opened by thumbs down read "What is the fix for this, and what will show that it worked?", which says nothing in a list of questions. | It names the question it follows up. |
+
+### Audit of the fixes
+
+Read back after writing. The writing notes are fitted to the prompt by whole entries,
+dropping the oldest first, so a long history never cuts one in half. A dismissal is read
+from the newest Dismiss of each question, and only while the question is still dismissed.
+Follow-ups QuestionMe opened itself are not examples. Proposals from an assistant are left
+out. The intent rule keys on the gate's own reason listed under what was checked, so a
+model-worded clarifying question is recognised too.
+
+### Checked and found sound (pass 2)
+
+* **Pass-1 fixes on main.** Questions screened in an earlier pass are kept and only the
+  bounced hypotheses are asked again; labels, severity defaults, open-reasoning places,
+  declined checks, the coverage line and the numbers rule for tested calculation outputs
+  all behave as their tests describe.
+* **Clarifying-first ranking.** Only the understanding gate writes clarifying questions,
+  and it writes one alone, so clarifying-first never pushes a severe question out of the
+  attention budget.
+* **Pack check labels.** Every check kind used in the shipped packs maps to a label.
+
+### Logged, not changed (pass 2)
+
+* Content carried from earlier reviews (resumed evidence, the wording of answered
+  questions, answers that quote a question) is sent with only this review's sources
+  declared, so a source policy on a connector that only an earlier review read is not
+  checked for it. The target's own source is always declared. Pre-existing with resume;
+  a later fix would declare the sources of carried content.
+* Questions the attention budget holds back are not stored; they are only in the
+  transparency log.
+* Dismiss reasons are shown for every target: they are the user's own words, not content
+  read from a source.
+* The labelled eval notes live in the private repository. MiniMe's rules from labelling them
+  are already in the prompts; anything more can go in `question_style` there.
+
+## Pass 3
+
+Pass 2 still found two High problems, so a third pass ran whole reviews of the
+`backtest-repo` example through everything real except the model: the 31 shipped packs,
+the 258 tested calculations, the file connector, memory and the attention budget, with a
+scripted mock model answering each step. Two standard reviews ran back to back, then a
+quick and a deep one. Baseline: main at `6ca6178` (after #57).
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | Every investigation planning call, and every self-answer check, carried the input schema of all 258 tested calculations: about 270,000 characters (some 65,000 tokens) each time. A standard review made over 20 such calls, so it spent most of its $2 budget re-sending the same list and stopped on budget after four iterations with hypotheses still open. On a priced model (about $0.20 a call at $3 per million input tokens) that leaves room for about eight investigations; on a model with a 64,000-token window, or a local one, the call does not fit at all. | Planning shows the full schema only for a shortlist: the calculations the pack check names, the ones already tried for that hypothesis (so a call that failed on its inputs can be put right), and the 12 closest matches to the hypothesis by words. The rest are listed one per line by name and summary. The self-answer check gets names and summaries only. The same scripted review now costs about a fifth as much (investigation prompts 43,000 characters, self-answer 30,000) and runs until nothing material changes instead of stopping on budget. |
+
+### Checked and found sound (pass 3)
+
+* Real pack checks are proposed, investigated and asked with their own labels first and at
+  their check's severity; checks whose facts need tools go back to investigation once and
+  are then kept with what was tried. (No check triggered: the scripted model established
+  no facts, so the triggered path is covered by the unit tests only.)
+* The numbers gate drops a question carrying digits no calculation produced (the scripted
+  questions quoted part of an id), and the grounding gate labels unverified premises as
+  hypothetical.
+* The coverage line lists a framed domain with no proposed check as not inspected or not
+  finished after a budget stop.
+* Quick reviews show five questions, standard eight, deep eight sorted by domain; open
+  questions are carried into the next review, and ones the budget held back come up again
+  as new.
+

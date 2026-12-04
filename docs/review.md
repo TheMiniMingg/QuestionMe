@@ -26,7 +26,10 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
    toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
    logged. Evidence summaries are written by code, and each successful call carries a
-   verification that names it.
+   verification that names it. To keep each planning call small, only a shortlist of
+   calculations is shown with its input schema (the ones the pack check names, the ones
+   already tried for that hypothesis, and the closest matches to it); the rest are listed
+   by name and summary, and a call that fails on its inputs gets the schema next time.
 4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
    still open. The driver accepts *supported* or *refuted* only when the verdict cites
    evidence a tool produced; otherwise the hypothesis is investigated again or left
@@ -56,6 +59,8 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    hypothesis's kind when neither gave any. Its severity is the hypothesis's unless the
    evidence makes it differ, and a pack check's question is never shown below the check's
    severity.
+   The question writer is shown what you told QuestionMe before and how you responded
+   (see below), so questions build on your answers instead of asking again.
    The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
    and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
    is kept for a constructive question.
@@ -82,6 +87,38 @@ question is kept as written and the problem is noted in the review's transparenc
 review rewrites at most 6 questions, and none once its budget is spent. A question may name
 a count or value in its text when it is exactly an output of a tested calculation the
 question cites ("the 9 grade models behind 47 trades"); any other number needs a figure.
+
+## How you answered before shapes the questions
+
+Memory decides *whether* a concern is asked again (see [memory.md](memory.md)). Your
+responses also shape *how* the next questions are written. The steps that write questions
+(ask, the sharpen rewrite and the clarifying question) are shown:
+
+- **What you told QuestionMe about this target**: your answers and notes, newest first, so
+  a question builds on them ("You said fills come from the broker; ...") instead of asking
+  again.
+- **Questions you valued**: ones you marked "!", tagged `changed_my_decision`, or marked
+  thumbs down (the question found something to fix). For this target their wording is
+  shown; across all your targets only what they have in common, as counts (kinds, formats,
+  how many showed numbers, labels), so nothing read for another target reaches this
+  review's prompts.
+- **Why you dismissed questions**: your own reasons from any target, with the dismissed
+  question when it was about this target. A dismissal you later reopened does not count.
+- **Your own guidance**, if you write some under `question_style` in `settings.json` (up to
+  20 short lines, each at most 300 characters):
+
+```json
+{
+  "question_style": [
+    "Name the models, trades and numbers involved, and say what the problem could cause.",
+    "When a design choice has no stated reason, ask what it was meant to achieve."
+  ]
+}
+```
+
+Only your own taps count; a proposal from Claude teaches nothing until you accept it. This
+shapes wording, detail and emphasis only: the rules on evidence and numbers, the quality
+gates and your priorities still apply to every question.
 
 ## Your priorities
 

@@ -8,7 +8,9 @@ LM Studio, vLLM, llama.cpp) implement. Differences:
 * ``openai_compatible`` falls back to JSON mode (``json_object``, with the schema written
   into the system prompt) when a server refuses ``json_schema``, as DeepSeek's API does.
 * ``openai_compatible`` always gets an explicit key (a placeholder when none is stored), so
-  the SDK can never pick up the user's ``OPENAI_API_KEY`` and send it to another server.
+  the SDK can never pick up the user's ``OPENAI_API_KEY`` and send it to another server. For
+  the same reason it drops the ``OpenAI-Organization`` and ``OpenAI-Project`` headers the SDK
+  fills from ``OPENAI_ORG_ID`` and ``OPENAI_PROJECT_ID``: they name the user's OpenAI account.
 * OpenAI counts cached tokens inside ``prompt_tokens``; they are moved into
   ``cached_input_tokens`` so the three input counts stay disjoint (see ``Usage``).
 """
@@ -71,7 +73,12 @@ class OpenAIProvider:
             max_retries=max_retries,
             timeout=timeout_s,
             http_client=http_client,
+            default_headers=self._account_headers(),
         )
+
+    def _account_headers(self) -> dict[str, Any]:
+        """Headers that override the SDK's own; none for OpenAI itself."""
+        return {}
 
     @property
     def name(self) -> str:
@@ -185,6 +192,11 @@ class OpenAICompatibleProvider(OpenAIProvider):
         super().__init__(api_key, base_url=base_url, **kwargs)
         self._json_mode_only = False
         """Set once this server has refused ``json_schema`` and accepted JSON mode."""
+
+    def _account_headers(self) -> dict[str, Any]:
+        """The SDK sends ``OPENAI_ORG_ID`` and ``OPENAI_PROJECT_ID`` from the environment as
+        headers; another company's server has no use for the user's OpenAI account ids."""
+        return {"OpenAI-Organization": openai.omit, "OpenAI-Project": openai.omit}
 
     def _token_limit(self, request: ModelRequest) -> dict[str, int]:
         return {"max_tokens": request.max_tokens}

@@ -87,6 +87,9 @@ class Coverage(QMModel):
     """Checked with nothing material found."""
     not_inspected: list[Domain] = Field(default_factory=list)
     """Relevant but skipped, for example because the model has not passed that exam."""
+    not_examined: list[Domain] = Field(default_factory=list)
+    """The part of ``not_inspected`` skipped because the review model has not passed that
+    domain's exam yet (``questionme exams run`` switches them on)."""
 
 
 class Review(Record):
@@ -162,6 +165,9 @@ class ExamResult(Record):
     passed: bool
     held_out: bool = False
     """True when run on held-out items from the private repo."""
+    items_required: int | None = Field(default=None, ge=1)
+    """The exam's full length when it was run. A generated run with fewer items is a try-out
+    and cannot pass. ``None`` on results recorded before this rule."""
     cost_record_ids: list[RecordId] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=4000)
 
@@ -169,12 +175,20 @@ class ExamResult(Record):
     def score(self) -> float:
         return self.items_correct / self.items_total if self.items_total else 0.0
 
+    @property
+    def full_length(self) -> bool:
+        """Whether this run was long enough to pass (see ``items_required``)."""
+        return (
+            self.held_out or self.items_required is None or self.items_total >= self.items_required
+        )
+
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if self.items_correct > self.items_total:
             raise ValueError("items_correct cannot exceed items_total")
-        if self.passed != (self.items_total > 0 and self.score >= self.pass_threshold):
-            raise ValueError("passed must equal score >= pass_threshold")
+        expected = self.items_total > 0 and self.score >= self.pass_threshold and self.full_length
+        if self.passed != expected:
+            raise ValueError("passed must equal score >= pass_threshold on a full-length run")
         return self
 
 

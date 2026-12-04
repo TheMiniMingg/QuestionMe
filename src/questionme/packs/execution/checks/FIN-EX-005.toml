@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["halts_and_sessions"]
-sources = ["investor-gov-circuit-breakers", "investor-gov-order-types"]
+sources = ["investor-gov-circuit-breakers", "investor-gov-order-types", "luld-plan"]
 
 [applies_when]
 text = "Stops, automated exits or agents act on prices during the session."
@@ -32,6 +32,7 @@ calcs = ["halt_replay"]
 [trigger]
 expr = "automated_or_stop_orders and not halt_handling_defined"
 text = "Orders are automated or use stops, and nothing defines behaviour during halts or the reopening gap."
+basis = "Market-wide circuit breakers and LULD pauses stop trading, and stop orders can fill far from their trigger in fast markets [@investor-gov-circuit-breakers] [@luld-plan] [@investor-gov-order-types]."
 
 [finding]
 pattern = "Stops or automated orders are used and nothing defines behaviour during a pause or halt; the replay of a five-minute pause and a market-wide halt is in the evidence."

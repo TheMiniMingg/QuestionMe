@@ -1,6 +1,6 @@
 id = "backtesting"
 name = "Quantitative finance, research and backtesting"
-version = "0.1.0"
+version = "0.3.0"
 domain = 3
 wave = 1
 check_prefix = "FIN-BT"

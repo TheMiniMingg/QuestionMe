@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["drift_and_feedback"]
-sources = ["breck-et-al-2017", "polyzotis-et-al-2019"]
+sources = ["breck-et-al-2017", "breck-et-al-2019"]
 
 [applies_when]
 text = "A model trained offline runs on features computed live."

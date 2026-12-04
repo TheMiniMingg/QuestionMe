@@ -207,6 +207,11 @@ so when it is missing. The key is sent only as the query parameter FRED requires
 scrubbed from errors and from httpx's request log; it never appears in a locator or
 citation. Limit: 120 requests a minute.
 
+The keyless CSV is a public download, not FRED's API, and it is less steady: since about
+mid-2026 FRED has refused keyless downloads of some series (HTTP 403) and has answered
+others with a maintenance page. QuestionMe reports either as such, with the fix. If FRED
+reads fail on your machine, the free key moves them to the API.
+
 | Locator | Returns |
 | --- | --- |
 | `fred:GDP` | The series as it is today, with metadata |
@@ -224,7 +229,8 @@ not today's revised number.
 
 Needs your contact name and email (`questionme setup`): the SEC asks every automated client
 to declare one as its User-Agent, and the connector refuses to start without it. Requests are
-spaced to at most 10 a second (default 8), and only `www.sec.gov` and `data.sec.gov` are
+spaced to at most 10 a second (default 4, so a scheduled run and a review at the same time
+stay under the SEC's limit together), and only `www.sec.gov` and `data.sec.gov` are
 contacted.
 
 | Locator | Returns |

@@ -39,6 +39,7 @@ calcs = ["spread_stats", "fill_gap"]
 [trigger]
 expr = "fill_assumption in ['mid', 'last', 'model'] and median_spread_pct_of_mid > 0.05 and not fill_gap_measured"
 text = "Fills assume mid, last or model prices on contracts with spreads over 5% of mid, and the gap to real fills was never measured."
+basis = "Paper fills at the mid, last or a model price overstate results where option spreads are wide [@muravyev-pearson-2020] [@mayhew-2002]. Design choice: a median spread above 0.05 (5%) of the mid."
 
 [finding]
 pattern = "The record fills at {fill_assumption} on contracts whose median spread is {median_spread_pct_of_mid} of mid, and assumed fills were never compared with real ones; the measured gap is in the evidence where real fills exist."

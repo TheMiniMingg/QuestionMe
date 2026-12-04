@@ -65,6 +65,28 @@ def test_setup_check_says_when_the_server_answers_under_another_name(
     assert "--model mock-router-auto" in result.output
 
 
+@pytest.mark.parametrize(
+    ("url", "noted"),
+    [
+        ("http://localhost:11434/v1", True),
+        ("http://127.0.0.1:11434/v1", True),
+        ("http://localhost:1234/v1", False),  # LM Studio
+        ("https://ollama.example.com:11434/v1", False),  # not this machine's Ollama
+    ],
+)
+def test_setup_says_how_to_give_ollama_enough_context(
+    keyring: MemoryKeyring, isolated_data_dir: Path, url: str, noted: bool
+) -> None:
+    # Ollama's default context is 4k tokens below 24 GiB of GPU memory, and the
+    # OpenAI-compatible API cannot raise it, so setup says how.
+    result = invoke(
+        "setup", "--yes", "--provider", "openai_compatible", "--base-url", url,
+        "--model", "llama3.3", "--price-in", "0", "--price-out", "0",
+    )  # fmt: skip
+    assert result.exit_code == 0, result.output
+    assert ("OLLAMA_CONTEXT_LENGTH=64000" in result.output) is noted
+
+
 def test_setup_stores_a_piped_key_in_the_keychain_never_in_settings(
     keyring: MemoryKeyring, isolated_data_dir: Path
 ) -> None:
@@ -92,6 +114,38 @@ def test_setup_uses_a_key_already_in_the_environment(
     assert result.exit_code == 0, result.output
     assert "using the one in your environment variable ANTHROPIC_API_KEY" in result.output
     assert load_settings().default_model.provider is ProviderKind.ANTHROPIC  # type: ignore[union-attr]
+    assert keyring.data == {}
+
+
+def test_setup_offers_to_copy_a_shell_only_key_to_the_keychain(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scheduler and Claude's apps start without the shell's environment, so a key that
+    is only there leaves every background review failing."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = ["", "", "", "n"]  # provider (found), copy to keychain: yes, Mingstreet, exams
+    result = invoke(
+        "setup", "--no-check", "--no-schedule", "--no-claude", input="\n".join(answers) + "\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Keep a copy in the system keychain?" in result.output
+    assert "copied to the system keychain" in result.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+    assert FAKE_ANTHROPIC_KEY not in result.output
+    # Once it is in the keychain, it is not offered again.
+    again = invoke("setup", "--no-check", "--no-schedule", "--no-claude", "--no-mingstreet",
+                   "--no-exams", input="")  # fmt: skip
+    assert "Keep a copy" not in again.output
+
+
+def test_setup_without_a_terminal_says_how_to_copy_a_shell_only_key(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
+    result = invoke("setup", "--yes", "--no-check")
+    assert result.exit_code == 0, result.output
+    assert 'echo "$ANTHROPIC_API_KEY" | questionme setup --key-stdin' in result.output
     assert keyring.data == {}
 
 
@@ -410,3 +464,34 @@ def test_interactive_setup_asks_for_a_missing_price(
         1.25,
         10,
     )
+
+
+def test_setup_says_where_the_sec_contact_came_from(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check", "--no-mingstreet")
+    assert out.exit_code == 0, out.output
+    assert "SEC contact: Git Name <git@example.com>, from your git settings" in out.output
+    # Once saved it is the user's own setting, not git's: no notice on the next run.
+    out = invoke("setup", "--yes", "--no-check", "--no-mingstreet")
+    assert "from your git settings" not in out.output
+
+
+def test_a_new_mingstreet_address_drops_the_old_sign_in(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old server's token must never be sent to a new address (focused audit)."""
+    from questionme.onboarding import mingstreet as ms
+
+    old, new = "https://fake-mingstreet.example/mcp", "https://other-mingstreet.example/mcp"
+    forgotten: list[str | None] = []
+    monkeypatch.setattr(ms, "forget_sign_in", lambda cfg: forgotten.append(cfg.url))
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check", "--mingstreet-url", old)
+    assert out.exit_code == 0, out.output
+    assert forgotten == []
+    out = invoke("setup", "--yes", "--no-check", "--mingstreet-url", old + "/")
+    assert forgotten == []  # the same address
+    out = invoke("setup", "--yes", "--no-check", "--mingstreet-url", new)
+    assert out.exit_code == 0, out.output
+    assert forgotten == [new]
+    assert "needs one browser sign-in" in out.output

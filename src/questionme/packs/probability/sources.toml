@@ -540,3 +540,341 @@ authors = ["Daniel Kahneman", "Amos Tversky"]
 year = 1979
 title = "Prospect theory: An analysis of decision under risk"
 venue = "Econometrica 47(2): 263-291"
+
+[[source]]
+key = "boyer-gibson-loretan-1999"
+kind = "paper"
+authors = ["Brian H. Boyer", "Michael S. Gibson", "Mico Loretan"]
+year = 1999
+title = "Pitfalls in tests for changes in correlations"
+venue = "Board of Governors of the Federal Reserve System, International Finance Discussion Papers 597 (December 1997, revised March 1999)"
+url = "https://www.federalreserve.gov/econres/ifdp/pitfalls-in-tests-for-changes-in-correlations.htm"
+
+[[source]]
+key = "forbes-rigobon-2002"
+kind = "paper"
+authors = ["Kristin J. Forbes", "Roberto Rigobon"]
+year = 2002
+title = "No contagion, only interdependence: Measuring stock market comovements"
+venue = "Journal of Finance 57(5): 2223-2261"
+
+[[source]]
+key = "huff-1954"
+kind = "book"
+authors = ["Darrell Huff"]
+year = 1954
+title = "How to Lie with Statistics"
+venue = "W. W. Norton"
+
+[[source]]
+key = "cairo-2019"
+kind = "book"
+authors = ["Alberto Cairo"]
+year = 2019
+title = "How Charts Lie: Getting Smarter about Visual Information"
+venue = "W. W. Norton"
+
+[[source]]
+key = "freedman-pisani-purves-2007"
+kind = "book"
+authors = ["David Freedman", "Robert Pisani", "Roger Purves"]
+year = 2007
+title = "Statistics (4th edition)"
+venue = "W. W. Norton"
+
+[[source]]
+key = "gneiting-raftery-2007"
+kind = "paper"
+authors = ["Tilmann Gneiting", "Adrian E. Raftery"]
+year = 2007
+title = "Strictly proper scoring rules, prediction, and estimation"
+venue = "Journal of the American Statistical Association 102(477): 359-378"
+
+[[source]]
+key = "maclean-ziemba-blazenko-1992"
+kind = "paper"
+authors = ["Leonard C. MacLean", "William T. Ziemba", "George Blazenko"]
+year = 1992
+title = "Growth versus security in dynamic investment analysis"
+venue = "Management Science 38(11): 1562-1585"
+
+[[source]]
+key = "luenberger-2014"
+kind = "book"
+authors = ["David G. Luenberger"]
+year = 2014
+title = "Investment Science (2nd edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "mas-colell-whinston-green-1995"
+kind = "book"
+authors = ["Andreu Mas-Colell", "Michael D. Whinston", "Jerry R. Green"]
+year = 1995
+title = "Microeconomic Theory"
+venue = "Oxford University Press"
+
+[[source]]
+key = "shefrin-statman-1985"
+kind = "paper"
+authors = ["Hersh Shefrin", "Meir Statman"]
+year = 1985
+title = "The disposition to sell winners too early and ride losers too long: Theory and evidence"
+venue = "Journal of Finance 40(3): 777-790"
+
+[[source]]
+key = "ding-granger-engle-1993"
+kind = "paper"
+authors = ["Zhuanxin Ding", "Clive W. J. Granger", "Robert F. Engle"]
+year = 1993
+title = "A long memory property of stock market returns and a new model"
+venue = "Journal of Empirical Finance 1(1): 83-106"
+
+[[source]]
+key = "murphy-1973"
+kind = "paper"
+authors = ["Allan H. Murphy"]
+year = 1973
+title = "A new vector partition of the probability score"
+venue = "Journal of Applied Meteorology 12(4): 595-600"
+
+[[source]]
+key = "bar-hillel-1980"
+kind = "paper"
+authors = ["Maya Bar-Hillel"]
+year = 1980
+title = "The base-rate fallacy in probability judgments"
+venue = "Acta Psychologica 44(3): 211-233"
+
+[[source]]
+key = "greenland-et-al-2016"
+kind = "paper"
+authors = ["Sander Greenland", "Stephen J. Senn", "Kenneth J. Rothman", "John B. Carlin", "Charles Poole", "Steven N. Goodman", "Douglas G. Altman"]
+year = 2016
+title = "Statistical tests, P values, confidence intervals, and power: A guide to misinterpretations"
+venue = "European Journal of Epidemiology 31(4): 337-350"
+
+[[source]]
+key = "cohen-1988"
+kind = "book"
+authors = ["Jacob Cohen"]
+year = 1988
+title = "Statistical Power Analysis for the Behavioral Sciences (2nd edition)"
+venue = "Lawrence Erlbaum Associates"
+
+[[source]]
+key = "brockwell-davis-2016"
+kind = "book"
+authors = ["Peter J. Brockwell", "Richard A. Davis"]
+year = 2016
+title = "Introduction to Time Series and Forecasting (3rd edition)"
+venue = "Springer"
+
+[[source]]
+key = "albert-anderson-1984"
+kind = "paper"
+authors = ["A. Albert", "J. A. Anderson"]
+year = 1984
+title = "On the existence of maximum likelihood estimates in logistic regression models"
+venue = "Biometrika 71(1): 1-10"
+
+[[source]]
+key = "self-liang-1987"
+kind = "paper"
+authors = ["Steven G. Self", "Kung-Yee Liang"]
+year = 1987
+title = "Asymptotic properties of maximum likelihood estimators and likelihood ratio tests under nonstandard conditions"
+venue = "Journal of the American Statistical Association 82(398): 605-610"
+
+[[source]]
+key = "berger-1985"
+kind = "book"
+authors = ["James O. Berger"]
+year = 1985
+title = "Statistical Decision Theory and Bayesian Analysis (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "lehmann-romano-2005"
+kind = "book"
+authors = ["Erich L. Lehmann", "Joseph P. Romano"]
+year = 2005
+title = "Testing Statistical Hypotheses (3rd edition)"
+venue = "Springer"
+
+[[source]]
+key = "storey-2002"
+kind = "paper"
+authors = ["John D. Storey"]
+year = 2002
+title = "A direct approach to false discovery rates"
+venue = "Journal of the Royal Statistical Society, Series B 64(3): 479-498"
+
+[[source]]
+key = "chordia-goyal-saretto-2020"
+kind = "paper"
+authors = ["Tarun Chordia", "Amit Goyal", "Alessio Saretto"]
+year = 2020
+title = "Anomalies and false rejections"
+venue = "Review of Financial Studies 33(5): 2134-2179"
+
+[[source]]
+key = "jensen-kelly-pedersen-2023"
+kind = "paper"
+authors = ["Theis Ingerslev Jensen", "Bryan Kelly", "Lasse Heje Pedersen"]
+year = 2023
+title = "Is there a replication crisis in finance?"
+venue = "Journal of Finance 78(5): 2465-2518"
+url = "https://www.nber.org/papers/w28432"
+
+[[source]]
+key = "hansen-2005-spa"
+kind = "paper"
+authors = ["Peter Reinhard Hansen"]
+year = 2005
+title = "A test for superior predictive ability"
+venue = "Journal of Business and Economic Statistics 23(4): 365-380"
+
+[[source]]
+key = "thompson-schumann-1987"
+kind = "paper"
+authors = ["William C. Thompson", "Edward L. Schumann"]
+year = 1987
+title = "Interpretation of statistical evidence in criminal trials: The prosecutor's fallacy and the defense attorney's fallacy"
+venue = "Law and Human Behavior 11(3): 167-187"
+
+[[source]]
+key = "feller-1971"
+kind = "book"
+authors = ["William Feller"]
+year = 1971
+title = "An Introduction to Probability Theory and Its Applications, Volume II (2nd edition)"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "valkanov-2003"
+kind = "paper"
+authors = ["Rossen Valkanov"]
+year = 2003
+title = "Long-horizon regressions: Theoretical results and applications"
+venue = "Journal of Financial Economics 68(2): 201-232"
+
+[[source]]
+key = "opdyke-2007"
+kind = "paper"
+authors = ["J. D. Opdyke"]
+year = 2007
+title = "Comparing Sharpe ratios: So where are the p-values?"
+venue = "Journal of Asset Management 8(5): 308-336"
+
+[[source]]
+key = "kim-nelson-1999"
+kind = "book"
+authors = ["Chang-Jin Kim", "Charles R. Nelson"]
+year = 1999
+title = "State-Space Models with Regime Switching: Classical and Gibbs-Sampling Approaches with Applications"
+venue = "MIT Press"
+
+[[source]]
+key = "bjork-2009"
+kind = "book"
+authors = ["Tomas Björk"]
+year = 2009
+title = "Arbitrage Theory in Continuous Time (3rd edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "jorion-2007"
+kind = "book"
+authors = ["Philippe Jorion"]
+year = 2007
+title = "Value at Risk: The New Benchmark for Managing Financial Risk (3rd edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "acerbi-tasche-2002"
+kind = "paper"
+authors = ["Carlo Acerbi", "Dirk Tasche"]
+year = 2002
+title = "On the coherence of expected shortfall"
+venue = "Journal of Banking and Finance 26(7): 1487-1503"
+
+[[source]]
+key = "bcbs-2019-market-risk-note"
+kind = "regulator"
+year = 2019
+title = "Explanatory note on the minimum capital requirements for market risk"
+venue = "Basel Committee on Banking Supervision"
+url = "https://www.bis.org/bcbs/publ/d457_note.pdf"
+
+[[source]]
+key = "coles-2001"
+kind = "book"
+authors = ["Stuart Coles"]
+year = 2001
+title = "An Introduction to Statistical Modeling of Extreme Values"
+venue = "Springer"
+
+[[source]]
+key = "nelsen-2006"
+kind = "book"
+authors = ["Roger B. Nelsen"]
+year = 2006
+title = "An Introduction to Copulas (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "ang-chen-2002"
+kind = "paper"
+authors = ["Andrew Ang", "Joseph Chen"]
+year = 2002
+title = "Asymmetric correlations of equity portfolios"
+venue = "Journal of Financial Economics 63(3): 443-494"
+
+[[source]]
+key = "phillips-1986"
+kind = "paper"
+authors = ["Peter C. B. Phillips"]
+year = 1986
+title = "Understanding spurious regressions in econometrics"
+venue = "Journal of Econometrics 33(3): 311-340"
+
+[[source]]
+key = "do-faff-2010"
+kind = "paper"
+authors = ["Binh Do", "Robert Faff"]
+year = 2010
+title = "Does simple pairs trading still work?"
+venue = "Financial Analysts Journal 66(4): 83-95"
+
+[[source]]
+key = "engle-2001-garch101"
+kind = "paper"
+authors = ["Robert Engle"]
+year = 2001
+title = "GARCH 101: The use of ARCH/GARCH models in applied econometrics"
+venue = "Journal of Economic Perspectives 15(4): 157-168"
+
+[[source]]
+key = "vittinghoff-mcculloch-2007"
+kind = "paper"
+authors = ["Eric Vittinghoff", "Charles E. McCulloch"]
+year = 2007
+title = "Relaxing the rule of ten events per variable in logistic and Cox regression"
+venue = "American Journal of Epidemiology 165(6): 710-718"
+
+[[source]]
+key = "gelman-loken-2014"
+kind = "paper"
+authors = ["Andrew Gelman", "Eric Loken"]
+year = 2014
+title = "The statistical crisis in science"
+venue = "American Scientist 102(6): 460-465"
+
+[[source]]
+key = "simmons-nelson-simonsohn-2011"
+kind = "paper"
+authors = ["Joseph P. Simmons", "Leif D. Nelson", "Uri Simonsohn"]
+year = 2011
+title = "False-positive psychology: Undisclosed flexibility in data collection and analysis allows presenting anything as significant"
+venue = "Psychological Science 22(11): 1359-1366"

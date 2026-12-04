@@ -33,6 +33,7 @@ calcs = ["stratified_comparison"]
 [trigger]
 expr = "subgroups_checked > 1 and subgroups_reversed * 2 > subgroups_checked"
 text = "The pooled comparison points one way while most subgroups point the other."
+basis = "Aggregates can reverse inside subgroups (Simpson's paradox) [@simpson-1951] [@bickel-hammel-oconnell-1975]. Design choice: ask when more than half the subgroups (subgroups_reversed * 2 > subgroups_checked) reverse the total."
 
 [finding]
 pattern = "The pooled result points the other way from {subgroups_reversed} of {subgroups_checked} subgroups, because the two sides are spread differently across those groups (table in the evidence)."

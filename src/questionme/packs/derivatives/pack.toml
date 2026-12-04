@@ -1,6 +1,6 @@
 id = "derivatives"
 name = "Stochastic calculus, derivatives pricing, financial engineering and trade design"
-version = "0.1.0"
+version = "0.3.0"
 domain = 2
 wave = 1
 check_prefix = "FIN-DV"

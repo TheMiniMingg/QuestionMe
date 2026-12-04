@@ -102,6 +102,29 @@ def test_good_code_passes_and_is_named_by_its_hash() -> None:
         ("def compute(i):\n    return {'x': i['df'].agg('eval', 'a+1')}", "'eval' as a method"),
         ("def compute(i):\n    return {'x': i['s'].apply('to_csv')}", "'to_csv' as a method"),
         ("def compute(i):\n    return {'x': i['m'].load_pickle}", "load_pickle"),
+        # Focused math audit, pass 2: private modules and test suites re-export file access
+        # and reflection under names the attribute checks did not know.
+        (
+            "import numpy.lib._datasource as ds\ndef compute(i):\n"
+            "    return {'x': ds.open('/etc/hosts').read()}",
+            "numpy.lib._datasource",
+        ),
+        ("import pandas._testing as t\ndef compute(i):\n    return {}", "pandas._testing"),
+        ("import scipy.conftest as c\ndef compute(i):\n    return {}", "scipy.conftest"),
+        (
+            "from pandas.tests.io import test_common\ndef compute(i):\n    return {}",
+            "pandas.tests.io",
+        ),
+        (
+            "import numpy as np\ndef compute(i):\n"
+            "    return {'x': np.ma.core.operator.attrgetter('real')(1)}",
+            "'operator'",
+        ),
+        (
+            "import statsmodels.tsa.x13 as x\ndef compute(i):\n"
+            "    return {'x': x.Path('/etc/hosts').stat().st_size}",
+            "'Path'",
+        ),
     ],
 )
 def test_static_checks_refuse(code: str, problem: str) -> None:

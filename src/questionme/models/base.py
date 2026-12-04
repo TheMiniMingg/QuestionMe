@@ -38,6 +38,12 @@ STEP_MAX_TOKENS = 8192
 EXAM_MAX_TOKENS = 8192
 #: Stop reasons that mean the output was cut off at ``max_tokens``.
 TRUNCATED = frozenset({"max_tokens", "length"})
+#: Stop reasons that mean the model declined, or the provider's filter stopped the answer
+#: (Anthropic ``refusal``; OpenAI ``content_filter``). Asking again the same way does not help.
+DECLINED = frozenset({"refusal", "content_filter"})
+#: Anthropic's stop reason when the prompt and answer filled the model's context window.
+#: More output room cannot help, unlike ``TRUNCATED``.
+CONTEXT_FULL = "model_context_window_exceeded"
 
 
 class ModelRequest(QMModel):

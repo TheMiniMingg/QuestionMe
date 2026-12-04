@@ -20,30 +20,36 @@ description = "Scores feed an expected value, a size or a displayed probability.
 fact = "expected_calibration_error"
 type = "float"
 source = "tool"
-description = "Expected calibration error on held-out data (calibration_table's expected_calibration_error)."
+description = "Expected calibration error on held-out data, with 10 equal-width bins (calibration_table's expected_calibration_error)."
+
+[[context_needed]]
+fact = "n"
+type = "int"
+source = "tool"
+description = "Held-out outcomes in the calibration table (its n)."
 
 [investigate]
 steps = [
   "Find where scores are read as probabilities.",
-  "Compute a calibration table and error on held-out data.",
+  "Compute a calibration table with 10 equal-width bins and its expected calibration error on held-out data.",
   "Fit a calibration map (isotonic or Platt) on separate data and compare.",
 ]
 calcs = ["calibration_table", "brier_score"]
 
 [trigger]
-expr = "scores_used_as_probabilities and expected_calibration_error > 0.05"
-text = "Scores read as probabilities are off from observed rates."
-basis = "Design choice: an expected calibration error above 0.05 (5 points)."
+expr = "scores_used_as_probabilities and expected_calibration_error > 0.05 and expected_calibration_error * expected_calibration_error * n > 3.6"
+text = "Scores read as probabilities are off from observed rates by more than 5 points, and by more than sampling noise explains."
+basis = "Design choice: an expected calibration error above 0.05 that is also above what chance gives a perfectly calibrated model. With 10 equal-width bins a perfectly calibrated model's error is about 0.4 times the square root of 10/n on average; in simulations with the calibration_table calculation (400 runs at each n from 30 to 1,000), its 95th percentile stayed below 0.6 times that square root, which is the second condition (error squared times n above 3.6)."
 
 [finding]
-pattern = "Scores used as probabilities: {scores_used_as_probabilities}. Calibration error on held-out data: {expected_calibration_error}."
+pattern = "Scores used as probabilities: {scores_used_as_probabilities}. Calibration error on {n} held-out outcomes: {expected_calibration_error}."
 
 [question]
 pattern = "Until a calibration map is fitted, should these scores only rank, rather than size or show odds?"
 why_it_matters = "Uncalibrated scores overstate or understate edge, and every expected value or size built on them inherits the error."
 
 [resolving_evidence]
-text = "Calibration error under 0.05 on held-out data, or a fitted calibration map applied before use."
+text = "Calibration error under 0.05 on enough held-out data to tell, or a fitted calibration map applied before use."
 
 [[reopen]]
 fact = "expected_calibration_error"
@@ -53,17 +59,22 @@ threshold = 0.03
 [[fixtures]]
 name = "boosted trees, raw scores"
 expect = "triggered"
-facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.11 }
+facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.11, n = 2000 }
 
 [[fixtures]]
 name = "calibrated"
 expect = "clear"
-facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.02 }
+facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.02, n = 2000 }
+
+[[fixtures]]
+name = "an error this size is noise on 150 outcomes"
+expect = "clear"
+facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.09, n = 150 }
 
 [[fixtures]]
 name = "ranking only"
 expect = "clear"
-facts = { scores_used_as_probabilities = false, expected_calibration_error = 0.11 }
+facts = { scores_used_as_probabilities = false, expected_calibration_error = 0.11, n = 2000 }
 
 [[fixtures]]
 name = "not computed"

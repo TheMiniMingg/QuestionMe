@@ -1,7 +1,7 @@
 # Schedules and delivery
 
-Built by workstream W10 (roadmap step 5). The code is in `src/questionme/schedule/`; the
-records (`JobRun`, `Delivery`, `ChangeProposal`) are in `schemas/schedule.py`.
+The code is in `src/questionme/schedule/`; the records (`JobRun`, `Delivery`,
+`ChangeProposal`) are in `schemas/schedule.py`.
 
 ## Install
 

@@ -56,6 +56,9 @@ CSP = (
     "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
+REFERRER_POLICY = "same-origin"
+"""Keeps the page's address (and the login link's token) from other sites, while a form
+posted from the page still carries its own ``Origin``, which the POST check requires."""
 COOKIE = "qm_session"
 MAX_BODY = 64_000
 
@@ -358,7 +361,12 @@ class WebApp:
                 f"{': ' + _e(p.note) if p.note else ''}</span>"
                 f"<button>{_e(tr('Accept as mine'))}</button></form>"
             )
-        detail = ""
+        target = store.targets.get(q.target_id)
+        detail = (
+            f'<div class="src">{_e(tr("About: {name}", name=target.short_name))}</div>'
+            if target
+            else ""
+        )
         if q.checked:
             items = "".join(f"<li>{_e(c.what)}</li>" for c in q.checked[:10])
             opened = " open" if d.expand_details else ""
@@ -391,8 +399,9 @@ class WebApp:
             rows = []
             for r in store.reviews.find(order_by="created_at", descending=True, limit=50):
                 t = store.targets.get(r.target_id)
+                name = t.short_name if t else r.target_id
                 rows.append(
-                    f'<tr><td><a href="/reviews/{_e(r.id)}">{_e(t.name if t else r.target_id)}'
+                    f'<tr><td><a href="/reviews/{_e(r.id)}">{_e(name)}'
                     f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}</td>"
                     f"<td>{len(r.question_ids)}</td>"
                     f"<td>{_e(r.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td></tr>"
@@ -409,7 +418,8 @@ class WebApp:
         return self._page(tr("Reviews"), table, here="/reviews")
 
     def review(self, review_id: str, flash: str | None = None) -> str | None:
-        from questionme.review.render import finding_view
+        from questionme.review.attention import coverage_line
+        from questionme.review.render import EXAMS_HINT, finding_view
 
         d = self.display()
         with self._open_store() as store:
@@ -441,7 +451,11 @@ class WebApp:
             parts += [self._question_block(store, q, back, d) for q in qs] or [
                 f"<p>{_e(tr('None.'))}</p>"
             ]
-        name = t.name if t else r.target_id
+            if r.coverage is not None:
+                parts.append(f'<p class="sub">{_e(coverage_line(r.coverage))}</p>')
+                if r.coverage.not_examined:
+                    parts.append(f'<p class="sub">{_e(tr(EXAMS_HINT))}</p>')
+        name = t.short_name if t else r.target_id
         return self._page(tr("Review of {name}", name=name), "".join(parts), flash, here=back, d=d)
 
     # -- settings ---------------------------------------------------------------------
@@ -793,7 +807,10 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             self.send_header("Content-Security-Policy", CSP)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Referrer-Policy", "no-referrer")
+            # Not "no-referrer": under it, browsers send `Origin: null` on every form POST
+            # (Fetch standard), so the Origin check below refused every tap on the page.
+            # "same-origin" still sends nothing to other sites.
+            self.send_header("Referrer-Policy", REFERRER_POLICY)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
             for k, v in (headers or {}).items():

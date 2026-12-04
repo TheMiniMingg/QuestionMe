@@ -45,6 +45,10 @@ questionme respond 1 up       # answer with one tap: up, down, good or dismiss
 questionme examples answers backtest-repo    # what was planted, to compare
 ```
 
+A review asks only about topics whose exam your model has passed. Setup starts the exams in
+the background; `questionme exams` shows where they stand, and a review names the topics it
+skipped for that reason. Let them finish before your first review.
+
 For your own work, ask Claude to review it with QuestionMe, or run
 `questionme review <folder | owner/repo | URL>`. The first time, it tells you the one
 setting that lets it read that folder or site.
@@ -277,7 +281,11 @@ Things worth knowing:
   JSON mode and puts the format in the prompt instead.
 - **Each model takes the exams.** A model may ask questions only in the topics whose exam it
   has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
-  rather than asking wrong questions.
+  rather than asking wrong questions. Exams count toward your monthly spend cap, and
+  `exams run` shows the month's spend before it starts and each exam's cost.
+- **Local models need a big enough context.** Ollama gives models only 4k tokens of
+  context on computers with less than 24 GiB of GPU memory, too little for a review; start
+  it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).
 - **One model per review.** A review, and the exams that switch its topics on, all use one
   model: a pass counts only for the model that took the exam. `step_models["review"]` in
   [docs/models-and-data.md](docs/models-and-data.md) picks a review model other than your
