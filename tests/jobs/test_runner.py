@@ -70,6 +70,32 @@ def test_a_factory_error_fails_the_review_instead_of_hanging() -> None:
             runner.shutdown()
 
 
+def test_a_review_cancelled_while_its_engine_is_built_ends_quietly(caplog) -> None:
+    # Ctrl+C right after `questionme review` starts: the review is cancelled while the
+    # engine is still being built. That is a cancel, not a crash to log with a traceback.
+    with Store.open() as store:
+        ready_store(store)
+        review = queued(store)
+        build = tracker_factory(ScriptedProvider(tracker_handlers()))
+
+        def cancelled_meanwhile(store_, review_, cancel):
+            from questionme.review.service import cancel_review
+
+            engine = build(store_, review_, cancel)
+            cancel_review(store_, review_.id)
+            return engine
+
+        runner = JobRunner(store, cancelled_meanwhile)
+        try:
+            runner.submit(review.id)
+            done = runner.wait(review.id, timeout=10)
+        finally:
+            runner.shutdown()
+        assert done is not None
+        assert done.status is ReviewStatus.CANCELLED
+        assert "could not start" not in caplog.text
+
+
 def test_recover_marks_abandoned_running_reviews_failed() -> None:
     with Store.open() as store:
         review = queued(store)

@@ -260,11 +260,13 @@ def review(
         from questionme.jobs.runner import JobRunner
 
         runner = JobRunner(store, factory, max_concurrent=1)
+        interrupted = False
         try:
             runner.submit(rev.id)
             typer.echo(f"Reviewing {t.name} (review {rev.id})...", err=True)
             runner.wait(rev.id)
         except KeyboardInterrupt:
+            interrupted = True
             service.cancel_review(store, rev.id)
             runner.cancel(rev.id)
             runner.wait(rev.id, timeout=30)
@@ -278,6 +280,8 @@ def review(
         _print_review(view)
     if view["status"] == "failed":
         raise typer.Exit(code=1)
+    if interrupted:
+        raise typer.Exit(code=130)  # as the shell reports Ctrl+C, so `&&` chains stop
 
 
 def _spawn_worker(review_id: str) -> None:
