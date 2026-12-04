@@ -183,3 +183,110 @@ authors = ["Andrew W. Lo"]
 year = 2004
 title = "The adaptive markets hypothesis"
 venue = "Journal of Portfolio Management 30(5): 15-29"
+
+[[source]]
+key = "loretan-english-2000"
+kind = "paper"
+authors = ["Mico Loretan", "William B. English"]
+year = 2000
+title = "Evaluating correlation breakdowns during periods of market volatility"
+venue = "Board of Governors of the Federal Reserve System, International Finance Discussion Papers No. 658"
+url = "https://www.federalreserve.gov/econres/ifdp/evaluating-correlation-breakdowns-during-periods-of-market-volatility.htm"
+
+[[source]]
+key = "hamilton-lin-1996"
+kind = "paper"
+authors = ["James D. Hamilton", "Gang Lin"]
+year = 1996
+title = "Stock market volatility and the business cycle"
+venue = "Journal of Applied Econometrics 11(5): 573-593"
+url = "https://ideas.repec.org/a/jae/japmet/v11y1996i5p573-93.html"
+
+[[source]]
+key = "barroso-santa-clara-2015"
+kind = "paper"
+authors = ["Pedro Barroso", "Pedro Santa-Clara"]
+year = 2015
+title = "Momentum has its moments"
+venue = "Journal of Financial Economics 116(1): 111-120"
+url = "https://ideas.repec.org/a/eee/jfinec/v116y2015i1p111-120.html"
+
+[[source]]
+key = "cederburg-et-al-2020"
+kind = "paper"
+authors = ["Scott Cederburg", "Michael S. O'Doherty", "Feifei Wang", "Xuemin Sterling Yan"]
+year = 2020
+title = "On the performance of volatility-managed portfolios"
+venue = "Journal of Financial Economics 138(1): 95-117"
+url = "https://econpapers.repec.org/RePEc:eee:jfinec:v:138:y:2020:i:1:p:95-117"
+
+[[source]]
+key = "hameed-kang-viswanathan-2010"
+kind = "paper"
+authors = ["Allaudeen Hameed", "Wenjin Kang", "S. Viswanathan"]
+year = 2010
+title = "Stock market declines and liquidity"
+venue = "Journal of Finance 65(1): 257-293"
+url = "https://ideas.repec.org/a/bla/jfinan/v65y2010i1p257-293.html"
+
+[[source]]
+key = "lemperiere-et-al-2014"
+kind = "paper"
+authors = ["Y. Lempérière", "C. Deremble", "P. Seager", "M. Potters", "J. P. Bouchaud"]
+year = 2014
+title = "Two centuries of trend following"
+venue = "arXiv:1404.3274"
+url = "https://econpapers.repec.org/paper/arxpapers/1404.3274.htm"
+
+[[source]]
+key = "huang-li-wang-zhou-2020"
+kind = "paper"
+authors = ["Dashan Huang", "Jiangyuan Li", "Liyao Wang", "Guofu Zhou"]
+year = 2020
+title = "Time series momentum: Is it there?"
+venue = "Journal of Financial Economics 135(3): 774-794"
+url = "https://econpapers.repec.org/RePEc:eee:jfinec:v:135:y:2020:i:3:p:774-794"
+
+[[source]]
+key = "cooper-gutierrez-hameed-2004"
+kind = "paper"
+authors = ["Michael J. Cooper", "Roberto C. Gutierrez Jr.", "Allaudeen Hameed"]
+year = 2004
+title = "Market states and momentum"
+venue = "Journal of Finance 59(3): 1345-1365"
+url = "https://doi.org/10.1111/j.1540-6261.2004.00665.x"
+
+[[source]]
+key = "lo-2012"
+kind = "paper"
+authors = ["Andrew W. Lo"]
+year = 2012
+title = "Adaptive markets and the new world order"
+venue = "Financial Analysts Journal 68(2): 18-29"
+url = "https://dspace.mit.edu/bitstream/1721.1/75362/1/Lo_Adaptive%20Markets.pdf"
+
+[[source]]
+key = "kim-shamsuddin-lim-2011"
+kind = "paper"
+authors = ["Jae H. Kim", "Abul Shamsuddin", "Kian-Ping Lim"]
+year = 2011
+title = "Stock return predictability and the adaptive markets hypothesis: Evidence from century-long U.S. data"
+venue = "Journal of Empirical Finance 18(5): 868-879"
+url = "https://econpapers.repec.org/RePEc:eee:empfin:v:18:y:2011:i:5:p:868-879"
+
+[[source]]
+key = "chordia-subrahmanyam-tong-2014"
+kind = "paper"
+authors = ["Tarun Chordia", "Avanidhar Subrahmanyam", "Qing Tong"]
+year = 2014
+title = "Have capital market anomalies attenuated in the recent era of high liquidity and trading activity?"
+venue = "Journal of Accounting and Economics 58(1): 41-58"
+url = "https://econpapers.repec.org/RePEc:eee:jaecon:v:58:y:2014:i:1:p:41-58"
+
+[[source]]
+key = "investor-gov-stop-orders"
+kind = "regulator"
+year = 2026
+title = "Investor Bulletin: Stop, Stop-Limit, and Trailing Stop Orders"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop"

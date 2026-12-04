@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes"]
-sources = ["sec-cftc-2010-flash-crash", "joint-staff-2015-treasury"]
+sources = ["sec-cftc-2010-flash-crash", "joint-staff-2015-treasury", "investor-gov-stop-orders"]
 
 [applies_when]
 text = "A plan or backtest limits losses with stop orders."

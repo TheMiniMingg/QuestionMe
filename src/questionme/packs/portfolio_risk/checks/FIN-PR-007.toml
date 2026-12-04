@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "assumption"
 knowledge = ["tail_risk_and_decay"]
-sources = ["coval-shumway-2001", "carr-wu-2009", "artzner-et-al-1999"]
+sources = ["coval-shumway-2001", "carr-wu-2009", "artzner-et-al-1999", "jurek-stafford-2015"]
 
 [applies_when]
 text = "The book or a strategy sells options, sells volatility or collects premium."
@@ -46,7 +46,7 @@ pattern = "Short premium share of risk: {short_premium_share_of_risk}; replayed 
 
 [question]
 pattern = "Is giving back more than a year of profit in one crash acceptable for this book, or should the short-premium side be capped or hedged with long tail protection?"
-why_it_matters = "Selling premium looks like skill in calm markets; the cost arrives all at once and averages never show it."
+why_it_matters = "Selling premium looks like skill in calm markets; the cost arrives all at once and averages understate it."
 
 [resolving_evidence]
 text = "A stress loss limit on the book with short premium sized to it, or tail hedges that bring the replayed loss inside the limit."

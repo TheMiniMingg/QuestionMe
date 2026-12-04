@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes"]
-sources = ["brunnermeier-pedersen-2009", "nagel-2012"]
+sources = ["brunnermeier-pedersen-2009", "nagel-2012", "hameed-kang-viswanathan-2010"]
 
 [applies_when]
 text = "A risk limit, stop or stress plan assumes the position can be cut or closed."
@@ -40,7 +40,7 @@ pattern = "Exit liquidity assumed: {exit_liquidity_assumption}. Days to exit at 
 
 [question]
 pattern = "Is the stress loss still acceptable if the exit takes this long and costs stressed spreads?"
-why_it_matters = "Liquidity dries up when it is most needed; volume concentrates and spreads widen, so exits take longer and cost more exactly in a sell-off."
+why_it_matters = "Liquidity dries up when it is most needed, after market falls and when funding is tight, so exits take longer and cost more exactly in a sell-off."
 
 [resolving_evidence]
 text = "The stress plan rerun with stressed volume and spreads, and the position size adjusted if the loss is too large."

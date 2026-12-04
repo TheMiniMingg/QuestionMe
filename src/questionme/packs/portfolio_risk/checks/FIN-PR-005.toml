@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["sizing_and_drawdowns"]
-sources = ["magdon-ismail-atiya-2004", "grossman-zhou-1993"]
+sources = ["magdon-ismail-atiya-2004", "grossman-zhou-1993", "goldberg-mahmoud-2014"]
 
 [applies_when]
 text = "A strategy, engine or account has a drawdown limit and a return history or backtest."

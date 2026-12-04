@@ -133,3 +133,108 @@ year = 2026
 title = "FINRA Rule 4210: Margin Requirements, current text"
 venue = "FINRA"
 url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"
+
+[[source]]
+key = "tasche-2007"
+kind = "paper"
+authors = ["Dirk Tasche"]
+year = 2007
+title = "Capital allocation to business units and sub-portfolios: The Euler principle"
+venue = "arXiv:0708.2542"
+url = "https://arxiv.org/abs/0708.2542"
+
+[[source]]
+key = "qian-2005"
+kind = "guide"
+authors = ["Edward Qian"]
+year = 2005
+title = "Risk parity portfolios: Efficient portfolios through true diversification"
+venue = "PanAgora Asset Management research paper (September 2005)"
+url = "https://www.panagora.com/assets/PanAgora-Risk-Parity-Portfolios-Efficient-Portfolios-Through-True-Diversification.pdf"
+
+[[source]]
+key = "lohre-opfer-orszag-2012"
+kind = "paper"
+authors = ["Harald Lohre", "Heiko Opfer", "Gábor Ország"]
+year = 2012
+title = "Diversifying risk parity"
+venue = "Working paper (EFMA 2012 symposium); later Journal of Risk"
+url = "https://ideas.repec.org/a/rsk/journ4/2347710.html"
+
+[[source]]
+key = "stein-2009"
+kind = "paper"
+authors = ["Jeremy C. Stein"]
+year = 2009
+title = "Presidential address: Sophisticated investors and market efficiency"
+venue = "Journal of Finance 64(4): 1517-1548"
+
+[[source]]
+key = "obizhaeva-wang-2013"
+kind = "paper"
+authors = ["Anna A. Obizhaeva", "Jiang Wang"]
+year = 2013
+title = "Optimal trading strategy and supply/demand dynamics"
+venue = "Journal of Financial Markets 16(1): 1-32"
+url = "https://econpapers.repec.org/RePEc:eee:finmar:v:16:y:2013:i:1:p:1-32"
+
+[[source]]
+key = "hameed-kang-viswanathan-2010"
+kind = "paper"
+authors = ["Allaudeen Hameed", "Wenjin Kang", "S. Viswanathan"]
+year = 2010
+title = "Stock market declines and liquidity"
+venue = "Journal of Finance 65(1): 257-293"
+url = "https://ideas.repec.org/a/bla/jfinan/v65y2010i1p257-293.html"
+
+[[source]]
+key = "investor-gov-margin"
+kind = "regulator"
+year = 2021
+title = "Investor Bulletin: Understanding Margin Accounts"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-understanding-margin-accounts"
+
+[[source]]
+key = "baker-mchale-2013"
+kind = "paper"
+authors = ["Rose D. Baker", "Ian G. McHale"]
+year = 2013
+title = "Optimal betting under parameter uncertainty: Improving the Kelly criterion"
+venue = "Decision Analysis 10(3): 189-199"
+url = "https://ideas.repec.org/a/inm/ordeca/v10y2013i3p189-199.html"
+
+[[source]]
+key = "goldberg-mahmoud-2014"
+kind = "paper"
+authors = ["Lisa R. Goldberg", "Ola Mahmoud"]
+year = 2014
+title = "On a convex measure of drawdown risk"
+venue = "arXiv:1404.7493"
+url = "https://arxiv.org/abs/1404.7493"
+
+[[source]]
+key = "jurek-stafford-2015"
+kind = "paper"
+authors = ["Jakub W. Jurek", "Erik Stafford"]
+year = 2015
+title = "The cost of capital for alternative investments"
+venue = "Journal of Finance 70(5): 2185-2226"
+url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:70:y:2015:i:5:p:2185-2226"
+
+[[source]]
+key = "acerbi-tasche-2002"
+kind = "paper"
+authors = ["Carlo Acerbi", "Dirk Tasche"]
+year = 2002
+title = "On the coherence of expected shortfall"
+venue = "Journal of Banking and Finance 26(7): 1487-1503"
+url = "https://arxiv.org/abs/cond-mat/0104295"
+
+[[source]]
+key = "oic-theta"
+kind = "guide"
+year = 2026
+title = "Theta"
+venue = "Options Industry Council, advanced concepts"
+url = "https://www.optionseducation.org/advancedconcepts/theta"

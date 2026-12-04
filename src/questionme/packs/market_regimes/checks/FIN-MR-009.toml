@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trends_and_decay"]
-sources = ["mclean-pontiff-2016", "lo-2004"]
+sources = ["mclean-pontiff-2016", "lo-2004", "lo-2012", "chordia-subrahmanyam-tong-2014"]
 
 [applies_when]
 text = "A strategy based on a published or widely used signal is sized from its historical edge."

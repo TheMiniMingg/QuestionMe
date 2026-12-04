@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["concentration_and_same_bet"]
-sources = ["grinold-kahn-2000", "almgren-chriss-2001"]
+sources = ["grinold-kahn-2000", "novy-marx-velikov-2016"]
 
 [applies_when]
 text = "A book holds positions from more than one engine, strategy or account."

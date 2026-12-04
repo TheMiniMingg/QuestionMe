@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["sizing_and_drawdowns", "liquidity_and_leverage"]
-sources = ["maclean-thorp-ziemba-2011", "thorp-2006"]
+sources = ["maclean-thorp-ziemba-2011", "thorp-2006", "kelly-1956", "baker-mchale-2013"]
 
 [applies_when]
 text = "Positions are opened by a rule, engine or plan that sets their size."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["tail_risk_and_decay"]
-sources = ["hull-2021"]
+sources = ["hull-2021", "oic-theta"]
 
 [applies_when]
 text = "A book holds long options or other positions that lose value with time."
@@ -40,7 +40,7 @@ pattern = "Book time decay: {book_decay_share_per_day} of equity per day; total 
 
 [question]
 pattern = "What total daily decay are you willing to pay for the book's option exposure, and should new long-premium positions be refused once it is reached?"
-why_it_matters = "Decay of 0.2% a day is about 40% of equity a year if nothing moves; each position looks cheap while the total is not."
+why_it_matters = "Decay of 0.2% a day adds up to about half of equity over 252 trading days (about 40% if charged on a shrinking balance) if nothing moves; each position looks cheap while the total is not."
 
 [resolving_evidence]
 text = "A tracked book-level decay figure with a limit, or a reduction of long-premium exposure below it."

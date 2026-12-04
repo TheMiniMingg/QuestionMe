@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["concentration_and_same_bet"]
-sources = ["maillard-roncalli-teiletche-2010", "choueifaty-coignard-2008"]
+sources = ["maillard-roncalli-teiletche-2010", "choueifaty-coignard-2008", "tasche-2007", "qian-2005"]
 
 [applies_when]
 text = "A portfolio is described or limited by capital weights."

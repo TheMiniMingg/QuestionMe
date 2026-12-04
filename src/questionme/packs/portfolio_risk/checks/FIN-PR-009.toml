@@ -27,14 +27,14 @@ calcs = ["liquidation_horizon", "book_walk_cost"]
 [trigger]
 expr = "max_days_to_exit > 1"
 text = "At least one position needs more than a day to exit at 10% of daily volume."
-basis = "Design choice: more than one day to exit while trading no more than 10% of daily volume, a participation rate low enough to keep market impact modest."
+basis = "Design choice: more than one day to exit while trading no more than 10% of daily volume."
 
 [finding]
 pattern = "Least liquid position: {max_days_to_exit} days to exit at 10% of average daily volume."
 
 [question]
 pattern = "Do the stop and exit rules assume these positions can be closed at once, and if so should their size be capped by daily volume?"
-why_it_matters = "A stop on an illiquid position fills far below its level, and the planned maximum loss is not the real one."
+why_it_matters = "A stop on an illiquid position can fill well below its level, so the planned maximum loss is not the real one."
 
 [resolving_evidence]
 text = "Size caps by daily volume, or exit plans that budget the extra days and impact cost."

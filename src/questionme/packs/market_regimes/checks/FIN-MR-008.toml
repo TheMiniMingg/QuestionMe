@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["trends_and_decay"]
-sources = ["daniel-moskowitz-2016", "moskowitz-ooi-pedersen-2012"]
+sources = ["daniel-moskowitz-2016", "moskowitz-ooi-pedersen-2012", "cooper-gutierrez-hameed-2004", "barroso-santa-clara-2015"]
 
 [applies_when]
 text = "A strategy or portfolio is long recent winners and short or underweight recent losers."

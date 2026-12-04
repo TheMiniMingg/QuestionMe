@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["correlation_and_volatility"]
-sources = ["moreira-muir-2017", "schwert-1989", "cont-2001"]
+sources = ["moreira-muir-2017", "schwert-1989", "cont-2001", "hamilton-lin-1996"]
 
 [applies_when]
 text = "A position size or risk budget was set from volatility measured at an earlier time."
