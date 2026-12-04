@@ -1,0 +1,149 @@
+name: mac app
+
+# Builds QuestionMe.app and QuestionMe.dmg (macos/, docs/mac-app.md), tests them, and
+# attaches the .dmg to a release when one is published, so
+#   https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg
+# always downloads the newest app. For a release made before this ran, run it by hand
+# with that release's tag.
+#
+# Signing: ad hoc unless the repository has the secrets below; then the app is signed with
+# a Developer ID and notarized, and opens with no warning. All optional (docs/mac-app.md):
+#   MACOS_CERTIFICATE            base64 of the Developer ID Application .p12
+#   MACOS_CERTIFICATE_PASSWORD   its password
+#   MACOS_SIGN_IDENTITY          "Developer ID Application: Name (TEAMID)"
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   for notarytool
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Attach the app to this release (its tag, such as 0.3.0). Empty: build only."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-app-${{ github.ref }}-${{ github.event.release.tag_name || inputs.tag || 'build' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: lint the build script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck macos/scripts/build-app.sh
+
+  app:
+    name: build, test and package
+    runs-on: macos-latest
+    permissions:
+      contents: write # only to attach QuestionMe.dmg to a published release
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || '' }}
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sw_vers
+          swift --version
+      - name: Release tag matches pyproject.toml
+        if: env.TAG != ''
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)
+          if [ "$version" != "$TAG" ] && [ "v$version" != "$TAG" ]; then
+            echo "::error::pyproject.toml says $version but the tag is $TAG"
+            exit 1
+          fi
+      - name: Unit tests
+        working-directory: macos
+        run: swift test
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERT: ${{ secrets.MACOS_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          printf '%s' "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "MACOS_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+      - name: Build QuestionMe.app and QuestionMe.dmg
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$TAG" ]; then
+            # A release installs that release.
+            macos/scripts/build-app.sh --out build --dmg --install-ref "$TAG" --version "${TAG#v}"
+          else
+            # A test build installs the commit it was built from.
+            macos/scripts/build-app.sh --out build --dmg --install-ref "${PR_HEAD:-$GITHUB_SHA}"
+          fi
+      - name: Notarize
+        if: env.HAS_SIGNING == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          xcrun notarytool submit build/QuestionMe.dmg --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple build/QuestionMe.dmg
+      - name: The disk image opens and holds the app and an Applications link
+        run: |
+          mnt="$RUNNER_TEMP/dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" build/QuestionMe.dmg
+          codesign --verify --strict --verbose=2 "$mnt/QuestionMe.app"
+          test -L "$mnt/Applications"
+          plutil -p "$mnt/QuestionMe.app/Contents/Info.plist" | grep -E "Version|QM"
+          lipo -archs "$mnt/QuestionMe.app/Contents/MacOS/QuestionMe"
+          spctl --assess --type execute --verbose=2 "$mnt/QuestionMe.app" || echo "Gatekeeper: not notarized (expected without signing secrets)"
+          hdiutil detach "$mnt"
+          ls -l build/QuestionMe.dmg
+      - name: Self-test (installs this checkout, sets it up with the mock model, runs every command the app uses)
+        env:
+          QUESTIONME_SOURCE: ${{ github.workspace }}
+          QUESTIONME_DATA_DIR: ${{ runner.temp }}/qm-data
+        run: build/QuestionMe.app/Contents/MacOS/QuestionMe --self-test
+      - name: Pictures of every screen, in English and Chinese
+        run: |
+          build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
+          ls -l "$RUNNER_TEMP/screens"
+          test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: QuestionMe-dmg
+          path: build/QuestionMe.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: error
+      - name: Attach QuestionMe.dmg to the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" build/QuestionMe.dmg --clobber --repo "$GITHUB_REPOSITORY"
