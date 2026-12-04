@@ -460,3 +460,44 @@ def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
     ]
     missing_zh = [e for e in expected_zh if e not in zh]
     assert not missing_zh, missing_zh
+
+
+def test_every_example_reads_in_chinese() -> None:
+    """`questionme examples` and `examples answers` showed English to a Chinese reader. Each
+    example and each planted issue has Chinese, in the catalog's house style: full-width
+    punctuation between Chinese, a space between Chinese and Latin letters or digits, and
+    the same file and column names as the English."""
+    import re
+
+    from typer.testing import CliRunner
+
+    from questionme.config.display import DisplaySettings, save_display
+    from questionme.i18n import CJK, use_language
+    from questionme.interfaces.cli.app import build_app
+
+    cjk = re.compile(f"[{CJK}]")
+    half_width = re.compile(f"[{CJK}][,;?!:][{CJK}]")
+    glued = re.compile(f"[{CJK}][A-Za-z0-9]|[A-Za-z0-9][{CJK}]")
+    names = re.compile(r"[\w./-]+\.(?:py|md|csv|json)|\b[a-z]+_[a-z_]+\b")
+    with use_language("zh-CN"):
+        for ex in list_examples():
+            texts = [ex.shown("title"), ex.shown("summary")]
+            for p in ex.planted:
+                texts += [p.shown("what"), p.shown("where")]
+                for english, chinese in ((p.what, p.shown("what")), (p.where, p.shown("where"))):
+                    assert set(names.findall(english)) <= set(names.findall(chinese)), chinese
+            for text in texts:
+                assert cjk.search(text) or "." in text, (ex.name, text)  # or a bare file name
+                assert not half_width.search(text), text
+                assert not glued.search(text), text
+    save_display(DisplaySettings(language="zh-CN"))
+    listing = CliRunner().invoke(build_app(plugins=False), ["examples"]).output
+    answers = CliRunner().invoke(build_app(plugins=False), ["examples", "answers", "thesis"])
+    assert "回测代码仓库：" in listing
+    assert "Backtest repository" not in listing
+    assert "FIN-CR-003：论点说毛利率" in answers.output
+    assert "位置：thesis.md 的 Why 1 部分" in answers.output
+    # English stays English.
+    save_display(DisplaySettings(language="en"))
+    listing = CliRunner().invoke(build_app(plugins=False), ["examples"]).output
+    assert "backtest-repo   Backtest repository: A small" in listing

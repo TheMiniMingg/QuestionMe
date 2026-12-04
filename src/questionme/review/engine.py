@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from questionme.config.paths import UnsafeLocationError
 from questionme.config.priorities import Priority
 from questionme.config.secrets import SecretStore
 from questionme.config.settings import REVIEW_STEPS, ProviderKind, Settings
@@ -31,6 +32,7 @@ from questionme.connectors.base import (
     FetchedItem,
     ItemRef,
 )
+from questionme.connectors.snapshots import BLOB_DIRNAME, BlobStore
 from questionme.memory.hooks import MemoryHooks
 from questionme.memory.reopen import ReopenCheck
 from questionme.models.base import ModelProvider
@@ -41,6 +43,7 @@ from questionme.review.budget import BudgetMeter
 from questionme.review.llm import ModelClient, StepRoute
 from questionme.review.loop import ExamPolicy, LoopSettings, ReviewEngine
 from questionme.review.packs import PackCheckGenerator, PackEvaluator, PackIndex, RoutingEvaluator
+from questionme.review.scope import ScopeGuard, has_paths
 from questionme.review.steps import (
     ModelAsker,
     ModelClarifier,
@@ -53,7 +56,7 @@ from questionme.review.steps import (
 )
 from questionme.review.tools import ToolBox
 from questionme.sandbox.base import CalcRegistry, SandboxRunner
-from questionme.schemas import Review
+from questionme.schemas import Review, ReviewScope
 from questionme.store import Store
 
 log = logging.getLogger(__name__)
@@ -67,6 +70,10 @@ class EngineConfig:
     model: str
     connectors: Sequence[Connector] = ()
     packs: Sequence[Pack] = ()
+    exam_packs: Sequence[Pack] | None = None
+    """The packs whose exams gate the topics (default: ``packs``). Reviews pass every
+    installed pack here, including those the user turned off, so turning a pack off never
+    changes which exam a topic needs."""
     calc: CalcRegistry | None = None
     sandbox: SandboxRunner | None = None
     model_code: bool = True
@@ -91,6 +98,12 @@ class EngineConfig:
     """The language questions and findings are written in (``display.question_language``)."""
     question_style: Sequence[str] = ()
     """The user's own guidance on how questions are written (``settings.question_style``)."""
+    scope_defaults: ReviewScope | None = None
+    """Topics and files every review leaves out (``review`` in settings), added to each
+    review's own scope."""
+    keep_copies: bool = True
+    """Keep a copy of each item read in the data folder's ``blobs/`` (deduplicated), so
+    ``questionme replay`` can run the review again on exactly what it saw."""
 
 
 def build_engine(
@@ -103,6 +116,7 @@ def build_engine(
     """A fresh engine for one review run (components hold per-run state)."""
     meter = BudgetMeter(review.budget)
     connectors: Sequence[Connector] = config.connectors
+    scope = review.scope.merged(config.scope_defaults) if config.scope_defaults else review.scope
     target_sources: list[str] = []
     allowed: Callable[[Sequence[str]], bool] | None = None
     carried: set[str] = set()  # sources of content carried from earlier reviews
@@ -126,12 +140,18 @@ def build_engine(
         target = store.targets.get(review.target_id)
         if target is not None:
             target_sources = policy_sources(target.locator)
+    if has_paths(scope):
+        # Files outside the user's patterns are never listed or read (see review/scope.py).
+        scoped_target = store.targets.get(review.target_id)
+        target_locator = scoped_target.locator if scoped_target is not None else None
+        connectors = [ScopeGuard(c, scope, target_locator) for c in connectors]
     toolbox = ToolBox(
         connectors,
         calc=config.calc,
         sandbox=config.sandbox,
         meter=meter,
         model_code=config.model_code,
+        copies=_copies(store) if config.keep_copies else None,
     )
     client = ModelClient(
         config.provider,
@@ -148,15 +168,34 @@ def build_engine(
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
     investigator = ToolInvestigator(client, toolbox, guidance=index.guidance)
     model_eval = ModelEvaluator(
-        client, investigator_notes=investigator.notes, language=config.question_language
+        client,
+        investigator_notes=investigator.notes,
+        language=config.question_language,
+        background=index.background if len(index) else None,
     )
     generators: list[HypothesisGenerator] = []
-    if len(index):
-        generators.append(PackCheckGenerator(index, client=client))
+    pack_checks = PackCheckGenerator(index, client=client) if len(index) else None
+    if pack_checks is not None:
+        generators.append(pack_checks)
     generators.append(
         ModelHypothesisGenerator(
             client,
-            knowledge=index.knowledge_digest if len(index) else None,
+            # Known failure modes, leaving out the checks already proposed, the ones picked
+            # and waiting their turn (the pack step proposes them next), the ones that hold
+            # with no facts, and the ones the model judged not to apply to this target.
+            knowledge=(
+                lambda domains, proposed: index.knowledge_digest(
+                    domains,
+                    skip={
+                        *proposed,
+                        *pack_checks.chosen,
+                        *pack_checks.cleared,
+                        *pack_checks.declined,
+                    },
+                )
+            )
+            if pack_checks is not None
+            else None,
             priorities=config.priorities,
         )
     )
@@ -186,6 +225,7 @@ def build_engine(
             priorities=config.priorities,
             check_categories=pack_eval.check_categories,
             language=config.question_language,
+            background=index.background if len(index) else None,
         ),
         meter=meter,
         toolbox=toolbox,
@@ -200,7 +240,17 @@ def build_engine(
         memory=memory,
         priorities=config.priorities,
         question_style=config.question_style,
+        scope=scope,
     )
+
+
+def _copies(store: Store) -> BlobStore | None:
+    """The saved-copies folder next to ``store`` (``None`` if it cannot be used)."""
+    try:
+        return BlobStore(store.path.parent / BLOB_DIRNAME)
+    except (OSError, UnsafeLocationError) as exc:
+        log.warning("reads will not be kept for replays: %s", exc)
+        return None
 
 
 def review_models(config: EngineConfig) -> list[tuple[str, str]]:
@@ -223,7 +273,7 @@ def _exam_policy(store: Store, config: EngineConfig) -> ExamPolicy:
         model,
         also=also,
         required=config.require_exams,
-        packs=config.packs,
+        packs=config.packs if config.exam_packs is None else config.exam_packs,
     )
 
 
@@ -329,12 +379,22 @@ def default_engine_factory(
 
     Packs are the built-in ones from W7's loader (none if a build ships without it).
     """
-    from questionme.config.secrets import SecretStore
     from questionme.config.settings import load_settings
+
+    return build_engine(
+        store, review, settings_engine_config(store, load_settings()), cancel_event=cancel_event
+    )
+
+
+def settings_engine_config(
+    store: Store, settings: Settings, *, connectors: Sequence[Connector] | None = None
+) -> EngineConfig:
+    """The engine setup ``settings`` describe, with its model layer on ``store`` (so spend
+    limits and cost records are the user's). ``connectors`` replaces every configured
+    source (a replay serves saved copies instead)."""
     from questionme.connectors.registry import build_registry
     from questionme.models.registry import build_client
 
-    settings = load_settings()
     choice = settings.model_for("review")
     secrets = SecretStore()
     gateway = _shared_gateway(store, settings, lambda: build_client(store, settings, secrets))
@@ -343,30 +403,31 @@ def default_engine_factory(
         for step in REVIEW_STEPS
         if (own := settings.review_model_for(step)) != choice
     }
-    connectors: list[Connector] = list(
-        build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
-    )
-    connectors += _free_data(settings, secrets)
+    if connectors is None:
+        sources: list[Connector] = list(
+            build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
+        )
+        sources += _free_data(settings, secrets)
+    else:
+        sources = list(connectors)
     calc, sandbox = _calc(settings)
-    return build_engine(
-        store,
-        review,
-        EngineConfig(
-            provider=gateway.provider(choice.provider),
-            model=choice.model,
-            connectors=connectors,
-            packs=_optional_packs(settings.thresholds),
-            calc=calc,
-            sandbox=sandbox,
-            gateway=gateway,
-            provider_kind=choice.provider,
-            step_routes=routes,
-            model_code=settings.sandbox.model_code,
-            priorities=settings.priorities,
-            question_language=settings.display.questions_in(),
-            question_style=settings.question_style,
-        ),
-        cancel_event=cancel_event,
+    installed = _installed_packs(settings)
+    return EngineConfig(
+        provider=gateway.provider(choice.provider),
+        model=choice.model,
+        connectors=sources,
+        packs=_review_packs(settings, installed),
+        exam_packs=installed,
+        calc=calc,
+        sandbox=sandbox,
+        gateway=gateway,
+        provider_kind=choice.provider,
+        step_routes=routes,
+        model_code=settings.sandbox.model_code,
+        priorities=settings.priorities,
+        question_language=settings.display.questions_in(),
+        question_style=settings.question_style,
+        scope_defaults=settings.review.scope(),
     )
 
 
@@ -432,6 +493,25 @@ def _optional_packs(thresholds: Mapping[str, Mapping[str, float]] | None = None)
             log.warning("threshold setting skipped: %s", problem)
         packs = list(applied)
     return packs
+
+
+def _installed_packs(settings: Settings) -> list[Pack]:
+    """Every installed pack, on or off: the built-in ones and the user's own folders."""
+    try:
+        from questionme.packs.configured import load_installed
+    except ImportError:  # pragma: no cover - packs always ship today
+        return _optional_packs()
+    return list(load_installed(settings))  # type: ignore[arg-type]
+
+
+def _review_packs(settings: Settings, installed: Sequence[Pack] | None = None) -> list[Pack]:
+    """The packs the user's reviews use: built-in and their own folders, minus the packs
+    and checks they turned off, with their own thresholds (``questionme packs``)."""
+    try:
+        from questionme.packs.configured import review_packs
+    except ImportError:  # pragma: no cover - packs always ship today
+        return _optional_packs(settings.thresholds)
+    return list(review_packs(settings, installed=installed))  # type: ignore[arg-type]
 
 
 def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:

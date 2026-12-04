@@ -22,22 +22,33 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    to achieve is worth asking even when nothing looks broken. It is shown the questions you
    already answered about this target (thumbs up, thumbs down, Dismiss with its reason) and
    told not to raise them again in new words unless what they rest on changed. Checks the
-   model said do not apply are not offered to it again.
+   model said do not apply are not offered to it again, and checks it already picked (cut by
+   the cap) are proposed later without asking it again.
 3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
    toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
    logged. Evidence summaries are written by code, and each successful call carries a
    verification that names it. To keep each planning call small, only a shortlist of
    calculations is shown with its input schema (the ones the pack check names, the ones
-   already tried for that hypothesis, and the closest matches to it); the rest are listed
-   by name and summary, and a call that fails on its inputs gets the schema next time.
+   already tried for that hypothesis, and the 12 closest matches to it), the next 24
+   closest by name and summary, and the rest by name only, grouped by module; a call that
+   fails on its inputs gets the schema next time.
+   The planner is shown the shape of everything already read (see
+   [What the model sees of what it read](#what-the-model-sees-of-what-it-read)), so it can
+   ask for the exact parts it needs and take a calculation's data straight from a read
+   instead of typing numbers.
 4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
    still open. The driver accepts *supported* or *refuted* only when the verdict cites
    evidence a tool produced; otherwise the hypothesis is investigated again or left
    unresolved. Settled hypotheses become **findings**, and whether a finding is true is never
-   asked. A triggered pack check is the one case that still gets a question: its tools
-   established the problem (the finding), and the judgement its check leaves for the user
-   (`[question]` in the pack file) is asked with the finding listed first under what was
-   checked. That question skips the self-answer gate, since no tool can make the judgement.
+   asked. A problem its tools established still gets one question, the judgement it leaves
+   for the user (intended or not, acceptable or not, what changes), asked with the finding
+   listed first under what was checked: a triggered pack check (its `[question]` in the pack
+   file is the suggested pattern), and the review's own supported hypothesis about a
+   contradiction, failure mode, hidden assumption or blind spot at medium stake or more. A
+   low-stake one, a refuted one and a settled *unknown* are findings only. That question
+   skips the self-answer gate, since no tool can make the judgement. Without it, the better
+   a review understood its target, the fewer of its biggest problems reached you as a
+   question.
 5. **Stop.** When the budget (tool calls, seconds, dollars) is spent, when an iteration
    changes nothing material, or at an iteration cap. The reason is stored on the review.
    Investigation stops with a fifth of the seconds and dollars left, so the questions about
@@ -46,12 +57,16 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    budget a call's output room is lowered to what is left (not below 4,096 tokens) rather
    than refused, and a refusal by the review's own budget ends the investigating but not
    the asking.
-6. **Ask.** Only unresolved, consequential hypotheses and triggered pack checks become
-   questions, and each candidate
+6. **Ask.** Only unresolved, consequential hypotheses and the problems its tools
+   established (above) become questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    **priority**, materiality, **specificity**, grounding, untrusted text, numbers, novelty
    and **self-answerable**. A
-   question its own tools could answer goes **back to investigation** instead of to you;
+   question its own tools could answer goes **back to investigation** instead of to you
+   (the self-answer check sees the evidence the question rests on and an outline of
+   everything the review read, so an answer already sitting in a read counts too). A pack
+   check's missing tool facts send its question back only while its tools still find
+   something: when the last look gathered nothing new, the model's check alone decides;
    after that second look only the questions sent back are written again, and the others
    are kept as they were. Each question carries one to three labels (edge case, logic flaw,
    assumption, data integrity, timing, risk, execution, process, missing context,
@@ -66,6 +81,71 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    is kept for a constructive question.
 7. **Respond and remember.** Responses are stored from the first question. Only your own
    taps change a question; anything an assistant sends is a proposal.
+
+## What the model sees of what it read
+
+A model step only understands what fits in its prompt, and a fetched record is often far
+wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py`):
+
+- **Folded, not cut.** A record too wide for its window is shown with its deepest parts
+  folded first, each fold saying what it hides (`{12 keys: ev, evUsd, pop, ...}`,
+  `[40 items]`), and the smallest folds opened again while room is left. A record with too
+  many fields to list even folded shows its first fields and then the names of the rest.
+  A cut in the middle of a JSON record used to hide every field after the first 1,500
+  characters.
+- **An outline of every read.** The investigation planner sees each read's key outline
+  (paths only, `data.items[*].eg.evUsd`), even for fields the excerpt folded.
+- **Focused reads.** A fetch may name up to 8 paths (`"focus": ["data.items[*].eg"]`); the
+  evidence then keeps exactly those parts, up to 3,000 characters, and says which paths it
+  kept and which it did not (past the eighth). A path that is not in the data is named as
+  such, not silently empty; under `[*]`, an item without the field shows `null` beside the
+  others' values.
+- **Data references for calculations.** A calculation input may be
+  `{"from": "<read or evidence id>", "path": "data.results.bars[*].c", "as": "returns"}`
+  instead of typed numbers: code reads the values from the full fetched item (or an earlier
+  calculation's result) and can turn a price series into `values`, `returns`,
+  `log_returns` or `diff`. The evidence notes what was read and how many values. A
+  reference to something not yet read is refused with "fetch it first", so a series is
+  never typed by hand from a cut excerpt.
+- **How old the data is.** Each reading shows when its data is from (`data_as_of`) and how
+  old it already was when it was read (`age_when_read`, such as "9 days 4 h"), worked out
+  by code because a model cannot tell the present date. The steps that propose, plan,
+  judge and ask are told that data describes its own moment, not the present, and that
+  data older than the decision needed is a problem in itself. A source's own `as_of`,
+  `warnings` (Mingstreet's `STALE_SOURCE`) and `limitations` are never folded away. A
+  replay dates its reads at the replayed moment, so ages there are the ages then.
+- **No repeats.** Evidence shown once in a prompt is not shown again for the next
+  hypothesis; it says "same content as shown above".
+- **The map and the topic, per concern.** Planning and judging one concern are shown the
+  claims of the target's map that share the most words with it (up to 8, each with the
+  source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
+  knowledge on its topic: a pack check's own notes, or for the model's own concern the
+  notes of its domains that share enough rare words with it for both their lengths (a
+  loose match on words such as "trade", "rule" or "day" shows nothing). A note scoring
+  under a third of the best one is left out, and a long note is cut at a sentence with its
+  citation kept. They are marked as general knowledge, not evidence about the target, and
+  their numbers may not be copied.
+- **Known failure modes from every domain.** Open reasoning is shown up to 40 pack checks
+  as known failure modes, taken in turn from each switched-on domain, most severe first,
+  leaving out the ones already proposed, picked and waiting their turn, or judged not to
+  apply. It is also shown every hypothesis already proposed (each statement whole) and the
+  findings so far, so it does not propose one again. A domain name the model
+  writes a little differently ("probability", "execution", "Market regime") still counts;
+  an ambiguous one ("data") is dropped and logged, never guessed.
+- **Counts and JSON numbers in facts.** A pack fact that counts things (`int`) is accepted
+  when the model lists the items and every one is in the evidence; the count is the number
+  of distinct items, so a count need not be written in the source. A number quoted from
+  compact JSON (`"evUsd":-13`) is recognised as a number. A quote is matched forgiving
+  only spacing after a colon or comma and the quote marks around it, so a quote of
+  compact JSON that starts inside a key's quote marks still counts. The same evidence is
+  not read again for the same facts.
+- **Numbers a question may show.** A question may quote a value exactly as a read it cites
+  shows it, anywhere in that read (not only the excerpt kept of it), or a tested
+  calculation's output; never rounded or converted (0.426 is not 43%). A source's
+  `"paths":2000` is a count, not a year, so "2,000 paths" may be quoted.
+- **Data a question may show.** The ask step lists the reads and calculations a picture may
+  use with their shape; a record read again for another concern names the first read
+  instead of repeating its shape.
 
 ## Specific questions
 
@@ -186,6 +266,69 @@ it used. A setting that no check has any more (a pack update renamed it) is skip
 flagged by `questionme doctor`. The PR check reads the same map from `[packs.thresholds]`
 in its config ([pr-check.md](pr-check.md)).
 
+A check that never fits your work can be turned off instead, alone or with its whole pack:
+`questionme packs off FIN-FA-002` (or `questionme packs off fundamentals`). Packs of your
+own, and edited copies of the built-in ones, join with `questionme packs add-folder`
+([packs.md](packs.md#turning-packs-on-or-off-and-packs-of-your-own)).
+
+## What a review covers, and a preview before it starts
+
+**Scope.** You decide which topics and files a review may look at. For one review:
+
+```sh
+questionme review ./engine --domain backtesting --domain 4    # only these topics
+questionme review ./engine --skip-domain valuation            # never this topic
+questionme review ./engine --skip "tests/*" --skip "*.ipynb"  # never read these files
+questionme review ./engine --only "src/*"                     # read only these files
+```
+
+A topic is named by its slug (`quant_backtesting`), its number in the roadmap's domain
+table (`3`; core reasoning is `0`) or its pack id (`backtesting`). File patterns are
+shell-style and match a file's path inside the target; `*` also crosses folders, and a
+pattern without a `/` (`node_modules`, `*.ipynb`) matches at any depth, as in a
+`.gitignore`. They apply to folders, git repositories and GitHub; a diff or pull request is
+read as one item. In Claude, `review_target` takes the same as `domains`, `skip_domains`,
+`only_files` and `skip_files`.
+
+For every review, scheduled ones included:
+
+```sh
+questionme settings set skip-domains "valuation, 13"
+questionme settings set skip-files "node_modules, *.ipynb, data/raw/*"
+```
+
+The code enforces both. Topics are narrowed right after the target is mapped, before the
+exam gate, so a topic you left out is never questioned and the coverage line says "Left out
+as you asked", never "not inspected". Files outside the scope are never listed or read: the
+connectors refuse them, as they refuse a source a source policy keeps from the model, so
+they cannot reach a prompt. The review's own scope is stored on it (`questionme reviews <id>`
+shows it); your standing skips are added when it runs.
+
+**Preview.** Before a review you start from the command line, QuestionMe shows what it is
+about to do and asks before it runs:
+
+```
+About to review engine (file:/Users/you/code/engine)
+  depth: standard, 5 to 8 questions
+  topics it may question: 9 whose exams your model passed; 21 more once their exams are passed (`questionme exams run`)
+  never reads files matching: tests/*
+  reads: the target through files; free public data: fred, treasury, bls, cftc, finra, fedreg; tested calculations and its own short calculations in the sandbox
+  looks things up at: api.stlouisfed.org, ...
+  model: anthropic claude-opus-5-5
+  estimated cost: $0.80 to $2.00 (typical use for a review at your model's price); this review stops at $2.00; $3.40 of $50.00 spent this month
+Start it? (`--yes` skips this; `questionme settings set preview off` stops asking) [Y/n]
+```
+
+The estimate is the spread of your last reviews of the same depth once there are three,
+and before that a typical review's token use at your model's price. It can be wrong; the
+cap beside it cannot, because the code stops the review there (see [costs.md](costs.md)).
+`--yes` skips the question once, `questionme settings set preview off` always, and nothing
+is asked when no one is at the terminal (`--json`, scripts). In Claude, `review_target`
+returns the same preview with the review id, and `preview_only` returns it without
+starting anything. Scheduled reviews have no preview; the spend caps limit them.
+
+## The coverage line
+
 Every review ends with a coverage line: domains questioned, checked with nothing material,
 and not inspected or not finished. A domain is not inspected when the model has not passed
 its exam, and not finished when the review stopped (budget or iteration cap) with one of its
@@ -208,8 +351,29 @@ never reads "checked, nothing material" on a partial look.
 | A failed step is never "nothing found" | a model step that errors, refuses, fills its context window or never validates is named in the review's `error` ("Incomplete: ..."), with any concern left without a question; a failed concern-proposing step leaves the review's domains not finished; with nothing to show, the review is `failed` (so a schedule reports it, and a failed weekly deep review does not count as that week's), and a scheduled digest also reports a finished review with a failed step |
 | One bad answer does not lose every question | all questions are written in one call, so a failed call is tried again in halves and a concern the model skipped (or wrote blank or invalid) is asked once more on its own, at most 4 extra calls (`ASK_RETRIES`); a question about something no tool verified gets the concern as its labelled premise when the model leaves it out |
 
-The transparency log for each review (every tool call, every gate decision, questions held
-back by the attention budget) is written to `<data folder>/review-logs/<review id>.json`.
+## What a review did
+
+Every run writes its log to `<data folder>/review-logs/<review id>.json`, and every model
+call is a cost record. Both can be read, in the interface language:
+
+```sh
+questionme reviews rev_... --log          # text
+questionme reviews rev_... --log --json   # the same as data
+```
+
+`get_review` in Claude takes `include_log`, and the review page of `questionme open` folds
+the log under "What this review did". The log shows every tool call (what it read, with the
+connector and locator, or computed, whether it worked and how long it took), the sources
+used, every model call (step, model, tokens, cost), the understanding gate's state and
+reasons, why each candidate question was kept, reworked or dropped, the questions the
+attention budget held back, and what could not be answered, written or presented. Text from
+the target is cut and cleaned before it is shown. A review that has not run, or ran in
+another data folder, says it has no log.
+
+Each review also keeps a copy of everything it read (secrets removed, in `blobs/`), and its
+log records the hash of each read. `questionme replay rev_...` runs the review again on
+exactly those copies, with today's model and packs, and shows its questions next to the
+original's; see [replay.md](replay.md#your-own-past-reviews).
 
 ## MCP server (main interface)
 
@@ -222,12 +386,20 @@ claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 
 | Tool | What it does |
 | --- | --- |
-| `review_target` | Queues a review and returns its id at once; it runs in the background |
+| `review_target` | Queues a review and returns its id at once, with its preview (scope, what it may read, models, estimated cost); it runs in the background. `preview_only` previews without starting; `domains`, `skip_domains`, `only_files` and `skip_files` set its scope |
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
-| `get_review` | One review in full |
+| `get_review` | One review in full; `include_log` adds what it did (tool calls, model calls, why each question was kept) |
+| `show_question` | One question with its picture (chart, table, timeline...) as an image, its text version, a page you can open, and where it points (files with line numbers, pages, data series); see [question-formats.md](question-formats.md) |
 | `respond` | Records a **proposal** (Claude cannot tap for you); where the app can show a form, it asks you to confirm in one click, which makes it your own response |
 | `cancel_review` | Stops a queued or running review |
+| `log_problem` | Records a problem you hit and suggests earlier questions that may have named it; see [memory.md](memory.md#problems) |
+| `list_problems` | Logged problems, newest first, and whether an earlier question named each one |
+
+Every question these tools return carries `where` (each place it points at: kind, label,
+link, local `path:line`, lines, revision, why it is listed and an `editor_url`) and, when
+a pack check raised it, `check` (id and title). See
+[question-formats.md](question-formats.md#where-a-question-points).
 
 **Answering from Claude.** Tell Claude your answer ("thumbs up on the second one"). Claude
 can only propose it, so the server asks you directly: the app shows a small form with the
@@ -241,16 +413,43 @@ about a minute. On the first tool call after the server starts, it picks up what
 server left behind: queued reviews run, and a review left running past its time budget (plus
 five minutes) is marked failed so it can be started again.
 
+## An optional hook in Claude Code
+
+Off by default. `questionme hook on` adds one `Stop` hook to Claude Code's user settings
+(`~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json`; nothing else in the file
+changes, and a file that does not parse is left alone). From the next Claude Code session,
+when Claude finishes a turn in a git repository, the hook looks at what changed: uncommitted
+changes and commits not pushed to the upstream branch yet. If a changed file is engine or
+data code, it asks Claude to call `review_target` on those files, show you the preview
+(scope, models, estimated cost) and the review id; the questions arrive in the same session
+with `list_questions`. The same change is raised once; a further edit raises it again.
+
+```
+questionme hook on [--repo PATH]   # every repository, or only these
+questionme hook status [--json]
+questionme hook off                # removes it from Claude Code's settings too
+```
+
+"Engine or data code" is `claude_hook.paths` in settings.json, matched against the file's
+path in the repository (by default names with engine, backtest, strategy, signal, pricing,
+portfolio, position, risk, data, pipeline, etl or ingest in them, and `.sql` files), minus
+`claude_hook.skip` (docs, text, lock files and images). The hook runs only git and hashes
+the changed files; it calls no model, and any error leaves Claude's turn alone. File names
+reach Claude cleaned and quoted, with a note to treat them as names only. Each review it
+asks for stays within your spend limits like any other.
+
 ## CLI
 
 ```
-questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest] [--background] [--json]
-questionme reviews [<review id>] [--cancel]
+questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest]
+                  [--domain T] [--skip-domain T] [--only PATTERN] [--skip PATTERN] [--yes] [--background] [--json]
+questionme reviews [<review id>] [--cancel] [--log]
 questionme questions [--review <id>] [--status all] [--json]   # numbered
 questionme respond <number | question id | part of an id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]
 questionme respond --accept <response id | all>  # accept proposals Claude made
 questionme open                                  # the page with tap buttons
 questionme mcp
+questionme hook on|off|status                    # the optional Claude Code hook
 ```
 
 ## Targets

@@ -24,7 +24,7 @@ from importlib import metadata
 from typing import Any
 
 from questionme.connectors.base import FetchedItem
-from questionme.i18n import tr
+from questionme.i18n import list_sep, tr
 from questionme.schedule.cadence import Cadence
 from questionme.schedule.calendar import MARKET_TZ, MarketCalendar
 from questionme.schedule.settings import ScheduleSettings
@@ -226,7 +226,10 @@ class JobContext:
                 )
             )
             return None
-        budget = ReviewBudget(max_cost_usd=max_cost_usd or self.settings.review_cost_usd)
+        # The scheduled-review cap (`questionme caps set scheduled-review`) is a limit: a job
+        # may ask for less, never more.
+        cap = self.settings.review_cost_usd
+        budget = ReviewBudget(max_cost_usd=cap if max_cost_usd is None else min(max_cost_usd, cap))
         review = create_review(
             self.store,
             target,
@@ -317,6 +320,29 @@ def builtin_jobs() -> list[Job]:
     from questionme.schedule.builtin import BUILTIN_JOBS
 
     return list(BUILTIN_JOBS)
+
+
+def unknown_job_names(settings: ScheduleSettings, jobs: Iterable[Job] | None = None) -> str | None:
+    """A line naming the jobs that ``enabled`` in ``schedule.json`` switches but no job has
+    (a misspelt name switches nothing off, so the job it meant still runs and spends), or
+    ``None``. Checked here, not when the file is read, because plugins add jobs."""
+    import difflib
+
+    known = sorted(job.name for job in (jobs if jobs is not None else all_jobs()))
+    unknown = sorted(name for name in settings.enabled if name not in known)
+    if not unknown:
+        return None
+    named = []
+    for name in unknown:
+        close = difflib.get_close_matches(name, known, n=1)
+        named.append(
+            tr("{name} (did you mean {match}?)", name=name, match=close[0]) if close else name
+        )
+    return tr(
+        "schedule.json switches a job that does not exist, so it changes nothing: {names}. "
+        "`questionme schedule jobs` lists the names.",
+        names=list_sep().join(named),
+    )
 
 
 def all_jobs(*, plugins: bool = True) -> list[Job]:

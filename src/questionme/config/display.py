@@ -1,4 +1,5 @@
-"""Display settings: language, theme, font, text size, line spacing, density and width.
+"""Display settings: language, theme, font, text size, line spacing, density, width and the
+editor that "where to look" links open.
 
 They live in ``settings.json`` under ``display`` and are set from the web page's Settings
 (with a live preview), its one-click switches (language, light or dark, text size), the
@@ -52,6 +53,15 @@ class PageWidth(StrEnum):
     FULL = "full"
 
 
+class Editor(StrEnum):
+    """Where a question's "where to look" links open a local file, at its line."""
+
+    VSCODE = "vscode"
+    CURSOR = "cursor"
+    NONE = "none"
+    """No editor link: the path (``/abs/file.py:12``) and a ``file://`` link only."""
+
+
 #: Question language ``auto``: the same as the interface language.
 AUTO = "auto"
 
@@ -86,6 +96,8 @@ class DisplaySettings(QMModel):
     """Darker secondary text and stronger borders."""
     expand_details: bool = False
     """Open "Already checked" and "Text version" sections by default."""
+    editor: Editor = Editor.VSCODE
+    """The editor that "where to look" links open a local file in, at the line."""
 
     @field_validator("language")
     @classmethod
@@ -144,6 +156,7 @@ SETTING_KEYS: dict[str, str] = {
     "width": "width",
     "high-contrast": "high_contrast",
     "expand-details": "expand_details",
+    "editor": "editor",
 }
 
 _TRUE = {"1", "true", "yes", "on", "y", "是", "开", "开启"}

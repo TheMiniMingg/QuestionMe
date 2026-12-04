@@ -62,17 +62,35 @@ def parse_path(path: str) -> list[_Step]:
     return steps
 
 
-def select(root: Any, path: str) -> Any:
-    """The value at ``path`` in ``root``. ``[*]`` returns a list of the per-item values."""
-    return _walk(root, parse_path(path), path)
+def select(root: Any, path: str, *, lenient: bool = False) -> Any:
+    """The value at ``path`` in ``root``. ``[*]`` returns a list of the per-item values.
+
+    With ``lenient``, an item of a ``[*]`` list that lacks the rest of the path gives
+    ``None`` in its place instead of failing the whole path; the path still fails when no
+    item has it. For showing data only: calculation inputs stay strict."""
+    return _walk(root, parse_path(path), path, lenient)
 
 
-def _walk(value: Any, steps: Sequence[_Step], path: str) -> Any:
+def _walk(value: Any, steps: Sequence[_Step], path: str, lenient: bool = False) -> Any:
     for i, step in enumerate(steps):
         if step.every:
             if not isinstance(value, list):
                 raise PresentationError(f"{path!r}: [*] applied to something that is not a list")
-            return [_walk(v, steps[i + 1 :], path) for v in value]
+            if not lenient:
+                return [_walk(v, steps[i + 1 :], path) for v in value]
+            out: list[Any] = []
+            missing: PresentationError | None = None
+            found = False
+            for v in value:
+                try:
+                    out.append(_walk(v, steps[i + 1 :], path, lenient))
+                    found = True
+                except PresentationError as exc:
+                    out.append(None)
+                    missing = missing or exc
+            if missing is not None and not found:
+                raise missing
+            return out
         if step.key is not None:
             if not isinstance(value, Mapping) or step.key not in value:
                 raise PresentationError(f"{path!r}: no key {step.key!r} in the data")
@@ -183,11 +201,16 @@ class DataSources:
     def catalog(
         self, refs: Iterable[str] | None = None, *, limit: int = 12
     ) -> list[dict[str, Any]]:
-        """Refs and the shape of their data, so the model can name paths (no values)."""
+        """Refs and the shape of their data, so the model can name paths (no values).
+
+        A read of the same data as one already listed (the same item read again for another
+        concern) names that one instead of repeating its shape: the replay read one record
+        six times, and the six shapes filled the list before the other reads were reached."""
         wanted = list(refs) if refs is not None else [*self.calcs, *self.fetched]
         out: list[dict[str, Any]] = []
+        listed: dict[tuple[str, str], str] = {}
         for ref in wanted:
-            if len(out) >= limit:
+            if sum("same_data_as" not in e for e in out) >= limit:
                 break
             try:
                 ref = self.canonical(ref)
@@ -210,12 +233,28 @@ class DataSources:
                     "kind": "fetched",
                     "locator": item.source.locator[:200],
                 }
+                same = (item.source.locator, _content_key(item))
+                if same in listed:
+                    if listed[same] != ref:
+                        entry["same_data_as"] = listed[same]
+                        out.append(entry)
+                    continue
+                listed[same] = ref
                 if item.data is not None:
                     entry["shape"] = shape_of({"data": item.data})
                 if item.text is not None:
                     entry["text_lines"] = item.text.count("\n") + 1
                 out.append(entry)
         return out
+
+
+def _content_key(item: FetchedItem) -> str:
+    """What makes two reads the same data: the connector's hash, else the content itself."""
+    if item.source.content_hash:
+        return item.source.content_hash
+    if item.data is not None:
+        return json.dumps(item.data, sort_keys=True, default=str)
+    return item.text or ""
 
 
 def shape_of(value: Any, depth: int = 0) -> Any:

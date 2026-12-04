@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from typing import Any, Literal
 
@@ -273,7 +274,11 @@ class ChartHandler(FormatHandler):
                         "high {high}, last {last}.",
                         kind=kind,
                         series=ser.name
-                        + (tr(" ({detail})", detail=s.y_label) if s.y_label else ""),
+                        + (
+                            tr(" ({detail})", detail=s.y_label)
+                            if s.y_label and s.y_label.casefold() not in ser.name.casefold()
+                            else ""
+                        ),
                         count=len(ser.x),
                         start=ser.x[0],
                         end=ser.x[-1],
@@ -451,30 +456,52 @@ class ChartHandler(FormatHandler):
         if len(s.series) > 1:
             ax.legend(frameon=False, fontsize=9, loc="best")
         if s.x_is_date:
-            from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+            ax.xaxis.set_major_formatter(_date_axis(ax, [d for ser in s.series for d in xv(ser.x)]))
 
-            from questionme.i18n import ZH_CN, current
 
-            locator = AutoDateLocator()
-            ax.xaxis.set_major_locator(locator)
-            if current() == ZH_CN:
-                # Month names would be English; Chinese dates are numbers with 年/月.
-                formatter = ConciseDateFormatter(
-                    locator,
-                    formats=["%Y年", "%m月", "%d", "%H:%M", "%H:%M", "%S.%f"],
-                    zero_formats=["", "%Y年", "%m月", "%m-%d", "%H:%M", "%H:%M"],
-                    offset_formats=[
-                        "",
-                        "%Y年",
-                        "%Y年%m月",
-                        "%Y-%m-%d",
-                        "%Y-%m-%d",
-                        "%Y-%m-%d %H:%M",
-                    ],
-                )
-            else:
-                formatter = ConciseDateFormatter(locator)
-            ax.xaxis.set_major_formatter(formatter)
+def _date_axis(ax: Any, dates: list[Any]) -> Any:
+    """Tick labels for a date axis, in the interface language.
+
+    Ticks name days and months (Chinese ones as numbers with 年/月 and no leading zero:
+    "6月", not "06月"). The corner label gives what the ticks leave out: the year, plus the
+    month only when every point is in one month (matplotlib's default names the last tick's
+    month, so a June to September chart said "2026-Oct")."""
+    from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+
+    from questionme.i18n import ZH_CN, current
+
+    locator = AutoDateLocator()
+    ax.xaxis.set_major_locator(locator)
+    one_month = len({(d.year, d.month) for d in dates if hasattr(d, "month")}) <= 1
+    if current() != ZH_CN:
+        month = "%Y-%b" if one_month else "%Y"
+        offsets = ["", "%Y", month, "%Y-%b-%d", "%Y-%b-%d", "%Y-%b-%d %H:%M"]
+        return ConciseDateFormatter(locator, offset_formats=offsets)
+
+    class ZhDates(ConciseDateFormatter):
+        """Month names would be English; Chinese dates are numbers with 年/月/日."""
+
+        def format_ticks(self, values: Any) -> list[str]:
+            return [_zh_unpadded(label) for label in super().format_ticks(values)]
+
+        def get_offset(self) -> str:
+            return _zh_unpadded(super().get_offset())
+
+    month = "%Y年%m月" if one_month else "%Y年"
+    return ZhDates(
+        locator,
+        formats=["%Y年", "%m月", "%d", "%H:%M", "%H:%M", "%S.%f"],
+        zero_formats=["", "%Y年", "%m月", "%m月%d日", "%H:%M", "%H:%M"],
+        offset_formats=["", "%Y年", month, "%Y年%m月%d日", "%Y年%m月%d日", "%Y年%m月%d日 %H:%M"],
+    )
+
+
+#: A zero strftime puts before a month or day number ("06月", "05").
+_LEADING_ZERO = re.compile(r"(?<![0-9])0(?=[1-9](?:[月日]|$))")
+
+
+def _zh_unpadded(label: str) -> str:
+    return _LEADING_ZERO.sub("", label)
 
 
 register(ChartHandler())

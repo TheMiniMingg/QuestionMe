@@ -12,12 +12,14 @@ import contextlib
 import hashlib
 import os
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.i18n import N_
 from questionme.present import html, render
+from questionme.present.where import Place
 from questionme.schemas import Question, Review
 from questionme.store import Store
 
@@ -66,8 +68,13 @@ def _stem(question: Question) -> str:
     return f"{question.id}-{digest}"
 
 
-def write_visuals(question: Question, base: Path | None = None) -> VisualFiles | None:
-    """Write the question's PNG and HTML page; ``None`` when it has no presentation."""
+def write_visuals(
+    question: Question, base: Path | None = None, places: Sequence[Place] = ()
+) -> VisualFiles | None:
+    """Write the question's PNG and HTML page; ``None`` when it has no presentation.
+
+    ``places`` (``questionme.present.where.question_places``) puts "Where to look" on the
+    page."""
     if question.presentation is None:
         return None
     folder = visuals_dir(base)
@@ -83,7 +90,7 @@ def write_visuals(question: Question, base: Path | None = None) -> VisualFiles |
     html_path = folder / f"{stem}.html"
     # Always rendered: the page shows the question's current status, which changes after a
     # response. ``_write`` leaves the file alone when nothing changed.
-    _write(html_path, html.question_page(question).encode("utf-8"))
+    _write(html_path, html.question_page(question, places).encode("utf-8"))
     return VisualFiles(html=html_path, png=png_path)
 
 

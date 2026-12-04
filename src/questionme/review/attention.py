@@ -126,6 +126,7 @@ def coverage(
         checked_clear=checked_clear,
         not_inspected=not_inspected,
         not_examined=[d for d in not_inspected if d in ctx.skipped_domains],
+        left_out=[d for d in ctx.left_out if d not in questioned],
     )
 
 
@@ -147,4 +148,6 @@ def coverage_line(cov: Coverage) -> str:
             " Skipped until this model passes their exam: {domains}.",
             domains=names(cov.not_examined),
         )
+    if cov.left_out:
+        line += tr(" Left out as you asked: {domains}.", domains=names(cov.left_out))
     return line

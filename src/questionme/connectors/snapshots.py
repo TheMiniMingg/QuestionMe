@@ -49,15 +49,22 @@ class BlobStore:
         name = hashlib.sha256(locator.encode("utf-8")).hexdigest()
         return self.root / algo / hexdigest[:2] / hexdigest / name
 
+    def path_for(self, digest: str, locator: str) -> Path:
+        """Where the copy of ``locator`` with hash ``digest`` is (or would be) kept."""
+        return self._path(digest, locator)
+
     def has(self, digest: str, locator: str) -> bool:
         return self._path(digest, locator).exists()
 
-    def put(self, item: FetchedItem) -> str:
-        """Store ``item`` (text, data and citation) under its hash; returns the hash."""
+    def put(self, item: FetchedItem, *, locator: str | None = None) -> str:
+        """Store ``item`` (text, data and citation) under its hash; returns the hash.
+
+        ``locator``: the address it was read from, when the connector cites it under
+        another spelling (a review keeps copies under the locator it asked for)."""
         digest = item.source.content_hash
         if digest is None:
             raise ValueError("item has no content hash")
-        path = self._path(digest, item.source.locator)
+        path = self._path(digest, locator or item.source.locator)
         if path.exists():
             return digest
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
