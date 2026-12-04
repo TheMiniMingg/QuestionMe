@@ -242,6 +242,8 @@ class LoopReport(QMModel):
     unanswerable: dict[str, str] = Field(default_factory=dict)
     presentations_dropped: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why the question's chart, table or other format was refused."""
+    points_dropped: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why places its question named (files, lines, pages) were not kept."""
     memory: dict[str, Any] | None = None
     """What memory carried over, marked stale, deduplicated or reopened."""
     step_failures: list[str] = Field(default_factory=list)
@@ -753,6 +755,9 @@ class ReviewLoop:
         for entry in self.report.screening:  # and the ones the quality gate took off
             if entry.gate is QualityGate.PRESENTATION and entry.hypothesis_id:
                 self.report.presentations_dropped[entry.hypothesis_id] = entry.reason[:500]
+        points_dropped = getattr(engine.asker, "points_dropped", None)
+        if isinstance(points_dropped, dict):
+            self.report.points_dropped = {str(k): str(v) for k, v in points_dropped.items()}
         unanswerable = getattr(engine.asker, "unanswerable", None)
         if isinstance(unanswerable, dict):
             self.report.unanswerable = {str(k): str(v) for k, v in unanswerable.items()}

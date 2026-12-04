@@ -92,6 +92,11 @@ def question_view(
         "review_id": q.review_id,
         "target_id": q.target_id,
     }
+    if q.provenance.check_id:
+        from questionme.packs.loader import check_title
+
+        title = check_title(q.provenance.check_id)
+        view["check"] = {"id": q.provenance.check_id, "title": title}
     if q.priorities:
         view["your_priorities"] = [clean(p) for p in q.priorities]
         view["why_this_severity"] = "touches your priorities: " + ", ".join(

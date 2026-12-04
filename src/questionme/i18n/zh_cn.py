@@ -2978,4 +2978,9 @@ MESSAGES: dict[str, str] = {
     "confirmed": "已证实",
     "contradicted": "与证据矛盾",
     "out of date": "已过时",
+    "what it asks about": "问题所指的内容",
+    "From check {id}: {title}": "来自检查项 {id}：{title}",
+    "From check {id}": "来自检查项 {id}",
+    "from check {id}: {title}": "来自检查项 {id}：{title}",
+    "from check {id}": "来自检查项 {id}",
 }

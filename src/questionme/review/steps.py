@@ -55,6 +55,7 @@ from questionme.schemas import (
     Question,
     QuestionCategory,
     QuestionKind,
+    QuestionPoint,
     Review,
     Severity,
     Snapshot,
@@ -1004,6 +1005,62 @@ def question_severity(h: Hypothesis, written: str | None) -> Severity:
     return severity
 
 
+class PointOut(StepOutput):
+    ref: str
+    """A ``tool:<call id>`` (or evidence id) under 'Data you can show'."""
+    quote: str | None = None
+    """The line or lines the question is about, copied exactly from that read's text. Code
+    finds them and works out the line numbers."""
+
+
+#: Most places a question may point at.
+MAX_POINTS = 3
+
+
+def resolve_points(
+    points: Sequence[PointOut], data: DataSources
+) -> tuple[list[QuestionPoint], list[str]]:
+    """The places a question names, checked against this review's own reads: the locator is
+    the read's (never model text), and lines are found by their text in what was read
+    (never a number the model counted). Returns the points kept and why any were dropped."""
+    from questionme.present.lines import LineNotFound, find_lines
+    from questionme.present.where import place_for
+
+    kept: list[QuestionPoint] = []
+    dropped: list[str] = []
+    for p in points[: MAX_POINTS * 2]:
+        name = clean(p.ref, 80)
+        try:
+            ref = data.canonical(p.ref)
+        except PresentationError:
+            dropped.append(f"{name}: not one of this review's reads")
+            continue
+        item = data.fetched.get(ref)
+        if item is None:
+            dropped.append(f"{name}: not one of this review's reads")
+            continue
+        lines: tuple[int, int] | None = None
+        if p.quote:
+            if item.text is None:
+                dropped.append(f"{name}: a quote given for data that is not text")
+                continue
+            try:
+                lines = find_lines(item.text, p.quote)
+            except LineNotFound as exc:
+                dropped.append(f"{name}: {exc}")
+                continue
+        locator = item.source.locator
+        if len(locator) > 2000 or place_for(locator, lines) is None:
+            dropped.append(f"{name}: no place to link to")
+            continue
+        point = QuestionPoint(locator=locator, lines=lines, ref=ref[:200])
+        if point not in kept:
+            kept.append(point)
+        if len(kept) == MAX_POINTS:
+            break
+    return kept, dropped
+
+
 class QuestionOut(StepOutput):
     hypothesis_id: str
     kind: Literal["substantive", "constructive"] = "substantive"
@@ -1020,6 +1077,18 @@ class QuestionOut(StepOutput):
     presentation: PresentationOut | None = None
     """Optional: a chart, table, comparison, timeline, diagram, worked example or code
     excerpt that shows the question better than words (refs and paths only)."""
+    points_at: list[PointOut] = Field(default_factory=list)
+    """Optional: the reads (and lines in them) the question is about, when narrower than
+    its evidence."""
+
+    @field_validator("points_at", mode="wrap")
+    @classmethod
+    def _points_never_fail_the_question(cls, v: Any, handler: Any) -> Any:
+        try:
+            return handler(v)
+        except ValidationError:
+            log.info("points_at dropped: not a list of the expected shape")
+            return []
 
     @field_validator("presentation", mode="wrap")
     @classmethod
@@ -1148,6 +1217,8 @@ class ModelAsker:
         self.unanswerable: dict[str, str] = {}
         self.presentations_dropped: dict[str, str] = {}
         """Hypothesis id -> why its question's presentation was refused (shown as text)."""
+        self.points_dropped: dict[str, str] = {}
+        """Hypothesis id -> why places its question named were not kept."""
 
     def data_sources(self, ctx: ReviewContext) -> DataSources:
         """Everything this review computed or fetched, which a presentation may show."""
@@ -1292,6 +1363,9 @@ class ModelAsker:
                 except PresentationError as exc:
                     self.presentations_dropped[h.id] = clean(str(exc), 500)
                     log.info("presentation for %s dropped: %s", h.id, exc)
+            points, refused = resolve_points(q.points_at, data)
+            if refused:
+                self.points_dropped[h.id] = clean("; ".join(refused), 500)
             try:
                 question = Question(
                     id=Question.make_id(),
@@ -1327,6 +1401,7 @@ class ModelAsker:
                         "ask", self.system, pack_refs=pack_refs, check_id=check_id
                     ),
                     presentation=presentation,
+                    points=points,
                 )
             except ValidationError as exc:
                 # One malformed question is skipped (the loop asks for it again), never the

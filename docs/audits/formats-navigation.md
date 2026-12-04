@@ -73,3 +73,22 @@ Found by auditing the fix, before merging:
 | 8 | Low | A repository had no editor link. | It opens as a folder. |
 
 Regression tests: `tests/present/test_navigation_audit_r2.py`.
+
+## Round 3: pointing at the exact line
+
+### Checked
+
+How a question names the lines it is about: the ask prompt, the code excerpt request,
+what the model sees of a file (its text without line numbers), and how a plain-text
+question about one line can point there.
+
+### Fixed
+
+| # | Severity | Problem | Fix |
+|---|---|---|---|
+| 1 | High | A code excerpt's marked line was a number the model counted in text it read without line numbers. An off-by-one marked the wrong line, and since round 2 also linked and opened the wrong line, with nothing to show it was wrong. | The code request takes `mark_text`: the line in question, copied. Code finds it (spacing does not matter), marks it and places the excerpt around it, even when the model's window missed it. Text found in several places is dropped unless a number the model gave picks the closer one. Bare numbers still work with `start` and `end`. |
+| 2 | High | A plain-text question about one line could point only at whole files (its evidence), so "Where to look" never reached the line for most questions (most are plain text by design). | Any question can name `points_at` (a read and a quote from it). Code keeps a point only when the read is one of the review's own and the quote is found in it, stores it on the question (`Question.points`, at most 3) and lists it first under "Where to look" on every surface. Dropped points are logged with the reason (`points_dropped`). |
+| 3 | Low | Two places in one file (lines 9 and 13) collapsed into one entry. | Different lines of one file are different places; a file named with and without lines is listed once, with its lines. |
+| 4 | Medium | Nothing said which pack check raised a question, so the topic it addresses (and where its thresholds are documented) was hidden; only MCP's detail view had the bare id. | The web page, saved pages and terminal say "From check FIN-BT-001: Inputs used before they were available (look-ahead)"; MCP views carry `check` with id and title. A check from a private pack shows its id. |
+
+Regression tests: `tests/present/test_navigation_audit_r3.py`.
