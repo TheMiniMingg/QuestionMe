@@ -14,20 +14,26 @@ For every call it
 
 Caps are enforced here, in code. A model cannot talk its way past them.
 
-Concurrency: calls in flight in this process reserve their worst-case cost, so parallel
-calls cannot jointly overshoot a cap. Separate processes (the MCP server and the scheduler,
-say) see each other's spend once it is recorded; each can overshoot by at most the calls it
-has in flight.
+Concurrency: every call in flight reserves its worst-case cost in the store until its cost
+is recorded, and the check and the reservation happen in one write transaction. Calls
+running at once, in this process or another (the MCP server, the scheduler's review workers
+and a review started in the terminal), therefore see each other's reserved spend and cannot
+jointly overshoot a cap. A reservation left by a process that died mid-call lapses after the
+call's longest possible run (:func:`reservation_ttl`).
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import secrets
+import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from questionme.config.settings import (
@@ -114,13 +120,25 @@ def _ts(value: datetime) -> str:
     return value.astimezone(UTC).isoformat(timespec="microseconds")
 
 
+#: ``job_state`` rows of the calls in flight (one per call, keyed by a random token). Shared
+#: by every process using the data folder, so each one's caps see the others' calls.
+IN_FLIGHT_STATE = "_spend_in_flight"
+
+
+def reservation_ttl(timeout_s: float, max_retries: int) -> timedelta:
+    """How long a call's reservation can stand: every attempt timing out, plus slack. Only a
+    process that died mid-call leaves one this long."""
+    return timedelta(seconds=timeout_s * (max_retries + 1)) + timedelta(minutes=10)
+
+
 class SpendLedger:
-    """Reads recorded spend from the store and tracks reservations of calls in flight."""
+    """Reads recorded spend from the store and tracks reservations of calls in flight, in
+    the store, so calls from other processes count too."""
 
     def __init__(self, store: Store) -> None:
         self._store = store
         self._lock = threading.Lock()
-        self._reserved: dict[int, tuple[RecordId | None, Decimal]] = {}
+        self._tokens: dict[int, str] = {}
         self._next = 0
 
     def recorded_for_review(self, review_id: str) -> Decimal:
@@ -138,25 +156,64 @@ class SpendLedger:
         return Decimal(int(row[0]) if row else 0) / _MICROS
 
     def reserved(self, review_id: str | None = None) -> Decimal:
-        with self._lock:
-            return sum(
-                (
-                    amount
-                    for rid, amount in self._reserved.values()
-                    if review_id is None or rid == review_id
-                ),
-                Decimal(0),
-            )
+        """Worst-case cost of the calls in flight in every process (only ``review_id``'s
+        when given). Lapsed reservations are not counted."""
+        now = _ts(utcnow())
+        total = Decimal(0)
+        for row in self._store.fetchall(
+            "SELECT value FROM job_state WHERE job = ?", (IN_FLIGHT_STATE,)
+        ):
+            try:
+                held = json.loads(row[0])
+                if str(held["expires"]) <= now:
+                    continue
+                if review_id is not None and held.get("review_id") != review_id:
+                    continue
+                total += Decimal(str(held["usd"]))
+            except (ValueError, KeyError, TypeError, ArithmeticError):
+                continue  # an unreadable row counts as nothing rather than blocking spend
+        return total
 
-    def reserve(self, review_id: RecordId | None, amount: Decimal) -> int:
+    def reserve(
+        self, review_id: RecordId | None, amount: Decimal, *, ttl: timedelta = timedelta(hours=1)
+    ) -> int:
+        key = secrets.token_hex(16)
+        now = utcnow()
+        value = json.dumps(
+            {
+                "review_id": review_id,
+                "usd": str(amount),
+                "pid": os.getpid(),
+                "expires": _ts(now + ttl),
+            }
+        )
+        with self._store.transaction():
+            self._store.execute(
+                "DELETE FROM job_state WHERE job = ? AND json_extract(value, '$.expires') <= ?",
+                (IN_FLIGHT_STATE, _ts(now)),
+            )
+            self._store.execute(
+                "INSERT INTO job_state (job, key, value, updated_at) VALUES (?, ?, ?, ?)",
+                (IN_FLIGHT_STATE, key, value, _ts(now)),
+            )
         with self._lock:
             self._next += 1
-            self._reserved[self._next] = (review_id, amount)
+            self._tokens[self._next] = key
             return self._next
 
     def release(self, token: int) -> None:
         with self._lock:
-            self._reserved.pop(token, None)
+            key = self._tokens.pop(token, None)
+        if key is None:
+            return
+        try:
+            self._store.execute(
+                "DELETE FROM job_state WHERE job = ? AND key = ?", (IN_FLIGHT_STATE, key)
+            )
+        except sqlite3.Error as exc:
+            # Left in place, it only over-counts until it lapses; the call's own result (or
+            # error) matters more than this clean-up.
+            log.warning("could not release a spend reservation: %s", exc)
 
 
 class ModelClient:
@@ -258,7 +315,9 @@ class ModelClient:
         base_url = self._settings.provider_config(kind).base_url
         price, _ = self._prices.lookup_or_fallback(impl.name, request.model, base_url=base_url)
         worst = worst_case_cost(request, price)
-        token = self._check_and_reserve(request.review_id, worst)
+        cfg = self._settings.provider_config(kind)
+        ttl = reservation_ttl(request.timeout_s or cfg.timeout_s, cfg.max_retries)
+        token = self._check_and_reserve(request.review_id, worst, ttl=ttl)
         started = time.monotonic()
         try:
             try:
@@ -379,11 +438,14 @@ class ModelClient:
                     )
                 )
 
-    def _check_and_reserve(self, review_id: RecordId | None, worst: Decimal) -> int:
+    def _check_and_reserve(
+        self, review_id: RecordId | None, worst: Decimal, *, ttl: timedelta = timedelta(hours=1)
+    ) -> int:
         spend = self._settings.spend
-        # One check at a time in this process, so two calls cannot both pass on the same
-        # headroom; the reservation is visible to the next check before this one returns.
-        with self._check_lock:
+        # One check at a time: the lock within this process, the write transaction across
+        # processes. Two calls cannot both pass on the same headroom, because the reservation
+        # is visible to the next check before this one returns.
+        with self._check_lock, self._store.transaction():
             if spend.per_call_usd is not None and worst > spend.per_call_usd:
                 raise SpendCapError(N_("per-call"), spend.per_call_usd, Decimal(0), worst)
             if review_id is not None:
@@ -397,7 +459,7 @@ class ModelClient:
                 spent = self._ledger.recorded_since(month_start(utcnow())) + self._ledger.reserved()
                 if spent + worst > spend.monthly_usd:
                     raise SpendCapError(N_("this month's"), spend.monthly_usd, spent, worst)
-            return self._ledger.reserve(review_id, worst)
+            return self._ledger.reserve(review_id, worst, ttl=ttl)
 
     def _review_cap(self, review_id: RecordId) -> Decimal:
         """The review's own budget when the review is stored, else the settings default."""

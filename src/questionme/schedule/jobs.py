@@ -226,7 +226,10 @@ class JobContext:
                 )
             )
             return None
-        budget = ReviewBudget(max_cost_usd=max_cost_usd or self.settings.review_cost_usd)
+        # The scheduled-review cap (`questionme caps set scheduled-review`) is a limit: a job
+        # may ask for less, never more.
+        cap = self.settings.review_cost_usd
+        budget = ReviewBudget(max_cost_usd=cap if max_cost_usd is None else min(max_cost_usd, cap))
         review = create_review(
             self.store,
             target,

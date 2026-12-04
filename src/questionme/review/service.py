@@ -244,6 +244,20 @@ def record_decision(
     return decision, target
 
 
+def user_review_budget(store: Store) -> ReviewBudget:
+    """The budget of a review the user starts (the CLI, Claude): the per-review cap in the
+    settings next to ``store`` (``spend.per_review_usd``, ``questionme caps set review``).
+    The default budget when the settings cannot be read (the review then fails with the
+    settings error when it runs)."""
+    from questionme.config.settings import SettingsError, load_settings
+
+    try:
+        cap = load_settings(store.path.parent).spend.per_review_usd
+    except SettingsError:
+        return ReviewBudget()
+    return ReviewBudget(max_cost_usd=cap)
+
+
 def create_review(
     store: Store,
     target: Target,
@@ -254,7 +268,10 @@ def create_review(
     max_questions: int | None = None,
     budget: ReviewBudget | None = None,
 ) -> Review:
-    """A queued review. The job runner picks it up; nothing runs here."""
+    """A queued review. The job runner picks it up; nothing runs here.
+
+    ``budget`` defaults to :class:`ReviewBudget`'s own; a review the user starts passes
+    :func:`user_review_budget`, a scheduled one the scheduled-review budget."""
     review = Review(
         id=Review.make_id(),
         target_id=target.id,

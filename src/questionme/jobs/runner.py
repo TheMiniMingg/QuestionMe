@@ -29,7 +29,7 @@ STALE_GRACE = timedelta(minutes=5)
 
 def recover_interrupted(store: Store, *, active: set[str] | None = None) -> list[str]:
     """Fail abandoned running reviews, queue their resumption, return queued ids to run."""
-    from questionme.memory.resume import queue_resume
+    from questionme.memory.resume import can_resume, queue_resume
 
     active = active or set()
     now = utcnow()
@@ -39,7 +39,7 @@ def recover_interrupted(store: Store, *, active: set[str] | None = None) -> list
         started = review.started_at or review.created_at
         if now - started < timedelta(seconds=review.budget.max_seconds) + STALE_GRACE:
             continue  # may still be running in another process
-        resumable = review.resumed_from is None
+        resumable = can_resume(store, review)
         try:
             failed = store.reviews.update(
                 review.model_copy(
@@ -51,6 +51,8 @@ def recover_interrupted(store: Store, *, active: set[str] | None = None) -> list
                             "a new review picks up its work"
                             if resumable
                             else "it was already a resumed review, so start it again"
+                            if review.resumed_from is not None
+                            else "its budget is spent, so start it again"
                         ),
                     }
                 )

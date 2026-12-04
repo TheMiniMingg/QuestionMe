@@ -1,0 +1,53 @@
+# Audit: costs, settings and toggles (2026-12-04)
+
+One of six audit threads MiniMe asked for after the Chinese update ("Costs are being
+checked, download works, any sort of toggles work and are adhered"), run as five rounds.
+This one covers money and switches: every spend limit and how it is enforced, the prices
+behind it, and every setting and toggle, tested end to end (set it, run what reads it, check
+the effect), not only that it is saved.
+
+Only the mock model and fake servers were used; no keys. Baseline: main at `d9fffc6`
+(after #81). ruff, ruff format and pyright clean; 7657 tests passed and 3 skipped (macOS
+only) on Linux.
+
+## Round 1: spend limits and prices
+
+### Prices
+
+Every Anthropic entry in `models/pricing.py` was checked against the
+[pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on 2026-12-04:
+base input, output, cache reads (0.025x on Fable and Mythos 5.1 and 5.2, 0.05x on Opus 5.5
+and Sonnet 5.5, 0.1x elsewhere), 5-minute cache writes (1.25x) and Haiku 5.5's tier above
+100,000 prompt tokens. All match. Claude Sonnet 4.5 and Sonnet 4 (retired on Anthropic's
+own API, still served by some clouds) were added at $3/$15; Opus 4 and 4.1 ($15/$75) were
+left out on purpose, because the Anthropic fallback price must stay the highest listed one.
+OpenAI's [pricing page](https://developers.openai.com/api/docs/pricing) on the same day
+shows gpt-6.2-astra ($8/$0.40/$40), gpt-6.2-sol ($2/$0.10/$10), gpt-6-astra
+($10/$1/$50) and gpt-6.1-sol ($2/$0.10/$10) as in the table; its long-context prices and
+the older models were not shown on the page as fetched, so those entries were left as they
+are.
+
+### Fixed
+
+Severity is the impact on a user before the fix.
+
+| # | Sev | Limit | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | High | Per review you start | `questionme caps set review 0.50` (and `setup --review-cap`) was saved and shown by `questionme caps`, but no review used it: a review started in the terminal or by Claude always got the built-in $2.00 budget, because `create_review` fell back to `ReviewBudget()` and the model layer reads the stored review's budget. Checked end to end: after `caps set review 0.25`, the review's budget was still $2.00. | `service.user_review_budget(store)` reads `spend.per_review_usd` from the store's settings; `questionme review`, Claude's `review_target` and `question_decision` pass it. Tests for the CLI, both MCP tools, and unreadable settings. |
+| 2 | High | Per pull request | The PR check called its provider directly, not through the model layer. `max_cost_usd` was only compared with what had already been spent, so the last call could take a pull request past it, and a model with no known price (most `openai_compatible` ones) was costed at $0, so the cap never stopped anything. Docs promised "checked before a call, against that call's worst case". | The check now runs every call through the model layer with `max_cost_usd` as the review's cap: each call is checked at its worst case before it is sent, shrunk to fit what is left, and costed at the model's price (the highest rate when it has none). New `[model] price_in` / `price_out` (both or neither) price a model QuestionMe does not know, and the comment says when they are missing. Tests: a cap below one call's worst case sends no call; costs are recorded at a price; the unpriced note; prices come in pairs. |
+| 3 | Medium | Monthly, across programs | Calls in flight reserved their worst case only inside their own process. Claude's MCP server, the scheduler's review workers and a review started in the terminal each checked against recorded spend only, so near the cap they could together go past it by up to one call's worst case each. docs/costs.md said a cap is never overshot. | Reservations live in the store (`job_state`, one row per call in flight), and the check and the reservation run in one write transaction, so every process sees every other's calls. A reservation left by a process that died lapses after the call's longest possible run (timeout x attempts + 10 minutes); a failed clean-up only over-counts. Tests with two connections to one data folder, a lapsed reservation, and no row left behind. |
+| 4 | Medium | Per review, after an interruption | A review interrupted by a stopped process is resumed by a new review with the same budget, not what was left of it, so one review could spend up to twice its cap. | The resumed review gets the budget less what the interrupted one recorded; one with nothing left is not resumed, and its error says the budget is spent. Tests for both. |
+| 5 | Low | Per scheduled review | `queue_review(max_cost_usd=...)` (the plugin job interface) replaced the scheduled-review cap rather than staying under it, and a $0 budget was read as "not given". | A job may ask for less than `caps set scheduled-review`, never more; $0 stays $0. Test. |
+| 6 | Low | Docs | docs/costs.md listed "the web page" as a way to start a review (it only shows and answers questions). | Fixed, and costs.md and pr-check.md describe items 2 to 4. |
+
+### Checked, no change needed
+
+* Exams (`questionme exams run`, and setup's background run) go through the model layer, so
+  the per-call and monthly caps apply and their cost records count toward the month.
+* Setup's test call goes through the model layer.
+* Scheduled reviews get `review_cost_usd` as their budget, and `reviews-per-day` stops
+  queueing at the cap (counted per ET day, scheduled reviews only).
+* Every model call writes one cost record; `questionme data costs`, `questionme caps`,
+  `questionme models` and the health line all read the same records.
+* A settings change (`caps set ...`) takes effect at the next review without restarting
+  Claude or the scheduler: the engine reads settings for every review.

@@ -301,6 +301,7 @@ def create_server(
             depth=ReviewDepth(depth),
             angle=angle,
             max_questions=max_questions,
+            budget=service.user_review_budget(store),
         )
         return _queue(review.id)
 
@@ -356,7 +357,12 @@ def create_server(
             expected_outcome=expected_outcome,
         )
         review = service.create_review(
-            store, target, requested_by=assistant, depth=ReviewDepth(depth), angle=rationale
+            store,
+            target,
+            requested_by=assistant,
+            depth=ReviewDepth(depth),
+            angle=rationale,
+            budget=service.user_review_budget(store),
         )
         return _queue(review.id)
 
