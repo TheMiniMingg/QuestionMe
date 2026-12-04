@@ -29,6 +29,8 @@ struct SettingsView: View {
             ResultBar()
         }
         .frame(width: 640, height: 600)
+        // The window's title follows a language change (the scene's own title is fixed).
+        .navigationTitle(tr("QuestionMe Settings"))
         .task {
             if !model.isDemo { await model.refresh(full: true) }
         }
