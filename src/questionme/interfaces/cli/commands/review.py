@@ -45,6 +45,26 @@ def _user() -> Any:
     return Actor.user(os_user())
 
 
+def _editor() -> str | None:
+    from questionme.present.where import default_editor
+
+    return default_editor()
+
+
+def print_where(where: list[dict[str, Any]], indent: str = "    ") -> None:
+    """ "where to look": one line per place, with the path (``file.py:12``, which terminals
+    open at the line) or the link."""
+    from questionme.i18n import tr
+
+    if not where:
+        return
+    typer.echo(indent + tr("where to look:"))
+    for w in where:
+        why = tr(" ({detail})", detail=tr(w["why"])) if w.get("why") else ""
+        go = w.get("path") or w.get("url") or w["locator"]
+        typer.echo(f"{indent}  {w['label']}{why}  {go}")
+
+
 def _print_json(payload: object) -> None:
     typer.echo(json.dumps(payload, indent=2, default=str))
 
@@ -251,6 +271,7 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         )
     if q.get("why_tools_cannot_answer"):
         typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))
+    print_where(q.get("where") or [])
     shown = q.get("presentation")
     if shown:
         from questionme.present.render import format_name
@@ -336,7 +357,7 @@ def review(
             typer.echo(tr("Cancelled."), err=True)
         finally:
             runner.shutdown(cancel=False)
-        view = review_view(store, store.reviews.require(rev.id))
+        view = review_view(store, store.reviews.require(rev.id), editor=_editor())
     if as_json:
         _print_json(view)
     else:
@@ -383,7 +404,7 @@ def reviews(
             rev = store.reviews.get(review_id)
             if rev is None:
                 raise typer.BadParameter(tr("no review {id}", id=review_id))
-            view = review_view(store, rev)
+            view = review_view(store, rev, editor=_editor())
             _print_json(view) if as_json else _print_review(view)
             return
         rows = [
@@ -423,7 +444,8 @@ def questions(
         raise typer.BadParameter(tr("unknown status {status}", status=repr(status))) from exc
     with Store.open() as store:
         qs = service.list_questions(store, review_id=review_id, status=wanted, limit=limit)
-        views = [question_view(q) for q in qs]
+        editor = _editor()
+        views = [question_view(q, store=store, editor=editor) for q in qs]
         names: dict[str, str] = {}
         for v in views:
             if v["target_id"] not in names:

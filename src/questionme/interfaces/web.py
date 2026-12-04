@@ -47,7 +47,7 @@ from questionme.i18n import (
     use_language,
 )
 from questionme.i18n import current as current_language
-from questionme.present.html import STYLE, question_fragment
+from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
 from questionme.schemas import Question, QuestionStatus, ResponseKind
 from questionme.store import Store
@@ -178,6 +178,19 @@ LINE_LABELS = {
     2.1: N_("Very loose"),
 }
 DENSITIES = (("comfortable", N_("Comfortable")), ("compact", N_("Compact")))
+#: How sure the review is of what it read, in words (the context page).
+EVIDENCE_STATUS = {
+    "unchecked": N_("not checked yet"),
+    "insufficient": N_("not enough to tell"),
+    "supported": N_("confirmed"),
+    "contradicted": N_("contradicted"),
+    "stale": N_("out of date"),
+}
+EDITOR_LABELS = (
+    ("vscode", N_("VS Code")),
+    ("cursor", N_("Cursor")),
+    ("none", N_("No editor link")),
+)
 WIDTH_LABELS = (
     ("narrow", N_("Narrow")),
     ("normal", N_("Normal")),
@@ -345,9 +358,16 @@ class WebApp:
         )
 
     def _question_block(self, store: Any, q: Question, back: str, d: DisplaySettings) -> str:
+        from questionme.present.where import question_places
         from questionme.review.service import pending_proposals
 
-        block = question_fragment(q, expand=d.expand_details)
+        block = question_fragment(
+            q,
+            expand=d.expand_details,
+            places=question_places(store, q),
+            context=lambda i: f"/where/{q.id}/{i}",
+            editor=d.editor.value,
+        )
         proposals = pending_proposals(store, q.id)
         extra = ""
         for p in proposals:
@@ -458,6 +478,94 @@ class WebApp:
         name = t.short_name if t else r.target_id
         return self._page(tr("Review of {name}", name=name), "".join(parts), flash, here=back, d=d)
 
+    def where_page(self, question_id: str, index: str) -> str | None:
+        """One place a question points at, with context: the lines around the ones it is
+        about (read now, through the same allowlisted local connectors a review uses), its
+        links, and what the review read there. ``None`` when there is no such place."""
+        from questionme.present.where import excerpt_window, question_places, read_local
+
+        if not index.isdigit():
+            return None
+        d = self.display()
+        with self._open_store() as store:
+            q = store.questions.get(question_id)
+            if q is None:
+                return None
+            places = question_places(store, q)
+            i = int(index)
+            if not 0 <= i < len(places):
+                return None
+            place = places[i]
+            evidence = [
+                ev
+                for ev in (store.evidence.get(e) for e in q.evidence_ids)
+                if ev is not None and any(src.locator == place.locator for src in ev.sources)
+            ]
+        parts = [
+            f'<p class="sub"><a href="/#{_e(q.id)}">{_e(lead(tr("Question:")))}</a>'
+            f"{_e(q.text)}</p>",
+            where_fragment([place], editor=d.editor.value, file_links=False),
+        ]
+        text = read_local(place.locator, self._base) if place.kind == "file" else None
+        if text is not None:
+            all_lines = text.splitlines()
+            first, last = excerpt_window(len(all_lines), place.lines)
+            marked = range(place.lines[0], place.lines[1] + 1) if place.lines else range(0)
+            rows = "".join(
+                f'<tr class="{"mark" if n in marked else ""}"><td class="ln">{n}</td>'
+                f"<td><code>{_e(all_lines[n - 1])}</code></td></tr>"
+                for n in range(first, last + 1)
+            )
+            note = (
+                tr(
+                    "Lines {start} to {end} of {total}, as the review read them (revision {rev}).",
+                    start=first,
+                    end=last,
+                    total=len(all_lines),
+                    rev=place.revision[:12],
+                )
+                if place.revision
+                else tr(
+                    "Lines {start} to {end} of {total}, as the file is now (it may have "
+                    "changed since the review).",
+                    start=first,
+                    end=last,
+                    total=len(all_lines),
+                )
+            )
+            parts.append(
+                f'<h2>{_e(tr("Context"))}</h2><p class="sub">{_e(note)}</p>'
+                f'<table class="qm-code"><tbody>{rows}</tbody></table>'
+            )
+        elif place.kind == "file" and place.path:
+            cannot = tr(
+                "QuestionMe cannot read this file now: it is outside the folders and "
+                "repositories your settings let it read, or it has moved. Open it with the "
+                "links above."
+            )
+            parts.append(f'<p class="sub">{_e(cannot)}</p>')
+        if evidence:
+            items = []
+            for ev in evidence:
+                quoted = next(
+                    (
+                        src.excerpt
+                        for src in ev.sources
+                        if src.locator == place.locator and src.excerpt
+                    ),
+                    None,
+                )
+                items.append(
+                    f'<li><span class="chip">{_e(tr(EVIDENCE_STATUS.get(ev.status, ev.status)))}'
+                    f"</span> {_e(ev.summary)}"
+                    + (f'<pre class="desc">{_e(quoted)}</pre>' if quoted else "")
+                    + "</li>"
+                )
+            parts.append(
+                f'<h2>{_e(tr("What the review read here"))}</h2><ul class="q">{"".join(items)}</ul>'
+            )
+        return self._page(place.label, "".join(parts), here=f"/where/{q.id}/{i}", d=d)
+
     # -- settings ---------------------------------------------------------------------
 
     def settings_page(self, flash: str | None = None) -> str:
@@ -544,6 +652,10 @@ class WebApp:
             radio("width", v, f"pw-{v}", _e(tr(label)), d.width.value == v)
             for v, label in WIDTH_LABELS
         )
+        editors = "".join(
+            radio("editor", v, f"ed-{v}", _e(tr(label)), d.editor.value == v)
+            for v, label in EDITOR_LABELS
+        )
 
         def check(name: str, ident: str, label: str, hint: str, on: bool) -> str:
             return (
@@ -591,6 +703,14 @@ class WebApp:
             + group(tr("Spacing between cards"), densities)
             + group(tr("Page width"), widths)
             + group(tr("Reading"), reading, cls="")
+            + group(
+                tr("Open files in"),
+                editors,
+                tr(
+                    'The editor that "Where to look" links open a file in, at the line the '
+                    "question is about."
+                ),
+            )
             + '<div class="actions">'
             f'<button class="primary" name="action" value="save">{_e(tr("Save"))}</button>'
             f'<button name="action" value="reset">{_e(tr("Reset to defaults"))}</button></div>'
@@ -666,6 +786,7 @@ class WebApp:
                     "line_height",
                     "density",
                     "width",
+                    "editor",
                 ):
                     if name in form:
                         changes[name] = parse_value(name, form[name])
@@ -877,6 +998,13 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.reviews())
             elif path == "/settings":
                 self._send(HTTPStatus.OK, app.settings_page(self._flash()))
+            elif path.startswith("/where/") and path.count("/") == 3:
+                _, _, qid, index = path.split("/")
+                page = app.where_page(qid, index)
+                if page is None:
+                    self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                else:
+                    self._send(HTTPStatus.OK, page)
             elif path.startswith("/reviews/"):
                 page = app.review(path.split("/", 2)[2], self._flash())
                 if page is None:

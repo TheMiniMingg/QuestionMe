@@ -47,6 +47,7 @@ from pydantic import BaseModel, Field, create_model
 
 from questionme.i18n import EN, N_, set_language, tr, use_language
 from questionme.jobs.runner import JobRunner, recover_interrupted
+from questionme.present.where import default_editor
 from questionme.review import service
 from questionme.review.render import DATA_NOTICE, question_view, review_view
 from questionme.schemas import (
@@ -385,7 +386,9 @@ def create_server(
         ] = "open",
         limit: Annotated[int, Field(ge=1, le=50)] = 10,
     ) -> dict[str, Any]:
-        """Questions waiting for the user, most severe first, with the review's status."""
+        """Questions waiting for the user, most severe first, with the review's status.
+        Each question's ``where`` lists what it points at (files with line numbers and local
+        paths, GitHub, data and Mingstreet pages), most precise first, so you can open it."""
         store = state.ready()
         payload: dict[str, Any] = {}
         if review_id:
@@ -400,7 +403,8 @@ def create_server(
             status=None if status == "all" else QuestionStatus(status),
             limit=limit,
         )
-        payload["questions"] = [question_view(q) for q in questions]
+        editor = default_editor()
+        payload["questions"] = [question_view(q, store=store, editor=editor) for q in questions]
         return _wrap(payload)
 
     @mcp.tool(
@@ -409,23 +413,26 @@ def create_server(
     )
     def show_question(question_id: str) -> list[TextContent | ImageContent]:
         """One question with its picture (chart, table, timeline...) as an image, its text
-        version, and the path of a page the user can open. Plain-text questions come back
-        without a picture."""
+        version, the path of a page the user can open, and ``where`` it points (files with
+        line numbers, pages, data series). Plain-text questions come back without a
+        picture."""
         import base64
         import json
 
         from questionme.config.paths import UnsafeLocationError
         from questionme.present import files, render
+        from questionme.present.where import question_places
 
         store = state.ready()
         q = store.questions.get(question_id)
         if q is None:
             return [TextContent(type="text", text=json.dumps(_error(f"no question {question_id}")))]
-        payload = _wrap({"question": question_view(q)})
+        view = question_view(q, store=store, editor=default_editor())
+        payload = _wrap({"question": view})
         blocks: list[TextContent | ImageContent] = []
         if q.presentation is not None:
             try:
-                written = files.write_visuals(q, store.path.parent)
+                written = files.write_visuals(q, store.path.parent, question_places(store, q))
             except (OSError, UnsafeLocationError) as exc:  # must not hide the question
                 written = None
                 payload["picture_error"] = f"could not write the picture: {type(exc).__name__}"
@@ -457,7 +464,7 @@ def create_server(
         review = store.reviews.get(review_id)
         if review is None:
             return _error(f"no review {review_id}")
-        return _wrap(review_view(store, review))
+        return _wrap(review_view(store, review, editor=default_editor()))
 
     @mcp.tool(
         annotations=ToolAnnotations(
