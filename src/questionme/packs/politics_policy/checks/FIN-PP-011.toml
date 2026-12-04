@@ -1,6 +1,6 @@
 id = "FIN-PP-011"
 title = "A policy headline acted on before the primary source confirms it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["rules_process_and_timing"]

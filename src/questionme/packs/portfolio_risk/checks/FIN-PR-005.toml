@@ -1,6 +1,6 @@
 id = "FIN-PR-005"
 title = "A drawdown limit the strategy's own history already broke"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["sizing_and_drawdowns"]

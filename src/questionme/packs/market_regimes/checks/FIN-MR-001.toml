@@ -1,6 +1,6 @@
 id = "FIN-MR-001"
 title = "A rule run in a regime it was never fitted in"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["regime_models_and_breaks", "correlation_and_volatility"]

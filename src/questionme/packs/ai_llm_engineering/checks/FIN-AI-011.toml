@@ -1,6 +1,6 @@
 id = "FIN-AI-011"
 title = "Citations do not support the claims they are attached to"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["outputs_and_hallucination"]

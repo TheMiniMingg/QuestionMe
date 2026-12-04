@@ -1,6 +1,6 @@
 id = "FIN-PP-003"
 title = "A proposed or blocked rule treated as in force"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["rules_process_and_timing"]

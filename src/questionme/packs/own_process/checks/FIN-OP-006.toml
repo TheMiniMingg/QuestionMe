@@ -1,6 +1,6 @@
 id = "FIN-OP-006"
 title = "Journal entries written or edited after the outcome"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["outcomes_vs_decisions"]

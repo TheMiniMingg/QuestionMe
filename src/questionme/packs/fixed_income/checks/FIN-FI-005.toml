@@ -1,6 +1,6 @@
 id = "FIN-FI-005"
 title = "A debt maturity wall larger than the cash to meet it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["capital_structure"]

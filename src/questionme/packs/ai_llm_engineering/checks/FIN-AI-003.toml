@@ -1,6 +1,6 @@
 id = "FIN-AI-003"
 title = "Evaluation items leak into prompts or tuning"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["evaluation_and_judging"]

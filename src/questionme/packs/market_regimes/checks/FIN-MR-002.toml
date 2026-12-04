@@ -1,10 +1,10 @@
 id = "FIN-MR-002"
 title = "An edge that comes almost entirely from one regime"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["regime_models_and_breaks"]
-sources = ["guidolin-timmermann-2007", "hamilton-1989"]
+sources = ["guidolin-timmermann-2007", "hamilton-1989", "daniel-moskowitz-2016"]
 
 [applies_when]
 text = "A strategy's track record or backtest is summarised by overall performance."

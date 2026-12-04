@@ -1,6 +1,6 @@
 id = "FIN-SD-002"
 title = "Engines share a dependency nobody declared"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["coupling_and_interfaces"]

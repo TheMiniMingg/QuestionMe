@@ -1,6 +1,6 @@
 id = "FIN-ML-009"
 title = "A complex model is never compared with a simple one"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "alternative"
 knowledge = ["evaluation_and_calibration"]

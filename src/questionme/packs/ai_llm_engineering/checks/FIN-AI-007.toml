@@ -1,6 +1,6 @@
 id = "FIN-AI-007"
 title = "One sample of a varying output treated as the answer"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["versions_and_variability"]

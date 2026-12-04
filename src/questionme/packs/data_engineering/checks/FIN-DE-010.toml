@@ -1,6 +1,6 @@
 id = "FIN-DE-010"
 title = "A join drops or duplicates rows"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["schemas_and_contracts"]

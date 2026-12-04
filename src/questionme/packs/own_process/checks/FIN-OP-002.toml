@@ -1,6 +1,6 @@
 id = "FIN-OP-002"
 title = "Overrides never scored against the rule they replaced"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["rules_and_discretion", "outcomes_vs_decisions"]

@@ -1,6 +1,6 @@
 id = "FIN-PR-008"
 title = "Risk concentrated where capital looks spread"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["concentration_and_same_bet"]

@@ -170,3 +170,37 @@ year = 2019
 title = "Algorithm appreciation: People prefer algorithmic to human judgment"
 venue = "Organizational Behavior and Human Decision Processes 151: 90-103"
 url = "https://ideas.repec.org/a/eee/jobhdp/v151y2019icp90-103.html"
+
+[[source]]
+key = "ecmwf-probabilistic-verification"
+kind = "docs"
+year = 2026
+title = "Forecast User Guide 12.B: statistical concepts, probabilistic data"
+venue = "European Centre for Medium-Range Weather Forecasts"
+url = "https://confluence.ecmwf.int/x/lViaE"
+
+[[source]]
+key = "nist-proportion-intervals"
+kind = "docs"
+year = 2026
+title = "NIST/SEMATECH e-Handbook of Statistical Methods, 7.2.4.1: confidence intervals (for a proportion)"
+venue = "National Institute of Standards and Technology"
+url = "https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm"
+
+[[source]]
+key = "fischhoff-1974"
+kind = "paper"
+authors = ["Baruch Fischhoff"]
+year = 1974
+title = "Hindsight: thinking backward?"
+venue = "Oregon Research Institute Research Monograph 14(1)"
+url = "https://apps.dtic.mil/sti/pdfs/ADA001807.pdf"
+
+[[source]]
+key = "milkman-et-al-2011"
+kind = "paper"
+authors = ["Katherine L. Milkman", "John Beshears", "James J. Choi", "David Laibson", "Brigitte C. Madrian"]
+year = 2011
+title = "Using implementation intentions prompts to enhance influenza vaccination rates"
+venue = "Proceedings of the National Academy of Sciences 108(26): 10415-10420"
+url = "https://www.nber.org/papers/w17183"

@@ -1,10 +1,10 @@
 id = "FIN-MR-010"
 title = "Short volatility sized from a calm history"
-version = "0.1.1"
+version = "0.1.2"
 severity = "critical"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes", "correlation_and_volatility"]
-sources = ["brunnermeier-nagel-pedersen-2008", "schwert-1989"]
+sources = ["brunnermeier-nagel-pedersen-2008", "schwert-1989", "jurek-stafford-2015"]
 
 [applies_when]
 text = "A position or strategy that is short volatility or carry (short options, short VIX products, credit carry) is sized from its track record or backtest."
@@ -39,11 +39,11 @@ basis = "Design choice: no number; any short-volatility position sized from a hi
 pattern = "Short volatility: {short_volatility_exposure}. Sizing history includes a volatility spike: {history_includes_vol_spike}."
 
 [question]
-pattern = "Could the account survive the loss a past volatility spike would cause, and should the sizing history include one?"
+pattern = "The size rests on a history with no volatility spike in it: what size does the same sizing rule give once a past spike is replayed into that history?"
 why_it_matters = "Short volatility and carry earn steadily and then crash; a calm history shows the income but none of the crash."
 
 [resolving_evidence]
-text = "The position's loss in replayed volatility spikes, with size set so the worst is survivable."
+text = "A sizing history that includes at least one major volatility spike, or the position's loss in replayed past spikes with the size recomputed from it."
 
 [[reopen]]
 fact = "history_includes_vol_spike"

@@ -1,6 +1,6 @@
 id = "FIN-MA-009"
 title = "Nominal growth read as real growth"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["prices_growth_and_seasonality"]

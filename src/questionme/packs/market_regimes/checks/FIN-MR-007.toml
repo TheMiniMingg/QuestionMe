@@ -1,10 +1,10 @@
 id = "FIN-MR-007"
 title = "Regime labels in a backtest assigned with hindsight"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["regime_models_and_breaks"]
-sources = ["kim-1994", "hamilton-1994"]
+sources = ["kim-1994", "hamilton-1994", "hamilton-2005-regime-switching", "statsmodels-markov-switching"]
 
 [applies_when]
 text = "A backtest switches rules, weights or sizes by a regime classification."
@@ -46,7 +46,7 @@ pattern = "Backtest decisions use regime labels: {regime_labels_in_backtest}. La
 
 [question]
 pattern = "Should the reported results be replaced with the real-time-label backtest before anything relies on them?"
-why_it_matters = "Smoothed regime probabilities use the whole sample, including what happened next; switching on them is look-ahead and flatters the backtest, often most at turning points."
+why_it_matters = "Smoothed regime probabilities use the whole sample, including what happened next; switching on them is look-ahead and flatters the backtest."
 
 [resolving_evidence]
 text = "The backtest rerun with filtered labels from a model refit on past data only."

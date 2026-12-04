@@ -1,6 +1,6 @@
 id = "FIN-GB-009"
 title = "Stops placed on round numbers"
-version = "0.1.0"
+version = "0.1.1"
 severity = "low"
 kind = "edge_case"
 knowledge = ["gains_losses_and_reference_points", "other_side_and_crowding"]

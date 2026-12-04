@@ -1,6 +1,6 @@
 id = "FIN-DE-011"
 title = "Re-running a past date gives a different answer"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["lineage_and_time"]

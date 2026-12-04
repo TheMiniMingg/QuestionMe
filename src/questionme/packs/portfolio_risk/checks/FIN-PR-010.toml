@@ -1,6 +1,6 @@
 id = "FIN-PR-010"
 title = "Gross leverage or net market exposure nobody limits"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["liquidity_and_leverage", "concentration_and_same_bet"]

@@ -191,9 +191,10 @@ url = "https://www.bls.gov/opub/hom/ces/"
 [[source]]
 key = "census-x13"
 kind = "docs"
-year = 2024
-title = "X-13ARIMA-SEATS Seasonal Adjustment Program"
+year = 2021
+title = "X-13ARIMA-SEATS: seasonal adjustment questions and answers"
 venue = "U.S. Census Bureau"
+url = "https://www.census.gov/data/software/x13as/seasonal-adjustment-questions-answers.html"
 
 [[source]]
 key = "damico-kim-wei-2018"
@@ -365,3 +366,29 @@ year = 2026
 title = "BLS benchmark revisions: is this time different?"
 venue = "Federal Reserve Bank of Cleveland, Economic Commentary 2026-12, 3 June 2026"
 url = "https://www.clevelandfed.org/publications/economic-commentary/2026/ec-202612-bls-benchmark-revisions-is-this-time-different"
+
+[[source]]
+key = "nist-proportion-intervals"
+kind = "docs"
+year = 2026
+title = "NIST/SEMATECH e-Handbook of Statistical Methods, 7.2.4.1: confidence intervals (for a proportion)"
+venue = "National Institute of Standards and Technology"
+url = "https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm"
+
+[[source]]
+key = "batini-nelson-2001"
+kind = "paper"
+authors = ["Nicoletta Batini", "Edward Nelson"]
+year = 2001
+title = "The lag from monetary policy actions to inflation: Friedman revisited"
+venue = "International Finance 4(3): 381-400"
+url = "https://ideas.repec.org/a/bla/intfin/v4y2001i3p381-400.html"
+
+[[source]]
+key = "abrahams-adrian-crump-moench-2015"
+kind = "paper"
+authors = ["Michael Abrahams", "Tobias Adrian", "Richard K. Crump", "Emanuel Moench"]
+year = 2015
+title = "Decomposing real and nominal yield curves"
+venue = "Federal Reserve Bank of New York Staff Report 570 (2012, revised)"
+url = "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr570.html"

@@ -1,6 +1,6 @@
 id = "FIN-MR-005"
 title = "Position size fixed while the volatility regime changed"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["correlation_and_volatility"]

@@ -1,6 +1,6 @@
 id = "FIN-FI-004"
 title = "Bond prices that are evaluated, not traded, used as live"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]

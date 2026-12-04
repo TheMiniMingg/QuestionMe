@@ -1,6 +1,6 @@
 id = "FIN-FI-015"
 title = "Recovery assumed without regard to seniority"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["credit_spreads_and_default"]

@@ -1,6 +1,6 @@
 id = "FIN-PP-010"
 title = "A political outcome mapped to market direction by story, not evidence"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["elections_and_event_odds"]

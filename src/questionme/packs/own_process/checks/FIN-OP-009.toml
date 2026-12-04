@@ -1,6 +1,6 @@
 id = "FIN-OP-009"
 title = "Trading more while keeping less"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["calibration_and_overconfidence"]

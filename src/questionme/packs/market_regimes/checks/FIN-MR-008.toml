@@ -1,6 +1,6 @@
 id = "FIN-MR-008"
 title = "Momentum exposure into a rebound after a crash"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["trends_and_decay"]

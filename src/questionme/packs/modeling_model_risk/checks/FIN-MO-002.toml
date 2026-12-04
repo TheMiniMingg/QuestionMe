@@ -1,6 +1,6 @@
 id = "FIN-MO-002"
 title = "A model in use has no outcomes analysis"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["model_risk_management"]

@@ -1,10 +1,10 @@
 id = "FIN-MA-011"
 title = "Breakeven inflation read as the market's inflation forecast"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["prices_growth_and_seasonality"]
-sources = ["damico-kim-wei-2018", "fisher-1930"]
+sources = ["damico-kim-wei-2018", "fisher-1930", "abrahams-adrian-crump-moench-2015"]
 
 [applies_when]
 text = "The gap between nominal and inflation-linked yields is used as expected inflation."

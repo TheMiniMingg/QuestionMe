@@ -1,6 +1,6 @@
 id = "FIN-DE-008"
 title = "A fetch silently returns only part of the data"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["transport_and_caching"]

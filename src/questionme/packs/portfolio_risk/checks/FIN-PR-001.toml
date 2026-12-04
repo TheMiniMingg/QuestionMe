@@ -1,6 +1,6 @@
 id = "FIN-PR-001"
 title = "The same bet held through several engines"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["concentration_and_same_bet"]

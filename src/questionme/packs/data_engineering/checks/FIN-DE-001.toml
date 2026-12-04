@@ -1,6 +1,6 @@
 id = "FIN-DE-001"
 title = "A schema change can break downstream readers"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["schemas_and_contracts"]

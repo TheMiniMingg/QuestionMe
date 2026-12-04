@@ -1,6 +1,6 @@
 id = "FIN-MO-011"
 title = "A model changed without being re-validated"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["model_risk_management"]

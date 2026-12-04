@@ -1,6 +1,6 @@
 id = "FIN-OF-004"
 title = "Flow compared by premium or contracts instead of delta"
-version = "0.1.1"
+version = "0.1.2"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["dealer_positioning"]

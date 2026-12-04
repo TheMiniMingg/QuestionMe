@@ -1,6 +1,6 @@
 id = "FIN-AI-012"
 title = "A model's stated confidence read as a probability"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["versions_and_variability"]

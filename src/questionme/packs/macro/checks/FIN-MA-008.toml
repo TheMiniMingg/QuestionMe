@@ -1,6 +1,6 @@
 id = "FIN-MA-008"
 title = "Unadjusted data compared month to month"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["prices_growth_and_seasonality"]

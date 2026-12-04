@@ -1,6 +1,6 @@
 id = "FIN-MO-008"
 title = "Parameters change between fits by more than their error"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["stability_and_reproducibility"]

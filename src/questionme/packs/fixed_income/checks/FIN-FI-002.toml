@@ -1,6 +1,6 @@
 id = "FIN-FI-002"
 title = "Modified duration used for a callable or mortgage bond"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["duration_convexity_and_options"]

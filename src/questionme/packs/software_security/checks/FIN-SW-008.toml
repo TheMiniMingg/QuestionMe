@@ -1,6 +1,6 @@
 id = "FIN-SW-008"
 title = "Untrusted input reaches a code-running call"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["secrets_access_and_input"]

@@ -1,6 +1,6 @@
 id = "FIN-SW-010"
 title = "Code reaches main without passing checks"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["secrets_access_and_input"]

@@ -1,6 +1,6 @@
 id = "FIN-DE-002"
 title = "A number cannot be traced back to its source"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["lineage_and_time"]

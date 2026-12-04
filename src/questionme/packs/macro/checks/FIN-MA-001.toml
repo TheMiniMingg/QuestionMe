@@ -1,6 +1,6 @@
 id = "FIN-MA-001"
 title = "A macro signal tested on revised data that flips in real time"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["real_time_data"]

@@ -1,6 +1,6 @@
 id = "FIN-OP-005"
 title = "Decisions made without a forecast written first"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["outcomes_vs_decisions", "calibration_and_overconfidence"]

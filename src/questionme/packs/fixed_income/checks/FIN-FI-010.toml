@@ -1,14 +1,14 @@
 id = "FIN-FI-010"
 title = "Real and nominal rates or cash flows mixed"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rates_and_curves"]
 sources = ["brealey-myers-allen-2020", "fabozzi-2021"]
 
 [applies_when]
-text = "Cash flows are discounted, or returns compared, using an interest rate or yield."
-target_tags = ["rates", "valuation", "bonds", "macro"]
+text = "A bond, loan or other fixed cash flow is priced, or returns are compared, using an interest rate or yield (a company DCF is left to the valuation pack's discount-rate check)."
+target_tags = ["rates", "bonds", "macro"]
 
 [[context_needed]]
 fact = "rate_basis"

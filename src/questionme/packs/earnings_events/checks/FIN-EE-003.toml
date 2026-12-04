@@ -1,6 +1,6 @@
 id = "FIN-EE-003"
 title = "An event move bought or sold without checking it against history"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["earnings_moves_and_options"]

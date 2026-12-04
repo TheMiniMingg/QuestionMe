@@ -203,3 +203,21 @@ year = 2020
 title = "Evaluating time series forecasting models: An empirical study on performance estimation methods"
 venue = "Machine Learning 109: 1997-2028"
 url = "https://arxiv.org/abs/1905.11744"
+
+[[source]]
+key = "ambroise-mclachlan-2002"
+kind = "paper"
+authors = ["Christophe Ambroise", "Geoffrey J. McLachlan"]
+year = 2002
+title = "Selection bias in gene extraction on the basis of microarray gene-expression data"
+venue = "Proceedings of the National Academy of Sciences 99(10): 6562-6566"
+url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC124442"
+
+[[source]]
+key = "arlot-celisse-2009"
+kind = "paper"
+authors = ["Sylvain Arlot", "Alain Celisse"]
+year = 2009
+title = "A survey of cross-validation procedures for model selection"
+venue = "arXiv 0907.4728"
+url = "https://arxiv.org/abs/0907.4728"

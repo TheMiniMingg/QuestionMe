@@ -1,6 +1,6 @@
 id = "FIN-SW-009"
 title = "Errors are caught and silently dropped"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["testing_that_tests"]

@@ -1,6 +1,6 @@
 id = "FIN-OF-006"
 title = "Yesterday's open interest used for an intraday decision"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["volume_and_information", "dealer_positioning"]

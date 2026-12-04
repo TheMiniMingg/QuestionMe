@@ -1,6 +1,6 @@
 id = "FIN-OF-003"
 title = "One leg of a spread read as a directional bet"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["trade_side", "volume_and_information"]

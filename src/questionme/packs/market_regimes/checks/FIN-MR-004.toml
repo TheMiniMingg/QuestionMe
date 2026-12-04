@@ -1,6 +1,6 @@
 id = "FIN-MR-004"
 title = "An exit assumed at normal liquidity in a stress plan"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes"]

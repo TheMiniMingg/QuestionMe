@@ -1,10 +1,10 @@
 id = "FIN-MA-010"
 title = "A macro pattern drawn from a handful of cycles"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["cycles_and_recession_signals"]
-sources = ["nber-business-cycle-dating", "wilson-1927"]
+sources = ["nber-business-cycle-dating", "wilson-1927", "nist-proportion-intervals"]
 
 [applies_when]
 text = "A claim about what markets do around recessions, hiking cycles, elections or other rare macro episodes."

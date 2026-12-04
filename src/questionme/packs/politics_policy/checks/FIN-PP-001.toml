@@ -1,6 +1,6 @@
 id = "FIN-PP-001"
 title = "Revenue exposed to a policy change left unmeasured"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["trade_and_industrial_policy", "policy_uncertainty_and_pricing"]

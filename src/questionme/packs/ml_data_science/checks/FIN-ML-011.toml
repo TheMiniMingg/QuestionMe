@@ -1,6 +1,6 @@
 id = "FIN-ML-011"
 title = "Feature importance read as cause"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["evaluation_and_calibration"]

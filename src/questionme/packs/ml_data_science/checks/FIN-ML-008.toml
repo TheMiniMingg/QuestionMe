@@ -1,6 +1,6 @@
 id = "FIN-ML-008"
 title = "The reported score is the one used to pick the model"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["leakage_and_splits"]

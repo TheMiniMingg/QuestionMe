@@ -1,6 +1,6 @@
 id = "FIN-MO-004"
 title = "A model used outside what it was built for"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["model_risk_management"]

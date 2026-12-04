@@ -1,6 +1,6 @@
 id = "FIN-FI-007"
 title = "Covenant headroom smaller than a plausible earnings drop"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["capital_structure"]

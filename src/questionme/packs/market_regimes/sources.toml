@@ -393,3 +393,29 @@ year = 2003
 title = "Testing and dating of structural changes in practice"
 venue = "Computational Statistics & Data Analysis 44(1-2): 109-123"
 url = "https://ideas.repec.org/p/zbw/sfb475/200239.html"
+
+[[source]]
+key = "hamilton-2005-regime-switching"
+kind = "paper"
+authors = ["James D. Hamilton"]
+year = 2005
+title = "Regime-switching models"
+venue = "Prepared for the New Palgrave Dictionary of Economics (manuscript, 18 May 2005)"
+url = "https://econweb.ucsd.edu/~jhamilton/palgrav1.pdf"
+
+[[source]]
+key = "statsmodels-markov-switching"
+kind = "docs"
+year = 2026
+title = "statsmodels.tsa.regime_switching.markov_switching: filtered and smoothed marginal probabilities"
+venue = "statsmodels documentation"
+url = "https://www.statsmodels.org/dev/_modules/statsmodels/tsa/regime_switching/markov_switching.html"
+
+[[source]]
+key = "jurek-stafford-2015"
+kind = "paper"
+authors = ["Jakub W. Jurek", "Erik Stafford"]
+year = 2015
+title = "The cost of capital for alternative investments"
+venue = "Journal of Finance 70(5): 2185-2226"
+url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:70:y:2015:i:5:p:2185-2226"

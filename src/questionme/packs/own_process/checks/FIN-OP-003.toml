@@ -1,6 +1,6 @@
 id = "FIN-OP-003"
 title = "Overrides lose to the rule they replaced"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rules_and_discretion"]

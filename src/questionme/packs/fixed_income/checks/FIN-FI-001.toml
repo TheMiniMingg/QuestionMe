@@ -1,6 +1,6 @@
 id = "FIN-FI-001"
 title = "Rate risk judged from a parallel shift when the curve can twist"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["rates_and_curves"]

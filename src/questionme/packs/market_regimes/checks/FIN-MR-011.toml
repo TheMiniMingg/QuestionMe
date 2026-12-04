@@ -1,6 +1,6 @@
 id = "FIN-MR-011"
 title = "Stop orders assumed to fill at the stop price"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes"]

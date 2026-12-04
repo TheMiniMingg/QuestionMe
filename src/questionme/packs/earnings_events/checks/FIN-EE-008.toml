@@ -1,6 +1,6 @@
 id = "FIN-EE-008"
 title = "Expiry week near a large open-interest strike"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["dividends_and_expiry"]

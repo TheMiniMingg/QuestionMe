@@ -1,6 +1,6 @@
 id = "FIN-AI-002"
 title = "Untrusted text can steer a model that has tools"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "edge_case"
 knowledge = ["injection_and_agency"]

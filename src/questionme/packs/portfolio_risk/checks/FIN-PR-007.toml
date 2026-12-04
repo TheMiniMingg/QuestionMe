@@ -1,6 +1,6 @@
 id = "FIN-PR-007"
 title = "A short-volatility tail behind steady average gains"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "assumption"
 knowledge = ["tail_risk_and_decay"]

@@ -1,6 +1,6 @@
 id = "FIN-PP-012"
 title = "A temporary measure modelled as permanent"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trade_and_industrial_policy", "rules_process_and_timing"]

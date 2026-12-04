@@ -1,6 +1,6 @@
 id = "FIN-GB-006"
 title = "Risk raised while under water"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["gains_losses_and_reference_points"]

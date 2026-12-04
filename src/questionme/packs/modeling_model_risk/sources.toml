@@ -138,3 +138,29 @@ year = 2016
 title = "Enhancing reproducibility for computational methods"
 venue = "Science 354(6317): 1240-1241"
 url = "https://escholarship.org/content/qt9wh3k06p/qt9wh3k06p.pdf"
+
+[[source]]
+key = "saltelli-et-al-2019"
+kind = "paper"
+authors = ["Andrea Saltelli", "Ksenia Aleksankina", "William Becker", "Pamela Fennell", "Federico Ferretti", "Niels Holst", "Sushan Li", "Qiongli Wu"]
+year = 2019
+title = "Why so many published sensitivity analyses are false: a systematic review of sensitivity analysis practices"
+venue = "Environmental Modelling and Software 114: 29-39"
+url = "https://pure.au.dk/ws/files/193871031/1_s2.0_S1364815218302822_main.pdf"
+
+[[source]]
+key = "aqua-book-2025"
+kind = "guide"
+year = 2025
+title = "The AQuA Book: guidance on producing quality analysis for government"
+venue = "UK Government (GOV.UK), 30 July 2025"
+url = "https://www.gov.uk/guidance/the-aqua-book"
+
+[[source]]
+key = "nist-tn-1297"
+kind = "guide"
+authors = ["Barry N. Taylor", "Chris E. Kuyatt"]
+year = 1993
+title = "Guidelines for evaluating and expressing the uncertainty of NIST measurement results"
+venue = "NIST Technical Note 1297"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote1297-1993.pdf"

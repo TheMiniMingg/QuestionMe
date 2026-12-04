@@ -1,6 +1,6 @@
 id = "FIN-PP-009"
 title = "Option volatility through a political event not measured"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["policy_uncertainty_and_pricing"]

@@ -1,6 +1,6 @@
 id = "FIN-GB-002"
 title = "A short in a crowded name"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["other_side_and_crowding"]

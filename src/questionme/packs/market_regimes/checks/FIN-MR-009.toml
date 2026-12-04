@@ -1,6 +1,6 @@
 id = "FIN-MR-009"
 title = "An edge sized from its full history after it became widely known"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trends_and_decay"]

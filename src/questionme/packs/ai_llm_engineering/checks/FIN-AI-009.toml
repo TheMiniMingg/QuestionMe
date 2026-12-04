@@ -1,6 +1,6 @@
 id = "FIN-AI-009"
 title = "A model loop has no budget cap"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["injection_and_agency"]

@@ -1,6 +1,6 @@
 id = "FIN-AI-008"
 title = "Structured model output is used without validation"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["outputs_and_hallucination"]

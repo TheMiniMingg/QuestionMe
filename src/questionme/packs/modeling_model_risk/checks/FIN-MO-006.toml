@@ -1,6 +1,6 @@
 id = "FIN-MO-006"
 title = "Overrides of the model are not recorded or scored"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["model_risk_management"]

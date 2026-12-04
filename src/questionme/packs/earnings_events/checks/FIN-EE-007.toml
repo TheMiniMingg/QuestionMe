@@ -1,6 +1,6 @@
 id = "FIN-EE-007"
 title = "An ex-dividend drop left out of the target or option value"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["dividends_and_expiry"]

@@ -1,10 +1,10 @@
 id = "FIN-MA-013"
 title = "A rate change expected to work within weeks"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["policy_and_liquidity"]
-sources = ["friedman-1961", "havranek-rusnak-2013"]
+sources = ["friedman-1961", "havranek-rusnak-2013", "batini-nelson-2001"]
 
 [applies_when]
 text = "A position expects a policy change to show up in inflation, growth or earnings within its horizon."

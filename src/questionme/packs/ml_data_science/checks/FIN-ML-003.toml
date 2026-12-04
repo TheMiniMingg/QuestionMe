@@ -1,6 +1,6 @@
 id = "FIN-ML-003"
 title = "A feature uses information not known at prediction time"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["leakage_and_splits"]

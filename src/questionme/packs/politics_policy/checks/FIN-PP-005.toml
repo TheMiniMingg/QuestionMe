@@ -1,6 +1,6 @@
 id = "FIN-PP-005"
 title = "Who pays a tariff assumed without evidence"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trade_and_industrial_policy"]

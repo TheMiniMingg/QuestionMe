@@ -1,10 +1,10 @@
 id = "FIN-MO-001"
 title = "One assumption decides the result"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["assumptions_and_sensitivity"]
-sources = ["saltelli-et-al-2008", "box-1976"]
+sources = ["saltelli-et-al-2008", "box-1976", "saltelli-et-al-2019", "aqua-book-2025"]
 
 [applies_when]
 text = "A model's output drives a decision and depends on assumed inputs (volatility, drift, correlation, cost, horizon, priors)."

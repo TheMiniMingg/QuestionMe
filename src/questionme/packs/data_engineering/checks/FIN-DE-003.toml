@@ -1,6 +1,6 @@
 id = "FIN-DE-003"
 title = "A cache can serve data after its source changed"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["transport_and_caching"]

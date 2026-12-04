@@ -1,6 +1,6 @@
 id = "FIN-FI-014"
 title = "A credit rating used as current while spreads say otherwise"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]

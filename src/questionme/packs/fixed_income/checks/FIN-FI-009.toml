@@ -1,6 +1,6 @@
 id = "FIN-FI-009"
 title = "Equity case built while the company's bonds price in distress"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 hypothesis_kind = "contradiction"

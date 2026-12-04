@@ -1,6 +1,6 @@
 id = "FIN-OP-010"
 title = "Rules changed right after a single loss"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["small_samples_and_streaks"]

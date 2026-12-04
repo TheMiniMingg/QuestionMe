@@ -1,6 +1,6 @@
 id = "FIN-PP-007"
 title = "A merger timeline that ignores an antitrust second request"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["rules_process_and_timing"]

@@ -1,6 +1,6 @@
 id = "FIN-GB-004"
 title = "Exits anchored to the entry price"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["gains_losses_and_reference_points"]

@@ -1,6 +1,6 @@
 id = "FIN-MO-007"
 title = "Models drive decisions with no written purpose or limits"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["model_risk_management"]

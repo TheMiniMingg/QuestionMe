@@ -1,6 +1,6 @@
 id = "FIN-MA-005"
 title = "A yield-curve inversion used as a recession timer"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["cycles_and_recession_signals"]

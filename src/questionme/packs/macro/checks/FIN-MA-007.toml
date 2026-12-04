@@ -1,6 +1,6 @@
 id = "FIN-MA-007"
 title = "A base effect read as a change in momentum"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["prices_growth_and_seasonality"]

@@ -1,6 +1,6 @@
 id = "FIN-SW-007"
 title = "A secret is in the code or its history"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "data_quality"
 knowledge = ["secrets_access_and_input"]

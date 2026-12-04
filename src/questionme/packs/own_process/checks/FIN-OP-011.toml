@@ -1,10 +1,10 @@
 id = "FIN-OP-011"
 title = "Stated odds run hotter than results"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["calibration_and_overconfidence"]
-sources = ["lichtenstein-fischhoff-phillips-1982", "brier-1950"]
+sources = ["lichtenstein-fischhoff-phillips-1982", "brier-1950", "ecmwf-probabilistic-verification", "nist-proportion-intervals"]
 
 [applies_when]
 text = "Calls carry a stated probability or confidence that can be checked against outcomes."

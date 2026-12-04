@@ -1,6 +1,6 @@
 id = "FIN-AI-010"
 title = "Time-sensitive questions answered from model memory"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["outputs_and_hallucination"]

@@ -1,6 +1,6 @@
 id = "FIN-SW-002"
 title = "Code changes the tests do not notice"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["testing_that_tests"]

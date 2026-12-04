@@ -1,6 +1,6 @@
 id = "FIN-PR-004"
 title = "Position size not tied to a loss limit"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["sizing_and_drawdowns", "liquidity_and_leverage"]

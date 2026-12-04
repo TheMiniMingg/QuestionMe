@@ -1,6 +1,6 @@
 id = "FIN-OF-001"
 title = "A large print read as buying without knowing the side"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["trade_side"]

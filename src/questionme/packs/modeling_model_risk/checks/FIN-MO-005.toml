@@ -1,6 +1,6 @@
 id = "FIN-MO-005"
 title = "A chain of models passes on point values only"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["assumptions_and_sensitivity"]
