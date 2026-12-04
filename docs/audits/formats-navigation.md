@@ -45,3 +45,31 @@ Severity is the impact on a user before the fix.
 | 8 | Low | The terminal said "shown as a code:" and text versions led with "[code]". | Formats read as words: "code excerpt", "worked example" (Chinese keeps 代码片段, 计算示例). |
 
 Regression tests: `tests/present/test_formats_audit_r1.py`.
+
+## Round 2: going to what a question is about
+
+### Checked
+
+Every surface (web page, terminal, digest and notification files, MCP, saved pages), for
+each of the demo questions plus a code question pointing at a real local git repository
+allowlisted in the settings, in English and Chinese, at desktop and phone width.
+
+### Fixed
+
+| # | Severity | Problem | Fix |
+|---|---|---|---|
+| 1 | High | No surface said which file, line, page or data series a question was about: only "About: <target>". A question about one line of code gave no path, no line and no link; a question resting on a FRED series or a Mingstreet page gave no way to open it. | Every question now has "Where to look" (`questionme.present.where`): the marked lines first, then the data shown, the evidence's sources, and what was reviewed. Links are built by code from locators QuestionMe read: GitHub at the line (`#L14`), pull requests and compares, FRED, BLS, the Federal Register, SEC filings, Mingstreet pages, `file://` and an editor link at the line. On the web page, terminal (`questionme questions`, `review`, `show`), digest and notification files, MCP (`where` in every question view) and saved pages. |
+| 2 | High | A code excerpt showed only the few lines around the mark, with no way to see the code around it. | Each place on the local web page opens a context page (`/where/<question>/<n>`): 12 lines either side of the marked ones, read again at the revision the review read, through the same allowlisted, read-only local connectors a review uses; plus what the review read there. |
+| 3 | Medium | No way to say which editor links should open. | New `editor` display setting (`vscode`, `cursor`, `none`), on the web Settings page and `questionme settings set editor`. |
+
+Found by auditing the fix, before merging:
+
+| # | Severity | Problem | Fix |
+|---|---|---|---|
+| 4 | Medium | Browsers refuse `file://` links from a page served over `http`, so file links on the local web page did nothing. | The web page links each place to its context page and the editor; `file://` links appear only on saved pages opened from disk. |
+| 5 | Medium | A file that got shorter since the review gave the context page an empty window ("lines 38 to 10"). | The window keeps to the file and shows its end. |
+| 6 | Low | Labels and paths built from locators could carry control characters to the terminal. | Cleaned like every other text field; a link with credentials, quotes or control characters is never made. |
+| 7 | Low | "Not allowed to read this file" was wrong when the file had moved. | Says either reason. |
+| 8 | Low | A repository had no editor link. | It opens as a folder. |
+
+Regression tests: `tests/present/test_navigation_audit_r2.py`.

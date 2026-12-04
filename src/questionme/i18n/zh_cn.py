@@ -2801,4 +2801,63 @@ MESSAGES: dict[str, str] = {
         "以 {price} 买入 {quantity} 张 {instrument}"
     ),
     "option|sold {quantity} {instrument} at {price}": "以 {price} 卖出 {quantity} 张 {instrument}",
+    # Where a question points (present/where.py, the web context page, digest, terminal)
+    "where to look:": "去哪里看：",
+    "Where to look": "去哪里看",
+    "Where to look: {places}": "去哪里看：{places}",
+    "Lines {start} to {end} of {total}, as the review read them (revision {rev}).": (
+        "共 {total} 行中的第 {start} 至 {end} 行，即评审读取时的内容（版本 {rev}）。"
+    ),
+    "Lines {start} to {end} of {total}, as the file is now (it may have changed since the "
+    "review).": "共 {total} 行中的第 {start} 至 {end} 行，为文件当前内容（评审之后可能已有改动）。",
+    "QuestionMe cannot read this file now: it is outside the folders and repositories your "
+    "settings let it read, or it has moved. Open it with the links above.": (
+        "QuestionMe 现在无法读取这个文件：它不在设置允许读取的文件夹和代码仓库中，或者已被移动。"
+        "请用上面的链接打开。"
+    ),
+    "Question:": "问题：",
+    "Context": "上下文",
+    "What the review read here": "评审在这里读到的内容",
+    "as read at {revision}": "读取时的版本 {revision}",
+    "open the page": "打开页面",
+    "open in the editor": "在编辑器中打开",
+    "the marked lines": "标记的行",
+    "the data shown": "图中展示的数据",
+    "evidence it rests on": "所依据的证据",
+    "what was reviewed": "评审对象",
+    ", line {line}": "，第 {line} 行",
+    ", lines {start} to {end}": "，第 {start} 至 {end} 行",
+    "US Treasury data": "美国财政部数据",
+    "CFTC Commitments of Traders data": "CFTC 交易商持仓报告数据",
+    "FINRA short-sale data": "FINRA 卖空数据",
+    "BEA data": "BEA 数据",
+    "Mingstreet {call}": "Mingstreet 读取 {call}",
+    "{repo} pull request #{number}": "{repo} 拉取请求 #{number}",
+    "{repo} changes {start}..{end}": "{repo} 的改动 {start}..{end}",
+    "{repo} at {ref}": "{repo}（版本 {ref}）",
+    "FRED series {id}": "FRED 数据序列 {id}",
+    "BLS series {id}": "BLS 数据序列 {id}",
+    "Federal Register": "美国联邦公报",
+    "SEC EDGAR data": "SEC EDGAR 数据",
+    "Mingstreet page {name}": "Mingstreet 页面 {name}",
+    "Mingstreet engine {name}": "Mingstreet 引擎 {name}",
+    "Mingstreet Top Pick {name}": "Mingstreet Top Picks 标的 {name}",
+    "Mingstreet stock {name}": "Mingstreet 股票 {name}",
+    "FRED search": "FRED 搜索",
+    "BLS data": "BLS 数据",
+    "Federal Register document {id}": "美国联邦公报文件 {id}",
+    "SEC filings of {company}": "{company} 的 SEC 文件",
+    "SEC filing {id}": "SEC 文件 {id}",
+    "VS Code": "VS Code 编辑器",
+    "Cursor": "Cursor 编辑器",
+    "No editor link": "不显示编辑器链接",
+    "Open files in": "用哪个编辑器打开文件",
+    'The editor that "Where to look" links open a file in, at the line the question is about.': (
+        "“去哪里看”中的链接会用这个编辑器打开文件，并跳到问题所指的那一行。"
+    ),
+    "not checked yet": "尚未核查",
+    "not enough to tell": "证据不足",
+    "confirmed": "已证实",
+    "contradicted": "与证据矛盾",
+    "out of date": "已过时",
 }

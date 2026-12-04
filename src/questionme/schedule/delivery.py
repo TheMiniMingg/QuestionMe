@@ -35,6 +35,7 @@ from typing import Protocol
 
 from questionme.config.paths import data_dir
 from questionme.i18n import item_sep, list_sep, term, tr
+from questionme.present.where import Place
 from questionme.review.untrusted import clean
 from questionme.schedule.overrides import Overrides, load_overrides
 from questionme.schedule.overrides import apply as apply_overrides
@@ -276,7 +277,7 @@ def _fence(text: str) -> str:
     return "`" * max(3, longest + 1)
 
 
-def visual_lines(q: Question, base: Path | None = None) -> list[str]:
+def visual_lines(q: Question, base: Path | None = None, places: Sequence[Place] = ()) -> list[str]:
     """A question's chart, table or other format in a Markdown delivery: what it is, its
     text version (quoted), and a link to the page with the picture."""
     p = q.presentation
@@ -308,7 +309,7 @@ def visual_lines(q: Question, base: Path | None = None) -> list[str]:
     fence = _fence(body)
     lines += [f"     {fence}", *(f"     {t}" for t in text), f"     {fence}"]
     try:
-        written = files.write_visuals(q, base)
+        written = files.write_visuals(q, base, places)
     except (OSError, UnsafeLocationError) as exc:
         log.warning("could not write the picture for %s: %s", q.id, exc)
         written = None
@@ -327,7 +328,35 @@ def visual_lines(q: Question, base: Path | None = None) -> list[str]:
     return lines
 
 
+#: Places shown under a question in a Markdown delivery (the most precise first).
+WHERE_IN_DELIVERY = 3
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]()<>#|])")
+
+
+def _md_text(text: str) -> str:
+    """Text safe inside Markdown link text: its special characters escaped."""
+    return _MD_SPECIAL.sub(r"\\\1", text)
+
+
+def where_line(places: Sequence[Place]) -> str | None:
+    """ "Where to look" for a Markdown delivery: each place as a link (``https`` or
+    ``file://``), with the local path and line to copy."""
+    parts = []
+    for p in places[:WHERE_IN_DELIVERY]:
+        label = _md_text(_short(p.label, 120))
+        part = f"[{label}](<{p.url}>)" if p.url else label
+        if p.path_line:
+            part += f" (`{p.path_line.replace('`', '')}`)"
+        parts.append(part)
+    if not parts:
+        return None
+    return "   - " + tr("Where to look: {places}", places=" · ".join(parts))
+
+
 def question_block(store: Store, q: Question, number: int, *, base: Path | None = None) -> str:
+    from questionme.present.where import question_places
+
+    places = question_places(store, q)
     target = store.targets.get(q.target_id)
     labels = " · ".join(
         [
@@ -339,6 +368,9 @@ def question_block(store: Store, q: Question, number: int, *, base: Path | None 
     if target:
         labels = tr("{labels} · on {target}", labels=labels, target=_short(target.short_name, 120))
     lines = [f"{number}. **{_short(q.text, 600)}**", f"   - {labels}"]
+    where = where_line(places)
+    if where:
+        lines.append(where)
     if q.priorities:
         lines.append(
             "   - "
@@ -364,7 +396,7 @@ def question_block(store: Store, q: Question, number: int, *, base: Path | None 
         lines.append("   - " + tr("Figures (computed): {figures}", figures=figs))
     if q.reopens:
         lines.append("   - " + tr("Reopened: {reason}", reason=_short(q.reopens[-1].reason, 200)))
-    lines += visual_lines(q, base)
+    lines += visual_lines(q, base, places)
     lines.append(
         "   - "
         + tr(

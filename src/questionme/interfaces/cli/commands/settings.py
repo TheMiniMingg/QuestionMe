@@ -46,6 +46,7 @@ CHOICES: dict[str, str] = {
     "width": "narrow, normal, wide, full",
     "high-contrast": "on, off",
     "expand-details": "on, off",
+    "editor": "vscode, cursor, none",
 }
 
 

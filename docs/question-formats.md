@@ -67,6 +67,33 @@ page = write_review_page(store, review)  # one page with every question of a rev
 `questionme.review.render.question_view(q)` includes a `"presentation"` key (format,
 title, text, marked, sources) for anything that prints JSON.
 
+## Where a question points
+
+Every question also says where to look: the file and line, the page, the data series or
+the repository it is about, most precise first:
+
+1. the lines a code excerpt marks (`src/engine/signal.py, line 14`),
+2. the data its picture shows,
+3. the sources of the evidence it cites (a GitHub file, a FRED or BLS series, a Federal
+   Register document, an SEC filing, a Mingstreet page or tool read),
+4. what was reviewed.
+
+Places come only from locators QuestionMe itself read (never from text a model wrote),
+and every link is built by `questionme.present.where` from that locator: `https://` pages
+(GitHub at the line, FRED, BLS, the Federal Register, the SEC, Mingstreet), `file://` for
+files on this computer, and an editor link (`vscode://file/...:line`, or Cursor; the
+`editor` display setting) that opens a local file at the line. A link that would carry a
+password, a script or a control character is never made; a read with no page of its own
+(a call to another MCP server) is shown as text.
+
+| Surface | What you get |
+|---|---|
+| Local web page | "Where to look" under each question. Each place opens a context page (`/where/<question>/<n>`): the lines around the marked ones, read again at the revision the review read (through the same allowlisted, read-only local connectors a review uses, so nothing outside your settings is read), the editor link, the page link, and what the review read there |
+| CLI | `questionme questions`, `questionme review` and `questionme show` print "where to look:" with `path:line` (terminals open it at the line) or the link |
+| MCP | every question view has `where`: kind, label, locator, url, path with line, lines, revision, why, and `editor_url` |
+| Digest and notification files | "Where to look:" with up to three places as Markdown links and the local `path:line` |
+| Saved pages (`questionme show --open`) | "Where to look" with direct links, including `file://` (a page opened from disk can follow them) |
+
 ## Adding a format
 
 Subclass `questionme.present.formats.base.FormatHandler`, set `name`, `label`, `when`,

@@ -33,6 +33,7 @@ Every page of `questionme open` has these in its header, each one click:
 | `width` | `narrow`, `normal`, `wide`, `full` | `normal` |
 | `high-contrast` | `on`, `off` (darker secondary text, stronger borders) | `off` |
 | `expand-details` | `on`, `off` (open "Already checked" and "Text version" by default) | `off` |
+| `editor` | `vscode`, `cursor`, `none` (the editor that "Where to look" links open a local file in, at the line) | `vscode` |
 
 From the command line:
 
