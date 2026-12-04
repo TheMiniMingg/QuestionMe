@@ -251,6 +251,7 @@ CHANGE_TRIGGERS = Job(
     catch_up=timedelta(minutes=20),
     record_missed=False,
     needs_reviews=True,
+    engine_check_first=False,
     timeout=timedelta(minutes=5),
 )
 
@@ -261,6 +262,7 @@ WEEKLY_DEEP_REVIEW = Job(
     run=run_weekly_deep,
     catch_up=timedelta(days=2),
     needs_reviews=True,
+    engine_check_first=False,
 )
 
 WATCH_JOBS: tuple[Job, ...] = (CHANGE_TRIGGERS, WEEKLY_DEEP_REVIEW)

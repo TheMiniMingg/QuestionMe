@@ -301,6 +301,16 @@ def test_a_job_that_queues_reviews_fails_clearly_without_a_model() -> None:
         )
 
 
+def test_watch_jobs_with_nothing_watched_do_not_fail_without_a_model() -> None:
+    from questionme.schedule.watch import CHANGE_TRIGGERS, WEEKLY_DEEP_REVIEW
+
+    with Store.open() as store:
+        for j in (CHANGE_TRIGGERS, WEEKLY_DEEP_REVIEW):
+            run_now(store, j.name, jobs=[j], fetcher=None, notifier=NullNotifier())
+            (run,) = store.job_runs.find(job=j.name)
+            assert run.status is JobRunStatus.SKIPPED, run.error
+
+
 def test_many_missed_slots_make_one_notice_and_urgent_notices_wait_out_quiet_hours() -> None:
     from questionme.schedule.settings import NotificationSettings
 

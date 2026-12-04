@@ -243,7 +243,7 @@ async def execute(rt: Runtime, job: Job, run: JobRun) -> JobRun:
     error: str | None = None
     result: JobResult | None = None
     try:
-        if job.needs_reviews:
+        if job.needs_reviews and job.engine_check_first:
             from questionme.review.service import get_engine_factory
 
             get_engine_factory()  # fail before the job records anything it cannot review
