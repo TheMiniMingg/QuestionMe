@@ -38,6 +38,7 @@ from questionme.memory.staleness import StaleReport, changed_items, propagate
 from questionme.memory.writing import writing_notes
 from questionme.review.base import AnsweredBefore, ReviewContext
 from questionme.schemas import (
+    Claim,
     ClaimKind,
     ClaimProvenance,
     ClaimStatus,
@@ -49,6 +50,7 @@ from questionme.schemas import (
     QuestionStatus,
     Reopen,
     Snapshot,
+    SourceKind,
     utcnow,
 )
 from questionme.store import Store, VersionConflictError
@@ -116,6 +118,9 @@ class MemoryLog:
 
     resumed_hypotheses: int = 0
     prior_claims: int = 0
+    withheld: set[str] = field(default_factory=set)
+    """Earlier items (by id) not carried over because a source policy keeps them from this
+    review's model."""
     stale: StaleReport | None = None
     decisions: list[dict[str, str]] = field(default_factory=list)
 
@@ -134,12 +139,72 @@ class MemoryHooks:
         facts_for: FactsFor | None = None,
         reopen_rule_for: ReopenRuleFor | None = None,
         threshold: float = SAME_QUESTION,
+        allowed: Callable[[Sequence[str]], bool] | None = None,
     ) -> None:
         self.store = store
         self.facts_for = facts_for or (lambda _hid: None)
         self.reopen_rule_for = reopen_rule_for or (lambda _cid: None)
         self.threshold = threshold
+        self.allowed = allowed
+        """Whether content from these sources may reach this review's model (the user's
+        source policies). Earlier content from a source it refuses is not carried over."""
+        self.carried_sources: set[str] = set()
+        """Where the content carried from earlier reviews came from, so the model layer
+        checks it like the sources this review reads itself."""
         self.log = MemoryLog()
+
+    # -- carried content and source policies --------------------------------------------
+
+    def _evidence_sources(self, evidence_ids: Sequence[str]) -> list[str]:
+        from questionme.review.engine import policy_sources
+
+        out: list[str] = []
+        for eid in evidence_ids:
+            ev = self.store.evidence.get(eid)
+            if ev is not None:
+                for src in ev.sources:
+                    out += policy_sources(src.locator)
+        return out
+
+    def _record_sources(self, q: Question | Hypothesis) -> list[str]:
+        """Where a question or hypothesis came from: its evidence and its claims."""
+        out = self._evidence_sources(q.evidence_ids)
+        for cid in q.claim_ids:
+            claim = self.store.claims.get(cid)
+            if claim is not None:
+                out += self._claim_sources(claim, depth=1)
+        return out
+
+    def _claim_sources(self, claim: Claim, depth: int = 0) -> list[str]:
+        """A claim's sources; a user's answer also carries the sources of the question it
+        answers, since the answer quotes it."""
+        from questionme.review.engine import policy_sources
+
+        out: list[str] = []
+        for src in claim.sources:
+            if src.kind in (SourceKind.USER, SourceKind.MODEL) and src.locator.startswith(
+                "response:"
+            ):
+                if depth == 0:
+                    response = self.store.responses.get(src.locator.removeprefix("response:"))
+                    question = self.store.questions.get(response.question_id) if response else None
+                    if question is not None:
+                        out += self._record_sources(question)
+                continue
+            if src.kind not in (SourceKind.USER, SourceKind.SANDBOX):
+                out += policy_sources(src.locator)
+        return out
+
+    def _carry(self, item_id: str, sources: Sequence[str]) -> bool:
+        """Whether content from ``sources`` may be carried into this review (and note it)."""
+        if self.allowed is not None and sources and not self.allowed(sources):
+            self.log.withheld.add(item_id)
+            return False
+        self.carried_sources.update(sources)
+        return True
+
+    def _carry_question(self, q: Question) -> bool:
+        return self._carry(q.id, self._record_sources(q))
 
     # -- 1. after framing ---------------------------------------------------------------
 
@@ -152,9 +217,12 @@ class MemoryHooks:
             self._resume(ctx, ctx.review.resumed_from)
         self._prior_context(ctx)
         self._answered_before(ctx)
-        ctx.writing = writing_notes(self.store, ctx.target.id, ctx.claims).model_copy(
-            update={"guidance": ctx.writing.guidance}
-        )
+        ctx.writing = writing_notes(
+            self.store,
+            ctx.target.id,
+            ctx.claims,
+            keep=self._carry_question,
+        ).model_copy(update={"guidance": ctx.writing.guidance})
         return ctx
 
     def _answered_before(self, ctx: ReviewContext) -> None:
@@ -171,7 +239,11 @@ class MemoryHooks:
         ]
         answered.sort(key=lambda q: q.updated_at, reverse=True)
         out: list[AnsweredBefore] = []
-        for q in answered[:ANSWERED_LIMIT]:
+        for q in answered:
+            if len(out) >= ANSWERED_LIMIT:
+                break
+            if not self._carry_question(q):
+                continue
             reason = None
             if q.status is QuestionStatus.DISMISSED:
                 mine = [
@@ -197,9 +269,10 @@ class MemoryHooks:
         for claim in self.store.claims.find(target_id=ctx.target.id, status=ClaimStatus.ACTIVE):
             if claim.id in have_ids or (claim.kind, claim.statement.strip()) in have_text:
                 continue
-            if claim.provenance is ClaimProvenance.CONFIRMED or (
-                claim.kind is ClaimKind.DECLARED_INTENT
-            ):
+            if (
+                claim.provenance is ClaimProvenance.CONFIRMED
+                or claim.kind is ClaimKind.DECLARED_INTENT
+            ) and self._carry(claim.id, self._claim_sources(claim)):
                 ctx.claims.append(claim)
                 have_text.add((claim.kind, claim.statement.strip()))
                 added += 1
@@ -216,6 +289,9 @@ class MemoryHooks:
             if h.statement.strip() in seen:
                 continue
             fresh = [eid for eid in h.evidence_ids if not self._is_stale(eid)]
+            # Its statement was written from all its evidence, stale or not.
+            if not self._carry(h.id, self._record_sources(h)):
+                continue
             update: dict[str, Any] = {
                 "id": Hypothesis.make_id(),
                 "review_id": ctx.review.id,
@@ -481,6 +557,7 @@ class MemoryHooks:
         return {
             "resumed_hypotheses": self.log.resumed_hypotheses,
             "prior_claims": self.log.prior_claims,
+            "withheld_by_source_policy": len(self.log.withheld),
             "stale": {
                 "changed_items": sorted(stale.changed_items)[:50],
                 "evidence": len(stale.evidence_ids),

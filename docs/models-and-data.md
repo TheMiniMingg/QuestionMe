@@ -135,7 +135,12 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   step's schema is rewritten for it; the answer is still checked against the full schema.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
-  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.
+  `mcp:mingstreet` covers `mcp:mingstreet/get_journal`. A policy also covers what a review
+  carries in from earlier ones (questions you answered, your answers, resumed work): an item
+  built from a source the policy keeps from this model is left out. Policies cover what a
+  review sends to its model. Questions you read through QuestionMe's MCP server go to the
+  app you connected it to, so with a model on your computer and a `local_only` source, read
+  those questions with `questionme open` instead.
 
 `questionme costs` shows spend by model for this month (or `--month 2026-11`, `--all`,
 `--review <id>`) and the most recent calls with their cost.

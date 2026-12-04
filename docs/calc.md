@@ -229,7 +229,8 @@ not today's revised number.
 
 Needs your contact name and email (`questionme setup`): the SEC asks every automated client
 to declare one as its User-Agent, and the connector refuses to start without it. Requests are
-spaced to at most 10 a second (default 8), and only `www.sec.gov` and `data.sec.gov` are
+spaced to at most 10 a second (default 4, so a scheduled run and a review at the same time
+stay under the SEC's limit together), and only `www.sec.gov` and `data.sec.gov` are
 contacted.
 
 | Locator | Returns |

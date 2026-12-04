@@ -8,8 +8,8 @@ the fences around untrusted data, the sandbox, and nothing private in the public
 history). Scope: `TheMiniMingg/QuestionMe` and the private `TheMiniMingg/questionme-mingstreet`.
 Sweeps [1](sweep-1.md) to [4](sweep-4.md) were read first and are not re-reported.
 
-Pass 1 below. Pass 2 is an independent re-audit that also checks these fixes; it is
-appended when done.
+Pass 1 first, then pass 2: an independent re-audit from other angles that also checked the
+pass 1 fixes.
 
 Method: code reading, probes against fakes (httpx `MockTransport`, an in-process OAuth
 server, a dictionary in place of the keychain), and the official endpoints and limits
@@ -116,6 +116,47 @@ Read back after the PR was opened, with these corrections before merge:
 - Replay: `moment()` reads a bare day as 23:59:59 UTC, and two forwarded keys (`by`, `exp`)
   are generic names. No current case is affected (private notes have the detail).
 
+## Pass 2: fixed
+
+Pass 2 re-read the pass 1 fixes against the latest main (they hold: the address binding,
+the excerpt lead, the FRED messages, the SEC notice and the secret names, each with its
+test) and then looked from other angles: what of each read the model actually sees, what
+leaves the computer in a review, and two QuestionMe processes running at once. After the pass 2
+fixes, on main at `2c580f5`: 4705 tests passed and 3 skipped (macOS only) on Linux.
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 8 | High | Data freshness (Mingstreet) | An MCP answer is kept as pretty-printed JSON, and the model (and the numbers gate) sees only its first 1,500 characters. The recorded Mingstreet reads are 3,600 to 9,400 characters, so the model saw the envelope (`schema_version`, `source`, `limitations`...) and the oldest rows only: 6 of 25 price bars, the earliest ones, and none of the latest fear-and-greed readings. Questions about Mingstreet's current state were built on its oldest data. Pass 1's fix did not cover this, because an MCP answer has no connector excerpt of its own. | Structured data is shown as compact JSON, and when it still does not fit, every long list keeps its first and last rows around a count of the rows left out (a series can run either way), with fewer rows kept until it fits. On the recorded reads the model now sees the latest bar (2026-12-03) and the latest fear-and-greed score. A review's first look at its target (framing, 8,000 characters an item) uses the same view, so the largest recorded read no longer loses its latest snapshots there either. Text (files, diffs, pages) is unchanged. |
+| 9 | Medium | Privacy | A review sent fetched content to the model provider as it was. A key someone left in a file, a commit or a page (an `sk-...` key in a `settings.py`, say) went to the provider and could appear in a question's code figure. The PR check already redacted its diffs; reviews did not. | Every fetched item is redacted where it enters the review (text, structured data, excerpt and title) with the same credential patterns the PR check uses. Citations keep the original's content hash. |
+| 10 | Low | Free data (EDGAR) | The SEC allows 10 requests a second and limits an address that goes over. QuestionMe spaced EDGAR reads at 8 a second per process, and a scheduled run can overlap a review started by hand, so two together could reach 16. | 4 a second by default, so two processes together stay under 10. A review makes few EDGAR reads, so it is no slower in practice. |
+| 11 | Medium | Privacy (source policies) | What a review carries in from earlier reviews (questions the user already answered, their answers and notes, questions they marked !, and the hypotheses and evidence a resumed review picks up) went into prompts with only the new review's own sources named. A `never` or `local_only` policy on a source that only an earlier review read (a policy added later, or a different model now) was never checked for that content, so text built from a private journal could still reach a cloud model. The review-loop audit thread spotted this. | Memory now checks each carried item against the user's source policies, using the sources of its evidence and claims (an answer also counts the question it quotes). An item a policy keeps from this model is left out, and the review's memory report counts it. What is carried is named with the review's sources, so the model layer checks it on every call as well. Shape counts of valued questions still include them, without their text. |
+
+## Pass 2: logged, not changed
+
+- Sign-in refresh across processes: each MCP session reloads the token from the keychain,
+  so a refresh by one QuestionMe process is picked up by the next session of another. Two
+  processes refreshing in the same moment could both spend one refresh token; if Mingstreet
+  rotates refresh tokens strictly, the slower one's run fails once and asks for `questionme
+  setup`. Rare (it needs both to start a session within the same second after expiry).
+- A Mingstreet connection that uses a header key instead of a sign-in keeps sending that key
+  when you change its address with `--mingstreet-url`. That only happens when you name the
+  new address yourself.
+- The macOS strict sandbox (model-written code) denies by default and imports Apple's
+  `bsd.sb`. The Python-level guards already block `ctypes` and `os`, so the keychain is
+  out of reach, but a probe on the Mac that the sandbox cannot reach the keychain service
+  would confirm the OS layer alone holds too (it cannot run in the cloud).
+
+- The excerpt is 1,500 characters (a review loop setting, a cost trade-off). One Mingstreet
+  trade record is 2,000 to 3,600 characters even as compact JSON, so for such reads the
+  model sees the envelope and the first part of the record. Told the review loop audit.
+- Source policies govern what is sent to models during a review. QuestionMe's own MCP
+  server shows your questions to the app you connect it to (Claude Desktop or Claude Code,
+  a model in the cloud). With a cloud review model this changes nothing, since a
+  `local_only` source is never read. Only with a model on your computer *and* a
+  `local_only` source can a question quote that source and then be shown to the connected
+  app. Written in the models guide; whether the MCP server should hide such questions is
+  listed under Needs MiniMe.
+
 ## Needs MiniMe
 
 - **Git history.** The public history still has the third-party repository's name in
@@ -125,3 +166,7 @@ Read back after the PR was opened, with these corrections before merge:
   branches removes the second; rewriting history for the first is optional and is your
   call.
 - **FRED key.** Optional, but if FRED reads fail on the first run, a free key fixes them.
+- **Local-only sources and the MCP server.** Only matters if you later review with a model
+  on your computer and mark a source `local_only`: should QuestionMe's MCP server then hide
+  questions built from that source from the connected Claude app, and point to `questionme
+  open` instead? Suggested: yes, if you ever set that up.
