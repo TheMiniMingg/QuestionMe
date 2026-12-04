@@ -145,6 +145,10 @@ fixes, on main at `3d6eb7a`: 4662 tests passed and 3 skipped (macOS only) on Lin
   out of reach, but a probe on the Mac that the sandbox cannot reach the keychain service
   would confirm the OS layer alone holds too (it cannot run in the cloud).
 
+- The excerpt is 1,500 characters (a review loop setting, a cost trade-off). One Mingstreet
+  trade record is 2,000 to 3,600 characters even as compact JSON, so for such reads the
+  model sees the envelope and the first part of the record. Told the review loop audit.
+
 ## Needs MiniMe
 
 - **Git history.** The public history still has the third-party repository's name in
