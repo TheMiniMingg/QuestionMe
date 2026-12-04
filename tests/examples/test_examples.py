@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
 import runpy
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -312,3 +314,122 @@ def test_review_runs_over_a_copy(name: str, tmp_path: Path) -> None:
     for path in ex.project.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
             assert (dest / path.relative_to(ex.project)).read_bytes() == path.read_bytes()
+
+
+# --- the README's example questions -------------------------------------------------------
+
+
+def _readme_examples() -> str:
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    start = text.index("## Example questions")
+    return " ".join(text[start : text.index("\n## ", start + 1)].replace(">", " ").split())
+
+
+def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
+    """Every number the README's example questions show is what the examples really give."""
+    shown = _readme_examples()
+    expected: list[str] = []
+
+    # 1 and 2: look-ahead and missing values in the backtest.
+    fundamentals = rows("backtest-repo", "data/fundamentals.csv")
+    lags = [
+        (date.fromisoformat(r["filed_at"]) - date.fromisoformat(r["period_end"])).days
+        for r in fundamentals
+    ]
+    n = len(fundamentals)
+    missing = sum(1 for r in fundamentals if not r["eps_growth_yoy"])
+    dest = copy_example("backtest-repo", tmp_path / "bt")
+    script = (
+        "import json, sys, csv\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from pathlib import Path\n"
+        "import backtest\n"
+        "root = Path(sys.argv[1]); params = backtest.load_params(root)\n"
+        "a = backtest.run(root, params)\n"
+        "filed = {}\n"
+        "for r in csv.DictReader(open(root / 'data' / 'fundamentals.csv')):\n"
+        "    filed.setdefault(r['ticker'], []).append(\n"
+        "        (r['filed_at'], float(r['eps_growth_yoy'] or 0)))\n"
+        "backtest.load_fundamentals = lambda _: {t: sorted(v) for t, v in filed.items()}\n"
+        "b = backtest.run(root, params)\n"
+        "print(json.dumps([a['sharpe'], b['sharpe'], a['annual_return'], b['annual_return']]))\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-B", "-c", script, str(dest)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    sharpe, sharpe_filed, ret, ret_filed = json.loads(out.stdout)
+    expected += [
+        f"filed {min(lags)} to {max(lags)} days later",
+        f"falls from {sharpe:.2f} to {sharpe_filed:.2f}",
+        f"from {ret:.1%} to {ret_filed:.1%}",
+        f"filed = {n} of {n}",
+        f"Sharpe as written = {sharpe:.2f}; Sharpe on filing dates = {sharpe_filed:.2f}",
+        f"blank EPS growth values = {missing} of {n} quarters",
+    ]
+
+    # 3: the margin claim against the thesis's own financials.
+    fin = rows("thesis", "financials.csv")
+    m = [float(r["gross_margin"]) for r in fin]
+    falls = [i for i in range(1, len(m)) if m[i] < m[i - 1]]
+    assert len(falls) == 1
+    i = falls[0]
+    expected += [
+        f"fell from {m[i - 1]:.1%} to {m[i]:.1%} in {fin[i]['quarter']}",
+        f"gross margin fell = {len(falls)} of {len(m) - 1}",
+    ]
+
+    # 4: the daily-reset inverse fund over the first half of the data.
+    closes = rows("thesis", "market/daily_closes.csv")
+    sector = [float(r["zz_sector_index"]) for r in closes]
+    rets = [sector[k] / sector[k - 1] - 1 for k in range(1, len(sector))]
+    d = calc(
+        "portfolio.leveraged_etf_decay",
+        underlying_returns=rets[:126],
+        leverage=-3,
+        expense_ratio_annual=0.0095,
+    )
+    expected += [
+        f"sector fell {-d['underlying_return']:.1%}",
+        f"would have gained {d['target_return']:.1%}",
+        f"ZZQS gained {d['fund_return']:.1%}",
+        f"sector return = {d['underlying_return']:.1%}",
+        f"3x target = +{d['target_return']:.1%}",
+        f"ZZQS = +{d['fund_return']:.1%}",
+        f"shortfall against target = {d['decay_vs_target'] * 100:.1f} points",
+        f"= {d['realised_vol_annualised']:.1%} a year",
+    ]
+
+    # 6: overrides in the journal.
+    journal = rows("trade-journal", "journal.csv")
+    decisions: list[dict[str, Any]] = []
+    prev: float | None = None
+    for r in journal:
+        pnl, overridden = float(r["pnl_usd"]), r["followed_rule"] == "no"
+        decisions.append(
+            {
+                "pnl": pnl,
+                "overridden": overridden,
+                "rule_pnl": 0.0 if overridden else pnl,
+                "after_loss": None if prev is None else prev < 0,
+            }
+        )
+        prev = pnl
+    ov = calc("process.override_analysis", decisions=decisions)
+    lost = sum(1 for x in decisions if x["overridden"] and x["pnl"] < 0)
+    assert all(r["rule_signal"] == "skip" for r in journal if r["followed_rule"] == "no")
+    expected += [
+        f"{lost} of the {ov['overrides_total']} overrides lost money",
+        f"saved ${-ov['override_value_added']:,.2f}",
+        f"override rate after losses = {ov['override_rate_after_losses']:.1%}",
+        f"after wins = {ov['override_rate_after_wins']:.1%}",
+        f"overrides that lost = {lost} of {ov['overrides_total']}",
+        f"value added by overrides = -${-ov['override_value_added']:,.2f}",
+        f"(only {ov['overrides_total']} overrides",
+    ]
+
+    missing_text = [e for e in expected if e not in shown]
+    assert not missing_text, missing_text
