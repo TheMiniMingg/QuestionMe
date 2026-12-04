@@ -53,7 +53,10 @@ WWW = "www.sec.gov"
 DATA = "data.sec.gov"
 #: The SEC's fair-access limit is 10 requests per second per user.
 SEC_MAX_PER_SECOND = 10.0
-DEFAULT_PER_SECOND = 8.0
+#: The spacing is per process, and a scheduled run can overlap a review you started, so
+#: each stays under half the limit: two at once still keep under 10. Going over gets the
+#: computer's address limited by the SEC for a while.
+DEFAULT_PER_SECOND = 4.0
 DEFAULT_MAX_TEXT_CHARS = 400_000
 
 _CIK = re.compile(r"^\d{1,10}$")

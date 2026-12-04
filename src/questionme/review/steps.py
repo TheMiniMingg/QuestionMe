@@ -315,6 +315,10 @@ def _item_priority(locator: str, size: int | None) -> tuple[int, int]:
     return (rank, size if size is not None else 10**6)
 
 
+#: Characters of each item the framing step reads (later steps see the shorter excerpt).
+FRAME_CHARS = 8000
+
+
 class ModelFramer:
     """Reads the target with the toolbox, snapshots it, and maps it into sourced claims."""
 
@@ -347,7 +351,9 @@ class ModelFramer:
                 }
             )
             sources.append(src)
-            texts.append(text)
+            # The same view as an excerpt, with more room: a long structured read keeps its
+            # latest rows instead of being cut after its oldest ones.
+            texts.append(evidence_excerpt(item, text, FRAME_CHARS) or "")
             snapshot_items.append(
                 SnapshotItem(
                     locator=loc, content_hash=src.content_hash or content_hash(text), source=src
@@ -404,7 +410,7 @@ class ModelFramer:
             )
 
         material = [
-            quote(t, source=f"item {i}: {s.locator}", limit=8000)
+            quote(t, source=f"item {i}: {s.locator}", limit=FRAME_CHARS)
             for i, (t, s) in enumerate(zip(texts, sources, strict=True))
         ]
         prompt = "\n\n".join(

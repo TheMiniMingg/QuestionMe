@@ -8,8 +8,8 @@ the fences around untrusted data, the sandbox, and nothing private in the public
 history). Scope: `TheMiniMingg/QuestionMe` and the private `TheMiniMingg/questionme-mingstreet`.
 Sweeps [1](sweep-1.md) to [4](sweep-4.md) were read first and are not re-reported.
 
-Pass 1 below. Pass 2 is an independent re-audit that also checks these fixes; it is
-appended when done.
+Pass 1 first, then pass 2: an independent re-audit from other angles that also checked the
+pass 1 fixes.
 
 Method: code reading, probes against fakes (httpx `MockTransport`, an in-process OAuth
 server, a dictionary in place of the keychain), and the official endpoints and limits
@@ -115,6 +115,35 @@ Read back after the PR was opened, with these corrections before merge:
   manual review runs) can together pass FRED's 120 a minute. Retries cover a short burst.
 - Replay: `moment()` reads a bare day as 23:59:59 UTC, and two forwarded keys (`by`, `exp`)
   are generic names. No current case is affected (private notes have the detail).
+
+## Pass 2: fixed
+
+Pass 2 re-read the pass 1 fixes against the latest main (they hold: the address binding,
+the excerpt lead, the FRED messages, the SEC notice and the secret names, each with its
+test) and then looked from other angles: what of each read the model actually sees, what
+leaves the computer in a review, and two QuestionMe processes running at once. After the pass 2
+fixes, on main at `3d6eb7a`: 4662 tests passed and 3 skipped (macOS only) on Linux.
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 8 | High | Data freshness (Mingstreet) | An MCP answer is kept as pretty-printed JSON, and the model (and the numbers gate) sees only its first 1,500 characters. The recorded Mingstreet reads are 3,600 to 9,400 characters, so the model saw the envelope (`schema_version`, `source`, `limitations`...) and the oldest rows only: 6 of 25 price bars, the earliest ones, and none of the latest fear-and-greed readings. Questions about Mingstreet's current state were built on its oldest data. Pass 1's fix did not cover this, because an MCP answer has no connector excerpt of its own. | Structured data is shown as compact JSON, and when it still does not fit, every long list keeps its first and last rows around a count of the rows left out (a series can run either way), with fewer rows kept until it fits. On the recorded reads the model now sees the latest bar (2026-12-03) and the latest fear-and-greed score. A review's first look at its target (framing, 8,000 characters an item) uses the same view, so the largest recorded read no longer loses its latest snapshots there either. Text (files, diffs, pages) is unchanged. |
+| 9 | Medium | Privacy | A review sent fetched content to the model provider as it was. A key someone left in a file, a commit or a page (an `sk-...` key in a `settings.py`, say) went to the provider and could appear in a question's code figure. The PR check already redacted its diffs; reviews did not. | Every fetched item is redacted where it enters the review (text, structured data, excerpt and title) with the same credential patterns the PR check uses. Citations keep the original's content hash. |
+| 10 | Low | Free data (EDGAR) | The SEC allows 10 requests a second and limits an address that goes over. QuestionMe spaced EDGAR reads at 8 a second per process, and a scheduled run can overlap a review started by hand, so two together could reach 16. | 4 a second by default, so two processes together stay under 10. A review makes few EDGAR reads, so it is no slower in practice. |
+
+## Pass 2: logged, not changed
+
+- Sign-in refresh across processes: each MCP session reloads the token from the keychain,
+  so a refresh by one QuestionMe process is picked up by the next session of another. Two
+  processes refreshing in the same moment could both spend one refresh token; if Mingstreet
+  rotates refresh tokens strictly, the slower one's run fails once and asks for `questionme
+  setup`. Rare (it needs both to start a session within the same second after expiry).
+- A Mingstreet connection that uses a header key instead of a sign-in keeps sending that key
+  when you change its address with `--mingstreet-url`. That only happens when you name the
+  new address yourself.
+- The macOS strict sandbox (model-written code) denies by default and imports Apple's
+  `bsd.sb`. The Python-level guards already block `ctypes` and `os`, so the keychain is
+  out of reach, but a probe on the Mac that the sandbox cannot reach the keychain service
+  would confirm the OS layer alone holds too (it cannot run in the cloud).
 
 ## Needs MiniMe
 

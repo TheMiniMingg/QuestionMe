@@ -32,6 +32,10 @@ this page, which are there to catch mistakes.
    even from a clone without the hook. See below to confirm it is on.
 5. **Log redaction** (`questionme.privacy`) strips keys, tokens, emails and
    home-folder user names from logs, error reports and `questionme bundle`.
+6. **Review redaction.** Anything shaped like a key or token in content a review
+   reads (a file, a commit, a pull request, a web page, an MCP answer) is replaced
+   before the model sees it or a question shows it. The PR check does the same
+   for diffs.
 
 ## Set up the hook (once per clone)
 
