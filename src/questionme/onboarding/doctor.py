@@ -564,6 +564,7 @@ def _scheduler(ctx: Context) -> Check:
     from questionme.schedule.health import SCHEDULER_STATE, TICK_LATE, _ago
     from questionme.schedule.install import installed, launchd_path
     from questionme.schedule.jobs import state_get
+    from questionme.schedule.pause import paused_now
     from questionme.schemas import utcnow
     from questionme.store import Store
 
@@ -627,6 +628,16 @@ def _scheduler(ctx: Context) -> Check:
             "warn",
             tr("installed, last ran {ago} (asleep, or not loaded)", ago=_ago(now - when)),
             "questionme schedule install",
+        )
+    with Store.open(ctx.base) as store:
+        held = paused_now(store, now)
+    if held is not None:
+        # Asked for, so not a problem: said so that a quiet week is not a mystery.
+        return Check(
+            "Scheduler",
+            "off",
+            tr("{pause}: no job runs and no scheduled review starts", pause=held.line()),
+            "questionme resume",
         )
     return Check("Scheduler", "ok", tr("running, last ran {ago}", ago=_ago(now - when)))
 

@@ -129,6 +129,7 @@ def status(
     payload = {
         "installed": str(installed()) if installed() else None,
         "health": health.line(),
+        "paused": health.paused.line() if health.paused is not None else None,
         "notices": health.notices(),
         "jobs": jobs,
     }

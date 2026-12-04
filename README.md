@@ -396,6 +396,8 @@ Setup installs the scheduler (launchd on macOS, systemd on Linux).
 questionme watch <target>      # quick review when it changes, deep review every Saturday
 questionme digest              # the latest morning digest
 questionme schedule status     # each job's last and next run
+questionme pause --days 7      # nothing scheduled runs until it ends or `questionme resume`
+questionme caps                # every spend limit, and this month's spend
 ```
 
 The built-in jobs are a morning digest with 3 to 5 new or changed questions, decision
@@ -416,7 +418,8 @@ It stays quiet by default:
 - jobs whose source isn't connected are skipped;
 - a digest with nothing new is saved without a pop-up.
 
-See [docs/schedule.md](docs/schedule.md).
+See [docs/schedule.md](docs/schedule.md). What it costs to run, every way to spend less,
+and how to turn it off or remove it are in [docs/costs.md](docs/costs.md).
 
 ## Topic packs
 
