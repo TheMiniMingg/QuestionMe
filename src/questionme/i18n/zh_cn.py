@@ -2797,10 +2797,12 @@ MESSAGES: dict[str, str] = {
         "仍在开启：{names}，下次同步会再次读取。用 `questionme trades disable` 关闭。"
     ),
     "{name} is not a webull_mcp source.": "{name} 不是 webull_mcp 来源。",
-    "The Webull app key or secret is not set (secrets {key} and {secret}): `questionme keys set` "
-    "or an environment variable.": (
-        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）：用 `questionme keys set` 或环境"
-        "变量设置。"
+    "The Webull app key or secret is not set (secrets {key} and {secret}). Run `questionme "
+    "trades enable {name} --kind webull_mcp` again in a terminal to store them in the "
+    "keychain, or set them as environment variables.": (
+        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）。请在终端中再次运行 "
+        "`questionme trades enable {name} --kind webull_mcp` 把它们存入钥匙串，"
+        "或把它们设为环境变量。"
     ),
     "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it waits up "
     "to {minutes} minutes). The token is kept in QuestionMe's data folder.": (
