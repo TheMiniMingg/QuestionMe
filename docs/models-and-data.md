@@ -60,8 +60,13 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
 
 - **Providers:** `anthropic` (official SDK, streaming, structured output through JSON
   Schema, no sampling parameters, no server-side fallback to another model), `openai` and
-  `openai_compatible` (Chat Completions; works with Ollama, LM Studio, vLLM), and `mock`
-  (deterministic and offline, for tests and cloud sessions).
+  `openai_compatible` (Chat Completions; any OpenAI-style API: hosted ones such as DeepSeek,
+  Gemini, OpenRouter, Groq, Mistral and xAI, and local servers such as Ollama, LM Studio and
+  vLLM), and `mock` (deterministic and offline, for tests and cloud sessions). The README's
+  [supported model providers](../README.md#supported-model-providers) table lists their
+  server URLs. When an `openai_compatible` server refuses a `json_schema` response format
+  (DeepSeek's API takes only `json_object`), the provider retries once in JSON mode with
+  the schema written into the system prompt, and keeps using JSON mode for that server.
 - **One model or one per step.** `default_model` in settings, and `step_models` keyed by
   purpose or a prefix ending in `:` (for example `exam:` for every exam). A provider is set
   up on first use, so one missing its key fails only the steps routed to it.
@@ -69,7 +74,8 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored.
 - **Every call writes one cost record** with the exact model version, tokens (uncached,
   cached, cache writes, output), dollars and latency. Prices come from the built-in table
-  (`models/pricing.py`, with its date and sources), or your overrides in `prices`. A model
+  (`models/pricing.py`, with its date and sources), or your overrides in `prices` (setup
+  writes one with `--price-in` and `--price-out`, in dollars per million tokens). A model
   with no known price is costed at the provider's most expensive rate and marked as an
   estimate, so a spend cap still holds. Calls to a model on this machine cost $0.
 - **Spend caps are enforced in code, before the call,** against the call's worst case

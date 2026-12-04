@@ -73,6 +73,62 @@ Your model key, the data keys and the spend caps are covered in
 [docs/models-and-data.md](docs/models-and-data.md). The recommended minimum model is in
 [docs/getting-started.md](docs/getting-started.md#recommended-minimum-model).
 
+## Supported model providers
+
+QuestionMe is not tied to Claude. Bring a key for any of these:
+
+| Provider | `--provider` | Server URL (`--base-url`) |
+| --- | --- | --- |
+| Anthropic (Claude) | `anthropic` | not needed |
+| OpenAI (the ChatGPT API) | `openai` | not needed |
+| DeepSeek | `openai_compatible` | `https://api.deepseek.com` |
+| Google Gemini | `openai_compatible` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| OpenRouter (hundreds of models) | `openai_compatible` | `https://openrouter.ai/api/v1` |
+| Groq | `openai_compatible` | `https://api.groq.com/openai/v1` |
+| Mistral | `openai_compatible` | `https://api.mistral.ai/v1` |
+| xAI (Grok) | `openai_compatible` | `https://api.x.ai/v1` |
+| Together AI | `openai_compatible` | `https://api.together.xyz/v1` |
+| Ollama, on your computer | `openai_compatible` | `http://localhost:11434/v1` |
+| LM Studio, on your computer | `openai_compatible` | `http://localhost:1234/v1` |
+| vLLM or llama.cpp server | `openai_compatible` | your server's `/v1` address |
+
+`openai_compatible` works with any service that offers an OpenAI-style Chat Completions API,
+so other services like these work the same way. Services without one, such as Amazon
+Bedrock, are not supported yet.
+
+```sh
+questionme setup --provider anthropic                     # asks for your key
+questionme setup --provider openai --model gpt-6.2-sol
+questionme setup --provider openai_compatible --base-url https://api.deepseek.com \
+  --model deepseek-v4-pro --price-in 0.5 --price-out 2     # example prices: use theirs
+questionme setup --provider openai_compatible --base-url http://localhost:11434/v1 \
+  --model llama3.3                                          # local: no key, costs $0
+```
+
+Things worth knowing:
+
+- **Set the price for hosted OpenAI-compatible models.** QuestionMe has a price list for
+  Anthropic and OpenAI models only. For any other paid model, pass your provider's price
+  per million tokens with `--price-in` and `--price-out` (setup asks for it when run
+  interactively). Without a price, QuestionMe assumes a very high rate so your spend caps
+  still hold, and most review steps go over the $2 per-call cap. Local models cost $0.
+- **Keys stay in your keychain.** Setup asks for the key, or reads one piped in with
+  `--key-stdin`. A key in `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is used as it is. The
+  `openai_compatible` key can also come from `QUESTIONME_OPENAI_COMPATIBLE_API_KEY`, and it
+  is never taken from `OPENAI_API_KEY`, so your OpenAI key is never sent to another server.
+- **Structured answers.** QuestionMe asks every model to answer in a set JSON format. When a
+  service refuses that request (DeepSeek's API does), QuestionMe switches to that service's
+  JSON mode and puts the format in the prompt instead.
+- **Each model takes the exams.** A model may ask questions only in the topics whose exam it
+  has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
+  rather than asking wrong questions.
+- **Mixing providers.** You can use a different model for each step, for example a cheaper
+  one for the exams (`step_models` in [docs/models-and-data.md](docs/models-and-data.md)).
+  Only one OpenAI-compatible server can be set up at a time.
+- **Tested so far against simulated servers.** Like the rest of QuestionMe (see Status),
+  these providers are tested against simulated servers. First runs against real
+  services are still to come.
+
 ## Try it on an example
 
 Three example projects with fake data and planted problems ship with QuestionMe: a trade

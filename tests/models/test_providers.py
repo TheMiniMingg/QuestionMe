@@ -259,3 +259,69 @@ def test_timeouts_are_transport_errors() -> None:
     provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, http_client=http)
     with pytest.raises(ModelTransportError):
         asyncio.run(provider.complete(req(model="gpt-6.2-sol")))
+
+
+def test_compatible_falls_back_to_json_mode_when_json_schema_is_refused() -> None:
+    """DeepSeek's API takes only ``text`` and ``json_object`` as response formats."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        if body.get("response_format", {}).get("type") == "json_schema":
+            return httpx2.Response(
+                400, json={"error": {"type": "invalid_request_error", "message": "no"}}
+            )
+        return openai_completion(json.dumps({"answer": "a", "n": 2}))
+
+    http, seen = mock_http(handler)
+    provider = OpenAICompatibleProvider(
+        SecretStr("sk-deepseek-test"),
+        base_url="https://api.deepseek.com",
+        max_retries=0,
+        http_client=http,
+    )
+    out = asyncio.run(
+        provider.complete(req(model="deepseek-v4-pro", system="sys", response_schema=SCHEMA))
+    )
+    assert out.parsed == {"answer": "a", "n": 2}
+    assert len(seen) == 2
+    retry = json.loads(seen[1].content)
+    assert retry["response_format"] == {"type": "json_object"}
+    system = retry["messages"][0]["content"]
+    assert system.startswith("sys\n\n")
+    assert "JSON" in system
+    assert '"answer"' in system
+
+    # Later calls go straight to JSON mode; plain calls are unchanged.
+    asyncio.run(provider.complete(req(model="deepseek-v4-pro", response_schema=SCHEMA)))
+    assert len(seen) == 3
+    assert json.loads(seen[2].content)["messages"][0]["content"].startswith("Reply with only")
+    asyncio.run(provider.complete(req(model="deepseek-v4-pro", system="sys")))
+    plain = json.loads(seen[3].content)
+    assert "response_format" not in plain
+    assert plain["messages"][0]["content"] == "sys"
+
+
+def test_compatible_reports_the_original_error_when_json_mode_is_refused_too() -> None:
+    http, seen = mock_http(
+        lambda r: httpx2.Response(400, json={"error": {"type": "model_not_found"}})
+    )
+    provider = OpenAICompatibleProvider(
+        None, base_url="https://example.test/v1", max_retries=0, http_client=http
+    )
+    with pytest.raises(ModelError) as err:
+        asyncio.run(provider.complete(req(model="nope", response_schema=SCHEMA)))
+    assert err.value.status_code == 400
+    assert "model_not_found" in str(err.value)
+    assert len(seen) == 2
+    # Not switched to JSON mode: the next call tries json_schema first again.
+    with pytest.raises(ModelError):
+        asyncio.run(provider.complete(req(model="nope", response_schema=SCHEMA)))
+    assert json.loads(seen[2].content)["response_format"]["type"] == "json_schema"
+
+
+def test_openai_does_not_fall_back_from_json_schema() -> None:
+    http, seen = mock_http(lambda r: httpx2.Response(400, json={"error": {"type": "bad"}}))
+    provider = OpenAIProvider(SecretStr(FAKE_OPENAI_KEY), max_retries=0, http_client=http)
+    with pytest.raises(ModelError):
+        asyncio.run(provider.complete(req(model="gpt-6.2-sol", response_schema=SCHEMA)))
+    assert len(seen) == 1

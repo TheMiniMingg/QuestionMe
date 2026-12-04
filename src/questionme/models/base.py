@@ -118,9 +118,13 @@ class Pricing(QMModel):
 class ModelError(RuntimeError):
     """A provider failed. ``retryable`` tells the caller whether trying again may help."""
 
-    def __init__(self, message: str, *, retryable: bool = False) -> None:
+    def __init__(
+        self, message: str, *, retryable: bool = False, status_code: int | None = None
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
+        self.status_code = status_code
+        """The HTTP status the provider answered with, when there was one."""
 
 
 @runtime_checkable

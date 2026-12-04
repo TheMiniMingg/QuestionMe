@@ -102,7 +102,13 @@ def _money(value: str | None, flag: str) -> Decimal | None:
 def setup(
     provider: Annotated[
         ProviderKind | None,
-        typer.Option("--provider", help="anthropic, openai, openai_compatible or mock."),
+        typer.Option(
+            "--provider",
+            help=(
+                "anthropic, openai, openai_compatible or mock. openai_compatible covers any "
+                "OpenAI-style API: DeepSeek, Gemini, OpenRouter, Groq, Mistral, xAI, Ollama..."
+            ),
+        ),
     ] = None,
     model: Annotated[
         str | None, typer.Option("--model", help="Model to use for every step.")
@@ -112,6 +118,20 @@ def setup(
         typer.Option(
             "--base-url",
             help="Server URL for openai_compatible, such as http://localhost:11434/v1.",
+        ),
+    ] = None,
+    price_in: Annotated[
+        str | None,
+        typer.Option(
+            "--price-in",
+            help="Your model's price in dollars per million input tokens, for models "
+            "QuestionMe has no price for (DeepSeek, Gemini, OpenRouter...).",
+        ),
+    ] = None,
+    price_out: Annotated[
+        str | None,
+        typer.Option(
+            "--price-out", help="Your model's price in dollars per million output tokens."
         ),
     ] = None,
     key_stdin: Annotated[
@@ -203,6 +223,7 @@ def setup(
         PROVIDER_SECRET,
         BackupSettings,
         ModelChoice,
+        PriceOverride,
         ProviderConfig,
         SecEdgarContact,
         SettingsError,
@@ -216,6 +237,10 @@ def setup(
     interactive = not yes and not key_stdin and _stdin_is_tty()
     secrets = _secret_store()
     review_cap_d = _money(review_cap, "--review-cap")
+    price_in_d = _money(price_in, "--price-in")
+    price_out_d = _money(price_out, "--price-out")
+    if (price_in_d is None) != (price_out_d is None):
+        raise typer.BadParameter("give both --price-in and --price-out")
     monthly_cap_d = _money(monthly_cap, "--monthly-cap")
 
     try:
@@ -361,6 +386,36 @@ def setup(
         raise typer.Exit(2)
     default_model = ModelChoice(provider=provider, model=suggested)
 
+    # -- price: needed for models the built-in table lacks, or spend caps refuse calls -----
+    prices = list(settings.prices)
+    model_url = (providers.get(provider) or settings.provider_config(provider)).base_url
+    if price_in_d is None and not _price_known(settings, provider, suggested, model_url):
+        typer.echo(
+            f"QuestionMe has no price for {provider.value} / {suggested}. Without one, its "
+            "calls are costed at the highest rate, and most review steps would go over the "
+            "per-call spend cap."
+        )
+        if interactive:
+            answer_in = typer.prompt(
+                "  Dollars per million input tokens (Enter to skip)",
+                default="",
+                show_default=False,
+            )
+            if answer_in:
+                price_in_d = _money(answer_in, "input price")
+                price_out_d = _money(
+                    typer.prompt("  Dollars per million output tokens"), "output price"
+                )
+    if price_in_d is not None and price_out_d is not None:
+        prices = [p for p in prices if not (p.provider is provider and p.model == suggested)] + [
+            PriceOverride(
+                provider=provider,
+                model=suggested,
+                input_per_mtok=price_in_d,
+                output_per_mtok=price_out_d,
+            )
+        ]
+
     # -- free-data keys: optional, asked for only with --more-keys --------------------------
     for secret_name, label, ask in _FREE_DATA_KEYS:
         _optional_key(secrets, secret_name, label, ask, interactive=interactive and more_keys)
@@ -420,6 +475,7 @@ def setup(
             "sec_edgar": sec,
             "backup": backup,
             "spend": spend,
+            "prices": prices,
         }
     )
     try:
@@ -438,6 +494,11 @@ def setup(
         f"  spend caps: ${spend.per_review_usd} per review, {monthly} per month, "
         f"{per_call} per call (change with --review-cap / --monthly-cap)"
     )
+    if not _price_known(new, provider, default_model.model, model_url):
+        typer.echo(
+            "  price: unknown, so calls are costed at the highest rate (set it with "
+            "--price-in and --price-out, from your provider's price page)"
+        )
     if backup.folder is not None:
         typer.echo(f"  backups: {backup.folder} (`questionme backup schedule` turns them on)")
     else:
@@ -482,6 +543,13 @@ def setup(
     )
     if check_failed:
         raise typer.Exit(1)
+
+
+def _price_known(settings: Any, provider: ProviderKind, model: str, base_url: str | None) -> bool:
+    """Whether calls to ``model`` have a real price (built in, set by you, or local)."""
+    from questionme.models.client import price_table_from
+
+    return price_table_from(settings).lookup(provider.value, model, base_url=base_url) is not None
 
 
 #: Optional keys for free data sources: (secret, label, prompt).
