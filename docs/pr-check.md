@@ -83,6 +83,15 @@ extra_exclude = ["*.generated.ts"]
 allow_public = false
 ```
 
+`max_cost_usd` is checked before every model call, against that call's worst case (its
+prompt counted high plus its whole output allowance), so a pull request never costs more
+than it. Calls are costed at the model's price. For a model QuestionMe has no price for
+(most `openai_compatible` models), add both `price_in` and `price_out` under `[model]`, in
+dollars per million tokens from the provider's price page, for example `price_in = "0.30"`
+and `price_out = "1.20"`. Without them every call is costed at the highest rate ($60 in,
+$270 out per million tokens), so the cap stops the check almost at once, and the comment
+says so.
+
 Every path is relative to the config file and must stay inside its folder. The file must
 not hold a key; the check refuses one that looks like it does. `[packs.thresholds]` uses the
 check ids and keys listed in [docs/thresholds.md](thresholds.md); one that no loaded check

@@ -9,7 +9,7 @@ without a model.
 
 | What | When | Model calls |
 | --- | --- | --- |
-| A review you start (`questionme review`, Claude, the web page) | when you ask | one review |
+| A review you start (`questionme review`, or asking Claude) | when you ask | one review |
 | Scheduled reviews | only when something new happens (below) | one review each |
 | Exams | once per model, then when an exam changes | about 435 short questions per model |
 | The PR check on GitHub | each pull request it is installed on | one review per push, on the key in that repo's secrets |
@@ -32,7 +32,10 @@ A quiet market week can cost close to nothing. A busy week with many new trades 
 ## Limits that are on from the start
 
 Every limit is checked **before** a call, against that call's worst case, so a cap is never
-overshot.
+overshot. Calls running at the same time count against each other while they run, even from
+separate programs (Claude's connection, the scheduler and a review started in the terminal),
+so they cannot add up past a cap either. A review that is interrupted (the computer slept or
+the program stopped) and picks up again later gets only what was left of its budget.
 
 | Limit | Default | Change it with |
 | --- | --- | --- |
@@ -42,7 +45,7 @@ overshot.
 | Per scheduled review | $1.00 | `questionme caps set scheduled-review 0.50` |
 | Scheduled reviews queued per day | 20 | `questionme caps set reviews-per-day 5` (over it, items wait for the digest) |
 | Scheduled reviews at once | 2 | `max_running_reviews` in `schedule.json` |
-| Per pull request (PR check) | $1.00 | `max_cost_usd` in `questionme-pr-check.toml` |
+| Per pull request (PR check) | $1.00 | `max_cost_usd` in `questionme-pr-check.toml` (a model it has no price for also needs `price_in` and `price_out`, see [pr-check.md](pr-check.md)) |
 
 `questionme caps` shows them all with this month's spend. The first three are kept in
 `settings.json` under `spend`, the next three in `schedule.json`.

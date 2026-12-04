@@ -312,6 +312,7 @@ def review(
             depth=ReviewDepth(depth),
             angle=angle,
             max_questions=max_questions,
+            budget=service.user_review_budget(store),
         )
         if background:
             _spawn_worker(rev.id)
