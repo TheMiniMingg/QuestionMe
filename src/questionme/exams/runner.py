@@ -14,7 +14,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from questionme.exams.framework import PackExam, answer_schema, grade_answer
-from questionme.models.base import Message, ModelProvider, ModelRequest, cost_record_for
+from questionme.models.base import (
+    EXAM_MAX_TOKENS,
+    TRUNCATED,
+    Message,
+    ModelProvider,
+    ModelRequest,
+    cost_record_for,
+)
 from questionme.packs.base import ExamGrade, ExamItem
 from questionme.schemas import CostRecord, ExamResult
 
@@ -85,7 +92,7 @@ async def run_exam(
     seed: int,
     n: int | None = None,
     items: Sequence[ExamItem] | None = None,
-    max_tokens: int = 1024,
+    max_tokens: int = EXAM_MAX_TOKENS,
 ) -> ExamRun:
     """Generate (or take) items, ask the model, grade, and build the ExamResult.
 
@@ -116,6 +123,13 @@ async def run_exam(
             response = await provider.complete(request)
             versions.add(response.model)
             costs.append(cost_record_for(provider, request, response))
+            if response.stop_reason in TRUNCATED and response.parsed is None:
+                # Thinking counts against max_tokens: one more try with room to finish, so a
+                # long think is not graded as a wrong answer.
+                request = request.model_copy(update={"max_tokens": max_tokens * 2})
+                response = await provider.complete(request)
+                versions.add(response.model)
+                costs.append(cost_record_for(provider, request, response))
             parsed = response.parsed
             answer = parsed if parsed is not None else parse_answer(response.text)
             grades.append(grade_answer(item, answer))

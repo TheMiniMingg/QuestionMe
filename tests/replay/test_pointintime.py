@@ -309,3 +309,111 @@ def test_a_rule_can_refuse_an_answer_it_cannot_place_in_time() -> None:
     with pytest.raises(NotAsOfError, match="rows carry no time"):
         fetch(conn, call("get_feature", feature_id="picks", dataset="runs"))
     assert conn.refusals[-1].reason == "rows carry no time"
+
+
+# -- the replay's day zone (sweep 3) ------------------------------------------------------
+
+NEW_YORK = "America/New_York"
+#: 20:00 in New York on 2026-11-24, already 2026-11-25 in UTC.
+EVENING = datetime(2026, 11, 25, 1, 0, tzinfo=UTC)
+
+
+def test_next_new_york_day_is_later_than_an_evening_moment() -> None:
+    from questionme.replay.pointintime import zone
+
+    ny = zone(NEW_YORK)
+    cutoff = EVENING.astimezone(ny)
+    ((moment, has_time),) = dates_in("2026-11-25", ny)
+    assert is_after(moment, has_time, cutoff), "the next New York day had not started"
+    ((today, today_time),) = dates_in("2026-11-24", ny)
+    assert not is_after(today, today_time, cutoff)
+    leaks = scan_for_leaks({"rows": [{"date": "2026-11-25", "close": 1}]}, cutoff)
+    assert [leak.path for leak in leaks] == ["rows.0.date"]
+    # A time with no zone is read in the day zone: 19:30 New York is before 20:00.
+    ((naive, _),) = dates_in("2026-11-24T19:30:00", ny)
+    assert not is_after(naive, True, cutoff)
+    ((late, _),) = dates_in("2026-11-24T20:30:00", ny)
+    assert is_after(late, True, cutoff)
+
+
+def test_clip_day_and_day_ends_follow_the_day_zone() -> None:
+    from questionme.replay.pointintime import zone
+
+    cutoff = EVENING.astimezone(zone(NEW_YORK))
+    assert clip_day()({}, cutoff) == {"date": "2026-11-24"}
+    with pytest.raises(NotAsOfError):
+        clip_day()({"date": "2026-11-25"}, cutoff)
+    assert clip_until()({}, cutoff)["until"] == "2026-11-24"
+    bars = {"bars": [{"t": "2026-11-23"}, {"t": "2026-11-24"}, {"t": "2026-11-25"}]}
+    kept = keep_rows("bars", "t", day_ends=True)(copy.deepcopy(bars), cutoff)
+    assert [b["t"] for b in kept["bars"]] == ["2026-11-23"], "the 24th is not over in New York"
+    late = datetime(2026, 11, 25, 5, 0, tzinfo=UTC).astimezone(zone(NEW_YORK))
+    kept = keep_rows("bars", "t", day_ends=True)(copy.deepcopy(bars), late)
+    assert [b["t"] for b in kept["bars"]] == ["2026-11-23", "2026-11-24"]
+
+
+def test_wrapper_refuses_the_next_new_york_day_at_an_evening_moment() -> None:
+    from questionme.connectors._common import make_item
+    from questionme.connectors.base import ConnectorInfo
+    from questionme.replay.pointintime import zone
+    from questionme.schemas import SourceKind
+
+    class OneRead:
+        name = "mcp:street"
+
+        def info(self) -> ConnectorInfo:
+            return ConnectorInfo(name=self.name, description="one read")
+
+        def can_read(self, locator: str) -> bool:
+            return True
+
+        async def list_items(self, locator: str, *, limit: int = 100) -> list:
+            return []
+
+        async def fetch(self, locator: str):
+            data = {"rows": [{"date": "2026-11-24", "v": 1}, {"date": "2026-11-25", "v": 2}]}
+            return make_item(
+                kind=SourceKind.MCP_TOOL,
+                locator=locator,
+                raw=json.dumps(data),
+                title="rows",
+                data=data,
+            )
+
+    rule = AsOfRule(source="mcp:street/rows", provenance=Provenance.STATIC)
+    as_utc_day = PointInTimeConnector(OneRead(), EVENING, [rule])
+    assert fetch(as_utc_day, "mcp:street/rows") is not None, "UTC: the 25th looks like today"
+    ny = PointInTimeConnector(OneRead(), EVENING, [rule], day_tz=zone(NEW_YORK))
+    with pytest.raises(NotAsOfError):
+        fetch(ny, "mcp:street/rows")
+    assert ny.refusals and "2026-11-25" not in ny.refusals[0].reason
+
+
+def test_case_context_uses_the_case_day_zone() -> None:
+    from questionme.replay import ContextFact, ReplayInput
+
+    case = ReplayInput(
+        case_id="c",
+        title="t",
+        as_of=EVENING,
+        target_name="x",
+        decision="d",
+        day_tz=NEW_YORK,
+        context=[
+            ContextFact.at("known that day", "s", "2026-11-24"),
+            ContextFact.at("known the next New York day", "s", "2026-11-25"),
+        ],
+    )
+    assert [f.fact for f in case.visible_context()] == ["known that day"]
+    with pytest.raises(ValueError):
+        ReplayInput(
+            case_id="c", title="t", as_of=EVENING, target_name="x", decision="d", day_tz="Mars"
+        )
+
+
+def test_root_list_payloads_are_filtered_too() -> None:
+    from questionme.replay import only_keys
+
+    rows = [{"date": "2026-01-10", "v": 1}, {"v": "undated later mark"}, {"date": "2026-02-01"}]
+    assert keep_rows("", "date")(copy.deepcopy(rows), MOMENT) == [{"date": "2026-01-10", "v": 1}]
+    assert only_keys("", "date")([{"date": "x", "mark": 3}], MOMENT) == [{"date": "x"}]

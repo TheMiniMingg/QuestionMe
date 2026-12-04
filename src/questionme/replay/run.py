@@ -42,7 +42,7 @@ from questionme.models.base import ModelProvider
 from questionme.models.client import ModelClient as Gateway
 from questionme.packs.base import Pack
 from questionme.replay.cases import ContextFact, ReplayInput
-from questionme.replay.pointintime import AsOfRule, PointInTimeConnector, Provenance
+from questionme.replay.pointintime import AsOfRule, PointInTimeConnector, Provenance, zone
 from questionme.review.engine import EngineConfig, build_engine
 from questionme.review.loop import ReviewLoop
 from questionme.review.service import create_review, resolve_target
@@ -232,7 +232,10 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
     """Review ``case`` as of its moment, with only what was knowable then."""
     if not isinstance(case, ReplayInput):  # the answer key must never reach the engine
         raise TypeError("run_replay takes a ReplayInput, not a whole case")
-    wrapped = [PointInTimeConnector(c, case.as_of, setup.rules) for c in setup.connectors]
+    day_tz = zone(case.day_tz)
+    wrapped = [
+        PointInTimeConnector(c, case.as_of, setup.rules, day_tz=day_tz) for c in setup.connectors
+    ]
     connectors: list[Connector] = [ContextConnector(case), *wrapped]
     folder = _work_dir(setup, case.case_id)
     try:

@@ -92,8 +92,11 @@ run = await run_exam(pack.exam(), provider, "claude-...", seed=20261203)
 run.result  # ExamResult: exact model version, score, pass/fail, cost record ids
 ```
 
-Each item goes to the model once at temperature 0 with a JSON answer schema. A reply
-that cannot be parsed grades as wrong. If the run stops part-way (a provider error, or
+Each item goes to the model once at temperature 0 (where the model takes one; OpenAI's
+reasoning models do not) with a JSON answer schema and 8,192 tokens of output room. Current
+models think before they answer and the thinking counts against that room, so a reply cut
+off at the limit is asked once more with twice the room (both calls are recorded). A reply
+that still cannot be parsed grades as wrong. If the run stops part-way (a provider error, or
 answers from more than one model version), `ExamRunAborted.cost_records` still holds a
 record for every call made. Held-out items are checked first: each must belong to one of
 the pack's families and carry a well-formed answer key. Exams on a

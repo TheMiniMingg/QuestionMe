@@ -29,6 +29,17 @@ class Message(QMModel):
     content: str
 
 
+#: Output room for one review step. Current models think before they answer (Claude Opus 5.5
+#: cannot turn thinking off) and the thinking counts against ``max_tokens``, so a tight cap
+#: cuts the JSON answer off. Spend caps reserve this much output per call, so it is kept
+#: well inside the share of a review budget kept for asking.
+STEP_MAX_TOKENS = 8192
+#: Output room for one exam answer (a short JSON object after the model's thinking).
+EXAM_MAX_TOKENS = 8192
+#: Stop reasons that mean the output was cut off at ``max_tokens``.
+TRUNCATED = frozenset({"max_tokens", "length"})
+
+
 class ModelRequest(QMModel):
     """One call to a model. ``purpose`` names the pipeline step and lands in the cost log."""
 

@@ -80,6 +80,10 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   overshoot a cap. Separate processes each can overshoot by at most the calls they have in
   flight. A call that times out or loses its connection may still be billed, so it
   records its worst case as an estimate.
+- **Output room.** Each review step gets 8,192 tokens of output, exams the same. Current
+  models think first (Claude Opus 5.5 cannot turn thinking off) and the thinking counts
+  against `max_tokens`, so an answer cut off at the limit is asked once more with twice the
+  room. The worst case a spend cap reserves grows with it.
 - **Source policies:** `source_policies` can mark a source `local_only` (its content may
   only go to a model on this machine) or `never`. A key covers names under it:
   `mcp:mingstreet` covers `mcp:mingstreet/get_journal`.

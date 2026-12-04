@@ -455,7 +455,7 @@ def setup(
                 client = build_client(store, new, secrets)
                 call = asyncio.run(
                     client.ask(
-                        "setup:check", "Reply with the word OK.", max_tokens=64, timeout_s=60
+                        "setup:check", "Reply with the word OK.", max_tokens=1024, timeout_s=60
                     )
                 )
         except (ModelError, SettingsError) as exc:

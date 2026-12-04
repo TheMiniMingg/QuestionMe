@@ -36,9 +36,10 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import StrEnum
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from questionme.connectors._common import make_item
 from questionme.connectors.base import (
@@ -108,44 +109,73 @@ _DAY_FIRST = re.compile(
 )
 
 
-def as_utc(value: datetime | date) -> datetime:
-    """A date or datetime as an aware UTC datetime. A bare date is the start of its day."""
+def zone(name: str) -> tzinfo:
+    """An IANA time zone by name (``America/New_York``); ``UTC`` for "UTC"."""
+    if name.upper() in ("UTC", "Z"):
+        return UTC
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"unknown time zone {name!r}") from exc
+
+
+def as_utc(value: datetime | date, tz: tzinfo = UTC) -> datetime:
+    """A date or datetime as an aware UTC datetime. A bare date is the start of its day, and
+    a datetime without a zone is read in ``tz`` (UTC unless the replay says otherwise)."""
     if isinstance(value, datetime):
-        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-    return datetime.combine(value, time.min, tzinfo=UTC)
+        return (
+            value.replace(tzinfo=tz).astimezone(UTC)
+            if value.tzinfo is None
+            else (value.astimezone(UTC))
+        )
+    return datetime.combine(value, time.min, tzinfo=tz).astimezone(UTC)
 
 
-def _iso_match(m: re.Match[str]) -> tuple[datetime, bool] | None:
+def _day(d: date, tz: tzinfo) -> datetime:
+    """A bare date: the start of that day in ``tz``, kept in ``tz`` so ``.date()`` is the
+    day itself (see :func:`is_after`)."""
+    return datetime.combine(d, time.min, tzinfo=tz)
+
+
+def _iso_match(m: re.Match[str], tz: tzinfo = UTC) -> tuple[datetime, bool] | None:
     """(moment, has_time) for an ISO match, or None if it is not a real date."""
-    year, month, day, hh, mm, ss, tz = m.groups()
+    year, month, day, hh, mm, ss, zone_text = m.groups()
     try:
         d = date(int(year), int(month), int(day))
     except ValueError:
         return None
     if hh is None:
-        return as_utc(d), False
+        return _day(d, tz), False
     text = f"{year}-{month}-{day}T{hh}:{mm}:{ss or '00'}"
-    if tz:
-        text += "+00:00" if tz == "Z" else (tz if ":" in tz else f"{tz[:3]}:{tz[3:]}")
+    if zone_text:
+        text += (
+            "+00:00"
+            if zone_text == "Z"
+            else (zone_text if ":" in zone_text else f"{zone_text[:3]}:{zone_text[3:]}")
+        )
     try:
         moment = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return as_utc(moment), True
+    return as_utc(moment, tz), True
 
 
-def dates_in(text: str) -> list[tuple[datetime, bool]]:
-    """Every date found in ``text``: (moment, has_time). US short dates have no time."""
+def dates_in(text: str, tz: tzinfo = UTC) -> list[tuple[datetime, bool]]:
+    """Every date found in ``text``: (moment, has_time). US short dates have no time.
+
+    A bare date is a day in ``tz`` and a time without a zone is read in ``tz``: the replay's
+    day zone, so ``2026-11-25`` in data written in New York is not read as a UTC day.
+    """
     found: list[tuple[datetime, bool]] = []
     for m in _ISO.finditer(text):
-        parsed = _iso_match(m)
+        parsed = _iso_match(m, tz)
         if parsed is not None:
             found.append(parsed)
     for m in _US_SHORT.finditer(text):
         month, day, year = (int(g) for g in m.groups())
         year = year + 2000 if year < 100 else year
         try:
-            found.append((as_utc(date(year, month, day)), False))
+            found.append((_day(date(year, month, day), tz), False))
         except ValueError:
             continue
     for pattern, order in ((_MONTH_FIRST, (0, 1, 2)), (_DAY_FIRST, (1, 0, 2))):
@@ -156,7 +186,7 @@ def dates_in(text: str) -> list[tuple[datetime, bool]]:
                 d = date(int(year_text), _MONTHS[month_name.lower()], int(day_text))
             except (KeyError, ValueError):
                 continue
-            found.append((as_utc(d), False))
+            found.append((_day(d, tz), False))
     return found
 
 
@@ -164,22 +194,33 @@ def is_after(moment: datetime, has_time: bool, cutoff: datetime) -> bool:
     """Whether a date found in data is later than the cutoff.
 
     A bare date counts from the start of its day, so the cutoff's own day passes: the day
-    existed at the cutoff. Rules must drop same-day rows written after the cutoff by their
+    existed at the cutoff. The day is compared in the bare date's own zone (the replay's day
+    zone), so an evening moment in New York (after midnight UTC) does not let the next New
+    York day through. Rules must drop same-day rows written after the cutoff by their
     timestamps.
     """
     if has_time:
         return moment > cutoff
-    return moment.date() > cutoff.date()
+    tz = moment.tzinfo or UTC
+    return moment.date() > cutoff.astimezone(tz).date()
 
 
-def first_moment(value: object) -> datetime | None:
-    """The first date in a value (string), as UTC; None if it holds none."""
+def day_over(moment: datetime, cutoff: datetime) -> bool:
+    """Whether a bare date's day had ended by the cutoff (in the date's own zone)."""
+    tz = moment.tzinfo or UTC
+    end = datetime.combine(moment.date() + timedelta(days=1), time.min, tzinfo=tz)
+    return end <= cutoff
+
+
+def first_moment(value: object, tz: tzinfo = UTC) -> datetime | None:
+    """The first ISO date in a value (string); None if it holds none. A bare date is the
+    start of its day in ``tz``; a time without a zone is read in ``tz``."""
     if not isinstance(value, str):
         return None
     m = _ISO.search(value)
     if not m:
         return None
-    parsed = _iso_match(m)
+    parsed = _iso_match(m, tz)
     return parsed[0] if parsed else None
 
 
@@ -190,13 +231,19 @@ class Leak:
 
 
 def scan_for_leaks(
-    data: Json, cutoff: datetime, *, future_keys: frozenset[str] = frozenset()
+    data: Json,
+    cutoff: datetime,
+    *,
+    future_keys: frozenset[str] = frozenset(),
+    tz: tzinfo | None = None,
 ) -> list[Leak]:
     """Every value in ``data`` that holds a date later than ``cutoff``.
 
     Keys listed in ``future_keys`` (and everything under them) are skipped: they are dates
     that point forward by nature, such as an option's expiry. Dict keys are checked too.
+    Bare dates are days in ``tz`` (the cutoff's own zone unless given).
     """
+    tz = tz or cutoff.tzinfo or UTC
     leaks: list[Leak] = []
 
     def walk(node: Json, path: str) -> None:
@@ -205,13 +252,13 @@ def scan_for_leaks(
                 child = f"{path}.{key}" if path else str(key)
                 if str(key) in future_keys:
                     continue
-                if any(is_after(m, t, cutoff) for m, t in dates_in(str(key))):
+                if any(is_after(m, t, cutoff) for m, t in dates_in(str(key), tz)):
                     leaks.append(Leak(child, str(key)[:200]))
                 walk(value, child)
         elif isinstance(node, list):
             for i, value in enumerate(node):
                 walk(value, f"{path}.{i}" if path else str(i))
-        elif isinstance(node, str) and any(is_after(m, t, cutoff) for m, t in dates_in(node)):
+        elif isinstance(node, str) and any(is_after(m, t, cutoff) for m, t in dates_in(node, tz)):
             leaks.append(Leak(path or "$", node[:200]))
 
     walk(data, "")
@@ -281,7 +328,8 @@ def find_rule(rules: Sequence[AsOfRule], locator: str) -> AsOfRule | None:
 
 
 def day_of(cutoff: datetime) -> str:
-    return cutoff.astimezone(UTC).date().isoformat()
+    """The cutoff's day in its own zone (the replay's day zone)."""
+    return cutoff.date().isoformat()
 
 
 def clip_day(arg: str = "date") -> ArgsRewrite:
@@ -297,7 +345,7 @@ def clip_day(arg: str = "date") -> ArgsRewrite:
             asked = date.fromisoformat(str(given))
         except ValueError as exc:
             raise NotAsOfError(f"{arg}={given!r} is not a YYYY-MM-DD day") from exc
-        if asked > cutoff.astimezone(UTC).date():
+        if asked > cutoff.date():
             raise NotAsOfError(f"{arg}={given} is after the replay moment ({day_of(cutoff)})")
         return out
 
@@ -309,7 +357,7 @@ def clip_until(until: str = "until", since: str | None = "since") -> ArgsRewrite
 
     def rewrite(arguments: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
         out = dict(arguments)
-        last = cutoff.astimezone(UTC).date()
+        last = cutoff.date()
         if since and out.get(since) not in (None, ""):
             try:
                 start = date.fromisoformat(str(out[since]))
@@ -373,12 +421,12 @@ def _set(node: Json, path: str, value: Json) -> None:
         parent[parts[-1]] = value
 
 
-def row_moment(row: Json, keys: Sequence[str]) -> datetime | None:
-    """The first of ``keys`` that holds a date, as UTC."""
+def row_moment(row: Json, keys: Sequence[str], tz: tzinfo = UTC) -> datetime | None:
+    """The first of ``keys`` that holds a date (a bare date is a day in ``tz``)."""
     if not isinstance(row, dict):
         return None
     for key in keys:
-        moment = first_moment(row.get(key))
+        moment = first_moment(row.get(key), tz)
         if moment is not None:
             return moment
     return None
@@ -392,12 +440,12 @@ def _row_is_after(
     for key in keys:
         value = row.get(key)
         if isinstance(value, str):
-            found = dates_in(value)
+            found = dates_in(value, cutoff.tzinfo or UTC)
             if found:
                 moment, has_time = found[0]
                 if day_ends and not has_time:
                     # Known only once its day is over (a daily close, a daily index value).
-                    return moment + timedelta(days=1) > cutoff
+                    return not day_over(moment, cutoff)
                 return is_after(moment, has_time, cutoff)
     return None
 
@@ -408,21 +456,19 @@ def keep_rows(path: str, *date_keys: str, day_ends: bool = False) -> Transform:
     A row's date is the first of ``date_keys`` it has. Rows with none (including trim
     placeholders) are dropped: a row that cannot be placed in time is not shown. With
     ``day_ends``, a row dated by a bare day (a daily bar, a daily index value) counts as
-    known only at the end of that day (UTC), so the moment's own unfinished day is dropped.
+    known only at the end of that day (in the replay's day zone), so the moment's own
+    unfinished day is dropped. ``path`` may be empty for a payload that is itself the list.
     """
 
     def transform(data: Json, cutoff: datetime) -> Json:
         rows = _get(data, path)
         if isinstance(rows, list):
-            _set(
-                data,
-                path,
-                [
-                    r
-                    for r in rows
-                    if _row_is_after(r, date_keys, cutoff, day_ends=day_ends) is False
-                ],
-            )
+            kept = [
+                r for r in rows if _row_is_after(r, date_keys, cutoff, day_ends=day_ends) is False
+            ]
+            if not path:
+                return kept
+            _set(data, path, kept)
         return data
 
     return transform
@@ -453,14 +499,13 @@ def only_keys(path: str, *keys: str) -> Transform:
     def transform(data: Json, cutoff: datetime) -> Json:
         node = _get(data, path)
         if isinstance(node, list):
-            _set(
-                data,
-                path,
-                [
-                    {k: v for k, v in r.items() if k in allowed} if isinstance(r, dict) else r
-                    for r in node
-                ],
-            )
+            kept = [
+                {k: v for k, v in r.items() if k in allowed} if isinstance(r, dict) else r
+                for r in node
+            ]
+            if not path:
+                return kept
+            _set(data, path, kept)
         elif isinstance(node, dict):
             for k in [k for k in node if k not in allowed]:
                 del node[k]
@@ -502,7 +547,7 @@ class ServedRead:
     as_of: datetime | None
 
 
-def _payload_as_of(data: Json) -> datetime | None:
+def _payload_as_of(data: Json, tz: tzinfo = UTC) -> datetime | None:
     scopes = [data] if isinstance(data, dict) else []
     if isinstance(data, dict):
         for key in ("results", "data", "meta", "result"):
@@ -510,7 +555,7 @@ def _payload_as_of(data: Json) -> datetime | None:
                 scopes.append(data[key])
     for scope in scopes:
         for key in AS_OF_KEYS:
-            moment = first_moment(scope.get(key))
+            moment = first_moment(scope.get(key), tz)
             if moment is not None:
                 return moment
     return None
@@ -536,13 +581,25 @@ class PointInTimeConnector:
     It exposes only the four read methods of the connector protocol. Every refusal and
     every served read is recorded in :attr:`refusals` and :attr:`served` for the replay
     report.
+
+    ``day_tz`` is the zone the source's bare dates (``2026-11-24``) and zone-less times are
+    written in: New York for a US market source. The moment's own day, ``clip_day``,
+    ``clip_until`` and ``day_ends`` follow it. Rules get the cutoff in this zone.
     """
 
-    def __init__(self, inner: Connector, cutoff: datetime, rules: Sequence[AsOfRule]) -> None:
+    def __init__(
+        self,
+        inner: Connector,
+        cutoff: datetime,
+        rules: Sequence[AsOfRule],
+        *,
+        day_tz: tzinfo = UTC,
+    ) -> None:
         if cutoff.tzinfo is None:
             raise ValueError("the cutoff must be timezone-aware")
         self._inner = inner
-        self.cutoff = cutoff.astimezone(UTC)
+        self.tz = day_tz
+        self.cutoff = cutoff.astimezone(day_tz)
         self._rules = list(rules)
         self.refusals: list[Refusal] = []
         self.served: list[ServedRead] = []
@@ -576,7 +633,9 @@ class PointInTimeConnector:
         ]
 
     def _later_in(self, text: str | None) -> bool:
-        return bool(text) and any(is_after(m, t, self.cutoff) for m, t in dates_in(text or ""))
+        return bool(text) and any(
+            is_after(m, t, self.cutoff) for m, t in dates_in(text or "", self.tz)
+        )
 
     def _refuse(self, locator: str, reason: str, detail: str = "") -> NotAsOfError:
         self.refusals.append(Refusal(locator, reason, detail))
@@ -612,7 +671,7 @@ class PointInTimeConnector:
             if data is None or not isinstance(data, (dict, list)):
                 return self._filter_text(locator, read, rule, item, text)
         data = drop_keys(*VOLATILE_KEYS)(data, self.cutoff)
-        own = _payload_as_of(data) or item.source.as_of
+        own = _payload_as_of(data, self.tz) or item.source.as_of
         provenance = rule.provenance
         if provenance is Provenance.DATED:
             if own is None:
@@ -640,7 +699,7 @@ class PointInTimeConnector:
         elif provenance is Provenance.STATIC and own is not None and own > self.cutoff:
             _stamp_as_of(data, self.cutoff)
             as_of = None
-        leaks = scan_for_leaks(data, self.cutoff, future_keys=rule.future_keys)
+        leaks = scan_for_leaks(data, self.cutoff, future_keys=rule.future_keys, tz=self.tz)
         if self._later_in(item.source.title):
             leaks.append(Leak("(title)", item.source.title or ""))
         if leaks:
@@ -669,7 +728,7 @@ class PointInTimeConnector:
             item.source.as_of is None or item.source.as_of > self.cutoff
         ):
             raise self._refuse(locator, "the source does not show it is from before the moment")
-        later = [m for m, t in dates_in(text) if is_after(m, t, self.cutoff)]
+        later = [m for m, t in dates_in(text, self.tz) if is_after(m, t, self.cutoff)]
         if self._later_in(item.source.title):
             later.append(self.cutoff)
         if later:

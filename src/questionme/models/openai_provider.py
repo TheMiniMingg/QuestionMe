@@ -13,6 +13,7 @@ LM Studio, vLLM, llama.cpp) implement. Differences:
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -29,6 +30,10 @@ _NO_KEY = "not-needed"
 # Named explicitly so a stray OPENAI_BASE_URL in the environment can never send the key
 # somewhere the settings do not name.
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+
+#: OpenAI reasoning model names: o1, o3, o4-mini..., gpt-5*, gpt-6*.
+_REASONING_MODEL = re.compile(r"^(o\d|gpt-[5-9])", re.IGNORECASE)
 
 
 class OpenAIProvider:
@@ -72,6 +77,11 @@ class OpenAIProvider:
     def _token_limit(self, request: ModelRequest) -> dict[str, int]:
         return {"max_completion_tokens": request.max_tokens}
 
+    def _takes_temperature(self, model: str) -> bool:
+        """OpenAI's reasoning models (o-series, GPT-5 and GPT-6) refuse ``temperature``
+        unless reasoning is off, so it is not sent to them."""
+        return not _REASONING_MODEL.match(model)
+
     async def complete(self, request: ModelRequest) -> ModelResponse:
         messages: list[dict[str, str]] = []
         if request.system:
@@ -82,7 +92,7 @@ class OpenAIProvider:
             "messages": messages,
             **self._token_limit(request),
         }
-        if request.temperature is not None:
+        if request.temperature is not None and self._takes_temperature(request.model):
             kwargs["temperature"] = request.temperature
         if request.response_schema is not None:
             kwargs["response_format"] = {
@@ -150,6 +160,9 @@ class OpenAICompatibleProvider(OpenAIProvider):
 
     def _token_limit(self, request: ModelRequest) -> dict[str, int]:
         return {"max_tokens": request.max_tokens}
+
+    def _takes_temperature(self, model: str) -> bool:
+        return True  # local servers name models freely; they take it
 
 
 def _usage(raw: Any) -> Usage:
