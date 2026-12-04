@@ -79,14 +79,29 @@ class SpendCapError(ModelError):
         super().__init__(
             tr(
                 "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a "
-                "{cap} cap. Raise the cap in settings or lower max_tokens.",
+                "{cap} cap.",
                 worst=f"${worst_case:.4f}",
                 scope=tr(scope),
                 spent=f"${spent:.4f}",
                 cap=f"${cap:.2f}",
-            ),
+            )
+            + " "
+            + tr(CAP_FIXES.get(scope, CAP_FIXES[REVIEW_SCOPE])),
             retryable=False,
         )
+
+
+#: How to raise each cap, said with the refusal.
+CAP_FIXES: dict[str, str] = {
+    N_("per-call"): N_("Raise it with `questionme caps set call <dollars>`."),
+    N_("this month's"): N_(
+        "Raise it with `questionme caps set monthly <dollars>`, or wait for the next month (UTC)."
+    ),
+    N_("this review's"): N_(
+        "A review's budget comes from `questionme caps set review` (reviews you start), "
+        "`questionme caps set scheduled-review`, or the PR check's `max_cost_usd`."
+    ),
+}
 
 
 class SourcePolicyError(ModelError):

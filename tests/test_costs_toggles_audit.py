@@ -348,3 +348,24 @@ def test_a_finished_call_leaves_no_reservation_behind() -> None:
         asyncio.run(c.ask("map", "hi"))
         left = store.fetchall("SELECT * FROM job_state WHERE job = '_spend_in_flight'")
         assert left == []
+
+
+# --------------------------------------------------------------------------------------
+# Round 4: a refusal says how to raise the cap that refused it
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("scope", "command"),
+    [
+        ("per-call", "questionme caps set call"),
+        ("this month's", "questionme caps set monthly"),
+        ("this review's", "questionme caps set review"),
+    ],
+)
+def test_a_spend_cap_refusal_names_the_command_that_raises_it(scope: str, command: str) -> None:
+    from questionme.models.client import SpendCapError
+
+    message = str(SpendCapError(scope, Decimal("1"), Decimal("0.9"), Decimal("0.2")))
+    assert command in message
+    assert "max_tokens" not in message

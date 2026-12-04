@@ -1656,10 +1656,19 @@ MESSAGES: dict[str, str] = {
     "per-call": "单次调用",
     "this month's": "本月",
     "this review's": "本次评审",
-    "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a {cap} "
-    "cap. Raise the cap in settings or lower max_tokens.": (
+    "Refused: this call could cost up to {worst}, and {scope} spend is {spent} of a {cap} cap.": (
         "已拒绝：这次调用最多可能花费 {worst}，而{scope}的花费已达 {spent}，上限为 {cap}。"
-        "请在设置中提高花费上限，或调低 max_tokens。"
+    ),
+    "Raise it with `questionme caps set call <dollars>`.": (
+        "可用 `questionme caps set call <dollars>` 提高上限（单位为美元）。"
+    ),
+    "Raise it with `questionme caps set monthly <dollars>`, or wait for the next month (UTC).": (
+        "可用 `questionme caps set monthly <dollars>` 提高上限（单位为美元），或等到下个月（UTC）。"
+    ),
+    "A review's budget comes from `questionme caps set review` (reviews you start), "
+    "`questionme caps set scheduled-review`, or the PR check's `max_cost_usd`.": (
+        "评审的预算来自 `questionme caps set review`（你自己发起的评审）、"
+        "`questionme caps set scheduled-review`，或 PR 检查的 `max_cost_usd`。"
     ),
     "digest folder": "晨报文件夹",
     "learning folder": "学习报告文件夹",
