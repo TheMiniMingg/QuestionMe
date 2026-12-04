@@ -15,6 +15,8 @@ from typing import Annotated, Any
 
 import typer
 
+from questionme.i18n import labelled, list_sep, term, tr
+
 trades_app = typer.Typer(
     help="Compare your real trades with your plans. Off until you turn it on; read-only.",
     no_args_is_help=True,
@@ -27,6 +29,10 @@ plans_app = typer.Typer(
 def register(app: typer.Typer) -> None:
     trades_app.add_typer(plans_app, name="plans")
     app.add_typer(trades_app, name="trades")
+
+
+#: How a dry run marks a fill the export says opens or closes a position.
+_EFFECTS = {"open": lambda: tr("open"), "close": lambda: tr("close")}
 
 
 def _fail(message: str, code: int = 1) -> None:
@@ -53,11 +59,15 @@ def formats_cmd() -> None:
 
     for imp in IMPORTERS:
         typer.echo(f"{imp.name:20} {imp.title}")
-        typer.echo(f"{'':20} How: {imp.how_to_export}")
+        typer.echo(f"{'':20} " + labelled(tr("How"), imp.how_to_export))
         if imp.verified:
-            typer.echo(f"{'':20} Checked against: {imp.verified}")
+            typer.echo(f"{'':20} " + labelled(tr("Checked against"), imp.verified))
     typer.echo(
-        "\nAPI sources (questionme trades enable --kind ...): webull_mcp, alpaca_api, ibkr_flex."
+        "\n"
+        + tr(
+            "API sources (`questionme trades enable --kind ...`): {kinds}.",
+            kinds="webull_mcp, alpaca_api, ibkr_flex",
+        )
     )
 
 
@@ -128,13 +138,13 @@ def enable_cmd(
     from questionme.schemas import utcnow
 
     if kind not in SOURCE_KINDS:
-        _fail(f"--kind must be one of {', '.join(SOURCE_KINDS)}", 2)
+        _fail(tr("--kind must be one of {kinds}", kinds=", ".join(SOURCE_KINDS)), 2)
     if kind in DEFAULT_SECRET_NAMES:
         default_key, default_secret = DEFAULT_SECRET_NAMES[kind]
         key_secret = key_secret or default_key
         secret_secret = secret_secret or default_secret
     if path is not None and not path.expanduser().exists():
-        _fail(f"{path} does not exist", 2)
+        _fail(tr("{path} does not exist", path=path), 2)
     try:
         source = TradeSourceConfig(
             name=name,
@@ -153,22 +163,25 @@ def enable_cmd(
             account_ids=list(account_id or []),
         )
     except ValidationError as exc:
-        _fail(f"Not turned on: {exc.errors()[0]['msg']}", 2)
+        _fail(tr("Not turned on: {reason}", reason=exc.errors()[0]["msg"]), 2)
         return
     typer.echo(consent_text(kind, path=str(source.path) if source.path else None))
-    agreed = yes or typer.confirm("Turn it on?", default=False)
+    agreed = yes or typer.confirm(tr("Turn it on?"), default=False)
     if not agreed:
-        typer.echo("Not turned on. Nothing was read.")
+        typer.echo(tr("Not turned on. Nothing was read."))
         raise typer.Exit(1)
     enable_source(source, agreed=True)
-    typer.echo(f"Trade reading is on for {name} ({kind}).")
+    typer.echo(tr("Trade reading is on for {name} ({kind}).", name=name, kind=kind))
     _offer_secrets(source, interactive=not yes)
     if kind == "file":
-        typer.echo("Read it now with `questionme trades sync`, then `questionme trades check`.")
+        typer.echo(tr("Read it now with `questionme trades sync`, then `questionme trades check`."))
     elif kind == "webull_mcp":
         typer.echo(
-            f"Next, sign in once with `questionme trades webull-signin {name}` and approve it in "
-            "the Webull app; then `questionme trades sync`."
+            tr(
+                "Next, sign in once with `questionme trades webull-signin {name}` and approve it "
+                "in the Webull app; then `questionme trades sync`.",
+                name=name,
+            )
         )
 
 
@@ -189,30 +202,42 @@ def _offer_secrets(source: Any, *, interactive: bool) -> None:
     ):
         if not secret_name or not label:
             continue
+        label = tr(label)
         if lookup(secret_name):
-            typer.echo(f"{label}: found ({secret_name}).")
+            typer.echo(labelled(label, tr("found ({name}).", name=secret_name)))
             continue
         if not (interactive and sys.stdin.isatty()):
             typer.echo(
-                f"{label}: not set. Set the environment variable {secret_name}, or run `questionme "
-                "trades enable` again in a terminal to store it in the keychain."
+                labelled(
+                    label,
+                    tr(
+                        "not set. Set the environment variable {name}, or run `questionme trades "
+                        "enable` again in a terminal to store it in the keychain.",
+                        name=secret_name,
+                    ),
+                )
             )
             continue
         value = typer.prompt(
-            f"{label} (stored in the keychain as {secret_name})",
+            tr("{label} (stored in the keychain as {name})", label=label, name=secret_name),
             hide_input=True,
             default="",
             show_default=False,
         )
         if not value.strip():
-            typer.echo(f"{label}: not stored; set {secret_name} before `questionme trades sync`.")
+            typer.echo(
+                labelled(
+                    label,
+                    tr("not stored; set {name} before `questionme trades sync`.", name=secret_name),
+                )
+            )
             continue
         try:
             SecretStore().set_raw(secret_name, value.strip())
             register_secret(value.strip())
-            typer.echo(f"{label}: stored in the keychain.")
+            typer.echo(labelled(label, tr("stored in the keychain.")))
         except SecretError as exc:
-            typer.echo(f"{label} NOT stored: {exc}", err=True)
+            typer.echo(tr("{label} NOT stored: {error}", label=label, error=exc), err=True)
 
 
 @trades_app.command("disable")
@@ -230,13 +255,17 @@ def disable_cmd(
     try:
         if remove and name:
             remove_source(name)
-            typer.echo(f"Removed the source {name}.")
+            typer.echo(tr("Removed the source {name}.", name=name))
         else:
             disable(name)
-            typer.echo(f"Turned off {name}." if name else "Trade reading is off; nothing is read.")
+            typer.echo(
+                tr("Turned off {name}.", name=name)
+                if name
+                else tr("Trade reading is off; nothing is read.")
+            )
     except TradesDisabledError as exc:
         _fail(str(exc), 2)
-    typer.echo("Delete what was read with `questionme trades forget`.")
+    typer.echo(tr("Delete what was read with `questionme trades forget`."))
 
 
 @trades_app.command("forget")
@@ -247,22 +276,29 @@ def forget_cmd(
     """Delete stored trades (all of them, or one source's). Questions already asked stay."""
     from questionme.brokers.service import forget
 
-    what = f"the trades read from {source}" if source else "every trade QuestionMe has read"
-    if not yes and not typer.confirm(f"Delete {what}?", default=False):
+    ask = (
+        tr("Delete the trades read from {source}?", source=source)
+        if source
+        else tr("Delete every trade QuestionMe has read?")
+    )
+    if not yes and not typer.confirm(ask, default=False):
         raise typer.Exit(1)
     try:
         count = forget(source)
     except ValueError as exc:
         _fail(str(exc), 2)
         return
-    typer.echo(f"Deleted {count} stored fill(s).")
+    typer.echo(tr("Deleted {count} stored fill(s).", count=count))
     from questionme.brokers.service import load_trade_settings
 
     still_on = [s.name for s in load_trade_settings().active_sources() if source in (None, s.name)]
     if still_on:
         typer.echo(
-            f"Still turned on: {', '.join(still_on)}, so the next sync reads them again. "
-            "Turn them off with `questionme trades disable`."
+            tr(
+                "Still turned on: {names}, so the next sync reads them again. Turn them off with "
+                "`questionme trades disable`.",
+                names=list_sep().join(still_on),
+            )
         )
 
 
@@ -289,15 +325,19 @@ def webull_signin_cmd(
         _fail(str(exc), 2)
         return
     if cfg is None or cfg.kind != "webull_mcp":
-        _fail(f"{name} is not a webull_mcp source.", 2)
+        _fail(tr("{name} is not a webull_mcp source.", name=name), 2)
         return
     lookup = default_secrets()
     key = lookup(cfg.key_secret) if cfg.key_secret else None
     secret = lookup(cfg.secret_secret) if cfg.secret_secret else None
     if not key or not secret:
         _fail(
-            f"The Webull app key or secret is not set (secrets {cfg.key_secret!r} and "
-            f"{cfg.secret_secret!r}): `questionme keys set` or an environment variable.",
+            tr(
+                "The Webull app key or secret is not set (secrets {key} and {secret}): "
+                "`questionme keys set` or an environment variable.",
+                key=repr(cfg.key_secret),
+                secret=repr(cfg.secret_secret),
+            ),
             2,
         )
         return
@@ -311,16 +351,31 @@ def webull_signin_cmd(
         args=cfg.args or None,
     )
     typer.echo(
-        "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it waits "
-        "up to 5 minutes). The token is kept in QuestionMe's data folder."
+        tr(
+            "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it "
+            "waits up to {minutes} minutes). The token is kept in QuestionMe's data folder.",
+            minutes=5,
+        )
     )
     try:
         code = subprocess.run(argv, env=env, cwd=folder, check=False).returncode  # noqa: S603
     except OSError as exc:
-        _fail(f"Could not start {argv[0]}: {exc.strerror or exc}. Install uv (it provides uvx).", 2)
+        _fail(
+            tr(
+                "Could not start {program}: {error}. Install uv (it provides uvx).",
+                program=argv[0],
+                error=exc.strerror or exc,
+            ),
+            2,
+        )
         return
     if code == 0:
-        typer.echo(f"Signed in. Read your trades with `questionme trades sync --source {name}`.")
+        typer.echo(
+            tr(
+                "Signed in. Read your trades with `questionme trades sync --source {name}`.",
+                name=name,
+            )
+        )
     raise typer.Exit(code)
 
 
@@ -335,18 +390,42 @@ def status_cmd(
     if as_json:
         typer.echo(json.dumps(info, indent=2))
         return
-    typer.echo(f"Trade reading: {'on' if info['enabled'] else 'off'}")
+
+    def on(value: bool) -> str:
+        return tr("on") if value else tr("off")
+
+    typer.echo(labelled(tr("Trade reading"), on(info["enabled"])))
     for s in info["sources"]:
-        state = "on" if s["enabled"] else "off"
         typer.echo(
-            f"  {s['name']} ({s['kind']}): {state}, {s['stored']} fill(s) stored, agreed "
-            f"{s['consented_at'][:10]}"
+            "  "
+            + tr(
+                "{name} ({kind}): {state}, {stored} fill(s) stored, agreed {day}",
+                name=s["name"],
+                kind=s["kind"],
+                state=on(s["enabled"]),
+                stored=s["stored"],
+                day=s["consented_at"][:10],
+            )
         )
     for p in info["plans"]:
-        typer.echo(f"  plans: {p['name']} ({p['kind']}): {'on' if p['enabled'] else 'off'}")
+        typer.echo(
+            "  "
+            + tr(
+                "plans: {name} ({kind}): {state}",
+                name=p["name"],
+                kind=p["kind"],
+                state=on(p["enabled"]),
+            )
+        )
     typer.echo(
-        f"Stored: {info['stored_fills']} fill(s)"
-        + (f", {info['first'][:10]} to {info['last'][:10]}" if info["first"] else "")
+        tr(
+            "Stored: {count} fill(s), {first} to {last}",
+            count=info["stored_fills"],
+            first=info["first"][:10],
+            last=info["last"][:10],
+        )
+        if info["first"]
+        else tr("Stored: {count} fill(s)", count=info["stored_fills"])
     )
 
 
@@ -357,19 +436,37 @@ def status_cmd(
 
 def _print_result(result: Any, added: int | None = None, already: int | None = None) -> None:
     typer.echo(
-        f"Format: {result.importer}. {len(result.fills)} fill(s), {result.ignored} row(s) that are "
-        f"not trades, {len(result.skipped)} row(s) skipped."
+        tr(
+            "Format: {importer}. {fills} fill(s), {ignored} row(s) that are not trades, "
+            "{skipped} row(s) skipped.",
+            importer=result.importer,
+            fills=len(result.fills),
+            ignored=result.ignored,
+            skipped=len(result.skipped),
+        )
     )
     if result.first and result.last:
-        typer.echo(f"From {result.first.date().isoformat()} to {result.last.date().isoformat()}.")
+        typer.echo(
+            tr(
+                "From {first} to {last}.",
+                first=result.first.date().isoformat(),
+                last=result.last.date().isoformat(),
+            )
+        )
     for s in result.skipped[:10]:
-        typer.echo(f"  skipped row {s.row}: {s.reason}")
+        typer.echo("  " + tr("skipped row {row}: {reason}", row=s.row, reason=s.reason))
     if len(result.skipped) > 10:
-        typer.echo(f"  and {len(result.skipped) - 10} more skipped rows")
+        typer.echo("  " + tr("and {count} more skipped rows", count=len(result.skipped) - 10))
     for w in result.warnings:
-        typer.echo(f"  note: {w}")
+        typer.echo("  " + labelled(tr("note"), w))
     if added is not None:
-        typer.echo(f"Stored {added} new fill(s); {already} were already stored.")
+        typer.echo(
+            tr(
+                "Stored {added} new fill(s); {already} were already stored.",
+                added=added,
+                already=already,
+            )
+        )
 
 
 @trades_app.command("import")
@@ -400,13 +497,13 @@ def import_cmd(
             _print_result(result)
             for f in result.fills[:show]:
                 typer.echo(
-                    f"  {f.executed_at.isoformat()}  {f.describe()}"
-                    + (f"  ({f.effect.value})" if f.effect.value != "unknown" else "")
+                    f"  {f.executed_at.isoformat()}  {f.shown()}"
+                    + (f"  ({_EFFECTS[f.effect.value]()})" if f.effect.value in _EFFECTS else "")
                 )
-            typer.echo("Dry run: nothing was stored.")
+            typer.echo(tr("Dry run: nothing was stored."))
             return
         if source is None:
-            _fail("Name the source to store it under (--source), or use --dry-run.", 2)
+            _fail(tr("Name the source to store it under (--source), or use --dry-run."), 2)
             return
         result, added, already = import_into(source, file, broker=broker)
         _print_result(result, added, already)
@@ -433,19 +530,24 @@ def sync_cmd(source: Annotated[str | None, typer.Option(help="Only this source."
         _fail(str(exc), 2)
     runs = asyncio.run(sync(trade=trade, only=source))
     if not runs:
-        typer.echo("No source is turned on.")
+        typer.echo(tr("No source is turned on."))
     failed = False
     for r in runs:
         if r.error:
             failed = True
-            typer.echo(f"{r.source}: could not read: {r.error}")
+            typer.echo(tr("{source}: could not read: {error}", source=r.source, error=r.error))
             continue
+        values = {"source": r.source, "added": r.added, "already": r.already, "files": r.files}
         typer.echo(
-            f"{r.source}: {r.added} new fill(s), {r.already} already stored"
-            + (f", {r.files} file(s) read" if r.files else "")
+            tr(
+                "{source}: {added} new fill(s), {already} already stored, {files} file(s) read",
+                **values,
+            )
+            if r.files
+            else tr("{source}: {added} new fill(s), {already} already stored", **values)
         )
         for w in r.warnings[:5]:
-            typer.echo(f"  note: {w}")
+            typer.echo("  " + labelled(tr("note"), w))
     if failed:
         raise typer.Exit(1)
 
@@ -468,8 +570,8 @@ def list_cmd(
     names = [source] if source else [s.name for s in trade.active_sources()]
     fills = TradeStore.open().fills(since=utcnow() - timedelta(days=days), sources=names)
     for f in fills:
-        typer.echo(f"{f.executed_at.isoformat()}  {f.broker:9} {f.account or '':10} {f.describe()}")
-    typer.echo(f"{len(fills)} fill(s).")
+        typer.echo(f"{f.executed_at.isoformat()}  {f.broker:9} {f.account or '':10} {f.shown()}")
+    typer.echo(tr("{count} fill(s).", count=len(fills)))
 
 
 @trades_app.command("check")
@@ -499,28 +601,43 @@ def check_cmd(
     if do_sync:
         for r in asyncio.run(sync(trade=trade)):
             if r.error:
-                typer.echo(f"{r.source}: could not read: {r.error}")
+                typer.echo(tr("{source}: could not read: {error}", source=r.source, error=r.error))
     fetch, _ = default_source()
     with Store.open() as store:
         run = asyncio.run(check(store, fetch=fetch, requested_by=_user()))
     report = run.report
     for w in run.warnings:
-        typer.echo(f"note: {w}")
+        typer.echo(labelled(tr("note"), w))
+    counts = {"positions": report.positions, "fills": run.fills}
     typer.echo(
-        f"Checked {report.positions} position(s) from {run.fills} stored fill(s) against "
-        f"{', '.join(run.plan_sources) or 'no plan sources'}."
+        tr(
+            "Checked {positions} position(s) from {fills} stored fill(s) against {sources}.",
+            sources=list_sep().join(run.plan_sources),
+            **counts,
+        )
+        if run.plan_sources
+        else tr(
+            "Checked {positions} position(s) from {fills} stored fill(s) against no plan sources.",
+            **counts,
+        )
     )
     if not report.asked:
         typer.echo(
-            "No new questions."
-            + (f" ({report.already_asked} asked before.)" if report.already_asked else "")
+            tr("No new questions. ({count} asked before.)", count=report.already_asked)
+            if report.already_asked
+            else tr("No new questions.")
         )
     for q in report.asked:
-        typer.echo(f"\n[{q.severity.value}] {q.text}\n  Why it matters: {q.why_it_matters}")
+        typer.echo(
+            f"\n[{term(q.severity)}] {q.text}\n  "
+            + labelled(tr("Why it matters"), q.why_it_matters)
+        )
     if report.held:
-        typer.echo(f"\n{report.held} more difference(s) will be asked in a later run.")
+        typer.echo(
+            "\n" + tr("{count} more difference(s) will be asked in a later run.", count=report.held)
+        )
     if report.asked:
-        typer.echo("\nAnswer them with `questionme open` or `questionme respond`.")
+        typer.echo("\n" + tr("Answer them with `questionme open` or `questionme respond`."))
 
 
 # --------------------------------------------------------------------------------------
@@ -544,23 +661,23 @@ def plans_add(
     from questionme.schemas import utcnow
 
     if path is not None and not path.expanduser().is_file():
-        _fail(f"{path} is not a file.", 2)
+        _fail(tr("{path} is not a file.", path=path), 2)
     trade = load_trade_settings()
     try:
         cfg = PlanSourceConfig(
             name=name, kind=kind, path=path.expanduser().resolve() if path else None
         )
     except ValidationError as exc:
-        _fail(f"Not added: {exc.errors()[0]['msg']}", 2)
+        _fail(tr("Not added: {reason}", reason=exc.errors()[0]["msg"]), 2)
         return
     others = [p for p in trade.plans if p.name != name]
     save_trade_settings(
         trade.model_copy(update={"plans": [*others, cfg], "last_changed": utcnow()})
     )
-    typer.echo(f"Plan source {name} ({kind}) added.")
+    typer.echo(tr("Plan source {name} ({kind}) added.", name=name, kind=kind))
     if not trade.enabled:
         typer.echo(
-            "Trade reading is off, so it is not read until you run `questionme trades enable`."
+            tr("Trade reading is off, so it is not read until you run `questionme trades enable`.")
         )
 
 
@@ -573,7 +690,7 @@ def plans_remove(name: Annotated[str, typer.Argument()]) -> None:
     save_trade_settings(
         trade.model_copy(update={"plans": [p for p in trade.plans if p.name != name]})
     )
-    typer.echo(f"Removed {name}.")
+    typer.echo(tr("Removed {name}.", name=name))
 
 
 @plans_app.command("validate")
@@ -589,8 +706,12 @@ def plans_validate(
         _fail(str(exc), 2)
         return
     typer.echo(
-        f"{len(bundle.plans)} plan(s), {len(bundle.signals)} signal(s), {len(bundle.notes)} "
-        "note(s)."
+        tr(
+            "{plans} plan(s), {signals} signal(s), {notes} note(s).",
+            plans=len(bundle.plans),
+            signals=len(bundle.signals),
+            notes=len(bundle.notes),
+        )
     )
     for w in bundle.warnings:
         typer.echo(f"  {w}")

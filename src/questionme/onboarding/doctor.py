@@ -49,6 +49,7 @@ NAMES = (
     N_("Notifications"),
     N_("Waiting for you"),
     N_("Watching"),
+    N_("Trade reading"),
 )
 
 
@@ -673,24 +674,26 @@ def _trades(ctx: Context) -> Check:
     """Whether QuestionMe reads the user's trades (off unless they turned it on)."""
     trade = _settings(ctx).trade_settings()
     if not trade.enabled:
-        stored = ""
         from questionme.brokers.store import TradeStore
 
         count = TradeStore.open(ctx.base).counts().fills
-        if count:
-            stored = f"; {count} trade(s) read earlier are still stored"
         return Check(
             "Trade reading",
             "off",
-            f"off: no trades are read{stored}",
+            tr(
+                "off: no trades are read; {count} trade(s) read earlier are still stored",
+                count=count,
+            )
+            if count
+            else tr("off: no trades are read"),
             "questionme trades forget" if count else None,
         )
     active = trade.active_sources()
     if not active:
-        return Check("Trade reading", "warn", "on, but every source is turned off",
+        return Check("Trade reading", "warn", tr("on, but every source is turned off"),
                      "questionme trades status")  # fmt: skip
-    names = ", ".join(f"{s.name} ({s.kind})" for s in active)
-    plans = ", ".join(p.name for p in trade.active_plans()) or "none"
+    names = list_sep().join(f"{s.name} ({s.kind})" for s in active)
+    plans = list_sep().join(p.name for p in trade.active_plans()) or tr("none")
     if any(p.kind != "file" for p in trade.active_plans()):
         from questionme.brokers.plans import plugin_factories
 
@@ -704,16 +707,24 @@ def _trades(ctx: Context) -> Check:
             return Check(
                 "Trade reading",
                 "warn",
-                f"on for {names}; plan source {', '.join(missing)} is not installed in "
-                "QuestionMe's environment, so its plans are not compared (updating QuestionMe "
-                "removes added packages)",
-                "install the package that provides it (docs/brokers.md, Plan sources)",
+                tr(
+                    "on for {names}; plan source {missing} is not installed in QuestionMe's "
+                    "environment, so its plans are not compared (updating QuestionMe removes "
+                    "added packages)",
+                    names=names,
+                    missing=list_sep().join(missing),
+                ),
+                tr("install the package that provides it (docs/brokers.md, Plan sources)"),
             )
     return Check(
         "Trade reading",
         "ok",
-        f"on for {names}; plan sources: {plans}. Read-only; turn off with "
-        "`questionme trades disable`",
+        tr(
+            "on for {names}; plan sources: {plans}. Read-only; turn off with "
+            "`questionme trades disable`",
+            names=names,
+            plans=plans,
+        ),
     )
 
 

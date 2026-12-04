@@ -18,6 +18,7 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
+from questionme.i18n import N_, tr
 from questionme.schemas import QMModel
 
 SourceKind = Literal["file", "webull_mcp", "alpaca_api", "ibkr_flex"]
@@ -38,31 +39,49 @@ DEFAULT_SECRET_NAMES: dict[str, tuple[str, str | None]] = {
     "ibkr_flex": ("IBKR_FLEX_TOKEN", None),
 }
 SECRET_LABELS: dict[str, tuple[str, str | None]] = {
-    "webull_mcp": ("Webull app key", "Webull app secret"),
-    "alpaca_api": ("Alpaca API key id", "Alpaca API secret key"),
-    "ibkr_flex": ("IBKR Flex Web Service token", None),
+    "webull_mcp": (N_("Webull app key"), N_("Webull app secret")),
+    "alpaca_api": (N_("Alpaca API key id"), N_("Alpaca API secret key")),
+    "ibkr_flex": (N_("IBKR Flex Web Service token"), None),
 }
 
 
 def consent_text(kind: str, *, path: str | None = None) -> str:
     """What turning a source on lets QuestionMe read, shown before the user agrees."""
-    common = (
+    common = tr(
         "QuestionMe keeps the trades it reads in its own data folder on this computer "
         "(never in a repository), uses them only to compare your trades with your plans, "
         "and never places, changes or cancels an order. Turn it off with `questionme trades "
         "disable`; delete what it read with `questionme trades forget`."
     )
-    what = {
-        "file": (f"the broker exports at {path}" if path else "the broker exports you import")
-        + " (trades, prices, sizes, times and a masked account number)",
-        "webull_mcp": "your Webull order history, open orders, positions and balances, "
-        "through Webull's official MCP server, using only its read tools",
-        "alpaca_api": "your Alpaca fills and option expirations, assignments and exercises "
-        "(GET /v2/account/activities), with read-only requests",
-        "ibkr_flex": "the Interactive Brokers Flex Query you name, through IBKR's read-only "
-        "Flex Web Service",
-    }[kind]
-    return f"Allow QuestionMe to read {what}? {common}"
+    if kind == "file":
+        ask = (
+            tr(
+                "Allow QuestionMe to read the broker exports at {path} (trades, prices, sizes, "
+                "times and a masked account number)?",
+                path=path,
+            )
+            if path
+            else tr(
+                "Allow QuestionMe to read the broker exports you import (trades, prices, sizes, "
+                "times and a masked account number)?"
+            )
+        )
+    else:
+        ask = {
+            "webull_mcp": lambda: tr(
+                "Allow QuestionMe to read your Webull order history, open orders, positions and "
+                "balances, through Webull's official MCP server, using only its read tools?"
+            ),
+            "alpaca_api": lambda: tr(
+                "Allow QuestionMe to read your Alpaca fills and option expirations, assignments "
+                "and exercises (GET /v2/account/activities), with read-only requests?"
+            ),
+            "ibkr_flex": lambda: tr(
+                "Allow QuestionMe to read the Interactive Brokers Flex Query you name, through "
+                "IBKR's read-only Flex Web Service?"
+            ),
+        }[kind]()
+    return f"{ask} {common}"
 
 
 class TradeSourceConfig(QMModel):

@@ -71,6 +71,7 @@ from questionme.brokers.schema import (
 )
 from questionme.brokers.settings import CheckSettings
 from questionme.config.priorities import Priority, floor, touched
+from questionme.i18n import N_, item_sep, list_sep, tr
 from questionme.present.build import PresentationOut, build_presentation
 from questionme.present.data import DataSources, PresentationError
 from questionme.review.quality import numbers_in, output_numbers, specificity_problems
@@ -113,14 +114,16 @@ CHECK_PREFIX = "trades."
 PROVIDER = "questionme"
 MODEL = "trade-check"
 LOCATOR_SCHEME = "trades:"
-WHY_TOOLS_CANNOT = (
+WHY_TOOLS_CANNOT = N_(
     "QuestionMe can see what was filled and what was planned, but not why the trade was made this "
     "way; only you know that."
 )
 
 
 # --------------------------------------------------------------------------------------
-# Formatting (code writes every number; each one is an output of the calculation)
+# Formatting (code writes every number; each one is an output of the calculation). Every
+# text goes through ``tr``: the check runs inside ``use_language`` with the question
+# language, so a question reads in the language its user set.
 # --------------------------------------------------------------------------------------
 
 
@@ -138,15 +141,17 @@ def _usd(value: float | Decimal | None) -> str:
 
 def _when(dt: datetime, time_known: bool = True) -> str:
     local = dt.astimezone(MARKET_TZ)
-    return local.strftime("%Y-%m-%d %H:%M ET") if time_known else local.strftime("%Y-%m-%d")
+    if not time_known:
+        return local.strftime("%Y-%m-%d")
+    return tr("{moment} ET", moment=local.strftime("%Y-%m-%d %H:%M"))
 
 
 def _contract(instrument: Instrument) -> str:
-    return instrument.describe()
+    return instrument.shown()
 
 
 def _verb(side: Side) -> str:
-    return "bought" if side is Side.BUY else "sold"
+    return tr("bought") if side is Side.BUY else tr("sold")
 
 
 def _after(out: dict[str, Any]) -> str:
@@ -155,38 +160,56 @@ def _after(out: dict[str, Any]) -> str:
     minutes = out.get("minutes_after_deadline")
     if minutes is None:
         days = out.get("days_after_deadline")
+        if days == 1:
+            return tr("{count} day after", count=_num(days))
         if days:
-            return f"{_num(days)} {'day' if days == 1 else 'days'} after"
-        return "on a day after"
+            return tr("{count} days after", count=_num(days))
+        return tr("on a day after")
     if minutes >= 120 and out.get("hours_after_deadline") is not None:
-        return f"{_num(out['hours_after_deadline'])} hours after"
-    return f"{_num(minutes)} minutes after"
+        return tr("{count} hours after", count=_num(out["hours_after_deadline"]))
+    return tr("{count} minutes after", count=_num(minutes))
 
 
 def _still_open(quantity: float | Decimal, instrument: Instrument) -> str:
     """``1 contract is still open`` or ``30 shares are still open``."""
     one = Decimal(str(quantity)) == 1
+    count = _num(quantity)
     if instrument.is_option:
-        unit = "contract is" if one else "contracts are"
-    else:
-        unit = "share is" if one else "shares are"
-    return f"{_num(quantity)} {unit} still open"
+        if one:
+            return tr("{count} contract is still open", count=count)
+        return tr("{count} contracts are still open", count=count)
+    if one:
+        return tr("{count} share is still open", count=count)
+    return tr("{count} shares are still open", count=count)
 
 
 def _units(quantity: float | Decimal, instrument: Instrument) -> str:
     """``2 contracts`` or ``30 shares``."""
     one = Decimal(str(quantity)) == 1
+    count = _num(quantity)
     if instrument.is_option:
-        return f"{_num(quantity)} {'contract' if one else 'contracts'}"
-    return f"{_num(quantity)} {'share' if one else 'shares'}"
+        return tr("{count} contract", count=count) if one else tr("{count} contracts", count=count)
+    return tr("{count} share", count=count) if one else tr("{count} shares", count=count)
 
 
 def _sized(quantity: float | Decimal, instrument: Instrument) -> str:
     """``2 contracts of the NKE 2027-01-15 $35.00 put`` or ``30 NKE shares``."""
+    count = _num(quantity)
     if instrument.is_option:
-        unit = "contract" if Decimal(str(quantity)) == 1 else "contracts"
-        return f"{_num(quantity)} {unit} of the {_contract(instrument)}"
-    return f"{_num(quantity)} {_contract(instrument)}"
+        values = {"count": count, "contract": _contract(instrument)}
+        if Decimal(str(quantity)) == 1:
+            return tr("{count} contract of the {contract}", **values)
+        return tr("{count} contracts of the {contract}", **values)
+    if instrument.asset_class is AssetClass.STOCK:
+        return tr("{count} {symbol} shares", count=count, symbol=instrument.symbol)
+    return f"{count} {_contract(instrument)}"
+
+
+def _listed(parts: Sequence[str]) -> str:
+    """``a, b and c`` (``a、b 和 c``)."""
+    if len(parts) <= 1:
+        return "".join(parts)
+    return tr("{items} and {last}", items=list_sep().join(parts[:-1]), last=parts[-1])
 
 
 # --------------------------------------------------------------------------------------
@@ -444,13 +467,16 @@ def _differences(out: dict[str, Any]) -> list[str]:
     planned = out["planned"]
     for name in out["contract_differences"]:
         if name == "strike":
-            parts.append(f"the {_usd(out['plan_strike'])} strike")
+            parts.append(tr("the {strike} strike", strike=_usd(out["plan_strike"])))
         elif name == "expiry":
-            parts.append(f"the {out['plan_expiry']} expiry")
+            parts.append(tr("the {expiry} expiry", expiry=out["plan_expiry"]))
         elif name == "right":
-            parts.append(f"a {planned['right']}" if planned["right"] else "shares")
+            right = planned["right"]
+            parts.append(
+                tr("a call") if right == "call" else tr("a put") if right else tr("shares")
+            )
         elif name == "side":
-            parts.append("a purchase" if planned["side"] == "buy" else "a sale")
+            parts.append(tr("a purchase") if planned["side"] == "buy" else tr("a sale"))
     return parts
 
 
@@ -471,23 +497,30 @@ def entry_issues(
     issues: list[Issue] = []
     inst = position.instrument
     if added == "held":
-        what = f"added to the {_contract(inst)} to hold {_units(out['fill_quantity'], inst)}"
+        what = tr(
+            "added to the {contract} to hold {units}",
+            contract=_contract(inst),
+            units=_units(out["fill_quantity"], inst),
+        )
+    elif added == "add":
+        what = tr("added {sized}", sized=_sized(out["fill_quantity"], inst))
     else:
-        verb = "added" if added == "add" else _verb(position.side)
-        what = f"{verb} {_sized(out['fill_quantity'], inst)}"
+        # The verb comes first in both languages (``bought 2 contracts``, ``买入 2 张``).
+        what = f"{_verb(position.side)} {_sized(out['fill_quantity'], inst)}"
     if together:
-        what += " in a multi-leg order"
-    when = _when(position.opened_at, position.time_known)
+        what = tr("{what} in a multi-leg order", what=what)
+    v: dict[str, Any] = {
+        "what": what,
+        "when": _when(position.opened_at, position.time_known),
+        "symbol": inst.symbol,
+        "contract": _contract(inst),
+    }
     common = {"position": position, "plan": plan, "signal": signal, "note": note}
-    plan_from = f"the {plan.source} plan" if plan else ""
     if plan is not None:
+        v["plan"] = tr("the {source} plan", source=plan.source)
         diffs = _differences(out)
         if diffs:
-            listed = (
-                " and ".join(diffs)
-                if len(diffs) <= 2
-                else ", ".join(diffs[:-1]) + " and " + diffs[-1]
-            )
+            v["listed"] = _listed(diffs)
             issues.append(
                 Issue(
                     check="contract_differs",
@@ -495,20 +528,27 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.EXECUTION, QuestionCategory.LOGIC_FLAW],
                     domains=[Domain.DERIVATIVES, Domain.MICROSTRUCTURE_EXECUTION],
-                    statement=f"The position differs from {plan_from}, which named {listed}.",
-                    finding=f"On {when} you {what}, but {plan_from} named {listed}.",
-                    question=f"On {when} you {what}, but {plan_from} named {listed}: was the "
-                    "change deliberate, and does the plan's reasoning still hold for the contract "
-                    "you hold?",
-                    why="A different strike, expiry or side changes the break-even, the odds and "
-                    "the time the trade has to work, so the plan's thesis and sizing may no "
-                    "longer describe the position you actually hold.",
-                    resolve="Say whether the change was deliberate and why; if it was a slip, "
-                    "decide whether to fix the position or update the plan.",
+                    statement=tr("The position differs from {plan}, which named {listed}.", **v),
+                    finding=tr("On {when} you {what}, but {plan} named {listed}.", **v),
+                    question=tr(
+                        "On {when} you {what}, but {plan} named {listed}: was the change "
+                        "deliberate, and does the plan's reasoning still hold for the contract "
+                        "you hold?",
+                        **v,
+                    ),
+                    why=tr(
+                        "A different strike, expiry or side changes the break-even, the odds and "
+                        "the time the trade has to work, so the plan's thesis and sizing may no "
+                        "longer describe the position you actually hold."
+                    ),
+                    resolve=tr(
+                        "Say whether the change was deliberate and why; if it was a slip, "
+                        "decide whether to fix the position or update the plan."
+                    ),
                     figures=[
-                        ("Strike filled", "fill_strike"),
-                        ("Strike planned", "plan_strike"),
-                        ("Expiry difference (days)", "expiry_difference_days"),
+                        (N_("Strike filled"), "fill_strike"),
+                        (N_("Strike planned"), "plan_strike"),
+                        (N_("Expiry difference (days)"), "expiry_difference_days"),
                     ],
                     present=True,
                     **common,
@@ -518,11 +558,36 @@ def entry_issues(
             bigger = (out["quantity_difference"] or 0) > 0
             pct = abs(out["quantity_difference_pct"] or 0)
             sev = Severity.HIGH if bigger and pct >= 50 else Severity.MEDIUM
-            cost = (
-                f" and cost {_usd(out['position_cost'])}"
-                if out["position_cost"] is not None
-                else ""
-            )
+            v |= {"planned": _num(out["plan_quantity"]), "pct": _num(pct)}
+            if bigger:
+                finding = tr(
+                    "On {when} you {what}; {plan} sized it at {planned} ({pct}% more).", **v
+                )
+                question = tr(
+                    "You {what} on {when} where {plan} sized it at {planned} ({pct}% more): "
+                    "what led to the larger size?",
+                    **v,
+                )
+                why = tr(
+                    "Size sets how much the trade can lose; a larger position than planned "
+                    "puts more of the budget at risk than the plan accepted."
+                )
+            else:
+                finding = tr(
+                    "On {when} you {what}; {plan} sized it at {planned} ({pct}% fewer).", **v
+                )
+                question = tr(
+                    "You {what} on {when} where {plan} sized it at {planned} ({pct}% fewer): "
+                    "what led to the smaller size?",
+                    **v,
+                )
+                why = tr(
+                    "A smaller position than planned limits what the trade can earn, so "
+                    "its result will not show whether the plan works at the size it was meant "
+                    "for."
+                )
+            if out["position_cost"] is not None:
+                finding += tr(" It cost {cost}.", cost=_usd(out["position_cost"]))
             issues.append(
                 Issue(
                     check="off_size",
@@ -530,34 +595,32 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.RISK, QuestionCategory.EXECUTION],
                     domains=[Domain.PORTFOLIO_RISK],
-                    statement=f"The position's size differs from {plan_from}'s by more than the "
-                    "tolerance.",
-                    finding=f"On {when} you {what}; {plan_from} sized it at "
-                    f"{_num(out['plan_quantity'])} ({_num(pct)}% "
-                    f"{'more' if bigger else 'fewer'}){cost}.",
-                    question=f"You {what} on {when} where {plan_from} sized it at "
-                    f"{_num(out['plan_quantity'])} ({_num(pct)}% {'more' if bigger else 'fewer'}): "
-                    f"what led to the {'larger' if bigger else 'smaller'} size?",
-                    why=(
-                        "Size sets how much the trade can lose; a larger position than planned "
-                        "puts more of the budget at risk than the plan accepted."
-                        if bigger
-                        else "A smaller position than planned limits what the trade can earn, so "
-                        "its result will not show whether the plan works at the size it was meant "
-                        "for."
+                    statement=tr(
+                        "The position's size differs from {plan}'s by more than the tolerance.",
+                        **v,
                     ),
-                    resolve="Say why the size changed, and whether the plan's sizing rule should "
-                    "change or the position should be resized.",
+                    finding=finding,
+                    question=question,
+                    why=why,
+                    resolve=tr(
+                        "Say why the size changed, and whether the plan's sizing rule should "
+                        "change or the position should be resized."
+                    ),
                     figures=[
-                        ("Filled quantity", "fill_quantity"),
-                        ("Planned quantity", "plan_quantity"),
-                        ("Difference (%)", "quantity_difference_pct"),
+                        (N_("Filled quantity"), "fill_quantity"),
+                        (N_("Planned quantity"), "plan_quantity"),
+                        (N_("Difference (%)"), "quantity_difference_pct"),
                     ],
                     present=True,
                     **common,
                 )
             )
         if out["over_max_cost"] and not out["size_off_plan"]:
+            v |= {
+                "cost": _usd(out["position_cost"]),
+                "excess": _usd(out["max_cost_excess"]),
+                "maximum": _usd(out["plan_max_cost"]),
+            }
             issues.append(
                 Issue(
                     check="over_budget",
@@ -565,22 +628,30 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.RISK],
                     domains=[Domain.PORTFOLIO_RISK],
-                    statement=f"The position cost more than {plan_from}'s maximum.",
-                    finding=f"The {_contract(inst)} opened on {when} cost "
-                    f"{_usd(out['position_cost'])}, {_usd(out['max_cost_excess'])} over the "
-                    f"{_usd(out['plan_max_cost'])} maximum of {plan_from}.",
-                    question=f"The {_contract(inst)} you opened on {when} cost "
-                    f"{_usd(out['position_cost'])}, {_usd(out['max_cost_excess'])} over the "
-                    f"{_usd(out['plan_max_cost'])} maximum of {plan_from}: was going over the "
-                    "budget a decision?",
-                    why="The maximum cost is the most the plan was willing to lose on this trade, "
-                    "so going over it means a full loss would cost more than your budget allowed.",
-                    resolve="Say whether the extra cost was intended; if not, decide whether to "
-                    "trim the position back to the plan's budget.",
+                    statement=tr("The position cost more than {plan}'s maximum.", **v),
+                    finding=tr(
+                        "The {contract} opened on {when} cost {cost}, {excess} over the {maximum} "
+                        "maximum of {plan}.",
+                        **v,
+                    ),
+                    question=tr(
+                        "The {contract} you opened on {when} cost {cost}, {excess} over the "
+                        "{maximum} maximum of {plan}: was going over the budget a decision?",
+                        **v,
+                    ),
+                    why=tr(
+                        "The maximum cost is the most the plan was willing to lose on this trade, "
+                        "so going over it means a full loss would cost more than your budget "
+                        "allowed."
+                    ),
+                    resolve=tr(
+                        "Say whether the extra cost was intended; if not, decide whether to "
+                        "trim the position back to the plan's budget."
+                    ),
                     figures=[
-                        ("Position cost", "position_cost"),
-                        ("Plan's maximum cost", "plan_max_cost"),
-                        ("Over by", "max_cost_excess"),
+                        (N_("Position cost"), "position_cost"),
+                        (N_("Plan's maximum cost"), "plan_max_cost"),
+                        (N_("Over by"), "max_cost_excess"),
                     ],
                     present=True,
                     **common,
@@ -588,7 +659,47 @@ def entry_issues(
             )
         if out["price_outside_range"]:
             buy = position.side is Side.BUY
-            edge = "plan_price_high" if buy else "plan_price_low"
+            v |= {
+                "price": _usd(out["average_price"]),
+                "beyond": _usd(out["price_beyond_range"]),
+                "pct": _num(out["price_beyond_range_pct"]),
+                "edge": _usd(out["plan_price_high" if buy else "plan_price_low"]),
+                "given_up": _usd(out["extra_cost"]),
+            }
+            if buy:
+                finding = tr(
+                    "You {what} on {when} at {price}, {beyond} a share ({pct}%) above the top of "
+                    "{plan}'s range ({edge}).",
+                    **v,
+                )
+                question = tr(
+                    "You {what} on {when} at {price}, {pct}% above the top of {plan}'s range at "
+                    "{edge}: what made it worth paying that price instead of waiting?",
+                    **v,
+                )
+                why = tr(
+                    "Paying more than the plan allowed gave up {given_up} on this trade and "
+                    "lowers its expected return; if it happens often, real results will trail "
+                    "the plan's record.",
+                    **v,
+                )
+            else:
+                finding = tr(
+                    "You {what} on {when} at {price}, {beyond} a share ({pct}%) below the bottom "
+                    "of {plan}'s range ({edge}).",
+                    **v,
+                )
+                question = tr(
+                    "You {what} on {when} at {price}, {pct}% below the bottom of {plan}'s range "
+                    "at {edge}: what made it worth accepting that price instead of waiting?",
+                    **v,
+                )
+                why = tr(
+                    "Selling for less than the plan allowed gave up {given_up} on this trade and "
+                    "lowers its expected return; if it happens often, real results will trail "
+                    "the plan's record.",
+                    **v,
+                )
             issues.append(
                 Issue(
                     check="price_outside",
@@ -596,27 +707,22 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.EXECUTION],
                     domains=[Domain.MICROSTRUCTURE_EXECUTION],
-                    statement=f"The fill price is outside {plan_from}'s price range by more than "
-                    "the tolerance.",
-                    finding=f"You {what} on {when} at {_usd(out['average_price'])}, "
-                    f"{_usd(out['price_beyond_range'])} a share "
-                    f"({_num(out['price_beyond_range_pct'])}%) "
-                    f"{'above the top' if buy else 'below the bottom'} of {plan_from}'s range "
-                    f"({_usd(out[edge])}).",
-                    question=f"You {what} on {when} at {_usd(out['average_price'])}, "
-                    f"{_num(out['price_beyond_range_pct'])}% "
-                    f"{'above the top' if buy else 'below the bottom'} of {plan_from}'s range at "
-                    f"{_usd(out[edge])}: what made it worth {'paying' if buy else 'accepting'} "
-                    "that price instead of waiting?",
-                    why=f"{'Paying more' if buy else 'Selling for less'} than the plan allowed "
-                    f"gave up {_usd(out['extra_cost'])} on this trade and lowers its expected "
-                    "return; if it happens often, real results will trail the plan's record.",
-                    resolve="Say why the price was accepted, and whether the plan's range is too "
-                    "tight or the order should have waited.",
+                    statement=tr(
+                        "The fill price is outside {plan}'s price range by more than the "
+                        "tolerance.",
+                        **v,
+                    ),
+                    finding=finding,
+                    question=question,
+                    why=why,
+                    resolve=tr(
+                        "Say why the price was accepted, and whether the plan's range is too "
+                        "tight or the order should have waited."
+                    ),
                     figures=[
-                        ("Fill price", "average_price"),
-                        ("Beyond the plan's range (per share)", "price_beyond_range"),
-                        ("Given up against the plan", "extra_cost"),
+                        (N_("Fill price"), "average_price"),
+                        (N_("Beyond the plan's range (per share)"), "price_beyond_range"),
+                        (N_("Given up against the plan"), "extra_cost"),
                     ],
                     present=True,
                     **common,
@@ -625,7 +731,7 @@ def entry_issues(
         if out["entered_late"]:
             deadline = plan.valid_until
             assert deadline is not None
-            late = _after(out)
+            v |= {"late": _after(out), "deadline": _when(deadline)}
             issues.append(
                 Issue(
                     check="entered_late",
@@ -633,19 +739,27 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.TIMING],
                     domains=[Domain.MICROSTRUCTURE_EXECUTION],
-                    statement=f"The position was opened after {plan_from}'s deadline.",
-                    finding=f"You {what} on {when}, {late} {plan_from}'s deadline of "
-                    f"{_when(deadline)}.",
-                    question=f"You {what} on {when}, {late} {plan_from}'s deadline of "
-                    f"{_when(deadline)}: had the setup the plan was based on changed by then?",
-                    why="A plan's deadline marks when its prices and odds stop applying, so a "
-                    "late entry may rest on stale signals with a worse risk to reward than "
-                    "planned.",
-                    resolve="Say why the entry came late and whether the plan still held at that "
-                    "time; if not, decide whether to keep the position.",
+                    statement=tr("The position was opened after {plan}'s deadline.", **v),
+                    finding=tr(
+                        "You {what} on {when}, {late} {plan}'s deadline of {deadline}.", **v
+                    ),
+                    question=tr(
+                        "You {what} on {when}, {late} {plan}'s deadline of {deadline}: had the "
+                        "setup the plan was based on changed by then?",
+                        **v,
+                    ),
+                    why=tr(
+                        "A plan's deadline marks when its prices and odds stop applying, so a "
+                        "late entry may rest on stale signals with a worse risk to reward than "
+                        "planned."
+                    ),
+                    resolve=tr(
+                        "Say why the entry came late and whether the plan still held at that "
+                        "time; if not, decide whether to keep the position."
+                    ),
                     figures=[
-                        ("Minutes after the deadline", "minutes_after_deadline"),
-                        ("Days after the deadline", "days_after_deadline"),
+                        (N_("Minutes after the deadline"), "minutes_after_deadline"),
+                        (N_("Days after the deadline"), "days_after_deadline"),
                     ],
                     **common,
                 )
@@ -653,6 +767,7 @@ def entry_issues(
         if out["entered_early"]:
             start = plan.valid_from
             assert start is not None
+            v["start"] = _when(start)
             issues.append(
                 Issue(
                     check="entered_early",
@@ -660,22 +775,32 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.TIMING],
                     domains=[Domain.MICROSTRUCTURE_EXECUTION],
-                    statement=f"The position was opened before {plan_from} was valid.",
-                    finding=f"You {what} on {when}, before {plan_from} became valid at "
-                    f"{_when(start)}.",
-                    question=f"You {what} on {when}, before {plan_from} became valid at "
-                    f"{_when(start)}: what made this trade worth entering before the plan's "
-                    "start?",
-                    why="A plan that is not yet valid may still be waiting on a check or an "
-                    "event, so entering early can take on risk the plan was waiting to rule out.",
-                    resolve="Say what you knew that made the early entry safe, or tighten the "
-                    "rule.",
-                    figures=[("Hours before the plan was valid", "hours_before_start")],
+                    statement=tr("The position was opened before {plan} was valid.", **v),
+                    finding=tr("You {what} on {when}, before {plan} became valid at {start}.", **v),
+                    question=tr(
+                        "You {what} on {when}, before {plan} became valid at {start}: what made "
+                        "this trade worth entering before the plan's start?",
+                        **v,
+                    ),
+                    why=tr(
+                        "A plan that is not yet valid may still be waiting on a check or an "
+                        "event, so entering early can take on risk the plan was waiting to rule "
+                        "out."
+                    ),
+                    resolve=tr(
+                        "Say what you knew that made the early entry safe, or tighten the rule."
+                    ),
+                    figures=[(N_("Hours before the plan was valid"), "hours_before_start")],
                     **common,
                 )
             )
         if plan.status in ("blocked", "cancelled"):
-            because = f" ({'; '.join(plan.blocked_by[:3])})" if plan.blocked_by else ""
+            blocked = plan.status == "blocked"
+            v["because"] = (
+                tr(" ({detail})", detail=item_sep().join(plan.blocked_by[:3]))
+                if plan.blocked_by
+                else ""
+            )
             issues.append(
                 Issue(
                     check="plan_blocked",
@@ -683,17 +808,40 @@ def entry_issues(
                     kind=HypothesisKind.CONTRADICTION,
                     categories=[QuestionCategory.PROCESS, QuestionCategory.RISK],
                     domains=[Domain.GAME_THEORY_BEHAVIOR],
-                    statement=f"The position was opened although {plan_from} was {plan.status}.",
-                    finding=f"You {what} on {when} although {plan_from} was marked "
-                    f"{plan.status}{because}.",
-                    question=f"You {what} on {when} although {plan_from} was marked "
-                    f"{plan.status}{because}: what told you the reason for the block no longer "
-                    "applied?",
-                    why=f"A {plan.status} plan means its own checks said not to trade it, so this "
-                    "position may carry the very risk the block was there to avoid.",
-                    resolve="Say why you traded it anyway; if the block was wrong, fix what set "
-                    "it.",
-                    figures=[("Filled quantity", "fill_quantity")],
+                    statement=tr("The position was opened although {plan} was blocked.", **v)
+                    if blocked
+                    else tr("The position was opened although {plan} was cancelled.", **v),
+                    finding=tr(
+                        "You {what} on {when} although {plan} was marked blocked{because}.", **v
+                    )
+                    if blocked
+                    else tr(
+                        "You {what} on {when} although {plan} was marked cancelled{because}.", **v
+                    ),
+                    question=tr(
+                        "You {what} on {when} although {plan} was marked blocked{because}: what "
+                        "told you the reason for the block no longer applied?",
+                        **v,
+                    )
+                    if blocked
+                    else tr(
+                        "You {what} on {when} although {plan} was marked cancelled{because}: "
+                        "what told you the reason for the block no longer applied?",
+                        **v,
+                    ),
+                    why=tr(
+                        "A blocked plan means its own checks said not to trade it, so this "
+                        "position may carry the very risk the block was there to avoid."
+                    )
+                    if blocked
+                    else tr(
+                        "A cancelled plan means its own checks said not to trade it, so this "
+                        "position may carry the very risk the block was there to avoid."
+                    ),
+                    resolve=tr(
+                        "Say why you traded it anyway; if the block was wrong, fix what set it."
+                    ),
+                    figures=[(N_("Filled quantity"), "fill_quantity")],
                     **common,
                 )
             )
@@ -705,27 +853,67 @@ def entry_issues(
                 kind=HypothesisKind.BLIND_SPOT,
                 categories=[QuestionCategory.PROCESS, QuestionCategory.MISSING_CONTEXT],
                 domains=[Domain.GAME_THEORY_BEHAVIOR],
-                statement="The position matches no plan, pick or instruction from any plan source.",
-                finding=f"You {what} on {when}, and no plan source has a plan for {inst.symbol} "
-                "around then.",
-                question=f"You {what} on {when} with no plan for {inst.symbol} in any plan source: "
-                "what was the reason for this trade, and should it be written down as a plan?",
-                why="A trade without a plan has no target, exit or size rule to hold it to, so "
-                "its result cannot be judged and the same impulse may repeat unnoticed.",
-                resolve="Say why you took the trade; add it as a plan (with an exit) if you mean "
-                "to keep it.",
-                figures=[("Filled quantity", "fill_quantity"), ("Position cost", "position_cost")],
+                statement=tr(
+                    "The position matches no plan, pick or instruction from any plan source."
+                ),
+                finding=tr(
+                    "You {what} on {when}, and no plan source has a plan for {symbol} around then.",
+                    **v,
+                ),
+                question=tr(
+                    "You {what} on {when} with no plan for {symbol} in any plan source: what was "
+                    "the reason for this trade, and should it be written down as a plan?",
+                    **v,
+                ),
+                why=tr(
+                    "A trade without a plan has no target, exit or size rule to hold it to, so "
+                    "its result cannot be judged and the same impulse may repeat unnoticed."
+                ),
+                resolve=tr(
+                    "Say why you took the trade; add it as a plan (with an exit) if you mean to "
+                    "keep it."
+                ),
+                figures=[
+                    (N_("Filled quantity"), "fill_quantity"),
+                    (N_("Position cost"), "position_cost"),
+                ],
                 **common,
             )
         )
     bet = None if covered else position_bet(position, plan, together)
     if signal is not None and bet is not None and _conflicts(bet, signal):
+        v |= {
+            "bet": _direction(bet),
+            "direction": _direction(signal.direction),
+            "source": signal.source,
+        }
         if position.time_known and out.get("hours_after_signal") is not None:
-            after = f"{_num(out['hours_after_signal'])} hours after"
-            signal_figures = [("Hours after the signal", "hours_after_signal")]
+            v["hours"] = _num(out["hours_after_signal"])
+            finding = tr(
+                "You {what} on {when}, a {bet} bet, {hours} hours after a {direction} signal on "
+                "{symbol} from {source}.",
+                **v,
+            )
+            question = tr(
+                "You {what} on {when}, a {bet} bet, {hours} hours after a {direction} signal on "
+                "{symbol} from {source}: what did you see that outweighed the signal?",
+                **v,
+            )
+            signal_figures = [(N_("Hours after the signal"), "hours_after_signal")]
         else:  # only the day is known: no hours to count
-            after = f"on a day when the latest signal ({_when(signal.at)}) was"
-            signal_figures = [("Filled quantity", "fill_quantity")]
+            v["signal_day"] = _when(signal.at)
+            finding = tr(
+                "You {what} on {when}, a {bet} bet, on a day when the latest signal "
+                "({signal_day}) was a {direction} signal on {symbol} from {source}.",
+                **v,
+            )
+            question = tr(
+                "You {what} on {when}, a {bet} bet, on a day when the latest signal "
+                "({signal_day}) was a {direction} signal on {symbol} from {source}: what did "
+                "you see that outweighed the signal?",
+                **v,
+            )
+            signal_figures = [(N_("Filled quantity"), "fill_quantity")]
         issues.append(
             Issue(
                 check="against_signal",
@@ -733,18 +921,21 @@ def entry_issues(
                 kind=HypothesisKind.CONTRADICTION,
                 categories=[QuestionCategory.RISK, QuestionCategory.LOGIC_FLAW],
                 domains=[Domain.GAME_THEORY_BEHAVIOR, Domain.FLOWS_SENTIMENT_POSITIONING],
-                statement=f"The position bets {bet} against the latest {signal.direction} signal "
-                f"on {inst.symbol}.",
-                finding=f"You {what} on {when}, a {bet} bet, {after} a {signal.direction} "
-                f"signal on {inst.symbol} from {signal.source}.",
-                question=f"You {what} on {when}, a {bet} bet, {after} a {signal.direction} "
-                f"signal on {inst.symbol} from {signal.source}: what did you see that outweighed "
-                "the signal?",
-                why="Trading against your own signal means either the signal is wrong and should "
-                "be fixed, or this position bets on something the signal says will not happen; "
-                "either way money is at risk on one of them.",
-                resolve="Say why you went against the signal; if the signal was wrong, note what "
-                "it missed.",
+                statement=tr(
+                    "The position bets {bet} against the latest {direction} signal on {symbol}.",
+                    **v,
+                ),
+                finding=finding,
+                question=question,
+                why=tr(
+                    "Trading against your own signal means either the signal is wrong and should "
+                    "be fixed, or this position bets on something the signal says will not "
+                    "happen; either way money is at risk on one of them."
+                ),
+                resolve=tr(
+                    "Say why you went against the signal; if the signal was wrong, note what it "
+                    "missed."
+                ),
                 figures=signal_figures,
                 **common,
             )
@@ -757,19 +948,34 @@ def entry_issues(
                 kind=HypothesisKind.BLIND_SPOT,
                 categories=[QuestionCategory.PROCESS, QuestionCategory.MISSING_CONTEXT],
                 domains=[Domain.GAME_THEORY_BEHAVIOR],
-                statement=f"There is no journal note on {inst.symbol} around the entry.",
-                finding=f"No journal note mentions {inst.symbol} near {when}, when you {what}.",
-                question=f"No journal note mentions {inst.symbol} around {when}, when you {what}: "
-                "what was the reasoning, so it can be checked against the result later?",
-                why="Without a note written at the time, the reasoning behind this trade cannot "
-                "be compared with its outcome later, which hides whether the edge is real.",
-                resolve="Write a short note on why you took the trade and what would prove it "
-                "wrong.",
-                figures=[("Filled quantity", "fill_quantity")],
+                statement=tr("There is no journal note on {symbol} around the entry.", **v),
+                finding=tr("No journal note mentions {symbol} near {when}, when you {what}.", **v),
+                question=tr(
+                    "No journal note mentions {symbol} around {when}, when you {what}: what was "
+                    "the reasoning, so it can be checked against the result later?",
+                    **v,
+                ),
+                why=tr(
+                    "Without a note written at the time, the reasoning behind this trade cannot "
+                    "be compared with its outcome later, which hides whether the edge is real."
+                ),
+                resolve=tr(
+                    "Write a short note on why you took the trade and what would prove it wrong."
+                ),
+                figures=[(N_("Filled quantity"), "fill_quantity")],
                 **common,
             )
         )
     return issues
+
+
+def _direction(value: str) -> str:
+    """``bullish``, ``bearish`` or ``neutral`` in the current language."""
+    return {
+        "bullish": lambda: tr("bullish"),
+        "bearish": lambda: tr("bearish"),
+        "neutral": lambda: tr("neutral"),
+    }.get(value, lambda: value)()
 
 
 def exit_issues(
@@ -777,15 +983,25 @@ def exit_issues(
 ) -> list[Issue]:
     issues: list[Issue] = []
     inst = position.instrument
-    plan_from = f"the {plan.source} exit plan"
     deadline = plan.valid_until
     common = {"position": position, "plan": plan, "calc_key": "exit"}
-    contract = _contract(inst) + (" with the plan's other legs" if len(plan.legs) > 1 else "")
+    v: dict[str, Any] = {
+        "plan": tr("the {source} exit plan", source=plan.source),
+        "Plan": tr("The {source} exit plan", source=plan.source),
+        "contract": _contract(inst)
+        if len(plan.legs) <= 1
+        else tr("{contract} with the plan's other legs", contract=_contract(inst)),
+    }
     ended_by = position.closed_by if position.closed_at is not None else None
     by_event = ended_by not in (None, FillEvent.TRADE) and not any(
         f.event is FillEvent.TRADE for f in position.exits
     )
     if position.closed_at is None and deadline is not None and out["entered_late"]:
+        v |= {
+            "deadline": _when(deadline),
+            "still_open": _still_open(out["fill_quantity"], inst),
+            "late": _after(out),
+        }
         issues.append(
             Issue(
                 check="exit_not_done",
@@ -793,37 +1009,46 @@ def exit_issues(
                 kind=HypothesisKind.CONTRADICTION,
                 categories=[QuestionCategory.TIMING, QuestionCategory.EXECUTION],
                 domains=[Domain.PORTFOLIO_RISK],
-                statement=f"{plan_from.capitalize()}'s deadline passed and the position is still "
-                "open.",
-                finding=f"{plan_from.capitalize()} said to close the {contract} by "
-                f"{_when(deadline)}; {_still_open(out['fill_quantity'], inst)}, "
-                f"{_after(out)} it.",
-                question=f"{plan_from.capitalize()} said to close the {contract} by "
-                f"{_when(deadline)}, and {_still_open(out['fill_quantity'], inst)} "
-                f"{_after(out)} it: is holding it a decision, or was the exit missed?",
-                why="An exit plan exists to cap a loss or take a gain at a set time, so holding "
-                "past it leaves the position exposed to the moves the plan meant to step away "
-                "from.",
-                resolve="Close the position, or say why holding it is better than the plan's exit.",
+                statement=tr("{Plan}'s deadline passed and the position is still open.", **v),
+                finding=tr(
+                    "{Plan} said to close the {contract} by {deadline}; {still_open}, {late} it.",
+                    **v,
+                ),
+                question=tr(
+                    "{Plan} said to close the {contract} by {deadline}, and {still_open} {late} "
+                    "it: is holding it a decision, or was the exit missed?",
+                    **v,
+                ),
+                why=tr(
+                    "An exit plan exists to cap a loss or take a gain at a set time, so holding "
+                    "past it leaves the position exposed to the moves the plan meant to step away "
+                    "from."
+                ),
+                resolve=tr(
+                    "Close the position, or say why holding it is better than the plan's exit."
+                ),
                 figures=[
-                    ("Still open", "fill_quantity"),
-                    ("Minutes past the deadline", "minutes_after_deadline"),
+                    (N_("Still open"), "fill_quantity"),
+                    (N_("Minutes past the deadline"), "minutes_after_deadline"),
                 ],
                 **common,
             )
         )
     elif by_event and deadline is not None and out["entered_late"]:
         assert position.closed_at is not None
-        how = (
-            "reached its expiry"
-            if position.expired_at is not None and position.open_quantity > 0
-            else {
-                FillEvent.EXPIRATION: "expired",
-                FillEvent.ASSIGNMENT: "was assigned",
-                FillEvent.EXERCISE: "was exercised",
-            }.get(ended_by or FillEvent.EXPIRATION, "ended")
-        )
-        ended = _when(position.closed_at, time_known=False)
+        v |= {
+            "deadline": _when(deadline),
+            "ended": _when(position.closed_at, time_known=False),
+            "late": _after(out),
+        }
+        if position.expired_at is not None and position.open_quantity > 0:
+            v["how"] = tr("reached its expiry")
+        else:
+            v["how"] = {
+                FillEvent.EXPIRATION: lambda: tr("expired"),
+                FillEvent.ASSIGNMENT: lambda: tr("was assigned"),
+                FillEvent.EXERCISE: lambda: tr("was exercised"),
+            }.get(ended_by or FillEvent.EXPIRATION, lambda: tr("ended"))()
         issues.append(
             Issue(
                 check="exit_not_done",
@@ -831,29 +1056,57 @@ def exit_issues(
                 kind=HypothesisKind.CONTRADICTION,
                 categories=[QuestionCategory.TIMING, QuestionCategory.EXECUTION],
                 domains=[Domain.PORTFOLIO_RISK, Domain.DERIVATIVES],
-                statement=f"{plan_from.capitalize()}'s deadline passed and the position was held "
-                f"until it {how}.",
-                finding=f"{plan_from.capitalize()} said to close the {contract} by "
-                f"{_when(deadline)}; it was held until it {how} on {ended}, {_after(out)} the "
-                "deadline.",
-                question=f"{plan_from.capitalize()} said to close the {contract} by "
-                f"{_when(deadline)}, but it was held until it {how} on {ended}: was holding it "
-                "a decision, or was the exit missed?",
-                why="An exit plan that closes before expiry steps away from the last days, when "
-                "an option's value can swing to nothing or into an assignment; holding through "
-                "them took on the risk the plan meant to avoid.",
-                resolve="Say whether holding to the end was a decision; if the exit was missed, "
-                "note what would have caught it.",
+                statement=tr(
+                    "{Plan}'s deadline passed and the position was held until it {how}.", **v
+                ),
+                finding=tr(
+                    "{Plan} said to close the {contract} by {deadline}; it was held until it "
+                    "{how} on {ended}, {late} the deadline.",
+                    **v,
+                ),
+                question=tr(
+                    "{Plan} said to close the {contract} by {deadline}, but it was held until it "
+                    "{how} on {ended}: was holding it a decision, or was the exit missed?",
+                    **v,
+                ),
+                why=tr(
+                    "An exit plan that closes before expiry steps away from the last days, when "
+                    "an option's value can swing to nothing or into an assignment; holding "
+                    "through them took on the risk the plan meant to avoid."
+                ),
+                resolve=tr(
+                    "Say whether holding to the end was a decision; if the exit was missed, "
+                    "note what would have caught it."
+                ),
                 figures=[
-                    ("Held at the end", "fill_quantity"),
-                    ("Days past the deadline", "days_after_deadline"),
+                    (N_("Held at the end"), "fill_quantity"),
+                    (N_("Days past the deadline"), "days_after_deadline"),
                 ],
                 **common,
             )
         )
     elif position.closed_at is not None and out["price_outside_range"]:
         buy = position.side is Side.SELL  # closing a short buys
-        edge = "plan_price_high" if buy else "plan_price_low"
+        v |= {
+            "price": _usd(out["average_price"]),
+            "pct": _num(out["price_beyond_range_pct"]),
+            "edge": _usd(out["plan_price_high" if buy else "plan_price_low"]),
+            "given_up": _usd(out["extra_cost"]),
+        }
+        if buy:
+            finding = tr("The {contract} was closed at {price}, {pct}% above {plan}'s {edge}.", **v)
+            question = tr(
+                "You closed the {contract} at {price}, {pct}% above {plan}'s {edge}: what made "
+                "that exit price acceptable?",
+                **v,
+            )
+        else:
+            finding = tr("The {contract} was closed at {price}, {pct}% below {plan}'s {edge}.", **v)
+            question = tr(
+                "You closed the {contract} at {price}, {pct}% below {plan}'s {edge}: what made "
+                "that exit price acceptable?",
+                **v,
+            )
         issues.append(
             Issue(
                 check="exit_price_off",
@@ -861,22 +1114,23 @@ def exit_issues(
                 kind=HypothesisKind.CONTRADICTION,
                 categories=[QuestionCategory.EXECUTION],
                 domains=[Domain.MICROSTRUCTURE_EXECUTION],
-                statement=f"The exit price is outside {plan_from}'s range by more than the "
-                "tolerance.",
-                finding=f"The {_contract(inst)} was closed at {_usd(out['average_price'])}, "
-                f"{_num(out['price_beyond_range_pct'])}% {'above' if buy else 'below'} "
-                f"{plan_from}'s {_usd(out[edge])}.",
-                question=f"You closed the {_contract(inst)} at {_usd(out['average_price'])}, "
-                f"{_num(out['price_beyond_range_pct'])}% {'above' if buy else 'below'} "
-                f"{plan_from}'s {_usd(out[edge])}: what made that exit price acceptable?",
-                why=f"Exiting outside the planned range gave up {_usd(out['extra_cost'])} against "
-                "the plan, and repeated exits like this make the plan's record look better than "
-                "real trading.",
-                resolve="Say why the exit price was accepted, and whether the exit rule needs "
-                "changing.",
+                statement=tr(
+                    "The exit price is outside {plan}'s range by more than the tolerance.", **v
+                ),
+                finding=finding,
+                question=question,
+                why=tr(
+                    "Exiting outside the planned range gave up {given_up} against the plan, and "
+                    "repeated exits like this make the plan's record look better than real "
+                    "trading.",
+                    **v,
+                ),
+                resolve=tr(
+                    "Say why the exit price was accepted, and whether the exit rule needs changing."
+                ),
                 figures=[
-                    ("Exit price", "average_price"),
-                    ("Given up against the plan", "extra_cost"),
+                    (N_("Exit price"), "average_price"),
+                    (N_("Given up against the plan"), "extra_cost"),
                 ],
                 present=True,
                 **common,
@@ -1201,9 +1455,11 @@ def _covered_call(position: Position, fills: Sequence[Fill]) -> bool:
 
 
 def _calc_label(issue: Issue) -> str:
-    if issue.calc_key in ("entry", "exit"):
-        return issue.calc_key
-    return "size after an addition" if issue.calc_key.endswith(":held") else "addition"
+    if issue.calc_key == "entry":
+        return tr("entry")
+    if issue.calc_key == "exit":
+        return tr("exit")
+    return tr("size after an addition") if issue.calc_key.endswith(":held") else tr("addition")
 
 
 def _source_label(position: Position) -> str:
@@ -1217,33 +1473,44 @@ def _fills_summary(position: Position) -> str:
     lines = []
     for f in [*position.entries, *position.exits][:12]:
         where = f.source.file_name or f.source.name
-        row = f" row {f.source.row}" if f.source.row else ""
+        if f.source.row:
+            where = tr("{file} row {row}", file=where, row=f.source.row)
         lines.append(
-            f"{_when(f.executed_at, f.time_known)}: {f.describe()} ({f.broker} {f.account or ''}, "
-            f"{where}{row})"
+            f"{_when(f.executed_at, f.time_known)}: {f.shown()} "
+            + tr(" ({detail})", detail=f"{f.broker} {f.account or ''}, {where}")
         )
     more = len(position.entries) + len(position.exits) - 12
     if more > 0:
-        lines.append(f"and {more} more")
-    return "Imported fills for this position: " + "; ".join(lines)
+        lines.append(tr("and {count} more", count=more))
+    return tr("Imported fills for this position: {fills}", fills=item_sep().join(lines))
 
 
 def _plan_summary(plan: Plan) -> str:
-    legs = ", ".join(f"{_verb(leg.side)} {_contract(leg.instrument)}" for leg in plan.legs)
-    parts = [f"{plan.action} plan from {plan.source}: {legs}"]
+    legs = list_sep().join(f"{_verb(leg.side)} {_contract(leg.instrument)}" for leg in plan.legs)
+    parts = [
+        tr("open plan from {source}: {legs}", source=plan.source, legs=legs)
+        if plan.action == "open"
+        else tr("close plan from {source}: {legs}", source=plan.source, legs=legs)
+    ]
     if plan.quantity is not None:
-        parts.append(f"quantity {plain(plan.quantity)}")
+        parts.append(tr("quantity {quantity}", quantity=plain(plan.quantity)))
     if plan.price_low is not None or plan.price_high is not None:
-        parts.append(f"price {money(plan.price_low)} to {money(plan.price_high)}")
+        parts.append(
+            tr("price {low} to {high}", low=money(plan.price_low), high=money(plan.price_high))
+        )
     if plan.max_cost is not None:
-        parts.append(f"maximum cost {money(plan.max_cost)}")
+        parts.append(tr("maximum cost {cost}", cost=money(plan.max_cost)))
     if plan.created_at:
-        parts.append(f"made {_when(plan.created_at)}")
+        parts.append(tr("made {when}", when=_when(plan.created_at)))
     if plan.valid_until:
-        parts.append(f"valid until {_when(plan.valid_until)}")
-    if plan.status != "active":
+        parts.append(tr("valid until {when}", when=_when(plan.valid_until)))
+    if plan.status == "blocked":
+        parts.append(tr("status blocked"))
+    elif plan.status == "cancelled":
+        parts.append(tr("status cancelled"))
+    elif plan.status != "active":
         parts.append(f"status {plan.status}")
-    return "; ".join(parts)
+    return item_sep().join(parts)
 
 
 def stray_numbers(question: Question, calc_outputs: dict[str, Any], target_name: str) -> list[str]:
@@ -1327,9 +1594,12 @@ def record(
             requested_by=requested_by,
             status=ReviewStatus.RUNNING,
             depth=ReviewDepth.QUICK,
-            angle=f"Trade check: the {position.describe()} opened "
-            f"{_when(position.opened_at, position.time_known)} against its plan, signals and "
-            "journal (no model).",
+            angle=tr(
+                "Trade check: the {position} opened {when} against its plan, signals and "
+                "journal (no model).",
+                position=position.shown(),
+                when=_when(position.opened_at, position.time_known),
+            ),
             started_at=now,
         )
         with store.transaction():
@@ -1345,7 +1615,7 @@ def record(
                     SourceRef(
                         kind=SourceKind.FILE,
                         locator=f"{LOCATOR_SCHEME}{position.id}",
-                        title=_source_label(position) or "imported fills",
+                        title=_source_label(position) or tr("imported fills"),
                     )
                 ],
                 verification=Verification(
@@ -1363,10 +1633,12 @@ def record(
                     ev = Evidence(
                         id=Evidence.make_id(),
                         target_id=target.id,
-                        summary=(
+                        summary=tr(
                             "Calculation trades.compare_to_plan (in-process tested function) for "
-                            f"the {_calc_label(issue)} of this position. Inputs "
-                            f"{_compact(calc.inputs)}; outputs {_compact(out)}."
+                            "the {label} of this position. Inputs {inputs}; outputs {outputs}.",
+                            label=_calc_label(issue),
+                            inputs=_compact(calc.inputs),
+                            outputs=_compact(out),
                         )[:4000],
                         status=EvidenceStatus.SUPPORTED,
                         sources=[
@@ -1398,18 +1670,24 @@ def record(
                     )
                 if issue.signal is not None and issue.check == "against_signal":
                     s = issue.signal
+                    said = tr(
+                        "{direction} signal on {symbol} from {source} at {when}",
+                        direction=_direction(s.direction),
+                        symbol=s.symbol,
+                        source=s.source,
+                        when=_when(s.at),
+                    )
                     evidence.append(
                         _cited(
                             store,
                             target.id,
                             s.locator or f"signal:{s.source}",
-                            s.title or f"{s.direction} signal",
-                            f"{s.direction} signal on {s.symbol} from {s.source} at {_when(s.at)}: "
-                            f"{s.title}",
+                            s.title or said,
+                            f"{said}: {s.title}",
                         )
                     )
                 figures = [
-                    Figure(label=label, value=v, calc_ref=calc.ref)
+                    Figure(label=tr(label), value=v, calc_ref=calc.ref)
                     for label, key in issue.figures
                     if (v := _figure_value(key, out.get(key))) is not None
                 ]
@@ -1459,15 +1737,15 @@ def record(
                         presentation = build_presentation(
                             PresentationOut(
                                 format="comparison",
-                                title="Plan and fill side by side",
+                                title=tr("Plan and fill side by side"),
                                 request={
                                     "left": {
-                                        "label": "Planned",
+                                        "label": tr("Planned"),
                                         "ref": calc.ref,
                                         "path": "outputs.planned",
                                     },
                                     "right": {
-                                        "label": "Filled",
+                                        "label": tr("Filled"),
                                         "ref": calc.ref,
                                         "path": "outputs.filled",
                                     },
@@ -1493,7 +1771,7 @@ def record(
                     evidence_ids=[e.id for e in evidence],
                     figures=figures,
                     checked=_checked(issue, calc.ref, evidence),
-                    why_tools_cannot_answer=WHY_TOOLS_CANNOT,
+                    why_tools_cannot_answer=tr(WHY_TOOLS_CANNOT),
                     provenance=QuestionProvenance(
                         provider=PROVIDER, model=MODEL, check_id=issue.check_id
                     ),
@@ -1551,43 +1829,50 @@ def _cited(store: Store, target_id: str, locator: str, title: str, summary: str)
 
 
 def _checked(issue: Issue, calc_ref: str, evidence: Sequence[Evidence]) -> list[CheckedItem]:
+    symbol = issue.position.instrument.symbol
     items = [
         CheckedItem(
-            what=f"Read the imported fills for this position ({_source_label(issue.position)})",
+            what=tr(
+                "Read the imported fills for this position ({sources})",
+                sources=_source_label(issue.position),
+            ),
             ref=f"{LOCATOR_SCHEME}{issue.position.id}",
         ),
         CheckedItem(
-            what="Compared the position with its plan using the tested calculation "
-            "trades.compare_to_plan",
+            what=tr(
+                "Compared the position with its plan using the tested calculation "
+                "trades.compare_to_plan"
+            ),
             ref=calc_ref,
         ),
     ]
     if issue.plan is not None:
         items.append(
             CheckedItem(
-                what=f"Matched it to the {issue.plan.source} plan made around the trade",
+                what=tr(
+                    "Matched it to the {source} plan made around the trade",
+                    source=issue.plan.source,
+                ),
                 ref=issue.plan.locator,
             )
         )
     elif issue.check == "no_plan":
         items.append(
             CheckedItem(
-                what=f"Looked for a plan for {issue.position.instrument.symbol} in every plan "
-                "source"
+                what=tr("Looked for a plan for {symbol} in every plan source", symbol=symbol)
             )
         )
     if issue.check == "against_signal" and issue.signal is not None:
         items.append(
             CheckedItem(
-                what=f"Read the latest signal on {issue.signal.symbol} before the trade",
+                what=tr("Read the latest signal on {symbol} before the trade", symbol=symbol),
                 ref=issue.signal.locator,
             )
         )
     if issue.check == "no_journal_note":
         items.append(
             CheckedItem(
-                what=f"Looked for a journal note on {issue.position.instrument.symbol} around the "
-                "entry"
+                what=tr("Looked for a journal note on {symbol} around the entry", symbol=symbol)
             )
         )
     return items
@@ -1602,10 +1887,11 @@ def _compact(value: Any, limit: int = 1500) -> str:
 
 def target_name(position: Position) -> str:
     account = f" {position.account}" if position.account else ""
-    return (
-        f"{position.describe()} opened {_when(position.opened_at, position.time_known)} "
-        f"({position.broker}{account})"
-    )
+    return tr(
+        "{position} opened {when}",
+        position=position.shown(),
+        when=_when(position.opened_at, position.time_known),
+    ) + tr(" ({detail})", detail=f"{position.broker}{account}")
 
 
 def _target(store: Store, position: Position) -> Any:
@@ -1624,10 +1910,10 @@ def _target(store: Store, position: Position) -> Any:
     )
 
 
-SCRUBBED_FILLS = (
+SCRUBBED_FILLS = N_(
     "The imported fills behind this question were deleted with `questionme trades forget`."
 )
-SCRUBBED_CALC = (
+SCRUBBED_CALC = N_(
     "Calculation trades.compare_to_plan for this position; its inputs and outputs were deleted "
     "with `questionme trades forget`."
 )
@@ -1655,11 +1941,11 @@ def scrub_trades(store: Store, sources: Collection[str] | None = None) -> int:
                 r.kind is SourceKind.SANDBOX and r.title == "trades.compare_to_plan"
                 for r in ev.sources
             )
-            summary = SCRUBBED_FILLS if fills else SCRUBBED_CALC if calc else None
+            summary = tr(SCRUBBED_FILLS) if fills else tr(SCRUBBED_CALC) if calc else None
             if summary is None or ev.summary == summary:
                 continue
             refs = [
-                r.model_copy(update={"title": "imported fills (deleted)"})
+                r.model_copy(update={"title": tr("imported fills (deleted)")})
                 if r.locator.startswith(LOCATOR_SCHEME)
                 else r
                 for r in ev.sources

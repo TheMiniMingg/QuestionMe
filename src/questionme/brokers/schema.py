@@ -19,6 +19,7 @@ from typing import Any, Literal, Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
+from questionme.i18n import tr
 from questionme.schemas import QMModel
 
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9.\-/^=]{0,19}$")
@@ -166,6 +167,24 @@ class Instrument(QMModel):
             return f"{self.symbol} shares"
         return f"{self.symbol} ({self.asset_class.value})"
 
+    def shown(self) -> str:
+        """:meth:`describe` in the current language (``describe`` stays English for data)."""
+        if self.is_option:
+            assert self.right
+            assert self.strike
+            assert self.expiry
+            values = {
+                "symbol": self.symbol,
+                "expiry": self.expiry.isoformat(),
+                "strike": money(self.strike),
+            }
+            if self.right is OptionRight.CALL:
+                return tr("{symbol} {expiry} {strike} call", **values)
+            return tr("{symbol} {expiry} {strike} put", **values)
+        if self.asset_class is AssetClass.STOCK:
+            return tr("{symbol} shares", symbol=self.symbol)
+        return f"{self.symbol} ({self.asset_class.value})"
+
 
 class FillSource(QMModel):
     kind: Literal["file", "api", "mcp"]
@@ -223,6 +242,25 @@ class Fill(QMModel):
             else ""
         )
         return f"{verb} {plain(self.quantity)} {self.instrument.describe()}{price}"
+
+    def shown(self) -> str:
+        """:meth:`describe` in the current language."""
+        values = {"quantity": plain(self.quantity), "instrument": self.instrument.shown()}
+        if self.event is FillEvent.EXPIRATION:
+            return tr("expired {quantity} {instrument}", **values)
+        if self.event is FillEvent.ASSIGNMENT:
+            return tr("assigned {quantity} {instrument}", **values)
+        if self.event is FillEvent.EXERCISE:
+            return tr("exercised {quantity} {instrument}", **values)
+        if self.price is None:
+            if self.side is Side.BUY:
+                return tr("bought {quantity} {instrument}", **values)
+            return tr("sold {quantity} {instrument}", **values)
+        if self.side is Side.BUY:
+            return tr(
+                "bought {quantity} {instrument} at {price}", price=money(self.price), **values
+            )
+        return tr("sold {quantity} {instrument} at {price}", price=money(self.price), **values)
 
 
 def mask_account(value: str | None) -> str | None:

@@ -67,6 +67,7 @@ from questionme.brokers.parsing import parse_datetime, parse_day, stock, to_deci
 from questionme.brokers.schema import AssetClass, Instrument, OptionRight, Side
 from questionme.brokers.settings import PlanSourceConfig
 from questionme.connectors.base import FetchedItem
+from questionme.i18n import tr
 from questionme.schemas import QMModel
 
 log = logging.getLogger(__name__)
@@ -323,23 +324,29 @@ def plan_from_dict(
 def read_plans_file(path: Path, *, source: str, tz: str | None = None) -> PlanBundle:
     path = path.expanduser()
     if not path.is_file():
-        raise PlanFileError(f"{path} is not a file")
+        raise PlanFileError(tr("{path} is not a file", path=path))
     if path.stat().st_size > MAX_PLAN_FILE_BYTES:
-        raise PlanFileError(f"{path.name} is over 5 MB")
+        raise PlanFileError(tr("{file} is over {size} MB", file=path.name, size=5))
     raw_text = path.read_text(encoding="utf-8")
     try:
         doc = json.loads(raw_text) if path.suffix.lower() == ".json" else tomllib.loads(raw_text)
     except (ValueError, tomllib.TOMLDecodeError) as exc:
-        raise PlanFileError(f"{path.name} could not be read: {exc}") from None
+        raise PlanFileError(
+            tr("{file} could not be read: {error}", file=path.name, error=exc)
+        ) from None
     if not isinstance(doc, dict):
-        raise PlanFileError(f"{path.name} must hold [[plan]], [[signal]] and [[note]] tables")
+        raise PlanFileError(
+            tr("{file} must hold [[plan]], [[signal]] and [[note]] tables", file=path.name)
+        )
     bundle = PlanBundle(provides={"plans", "signals", "journal"}, sources=[source])
     locator = f"file:{path.resolve()}"
     for i, raw in enumerate(doc.get("plan") or doc.get("plans") or [], start=1):
         try:
             bundle.plans.append(plan_from_dict(raw, source=source, tz=tz, locator=locator))
         except (PlanFileError, ValueError) as exc:
-            bundle.warnings.append(f"{path.name}: plan {i} skipped: {exc}")
+            bundle.warnings.append(
+                tr("{file}: plan {number} skipped: {error}", file=path.name, number=i, error=exc)
+            )
     for i, raw in enumerate(doc.get("signal") or doc.get("signals") or [], start=1):
         try:
             at = _time(raw.get("at"), tz)
@@ -356,7 +363,14 @@ def read_plans_file(path: Path, *, source: str, tz: str | None = None) -> PlanBu
                 )
             )
         except (PlanFileError, ValueError) as exc:
-            bundle.warnings.append(f"{path.name}: signal {i} skipped: {str(exc)[:200]}")
+            bundle.warnings.append(
+                tr(
+                    "{file}: signal {number} skipped: {error}",
+                    file=path.name,
+                    number=i,
+                    error=str(exc)[:200],
+                )
+            )
     for i, raw in enumerate(doc.get("note") or doc.get("notes") or [], start=1):
         try:
             at = _time(raw.get("at"), tz)
@@ -372,7 +386,14 @@ def read_plans_file(path: Path, *, source: str, tz: str | None = None) -> PlanBu
                 )
             )
         except (PlanFileError, ValueError) as exc:
-            bundle.warnings.append(f"{path.name}: note {i} skipped: {str(exc)[:200]}")
+            bundle.warnings.append(
+                tr(
+                    "{file}: note {number} skipped: {error}",
+                    file=path.name,
+                    number=i,
+                    error=str(exc)[:200],
+                )
+            )
     return bundle
 
 
@@ -422,13 +443,17 @@ def build_sources(
         maker = makers.get(cfg.kind)
         if maker is None:
             problems.append(
-                f"plan source {cfg.name}: no installed plan source is called {cfg.kind!r}"
+                tr(
+                    "plan source {name}: no installed plan source is called {kind}",
+                    name=cfg.name,
+                    kind=repr(cfg.kind),
+                )
             )
             continue
         try:
             sources.append(maker(cfg, context))
         except Exception as exc:
-            problems.append(f"plan source {cfg.name}: {str(exc)[:200]}")
+            problems.append(tr("plan source {name}: {error}", name=cfg.name, error=str(exc)[:200]))
     return sources, problems
 
 
@@ -439,7 +464,13 @@ async def load_all(sources: Iterable[PlanSource], since: datetime, until: dateti
         try:
             got = await source.load(since, until)
         except Exception as exc:
-            bundle.warnings.append(f"plan source {source.name} could not be read: {str(exc)[:200]}")
+            bundle.warnings.append(
+                tr(
+                    "plan source {name} could not be read: {error}",
+                    name=source.name,
+                    error=str(exc)[:200],
+                )
+            )
             bundle.complete = False
             continue
         declared = set(source.provides)

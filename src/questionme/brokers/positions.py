@@ -34,6 +34,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from questionme.brokers.schema import Effect, Fill, FillEvent, Instrument, Side
+from questionme.i18n import tr
 from questionme.schedule.calendar import MARKET_TZ
 
 #: When an option expires: the close of its expiry day (16:00 ET). One still held with no
@@ -116,6 +117,12 @@ class Position:
     def describe(self) -> str:
         verb = "long" if self.side is Side.BUY else "short"
         return f"{verb} {self.instrument.describe()}"
+
+    def shown(self) -> str:
+        """:meth:`describe` in the current language."""
+        if self.side is Side.BUY:
+            return tr("long {instrument}", instrument=self.instrument.shown())
+        return tr("short {instrument}", instrument=self.instrument.shown())
 
 
 def _order_key(fill: Fill) -> tuple[datetime, int, int, int, str]:
