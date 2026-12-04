@@ -173,7 +173,7 @@ understanding the idea.
 | Check | Problem | Now |
 | --- | --- | --- |
 | FIN-BT-005 | Fired on every new strategy, because there are no fills yet to check the cost model against. | New fact `real_fills_available`: costs must still be modelled, but the fill check is asked only once fills exist (0.2.0). |
-| FIN-DI-001 | A review run at the weekend would find a feed days "stale". | The age counts only minutes the feed was expected to update. |
+| FIN-DI-001 | A review run at the weekend would find a feed days "stale". | When the market is closed, the age is measured at the last time the feed was due to update (the freshness calculation's `now`), so closed hours do not count. |
 | FIN-DI-004 | Treated UTC timestamps as wrong (UTC is a fixed offset) and demanded an exchange calendar from code with no session logic. | UTC or an IANA zone is fine; only a fixed local offset or a naive time fires. The calendar is required only where `session_logic_present` (0.2.0). |
 | FIN-DI-011 | Fired on any code that does not declare units, which is nearly all code. | Fires on a mismatch, or on an undeclared field whose values fit two readings (0.05 as 5% or 0.05%) (0.2.0). |
 | FIN-EX-004 | Applied to orders near the close, though the trigger is about the open only. | Applies to the open only. |
@@ -225,6 +225,16 @@ Klein's popular "30% more reasons" and what the cited experiment reports.
   "insufficient context" for a zero denominator rather than failing.
 * FIN-MN-008's scan counts an exact comparison with 0.0 used as a guard: kept, because a
   computed value can miss zero by a rounding error.
+
+### Audit of the pass 3 fixes
+
+Each changed fact was traced to the calculation that fills it. FIN-DI-001's
+`data_age_minutes` is read straight from the freshness calculation, which measures
+wall-clock age from its `now` input, so the first wording (count only the minutes the
+feed was due to update) could not take effect. The description now says to measure at
+the last time the feed was due to update when the market is closed. FIN-PS-018's
+`effect_per_trade` comes from the effect-size calculation, which takes per-trade returns
+and subtracts the cost itself, consistent with "before trading costs".
 
 ### Provenance by pack (after pass 3)
 

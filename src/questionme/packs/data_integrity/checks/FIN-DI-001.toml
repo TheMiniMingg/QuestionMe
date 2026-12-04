@@ -20,7 +20,7 @@ description = "Whether something alerts when the feed's data stops changing or i
 fact = "data_age_minutes"
 type = "float"
 source = "tool"
-description = "Age of the newest record, measured during the review, in minutes the feed was expected to update (time when the market is closed and the feed has nothing new does not count)."
+description = "Age of the newest record in minutes, measured at the time of the review, or, when the market is closed and the feed has nothing new to send, at the last time it was due to update (give that time as the freshness calculation's now)."
 
 [[context_needed]]
 fact = "freshness_limit_minutes"
