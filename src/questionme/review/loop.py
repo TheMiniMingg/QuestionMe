@@ -255,6 +255,11 @@ class ReviewLoop:
             return self._finish_cancelled(review_id, ctx)
         except BudgetExhaustedError as exc:  # spent before the loop could start
             return self._fail(review_id, f"budget spent before the target was mapped: {exc}")
+        except StepError as exc:
+            # An expected failure (the model is unreachable, refused or answered nonsense):
+            # its message says what happened, so no traceback.
+            log.warning("review %s failed: %s", review_id, exc)
+            return self._fail(review_id, f"{type(exc).__name__}: {exc}")
         except Exception as exc:
             log.exception("review %s failed", review_id)
             return self._fail(review_id, f"{type(exc).__name__}: {exc}")

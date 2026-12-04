@@ -96,6 +96,33 @@ def test_a_review_cancelled_while_its_engine_is_built_ends_quietly(caplog) -> No
         assert "could not start" not in caplog.text
 
 
+def test_an_unreachable_model_fails_the_review_with_a_line_not_a_traceback(caplog) -> None:
+    # Network down: the model call fails. The review must end failed with the reason, and
+    # the log must say it in one line (the CLI prints these), not a 30-line traceback.
+    from questionme.models.base import ModelError
+
+    def unreachable(request):  # type: ignore[no-untyped-def]
+        raise ModelError("openai_compatible request failed: APIConnectionError")
+
+    handlers = tracker_handlers()
+    handlers["frame"] = unreachable
+    with Store.open() as store:
+        ready_store(store)
+        review = queued(store)
+        runner = JobRunner(store, tracker_factory(ScriptedProvider(handlers)))
+        try:
+            runner.submit(review.id)
+            done = runner.wait(review.id, timeout=20)
+        finally:
+            runner.shutdown()
+        assert done is not None
+        assert done.status is ReviewStatus.FAILED
+        assert "APIConnectionError" in (done.error or "")
+    failures = [r for r in caplog.records if "failed" in r.getMessage()]
+    assert failures
+    assert all(r.exc_info is None for r in failures)
+
+
 def test_recover_marks_abandoned_running_reviews_failed() -> None:
     with Store.open() as store:
         review = queued(store)
