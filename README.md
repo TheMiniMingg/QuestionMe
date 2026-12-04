@@ -193,6 +193,13 @@ whose exam your model has passed. 31 packs ship today, in three waves:
 Private packs (for example, knowledge about your own systems) live in your own private repo
 and load beside these. See [docs/packs.md](docs/packs.md) and [docs/exams.md](docs/exams.md).
 
+## Replay: would it have asked in time?
+
+Replay reviews a past moment with only the data that existed then (reads are answered as of
+that moment and later data is refused), then scores the questions against what actually
+happened: was the problem named, and how long before it surfaced? See
+[docs/replay.md](docs/replay.md).
+
 ## Where your data lives
 
 Your questions, answers, snapshots and logs live in a data folder outside every git
