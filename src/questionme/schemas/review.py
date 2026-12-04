@@ -87,6 +87,9 @@ class Coverage(QMModel):
     """Checked with nothing material found."""
     not_inspected: list[Domain] = Field(default_factory=list)
     """Relevant but skipped, for example because the model has not passed that exam."""
+    not_examined: list[Domain] = Field(default_factory=list)
+    """The part of ``not_inspected`` skipped because the review model has not passed that
+    domain's exam yet (``questionme exams run`` switches them on)."""
 
 
 class Review(Record):

@@ -127,3 +127,17 @@ def test_empty_review_still_renders(result) -> None:
     payload = result.payload().model_copy(update={"questions": [], "hypotheses": []})
     body = render(payload, encoded_payload=fit(payload))
     assert "no questions" in body
+
+
+def test_coverage_names_the_exam_reason_only_where_it_applies(result) -> None:
+    from questionme.schemas import Coverage, Domain
+
+    cov = Coverage(
+        not_inspected=[Domain.VALUATION, Domain.DERIVATIVES], not_examined=[Domain.VALUATION]
+    )
+    body = render(result.payload().model_copy(update={"coverage": cov}), encoded_payload=None)
+    line = next(x for x in body.splitlines() if x.startswith("Coverage:"))
+    assert "not inspected Valuation (exam not passed by this model)" in line
+    exam_free = line.split("; ", 1)[1]
+    assert exam_free.startswith("not inspected or not finished Stochastic calculus")
+    assert "exam" not in exam_free

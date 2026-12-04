@@ -44,6 +44,8 @@ class Context:
     now: datetime | None = None
     online: bool = False
     claude_code: Callable[[], tuple[bool, list[str] | None]] | None = None
+    scheduler_loaded: Callable[[], bool | None] | None = None
+    """Asks launchd or systemd whether the scheduler is loaded; None skips that question."""
 
 
 def run_checks(ctx: Context | None = None) -> list[Check]:
@@ -142,13 +144,30 @@ def _model_key(ctx: Context) -> Check | None:
         return None
     found = _secrets(ctx).get(name)
     if found is None:
-        optional = choice.provider.value in ("anthropic", "openai_compatible")
+        if choice.provider.value == "openai_compatible":
+            host = _hosted(_settings(ctx).provider_config(choice.provider).base_url)
+            if host:
+                return Check(
+                    "Model key",
+                    "fail",
+                    f"none stored, and {host} is not on this computer, so it most likely needs one",
+                    "questionme setup --replace-key",
+                )
+            return Check(
+                "Model key", "ok", "none stored (a server on this computer usually needs none)"
+            )
+        optional = choice.provider.value == "anthropic"
         return Check(
             "Model key",
             "warn" if optional else "fail",
-            "none stored"
-            + (" (fine if you signed in another way or the server needs none)" if optional else ""),
+            "none stored" + (" (fine if you signed in with `ant auth login`)" if optional else ""),
             None if optional else "questionme setup --replace-key",
+        )
+    if found.source is SecretSource.ENV and _secrets(ctx).in_keychain(name):
+        return Check(
+            "Model key",
+            "ok",
+            f"in the system keychain (your {found.where} is used first where it is set)",
         )
     if found.source is SecretSource.ENV:
         return Check(
@@ -159,6 +178,22 @@ def _model_key(ctx: Context) -> Check | None:
             f'echo "${found.env_var}" | questionme setup --key-stdin',
         )
     return Check("Model key", "ok", "in the system keychain")
+
+
+def _hosted(base_url: object) -> str | None:
+    """The host of an OpenAI-compatible server that is not on this computer or its local
+    network, or None for a local one (Ollama, LM Studio, a server on the LAN)."""
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    host = urlsplit(str(base_url or "")).hostname
+    if not host or host == "localhost" or host.endswith((".local", ".lan", ".internal")):
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return None if ip.is_loopback or ip.is_private or ip.is_link_local else host
 
 
 def _reviews(ctx: Context) -> Check:
@@ -299,6 +334,15 @@ def _scheduler(ctx: Context) -> Check:
     now = ctx.now or utcnow()
     with Store.open(ctx.base) as store:
         last = state_get(store, SCHEDULER_STATE, "last_tick")
+    recent = last and now - datetime.fromisoformat(last) <= TICK_LATE
+    if not recent and ctx.scheduler_loaded is not None and ctx.scheduler_loaded() is False:
+        agent = "launchd" if ctx.platform == "darwin" else "systemd"
+        return Check(
+            "Scheduler",
+            "warn",
+            f"installed, but {agent} has not loaded it, so it does not run",
+            "questionme schedule install (it shows why it could not load)",
+        )
     if not last:
         try:
             age = now - datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)

@@ -45,6 +45,10 @@ questionme respond 1 up       # answer with one tap: up, down, good or dismiss
 questionme examples answers backtest-repo    # what was planted, to compare
 ```
 
+A review asks only about topics whose exam your model has passed. Setup starts the exams in
+the background; `questionme exams` shows where they stand, and a review names the topics it
+skipped for that reason. Let them finish before your first review.
+
 For your own work, ask Claude to review it with QuestionMe, or run
 `questionme review <folder | owner/repo | URL>`. The first time, it tells you the one
 setting that lets it read that folder or site.

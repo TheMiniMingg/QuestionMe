@@ -95,6 +95,38 @@ def test_setup_uses_a_key_already_in_the_environment(
     assert keyring.data == {}
 
 
+def test_setup_offers_to_copy_a_shell_only_key_to_the_keychain(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scheduler and Claude's apps start without the shell's environment, so a key that
+    is only there leaves every background review failing."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
+    monkeypatch.setattr(setup_cmd, "_stdin_is_tty", lambda: True)
+    answers = ["", "", "", "n"]  # provider (found), copy to keychain: yes, Mingstreet, exams
+    result = invoke(
+        "setup", "--no-check", "--no-schedule", "--no-claude", input="\n".join(answers) + "\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Keep a copy in the system keychain?" in result.output
+    assert "copied to the system keychain" in result.output
+    assert keyring.data[("questionme", "anthropic_api_key")] == FAKE_ANTHROPIC_KEY
+    assert FAKE_ANTHROPIC_KEY not in result.output
+    # Once it is in the keychain, it is not offered again.
+    again = invoke("setup", "--no-check", "--no-schedule", "--no-claude", "--no-mingstreet",
+                   "--no-exams", input="")  # fmt: skip
+    assert "Keep a copy" not in again.output
+
+
+def test_setup_without_a_terminal_says_how_to_copy_a_shell_only_key(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_ANTHROPIC_KEY)
+    result = invoke("setup", "--yes", "--no-check")
+    assert result.exit_code == 0, result.output
+    assert 'echo "$ANTHROPIC_API_KEY" | questionme setup --key-stdin' in result.output
+    assert keyring.data == {}
+
+
 def test_setup_without_a_provider_or_key_explains_what_to_do(
     keyring: MemoryKeyring, isolated_data_dir: Path
 ) -> None:

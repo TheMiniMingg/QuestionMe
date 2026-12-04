@@ -77,8 +77,7 @@ def install_scheduler() -> StepResult:
     except RuntimeError as exc:
         return StepResult("Scheduler", False, str(exc))
     if not result.loaded:
-        last = [line for line in result.message.splitlines() if line.strip()][-1:]
-        return StepResult("Scheduler", False, (last[0] if last else result.message)[:300])
+        return StepResult("Scheduler", False, result.message)
     return StepResult(
         "Scheduler",
         True,
@@ -92,7 +91,7 @@ def install_scheduler() -> StepResult:
 # --------------------------------------------------------------------------------------
 
 
-def clickable_notifications(*, install: bool, run: Runner = _run) -> StepResult | None:
+def clickable_notifications(*, install: bool, run: Runner | None = None) -> StepResult | None:
     """On macOS, ``terminal-notifier`` makes a notification click open your questions.
     Installs it with Homebrew only when ``install`` is true (you said yes)."""
     if sys.platform != "darwin" or shutil.which("terminal-notifier"):
@@ -107,6 +106,7 @@ def clickable_notifications(*, install: bool, run: Runner = _run) -> StepResult 
             False,
             "they show, but a click opens nothing; `brew install terminal-notifier` fixes that",
         )
+    run = run or _run  # looked up now, so a test can replace it
     out = run([brew, "install", "terminal-notifier"])
     if out.returncode != 0:
         return StepResult(

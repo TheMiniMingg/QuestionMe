@@ -72,6 +72,8 @@ def _print_review(view: dict[str, Any]) -> None:
             _print_question(q)
     if view.get("coverage"):
         typer.echo(f"\n{view['coverage']}")
+    if view.get("exams"):
+        typer.echo(view["exams"])
 
 
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
@@ -184,8 +186,15 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     typer.echo(f"\n  {lead}{q['id']}  [{q['severity']}] {label}{q['text']}")
     if q.get("hypothetical_premise"):
         typer.echo(f"    premise: {q['hypothetical_premise']}")
-    if q.get("categories"):
-        typer.echo("    labels: " + ", ".join(c.replace("_", " ") for c in q["categories"]))
+    labels = [
+        *(c.replace("_", " ") for c in q.get("categories") or []),
+        *(d.replace("_", " ") for d in q.get("domains") or []),
+    ]
+    parts = [f"labels: {', '.join(labels)}"] if labels else []
+    if q.get("target_name"):
+        parts.append(f"about {q['target_name']}")
+    if parts:
+        typer.echo("    " + " · ".join(parts))
     if q.get("your_priorities"):
         typer.echo(f"    touches your priorities: {', '.join(q['your_priorities'])}")
     typer.echo(f"    why it matters: {q['why_it_matters']}")
@@ -361,6 +370,12 @@ def questions(
     with Store.open() as store:
         qs = service.list_questions(store, review_id=review_id, status=wanted, limit=limit)
         views = [question_view(q) for q in qs]
+        names: dict[str, str] = {}
+        for v in views:
+            if v["target_id"] not in names:
+                t = store.targets.get(v["target_id"])
+                names[v["target_id"]] = clean(t.short_name) if t else v["target_id"]
+            v["target_name"] = names[v["target_id"]]
         proposals = service.pending_proposals(store)
     if as_json:
         _print_json(

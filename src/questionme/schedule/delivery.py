@@ -273,7 +273,7 @@ def question_block(store: Store, q: Question, number: int) -> str:
     )
     lines = [
         f"{number}. **{_short(q.text, 600)}**",
-        f"   - {labels}" + (f" · on {_short(target.name, 120)}" if target else ""),
+        f"   - {labels}" + (f" · on {_short(target.short_name, 120)}" if target else ""),
     ]
     if q.priorities:
         lines.append(f"   - Touches your priorities: {_short(', '.join(q.priorities), 200)}")
@@ -575,7 +575,7 @@ def push_critical(
         notifier,
         message=_short(fresh[0].text, 220),
         body=body + "\n",
-        subtitle=_short(target.name, 100) if target else None,
+        subtitle=_short(target.short_name, 100) if target else None,
         question_ids=[q.id for q in fresh],
         base=base,
     )
@@ -657,7 +657,7 @@ def push_data_problems(
         notifier,
         message=_short(fresh[0].text, 220),
         body="\n".join(lines) + "\n",
-        subtitle=_short(target.name, 100) if target else None,
+        subtitle=_short(target.short_name, 100) if target else None,
         question_ids=[q.id for q in fresh],
         base=base,
     )

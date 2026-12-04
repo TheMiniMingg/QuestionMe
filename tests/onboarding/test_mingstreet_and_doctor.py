@@ -232,3 +232,72 @@ def test_doctor_names_a_scheduler_installed_long_ago_that_never_ran(tmp_path: Pa
     assert stale["Scheduler"].state == "warn"
     assert "never run" in stale["Scheduler"].detail
     assert stale["Scheduler"].fix == "questionme schedule install"
+
+
+def test_doctor_says_when_launchd_or_systemd_has_not_loaded_the_scheduler(tmp_path: Path) -> None:
+    """Right after setup, a failed load used to read "has not run yet (it runs every 5
+    minutes)", which is never true for an agent that is not loaded."""
+    from questionme.schedule import install as inst
+
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    inst.systemd_dir(tmp_path).mkdir(parents=True, exist_ok=True)
+    for name, text in inst.systemd_units().items():
+        (inst.systemd_dir(tmp_path) / name).write_text(text)
+    out = _by_name(doctor.run_checks(_ctx(tmp_path, settings, scheduler_loaded=lambda: False)))
+    assert out["Scheduler"].state == "warn"
+    assert "systemd has not loaded it" in out["Scheduler"].detail
+    assert out["Scheduler"].fix is not None
+    assert "questionme schedule install" in out["Scheduler"].fix
+    fresh = _by_name(doctor.run_checks(_ctx(tmp_path, settings, scheduler_loaded=lambda: True)))
+    assert "has not run yet" in fresh["Scheduler"].detail
+    unknown = _by_name(doctor.run_checks(_ctx(tmp_path, settings, scheduler_loaded=lambda: None)))
+    assert "has not run yet" in unknown["Scheduler"].detail
+    # A tick a minute ago settles it, whatever the question says.
+    with Store.open() as store:
+        state_set(store, SCHEDULER_STATE, "last_tick", utcnow().isoformat())
+    ran = _by_name(doctor.run_checks(_ctx(tmp_path, settings, scheduler_loaded=lambda: False)))
+    assert ran["Scheduler"].state == "ok"
+
+
+def test_doctor_is_content_with_a_key_in_the_keychain_and_the_shell(tmp_path: Path) -> None:
+    from questionme.config.secrets import SecretStore
+
+    from fakes import MemoryKeyring
+
+    ring = MemoryKeyring()
+    ring.set_password("questionme", "openai_api_key", "fake-keychain-key")
+    settings = WithConnectors(
+        default_model=ModelChoice(provider=ProviderKind.OPENAI, model="fake-model")
+    )
+    secrets = SecretStore(
+        environ={"OPENAI_API_KEY": "fake-shell-key"}, keyring_backend=ring, use_keyring=True
+    )
+    key = _by_name(doctor.run_checks(_ctx(tmp_path, settings, secrets=secrets)))["Model key"]
+    assert key.state == "ok"
+    assert "keychain" in key.detail
+    assert "fake-" not in key.detail
+
+
+def test_doctor_expects_a_key_for_a_hosted_compatible_api_only(tmp_path: Path) -> None:
+    from questionme.config.secrets import SecretStore
+    from questionme.config.settings import ProviderConfig
+
+    def key_for(url: str) -> doctor.Check:
+        settings = WithConnectors(
+            default_model=ModelChoice(provider=ProviderKind.OPENAI_COMPATIBLE, model="m"),
+            providers={ProviderKind.OPENAI_COMPATIBLE: ProviderConfig(base_url=url)},
+        )
+        secrets = SecretStore(environ={}, use_keyring=False)
+        return _by_name(doctor.run_checks(_ctx(tmp_path, settings, secrets=secrets)))["Model key"]
+
+    hosted = key_for("https://api.fake-llm.example/v1")
+    assert hosted.state == "fail"
+    assert "api.fake-llm.example" in hosted.detail
+    assert hosted.fix == "questionme setup --replace-key"
+    for local in (
+        "http://localhost:11434/v1",
+        "http://127.0.0.1:1234/v1",
+        "http://192.168.1.20:8000/v1",
+        "http://gpu-box.local:8000/v1",
+    ):
+        assert key_for(local).state == "ok", local

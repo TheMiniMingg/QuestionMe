@@ -30,10 +30,49 @@ SAFE_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 
-def _run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 - fixed programs, no shell
-        list(argv), capture_output=True, text=True, timeout=30, check=False
-    )
+#: Lines that ``launchctl`` and ``systemctl`` print around the real error. The launchctl
+#: one is wrong advice here: the agent belongs to you, and as root it would not load.
+NOISE = ("Try re-running the command as root", "Created symlink", "Removed ")
+LAUNCHD_FIX = (
+    "Check that System Settings > General > Login Items & Extensions lets it run in the "
+    "background (it may be listed as python3), then run `questionme schedule install`"
+)
+SYSTEMD_FIX = "Then run `questionme schedule install`"
+NO_SYSTEMD_FIX = (
+    "This system has no systemd user services, so run `questionme schedule tick` every "
+    "5 minutes another way (cron, for example)"
+)
+SYSTEMD_BUS_FIX = (
+    "It needs a systemd user session: log in normally (not over plain SSH), or run "
+    "`loginctl enable-linger $USER`, then run `questionme schedule install`"
+)
+
+
+def error_text(result: subprocess.CompletedProcess[str], limit: int = 300) -> str:
+    """The error a failed command printed, without the lines around it that hide it."""
+    lines = [
+        line.strip()
+        for line in (result.stderr or result.stdout or "").splitlines()
+        if line.strip() and not line.strip().startswith(NOISE)
+    ]
+    text = " ".join(lines).rstrip(".") or f"exit status {result.returncode}"
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def run_program(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    """Run a fixed program. A missing program (no systemd, as on WSL 1 or in a container)
+    or one that hangs is a failed result, never an exception that ends setup."""
+    try:
+        return subprocess.run(  # noqa: S603 - fixed programs, no shell
+            list(argv), capture_output=True, text=True, timeout=30, check=False
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(list(argv), 127, "", f"{argv[0]} was not found")
+    except (OSError, subprocess.SubprocessError) as exc:
+        return subprocess.CompletedProcess(list(argv), 1, "", f"{argv[0]}: {exc}")
+
+
+_run = run_program  # what install() and friends call; tests replace it
 
 
 @dataclass
@@ -108,12 +147,13 @@ def systemd_dir(home: Path | None = None) -> Path:
 def install(
     *,
     home: Path | None = None,
-    run: Runner = _run,
+    run: Runner | None = None,
     platform: str | None = None,
     python: str | None = None,
     base: Path | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> InstallResult:
+    run = run or _run  # looked up now, so a test can replace it
     platform = platform or sys.platform
     if platform == "darwin":
         path = launchd_path(home)
@@ -131,7 +171,7 @@ def install(
             if attempt + 1 < BOOTSTRAP_TRIES:
                 sleep(1.0 + attempt)
         ok = result.returncode == 0
-        msg = "loaded" if ok else f"launchctl bootstrap failed: {result.stderr.strip()[:300]}"
+        msg = "loaded" if ok else f"launchctl bootstrap failed: {error_text(result)}. {LAUNCHD_FIX}"
         return InstallResult(path, ok, msg)
     if platform.startswith("linux"):
         folder = systemd_dir(home)
@@ -141,14 +181,23 @@ def install(
         run(["systemctl", "--user", "daemon-reload"])
         result = run(["systemctl", "--user", "enable", "--now", f"{UNIT}.timer"])
         ok = result.returncode == 0
-        msg = "enabled" if ok else f"systemctl failed: {result.stderr.strip()[:300]}"
+        error = error_text(result)
+        fix = (
+            NO_SYSTEMD_FIX
+            if result.returncode == 127
+            else SYSTEMD_BUS_FIX
+            if "bus" in error.lower()
+            else SYSTEMD_FIX
+        )
+        msg = "enabled" if ok else f"systemctl failed: {error}. {fix}"
         return InstallResult(folder / f"{UNIT}.timer", ok, msg)
     raise RuntimeError(f"scheduling is not supported on {platform} yet (macOS and Linux are)")
 
 
 def uninstall(
-    *, home: Path | None = None, run: Runner = _run, platform: str | None = None
+    *, home: Path | None = None, run: Runner | None = None, platform: str | None = None
 ) -> list[Path]:
+    run = run or _run  # looked up now, so a test can replace it
     platform = platform or sys.platform
     removed: list[Path] = []
     if platform == "darwin":
@@ -166,6 +215,22 @@ def uninstall(
                 removed.append(path)
         run(["systemctl", "--user", "daemon-reload"])
     return removed
+
+
+def loaded(*, run: Runner | None = None, platform: str | None = None) -> bool | None:
+    """Whether launchd or systemd has the scheduler loaded now; None when that cannot be
+    told (no ``launchctl`` or ``systemctl`` to ask)."""
+    run = run or _run  # looked up now, so a test can replace it
+    platform = platform or sys.platform
+    try:
+        if platform == "darwin":
+            return run(["launchctl", "print", f"gui/{os.getuid()}/{LABEL}"]).returncode == 0
+        if platform.startswith("linux"):
+            out = run(["systemctl", "--user", "is-active", f"{UNIT}.timer"])
+            return out.stdout.strip() == "active"
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None
 
 
 def installed(*, home: Path | None = None, platform: str | None = None) -> Path | None:
