@@ -142,8 +142,9 @@ form.settings legend { font-weight: 600; padding: 0 6px; }
   border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .actions button.primary { background: var(--accent); border-color: var(--accent);
   color: #ffffff; font-weight: 600; }
-pre.cli { white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); background: var(--chip);
+pre.cli, pre.log { white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); background: var(--chip);
   padding: 8px; border-radius: 6px; margin: 6px 0 0; overflow-wrap: anywhere; }
+details.log { margin-top: 16px; }
 """
 
 
@@ -505,6 +506,7 @@ class WebApp:
                 parts.append(f'<p class="sub">{_e(coverage_line(r.coverage))}</p>')
                 if r.coverage.not_examined:
                     parts.append(f'<p class="sub">{_e(tr(EXAMS_HINT))}</p>')
+            parts.append(self._log_block(store, r.id))
         name = t.short_name if t else r.target_id
         return self._page(tr("Review of {name}", name=name), "".join(parts), flash, here=back, d=d)
 
@@ -595,6 +597,18 @@ class WebApp:
                 f'<h2>{_e(tr("What the review read here"))}</h2><ul class="q">{"".join(items)}</ul>'
             )
         return self._page(place.label, "".join(parts), here=f"/where/{q.id}/{i}", d=d)
+
+    def _log_block(self, store: Store, review_id: str) -> str:
+        """What the review did (Roadmap v3 transparency), folded away until opened."""
+        from questionme.review.transparency import log_lines, review_log
+
+        lines = log_lines(review_log(store, review_id))
+        summary = _e(tr("What this review did: every tool call, model call and reason"))
+        body = _e("\n".join(lines))
+        return (
+            f'<details class="log"><summary>{summary}</summary>'
+            f'<pre class="log">{body}</pre></details>'
+        )
 
     # -- settings ---------------------------------------------------------------------
 

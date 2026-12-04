@@ -49,6 +49,10 @@ class BlobStore:
         name = hashlib.sha256(locator.encode("utf-8")).hexdigest()
         return self.root / algo / hexdigest[:2] / hexdigest / name
 
+    def path_for(self, digest: str, locator: str) -> Path:
+        """Where the copy of ``locator`` with hash ``digest`` is (or would be) kept."""
+        return self._path(digest, locator)
+
     def has(self, digest: str, locator: str) -> bool:
         return self._path(digest, locator).exists()
 

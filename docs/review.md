@@ -324,8 +324,24 @@ never reads "checked, nothing material" on a partial look.
 | A failed step is never "nothing found" | a model step that errors, refuses, fills its context window or never validates is named in the review's `error` ("Incomplete: ..."), with any concern left without a question; a failed concern-proposing step leaves the review's domains not finished; with nothing to show, the review is `failed` (so a schedule reports it, and a failed weekly deep review does not count as that week's), and a scheduled digest also reports a finished review with a failed step |
 | One bad answer does not lose every question | all questions are written in one call, so a failed call is tried again in halves and a concern the model skipped (or wrote blank or invalid) is asked once more on its own, at most 4 extra calls (`ASK_RETRIES`); a question about something no tool verified gets the concern as its labelled premise when the model leaves it out |
 
-The transparency log for each review (every tool call, every gate decision, questions held
-back by the attention budget) is written to `<data folder>/review-logs/<review id>.json`.
+## What a review did
+
+Every run writes its log to `<data folder>/review-logs/<review id>.json`, and every model
+call is a cost record. Both can be read, in the interface language:
+
+```sh
+questionme reviews rev_... --log          # text
+questionme reviews rev_... --log --json   # the same as data
+```
+
+`get_review` in Claude takes `include_log`, and the review page of `questionme open` folds
+the log under "What this review did". The log shows every tool call (what it read, with the
+connector and locator, or computed, whether it worked and how long it took), the sources
+used, every model call (step, model, tokens, cost), the understanding gate's state and
+reasons, why each candidate question was kept, reworked or dropped, the questions the
+attention budget held back, and what could not be answered, written or presented. Text from
+the target is cut and cleaned before it is shown. A review that has not run, or ran in
+another data folder, says it has no log.
 
 ## MCP server (main interface)
 
@@ -341,7 +357,7 @@ claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 | `review_target` | Queues a review and returns its id at once, with its preview (scope, what it may read, models, estimated cost); it runs in the background. `preview_only` previews without starting; `domains`, `skip_domains`, `only_files` and `skip_files` set its scope |
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
-| `get_review` | One review in full |
+| `get_review` | One review in full; `include_log` adds what it did (tool calls, model calls, why each question was kept) |
 | `show_question` | One question with its picture (chart, table, timeline...) as an image, its text version, a page you can open, and where it points (files with line numbers, pages, data series); see [question-formats.md](question-formats.md) |
 | `respond` | Records a **proposal** (Claude cannot tap for you); where the app can show a form, it asks you to confirm in one click, which makes it your own response |
 | `cancel_review` | Stops a queued or running review |
@@ -370,7 +386,7 @@ five minutes) is marked failed so it can be started again.
 ```
 questionme review <target> [--kind engine] [--intent ...] [--angle ...] [--depth quick] [--tag backtest]
                   [--domain T] [--skip-domain T] [--only PATTERN] [--skip PATTERN] [--yes] [--background] [--json]
-questionme reviews [<review id>] [--cancel]
+questionme reviews [<review id>] [--cancel] [--log]
 questionme questions [--review <id>] [--status all] [--json]   # numbered
 questionme respond <number | question id | part of an id> up|down|good|dismiss|defer|answer|reopen [--note ...] [--reason ...]
 questionme respond --accept <response id | all>  # accept proposals Claude made

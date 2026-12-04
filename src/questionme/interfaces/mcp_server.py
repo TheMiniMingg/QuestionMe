@@ -509,13 +509,29 @@ def create_server(
         return blocks
 
     @mcp.tool(annotations=ToolAnnotations(title="Get a review", readOnlyHint=True))
-    def get_review(review_id: str) -> dict[str, Any]:
-        """One review: status, findings, questions and the coverage line."""
+    def get_review(
+        review_id: str,
+        include_log: Annotated[
+            bool,
+            Field(
+                description="Also return what the review did: every tool call (what it read "
+                "or computed), every model call with its cost, the understanding gate's "
+                "reasons and why each candidate question was kept, reworked or dropped."
+            ),
+        ] = False,
+    ) -> dict[str, Any]:
+        """One review: status, findings, questions and the coverage line (and, with
+        include_log, its transparency log)."""
         store = state.ready()
         review = store.reviews.get(review_id)
         if review is None:
             return _error(f"no review {review_id}")
-        return _wrap(review_view(store, review, editor=default_editor()))
+        view = review_view(store, review, editor=default_editor())
+        if include_log:
+            from questionme.review.transparency import review_log
+
+            view["log"] = review_log(store, review.id)
+        return _wrap(view)
 
     @mcp.tool(
         annotations=ToolAnnotations(
