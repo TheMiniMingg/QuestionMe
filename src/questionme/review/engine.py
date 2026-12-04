@@ -41,6 +41,7 @@ from questionme.review.budget import BudgetMeter
 from questionme.review.llm import ModelClient, StepRoute
 from questionme.review.loop import ExamPolicy, LoopSettings, ReviewEngine
 from questionme.review.packs import PackCheckGenerator, PackEvaluator, PackIndex, RoutingEvaluator
+from questionme.review.scope import ScopeGuard, has_paths
 from questionme.review.steps import (
     ModelAsker,
     ModelClarifier,
@@ -53,7 +54,7 @@ from questionme.review.steps import (
 )
 from questionme.review.tools import ToolBox
 from questionme.sandbox.base import CalcRegistry, SandboxRunner
-from questionme.schemas import Review
+from questionme.schemas import Review, ReviewScope
 from questionme.store import Store
 
 log = logging.getLogger(__name__)
@@ -91,6 +92,9 @@ class EngineConfig:
     """The language questions and findings are written in (``display.question_language``)."""
     question_style: Sequence[str] = ()
     """The user's own guidance on how questions are written (``settings.question_style``)."""
+    scope_defaults: ReviewScope | None = None
+    """Topics and files every review leaves out (``review`` in settings), added to each
+    review's own scope."""
 
 
 def build_engine(
@@ -103,6 +107,7 @@ def build_engine(
     """A fresh engine for one review run (components hold per-run state)."""
     meter = BudgetMeter(review.budget)
     connectors: Sequence[Connector] = config.connectors
+    scope = review.scope.merged(config.scope_defaults) if config.scope_defaults else review.scope
     target_sources: list[str] = []
     allowed: Callable[[Sequence[str]], bool] | None = None
     carried: set[str] = set()  # sources of content carried from earlier reviews
@@ -126,6 +131,11 @@ def build_engine(
         target = store.targets.get(review.target_id)
         if target is not None:
             target_sources = policy_sources(target.locator)
+    if has_paths(scope):
+        # Files outside the user's patterns are never listed or read (see review/scope.py).
+        scoped_target = store.targets.get(review.target_id)
+        target_locator = scoped_target.locator if scoped_target is not None else None
+        connectors = [ScopeGuard(c, scope, target_locator) for c in connectors]
     toolbox = ToolBox(
         connectors,
         calc=config.calc,
@@ -200,6 +210,7 @@ def build_engine(
         memory=memory,
         priorities=config.priorities,
         question_style=config.question_style,
+        scope=scope,
     )
 
 
@@ -365,6 +376,7 @@ def default_engine_factory(
             priorities=settings.priorities,
             question_language=settings.display.questions_in(),
             question_style=settings.question_style,
+            scope_defaults=settings.review.scope(),
         ),
         cancel_event=cancel_event,
     )

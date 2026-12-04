@@ -29,7 +29,7 @@ from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
 from questionme.i18n import N_, list_sep, tr
-from questionme.schemas import QMModel
+from questionme.schemas import Domain, QMModel, ReviewScope
 
 if TYPE_CHECKING:
     from questionme.brokers.settings import TradeSettings
@@ -211,6 +211,29 @@ class SandboxSettings(QMModel):
     strict mode, and are labelled model-written wherever they appear."""
 
 
+class ReviewDefaults(QMModel):
+    """How every review runs unless the user says otherwise (Roadmap v3 operator controls:
+    Preview and Scope)."""
+
+    preview: bool = True
+    """Before a review you start from the command line, show its scope, what it may read
+    and its estimated cost, and ask before it runs. Scheduled reviews rely on the spend
+    caps instead; ``questionme review --yes`` skips the question once."""
+    skip_domains: list[Domain] = Field(default_factory=list, max_length=40)
+    """Topics no review questions (``questionme review --skip-domain`` adds to these)."""
+    skip_paths: list[str] = Field(default_factory=list, max_length=50)
+    """File patterns no review reads, such as ``node_modules/*`` or ``*.ipynb``."""
+
+    @field_validator("skip_paths")
+    @classmethod
+    def _clean_paths(cls, values: list[str]) -> list[str]:
+        return ReviewScope(skip_paths=values).skip_paths
+
+    def scope(self) -> ReviewScope:
+        """These defaults as a scope, to merge with what one review asks for."""
+        return ReviewScope(skip_domains=self.skip_domains, skip_paths=self.skip_paths)
+
+
 #: Free-data connector names a user can switch off (see ``connectors/free_data``).
 FREE_DATA_NAMES = ("fred", "edgar", "treasury", "bls", "bea", "cftc", "finra", "fedreg")
 
@@ -263,6 +286,8 @@ class Settings(QMModel):
     free_data: FreeDataSettings = Field(default_factory=FreeDataSettings)
     backup: BackupSettings = Field(default_factory=BackupSettings)
     sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
+    review: ReviewDefaults = Field(default_factory=ReviewDefaults)
+    """The preview before a review starts, and topics and files every review leaves out."""
     source_policies: dict[str, SourcePolicy] = Field(default_factory=dict)
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources

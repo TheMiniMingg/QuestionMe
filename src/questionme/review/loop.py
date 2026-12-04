@@ -61,6 +61,7 @@ from questionme.review.quality import (
     Sharpener,
     normalize_text,
 )
+from questionme.review.scope import apply_domains
 from questionme.review.tools import ToolBox
 from questionme.schemas import (
     SETTLED_STATUSES,
@@ -78,6 +79,7 @@ from questionme.schemas import (
     QuestionProvenance,
     Review,
     ReviewIteration,
+    ReviewScope,
     ReviewStatus,
     Severity,
     StopReason,
@@ -278,6 +280,9 @@ class ReviewEngine:
     question_style: Sequence[str] = ()
     """The user's own guidance on how questions should be written (``settings.question_style``),
     shown with what their answers and taps say to the steps that write questions."""
+    scope: ReviewScope | None = None
+    """Topics and files the user asked this review to cover or leave out (with their
+    standing defaults). Files are enforced by the connectors; topics here."""
 
 
 class ReviewLoop:
@@ -320,6 +325,9 @@ class ReviewLoop:
                 )
             if engine.memory is not None:
                 ctx = engine.memory.after_frame(ctx)
+            if engine.scope is not None and (engine.scope.domains or engine.scope.skip_domains):
+                # Before the exam gate, so a topic the user left out reads as theirs.
+                ctx.domains, ctx.left_out = apply_domains(engine.scope, ctx.domains)
             if engine.exam_policy is not None:
                 on, off = engine.exam_policy.split(ctx.domains)
                 ctx.domains = on

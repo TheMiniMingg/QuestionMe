@@ -296,6 +296,27 @@ def review(
     tag: Annotated[
         list[str] | None, typer.Option(help="Tag to match pack checks (repeatable).")
     ] = None,
+    domain: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--domain", help="Question only this topic (repeatable): a slug, number or pack id."
+        ),
+    ] = None,
+    skip_domain: Annotated[
+        list[str] | None,
+        typer.Option("--skip-domain", help="Never question this topic (repeatable)."),
+    ] = None,
+    only: Annotated[
+        list[str] | None,
+        typer.Option("--only", help="Read only files matching this pattern (repeatable)."),
+    ] = None,
+    skip: Annotated[
+        list[str] | None,
+        typer.Option("--skip", help="Never read files matching this pattern (repeatable)."),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Start without showing the preview first.")
+    ] = False,
     background: Annotated[
         bool, typer.Option("--background", help="Queue it and return at once.")
     ] = False,
@@ -306,7 +327,8 @@ def review(
     from questionme.i18n import tr
     from questionme.review import service
     from questionme.review.render import review_view
-    from questionme.schemas import ReviewDepth, TargetKind
+    from questionme.review.scope import ScopeError, resolve_domains
+    from questionme.schemas import ReviewDepth, ReviewScope, TargetKind
     from questionme.store import Store
 
     if depth not in DEPTHS:
@@ -315,6 +337,15 @@ def review(
         target_kind = TargetKind(kind) if kind else None
     except ValueError as exc:
         raise typer.BadParameter(tr("unknown kind {kind}", kind=repr(kind))) from exc
+    try:
+        scope = ReviewScope(
+            domains=resolve_domains(domain),
+            skip_domains=resolve_domains(skip_domain),
+            paths=list(only or []),
+            skip_paths=list(skip or []),
+        )
+    except (ScopeError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
     try:
         factory = service.get_engine_factory()
     except service.EngineUnavailableError as exc:
@@ -328,6 +359,11 @@ def review(
         note = unreadable_note(t.locator)
         if note:
             typer.echo(note, err=True)
+        if not (yes or as_json) and not _confirm_preview(
+            store, t, ReviewDepth(depth), max_questions, scope
+        ):
+            typer.echo(tr("Not started."), err=True)
+            return
         rev = service.create_review(
             store,
             t,
@@ -336,6 +372,7 @@ def review(
             angle=angle,
             max_questions=max_questions,
             budget=service.user_review_budget(store),
+            scope=scope,
         )
         if background:
             _spawn_worker(rev.id)
@@ -366,6 +403,43 @@ def review(
         raise typer.Exit(code=1)
     if interrupted:
         raise typer.Exit(code=130)  # as the shell reports Ctrl+C, so `&&` chains stop
+
+
+def _at_terminal() -> bool:
+    import sys
+
+    return sys.stdin.isatty()
+
+
+def _confirm_preview(
+    store: Any, target: Any, depth: Any, max_questions: int | None, scope: Any
+) -> bool:
+    """Show what the review will do and what it may cost, and ask before it runs (Roadmap
+    v3: preview before an on-demand run, on by default). Skipped when ``review.preview`` is
+    off in settings, or when nobody is at the terminal to answer."""
+    from questionme.config.settings import load_settings
+    from questionme.i18n import tr
+    from questionme.review.preview import build_preview
+
+    try:
+        settings = load_settings()
+    except Exception:  # a broken settings file is reported when the review runs
+        return True
+    if not settings.review.preview or not _at_terminal():
+        return True
+    try:
+        preview = build_preview(
+            store, settings, target, depth=depth, max_questions=max_questions, scope=scope
+        )
+    except Exception:  # a preview that cannot be built never blocks a review
+        return True
+    for line in preview.lines():
+        typer.echo(line, err=True)
+    return typer.confirm(
+        tr("Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)"),
+        default=True,
+        err=True,
+    )
 
 
 def _spawn_worker(review_id: str) -> None:

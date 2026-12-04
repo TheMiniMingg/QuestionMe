@@ -182,6 +182,8 @@ def review_view(
     if review.status.value in ("queued", "running"):
         done = store.review_iterations.count(review_id=review.id)
         view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
+    if not review.scope.empty:
+        view["scope"] = review.scope.model_dump(mode="json", exclude_defaults=True)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
         if review.coverage.not_examined:

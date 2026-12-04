@@ -32,6 +32,7 @@ from questionme.schemas import (
     Review,
     ReviewBudget,
     ReviewDepth,
+    ReviewScope,
     ReviewStatus,
     Target,
     TargetKind,
@@ -267,6 +268,7 @@ def create_review(
     angle: str | None = None,
     max_questions: int | None = None,
     budget: ReviewBudget | None = None,
+    scope: ReviewScope | None = None,
 ) -> Review:
     """A queued review. The job runner picks it up; nothing runs here.
 
@@ -280,6 +282,7 @@ def create_review(
         angle=angle,
         max_questions=max_questions,
         budget=budget or ReviewBudget(),
+        scope=scope or ReviewScope(),
     )
     return store.reviews.add(review)
 
