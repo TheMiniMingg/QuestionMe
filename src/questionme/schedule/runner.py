@@ -589,6 +589,9 @@ async def tick_async(
             if only is not None and job.name != only:
                 continue
             if not job.enabled(settings):
+                # Slots that pass while a job is off are not missed: when it is switched
+                # back on it starts from now, as on a fresh install.
+                state_set(store, job.name, "_last_seen", now.isoformat())
                 continue
             try:
                 await run_job(rt, job, report)
