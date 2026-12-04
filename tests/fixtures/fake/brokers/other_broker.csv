@@ -1,0 +1,4 @@
+Trade Date,Time,Ticker,Action,Qty,Fill Price,Commission,Fees,Exec ID
+2026-12-01,09:45:03,FAKE 2027-01-15 35 P,BOT,2,1.62,1.30,0.02,X1
+2026-12-02,10:00:09,ZZTP,SLD,30,11.98,0,0.01,X2
+2026-12-03,,ZZTP,DIV,0,0,0,0,

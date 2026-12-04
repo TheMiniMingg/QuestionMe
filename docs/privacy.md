@@ -9,7 +9,8 @@ this page, which are there to catch mistakes.
 | Core code, generic packs, generated fake test data, examples | This public repo | Yes, public |
 | Your settings (no secrets), private pack knowledge, real-data evals | Your private companion repo (for example `questionme-mingstreet`), which installs this package and is never a fork | Yes, private only |
 | Database of questions and answers, snapshots, logs, cache, backups | The QuestionMe data folder outside every repo (`~/Library/Application Support/questionme` on macOS) | No |
-| Model key, GitHub token, Mingstreet token, FRED key | macOS Keychain or environment variables; GitHub Actions secrets in CI | No |
+| Broker trades you let QuestionMe read (off until you turn it on) | `trades/` in the same data folder; your export files stay where you saved them | No |
+| Model key, GitHub token, Mingstreet token, FRED key, broker API keys | macOS Keychain or environment variables; GitHub Actions secrets in CI | No |
 
 ## The backstops
 
@@ -64,6 +65,14 @@ missing; that takes a minute once and is cached after.
 - **Real-looking market data**: CSV/TSV rows or JSON records that pair a
   real-looking ticker with a price (a `symbol` column next to `close`, a
   `{"ticker": ..., "fill_price": ...}` record, a `{"TICKER": price}` map).
+  Option symbols (`AAPL270115P00035000`, `.AAPL270115P35`,
+  `AAPL 01/15/2027 35.00 P`) count by their root, and broker export columns
+  (`TradePrice`, `Avg Price`, `Underlying Symbol`...) are recognised.
+- **Broker statements**: `.ofx`, `.qfx`, `.qbo` and `.qif` files, and OFX,
+  QIF or Interactive Brokers Flex statements saved under another name (`.txt`,
+  `.xml`, `.csv`, no extension...), detected from their contents. They hold
+  your trades and account numbers; QuestionMe keeps what it imports in its data
+  folder ([docs/brokers.md](brokers.md)).
 - **Files from the private repo**: any file with a line that holds only the
   private-repo marker `# questionme:private` (any comment style: `#`, `//`,
   `--`, `<!-- -->`, or none). Every file template in the private companion

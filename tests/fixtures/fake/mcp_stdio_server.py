@@ -25,5 +25,17 @@ def get_env_names() -> dict[str, list[str]]:
     return {"names": sorted(os.environ)}
 
 
+@server.tool()
+def get_start_folder() -> dict[str, str]:
+    """The folder this server was started in."""
+    return {"cwd": os.getcwd()}
+
+
+@server.tool()
+def get_fake_secret_length() -> dict[str, int]:
+    """The length (never the value) of QM_FAKE_SECRET, to show a named secret arrived."""
+    return {"length": len(os.environ.get("QM_FAKE_SECRET", ""))}
+
+
 if __name__ == "__main__":
     server.run("stdio")

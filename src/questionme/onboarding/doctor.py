@@ -83,6 +83,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _claude,
         _scheduler,
         _notifications,
+        _trades,
         _waiting,
     ):
         try:
@@ -654,6 +655,36 @@ def _notifications(ctx: Context) -> Check:
         "Notifications",
         "ok",
         tr("on{quiet}; only critical items and follow-ups pop up", quiet=quiet),
+    )
+
+
+def _trades(ctx: Context) -> Check:
+    """Whether QuestionMe reads the user's trades (off unless they turned it on)."""
+    trade = _settings(ctx).trade_settings()
+    if not trade.enabled:
+        stored = ""
+        from questionme.brokers.store import TradeStore
+
+        count = TradeStore.open(ctx.base).counts().fills
+        if count:
+            stored = f"; {count} trade(s) read earlier are still stored"
+        return Check(
+            "Trade reading",
+            "off",
+            f"off: no trades are read{stored}",
+            "questionme trades forget" if count else None,
+        )
+    active = trade.active_sources()
+    if not active:
+        return Check("Trade reading", "warn", "on, but every source is turned off",
+                     "questionme trades status")  # fmt: skip
+    names = ", ".join(f"{s.name} ({s.kind})" for s in active)
+    plans = ", ".join(p.name for p in trade.active_plans()) or "none"
+    return Check(
+        "Trade reading",
+        "ok",
+        f"on for {names}; plan sources: {plans}. Read-only; turn off with "
+        "`questionme trades disable`",
     )
 
 

@@ -40,6 +40,7 @@ from questionme.calc import (  # noqa: F401 - importing registers the functions
     risk,
     stats,
     timeseries,
+    trades,  # real trades against their plans (brokers.check)
 )
 from questionme.calc._framework import CalcError, CalcInput, CalcOutput, TestedCalc, all_calcs
 from questionme.calc.capabilities import CAPABILITIES, functions_for

@@ -1,0 +1,5 @@
+[
+ {"id":"20261201094503000::fake-1","activity_type":"FILL","transaction_time":"2026-12-01T14:45:03.1Z","type":"fill","price":"1.62","qty":"2","side":"buy","symbol":"FAKE270115P00035000","leaves_qty":"0","order_id":"fake-order-1","cum_qty":"2","order_status":"filled"},
+ {"id":"20261202100009000::fake-2","activity_type":"FILL","transaction_time":"2026-12-02T15:00:09Z","type":"partial_fill","price":"11.98","qty":"30","side":"sell_short","symbol":"ZZTP","leaves_qty":"0","order_id":"fake-order-2","cum_qty":"30","order_status":"filled"},
+ {"id":"20261204::fake-3","activity_type":"OPEXP","date":"2026-12-04","qty":"-2","symbol":"FAKE270115P00035000"}
+]

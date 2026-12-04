@@ -22,6 +22,10 @@ What it blocks (``tests/fixtures/fake/`` is exempt from rules 1, 3 and 4):
    ``tests/fixtures/fake/`` or uses fake tickers that start with FAKE, DEMO,
    TEST or ZZ (for example ZZA or FAKEB).
 5. Any file larger than ``--max-any-kb`` (``uv.lock`` excepted), anywhere.
+   Broker statements (OFX, QFX, QBO and QIF files, and Interactive Brokers Flex
+   Query XML, by extension or by content) are blocked like rule 1: they hold a
+   person's trades and account numbers. Option symbols (``AAPL270115P00035000``)
+   count as tickers for rule 4, by their root.
 6. Any file, anywhere, with a line that is only the private-repo marker (see
    ``PRIVATE_MARKER``), which files in the private companion repo carry so they
    are refused if copied here.
@@ -97,6 +101,24 @@ MAGIC = tuple(
     )
 )
 
+# Broker statements: a person's trades, positions and account numbers.
+BROKER_STATEMENT_SUFFIXES = frozenset({".ofx", ".qfx", ".qbo", ".qif"})
+BROKER_STATEMENT_CONTENT = tuple(
+    (re.compile(pattern, re.IGNORECASE), what)
+    for pattern, what in (
+        (rb"^\s*OFXHEADER\s*:", "an OFX/QFX broker statement"),
+        (rb"<\?OFX\b|<OFX>", "an OFX/QFX broker statement"),
+        (rb"<FlexQueryResponse\b|<FlexStatements?\b", "an Interactive Brokers Flex statement"),
+        (rb"^!(?:Type|Account|Option):", "a QIF statement"),
+    )
+)
+# How far into a file the statement markers are looked for, and in which kinds of file
+# (data files saved under another name; source code and docs that mention the format pass).
+STATEMENT_SNIFF_BYTES = 4096
+STATEMENT_SNIFF_SUFFIXES = frozenset(
+    {"", ".txt", ".xml", ".sgml", ".dat", ".csv", ".tsv", ".out", ".download", ".htm", ".html"}
+)
+
 TEXT_DATA_SUFFIXES = frozenset({".csv", ".tsv", ".json", ".jsonl", ".ndjson"})
 
 TEMPLATE_SUFFIXES = (".example", ".sample", ".template", ".dist")
@@ -125,6 +147,14 @@ SECRET_FILE_PATTERNS = (
 
 TICKER = re.compile(r"^\$?([A-Z]{1,5}(?:[.\-/][A-Z]{1,2})?)$")
 FAKE_TICKER = re.compile(r"^(?:FAKE|DEMO|TEST|ZZ)[A-Z]{0,4}(?:[.\-/][A-Z]{1,2})?$")
+# Option symbols, checked by their root: OCC (``AAPL  270115P00035000``), compact or with a
+# leading dot or dash (``.AAPL270115P35``, ``-AAPL270115P35``), and Schwab's
+# ``AAPL 01/15/2027 35.00 P``.
+OPTION_SYMBOLS = (
+    re.compile(r"^([A-Z]{1,6})\s*\d{6}[CP]\d{8}$"),
+    re.compile(r"^[.\-]?([A-Z]{1,6})\d{6}[CP]\d+(?:\.\d+)?$"),
+    re.compile(r"^([A-Z]{1,6}) \d{1,2}/\d{1,2}/\d{2,4} \d+(?:\.\d+)? [CP]$"),
+)
 # Upper-case words that are common in data files but are not tickers.
 NOT_TICKERS = frozenset(
     {
@@ -143,8 +173,11 @@ PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*\.\d{1,6}$")
 # In a column already labelled as a price, whole numbers count too.
 LABELLED_PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?$")
 TICKER_COLUMNS = frozenset(
-    {"symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock"}
-)
+    {
+        "symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock",
+        "underlying_symbol", "root_symbol", "underlyingsymbol", "ticker_symbol",
+    }
+)  # fmt: skip
 PRICE_COLUMNS = frozenset(
     {
         "price", "close", "open", "high", "low", "last", "bid", "ask", "mark",
@@ -152,6 +185,11 @@ PRICE_COLUMNS = frozenset(
         "average_price", "cost_basis", "entry", "entry_price", "exit",
         "exit_price", "adj_close", "vwap", "limit", "limit_price", "stop",
         "stop_price", "target", "target_price", "spot", "underlying_price",
+        # Broker exports: IBKR Flex (TradePrice), Webull (Avg Price), tastytrade
+        # (Average Price), Fidelity (Price ($)), Alpaca (price) and others.
+        "tradeprice", "trade_price", "exec_price", "execution_price", "executed_price",
+        "fill_px", "avg_fill_price", "filled_price", "price_usd", "price_per_share",
+        "unit_price", "avg_cost", "average_cost", "cost_price", "closeprice", "close_price",
     }
 )  # fmt: skip
 # Unlabelled rows (no recognised header) need this many ticker+price rows.
@@ -175,9 +213,26 @@ def is_real_looking_ticker(value: object) -> bool:
     value = value.strip()
     match = TICKER.match(value)
     if not match:
+        for pattern in OPTION_SYMBOLS:
+            option = pattern.match(value)
+            if option:
+                return not FAKE_TICKER.match(option.group(1))
         return False
     symbol = match.group(1)
     return symbol not in NOT_TICKERS and not FAKE_TICKER.match(symbol)
+
+
+def broker_statement_reason(suffix: str, data: bytes | None) -> str | None:
+    """Why a file looks like a broker statement, or ``None``."""
+    if suffix in BROKER_STATEMENT_SUFFIXES:
+        return f"is a broker statement file ({suffix})"
+    if data is None or suffix not in STATEMENT_SNIFF_SUFFIXES:
+        return None
+    head = data[:STATEMENT_SNIFF_BYTES]
+    for pattern, what in BROKER_STATEMENT_CONTENT:
+        if pattern.search(head):
+            return f"is {what} (detected from its contents)"
+    return None
 
 
 def is_price(value: object, *, labelled: bool = False) -> bool:
@@ -358,6 +413,18 @@ def check_blob(
             if magic.match(head):
                 problems.append(Problem(path, f"is {what} (detected from its contents)", move_hint))
                 break
+
+    statement = broker_statement_reason(suffix, data)
+    if statement:
+        problems.append(
+            Problem(
+                path,
+                statement,
+                "Broker statements hold your trades and account numbers. QuestionMe keeps "
+                "what it imports in its data folder; keep the export files outside every "
+                f"repo. Generated fake statements go under {FAKE_FIXTURE_DIR}.",
+            )
+        )
 
     if suffix in TEXT_DATA_SUFFIXES:
         if size > max_data_kb * 1024:

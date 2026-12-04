@@ -96,6 +96,8 @@ roadmap number (1 to 30; core reasoning is 0), build wave and title; `DOMAIN_BY_
 | `sandbox/base.py` | `CalcFunction`, `CalcRegistry`, `SandboxRunner`, `CalcRequest`, `CalcResult` (`.ref` is the figure citation) | W5 |
 | `packs/base.py` | `Pack`, `Check` (three-valued `evaluate`), `Exam`, `CheckSpec` (policy format), `PackManifest`, `pack_ref` | W7 |
 | `review/base.py` | `Framer`, `HypothesisGenerator`, `Investigator`, `Evaluator`, `StopRule`, `Asker`, `ReviewContext`, `Verdict`, `DefaultStopRule` | W6 |
+| `brokers/plans.py` | `PlanSource` (`name`, `provides`, async `load(since, until) -> PlanBundle`), `Plan`, `Signal`, `JournalNote`, `PlanContext`; plugins through the `questionme.plan_sources` entry-point group (see [brokers.md](brokers.md)) | trade check |
+| `brokers/schema.py` | `Fill`, `Instrument`, `FillSource` (read-only fills from broker exports and connections); `brokers/importers/base.py`: `Importer`, `ImportResult` | trade check |
 
 ## CLI (`questionme.interfaces.cli`)
 

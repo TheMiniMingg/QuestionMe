@@ -1,0 +1,194 @@
+"""The trade check: what it finds on fake trades and plans, and the records it writes."""
+
+from __future__ import annotations
+
+import logging
+
+import pytest
+
+from broker_fakes import FIXTURES, Fills, et, put, shares
+from questionme.brokers.check import find_issues, latest_signal, match_plan, record
+from questionme.brokers.importers import import_file
+from questionme.brokers.plans import (
+    JournalNote,
+    Plan,
+    PlanBundle,
+    Signal,
+    plan_from_dict,
+    read_plans_file,
+)
+from questionme.brokers.positions import build_positions
+from questionme.brokers.schema import Side
+from questionme.brokers.settings import CheckSettings
+from questionme.review.quality import specificity_problems
+from questionme.schemas import Actor, HypothesisStatus, QuestionStatus, Severity
+from questionme.store import Store
+
+NOW = et(4, 10, 0)
+ALL = [
+    "against_signal",
+    "contract_differs",
+    "entered_late",
+    "exit_price_off",
+    "no_journal_note",
+    "no_plan",
+    "off_size",
+    "price_outside",
+]
+
+
+def _bundle() -> PlanBundle:
+    return read_plans_file(FIXTURES / "plans.toml", source="myplans")
+
+
+def _fills():
+    return import_file(FIXTURES / "webull_orders.csv").fills
+
+
+def test_the_fake_trades_raise_each_expected_difference() -> None:
+    issues, calcs, checked = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    assert checked == 2
+    assert sorted(i.check for i in issues) == ALL
+    assert all(i.check_id == f"trades.{i.check}" for i in issues)
+    assert calcs  # every issue rests on a trades.compare_to_plan run
+
+
+def test_records_are_complete_and_questions_specific(caplog: pytest.LogCaptureFixture) -> None:
+    issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    caplog.set_level(logging.WARNING, logger="questionme.brokers.check")
+    with Store.open() as store:
+        report = record(
+            store, issues, calcs, requested_by=Actor.user("t"), max_questions=10, now=NOW
+        )
+        assert len(report.asked) == len(ALL)
+        assert not [r for r in caplog.records if "trade question" in r.getMessage()]
+        for q in report.asked:
+            assert q.status is QuestionStatus.OPEN
+            assert q.checked, "every question says what was checked"
+            assert q.evidence_ids
+            assert not specificity_problems(q)
+            assert q.hypothesis_id is not None
+            assert q.fingerprint is not None
+            hyp = store.hypotheses.get(q.hypothesis_id)
+            assert hyp is not None
+            assert hyp.status is HypothesisStatus.SUPPORTED
+            assert hyp.provenance is not None
+            assert hyp.provenance.check_id == q.fingerprint[4:]
+            for eid in q.evidence_ids:
+                assert store.evidence.get(eid) is not None
+        review = store.reviews.get(report.review_ids[0])
+        assert review is not None
+        assert review.status.value == "done"
+
+
+def test_a_difference_is_asked_once_and_the_limit_holds_the_rest() -> None:
+    issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    with Store.open() as store:
+        first = record(store, issues, calcs, requested_by=Actor.user("t"), max_questions=5, now=NOW)
+        assert (len(first.asked), first.held) == (5, 3)
+        assert all(q.severity in (Severity.HIGH, Severity.MEDIUM) for q in first.asked)
+        second = record(
+            store, issues, calcs, requested_by=Actor.user("t"), max_questions=5, now=NOW
+        )
+        assert (len(second.asked), second.already_asked, second.held) == (3, 5, 0)
+        third = record(store, issues, calcs, requested_by=Actor.user("t"), max_questions=5, now=NOW)
+        assert (len(third.asked), third.already_asked) == (0, 8)
+
+
+def test_the_contract_question_names_the_trade_and_the_plan() -> None:
+    issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    with Store.open() as store:
+        report = record(
+            store, issues, calcs, requested_by=Actor.user("t"), max_questions=10, now=NOW
+        )
+        (q,) = [q for q in report.asked if q.fingerprint == "chk:trades.contract_differs"]
+        assert "2026-12-01 09:45 ET" in q.text
+        assert "FAKE 2027-01-15 $35.00 put" in q.text
+        assert "$40.00 strike" in q.text
+        assert q.presentation is not None  # the fill and the plan side by side
+
+
+def test_without_plan_sources_nothing_is_said_about_missing_plans() -> None:
+    issues, _, _ = find_issues(_fills(), PlanBundle(), CheckSettings(), now=NOW)
+    assert issues == []
+
+
+def test_a_signal_only_source_does_not_ask_for_plans_or_notes() -> None:
+    bundle = PlanBundle(
+        signals=[Signal(symbol="ZZTP", direction="bearish", at=et(1, 15, 30), source="s")],
+        provides={"signals"},
+        sources=["s"],
+    )
+    issues, _, _ = find_issues(_fills(), bundle, CheckSettings(), now=NOW)
+    assert [i.check for i in issues] == ["against_signal"]
+
+
+def test_a_trade_that_follows_its_plan_raises_nothing() -> None:
+    b = Fills()
+    b.add(put(), Side.BUY, 2, 1.60, et(1, 9, 45))
+    plan = plan_from_dict(
+        {
+            "id": "p1",
+            "symbol": "FAKE",
+            "right": "put",
+            "strike": 35,
+            "expiry": "2027-01-15",
+            "side": "buy",
+            "quantity": 2,
+            "price_low": 1.5,
+            "price_high": 1.7,
+            "max_cost": 400,
+            "created_at": "2026-12-01T09:00:00-05:00",
+            "valid_until": "2026-12-01T16:00:00-05:00",
+        },
+        source="myplans",
+        tz=None,
+        locator=None,
+    )
+    note = JournalNote(at=et(1, 9, 0), symbols=["FAKE"], text="Fade into the event.", source="j")
+    bundle = PlanBundle(plans=[plan], notes=[note], provides={"plans", "signals", "journal"})
+    issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert issues == []
+
+
+def test_old_positions_are_left_alone() -> None:
+    b = Fills()
+    b.add(shares(), Side.BUY, 10, 12.0, et(1, month=9))
+    b.add(shares(), Side.SELL, 10, 12.5, et(2, month=9))
+    bundle = PlanBundle(provides={"plans"})
+    assert find_issues(b.fills, bundle, CheckSettings(), now=NOW) == ([], {}, 0)
+
+
+def test_the_same_contract_beats_a_nearer_plan_on_another_strike() -> None:
+    b = Fills()
+    b.add(put(35), Side.BUY, 1, 1.6, et(1, 9, 45))
+    (pos,) = build_positions(b.fills)
+
+    def plan(pid: str, strike: int, hour: int) -> Plan:
+        return plan_from_dict(
+            {
+                "id": pid,
+                "symbol": "FAKE",
+                "right": "put",
+                "strike": strike,
+                "expiry": "2027-01-15",
+                "side": "buy",
+                "created_at": f"2026-12-01T{hour:02d}:00:00-05:00",
+            },
+            source="s",
+            tz=None,
+            locator=None,
+        )
+
+    chosen = match_plan(pos, [plan("near", 40, 9), plan("same", 35, 7)], CheckSettings())
+    assert chosen is not None
+    assert chosen.id == "same"
+
+
+def test_signals_after_the_trade_or_too_old_do_not_count() -> None:
+    b = Fills()
+    b.add(shares(), Side.BUY, 10, 12.0, et(3, 10, 0))
+    (pos,) = build_positions(b.fills)
+    late = Signal(symbol="ZZTP", direction="bearish", at=et(3, 11, 0), source="s")
+    old = Signal(symbol="ZZTP", direction="bearish", at=et(29, 10, 0, month=11), source="s")
+    assert latest_signal(pos, [late, old], CheckSettings()) is None

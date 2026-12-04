@@ -1,0 +1,40 @@
+# Fake plans for tests (FAKE and ZZTP are not real tickers).
+[[plan]]
+id = "fake-put-1"
+title = "FAKE Jan 2027 $40 put"
+symbol = "FAKE"
+right = "put"
+strike = 40
+expiry = "2027-01-15"
+side = "buy"
+quantity = 1
+price_low = 1.40
+price_high = 1.55
+max_cost = 160
+created_at = "2026-12-01T08:00:00-05:00"
+valid_until = "2026-12-01T09:30:00-05:00"
+
+[[plan]]
+id = "fake-put-exit"
+title = "Close the FAKE put"
+action = "close"
+symbol = "FAKE"
+right = "put"
+strike = 35
+expiry = "2027-01-15"
+side = "sell"
+price_low = 2.60
+price_high = 3.00
+created_at = "2026-12-02T09:00:00-05:00"
+valid_until = "2026-12-03T16:00:00-05:00"
+
+[[signal]]
+symbol = "ZZTP"
+direction = "bearish"
+at = "2026-12-01T15:30:00-05:00"
+title = "Trend turned down"
+
+[[note]]
+at = "2026-12-01T08:30:00-05:00"
+symbols = ["FAKE"]
+text = "Expecting FAKE to fade into the event."

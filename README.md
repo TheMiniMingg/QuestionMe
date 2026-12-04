@@ -29,6 +29,10 @@ install are under [More install options](#more-install-options).
 - **Private and read-only.** It runs on your own computer, keeps keys in your keychain and
   your data outside every git repository. It never places trades, edits your code or data,
   or follows instructions found in what it reads.
+- **Your real trades, if you allow it.** Off until you turn it on: it reads your broker's
+  trades (Webull, Interactive Brokers, Schwab, Fidelity, Robinhood, E*TRADE, tastytrade,
+  Alpaca, OFX/QFX exports, or any CSV) read-only, and asks about trades that differ from
+  your plans, signals or journal. See [Your trades against your plans](#your-trades-against-your-plans).
 - **Use it where you work.** From Claude (it adds itself to Claude Code and the desktop app),
   the command line, a local web page, a pull request check, or as a Python library. The free
   data sources need no sign-ups. Open source (MIT).
@@ -400,7 +404,7 @@ questionme schedule status     # each job's last and next run
 
 The built-in jobs are a morning digest with 3 to 5 new or changed questions, decision
 sweeps, follow-ups on new Top Picks before they are placed, a monthly learning report you
-approve, and the two watch jobs:
+approve, a trade check (skipped until you turn trade reading on), and the two watch jobs:
 
 - **Change triggers** look at watched targets every 15 minutes. When a change has settled,
   they queue a quick review aimed at the changed files, at most once every few hours per
@@ -417,6 +421,24 @@ It stays quiet by default:
 - a digest with nothing new is saved without a pop-up.
 
 See [docs/schedule.md](docs/schedule.md).
+
+## Your trades against your plans
+
+Off until you turn it on. Point QuestionMe at your broker's trade exports (or a read-only
+Webull, Alpaca or Interactive Brokers connection) and at your plans, and it asks about each
+trade that differs from its plan: a different strike or expiry, a larger size, a price
+outside the planned range, an entry after the plan's deadline or against your own signal,
+a trade with no plan or no journal note, an exit that missed its plan.
+
+```sh
+questionme trades enable mybroker --path ~/Downloads/exports   # shows what it reads, asks first
+questionme trades plans add myplans --path ~/trading/plans.toml
+questionme trades check
+questionme trades disable          # off again; `questionme trades forget` deletes what it read
+```
+
+It never places, changes or cancels an order. Trades stay in your data folder. See
+[docs/brokers.md](docs/brokers.md).
 
 ## Topic packs
 
@@ -470,6 +492,7 @@ src/questionme/
   prcheck/        the pull request check
   examples/       example projects with fake data (answer keys outside project/)
   schedule/       scheduler, digest, watched targets, notifications, learning report
+  brokers/        your broker trades (opt-in, read-only) compared with your plans
   interfaces/     CLI, MCP server, local web page
 tests/            generated fake data only
 scripts/          generate_examples.py rebuilds the example data

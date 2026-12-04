@@ -364,6 +364,32 @@ EXAMPLES: dict[str, dict] = {
         "realised_cost_bps": 15,
     },
     # execution
+    "trades.compare_to_plan": {
+        "filled": {
+            "symbol": "FAKE",
+            "side": "buy",
+            "right": "put",
+            "strike": 35,
+            "expiry": "2027-01-15",
+        },
+        "planned": {
+            "symbol": "FAKE",
+            "side": "buy",
+            "right": "put",
+            "strike": 40,
+            "expiry": "2027-01-15",
+        },
+        "quantity": 4,
+        "average_price": 1.82,
+        "multiplier": 100,
+        "executed_at": "2026-12-01T16:40:00-05:00",
+        "plan_quantity": 2,
+        "plan_price_low": 1.5,
+        "plan_price_high": 1.7,
+        "plan_max_cost": 400,
+        "plan_valid_until": "2026-12-01T16:00:00-05:00",
+        "signal_at": "2026-11-30T15:30:00-05:00",
+    },
     "execution.fill_gap": {
         "trades": [
             {"side": "buy", "model_price": 2.0, "fill_price": 2.1, "model_edge": 0.2},

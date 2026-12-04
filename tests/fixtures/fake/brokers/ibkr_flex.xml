@@ -1,0 +1,11 @@
+<FlexQueryResponse queryName="fake" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U0000001" fromDate="20261201" toDate="20261203">
+<Trades>
+<Trade accountId="U0000001" assetCategory="OPT" symbol="FAKE  270115P00035000" underlyingSymbol="FAKE" putCall="P" strike="35" expiry="20270115" multiplier="100" dateTime="20261201;094503" quantity="2" tradePrice="1.62" ibCommission="-1.30" buySell="BUY" openCloseIndicator="O" ibOrderID="111" ibExecID="0000e1.01" levelOfDetail="EXECUTION" notesCodes="O"/>
+<Trade accountId="U0000001" assetCategory="STK" symbol="ZZTP" dateTime="20261202;100009" quantity="-30" tradePrice="11.98" ibCommission="-1.00" buySell="SELL" openCloseIndicator="C" ibOrderID="112" ibExecID="0000e1.02" levelOfDetail="EXECUTION" notesCodes="C"/>
+<Trade accountId="U0000001" assetCategory="OPT" symbol="FAKE  270115P00035000" levelOfDetail="ORDER" quantity="2" buySell="BUY" dateTime="20261201;094503"/>
+</Trades>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>

@@ -33,6 +33,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal, Self
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
@@ -93,6 +94,13 @@ class McpServerConfig(QMModel):
     args: list[str] = Field(default_factory=list)
     env_passthrough: list[str] = Field(default_factory=list)
     """stdio: names of environment variables passed to the server (nothing else is)."""
+    env_secrets: dict[str, str] = Field(default_factory=dict)
+    """stdio: environment variable -> name of the secret (environment variable or keychain
+    item) whose value it is set to, for servers that read their key from the environment."""
+    env: dict[str, str] = Field(default_factory=dict)
+    """stdio: fixed, non-secret environment variables for the server (a region, a folder)."""
+    cwd: Path | None = None
+    """stdio: the folder the server starts in (default: the current one)."""
     url: str | None = None
     """http: the streamable HTTP endpoint. Must be https unless it is on this machine."""
     header_secrets: dict[str, str] = Field(default_factory=dict)
@@ -129,6 +137,11 @@ class McpServerConfig(QMModel):
         for tool in self.allowed_tools:
             if not re.fullmatch(_TOOL_NAME, tool):
                 raise ValueError(f"not a tool name: {tool!r}")
+        if (self.env_secrets or self.env or self.cwd) and self.transport != "stdio":
+            raise ValueError("env, env_secrets and cwd are for stdio MCP servers")
+        for var in [*self.env_secrets, *self.env]:
+            if not re.fullmatch(r"[A-Z_][A-Z0-9_]{0,99}", var):
+                raise ValueError(f"not an environment variable name: {var!r}")
         return self
 
 
@@ -291,7 +304,17 @@ class McpConnector:
             assert cfg.command is not None
             env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
             env |= {k: os.environ[k] for k in cfg.env_passthrough if k in os.environ}
-            params = StdioServerParameters(command=cfg.command, args=list(cfg.args), env=env)
+            env |= dict(cfg.env)
+            for var, secret_name in cfg.env_secrets.items():
+                value = self._secrets(secret_name)
+                if not value:
+                    raise ConnectorError(
+                        f"secret {secret_name!r} for MCP server {cfg.name} is not set"
+                    )
+                env[var] = value
+            params = StdioServerParameters(
+                command=cfg.command, args=list(cfg.args), env=env, cwd=cfg.cwd
+            )
             async with (
                 stdio_client(params) as (read, write),
                 ClientSession(read, write, read_timeout_seconds=timeout) as session,

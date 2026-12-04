@@ -1,0 +1,394 @@
+"""Webull order history through Webull's official MCP server (``webull-openapi-mcp``).
+
+The server is started on this computer (``uvx webull-openapi-mcp serve``) with the user's
+Webull OpenAPI key and secret, read from the keychain or environment and passed only to that
+process. Only the read tools in
+:data:`~questionme.brokers.readonly.WEBULL_READ_TOOLS` are called; order tools sit in the
+same toolset as order history, so the allowlist (checked here and in the MCP connector) is
+what keeps the session read-only. As a second guard the server is started with a symbol
+whitelist no real symbol matches and a maximum order quantity of zero, so its own checks
+would refuse an order even if one were ever asked for.
+
+The tools answer in text (``Symbol:   NKE`` lines, one block per order). Each filled or
+partly filled order becomes one fill at its average fill price; a multi-leg option order
+becomes one fill per leg with no per-leg price (Webull reports the net price only).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from datetime import datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from questionme.brokers.adapters.alpaca import AdapterError
+from questionme.brokers.importers.base import FillBuilder, Importer, ImportOptions, ImportResult
+from questionme.brokers.parsing import (
+    ParseError,
+    option_from_text,
+    parse_datetime,
+    parse_day,
+    stock,
+    to_decimal,
+)
+from questionme.brokers.readonly import WEBULL_READ_TOOLS, check_webull_tool
+from questionme.brokers.schema import AssetClass, Effect, Instrument, OptionRight, Side
+from questionme.connectors.mcp_client import McpConnector, McpServerConfig, mcp_locator
+
+SERVER_NAME = "webull-trades"
+DEFAULT_COMMAND = "uvx"
+DEFAULT_ARGS = ("webull-openapi-mcp", "serve")
+#: A symbol no exchange lists: with it as the server's whitelist, the server refuses orders.
+NO_ORDER_WHITELIST = "QUESTIONME-READ-ONLY"
+#: The server's own order limits, all zero: any order it were asked for would be refused.
+NO_ORDER_LIMITS = {
+    "WEBULL_SYMBOL_WHITELIST": NO_ORDER_WHITELIST,
+    "WEBULL_MAX_ORDER_QUANTITY": "0",
+    "WEBULL_MAX_ORDER_NOTIONAL_USD": "0",
+    "WEBULL_MAX_ORDER_NOTIONAL_HKD": "0",
+    "WEBULL_MAX_ORDER_NOTIONAL_CNH": "0",
+    "WEBULL_MAX_ORDER_NOTIONAL_JPY": "0",
+}
+WINDOW = timedelta(days=7)
+PAGE = 100
+MIN_WINDOW = timedelta(days=1)
+
+_FILLED = {"FILLED", "PARTIAL_FILLED", "PARTIALLY_FILLED", "PARTIAL_FILL"}
+_INTENTS = {
+    "BUY_TO_OPEN": Effect.OPEN,
+    "SELL_TO_OPEN": Effect.OPEN,
+    "BUY_TO_CLOSE": Effect.CLOSE,
+    "SELL_TO_CLOSE": Effect.CLOSE,
+}
+
+
+class _WebullApi(Importer):
+    name = "webull_mcp"
+    broker = "webull"
+    title = "Webull (official MCP server)"
+    how_to_export = "questionme trades enable --kind webull_mcp"
+
+    def sniff(self, sample: object) -> int:  # type: ignore[override]
+        return 0
+
+
+def server_config(
+    *,
+    key_secret: str,
+    secret_secret: str,
+    region: str,
+    token_dir: Path,
+    command: str | None = None,
+    args: list[str] | None = None,
+) -> McpServerConfig:
+    return McpServerConfig(
+        name=SERVER_NAME,
+        transport="stdio",
+        command=command or DEFAULT_COMMAND,
+        args=list(args or DEFAULT_ARGS),
+        env_secrets={"WEBULL_APP_KEY": key_secret, "WEBULL_APP_SECRET": secret_secret},
+        env={
+            "WEBULL_REGION_ID": region,
+            "WEBULL_ENVIRONMENT": "prod",
+            "WEBULL_TOKEN_DIR": str(token_dir),
+            **NO_ORDER_LIMITS,
+        },
+        cwd=token_dir,
+        allowed_tools=sorted(WEBULL_READ_TOOLS),
+        timeout_seconds=120,
+    )
+
+
+def signin_command(
+    *,
+    key: str,
+    secret: str,
+    region: str,
+    token_dir: Path,
+    command: str | None = None,
+    args: list[str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """The program and environment for Webull's one-time sign-in (``webull-openapi-mcp
+    auth``), which waits for the user to approve it in the Webull app and saves a token in
+    ``token_dir``. Run in ``token_dir``, so no ``.env`` file from elsewhere is read."""
+    import os
+
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
+    env |= {
+        "WEBULL_APP_KEY": key,
+        "WEBULL_APP_SECRET": secret,
+        "WEBULL_REGION_ID": region,
+        "WEBULL_ENVIRONMENT": "prod",
+        "WEBULL_TOKEN_DIR": str(token_dir),
+        **NO_ORDER_LIMITS,
+    }
+    rest = list(args or DEFAULT_ARGS)
+    if "serve" in rest:
+        rest[len(rest) - 1 - rest[::-1].index("serve")] = "auth"
+    else:
+        rest.append("auth")
+    return [command or DEFAULT_COMMAND, *rest], env
+
+
+# --------------------------------------------------------------------------------------
+# Text parsing
+# --------------------------------------------------------------------------------------
+
+_KV = re.compile(r"^\s*([A-Za-z][A-Za-z %/.-]*?):\s+(.*?)\s*$")
+
+
+def _fields(lines: list[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in lines:
+        m = _KV.match(line)
+        if m and m.group(1) not in out:
+            value = m.group(2).strip()
+            if value and value != "N/A":
+                out[m.group(1).strip().lower()] = value
+    return out
+
+
+def parse_orders(text: str) -> list[dict[str, Any]]:
+    """Orders in ``get_order_history`` text: one dict per order, with its ``legs``."""
+    orders: list[dict[str, Any]] = []
+    entries = re.split(r"^\[Order Entry \d+\]\s*$", text, flags=re.MULTILINE)[1:]
+    for entry in entries:
+        blocks = re.split(
+            r"^\s*(?:\[Order Details\]|--- Order \d+ ---)\s*$", entry, flags=re.MULTILINE
+        )
+        for block in blocks[1:]:
+            head, _, legs_text = block.partition("[Option Legs]")
+            order: dict[str, Any] = dict(_fields(head.splitlines()))
+            legs: list[dict[str, str]] = []
+            for leg in re.split(r"^\s*Leg \d+:\s*$", legs_text, flags=re.MULTILINE)[1:]:
+                legs.append(_fields(leg.splitlines()))
+            order["legs"] = legs
+            orders.append(order)
+    return orders
+
+
+def parse_account_ids(text: str) -> list[str]:
+    return re.findall(r"(?m)^\s*\d+\.\s+ID:\s+(\S+)", text)
+
+
+def _when(order: dict[str, Any], tz: str) -> tuple[datetime, bool]:
+    stamp = order.get("filled timestamp")
+    if stamp and re.fullmatch(r"\d{10,13}", stamp):
+        return parse_datetime(stamp, tz)
+    for key in ("filled time", "place time", "place timestamp"):
+        if order.get(key):
+            return parse_datetime(order[key], tz)
+    raise ParseError("no fill time")
+
+
+def _side(text: str | None) -> Side:
+    t = (text or "").upper()
+    if t.startswith("BUY"):
+        return Side.BUY
+    if t.startswith(("SELL", "SHORT")):
+        return Side.SELL
+    raise ParseError(f"unknown side {t[:20]!r}")
+
+
+def _leg_instrument(leg: dict[str, Any], fallback: str | None) -> Instrument | None:
+    symbol = leg.get("symbol") or fallback or ""
+    right = (leg.get("option type") or "").upper()
+    strike = to_decimal(leg.get("strike price"))
+    expiry = parse_day(leg.get("expire date") or "")
+    if right[:1] in ("C", "P") and strike and expiry and symbol:
+        return Instrument(
+            asset_class=AssetClass.OPTION,
+            symbol=symbol,
+            right=OptionRight.CALL if right.startswith("C") else OptionRight.PUT,
+            strike=strike,
+            expiry=expiry,
+            multiplier=to_decimal(leg.get("multiplier")) or Decimal(100),
+        )
+    return option_from_text(symbol) or stock(symbol)
+
+
+def add_orders(
+    out: FillBuilder, orders: list[dict[str, Any]], options: ImportOptions, account: str
+) -> None:
+    for n, order in enumerate(orders, start=1):
+        status = (order.get("status") or "").upper()
+        filled = to_decimal(order.get("filled quantity"))
+        if status not in _FILLED and not (filled and filled > 0):
+            out.ignore()  # cancelled, working, rejected
+            continue
+        try:
+            if not filled or filled <= 0:
+                raise ParseError("no filled quantity")
+            when, known = _when(order, options.tz)
+            price = to_decimal(order.get("filled price"))
+            effect = _INTENTS.get((order.get("position intent") or "").upper(), Effect.UNKNOWN)
+            legs = order.get("legs") or []
+            order_id = order.get("order id") or order.get("client order id")
+            if len(legs) <= 1:
+                leg = legs[0] if legs else {}
+                instrument = (
+                    _leg_instrument(leg, order.get("symbol"))
+                    if leg
+                    else (
+                        option_from_text(order.get("symbol") or "")
+                        or stock(order.get("symbol") or "")
+                    )
+                )
+                if instrument is None:
+                    raise ParseError(f"cannot read the symbol {(order.get('symbol') or '')[:30]!r}")
+                out.add(
+                    row=n,
+                    instrument=instrument,
+                    side=_side(leg.get("side") or order.get("side")),
+                    quantity=filled,
+                    price=price,
+                    executed_at=when,
+                    time_known=known,
+                    effect=effect,
+                    account=account,
+                    order_id=order_id,
+                )
+                continue
+            for leg in legs:
+                instrument = _leg_instrument(leg, order.get("symbol"))
+                if instrument is None:
+                    raise ParseError("cannot read a leg of a multi-leg order")
+                ratio = to_decimal(leg.get("quantity")) or Decimal(1)
+                out.add(
+                    row=n,
+                    instrument=instrument,
+                    side=_side(leg.get("side")),
+                    quantity=filled * ratio,
+                    price=None,
+                    executed_at=when,
+                    time_known=known,
+                    effect=Effect.UNKNOWN,  # the order's intent is not each leg's
+                    account=account,
+                    order_id=order_id,
+                    warnings=[
+                        f"one leg of a {len(legs)}-leg order filled at a net "
+                        f"{price if price is not None else 'unknown'} per spread; Webull gives "
+                        "no per-leg price"
+                    ],
+                )
+        except (ParseError, ValueError) as exc:
+            out.skip(n, str(exc))
+
+
+# --------------------------------------------------------------------------------------
+# The adapter
+# --------------------------------------------------------------------------------------
+
+Reader = Callable[[], AbstractAsyncContextManager[Any]]
+
+
+class WebullMcpAdapter:
+    kind = "webull_mcp"
+    importer = _WebullApi()
+
+    def __init__(
+        self,
+        connector: McpConnector,
+        *,
+        options: ImportOptions,
+        account_ids: list[str] | None = None,
+    ) -> None:
+        if not connector.allowed_tools <= WEBULL_READ_TOOLS:
+            raise AdapterError("the Webull server config allows tools beyond the read tools")
+        self._connector = connector
+        self._options = options
+        self._accounts = list(account_ids or [])
+        self._warnings: list[str] = []
+
+    async def _call(self, reader: Any, tool: str, **arguments: Any) -> str:
+        check_webull_tool(tool)
+        item = await reader.fetch(mcp_locator(SERVER_NAME, tool, arguments or None))
+        if item.truncated:
+            raise AdapterError(f"Webull's answer to {tool} was cut short; use a shorter range")
+        data = item.data
+        if isinstance(data, dict) and isinstance(data.get("result"), str):
+            return str(data["result"])
+        return item.text or ""
+
+    async def _history(
+        self, reader: Any, account: str, start: datetime, end: datetime
+    ) -> list[dict[str, Any]]:
+        text = await self._call(
+            reader,
+            "get_order_history",
+            account_id=account,
+            start=start.date().isoformat(),
+            end=end.date().isoformat(),
+            limit=PAGE,
+        )
+        if text.strip().endswith("No data available.") or "[Order Entry" not in text:
+            if "error" in text.lower()[:400] and "[Order Entry" not in text:
+                raise AdapterError(f"Webull answered: {' '.join(text.split())[:200]}")
+            return []
+        orders = parse_orders(text)
+        entries = len(re.findall(r"^\[Order Entry \d+\]", text, flags=re.MULTILINE))
+        if entries >= PAGE:
+            if end - start >= MIN_WINDOW:
+                mid = start + (end - start) / 2
+                first = await self._history(reader, account, start, mid)
+                second = await self._history(reader, account, mid + timedelta(days=1), end)
+                return first + second
+            self._warnings.append(
+                f"Webull returned {PAGE} orders for {start.date().isoformat()}, its most per "
+                "request; later orders that day may be missing"
+            )
+        return orders
+
+    async def fetch(self, since: datetime, until: datetime) -> ImportResult:
+        out = FillBuilder(self.importer, name=None, data=None, options=self._options, kind="mcp")
+        try:
+            async with self._connector.session() as reader:
+                accounts = self._accounts
+                if not accounts:
+                    accounts = parse_account_ids(await self._call(reader, "get_account_list"))
+                if not accounts:
+                    raise AdapterError("the Webull key can see no accounts")
+                for account in accounts:
+                    start = since
+                    while start <= until:
+                        end = min(start + WINDOW, until)
+                        orders = await self._history(reader, account, start, end)
+                        add_orders(out, orders, self._options, account)
+                        start = end + timedelta(days=1)
+        except AdapterError:
+            raise
+        except Exception as exc:
+            raise AdapterError(f"Webull's MCP server could not be read: {str(exc)[:300]}") from None
+        result = out.done()
+        result.warnings.extend(self._warnings)
+        return result
+
+
+TOKEN_FOLDER = "webull-token"  # noqa: S105 - a folder name
+
+
+def token_dir(trades_folder: Path, source: str, *, create: bool = False) -> Path:
+    """Where Webull's sign-in token for one source is kept (inside the trades folder, so
+    ``questionme trades forget`` deletes it). Created readable only by this user."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", source):
+        raise ValueError(f"not a source name: {source[:40]!r}")
+    path = trades_folder / TOKEN_FOLDER / source
+    if create:
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for folder in (path, path.parent):
+            folder.chmod(0o700)
+    return path
+
+
+__all__ = [
+    "WebullMcpAdapter",
+    "add_orders",
+    "parse_account_ids",
+    "parse_orders",
+    "server_config",
+    "signin_command",
+    "token_dir",
+]
