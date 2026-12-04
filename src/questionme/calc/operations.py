@@ -546,9 +546,17 @@ class PdtOutput(CalcOutput):
     """More day trades allowed in the current window before the flag."""
 
 
+_PDT_REPLACED = date(2026, 6, 4)
+"""Effective date of FINRA Regulatory Notice 26-10, which replaced the PDT rule."""
+
+
 @calc("account.pattern_day_trader")
 def pattern_day_trader(inputs: PdtInput) -> PdtOutput:
-    """Rolling five-business-day day-trade count against the pattern day trader rule."""
+    """Rolling five-business-day day-trade count against the pattern day trader rule.
+
+    The defaults are FINRA's pre-2026 rule (4 day trades in 5 business days, $25,000
+    minimum). A warning is added for ``as_of`` on or after 2026-06-04, when Notice 26-10
+    replaced it."""
     hol = set(inputs.holidays)
     counts = Counter(inputs.day_trades)
     for d in counts:
@@ -576,12 +584,21 @@ def pattern_day_trader(inputs: PdtInput) -> PdtOutput:
     upto = [k for k, d in enumerate(days) if d <= inputs.as_of]
     now = sum(per_day[k] for k in upto[-5:]) if upto else 0
     flagged = any(pattern(k) for k in windows)
+    warnings = []
+    if inputs.as_of >= _PDT_REPLACED:
+        warnings.append(
+            "FINRA Regulatory Notice 26-10 replaced the pattern day trader rule (the day-trade "
+            "count and the $25,000 minimum) with intraday margin standards from 2026-06-04; "
+            "brokers may phase in until 2027-10-20, so check whether this broker still "
+            "applies the old rule."
+        )
     return PdtOutput(
         max_in_five_days=best,
         flagged=flagged,
         restricted=flagged and inputs.account_equity < inputs.minimum_equity,
         count_in_window_now=now,
         day_trades_left=max(inputs.threshold - 1 - now, 0),
+        warnings=warnings,
     )
 
 

@@ -528,3 +528,13 @@ def test_wash_sale_rest_of_the_same_purchase_is_not_a_replacement() -> None:
     )
     out = run("tax.wash_sale_scan", {"trades": trades})
     assert out["disallowed_loss"] == pytest.approx(1000)
+
+
+def test_pattern_day_trader_warns_once_finra_replaced_the_rule() -> None:
+    before = ex("account.pattern_day_trader")
+    assert before["warnings"] == []
+    after = run(
+        "account.pattern_day_trader",
+        {**EXAMPLES["account.pattern_day_trader"], "as_of": "2026-06-04"},
+    )
+    assert any("26-10" in w for w in after["warnings"])
