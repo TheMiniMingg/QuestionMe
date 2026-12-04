@@ -1889,6 +1889,9 @@ MESSAGES: dict[str, str] = {
     ),
     "Saved: every review step uses {model}.": "已保存：所有评审步骤都使用 {model}。",
     "Saved: the {step} step uses {model}.": "已保存：{step} 步骤使用 {model}。",
+    "Saved: every review step uses {model}, except {steps}, which keep their own model.": (
+        "已保存：除 {steps} 保留各自的模型外，所有评审步骤都使用 {model}。"
+    ),
     "name a step, or use --all": "请指定一个步骤，或使用 --all",
     "Nothing to reset: those steps already use the review model.": (
         "无需重置：这些步骤已经在使用评审模型。"

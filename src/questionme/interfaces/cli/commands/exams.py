@@ -290,15 +290,30 @@ def run(
         )
     )
     typer.echo(_month_line(settings) + tr(" Each exam's cost is shown as it finishes."))
+    secret_store = SecretStore()
+    # Every model's provider is built before anything is spent, so a missing key for the
+    # second model never stops the run halfway.
+    inners = {
+        choice.provider: _provider_or_exit(choice, settings, secret_store) for choice, _ in plan
+    }
     if not yes and not typer.confirm(tr("Start?"), default=True):
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
-    secret_store = SecretStore()
     outcome = _Outcome()
     for choice, todo in plan:
         if len(plan) > 1:
             typer.echo("\n" + tr("Exams for {model}:", model=choice.label))
-        _take(settings, secret_store, choice, todo, exams, items, run_seed, outcome)
+        _take(
+            settings,
+            secret_store,
+            choice,
+            inners[choice.provider],
+            todo,
+            exams,
+            items,
+            run_seed,
+            outcome,
+        )
     typer.echo(
         "\n"
         + (
@@ -347,10 +362,23 @@ class _Outcome:
         self.answered: set[tuple[str, str]] = set()
 
 
+def _provider_or_exit(choice: Any, settings: Any, secret_store: Any) -> Any:
+    """The provider adapter ``choice`` is examined through (exit 2 when it has no key)."""
+    from questionme.models.base import ModelError
+    from questionme.models.registry import build_provider
+
+    try:
+        return build_provider(choice.provider, settings, secret_store)
+    except ModelError as exc:
+        typer.echo(f"{exc}\n" + tr("Run `questionme setup` to add the key."), err=True)
+        raise typer.Exit(code=2) from exc
+
+
 def _take(
     settings: Any,
     secret_store: Any,
     choice: Any,
+    inner: Any,
     packs: list[Any],
     exams: Any,
     items: int | None,
@@ -363,16 +391,10 @@ def _take(
     from questionme.exams.framework import NO_ANSWER
     from questionme.exams.runner import ExamRunAborted, run_exam
     from questionme.exams.standing import standing
-    from questionme.models.base import ModelError
-    from questionme.models.registry import build_client, build_provider
+    from questionme.models.registry import build_client
     from questionme.schemas import utcnow
     from questionme.store import Store
 
-    try:
-        inner = build_provider(choice.provider, settings, secret_store)
-    except ModelError as exc:
-        typer.echo(f"{exc}\n" + tr("Run `questionme setup` to add the key."), err=True)
-        raise typer.Exit(code=2) from exc
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
         started = utcnow()

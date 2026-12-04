@@ -250,6 +250,9 @@ def test_models_set_show_and_reset() -> None:
     everything = invoke("models", "set", "review", "mock", "mock-review")
     assert everything.exit_code == 0, everything.output
     assert load_settings().model_for("review").model == "mock-review"
+    # The ask step keeps its own model, and the message says so.
+    assert "except ask, which keep their own model" in everything.output
+    assert load_settings().review_model_for("ask").model == STRONG
 
     assert invoke("models", "reset", "ask").exit_code == 0
     assert set(load_settings().step_models) == {"review"}
@@ -334,6 +337,23 @@ def test_exams_run_examines_every_model_reviews_use() -> None:
     with Store.open() as store:
         models = {r.model for r in store.exam_results.find(domain=Domain.CORE_REASONING)}
     assert models == {"mock-1.0.0", STRONG}
+
+
+def test_exams_run_stops_before_spending_when_a_model_has_no_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    save_settings(
+        Settings(
+            default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"),
+            step_models={"review:ask": ModelChoice(provider=ProviderKind.OPENAI, model="gpt-x")},
+        )
+    )
+    ran = invoke("exams", "run", "core_reasoning", "--items", "1", "--yes")
+    assert ran.exit_code == 2, ran.output
+    with Store.open() as store:
+        # The first model took nothing: the run stopped before any exam started.
+        assert list(store.exam_results.find(domain=Domain.CORE_REASONING)) == []
 
 
 def test_setup_counts_the_exams_of_every_model() -> None:

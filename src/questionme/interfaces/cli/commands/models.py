@@ -152,6 +152,7 @@ def set_model(
 ) -> None:
     """Give one review step (or every step: `review`) its own model."""
     from questionme.config.settings import (
+        REVIEW_STEP_PREFIX,
         ModelChoice,
         PriceOverride,
         ProviderConfig,
@@ -233,7 +234,21 @@ def set_model(
         )
     save_settings(new, base)
     choice = ModelChoice(provider=kind, model=model)
-    if key == REVIEW:
+    own = [
+        k.removeprefix(REVIEW_STEP_PREFIX)
+        for k in new.step_models
+        if k.startswith(REVIEW_STEP_PREFIX)
+    ]
+    if key == REVIEW and own:
+        typer.echo(
+            tr(
+                "Saved: every review step uses {model}, except {steps}, which keep their own "
+                "model.",
+                model=choice.label,
+                steps=list_sep().join(own),
+            )
+        )
+    elif key == REVIEW:
         typer.echo(tr("Saved: every review step uses {model}.", model=choice.label))
     else:
         typer.echo(
@@ -243,7 +258,7 @@ def set_model(
                 model=choice.label,
             )
         )
-    _exam_note(choice)
+    _exam_note(choice, base)
 
 
 @app.command("reset")
@@ -343,7 +358,7 @@ def _ensure_key(kind: ProviderKind, *, key_stdin: bool, replace: bool) -> None:
     )
 
 
-def _exam_note(choice: Any) -> None:
+def _exam_note(choice: Any, base: Any) -> None:
     """Say how many topics reviews skip until the new model takes the exams."""
     if choice.provider.value == "mock":
         return
@@ -351,7 +366,7 @@ def _exam_note(choice: Any) -> None:
     from questionme.store import Store
 
     exams = builtin_exams()
-    with Store.open() as store:
+    with Store.open(base) as store:
         on = on_for(store, choice.provider.value, choice.model, exams)
     missing = len(set(exams) - on)
     if missing:
