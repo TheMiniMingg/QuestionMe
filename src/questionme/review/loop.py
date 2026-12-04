@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from pydantic import Field
 
+from questionme.config.priorities import Priority, floor, touched
 from questionme.review.attention import coverage, select
 from questionme.review.base import (
     Asker,
@@ -211,6 +212,8 @@ class ReviewEngine:
     """Where to write the transparency log (in the data folder; never inside a repo)."""
     memory: MemoryHooks | None = None
     """Memory across reviews: resume, stale propagation, prior answers, dedup and reopens."""
+    priorities: Sequence[Priority] = ()
+    """The user's priorities: hypotheses and questions touching one are raised to its severity."""
 
 
 class ReviewLoop:
@@ -392,9 +395,15 @@ class ReviewLoop:
             if key in seen or any(h.id == x.id for x in ctx.hypotheses):
                 continue
             seen.add(key)
+            # The user's priorities set how soon it is investigated (never lowered).
+            stake = floor(
+                h.stake_severity,
+                touched(self.engine.priorities, domains=h.domains, texts=[h.statement, h.stake]),
+            )
             accepted.append(
                 h.model_copy(
                     update={
+                        "stake_severity": stake,
                         "target_id": ctx.target.id,
                         "review_id": ctx.review.id,
                         "iteration": number,
@@ -582,6 +591,7 @@ class ReviewLoop:
                 and not engine.meter.loop_exhausted
             ),
             reinvestigated=lambda hid: self._bounces[hid] > 0,
+            priorities=engine.priorities,
         )
 
     async def _ask_and_finish(self, ctx: ReviewContext, stop: StopReason) -> Review:
@@ -715,7 +725,10 @@ class ReviewLoop:
     ) -> Review:
         question = await self.engine.clarifier.clarify(ctx, gate)
         question = self._complete_question(ctx, question)
-        gates = QualityGates(store=None if self.engine.memory is not None else self.store)
+        gates = QualityGates(
+            store=None if self.engine.memory is not None else self.store,
+            priorities=self.engine.priorities,
+        )
         screened = await gates.screen(ctx, gate, [question])
         assert self.report is not None
         self.report.screening.extend(screened.log)

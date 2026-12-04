@@ -37,13 +37,59 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 6. **Ask.** Only unresolved, consequential hypotheses and triggered pack checks become
    questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
-   materiality, grounding, untrusted text, numbers, novelty and **self-answerable**. A
+   **priority**, materiality, grounding, untrusted text, numbers, novelty and
+   **self-answerable**. A
    question its own tools could answer goes **back to investigation** instead of to you.
    The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
    and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
    is kept for a constructive question.
 7. **Respond and remember.** Responses are stored from the first question. Only your own
    taps change a question; anything an assistant sends is a proposal.
+
+## Your priorities
+
+What counts as severe depends on who is asking. For a trading system's owner, anything that
+touches its data, its engines' trade decisions or its budget is high; someone else may care
+most about something different. List what matters most to you under `priorities` in
+`settings.json` (in the data folder):
+
+```json
+{
+  "priorities": [
+    {
+      "name": "Data",
+      "about": "Data that feeds the engines' decisions; a data problem should reach me early.",
+      "domains": ["data_systems_integrity"],
+      "categories": ["data_integrity"],
+      "min_severity": "high"
+    },
+    {
+      "name": "Trade decisions",
+      "about": "Anything that changes what an engine buys, sells, sizes or exits.",
+      "keywords": ["engine", "trade", "position", "sizing", "take-profit", "stop"],
+      "min_severity": "high"
+    },
+    {
+      "name": "Budget",
+      "keywords": ["cost", "budget", "spend"],
+      "min_severity": "high"
+    }
+  ]
+}
+```
+
+Each priority is recognised by any of its `domains`, question `categories` or `keywords`
+(whole words, ignoring case, plurals included). The model is told your priorities when it
+proposes hypotheses and writes questions, and code enforces them:
+
+- A hypothesis that touches a priority is investigated at that severity or higher.
+- A question that touches one is raised to at least its `min_severity`. It lists the
+  priorities it touches, so you can see why it has that severity, and the change is written
+  to the review's transparency log.
+- A priority never lowers a severity. It never raises an `info` question either, because
+  that question's answer would change nothing.
+
+With no priorities set, severity is whatever the review judged.
 
 Every review ends with a coverage line: domains questioned, checked with nothing material,
 and not inspected (for example because the model has not passed that domain's exam).
@@ -59,6 +105,7 @@ and not inspected (for example because the model has not passed that domain's ex
 | Read-only | the toolbox refuses connectors with write-like methods |
 | Only exam-passed domains | `ExamPolicy` switches on domains with a passed exam for the model |
 | Spend caps | `BudgetMeter` refuses calls once the review's budget is spent |
+| Your priorities set the floor | the priority gate raises a question touching one of your `priorities` to its `min_severity` (never lowers); `config/priorities.py` |
 
 The transparency log for each review (every tool call, every gate decision, questions held
 back by the attention budget) is written to `<data folder>/review-logs/<review id>.json`.

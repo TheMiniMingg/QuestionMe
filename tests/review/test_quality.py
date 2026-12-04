@@ -356,3 +356,52 @@ def test_a_pack_threshold_in_the_labelled_premise_does_not_drop_the_question() -
     model_h = h.model_copy(update={"provenance": QuestionProvenance(provider="x", model="m")})
     ctx.hypotheses = [model_h]
     assert not screen(ctx, [cand(model_h)]).accepted
+
+
+# -- the user's priorities -------------------------------------------------------------
+
+
+def test_a_question_touching_a_priority_is_raised_and_says_why() -> None:
+    from questionme.config.priorities import Priority
+
+    ctx, h = make_ctx()
+    trades = Priority(name="Trade decisions", keywords=["fills"], min_severity=Severity.CRITICAL)
+    budget = Priority(name="Budget", keywords=["cost"], min_severity=Severity.HIGH)
+    result = screen(ctx, [q(ctx, h, severity=Severity.MEDIUM)], priorities=[trades, budget])
+    [accepted] = result.accepted
+    assert accepted.severity is Severity.CRITICAL
+    assert accepted.priorities == ["Trade decisions"]
+    raised = [s for s in result.log if s.gate is QualityGate.PRIORITY]
+    assert len(raised) == 1
+    assert raised[0].action is GateAction.REWORKED
+    assert "raised to critical" in raised[0].reason
+    assert "Trade decisions" in raised[0].reason
+
+
+def test_a_priority_never_lowers_and_still_names_itself() -> None:
+    from questionme.config.priorities import Priority
+
+    ctx, h = make_ctx()
+    data = Priority(name="Data", domains=[Domain.CORE_REASONING], min_severity=Severity.MEDIUM)
+    result = screen(ctx, [q(ctx, h, severity=Severity.HIGH)], priorities=[data])
+    [accepted] = result.accepted
+    assert accepted.severity is Severity.HIGH
+    assert accepted.priorities == ["Data"]
+    assert not [s for s in result.log if s.gate is QualityGate.PRIORITY]
+
+
+def test_a_priority_does_not_rescue_an_immaterial_question() -> None:
+    from questionme.config.priorities import Priority
+
+    ctx, h = make_ctx()
+    data = Priority(name="Data", domains=[Domain.CORE_REASONING])
+    result = screen(ctx, [q(ctx, h, severity=Severity.INFO)], priorities=[data])
+    assert not result.accepted
+    assert result.log[-1].gate is QualityGate.MATERIALITY
+
+
+def test_no_priorities_leave_severity_as_judged() -> None:
+    ctx, h = make_ctx()
+    [accepted] = screen(ctx, [q(ctx, h, severity=Severity.LOW)]).accepted
+    assert accepted.severity is Severity.LOW
+    assert accepted.priorities == []

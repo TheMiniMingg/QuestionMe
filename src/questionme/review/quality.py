@@ -5,6 +5,8 @@ A candidate is rejected or reworked when
 * it does not ask about an unresolved hypothesis (**linkage**: settled things are findings);
 * the understanding gate does not allow its kind (**understanding**);
 * it is outside the target or a domain that is switched on (**relevance**);
+* it touches one of the user's priorities but is rated below it (**priority**: raised, and
+  the question records which priorities it touches);
 * the answer would not change anything (**materiality**);
 * it was already answered for this version, or is already open (**novelty**);
 * its own tools could have answered it (**self-answerable**: back to investigation);
@@ -27,6 +29,7 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import Field
 
+from questionme.config.priorities import Priority, floor, touched
 from questionme.review.base import ReviewContext
 from questionme.review.gate import GateAssessment
 from questionme.review.untrusted import copied_span, looks_like_instructions
@@ -50,6 +53,8 @@ class QualityGate(StrEnum):
     LINKAGE = "linkage"
     UNDERSTANDING = "understanding"
     RELEVANCE = "relevance"
+    PRIORITY = "priority"
+    """Raised to the severity of a user priority it touches (never lowered, never dropped)."""
     MATERIALITY = "materiality"
     UNTRUSTED_TEXT = "untrusted_text"
     GROUNDING = "grounding"
@@ -169,8 +174,10 @@ class QualityGates:
         calc_refs: Callable[[], set[str]] | None = None,
         may_reinvestigate: Callable[[str], bool] | None = None,
         reinvestigated: Callable[[str], bool] | None = None,
+        priorities: Sequence[Priority] = (),
     ) -> None:
         self.store = store
+        self.priorities = list(priorities)
         self.self_answer = self_answer
         self.tool_fact_gaps = tool_fact_gaps
         self._untrusted = untrusted_texts or (lambda: ())
@@ -252,6 +259,9 @@ class QualityGates:
                     continue
                 if kept != q.domains:
                     q = q.model_copy(update={"domains": kept})
+            # priority (the user's own weights; before materiality, which reads severity) --
+            if self.priorities:
+                q = self._apply_priorities(q, log)
             # materiality --------------------------------------------------------------
             if q.severity is Severity.INFO or (
                 hyp is not None and hyp.stake_severity is Severity.INFO
@@ -367,6 +377,32 @@ class QualityGates:
             seen_texts.add(key)
             result.accepted.append(q)
         return result
+
+    def _apply_priorities(
+        self, q: Question, log: Callable[[QualityGate, GateAction, Question, str], None]
+    ) -> Question:
+        hits = touched(
+            self.priorities,
+            domains=q.domains,
+            categories=q.categories,
+            texts=[q.text, q.why_it_matters, q.hypothetical_premise or ""],
+        )
+        if not hits:
+            return q
+        names = [p.name for p in hits]
+        raised = floor(q.severity, hits)
+        update: dict[str, object] = {"priorities": names}
+        if raised is not q.severity:
+            update["severity"] = raised
+            q = q.model_copy(update=update)
+            log(
+                QualityGate.PRIORITY,
+                GateAction.REWORKED,
+                q,
+                f"raised to {raised.value}: touches your priorities {', '.join(names)}",
+            )
+            return q
+        return q.model_copy(update=update)
 
     @staticmethod
     def _presentation_problem(

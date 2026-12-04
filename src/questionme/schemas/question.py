@@ -125,6 +125,9 @@ class Question(Record):
     categories: list[QuestionCategory] = Field(default_factory=list)
     domains: list[Domain] = Field(default_factory=list)
     severity: Severity = Severity.MEDIUM
+    priorities: list[str] = Field(default_factory=list, max_length=30)
+    """Names of the user's priorities this touches (``settings.priorities``); its severity is
+    at least theirs, and this says why."""
     hypothetical_premise: str | None = Field(default=None, max_length=2000)
     """Set when the premise could not be verified and the question is shown as a hypothetical."""
     evidence_ids: list[RecordId] = Field(default_factory=list)
