@@ -439,10 +439,13 @@ def no_arbitrage_bounds(inputs: NoArbInput) -> NoArbOutput:
         groups.setdefault((q.option_type, q.style, round(q.time_to_expiry, 10), q.spot), []).append(
             k
         )
-    for (kind, _style, t, _s), idx in groups.items():
+    for (kind, style, t, _s), idx in groups.items():
         idx = sorted(idx, key=lambda j: inputs.quotes[j].strike)
         qs = [inputs.quotes[j] for j in idx]
         disc = math.exp(-qs[0].rate * t)
+        if style == "american":
+            # Early exercise can pay K2 - K1 today, so the spread bound is not discounted.
+            disc = max(disc, 1.0)
         for a in range(len(qs) - 1):
             k1, k2 = qs[a].strike, qs[a + 1].strike
             if k2 <= k1:
