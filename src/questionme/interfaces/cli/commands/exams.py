@@ -144,7 +144,8 @@ class _GatedProvider:
 @app.command("run")
 def run(
     pack: Annotated[
-        list[str] | None, typer.Argument(help="Pack ids to examine (default: every exam).")
+        list[str] | None,
+        typer.Argument(help="Pack ids to examine (default: the exams not passed yet)."),
     ] = None,
     items: Annotated[
         int | None,

@@ -73,7 +73,7 @@ Severity is the impact on a user before the fix.
 
 ## Pass 2
 
-Pass 2 started from main with pass 1 merged (`be8bdec`), in new home folders again, and
+Pass 2 started from main with pass 1 merged (`be8bdec`), and was rebased onto #60 and #65, in new home folders again, and
 walked the same ground in a different order: install `main`, install again, setup against
 the fake server, exams, a review with and without passed exams, Claude over MCP, the web
 page in Chromium, the PR check, the private repo's `settings apply` on top of that setup,
@@ -104,7 +104,7 @@ keeps the Mingstreet connection.
 | --- | --- | --- | --- | --- |
 | 1 | High | Private repo | After setup from `main`, `settings apply` in the private repo stopped with a traceback: its pinned QuestionMe (`c35760c`) does not know `question_style`, which setup on main now writes. The first real run follows exactly this path. | Private PR: `apply` keeps settings its pinned copy does not know, and says which; the pin moves to main with these fixes. |
 | 2 | Medium | Installer | Run again to update, as `docs/install.md` says, the installer moved a `main` install back to the latest release (v0.1.2), which is older; settings that main wrote then stop loading. | When the installed copy came from `main`, running it again updates `main`; `QUESTIONME_VERSION=<tag>` moves to a release. CI runs it. |
-| 3 | Medium | Exams | Setup asks "Take the exams now? N questions", counting only the exams not passed yet, and then ran every exam, passed ones included (up to 435 calls). `questionme exams run` did the same. | `exams run` without pack ids takes only the exams this model has not passed; `--all` takes every one again. |
+| 3 | Medium | Exams | Setup asks "Take the exams now? N questions", counting only the exams not passed yet, and then ran every exam, passed ones included (up to 435 calls). `questionme exams run`, which doctor and the review's hint suggest, did the same. | The model-layer audit (#60) fixed setup meanwhile by naming the exams to take. Here `exams run` without pack ids takes only the exams this model has not passed; `--all` takes every one again. |
 | 4 | Medium | Exams | A model or server that does not return the JSON asked for (some local models) scored 0 on every exam, shown only as "not passed (0/5)", and doctor kept saying "questionme exams run". | The run counts answers it could not read and says what that means. Doctor tells "took N exams so far and passed none" apart from "not taken", and shows partial passes as "N of 31 domains". |
 | 5 | Low | Doctor | Nothing said that QuestionMe reviews nothing on its own until it is pointed at something (MiniMe asked). | A Watching line: Mingstreet and the watched targets, or "nothing, so it reviews only what you ask it to" with `questionme watch`. The README says how to watch several things. |
 | 6 | Low | Version | `questionme --version` said 0.1.2 for both the release and `main` (main keeps the number until the next release), so nobody could tell which was installed. | It adds where it came from: `main`, a tag, a commit or a local folder. |
@@ -112,8 +112,9 @@ keeps the Mingstreet connection.
 ### Logged, not changed
 
 - No dollar estimate before the exams (435 calls, about 2,800 characters of question each;
-  the spend caps apply). Output length decides most of the cost, and the first real run
-  will measure it.
+  the spend caps apply). Since #60, `exams run` shows the month's spend against the cap
+  before it starts and each exam's cost as it finishes; output length decides most of the
+  cost, and the first real run will measure it.
 - A review before any exam passes still reads the target and may ask a clarifying question,
   which needs no exam by design; its coverage line now says why nothing else was asked.
 - The page `questionme open` starts keeps running after an uninstall until its 30-minute
