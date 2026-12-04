@@ -142,7 +142,7 @@ maps each name to a tested function. Wave 1 needs these:
 
 ## Wave 1 packs
 
-### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.1.0`, domain 0)
+### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.2.0`, domain 0)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -153,7 +153,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-CR-005 | high | logic_flaw | Declared intent differs from observed behaviour |
 | FIN-CR-006 | medium | assumption | No condition would show the plan is wrong |
 
-### Probability, statistics, econometrics and data analysis (`probability@0.2.0`, domain 1)
+### Probability, statistics, econometrics and data analysis (`probability@0.3.0`, domain 1)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -183,7 +183,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-PS-024 | high | logic_flaw | A positive-expectancy bet that still shrinks capital |
 | FIN-PS-025 | high | edge_case | Size raised after losses (martingale betting) |
 
-### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.1.0`, domain 2)
+### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.2.0`, domain 2)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -202,7 +202,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DV-013 | medium | assumption | One volatility used for every strike |
 | FIN-DV-014 | high | assumption | Model assumptions treated as facts |
 
-### Quantitative finance, research and backtesting (`backtesting@0.1.0`, domain 3)
+### Quantitative finance, research and backtesting (`backtesting@0.2.0`, domain 3)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -217,7 +217,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-BT-009 | high | assumption | Apparent alpha that known factors already explain |
 | FIN-BT-010 | high | assumption | A risk premium mistaken for skill |
 
-### Data quality, integrity and systems (`data_integrity@0.1.0`, domain 4)
+### Data quality, integrity and systems (`data_integrity@0.2.0`, domain 4)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -233,7 +233,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DI-010 | medium | data_quality | Bad ticks and out-of-range values pass unchecked |
 | FIN-DI-011 | high | data_quality | Units or scale mixed between components |
 
-### Market structure, microstructure, high-frequency trading and execution (`execution@0.1.0`, domain 17)
+### Market structure, microstructure, high-frequency trading and execution (`execution@0.2.0`, domain 17)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -250,7 +250,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-EX-011 | high | edge_case | Decisions and orders act on stale quotes |
 | FIN-EX-012 | high | assumption | Backtest fills resting orders on touch, ignoring the queue |
 
-### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.1.0`, domain 30)
+### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.2.0`, domain 30)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|

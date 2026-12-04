@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["data_analysis"]
-sources = ["tufte-2001"]
+sources = ["tufte-2001", "huff-1954", "cairo-2019"]
 
 [applies_when]
 text = "A chart or table drives a judgement (performance chart, equity curve, comparison bar chart, dashboard tile)."
@@ -33,6 +33,7 @@ calcs = ["lie_factor", "window_sensitivity"]
 [trigger]
 expr = "lie_factor > 1.5 or lie_factor < 0.67 or not window_matches_full_history"
 text = "The chart exaggerates or shrinks the effect by more than half, or its window gives a different result than the full history."
+basis = "Tufte's lie factor measures distortion and he treats values outside 0.95 to 1.05 as substantial [@tufte-2001] [@huff-1954]. Design choice: this check asks only above 1.5 or below 0.67 (a 50% exaggeration either way), so measurement noise in a chart read does not trigger it; the window test follows [@cairo-2019]."
 
 [finding]
 pattern = "The chart draws the effect at {lie_factor} times its size in the data. Same result over the full history: {window_matches_full_history}."

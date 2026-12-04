@@ -253,3 +253,92 @@ authors = ["Richard A. Brealey", "Stewart C. Myers", "Franklin Allen"]
 year = 2020
 title = "Principles of Corporate Finance (13th edition)"
 venue = "McGraw-Hill"
+
+[[source]]
+key = "jorion-2007"
+kind = "book"
+authors = ["Philippe Jorion"]
+year = 2007
+title = "Value at Risk: The New Benchmark for Managing Financial Risk (3rd edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "tuckman-serrat-2011"
+kind = "book"
+authors = ["Bruce Tuckman", "Angel Serrat"]
+year = 2011
+title = "Fixed Income Securities: Tools for Today's Markets (3rd edition)"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "luenberger-2014"
+kind = "book"
+authors = ["David G. Luenberger"]
+year = 2014
+title = "Investment Science (2nd edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "rebonato-jaeckel-2000"
+kind = "paper"
+authors = ["Riccardo Rebonato", "Peter Jäckel"]
+year = 2000
+title = "The most general methodology for creating a valid correlation matrix for risk management and option pricing purposes"
+venue = "Journal of Risk 2(2): 17-27"
+
+[[source]]
+key = "schafer-strimmer-2005"
+kind = "paper"
+authors = ["Juliane Schäfer", "Korbinian Strimmer"]
+year = 2005
+title = "A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics"
+venue = "Statistical Applications in Genetics and Molecular Biology 4(1): 32"
+
+[[source]]
+key = "davis-rabinowitz-1984"
+kind = "book"
+authors = ["Philip J. Davis", "Philip Rabinowitz"]
+year = 1984
+title = "Methods of Numerical Integration (2nd edition)"
+venue = "Academic Press"
+
+[[source]]
+key = "trefethen-2019"
+kind = "book"
+authors = ["Lloyd N. Trefethen"]
+year = 2019
+title = "Approximation Theory and Approximation Practice (extended edition)"
+venue = "SIAM"
+
+[[source]]
+key = "andersen-piterbarg-2010"
+kind = "book"
+authors = ["Leif B. G. Andersen", "Vladimir V. Piterbarg"]
+year = 2010
+title = "Interest Rate Modeling, Volume 1: Foundations and Vanilla Models"
+venue = "Atlantic Financial Press"
+
+[[source]]
+key = "cowlishaw-gda"
+kind = "docs"
+authors = ["Mike Cowlishaw"]
+year = 2009
+title = "General Decimal Arithmetic Specification"
+venue = "IBM / speleotrove.com"
+url = "https://speleotrove.com/decimal/decarith.html"
+
+[[source]]
+key = "chopra-ziemba-1993"
+kind = "paper"
+authors = ["Vijay K. Chopra", "William T. Ziemba"]
+year = 1993
+title = "The effect of errors in means, variances, and covariances on optimal portfolio choice"
+venue = "Journal of Portfolio Management 19(2): 6-11"
+
+[[source]]
+key = "demiguel-et-al-2009-norms"
+kind = "paper"
+authors = ["Victor DeMiguel", "Lorenzo Garlappi", "Francisco J. Nogales", "Raman Uppal"]
+year = 2009
+title = "A generalized approach to portfolio optimization: Improving performance by constraining portfolio norms"
+venue = "Management Science 55(5): 798-812"

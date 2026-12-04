@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["hedging_and_replication"]
-sources = ["boyle-emanuel-1980", "leland-1985", "derman-taleb-2005"]
+sources = ["boyle-emanuel-1980", "leland-1985", "derman-taleb-2005", "boyle-vorst-1992"]
 
 [applies_when]
 text = "A plan or engine relies on delta hedging or dynamic replication to make a position market-neutral or to capture a volatility edge."
@@ -32,6 +32,7 @@ calcs = ["hedged_pnl_simulation"]
 [trigger]
 expr = "relies_on_dynamic_hedge and not hedging_error_modelled"
 text = "The plan relies on a dynamic hedge and assumes it works without error or cost."
+basis = "Discrete hedging leaves error, costs grow with rebalancing, and hedges fail in jumps and illiquid markets [@boyle-emanuel-1980] [@leland-1985] [@boyle-vorst-1992] [@derman-taleb-2005]."
 
 [finding]
 pattern = "Expected P/L assumes a frictionless continuous hedge; the simulated hedged P/L with the actual rebalancing rule, costs and gaps is in the evidence."

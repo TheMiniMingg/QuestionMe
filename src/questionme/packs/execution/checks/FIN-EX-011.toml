@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["hft_latency_queue"]
-sources = ["budish-cramton-shim-2015", "hasbrouck-2007"]
+sources = ["budish-cramton-shim-2015", "hasbrouck-2007", "foucault-kozhan-tham-2017"]
 
 [applies_when]
 text = "An automated agent, schedule or person sends limit orders priced from quotes fetched earlier."
@@ -32,6 +32,7 @@ calcs = ["quote_staleness"]
 [trigger]
 expr = "quote_to_order_seconds > 60 and not requotes_before_send"
 text = "Orders are priced from quotes over a minute old and not checked before sending."
+basis = "Quotes go stale within fractions of a second when prices move [@budish-cramton-shim-2015] [@foucault-kozhan-tham-2017]. Design choice: more than 60 seconds between quote and order without a re-quote."
 
 [finding]
 pattern = "Orders are priced from quotes about {quote_to_order_seconds} seconds old with no check before sending; the price drift between quote and send is in the evidence."

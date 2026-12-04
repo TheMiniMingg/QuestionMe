@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["tail_risk"]
-sources = ["artzner-et-al-1999", "bcbs-2019-market-risk"]
+sources = ["artzner-et-al-1999", "bcbs-2019-market-risk", "acerbi-tasche-2002"]
 
 [applies_when]
 text = "A Value at Risk figure is used as a risk limit or headline risk number."
@@ -33,6 +33,7 @@ calcs = ["var_es"]
 [trigger]
 expr = "not es_reported and es_to_var_ratio > 1.3"
 text = "Only VaR is shown, and losses beyond it are much larger than VaR."
+basis = "VaR says nothing about losses beyond it, and Expected Shortfall is coherent [@artzner-et-al-1999] [@acerbi-tasche-2002] [@bcbs-2019-market-risk]. Design choice: ask when ES is unreported and ES exceeds VaR by a ratio above 1.3; for a normal distribution at 99% the ratio is about 1.15, so 1.3 marks a tail heavier than normal."
 
 [finding]
 pattern = "Only VaR is shown; the average loss on days beyond it is {es_to_var_ratio} times the VaR figure."

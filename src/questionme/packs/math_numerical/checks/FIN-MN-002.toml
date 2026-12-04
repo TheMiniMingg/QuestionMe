@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["linear_algebra", "optimization"]
-sources = ["ledoit-wolf-2004", "trefethen-bau-1997"]
+sources = ["ledoit-wolf-2004", "trefethen-bau-1997", "schafer-strimmer-2005"]
 
 [applies_when]
 text = "A sample covariance matrix over many assets is inverted, or fed to an optimiser or hedge calculation."
@@ -45,6 +45,7 @@ calcs = ["eigen_decomposition", "covariance_shrinkage"]
 [trigger]
 expr = "not shrinkage_used and (n_observations < 3 * n_assets or condition_number > 10000)"
 text = "The raw sample matrix is used with few observations per asset or poor conditioning."
+basis = "Sample covariance matrices with few observations per asset are poorly conditioned; shrinkage fixes this [@ledoit-wolf-2004] [@schafer-strimmer-2005] [@trefethen-bau-1997]. Design choice: fewer than 3 observations per asset (3 * n_assets) or a condition number above 10000."
 
 [finding]
 pattern = "Assets: {n_assets}. Observations: {n_observations}. Condition number: {condition_number}. The raw sample matrix is used without shrinkage."

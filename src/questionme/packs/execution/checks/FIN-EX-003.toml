@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["costs_and_fills"]
-sources = ["investor-gov-order-types", "mayhew-2002"]
+sources = ["investor-gov-order-types", "mayhew-2002", "harris-2003"]
 
 [applies_when]
 text = "Orders for options are placed or recommended, by a person or an automated agent."
@@ -32,6 +32,7 @@ calcs = ["spread_stats"]
 [trigger]
 expr = "instrument == 'option' and order_type == 'market'"
 text = "Options are bought or sold at market."
+basis = "A market order takes whatever price is available and gives no price protection on a wide quote [@investor-gov-order-types] [@harris-2003, ch. 4] [@mayhew-2002]."
 
 [finding]
 pattern = "Option orders are sent at market; the fill range implied by the quotes at the time is in the evidence."

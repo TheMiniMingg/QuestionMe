@@ -33,6 +33,7 @@ calcs = ["implied_volatility", "no_arbitrage_bounds", "solver_audit"]
 [trigger]
 expr = "inputs_outside_bounds > 0 or nonconverged_returned > 0"
 text = "Values come back for impossible inputs or from solves that did not converge."
+basis = "Root finders need a bracketing interval and must report non-convergence; implied volatility has no solution outside the no-arbitrage bounds [@brent-1973] [@jaeckel-2015] [@hull-2021]."
 
 [finding]
 pattern = "Values returned for inputs outside their no-arbitrage bounds: {inputs_outside_bounds}. Values returned by solves that did not converge: {nonconverged_returned}."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["pricing_models"]
-sources = ["rubinstein-1994", "hull-2021"]
+sources = ["rubinstein-1994", "hull-2021", "gatheral-2006"]
 
 [applies_when]
 text = "An engine prices, values or ranks options at several strikes, or out of the money, using a volatility input."
@@ -39,6 +39,7 @@ calcs = ["iv_by_strike", "black_scholes", "binomial_american"]
 [trigger]
 expr = "flat_volatility and max_strike_offset_pct > 0.05 and skew_iv_gap > 0.02"
 text = "A flat volatility prices strikes more than 5% from spot where the smile differs by over 2 volatility points."
+basis = "Implied volatility varies by strike [@rubinstein-1994] [@gatheral-2006]. Design choice: ask when strikes span more than 0.05 (5%) from spot and the skew gap exceeds 0.02 (2 volatility points)."
 
 [finding]
 pattern = "One volatility prices strikes up to {max_strike_offset_pct} from spot, where the chain's implied volatility differs by {skew_iv_gap}; repriced values and deltas are in the evidence."

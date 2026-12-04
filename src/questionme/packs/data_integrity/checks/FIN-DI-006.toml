@@ -1,10 +1,10 @@
 id = "FIN-DI-006"
 title = "Duplicate loads change totals"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["versions_time_and_identity"]
-sources = ["kleppmann-2017"]
+sources = ["kleppmann-2017", "aws-sqs-at-least-once"]
 
 [applies_when]
 text = "A job ingests records (fills, quotes, signals, journal entries) that can be retried or delivered twice."
@@ -32,9 +32,10 @@ calcs = ["duplicate_scan", "idempotence_test"]
 [trigger]
 expr = "duplicate_key_rate > 0 or not ingest_idempotent"
 text = "Duplicates exist, or a retry would create them."
+basis = "With at-least-once delivery duplicates are expected, and processing must be idempotent [@kleppmann-2017] [@aws-sqs-at-least-once]; any duplicate key rate above 0 changes totals."
 
 [finding]
-pattern = "{duplicate_key_rate} of records share a key with another, and a repeated load changes the store: {ingest_idempotent} means idempotent; the diff is in the evidence."
+pattern = "Share of records that share a natural key with another: {duplicate_key_rate}. Loading the same input twice leaves the store unchanged (idempotent): {ingest_idempotent}. The duplicates and the diff from a repeated load are in the evidence."
 
 [question]
 pattern = "For these records, which copy is the true one when two disagree?"

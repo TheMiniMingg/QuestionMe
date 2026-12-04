@@ -32,6 +32,7 @@ calcs = ["stress_replay"]
 [trigger]
 expr = "short_tail_exposure and not stress_period_in_sample"
 text = "The strategy is short a tail and its record contains no stress period."
+basis = "Selling crash or variance risk earns a premium that pays for rare large losses [@coval-shumway-2001] [@carr-wu-2009] [@ilmanen-2011]; a sample without a stress period cannot show that cost."
 
 [finding]
 pattern = "The strategy is short a tail and its record has no stress episode; a replay through a historical stress window is in the evidence."

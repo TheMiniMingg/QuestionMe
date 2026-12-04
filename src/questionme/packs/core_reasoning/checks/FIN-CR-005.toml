@@ -5,7 +5,7 @@ severity = "high"
 kind = "logic_flaw"
 hypothesis_kind = "contradiction"
 knowledge = ["evidence_and_falsifiability"]
-sources = ["heuer-1999-psychology"]
+sources = ["heuer-1999-psychology", "cia-2009-tradecraft-primer"]
 
 [applies_when]
 text = "The target has a stated purpose or documented rule (docs, settings text, a page description) and observable behaviour (code, outputs, logs)."
@@ -33,6 +33,7 @@ steps = [
 [trigger]
 expr = "intent_statements_compared > 0 and intent_mismatches > 0"
 text = "What the target says it does and what it is seen doing disagree."
+basis = "Declared and observed behaviour are separate evidence; a conflict between them is itself the finding [@heuer-1999-psychology] [@cia-2009-tradecraft-primer]. Design choice: one mismatch is enough to ask."
 
 [finding]
 pattern = "{intent_mismatches} of {intent_statements_compared} documented behaviours do not match what the target is observed doing (each listed with both sides)."

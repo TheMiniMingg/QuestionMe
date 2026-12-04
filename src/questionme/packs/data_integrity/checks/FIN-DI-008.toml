@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["monitoring_and_freshness"]
-sources = ["breck-et-al-2017", "sculley-et-al-2015"]
+sources = ["breck-et-al-2017", "sculley-et-al-2015", "knight-leveson-1986"]
 
 [applies_when]
 text = "A system has built-in health checks, audits or validation of its own outputs."
@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "checks_reviewed > 0 and checks_sharing_source > 0"
 text = "Some checks read the same source as what they check, so both can be wrong together."
+basis = "Checks that share a source or code path with what they check share its failures [@knight-leveson-1986] [@breck-et-al-2017]."
 
 [finding]
 pattern = "{checks_sharing_source} of {checks_reviewed} checks read the same source or code path as the output they check; each is listed with an independent source where one exists."

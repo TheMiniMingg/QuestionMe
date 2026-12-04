@@ -33,6 +33,7 @@ calcs = ["wilson_interval", "breakeven_win_rate"]
 [trigger]
 expr = "n_outcomes < 30 or interval_includes_breakeven"
 text = "The sample is under 30 outcomes, or the rate's confidence interval still includes breakeven."
+basis = "Binomial intervals for a win rate should use Wilson or similar intervals, and the plain Wald interval is unreliable in small samples [@wilson-1927] [@brown-cai-dasgupta-2001]. Design choice: fewer than 30 outcomes is treated as tiny, a common rule of thumb; the interval test carries the check on larger samples."
 
 [finding]
 pattern = "The rate rests on {n_outcomes} resolved outcomes. Its 95% Wilson interval includes breakeven: {interval_includes_breakeven}."

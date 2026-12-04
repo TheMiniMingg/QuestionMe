@@ -45,6 +45,7 @@ calcs = ["summary_statistics", "contribution_breakdown"]
 [trigger]
 expr = "not spread_shown and ((mean_value > 0) != (median_value > 0) or top_share_of_total > 0.5)"
 text = "The average is shown alone while the typical result has the opposite sign, or one observation carries most of the total."
+basis = "Summary statistics can hide the shape of the data [@anscombe-1973] [@matejka-fitzmaurice-2017]. Design choice: flag when mean and median disagree in sign, or when the single largest observation makes up more than 0.5 of the total."
 
 [finding]
 pattern = "The average is {mean_value} but the median is {median_value}, and the largest single result is {top_share_of_total} of the total; only the average is shown."

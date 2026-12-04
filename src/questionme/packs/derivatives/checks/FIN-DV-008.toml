@@ -32,6 +32,7 @@ calcs = ["implied_volatility", "iv_bid_ask_range"]
 [trigger]
 expr = "quote_age_seconds > 900 or spread_pct_of_mid > 0.2"
 text = "The quote is over 15 minutes old or its spread is over 20% of mid, so the implied volatility is poorly pinned down."
+basis = "Implied volatility from stale or wide quotes is unreliable [@mayhew-2002] [@hull-2021]. Design choice: a quote older than 900 seconds (15 minutes, the usual delay on free quote feeds) or a spread wider than 0.2 of the mid."
 
 [finding]
 pattern = "The quote behind this implied volatility is {quote_age_seconds} seconds old with a spread of {spread_pct_of_mid} of mid; IV at the bid and at the ask is in the evidence."

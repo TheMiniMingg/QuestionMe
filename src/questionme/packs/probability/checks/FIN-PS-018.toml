@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["inference_and_regression"]
-sources = ["wasserstein-lazar-2016", "ziliak-mccloskey-2008"]
+sources = ["wasserstein-lazar-2016", "ziliak-mccloskey-2008", "greenland-et-al-2016"]
 
 [applies_when]
 text = "A signal, filter or rule change is adopted because its effect is statistically significant."
@@ -39,6 +39,7 @@ calcs = ["effect_size_interval", "realised_cost"]
 [trigger]
 expr = "p_value < 0.05 and effect_per_trade <= cost_per_trade"
 text = "The effect is significant but no larger than the cost of trading it."
+basis = "Statistical significance is not practical importance [@wasserstein-lazar-2016] [@ziliak-mccloskey-2008] [@greenland-et-al-2016]; 0.05 is the conventional level, and an effect per trade at or below the cost per trade cannot be traded profitably."
 
 [finding]
 pattern = "The effect is significant (p = {p_value}) but its size, {effect_per_trade} per trade, does not exceed the {cost_per_trade} round-trip cost."

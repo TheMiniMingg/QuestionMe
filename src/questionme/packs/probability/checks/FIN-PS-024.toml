@@ -45,6 +45,7 @@ calcs = ["kelly_fraction", "log_growth", "ruin_probability"]
 [trigger]
 expr = "expected_value > 0 and (wipes_out_capital or expected_log_growth < 0 or prob_breach_loss_limit > 0.05)"
 text = "The average bet wins, but at this size capital shrinks on a typical path or the loss limit is often breached."
+basis = "A positive expected value can still shrink capital along almost every path when growth is multiplicative [@peters-2019] [@kelly-1956] [@thorp-2006]. Design choice: a probability above 0.05 of breaching the loss limit also asks."
 
 [finding]
 pattern = "Expected value per bet at this size: {expected_value}. Expected log growth per bet: {expected_log_growth}. An outcome wipes out capital: {wipes_out_capital}. Chance of breaching the loss limit within a year: {prob_breach_loss_limit}."

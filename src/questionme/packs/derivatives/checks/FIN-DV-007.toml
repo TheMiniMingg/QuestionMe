@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["events_and_probabilities"]
-sources = ["hull-2021"]
+sources = ["hull-2021", "natenberg-2015"]
 
 [applies_when]
 text = "A position is net short gamma within a week of expiry, and its risk is judged from current Greeks or P/L."
@@ -38,6 +38,7 @@ calcs = ["greeks", "scenario_grid"]
 [trigger]
 expr = "net_short_gamma and days_to_expiry <= 7 and not scenario_grid_reviewed"
 text = "Short gamma in the final week, judged without a price by date grid."
+basis = "At-the-money gamma grows as expiry approaches [@hull-2021] [@natenberg-2015]. Design choice: 7 days or fewer to expiry, the last trading week."
 
 [finding]
 pattern = "The position is short gamma with {days_to_expiry} days to expiry; the price by date P/L grid is in the evidence."

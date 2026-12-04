@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["numerical_methods"]
-sources = ["hagan-west-2006", "runge-1901"]
+sources = ["hagan-west-2006", "runge-1901", "trefethen-2019"]
 
 [applies_when]
 text = "An interpolated or fitted curve (a yield curve, a volatility smile or surface, a fitted polynomial) is evaluated to produce numbers that are used."
@@ -39,6 +39,7 @@ calcs = ["extrapolation_scan", "interpolation_overshoot"]
 [trigger]
 expr = "(points_outside_range > 0 and not extrapolation_rule_stated) or fit_overshoot > 0.1"
 text = "The curve is used beyond its data with no stated rule, or overshoots between points."
+basis = "Interpolants oscillate or misbehave outside their data, and curve fits should be judged by implied forwards [@runge-1901] [@trefethen-2019, ch. 13] [@hagan-west-2006]. Design choice: an overshoot between data points above 0.1 of the data range."
 
 [finding]
 pattern = "Evaluations outside the quoted data: {points_outside_range} (extrapolation rule stated: {extrapolation_rule_stated}). Largest overshoot between data points, as a share of the data range: {fit_overshoot}."

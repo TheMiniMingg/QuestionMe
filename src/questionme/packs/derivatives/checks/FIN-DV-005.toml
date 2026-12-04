@@ -44,6 +44,7 @@ calcs = ["black_scholes", "binomial_american"]
 [trigger]
 expr = "option_style == 'american' and model_used in ['black_scholes', 'black_76'] and (dividend_before_expiry or is_put)"
 text = "A European formula prices an American put, or an American call with a dividend before expiry, where early exercise has value."
+basis = "European formulas misprice American options when early exercise can be optimal: calls before dividends and puts deep in the money [@merton-1973] [@hull-2021] [@cox-ross-rubinstein-1979]."
 
 [finding]
 pattern = "A European formula ({model_used}) prices an American contract where early exercise has value; the binomial American price and the gap are in the evidence."

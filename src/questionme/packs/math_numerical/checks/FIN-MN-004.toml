@@ -39,6 +39,7 @@ calcs = ["optimizer_diagnostics", "multi_start_optimize"]
 [trigger]
 expr = "not converged or max_constraint_violation > 1e-06 or objective_spread_across_starts > 0.01"
 text = "The solver failed, broke a constraint, or lands on different answers from different starts."
+basis = "A solver's success flag only means its stopping test passed; non-convex problems need several starts [@nocedal-wright-2006] [@boyd-vandenberghe-2004]. Design choice: constraint violation above 1e-06 or an objective spread above 0.01 across starts."
 
 [finding]
 pattern = "Solver reported success: {converged}. Largest constraint violation: {max_constraint_violation}. Spread of the best objective across starting points: {objective_spread_across_starts}."

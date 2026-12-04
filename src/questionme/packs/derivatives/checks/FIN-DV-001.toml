@@ -1,6 +1,6 @@
 id = "FIN-DV-001"
 title = "Short call can be assigned early ahead of a dividend"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["exercise_and_expiry", "pricing_models"]
@@ -23,57 +23,47 @@ source = "tool"
 description = "Whether an ex-dividend date falls before the call's expiry (from the issuer's declaration or a public calendar)."
 
 [[context_needed]]
-fact = "dividend_per_share"
-type = "float"
+fact = "any_exercise_optimal"
+type = "bool"
 source = "tool"
-description = "Declared or expected dividend per share."
-
-[[context_needed]]
-fact = "short_call_time_value"
-type = "float"
-source = "tool"
-description = "Extrinsic (time) value of the short call on the day before ex-dividend, from the sandbox; close to the same-strike put value by put-call parity."
+description = "From the tested early-exercise calculation at today's stock price: whether, for some ex-dividend date before expiry, exercising just before it is worth more to the holder than holding (intrinsic value before the ex-date exceeds the call's value just after it). Equivalently, the dividend exceeds the time value the call keeps after the stock goes ex, roughly the same-strike put plus interest on the strike. Not the call's time value today: that already has the coming dividend priced out, so comparing it with the dividend flags calls that will not be exercised."
 
 [investigate]
 steps = [
-  "Find the next ex-dividend date and amount from a public source.",
-  "Price the short call on the day before ex-dividend in the sandbox with a binomial model and the dividend; compute its time value.",
-  "Compare the dividend with the time value; if the dividend is larger, early exercise by the holder is rational.",
+  "Find each ex-dividend date before expiry and its amount from a public source (the issuer's declaration first).",
+  "Run the early-exercise calculation for each ex-date: the call's intrinsic value just before the ex-date against its value just after (priced on the ex-dividend stock price); exercise pays when intrinsic is larger.",
+  "Report how far the stock would have to move before the ex-date to change the answer, since a rise makes early exercise more likely.",
 ]
-calcs = ["binomial_american", "time_value", "dividend_schedule"]
+calcs = ["dividend_schedule", "binomial_american"]
 
 [trigger]
-expr = "short_american_call and ex_dividend_before_expiry and dividend_per_share > short_call_time_value"
-text = "The dividend about to be lost exceeds the short call's time value, so the holder gains by exercising before ex-dividend."
+expr = "short_american_call and ex_dividend_before_expiry and any_exercise_optimal"
+text = "At today's price, the holder of the short call gains by exercising just before an ex-dividend date."
+basis = "Early exercise of an American call is only optimal just before an ex-dividend date, when the dividend exceeds the time value kept by waiting [@merton-1973] [@hull-2021, Properties of stock options chapter]; assignment can come on any business day [@occ-odd]."
 
 [finding]
-pattern = "The short call's time value before ex-dividend is {short_call_time_value} per share, below the {dividend_per_share} dividend, so early assignment is likely."
+pattern = "At today's price the holder of this short call is better off exercising just before the ex-dividend date than holding: the dividend is larger than the time value the call keeps after the stock goes ex, so early assignment is likely. The call's value after ex, its intrinsic value before ex and the dividend are in the evidence."
 
 [question]
 pattern = "If this call is assigned the night before ex-dividend, leaving you short stock and owing the dividend, is that a position you are prepared to hold, or will you close or roll before then?"
-why_it_matters = "Assignment turns the option position into a short stock position that owes the dividend, possibly with a margin call."
+why_it_matters = "Assignment turns the option position into a short stock position that owes the dividend, possibly with a margin call, and a spread loses the protection its long leg was meant to give."
 
 [resolving_evidence]
 text = "A plan to close or roll before the ex-dividend date, or a reason assignment is acceptable, recorded with the position."
 
 [[reopen]]
-fact = "short_call_time_value"
-change = "absolute"
-threshold = 0.05
-
-[[reopen]]
-fact = "dividend_per_share"
+fact = "any_exercise_optimal"
 change = "any"
 
 [[fixtures]]
-name = "deep ITM short call, dividend above time value"
+name = "deep ITM short call, dividend above the time value left after ex"
 expect = "triggered"
-facts = { short_american_call = true, ex_dividend_before_expiry = true, dividend_per_share = 0.82, short_call_time_value = 0.10 }
+facts = { short_american_call = true, ex_dividend_before_expiry = true, any_exercise_optimal = true }
 
 [[fixtures]]
-name = "time value still above dividend"
+name = "dividend below the time value left after ex (today's time value is lower than the dividend, but holding still pays)"
 expect = "clear"
-facts = { short_american_call = true, ex_dividend_before_expiry = true, dividend_per_share = 0.24, short_call_time_value = 1.10 }
+facts = { short_american_call = true, ex_dividend_before_expiry = true, any_exercise_optimal = false }
 
 [[fixtures]]
 name = "no dividend before expiry"
@@ -81,6 +71,11 @@ expect = "clear"
 facts = { short_american_call = true, ex_dividend_before_expiry = false }
 
 [[fixtures]]
-name = "time value not priced yet"
+name = "no short call"
+expect = "clear"
+facts = { short_american_call = false }
+
+[[fixtures]]
+name = "early-exercise calculation not run yet"
 expect = "insufficient_context"
-facts = { short_american_call = true, ex_dividend_before_expiry = true, dividend_per_share = 0.82 }
+facts = { short_american_call = true, ex_dividend_before_expiry = true }

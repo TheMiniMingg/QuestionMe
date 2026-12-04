@@ -24,12 +24,13 @@ title = "The ML test score: A rubric for ML production readiness and technical d
 venue = "2017 IEEE International Conference on Big Data: 1123-1132"
 
 [[source]]
-key = "polyzotis-et-al-2019"
+key = "breck-et-al-2019"
 kind = "paper"
-authors = ["Neoklis Polyzotis", "Martin Zinkevich", "Sudip Roy", "Eric Breck", "Steven Whang"]
+authors = ["Eric Breck", "Neoklis Polyzotis", "Sudip Roy", "Steven Euijong Whang", "Martin Zinkevich"]
 year = 2019
 title = "Data validation for machine learning"
-venue = "Proceedings of Machine Learning and Systems (MLSys) 1"
+venue = "Proceedings of the 2nd SysML Conference (MLSys 1), Palo Alto"
+url = "https://mlsys.org/Conferences/2019/doc/2019/167.pdf"
 
 [[source]]
 key = "wang-strong-1996"
@@ -109,3 +110,116 @@ authors = ["Dean Croushore", "Tom Stark"]
 year = 2001
 title = "A real-time data set for macroeconomists"
 venue = "Journal of Econometrics 105(1): 111-130"
+
+[[source]]
+key = "numpy-nansum"
+kind = "docs"
+year = 2026
+title = "numpy.nansum (all-NaN or empty input returns zero)"
+venue = "NumPy documentation"
+url = "https://numpy.org/doc/stable/reference/generated/numpy.nansum.html"
+
+[[source]]
+key = "schelter-et-al-2018"
+kind = "paper"
+authors = ["Sebastian Schelter", "Dustin Lange", "Philipp Schmidt", "Meltem Celikel", "Felix Biessmann", "Andreas Grafberger"]
+year = 2018
+title = "Automating large-scale data quality verification"
+venue = "Proceedings of the VLDB Endowment 11(12): 1781-1794"
+url = "https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf"
+
+[[source]]
+key = "barndorff-nielsen-et-al-2009-cleaning"
+kind = "paper"
+authors = ["Ole E. Barndorff-Nielsen", "Peter Reinhard Hansen", "Asger Lunde", "Neil Shephard"]
+year = 2009
+title = "Realized kernels in practice: Trades and quotes"
+venue = "Econometrics Journal 12(3): C1-C32"
+
+[[source]]
+key = "jpl-1999-mco-cause"
+kind = "guide"
+year = 1999
+title = "Mars Climate Orbiter team finds likely cause of loss (news release, September 30, 1999)"
+venue = "NASA Jet Propulsion Laboratory"
+url = "https://www.jpl.nasa.gov/news/mars-climate-orbiter-team-finds-likely-cause-of-loss/"
+
+[[source]]
+key = "limoncelli-et-al-2014"
+kind = "book"
+authors = ["Thomas A. Limoncelli", "Strata R. Chalup", "Christina J. Hogan"]
+year = 2014
+title = "The Practice of Cloud System Administration, Volume 2"
+venue = "Addison-Wesley"
+
+[[source]]
+key = "batini-et-al-2009"
+kind = "paper"
+authors = ["Carlo Batini", "Cinzia Cappiello", "Chiara Francalanci", "Andrea Maurino"]
+year = 2009
+title = "Methodologies for data quality assessment and improvement"
+venue = "ACM Computing Surveys 41(3): 16"
+
+[[source]]
+key = "sec-developer-resources"
+kind = "regulator"
+year = 2026
+title = "SEC developer resources: EDGAR fair access policy"
+venue = "US Securities and Exchange Commission"
+url = "https://www.sec.gov/about/developer-resources"
+
+[[source]]
+key = "knight-leveson-1986"
+kind = "paper"
+authors = ["John C. Knight", "Nancy G. Leveson"]
+year = 1986
+title = "An experimental evaluation of the assumption of independence in multiversion programming"
+venue = "IEEE Transactions on Software Engineering SE-12(1): 96-109"
+
+[[source]]
+key = "amershi-et-al-2019"
+kind = "paper"
+authors = ["Saleema Amershi", "Andrew Begel", "Christian Bird", "Robert DeLine", "Harald Gall", "Ece Kamar", "Nachiappan Nagappan", "Besmira Nushi", "Thomas Zimmermann"]
+year = 2019
+title = "Software engineering for machine learning: A case study"
+venue = "ICSE-SEIP 2019: 291-300"
+
+[[source]]
+key = "prov-dm-2013"
+kind = "guide"
+year = 2013
+title = "PROV-DM: The PROV Data Model (W3C Recommendation)"
+venue = "World Wide Web Consortium"
+url = "https://www.w3.org/TR/prov-dm/"
+
+[[source]]
+key = "iana-tz"
+kind = "docs"
+year = 2026
+title = "Time Zone Database (tz)"
+venue = "Internet Assigned Numbers Authority"
+url = "https://www.iana.org/time-zones"
+
+[[source]]
+key = "nasdaq-holidays"
+kind = "exchange"
+year = 2026
+title = "Nasdaq Stock Market holiday schedule and early closes"
+venue = "Nasdaq"
+url = "https://www.nasdaqtrader.com/Trader.aspx?id=Calendar"
+
+[[source]]
+key = "aws-sqs-at-least-once"
+kind = "docs"
+year = 2026
+title = "Amazon SQS at-least-once delivery (design idempotent consumers)"
+venue = "Amazon Web Services, SQS Developer Guide"
+url = "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html"
+
+[[source]]
+key = "crsp-data-descriptions"
+kind = "docs"
+year = 2024
+title = "CRSP US Stock Database Data Descriptions Guide (PRC, CFACPR, CFACSHR, PERMNO)"
+venue = "Center for Research in Security Prices"
+url = "https://wrds-www.wharton.upenn.edu/documents/399/Data_Descriptions_Guide.pdf"

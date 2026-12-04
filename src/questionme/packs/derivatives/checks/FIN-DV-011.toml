@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["hedging_and_replication"]
-sources = ["carr-madan-1998", "hull-2021", "stoll-1969"]
+sources = ["carr-madan-1998", "hull-2021", "stoll-1969", "breeden-litzenberger-1978"]
 
 [applies_when]
 text = "A position or product combines several pieces (covered calls, collars, ratio spreads, structured notes, income or buffer funds) and is judged as a whole."
@@ -38,6 +38,7 @@ calcs = ["payoff_decomposition", "greeks"]
 [trigger]
 expr = "legs_or_embedded_options > 1 and short_option_components > 0 and not decomposition_shown"
 text = "A payoff with short option parts is judged as a whole without listing what is sold."
+basis = "Payoffs decompose into bonds, forwards and plain options [@carr-madan-1998] [@breeden-litzenberger-1978], and put-call parity ties the parts [@stoll-1969]; any short option component, with more than 1 leg, should be shown."
 
 [finding]
 pattern = "This payoff contains {legs_or_embedded_options} option parts, {short_option_components} of them short; the decomposition with each part's risk is in the evidence."

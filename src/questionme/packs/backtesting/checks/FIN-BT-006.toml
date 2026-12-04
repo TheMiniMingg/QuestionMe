@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["overfitting_and_validation", "lookahead_and_timing"]
-sources = ["bailey-et-al-2014-pseudo", "bailey-et-al-2017-pbo", "lopez-de-prado-2018", "harvey-liu-2015-backtesting"]
+sources = ["bailey-et-al-2014-pseudo", "bailey-et-al-2017-pbo", "lopez-de-prado-2018", "harvey-liu-2015-backtesting", "racine-2000"]
 
 [applies_when]
 text = "Parameters, thresholds or features of a strategy or model were chosen by looking at results."
@@ -45,6 +45,7 @@ calcs = ["purged_split_check", "probability_of_backtest_overfitting"]
 [trigger]
 expr = "parameters_tuned and (not untouched_test_period or embargo_bars < label_horizon_bars)"
 text = "Parameters were tuned and no period is untouched, or labels leak across the split."
+basis = "Tuning needs an untouched test period, and observations whose label windows overlap the test period must be purged with an embargo at least as long as the label horizon [@lopez-de-prado-2018] [@racine-2000] [@bailey-et-al-2014-pseudo] [@harvey-liu-2015-backtesting]."
 
 [finding]
 pattern = "Parameters were tuned. Untouched test period: {untouched_test_period}. Embargo {embargo_bars} bars against a {label_horizon_bars}-bar label window. The overfitting estimate is in the evidence."

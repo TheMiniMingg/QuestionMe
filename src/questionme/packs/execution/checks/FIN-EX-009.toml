@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["market_structure"]
-sources = ["bryzgalova-pavlova-sikorskaya-2023", "finra-rule-5310", "sec-2018-rule-606", "sec-2024-rule-605", "battalio-corwin-jennings-2016"]
+sources = ["bryzgalova-pavlova-sikorskaya-2023", "finra-rule-5310", "sec-2018-rule-606", "sec-2024-rule-605", "battalio-corwin-jennings-2016", "finra-rn-21-23"]
 
 [applies_when]
 text = "Orders go through a retail broker (including commission-free and paper accounts used as a model for live trading)."
@@ -32,6 +32,7 @@ calcs = ["price_improvement"]
 [trigger]
 expr = "not routing_reviewed or not execution_quality_compared"
 text = "Where orders go, or how well they fill against the quote, has not been checked."
+basis = "Brokers owe best execution and must publish routing (Rule 606) and execution quality (Rule 605) [@finra-rule-5310] [@finra-rn-21-23] [@sec-2018-rule-606] [@sec-2024-rule-605]."
 
 [finding]
 pattern = "Routing report read: {routing_reviewed}. Fills compared with quotes: {execution_quality_compared}. The routing venues, payments and measured price improvement are in the evidence."

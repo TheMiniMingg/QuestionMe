@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["inference_and_regression"]
-sources = ["gelman-et-al-2013"]
+sources = ["gelman-et-al-2013", "berger-1985"]
 
 [applies_when]
 text = "A Bayesian estimate, shrunk estimate or house view combines a prior belief with data to produce a probability or expected return."
@@ -39,6 +39,7 @@ calcs = ["bayesian_update", "prior_sensitivity"]
 [trigger]
 expr = "prior_share_of_posterior > 0.5 and decision_flips_with_weak_prior and not prior_source_documented"
 text = "The prior outweighs the data, decides the outcome, and has no recorded origin."
+basis = "Priors should be stated and their influence checked by sensitivity analysis [@gelman-et-al-2013] [@berger-1985]. Design choice: ask when the prior carries more than 0.5 of the posterior and the decision flips under a weak prior."
 
 [finding]
 pattern = "The prior supplies {prior_share_of_posterior} of the posterior's weight, the decision reverses under a weak prior, and the prior's origin is not recorded."
