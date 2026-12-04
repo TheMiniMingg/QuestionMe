@@ -1,6 +1,6 @@
 id = "probability"
 name = "Probability, statistics, econometrics and data analysis"
-version = "0.5.0"
+version = "0.6.0"
 domain = 1
 wave = 1
 check_prefix = "FIN-PS"

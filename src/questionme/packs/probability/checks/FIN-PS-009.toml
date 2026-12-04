@@ -1,6 +1,6 @@
 id = "FIN-PS-009"
 title = "An average hides the spread behind it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["data_analysis"]
@@ -26,7 +26,7 @@ description = "Median of the same rows."
 fact = "top_share_of_total"
 type = "float"
 source = "tool"
-description = "Share of the total contributed by the single largest observation (0 to 1); use absolute values when the total mixes gains and losses."
+description = "The single largest observation divided by the total of all of them, as the contribution breakdown computes it: 0 to 1 when every observation is a gain, above 1 when the rest net to a loss."
 
 [[context_needed]]
 fact = "spread_shown"

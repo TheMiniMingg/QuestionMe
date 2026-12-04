@@ -1,6 +1,6 @@
 id = "execution"
 name = "Market structure, microstructure, high-frequency trading and execution"
-version = "0.4.0"
+version = "0.5.0"
 domain = 17
 wave = 1
 check_prefix = "FIN-EX"
