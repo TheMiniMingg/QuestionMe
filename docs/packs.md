@@ -108,7 +108,7 @@ short; pass a wave's packs and the packs they depend on, since a claim may cite
 a dependency's sources. It counts independent sources, not keys: sources that
 share an author count once, even through a chain of co-authors (two papers from
 one research group do not corroborate each other), and author names are
-matched ignoring accents and case. Sources without authors, such as a rule and
+matched ignoring accents, case and middle initials. Sources without authors, such as a rule and
 the regulator's guidance on it, count separately. A claim that only primary
 law or a single official specification can state goes on that wave's
 commented allow-list rather than gaining a padded second citation.

@@ -327,6 +327,11 @@ def test_independent_sources_merge_shared_authors() -> None:
     assert independent_sources(["a2", "a3", "a1"], sources) == 1
     assert independent_sources(["a1", "accent"], sources) == 2
     assert independent_sources(["accent", "plain"], sources) == 1
+    initials = {
+        "e82": Source("e82", "ARCH", 1982, "paper", ("Robert F. Engle",)),
+        "e01": Source("e01", "GARCH 101", 2001, "paper", ("Robert Engle",)),
+    }
+    assert independent_sources(["e82", "e01"], initials) == 1
     assert independent_sources(["rule", "guide"], sources) == 2
     assert independent_sources(["rule", "rule", "missing"], sources) == 1
 

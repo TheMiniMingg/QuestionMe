@@ -797,9 +797,15 @@ CORROBORATION_MINIMUM = 2
 
 
 def _author_key(name: str) -> str:
-    """An author name folded so spelling variants match: accents, case, dots, spaces."""
+    """An author name folded so spelling variants match.
+
+    Accents, case, dots and middle initials are ignored, so "Robert F. Engle",
+    "Robert Engle" and "robert engle" are one author.
+    """
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return " ".join(ascii_name.lower().replace(".", " ").split())
+    parts = ascii_name.lower().replace(".", " ").split()
+    words = [w for w in parts if len(w) > 1]
+    return " ".join(words or parts)
 
 
 def independent_sources(keys: Iterable[str], sources: Mapping[str, Source]) -> int:
