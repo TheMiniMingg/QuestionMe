@@ -813,6 +813,10 @@ def is_version_of(exact: str, configured: str) -> bool:
     """
     if exact == configured:
         return True
+    from questionme.models.mock import MOCK_ALIASES, MOCK_MODEL_VERSION
+
+    if configured in MOCK_ALIASES:  # `setup --provider mock` saves "mock"
+        return exact == MOCK_MODEL_VERSION
     dated = r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2})"
     return re.fullmatch(re.escape(configured) + dated, exact) is not None
 
