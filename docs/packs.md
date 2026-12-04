@@ -31,7 +31,7 @@ Each check follows the roadmap policy format:
 | `[applies_when]` | When the check applies (`text`) and the target tags it matches |
 | `[[context_needed]]` | Named facts the trigger uses, each with `type` (`bool`, `int`, `float`, `str`) and `source` |
 | `[investigate]` | Steps the tools take, and the calculation capabilities (`calcs`) they need |
-| `[trigger]` | `expr`, a boolean expression over the facts, and a plain `text` |
+| `[trigger]` | `expr`, a boolean expression over the facts, a plain `text`, and `basis`: where its thresholds come from (see below) |
 | `[finding]` | What the tools established, stated as a finding, never a question |
 | `[question]` | The judgement left for the user, and `why_it_matters` |
 | `[resolving_evidence]` | What evidence closes it |
@@ -71,6 +71,16 @@ anything else involving unknown stays unknown, and an unknown trigger gives
 `insufficient_context`. Outcomes are `triggered`, `clear` and
 `insufficient_context`.
 
+### Where thresholds come from
+
+`[trigger] basis` says where each number in `expr` comes from. It either cites
+the sources that give the threshold (`[@key]`, optionally with a locator such
+as `[@hull-2021, ch. 19]`), or starts with `Design choice:` and gives the
+reasoning, so a judgement call is never dressed up as a sourced fact. The
+loader rejects a basis that does neither, or that cites an unknown source.
+The field is optional in the format; each wave's tests require it for that
+wave's audited packs.
+
 ### Fixtures
 
 Every check needs at least one fixture for each outcome. `tests/packs` runs
@@ -83,7 +93,15 @@ texts and peer-reviewed papers), never copied. Every bullet in a knowledge
 file must cite at least one source key, every key must exist in the pack's
 `sources.toml` (or a pack it depends on), and every listed source must be
 cited somewhere. Papers and books need authors; every source needs a URL or a
-venue so it can be found.
+venue so it can be found. A citation may carry a locator after a comma, such as
+`[@hull-2021, ch. 19]` or `[@sec-rule-15c3-1, (c)(2)]`, to point at a chapter,
+section, table or page.
+
+Every claim should rest on at least two independent sources that agree, each
+read for the claim it supports, not cited from memory. Where two sources
+disagree, the authoritative primary source (statute, regulator rule, standard
+or original study) wins and the knowledge says so. Audited packs enforce this
+in their wave's tests; audit logs are in [audits/](audits/).
 
 ## Exams
 

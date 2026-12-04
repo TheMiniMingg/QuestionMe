@@ -246,3 +246,65 @@ def test_private_packs_load_beside_builtin_ones(tmp_path: Path) -> None:
         f.unlink()
     packs = load_packs([*builtin_pack_dirs(), private])
     assert "private_pack" in {p.id for p in packs}
+
+
+def _set_basis(root: Path, basis: str) -> Path:
+    f = root / "checks" / "FIN-CR-002.toml"
+    f.write_text(
+        f.read_text().replace(
+            'text = "Some boundary or invalid-input cases have no test or recorded run."',
+            'text = "Some boundary or invalid-input cases have no test or recorded run."\n'
+            f"basis = {basis!r}",
+        )
+    )
+    return f
+
+
+def test_trigger_basis_citing_a_source_loads(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Any untested boundary counts [@myers-2011-testing, ch. 4].")
+    check = load_pack(root).check("FIN-CR-002")
+    assert check.basis_citations == {"myers-2011-testing"}
+
+
+def test_trigger_basis_as_design_choice_loads(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Design choice: one untested boundary is enough to ask.")
+    check = load_pack(root).check("FIN-CR-002")
+    assert check.trigger_basis.startswith("Design choice:")
+    assert check.basis_citations == frozenset()
+
+
+def test_trigger_basis_needs_a_source_or_a_design_choice(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Seems about right.")
+    assert any("trigger.basis must cite" in p for p in problems(root))
+
+
+def test_trigger_basis_with_unknown_source_is_rejected(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "From [@nowhere-2020].")
+    assert any("trigger.basis cites unknown source [@nowhere-2020]" in p for p in problems(root))
+
+
+def test_source_cited_only_by_a_trigger_basis_counts_as_cited(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    src = root / "sources.toml"
+    src.write_text(
+        src.read_text()
+        + (
+            '\n[[source]]\nkey = "basis-only"\nkind = "guide"\nyear = 2020\n'
+            'title = "Threshold source"\nurl = "https://example.org/"\n'
+        )
+    )
+    _set_basis(root, "Threshold from [@basis-only].")
+    assert load_pack(root).check("FIN-CR-002").basis_citations == {"basis-only"}
+
+
+def test_citation_may_carry_a_locator(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    doc = root / "knowledge" / "edge_cases.md"
+    doc.write_text(doc.read_text() + "- A located claim. [@myers-2011-testing, ch. 4, p. 85]\n")
+    assert load_pack(root).ref == "core_reasoning@0.1.0"
+    doc.write_text(doc.read_text() + "- Unknown, located. [@not-a-source, sec. 2]\n")
+    assert any("unknown source [@not-a-source]" in p for p in problems(root))
