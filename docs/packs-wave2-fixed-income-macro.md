@@ -8,10 +8,10 @@ exam family has a generator whose numeric answers come from a tested calculation
 
 | Pack | Domain | Prefix | Checks | Exam families |
 |---|---|---|---|---|
-| `fixed_income@0.1.0` Fixed income: bonds, rates, credit and capital structure | fixed_income_credit | FIN-FI | 15 | 11 |
-| `macro@0.1.0` Macro and economics | macro_economics | FIN-MA | 13 | 9 |
-| `politics_policy@0.1.0` Politics, policy and regulation | politics_policy_regulation | FIN-PP | 12 | 5 |
-| `market_regimes@0.1.0` Market dynamics and regimes | market_regimes | FIN-MR | 11 | 6 |
+| `fixed_income@0.2.0` Fixed income: bonds, rates, credit and capital structure | fixed_income_credit | FIN-FI | 15 | 11 |
+| `macro@0.2.0` Macro and economics | macro_economics | FIN-MA | 13 | 9 |
+| `politics_policy@0.2.0` Politics, policy and regulation | politics_policy_regulation | FIN-PP | 12 | 5 |
+| `market_regimes@0.2.0` Market dynamics and regimes | market_regimes | FIN-MR | 11 | 6 |
 
 ## Calculations added
 
@@ -31,7 +31,7 @@ New tested functions in `questionme.calc` (W5's framework), each with an example
 Capability names map to these functions in `calc/capabilities.py` under the
 "wave 2: fixed income, macro, policy, regimes" section.
 
-## Fixed income: bonds, rates, credit and capital structure (`fixed_income@0.1.0`, domain fixed_income_credit)
+## Fixed income: bonds, rates, credit and capital structure (`fixed_income@0.2.0`, domain fixed_income_credit)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Capability names map to these functions in `calc/capabilities.py` under the
 | FI-EX-10 | Size the forced-selling risk from pledged insider shares. | `calc:pledged_share_risk` |  |
 | FI-EX-11 | Compare an agency rating with the market's view. | `calc:spread_rating_gap` |  |
 
-## Macro and economics (`macro@0.1.0`, domain macro_economics)
+## Macro and economics (`macro@0.2.0`, domain macro_economics)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Capability names map to these functions in `calc/capabilities.py` under the
 | MA-EX-08 | Convert between nominal and real, and back out breakeven inflation. | `calc:real_nominal_conversion` |  |
 | MA-EX-09 | Compute a Taylor-rule prescription and its sensitivity to inputs. | `calc:taylor_rule` |  |
 
-## Politics, policy and regulation (`politics_policy@0.1.0`, domain politics_policy_regulation)
+## Politics, policy and regulation (`politics_policy@0.2.0`, domain politics_policy_regulation)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -120,7 +120,7 @@ Capability names map to these functions in `calc/capabilities.py` under the
 | PP-EX-04 | Tell how much of a policy move was priced before the announcement. | `calc:event_study` | yes |
 | PP-EX-05 | Work out who pays a tariff and what it does to margins. | `calc:tariff_impact` |  |
 
-## Market dynamics and regimes (`market_regimes@0.1.0`, domain market_regimes)
+## Market dynamics and regimes (`market_regimes@0.2.0`, domain market_regimes)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
