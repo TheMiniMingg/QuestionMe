@@ -55,19 +55,34 @@ _FENCE_LIKE = re.compile(
 )
 
 
+# Characters that reorder or hide text for a reader: bidi embeddings, overrides and isolates,
+# zero-width space, word joiner, BOM, soft hyphen and tag characters. The zero-width joiner
+# and non-joiner and the left-to-right / right-to-left marks stay, because ordinary text
+# needs them (Persian spelling, emoji sequences); prompts drop them too (``quote``).
+_DISPLAY_HIDDEN = re.compile(
+    "[\u00ad\u200b\u2060-\u2064\ufeff\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]"
+)
+
+
 def clean(text: str, limit: int | None = None) -> str:
-    """Drop control, invisible and bidirectional characters, and cut to ``limit``
-    characters (marking the cut)."""
-    out = _CONTROL.sub("", HIDDEN_CHARS.sub("", text))
+    """Drop control characters and characters that hide or reorder text, and cut to
+    ``limit`` characters (marking the cut)."""
+    out = _CONTROL.sub("", _DISPLAY_HIDDEN.sub("", text))
     if limit is not None and len(out) > limit:
         out = out[:limit] + " [...cut]"
     return out
 
 
+def _clean_for_prompt(text: str, limit: int) -> str:
+    """:func:`clean`, also dropping every invisible character, so none can split the fence
+    tag's name."""
+    return clean(HIDDEN_CHARS.sub("", text), limit)
+
+
 def quote(text: str, *, source: str, limit: int = 6000) -> str:
     """Wrap untrusted ``text`` as a data block for a prompt."""
-    body = _neutralise(clean(text, limit))
-    label = _neutralise(clean(source, 300)).replace('"', "'")
+    body = _neutralise(_clean_for_prompt(text, limit))
+    label = _neutralise(_clean_for_prompt(source, 300)).replace('"', "'")
     return f'<{TAG} source="{label}">\n{body}\n</{TAG}>'
 
 

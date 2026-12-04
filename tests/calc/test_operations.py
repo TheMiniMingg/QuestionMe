@@ -530,6 +530,20 @@ def test_wash_sale_rest_of_the_same_purchase_is_not_a_replacement() -> None:
     assert out["disallowed_loss"] == pytest.approx(1000)
 
 
+def test_wash_sale_from_two_purchases_is_still_washed_by_the_second() -> None:
+    # Selling across two purchases: the newer one, bought inside the window, still
+    # replaces shares sold from the older one.
+    trades = [
+        {"date": "2025-01-02", "symbol": "X", "side": "buy", "quantity": 100, "price": 50},
+        {"date": "2025-03-02", "symbol": "X", "side": "buy", "quantity": 100, "price": 40},
+        {"date": "2025-03-10", "symbol": "X", "side": "sell", "quantity": 110, "price": 30},
+    ]
+    out = run("tax.wash_sale_scan", {"trades": trades})
+    assert out["total_loss"] == pytest.approx(2100)
+    assert out["disallowed_loss"] > 0
+    assert out["wash_sales"] == 1
+
+
 def test_pattern_day_trader_warns_once_finra_replaced_the_rule() -> None:
     before = ex("account.pattern_day_trader")
     assert before["warnings"] == []

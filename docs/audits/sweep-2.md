@@ -68,7 +68,7 @@ Severity is the impact on a user before the fix.
 
 | # | Sev | Finding | Fix |
 | --- | --- | --- | --- |
-| 28 | Medium | `tax.wash_sale_scan` counted the unsold rest of the same purchase as replacement shares (Rev. Rul. 56-602 says it is not): buy 200 at 50, sell 100 at 40 gave a 1,000 disallowed loss instead of 0. | Fixed; a real separate buy in the window is still caught. |
+| 28 | Medium | `tax.wash_sale_scan` counted the unsold rest of the same purchase as replacement shares (Rev. Rul. 56-602 says it is not): buy 200 at 50, sell 100 at 40 gave a 1,000 disallowed loss instead of 0. | Fixed; a separate buy in the window is still caught, including when the sale draws from that buy too (the loss stays averaged per share across the lots sold). |
 | 29 | Medium | FINRA [Regulatory Notice 26-10](https://www.finra.org/rules-guidance/notices/26-10) replaced the pattern day trader rule with intraday margin standards from 2026-06-04 (brokers may phase in until 2027-10-20). `account.pattern_day_trader`, FIN-TX-007 and the margin notes stated the old rule as current. | The calc warns for dates from 2026-06-04; the check asks whether the broker still applies it; the notes cite the notice. |
 | 30 | Low | `options.no_arbitrage_bounds` discounted the vertical-spread bound for American options too, flagging valid quotes. | Not discounted for American style. |
 
@@ -78,6 +78,18 @@ Severity is the impact on a user before the fix.
 | --- | --- | --- | --- |
 | 31 | Low | `ci.yml` and `pr-check-action.yml` used tag refs (`checkout@v4`, `setup-uv@v6`) while the other workflows pin SHAs, and `ci.yml` persisted checkout credentials. | Pinned to the SHAs `guards.yml` and the Action already use; credentials not persisted. |
 | 32 | Low | Docs did not say a Linux systemd user timer needs a session bus and lingering. | `docs/schedule.md`. |
+
+### Audit of the fixes
+
+An independent review of this branch found three regressions in the fixes, all corrected
+before merge: the first wash-sale fix skipped every purchase a sale drew from, so selling
+across two lots hid a real wash sale; the import gate screened evidence lines the PR check
+itself does not screen, so a question citing `rm -rf` in a shell script was refused (the
+import now screens the same fields as a local review and drops only an instruction-like
+evidence line); and the hidden-character cleaning removed the zero-width joiner and
+non-joiner, breaking Persian spelling and emoji sequences in displayed text (display keeps
+them now; prompts still drop every hidden character). Linux notices swap angle brackets for
+look-alikes instead of HTML-escaping, so servers without markup do not show `&lt;`.
 
 ## Logged, not changed
 

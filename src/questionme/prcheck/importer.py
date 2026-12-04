@@ -126,23 +126,22 @@ def import_payload(store: Store, payload: PRCheckPayload) -> ImportReport:
             if q.hypothesis_id is not None and q.hypothesis_id not in hyp_ids:
                 report.rejected.append(f"question {q.id} links a hypothesis it does not carry")
                 continue
-            # The same gate a local review applies: a payload is untrusted, and its questions
-            # reach an assistant through the MCP server.
+            # The same gate a local review applies, on the same fields: a payload is untrusted,
+            # and its questions reach an assistant through the MCP server.
             phrase = looks_like_instructions(
                 "\n".join(
-                    [
-                        q.text,
-                        q.why_it_matters,
-                        q.what_would_resolve,
-                        q.hypothetical_premise or "",
-                        q.why_tools_cannot_answer,
-                        *(c.what for c in q.checked),
-                    ]
+                    [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
                 )
             )
             if phrase:
                 report.rejected.append(f"question {q.id} carries instruction-like text")
                 continue
+            # What was checked summarises tool calls on the PR's own files, so it can quote a
+            # command ("rm -rf"); such a line is dropped rather than the whole question.
+            kept_checked = [c for c in q.checked if not looks_like_instructions(c.what)]
+            why_tools = q.why_tools_cannot_answer
+            if looks_like_instructions(why_tools):
+                why_tools = "Not shown: the imported text looked like instructions."
             clean = q.model_copy(
                 update={
                     "target_id": target.id,
@@ -151,6 +150,8 @@ def import_payload(store: Store, payload: PRCheckPayload) -> ImportReport:
                     "quality": QualitySignal.NONE,
                     "follow_up_of": None,
                     "evidence_ids": [i for i in q.evidence_ids if i in evidence_ids],
+                    "checked": kept_checked,
+                    "why_tools_cannot_answer": why_tools,
                 }
             )
             try:

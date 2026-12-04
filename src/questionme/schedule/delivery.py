@@ -17,7 +17,6 @@ Question text is written by a model from fetched sources: it is shown as quoted 
 
 from __future__ import annotations
 
-import html
 import logging
 import os
 import shutil
@@ -178,9 +177,10 @@ class LinuxNotifier:
             body = _short(subtitle, 120) + "\n" + body
         if open_path is not None:
             body += f"\n{open_path}"
-        # Most notification servers read the body as markup (links, images): escape it, so
-        # question text cannot plant a clickable link.
-        body = html.escape(body, quote=False)
+        # Many notification servers read the body as markup (links, images), others show it
+        # as plain text: swap the angle brackets for look-alikes, so question text cannot
+        # plant a clickable link and nothing shows as an escaped entity.
+        body = body.replace("<", "\u2039").replace(">", "\u203a")
         _run([exe, "--app-name=QuestionMe", "--", _short(title, 120), body])
 
 

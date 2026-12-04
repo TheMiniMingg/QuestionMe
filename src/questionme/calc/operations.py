@@ -183,9 +183,11 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
                 break
             if b.side != "buy" or b.symbol != t.symbol or not lo <= b.date <= hi:
                 continue
-            if j in sold_from:
+            if sold_from == {j}:
                 # Rev. Rul. 56-602: the rest of the purchase the sold shares came from is
-                # not a replacement for them.
+                # not a replacement for them. A sale drawn from several purchases is matched
+                # as a whole (the loss is averaged per share), so each purchase can still
+                # replace shares sold from the others.
                 continue
             add = 0.0 if b.account.lower() in deferred else per_share
             took = 0.0

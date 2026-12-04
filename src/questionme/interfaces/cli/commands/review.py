@@ -74,8 +74,6 @@ def _print_review(view: dict[str, Any]) -> None:
         typer.echo(f"\n{view['coverage']}")
 
 
-#: The last ``questionme questions`` list, so ``respond 2 up`` means the second one shown
-#: there even if new questions arrived since.
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
 ALLOWLISTS = (
     ("file:", "files_roots"),
@@ -119,6 +117,8 @@ def unreadable_note(locator: str) -> str | None:
     )
 
 
+#: The last ``questionme questions`` list, so ``respond 2 up`` means the second one shown
+#: there even if new questions arrived since.
 LAST_LIST = "last-questions.json"
 
 

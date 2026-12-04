@@ -147,6 +147,31 @@ def test_a_payload_cannot_carry_instructions_to_an_assistant(posted: FakeGitHub)
         assert _questions(store) == []
 
 
+def test_a_command_quoted_in_what_was_checked_drops_that_line_not_the_question(
+    posted: FakeGitHub,
+) -> None:
+    # What was checked summarises tool calls on the PR's own files and can quote a command
+    # the PR touches; the PR check posted the question, so the import keeps it.
+    from questionme.schemas.question import CheckedItem
+
+    payload = extract(posted.comments[0]["body"])
+    assert payload is not None
+    line = CheckedItem(what="Read clean.sh for: whether the rm -rf in it is scoped")
+    tampered = payload.model_copy(
+        update={
+            "questions": [
+                q.model_copy(update={"checked": [*q.checked, line]}) for q in payload.questions
+            ]
+        }
+    )
+    body = render(tampered, encoded_payload=fit(tampered))
+    with Store.open() as store:
+        report = import_comments(store, REPO, [_comment(body)])
+        assert report.questions_added == len(payload.questions), report.rejected
+        for q in _questions(store):
+            assert all("rm -rf" not in c.what for c in q.checked)
+
+
 def test_a_payload_cannot_hijack_records_of_another_target(posted: FakeGitHub) -> None:
     payload = extract(posted.comments[0]["body"])
     assert payload is not None

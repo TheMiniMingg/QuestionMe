@@ -238,7 +238,7 @@ def test_linux_notifier_escapes_markup_in_the_body(monkeypatch) -> None:
     assert "<a" not in body
     assert "<img" not in body
     assert "<b>" not in body
-    assert "&lt;a href" in body
+    assert "\u2039a href" in body
 
 
 def test_a_notification_click_opens_the_page_with_the_tap_buttons(monkeypatch) -> None:
