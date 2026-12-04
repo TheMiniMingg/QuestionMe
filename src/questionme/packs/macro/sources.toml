@@ -152,6 +152,7 @@ authors = ["Michael D. Bauer", "Thomas M. Mertens"]
 year = 2018
 title = "Economic forecasts with the yield curve"
 venue = "FRBSF Economic Letter 2018-07, Federal Reserve Bank of San Francisco"
+url = "https://www.frbsf.org/wp-content/uploads/el2018-07.pdf"
 
 [[source]]
 key = "bauer-mertens-2018-recessions"
@@ -208,3 +209,11 @@ authors = ["Irving Fisher"]
 year = 1930
 title = "The Theory of Interest"
 venue = "Macmillan"
+
+[[source]]
+key = "frbny-reserve-management-purchases-2026"
+kind = "regulator"
+year = 2026
+title = "The implementation of reserve management purchases to maintain ample reserves"
+venue = "Federal Reserve Bank of New York, Teller Window (31 March 2026)"
+url = "https://tellerwindow.newyorkfed.org/2026/03/31/the-implementation-of-reserve-management-purchases-to-maintain-ample-reserves/"

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["credit_spreads_and_default"]
-sources = ["altman-kishore-1996", "hull-2021"]
+sources = ["altman-kishore-1996", "hull-2021", "qi-zhao-2011", "mora-2013"]
 
 [applies_when]
 text = "A loss, default probability or bond value uses a recovery-rate assumption."
@@ -46,7 +46,7 @@ pattern = "Assumed recovery: {recovery_assumed}. Historical recovery for this se
 
 [question]
 pattern = "Is there a reason to expect this issuer's recovery to differ from history for its seniority?"
-why_it_matters = "Expected loss scales with one minus recovery; subordinated or unsecured debt typically recovers far less than secured debt."
+why_it_matters = "Expected loss scales with one minus recovery; subordinated debt typically recovers far less than secured debt, and unsecured somewhat less."
 
 [resolving_evidence]
 text = "A recovery assumption tied to seniority and collateral, with the loss recomputed."

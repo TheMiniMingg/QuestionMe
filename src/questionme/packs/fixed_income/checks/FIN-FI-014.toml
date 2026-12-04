@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]
-sources = ["hull-predescu-white-2004", "collin-dufresne-goldstein-martin-2001"]
+sources = ["hull-predescu-white-2004", "norden-weber-2004"]
 
 [applies_when]
 text = "An agency credit rating drives a filter, limit or risk score."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]
-sources = ["finra-trace", "sec-2020-rule-2a-5", "bao-pan-wang-2011"]
+sources = ["finra-trace", "sec-2020-rule-2a-5", "bao-pan-wang-2011", "choi-kronlund-oh-2022"]
 
 [applies_when]
 text = "Corporate or municipal bond prices, or spreads built from them, feed a signal, mark or alert."

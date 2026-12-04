@@ -7,7 +7,7 @@ kind = "book"
 authors = ["Frank J. Fabozzi", "Francesco A. Fabozzi"]
 year = 2021
 title = "Bond Markets, Analysis, and Strategies (10th edition)"
-venue = "Pearson"
+venue = "The MIT Press"
 
 [[source]]
 key = "tuckman-serrat-2022"
@@ -179,7 +179,7 @@ venue = "U.S. Securities and Exchange Commission, Release No. 33-8732A"
 [[source]]
 key = "dou-masulis-zein-2019"
 kind = "paper"
-authors = ["Ye Dou", "Ronald W. Masulis", "Jason Zein"]
+authors = ["Ying Dou", "Ronald W. Masulis", "Jason Zein"]
 year = 2019
 title = "Shareholder wealth consequences of insider pledging of company stock as collateral for personal loans"
 venue = "Review of Financial Studies 32(12): 4810-4854"
@@ -214,3 +214,162 @@ year = 2003
 title = "Market size and investment performance of defaulted bonds and bank loans: 1987-2002"
 venue = "NYU Stern School of Business, Department of Finance Working Paper FIN-03-008"
 url = "https://archive.nyu.edu/bitstream/2451/26584/2/FIN-03-008.pdf"
+
+[[source]]
+key = "myers-1984"
+kind = "paper"
+authors = ["Stewart C. Myers"]
+year = 1984
+title = "The capital structure puzzle"
+venue = "Journal of Finance 39(3): 575-592"
+url = "https://www.nber.org/papers/w1393"
+
+[[source]]
+key = "hennessy-2004"
+kind = "paper"
+authors = ["Christopher A. Hennessy"]
+year = 2004
+title = "Tobin's Q, debt overhang, and investment"
+venue = "Journal of Finance 59(4): 1717-1742"
+url = "https://doi.org/10.1111/j.1540-6261.2004.00677.x"
+
+[[source]]
+key = "gopalan-song-yerramilli-2014"
+kind = "paper"
+authors = ["Radhakrishnan Gopalan", "Fenghua Song", "Vijay Yerramilli"]
+year = 2014
+title = "Debt maturity structure and credit quality"
+venue = "Journal of Financial and Quantitative Analysis 49(4): 817-842"
+url = "https://econpapers.repec.org/RePEc:cup:jfinqa:v:49:y:2014:i:04:p:817-842_00"
+
+[[source]]
+key = "duchin-ozbas-sensoy-2010"
+kind = "paper"
+authors = ["Ran Duchin", "Oguzhan Ozbas", "Berk A. Sensoy"]
+year = 2010
+title = "Costly external finance, corporate investment, and the subprime mortgage credit crisis"
+venue = "Journal of Financial Economics 97(3): 418-435"
+url = "https://ideas.repec.org/a/eee/jfinec/v97y2010i3p418-435.html"
+
+[[source]]
+key = "nini-smith-sufi-2012"
+kind = "paper"
+authors = ["Greg Nini", "David C. Smith", "Amir Sufi"]
+year = 2012
+title = "Creditor control rights, corporate governance, and firm value"
+venue = "Review of Financial Studies 25(6): 1713-1761"
+url = "https://ideas.repec.org/a/oup/rfinst/v25y2012i6p1713-1761.html"
+
+[[source]]
+key = "sec-regulation-sk-item-403"
+kind = "regulator"
+year = 2026
+title = "17 CFR 229.403 (Regulation S-K Item 403), Security ownership of certain beneficial owners and management"
+venue = "Code of Federal Regulations (U.S. Securities and Exchange Commission rule text)"
+url = "https://www.law.cornell.edu/cfr/text/17/229.403"
+
+[[source]]
+key = "anderson-puleo-2020"
+kind = "paper"
+authors = ["Ronald Anderson", "Michael Puleo"]
+year = 2020
+title = "Insider share-pledging and equity risk"
+venue = "Journal of Financial Services Research 58: 1-25"
+url = "https://doi.org/10.1007/s10693-020-00332-x"
+
+[[source]]
+key = "berd-2010"
+kind = "paper"
+authors = ["Arthur M. Berd"]
+year = 2010
+title = "A guide to modeling credit term structures"
+venue = "The Oxford Handbook of Credit Derivatives, eds. A. Lipton and A. Rennie (Oxford University Press); arXiv:0912.4623"
+url = "https://arxiv.org/abs/0912.4623"
+
+[[source]]
+key = "hull-predescu-white-2005"
+kind = "paper"
+authors = ["John Hull", "Mirela Predescu", "Alan White"]
+year = 2005
+title = "Bond prices, default probabilities and risk premiums"
+venue = "Journal of Credit Risk 1(2): 53-60"
+url = "https://doi.org/10.21314/JCR.2005.007"
+
+[[source]]
+key = "avramov-jostova-philipov-2007"
+kind = "paper"
+authors = ["Doron Avramov", "Gergana Jostova", "Alexander Philipov"]
+year = 2007
+title = "Understanding changes in corporate credit spreads"
+venue = "Financial Analysts Journal 63(2): 90-105"
+url = "https://faculty.runi.ac.il/davramov/paper6.pdf"
+
+[[source]]
+key = "dick-nielsen-feldhutter-lando-2012"
+kind = "paper"
+authors = ["Jens Dick-Nielsen", "Peter Feldhütter", "David Lando"]
+year = 2012
+title = "Corporate bond liquidity before and after the onset of the subprime crisis"
+venue = "Journal of Financial Economics 103(3): 471-492"
+url = "https://doi.org/10.1016/j.jfineco.2011.10.009"
+
+[[source]]
+key = "choi-kronlund-oh-2022"
+kind = "paper"
+authors = ["Jaewon Choi", "Mathias Kronlund", "Ji Yeol Jimmy Oh"]
+year = 2022
+title = "Sitting bucks: Stale pricing in fixed income funds"
+venue = "Journal of Financial Economics 145(2): 296-317"
+url = "https://doi.org/10.1016/j.jfineco.2021.08.013"
+
+[[source]]
+key = "norden-weber-2004"
+kind = "paper"
+authors = ["Lars Norden", "Martin Weber"]
+year = 2004
+title = "Informational efficiency of credit default swap and stock markets: The impact of credit rating announcements"
+venue = "Journal of Banking and Finance 28(11): 2813-2843"
+url = "https://ideas.repec.org/a/eee/jbfina/v28y2004i11p2813-2843.html"
+
+[[source]]
+key = "qi-zhao-2011"
+kind = "paper"
+authors = ["Min Qi", "Xinlei Zhao"]
+year = 2011
+title = "Debt structure, market value of firm, and recovery rate"
+venue = "Office of the Comptroller of the Currency, Economics Working Paper 2011-2"
+url = "https://www.occ.gov/publications-and-resources/publications/economics/working-papers-archived/economic-working-paper-2011-2.html"
+
+[[source]]
+key = "mora-2013"
+kind = "paper"
+authors = ["Nada Mora"]
+year = 2013
+title = "Creditor recovery: The macroeconomic dependence of industry equilibrium"
+venue = "Federal Reserve Bank of Kansas City Research Working Paper 13-06"
+url = "https://www.kansascityfed.org/documents/7709/rwp13-06.pdf"
+
+[[source]]
+key = "cfa-bonds-embedded-options"
+kind = "guide"
+year = 2026
+title = "Valuation and Analysis of Bonds with Embedded Options (refresher reading)"
+venue = "CFA Institute"
+url = "https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2024/valuation-analysis-bonds-embedded-options"
+
+[[source]]
+key = "occ-handbook-interest-rate-risk-2020"
+kind = "regulator"
+year = 2020
+title = "Comptroller's Handbook: Interest Rate Risk (Version 1.0)"
+venue = "Office of the Comptroller of the Currency"
+url = "https://www.occ.treas.gov/publications-and-resources/publications/comptrollers-handbook/files/interest-rate-risk/pub-ch-interest-rate-risk.pdf"
+
+[[source]]
+key = "koijen-moskowitz-pedersen-vrugt-2018"
+kind = "paper"
+authors = ["Ralph S. J. Koijen", "Tobias J. Moskowitz", "Lasse Heje Pedersen", "Evert B. Vrugt"]
+year = 2018
+title = "Carry"
+venue = "Journal of Financial Economics 127(2): 197-225"
+url = "https://doi.org/10.1016/j.jfineco.2017.11.002"

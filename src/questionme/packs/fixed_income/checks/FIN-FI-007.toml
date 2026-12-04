@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["capital_structure"]
-sources = ["smith-warner-1979", "chava-roberts-2008"]
+sources = ["smith-warner-1979", "chava-roberts-2008", "nini-smith-sufi-2012"]
 
 [applies_when]
 text = "A company in the position has loans or bonds with financial maintenance covenants (leverage or coverage tests)."
@@ -40,7 +40,7 @@ pattern = "EBITDA fall that breaches the tightest covenant: {ebitda_decline_to_b
 
 [question]
 pattern = "Does the thesis account for lenders gaining control rights, or a costly amendment, if earnings fall that far?"
-why_it_matters = "A covenant breach hands control to lenders, often brings fees, higher spreads or cuts to investment, and can be the trigger for equity losses."
+why_it_matters = "A covenant breach hands control rights to lenders and is often followed by tighter terms and cuts to investment and acquisitions."
 
 [resolving_evidence]
 text = "Covenant headroom under a stress case, with the amendment or waiver cost and the equity outcome if it is breached."

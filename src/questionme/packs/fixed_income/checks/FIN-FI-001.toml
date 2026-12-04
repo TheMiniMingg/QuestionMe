@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["rates_and_curves"]
-sources = ["litterman-scheinkman-1991", "ho-1992", "tuckman-serrat-2022"]
+sources = ["litterman-scheinkman-1991", "ho-1992", "tuckman-serrat-2022", "cfa-bonds-embedded-options", "occ-handbook-interest-rate-risk-2020"]
 
 [applies_when]
 text = "A position, hedge or book holds rate exposure at more than one maturity and its rate risk is described."

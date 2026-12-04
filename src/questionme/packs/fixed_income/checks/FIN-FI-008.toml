@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["capital_structure"]
-sources = ["sec-2006-executive-compensation-disclosure", "dou-masulis-zein-2019"]
+sources = ["sec-2006-executive-compensation-disclosure", "dou-masulis-zein-2019", "anderson-puleo-2020"]
 
 [applies_when]
 text = "A long position in a company whose directors, executives or controlling holders have pledged shares as loan collateral."
