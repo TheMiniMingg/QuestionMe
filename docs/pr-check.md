@@ -86,14 +86,17 @@ not hold a key; the check refuses one that looks like it does.
 ### 2. Ship your exam results
 
 The competence gate still applies: a domain stays off unless this model passed its exam. On
-your own computer, after the exams pass:
+your own computer, after the exams pass, with the same QuestionMe version the PR check
+installs (a run counts only for the exam version it was taken on):
 
 ```bash
 questionme pr-check export-exams --provider anthropic --model claude-sonnet-5-5 \
   --out ~/code/questionme-mingstreet/exam-results.json
 ```
 
-Commit that file to the private repo. It holds pass counts only, no answers.
+Commit that file to the private repo. It holds scores only, no answers: every full run on
+the current exams, the failed ones too, because the gate scores a topic's runs together.
+Export again after a QuestionMe update that changes an exam.
 
 ### 3. Add the secrets
 

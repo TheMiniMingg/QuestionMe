@@ -85,6 +85,7 @@ from questionme.schemas import (
 from questionme.store import Store, VersionConflictError
 
 if TYPE_CHECKING:
+    from questionme.exams.standing import Standing
     from questionme.memory.hooks import MemoryHooks, MemoryPlan
 
 log = logging.getLogger(__name__)
@@ -142,23 +143,41 @@ class ExamPolicy:
     Exam results are stored per exact model version. ``model`` may be the configured name;
     a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD``,
     ``<model>@YYYYMMDD`` or ``<model>-YYYY-MM-DD``) also counts, but a different model whose
-    name merely starts with it does not. Passes on the public items and on the private
+    name merely starts with it does not. Runs on the public items and on the private
     held-out items both count.
+
+    The rule is :mod:`questionme.exams.standing`'s: every full-length run on the current
+    version of a topic's exam (from ``packs``, the packs this review loaded) is pooled, and
+    the topic is on while the pooled score reaches the pass mark. A topic none of ``packs``
+    has an exam for is judged on its recorded runs, whatever their exam version.
     """
 
-    def __init__(self, store: Store, provider: str, model: str, *, required: bool = True) -> None:
+    def __init__(
+        self,
+        store: Store,
+        provider: str,
+        model: str,
+        *,
+        required: bool = True,
+        packs: Sequence[Any] = (),
+    ) -> None:
         self.store = store
         self.provider = provider
         self.model = model
         self.required = required
+        self._packs = list(packs)
+        self._exams: dict[Domain, Any] | None = None
+
+    def standing(self, domain: Domain) -> Standing:
+        from questionme.exams.standing import current_exams, standing
+
+        if self._exams is None:
+            self._exams = current_exams(self._packs)
+        rows = self.store.exam_results.find(provider=self.provider, domain=domain)
+        return standing(rows, domain, self.model, exam=self._exams.get(domain))
 
     def passed(self, domain: Domain) -> bool:
-        for result in self.store.exam_results.find(
-            provider=self.provider, domain=domain, passed=True
-        ):
-            if is_version_of(result.model, self.model):
-                return True
-        return False
+        return bool(self.standing(domain).passed)
 
     def split(self, domains: Sequence[Domain]) -> tuple[list[Domain], list[Domain]]:
         if not self.required:

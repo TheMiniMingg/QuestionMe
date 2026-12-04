@@ -101,3 +101,27 @@ answers from more than one model version), `ExamRunAborted.cost_records` still h
 record for every call made. Held-out items are checked first: each must belong to one of
 the pack's families and carry a well-formed answer key. Exams on a
 real model run on the user's own machine with their own key; tests use the mock provider.
+
+## Which topics are on
+
+`questionme.exams.standing` holds the one rule that reviews, setup, the doctor,
+`questionme exams`, learning proposals and the PR check all use.
+
+- **A run counts only for the exam it was taken on.** Each `ExamResult` stores
+  `exam_version`, a fingerprint of the exam built from its spec (families, answer checks,
+  pass mark, length), the generator modules and the helper modules they import, the source
+  of every calculation they call by name or that a `calc:` answer check names, the exam
+  framework and the exam prompt. Change any of these, for example to fix an answer key in a
+  generator or in a calculation, and that topic's earlier runs stop counting: setup and
+  `questionme exams` show it as due again, and only it needs a new run. The fingerprint
+  reads source text, so it is the same on every computer with the same QuestionMe; a
+  comment-only edit to one of those files also asks for a new run. A calculation's own
+  helpers and its input and output models are not part of it.
+- **Runs are pooled.** All full-length runs of one exact model version on the current exam
+  count, the failed ones too: a topic is on while their right answers over their questions
+  reach the pass mark. One lucky run cannot switch a topic on for good, and a later poor
+  run can switch it off. Each exact version (a dated snapshot, say) is pooled on its own.
+  Runs shorter than the exam (`exams run --items N`) are try-outs and never count; held-out
+  runs count with the rest.
+- Results recorded before exams had a fingerprint have none, and no longer count.
+

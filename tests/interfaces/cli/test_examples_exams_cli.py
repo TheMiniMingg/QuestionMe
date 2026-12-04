@@ -71,7 +71,10 @@ def test_exams_run_and_status_with_the_mock_model() -> None:
     # Exams count toward the monthly cap, so the run says where the month stands and what
     # each exam cost (the mock's made-up price rounds to $0.00).
     assert "Model spend this month: $0.00 of your $50.00 cap" in ran.output
-    assert ". Cost $0.00" in next(x for x in ran.output.splitlines() if "own_process" in x)
+    line = next(x for x in ran.output.splitlines() if "own_process" in x)
+    assert ". Cost $0.00" in line
+    # A two-item try-out never switches the topic on.
+    assert line.endswith("Topic off")
     assert "Spent $0.00." in ran.output
     with Store.open() as store:
         results = store.exam_results.find(provider="mock")
@@ -98,8 +101,9 @@ def test_exam_results_count_for_the_mock_name_setup_saves() -> None:
     status = invoke("exams")
     line = next(x for x in status.output.splitlines() if "own_process" in x)
     assert "not taken" not in line
-    assert "2, needs" in line
-    # Two items are a try-out: they are shown, but only a full run can pass.
+    assert "/2 right (needs 80%)" in line
+    # Two items are a try-out: they are shown, but only a full run counts.
+    assert "no full run yet (1 try-out)" in line
     assert "a try-out: only a full run of" in line
 
 
@@ -130,6 +134,7 @@ def test_exams_run_says_when_the_model_answers_under_another_name() -> None:
 def _pass(pack_ids: set[str] | None = None) -> int:
     """Store a pass for the mock model on every exam (or the named ones); returns how many."""
     from questionme.exams.framework import PackExam
+    from questionme.exams.standing import exam_version
     from questionme.packs.loader import load_packs
     from questionme.schemas.review import ExamResult
 
@@ -151,6 +156,7 @@ def _pass(pack_ids: set[str] | None = None) -> int:
                     items_correct=5,
                     pass_threshold=0.8,
                     passed=True,
+                    exam_version=exam_version(exam),
                 )
             )
             n += 1

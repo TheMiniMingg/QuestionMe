@@ -216,7 +216,8 @@ class ReplayRun(QMModel):
 
 
 def _copy_exams(source: Store, target: Store, provider: str) -> None:
-    for result in source.exam_results.find(provider=provider, passed=True):
+    # Every run, the failed ones too: the competence gate pools them per topic.
+    for result in source.exam_results.find(provider=provider):
         if target.exam_results.get(result.id) is None:
             target.exam_results.add(result)
 

@@ -100,7 +100,7 @@ local model on a Mac gets, and what leaves the machine. Pass 1's fixes were chec
 
 | Area | Note |
 | --- | --- |
-| Exam passes | Any full-length pass counts for good: a later failed run of the same model version does not switch the domain off, and a failed exam can be re-run with new seeds until one passes. Pooling every full run's answers per model version would be the sturdier rule. A pass also outlives a new version of its pack: the pack audits of 2026-12-04 corrected some exam answers and moved packs to new versions, and a pass on the old exam would still count (no exam has been taken yet, so nothing is affected today). A design choice for MiniMe. |
+| Exam passes | **Fixed in the follow-up below.** Any full-length pass counts for good: a later failed run of the same model version does not switch the domain off, and a failed exam can be re-run with new seeds until one passes. Pooling every full run's answers per model version would be the sturdier rule. A pass also outlives a new version of its pack: the pack audits of 2026-12-04 corrected some exam answers and moved packs to new versions, and a pass on the old exam would still count (no exam has been taken yet, so nothing is affected today). A design choice for MiniMe. |
 | OpenRouter cost | OpenRouter returns each call's cost (`usage.cost`, "Cost in credits"; its FAQ says "the base currency is US dollars", [FAQ](https://openrouter.ai/docs/faq)). It could replace the estimate for routed calls once a live run confirms the unit. |
 | `.localhost` | Names under `.localhost` count as this machine for `local_only` sources, as RFC 6761 reserves them. A resolver that answered them otherwise would defeat that; it needs the user to set such a URL. |
 | JSON-mode fallback | Any 400 or 422 from an `openai_compatible` server on a schema request is retried once in JSON mode, including one about prompt length: one wasted call before the error. |
@@ -128,3 +128,39 @@ run with the source fixes stashed: 10 fail, one or more for each finding. The ex
 checked against every pack (31 exams, 10 to 32 questions, 435 in all), and the private
 held-out path still passes. After the fixes, rebased on main: 4,628 passed, 3 skipped; ruff,
 ruff format and pyright clean.
+
+## Follow-up: exam passes tied to their exam
+
+Pass 2 logged one design question about exam passes for MiniMe: a pass counted for good,
+even after a later failed run, and even after a pack update corrected that exam. The pack
+audits of the same day were editing exams (the math audit, #61, fixed the answer keys of
+MA-EX-07 and PS-EX-03, one of them together with `macro.seasonal_check`, without a pack
+version bump), so the decision was
+to tie each pass to the exam it was taken on before the first real run, and to pool runs.
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 17 | Medium | Exam gating | A pass outlived a change to its exam. Pack versions do not track exam changes (#61's answer-key fixes left them as they were), so nothing could tell a pass on the old exam from one on the current exam. | Each run stores `exam_version`, a fingerprint of the exam: its spec, generator modules and the helpers they import, the source of every calculation they call or that a `calc:` answer check names, the exam framework and the exam prompt (`questionme.exams.standing`). Runs on any other version stop counting; setup and `questionme exams` show only that topic as due. The fingerprint reads source text, so it is the same on every computer with the same QuestionMe. |
+| 18 | Medium | Exam gating | Any one passing run switched a topic on for good: a later failed run did nothing, and a failed exam could be re-run with new seeds until one passed. | Every full-length run of one exact model version on the current exam is pooled, failed runs too; a topic is on while the pooled score reaches the pass mark. Reviews, setup, the doctor, `questionme exams`, learning proposals, the PR check export and the PR check itself use this one rule. |
+| 19 | Low | Exam gating | Learning proposals checked exams for the default model, not the review model (`step_models["review"]`) that exams examine, and their note told the user to run `questionme exam`, a command that does not exist. | They use the review model and say `questionme exams run`. |
+
+Choices made, logged here:
+
+- Runs recorded before this change have no fingerprint and no longer count. No real exam had
+  been taken yet; anyone who had will see those topics as due again.
+- A comment-only edit to a generator module or a shared helper also asks for a new run.
+  Hashing source text rather than syntax keeps the fingerprint the same across Python
+  versions (the PR check runs on GitHub's Linux, exams run on the user's Mac). A
+  calculation's own helpers and its input and output models are not part of the
+  fingerprint: finding a class's source parses its whole module and took seconds.
+- The PR check export now writes every full run on the current exams, failed ones too, and
+  the PR check pools them against the packs it loads. Export from the QuestionMe version
+  the PR check installs, and again after an update that changes an exam.
+- Held-out runs record the public exam's fingerprint and pool with the public runs.
+
+Audit of the change: 16 new tests in `tests/exams/test_standing.py` (fingerprint stable and
+distinct for all 31 exams, follows the spec, a generator edit and a calculation edit only
+for the exams that use them; pooling; try-outs, earlier versions and pre-fingerprint runs
+left out; each model version pooled on its own; the review gate, setup, the PR check
+export and loader, and learning proposals). Fingerprinting all 31 exams takes about 0.1 s
+once the packs are loaded.

@@ -210,17 +210,40 @@ def export_exams(
     model: Annotated[str, typer.Option(help="Model the PR check uses.")],
     out: Annotated[Path, typer.Option(help="File to write, e.g. exam-results.json.")],
 ) -> None:
-    """Write the exams this model has passed, for the private repo's PR check."""
+    """Write this model's exam runs on the current exams, for the private repo's PR check.
+
+    Every full run counts toward a topic, the failed ones too, so all of them are written;
+    the PR check pools them the same way. Export from the QuestionMe version the PR check
+    installs: a run counts only for the exam version it was taken on."""
     import json
 
+    from questionme.exams.standing import builtin_exams, standings
     from questionme.review.loop import is_version_of
     from questionme.store import Store
 
+    exams = builtin_exams()
     with Store.open() as store:
-        results = [
-            r.model_dump(mode="json")
-            for r in store.exam_results.find(provider=provider, passed=True)
+        rows = [
+            r
+            for r in store.exam_results.find(provider=provider, order_by="created_at")
             if is_version_of(r.model, model)
         ]
+    # A topic whose exam is not in the installed packs (a private pack's) cannot be checked
+    # here; the PR check checks it against the packs it loads.
+    keep = [
+        r
+        for r in rows
+        if r.full_length and (r.domain not in exams or r.exam_version == exams[r.domain].version)
+    ]
+    results = [r.model_dump(mode="json") for r in keep]
     out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    typer.echo(f"Wrote {len(results)} passed exam result(s) to {out}.")
+    on = sorted(d.value for d, s in standings(keep, model, exams).items() if s.passed)
+    typer.echo(
+        f"Wrote {len(results)} exam run(s) to {out}; they switch on {len(on)} topic(s)"
+        + (f": {', '.join(on)}." if on else ".")
+    )
+    if len(keep) < len(rows):
+        typer.echo(
+            f"Left out {len(rows) - len(keep)} try-out(s) or run(s) on an earlier exam version.",
+            err=True,
+        )

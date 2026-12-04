@@ -179,7 +179,11 @@ def build_engine(
         sharpener=ModelSharpener(client),
         clarifier=ModelClarifier(client),
         exam_policy=ExamPolicy(
-            store, config.provider.name, config.model, required=config.require_exams
+            store,
+            config.provider.name,
+            config.model,
+            required=config.require_exams,
+            packs=config.packs,
         ),
         tool_fact_gaps=pack_eval.tool_fact_gaps,
         settings=config.settings,

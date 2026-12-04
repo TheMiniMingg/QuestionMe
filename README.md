@@ -284,8 +284,10 @@ Things worth knowing:
   JSON mode and puts the format in the prompt instead.
 - **Each model takes the exams.** A model may ask questions only in the topics whose exam it
   has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
-  rather than asking wrong questions. Exams count toward your monthly spend cap, and
-  `exams run` shows the month's spend before it starts and each exam's cost.
+  rather than asking wrong questions. All its full runs of an exam are scored together,
+  and when an update changes a topic's exam only that topic is taken again. Exams count
+  toward your monthly spend cap, and `exams run` shows the month's spend before it starts
+  and each exam's cost.
 - **Local models need a big enough context.** Ollama gives models only 4k tokens of
   context on computers with less than 24 GiB of GPU memory, too little for a review; start
   it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).

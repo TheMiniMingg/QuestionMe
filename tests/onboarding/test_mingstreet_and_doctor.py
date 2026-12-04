@@ -330,6 +330,7 @@ def test_doctor_says_what_it_reviews_without_being_asked(tmp_path: Path) -> None
 
 def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: Path) -> None:
     from questionme.exams.framework import PackExam
+    from questionme.exams.standing import exam_version
     from questionme.packs.loader import load_packs
     from questionme.schemas.review import ExamResult
 
@@ -357,6 +358,7 @@ def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: P
                     items_correct=5 if passed else 0,
                     pass_threshold=0.8,
                     passed=passed,
+                    exam_version=exam_version(exam),
                 )
             )
 
@@ -368,7 +370,8 @@ def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: P
     assert failed.fix is not None
     assert "stronger model" in failed.fix
 
-    add(exams[0], passed=True)
+    # A third exam: exams[0]'s failed run would pool with a pass there (5 of 10, still off).
+    add(exams[2], passed=True)
     partly = exams_line()
     assert partly.state == "ok"
     assert f"1 of {len(exams)} domains switched on" in partly.detail

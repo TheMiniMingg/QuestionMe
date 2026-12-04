@@ -20,6 +20,7 @@ changes go to the overrides file (:mod:`questionme.schedule.overrides`) and can 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -369,35 +370,47 @@ def decide(
 
 
 def exam_gate(
-    store: Store, p: ChangeProposal, *, provider: str, model: str, now: datetime | None = None
+    store: Store,
+    p: ChangeProposal,
+    *,
+    provider: str,
+    model: str,
+    now: datetime | None = None,
+    exams: Mapping[Domain, Any] | None = None,
 ) -> tuple[list[str], list[Domain]]:
-    """(passing exam result ids, domains without a recent pass)."""
-    from questionme.review.loop import is_version_of
+    """(exam result ids that switch the proposal's domains on, domains not switched on).
+
+    A domain counts when its exam standing for ``model`` passes (every full run on the
+    current exam pooled, :mod:`questionme.exams.standing`) and its newest counted run is
+    within :data:`EXAM_FRESHNESS`. ``exams`` defaults to the installed packs' exams."""
+    from questionme.exams.standing import builtin_exams, standing
 
     now = now or utcnow()
-    ids: list[str] = []
-    missing: list[Domain] = []
+    current = builtin_exams() if exams is None else exams
+    rows = list(store.exam_results.find(provider=provider))
+
+    def fresh(d: Domain) -> list[str] | None:
+        s = standing(rows, d, model, exam=current.get(d))
+        if s.passed and s.latest is not None and now - s.latest <= EXAM_FRESHNESS:
+            return list(s.result_ids)
+        return None
+
     if not p.domains:
-        # No domain to examine: any recent passing exam on this model must exist.
-        for r in store.exam_results.find(
-            provider=provider, passed=True, order_by="created_at", descending=True
-        ):
-            if is_version_of(r.model, model) and now - r.created_at <= EXAM_FRESHNESS:
-                return [r.id], []
+        # No domain to examine: some domain must be switched on by a recent run.
+        for d in sorted({r.domain for r in rows}, key=lambda d: d.value):
+            ids = fresh(d)
+            if ids:
+                return ids, []
         return [], [Domain.CORE_REASONING]
+    out: list[str] = []
+    missing: list[Domain] = []
     for d in p.domains:
-        found = None
-        for r in store.exam_results.find(
-            provider=provider, domain=d.value, passed=True, order_by="created_at", descending=True
-        ):
-            if is_version_of(r.model, model) and now - r.created_at <= EXAM_FRESHNESS:
-                found = r
-                break
-        if found is None:
+        ids = fresh(d)
+        if ids is None:
             missing.append(d)
         else:
-            ids.append(found.id)
-    return ids, missing
+            out += ids
+    return out, missing
 
 
 def _apply_one(overrides: Overrides, p: ChangeProposal) -> None:
@@ -436,25 +449,30 @@ def apply_approved(
     if provider is None or model is None:
         from questionme.config.settings import load_settings
 
-        choice = load_settings().default_model
-        if choice is None:
+        settings = load_settings()
+        if settings.default_model is None:
             raise LearningError(
                 "no model is configured, so exams cannot gate a change; run `questionme setup`"
             )
+        # Exams examine the review model (``step_models["review"]``, else the default).
+        choice = settings.model_for("review")
         provider, model = choice.provider.value, choice.model
+    from questionme.exams.standing import builtin_exams
+
     out: list[ChangeProposal] = []
     overrides = load_overrides(base)
     changed = False
+    exams = builtin_exams()
     for p in store.proposals.find(
         status=[ProposalStatus.APPROVED.value, ProposalStatus.BLOCKED.value], order_by="created_at"
     ):
-        exam_ids, missing = exam_gate(store, p, provider=provider, model=model)
+        exam_ids, missing = exam_gate(store, p, provider=provider, model=model, exams=exams)
         now = utcnow()
         if missing:
             note = (
                 "waiting for passing exams on "
                 + ", ".join(d.value for d in missing)
-                + f" for {model}: run `questionme exam` for those domains"
+                + f" for {model}: run `questionme exams run` for those domains"
             )
             out.append(
                 store.proposals.update(

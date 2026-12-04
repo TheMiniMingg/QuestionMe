@@ -365,6 +365,14 @@ def packs() -> list[FakePack]:
     ]
 
 
+def current_exam_version(domain: Domain) -> str | None:
+    """The installed pack's current exam fingerprint for ``domain`` (``None`` if none)."""
+    from questionme.exams.standing import builtin_exams
+
+    info = builtin_exams().get(domain)
+    return info.version if info is not None else None
+
+
 def pass_exams(store: Store, *domains: Domain, model: str = EXACT_MODEL) -> None:
     for d in domains:
         store.exam_results.add(
@@ -379,6 +387,7 @@ def pass_exams(store: Store, *domains: Domain, model: str = EXACT_MODEL) -> None
                 items_correct=10,
                 pass_threshold=0.8,
                 passed=True,
+                exam_version=current_exam_version(d),
             )
         )
 
