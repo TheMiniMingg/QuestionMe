@@ -49,11 +49,11 @@ Set these before `sh` to change what it does:
 
 | Setting | What it does |
 | --- | --- |
-| `QUESTIONME_VERSION=0.2.0` | installs that release tag (or a branch or commit) instead of the latest release (or of `main`, when your copy came from `main`) |
+| `QUESTIONME_VERSION=0.3.0` | installs that release tag (or a branch or commit) instead of the latest release (or of `main`, when your copy came from `main`) |
 | `QUESTIONME_NO_SETUP=1` | installs only; run `questionme setup` yourself later |
 | `QUESTIONME_SOURCE=<path or URL>` | installs from a local clone or another source archive |
 
-For example: `curl -LsSf .../install.sh | QUESTIONME_VERSION=0.2.0 sh`.
+For example: `curl -LsSf .../install.sh | QUESTIONME_VERSION=0.3.0 sh`.
 
 The guides in the repository describe `main`, which can be ahead of the latest release. If a
 setting or command they describe is missing from yours (`questionme --version` says the
@@ -80,24 +80,24 @@ Each of these installs the same thing. Run `questionme setup` afterwards.
 **If you already use uv:**
 
 ```sh
-uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.2.0
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.3.0
 ```
 
 **With pipx** (needs Python 3.12 or newer on your computer):
 
 ```sh
-pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.2.0
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.3.0
 ```
 
 **With pip, in a virtual environment of its own:**
 
 ```sh
 python3.12 -m venv ~/.venvs/questionme
-~/.venvs/questionme/bin/pip install git+https://github.com/TheMiniMingg/QuestionMe@0.2.0
+~/.venvs/questionme/bin/pip install git+https://github.com/TheMiniMingg/QuestionMe@0.3.0
 ~/.venvs/questionme/bin/questionme setup
 ```
 
-The `git+https` forms need git. Replace `0.2.0` with the
+The `git+https` forms need git. Replace `0.3.0` with the
 [latest release](https://github.com/TheMiniMingg/QuestionMe/releases/latest).
 
 Don't run QuestionMe with `uvx` or `pipx run`. Those make a temporary environment that can
@@ -195,7 +195,7 @@ PyPI with trusted publishing (no API token is stored anywhere). One-time setup:
 2. Add a pending publisher: project name `questionme`, owner `TheMiniMingg`, repository
    `QuestionMe`, workflow `release.yml`, environment `pypi`.
 3. On GitHub, open Actions, choose **release**, click **Run workflow** and enter the tag
-   to publish, for example `0.2.0`.
+   to publish, for example `0.3.0`.
 
 Run it the same way for each later release, or add a `release` trigger to the workflow so
 publishing a GitHub release runs it. Bump `version` in `pyproject.toml` before tagging:
