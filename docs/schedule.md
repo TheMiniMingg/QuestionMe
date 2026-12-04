@@ -38,6 +38,8 @@ QuestionMe runs while you work on something else, so it interrupts only when it 
 something worth your attention:
 
 - **Pop-ups** are for a critical, evidence-backed question (at once, even in quiet hours),
+  a high or critical, evidence-backed data problem (as soon as it is found, outside quiet
+  hours),
   Top Picks follow-ups with new questions, a morning digest that has questions or a health
   problem, and a learning report with proposals. A digest with nothing new, or a learning
   report with nothing to propose, is written to its file and shown by `questionme digest`,
@@ -102,8 +104,13 @@ Every delivery is written to `deliveries/<date>/<kind>-<id>.md` in the data fold
 - **Notification.** Waits for its reviews to finish (or until its due time), drops
   questions already sent, and sends the top few. Nothing new means nothing is sent.
 - **Critical items.** A new critical, evidence-backed question is sent to the desktop at
-  once, even in quiet hours (22:00 to 07:00 by default); everything else waits for the
-  digest.
+  once, even in quiet hours (22:00 to 07:00 by default).
+- **Data problems.** Bad data feeds every decision made on it, so a high or critical,
+  evidence-backed question about data (the data and systems integrity domain, or a
+  data-integrity question) is sent as soon as a review finds it. One found in quiet hours
+  goes out at the first tick after them, and none is sent twice. Turn this off with
+  `"data_problems_at_once": false` under `notifications`. Everything else waits for the
+  digest, which still lists the questions that were pushed.
 - **Notices.** Failures, misses and source errors. Urgent ones go to the desktop once; all
   of them appear in the next digest.
 

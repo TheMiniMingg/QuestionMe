@@ -63,6 +63,9 @@ class NotificationSettings(QMModel):
     quiet_end: str | None = Field(default="07:00", pattern=_HHMM)
     critical_at_once: bool = True
     """A critical, evidence-backed question from any review is pushed at once."""
+    data_problems_at_once: bool = True
+    """A high or critical, evidence-backed data problem is pushed as soon as a review finds
+    it, not left for the digest (held to the first tick after quiet hours)."""
 
 
 class TopPicksSettings(QMModel):

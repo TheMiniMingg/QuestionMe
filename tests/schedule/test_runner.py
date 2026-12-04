@@ -354,3 +354,35 @@ def test_many_missed_slots_make_one_notice_and_urgent_notices_wait_out_quiet_hou
             launcher=lambda rid: None,
         )
         assert len(notifier.sent) == 1
+
+
+def test_a_tick_pushes_a_new_data_problem() -> None:
+    from questionme.schedule.settings import NotificationSettings
+    from questionme.schemas import Domain, Severity, Target, TargetKind
+    from schedule_fakes import finished_review
+
+    notifier = NullNotifier()
+    settings = ScheduleSettings(
+        notifications=NotificationSettings(quiet_start=None, quiet_end=None)
+    )
+    with Store.open() as store:
+        t = Target.create(TargetKind.MCP_RESOURCE, "fake:data_health", "fake:data_health")
+        _, (q,) = finished_review(store, t, severities=[Severity.HIGH])
+        store.questions.update(
+            store.questions.require(q.id).model_copy(
+                update={"domains": [Domain.DATA_SYSTEMS_INTEGRITY]}
+            )
+        )
+        report = tick(
+            store,
+            now=q.created_at + timedelta(minutes=1),
+            settings=settings,
+            jobs=[],
+            fetcher=None,
+            notifier=notifier,
+            launcher=lambda rid: None,
+        )
+        pushed = [store.deliveries.require(i) for i in report.sent]
+        assert [d.question_ids for d in pushed] == [[q.id]]
+        assert pushed[0].details == {"data_problem": True}
+        assert len(notifier.sent) == 1
