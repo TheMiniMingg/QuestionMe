@@ -159,7 +159,23 @@ def load_check_packs(config: PRCheckConfig) -> tuple[list[Pack], list[str]]:
         return [], notes
     dirs = list(loader.builtin_pack_dirs()) if config.packs.builtin else []
     packs: list[Pack] = list(loader.load_packs([*dirs, *private]))
+    if config.packs.thresholds:
+        packs = apply_check_thresholds(packs, config)
+        changed = sum(len(v) for v in config.packs.thresholds.values())
+        notes.append(f"{changed} trigger threshold(s) were changed from the pack defaults.")
     return packs, notes
+
+
+def apply_check_thresholds(packs: Sequence[Pack], config: PRCheckConfig) -> list[Pack]:
+    """The packs with the config's own thresholds; one no check has stops the check."""
+    from questionme.packs.thresholds import ThresholdError, with_overrides
+
+    try:
+        # The loader's packs (frozen dataclasses), typed here as the review's protocol.
+        applied, _ = with_overrides(packs, config.packs.thresholds, strict=True)  # type: ignore[arg-type]
+    except ThresholdError as exc:
+        raise PRCheckConfigError(f"packs.thresholds: {exc}") from exc
+    return list(applied)  # type: ignore[arg-type]
 
 
 def load_knowledge(config: PRCheckConfig) -> list[KnowledgeNote]:
@@ -241,7 +257,7 @@ def run_pr_check(
         loaded, pack_notes = load_check_packs(config)
         notes += pack_notes
     else:
-        loaded = list(packs)
+        loaded = apply_check_thresholds(packs, config) if config.packs.thresholds else list(packs)
     knowledge = load_knowledge(config)
     exams = load_exam_results(config)
     provider = provider or build_check_provider(config)

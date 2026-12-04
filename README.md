@@ -223,7 +223,11 @@ with `--mingstreet-url`.
 questionme doctor             # checks everything and names one fix per problem
 questionme doctor --online    # also makes one read from Mingstreet
 questionme exams              # which topics are on, for which model
+questionme thresholds list    # the numbers checks fire on; `thresholds set` changes one
 ```
+
+Every number a check fires on, most of them judgement calls, is listed with
+its reasoning in [docs/thresholds.md](docs/thresholds.md), and you can set your own.
 
 **Data sources need no sign-ups.** FRED, SEC EDGAR, US Treasury, BLS, CFTC, FINRA's public
 files and the Federal Register all work without a key or account. EDGAR only needs a contact

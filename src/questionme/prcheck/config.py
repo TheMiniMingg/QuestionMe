@@ -21,6 +21,9 @@ Example (``questionme-pr-check.toml`` in the private repo)::
     dirs = ["packs"]
     knowledge = ["knowledge"]
 
+    [packs.thresholds]
+    FIN-FA-002 = { buyback_share_of_fcf = 0.3 }
+
     [comment]
     allow_public = false
 """
@@ -31,10 +34,10 @@ import tomllib
 from decimal import Decimal
 from pathlib import Path
 
-from pydantic import Field, ValidationError, field_validator
+from pydantic import Field, StrictFloat, ValidationError, field_validator
 
 from questionme.config.secrets import looks_like_secret
-from questionme.config.settings import ProviderKind
+from questionme.config.settings import ProviderKind, clean_thresholds
 from questionme.prcheck.diff import DEFAULT_EXCLUDE
 from questionme.schemas import QMModel, ReviewDepth
 
@@ -80,6 +83,15 @@ class PacksSection(QMModel):
     knowledge: list[str] = Field(default_factory=list)
     """Folders of Markdown knowledge notes shown to the review as context."""
     max_knowledge_chars: int = Field(default=40_000, ge=0, le=200_000)
+    thresholds: dict[str, dict[str, StrictFloat]] = Field(default_factory=dict)
+    """The repository's own trigger thresholds, keyed by check id and then threshold key
+    (as in settings, see docs/thresholds.md). One that no loaded check has stops the check
+    with a clear error rather than being skipped."""
+
+    @field_validator("thresholds")
+    @classmethod
+    def _valid_thresholds(cls, value: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+        return clean_thresholds(value, "packs.thresholds")
 
 
 class DiffSection(QMModel):
