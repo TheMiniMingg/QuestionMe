@@ -16,7 +16,7 @@ questionme digest               # the latest morning digest (--now builds one)
 questionme schedule uninstall   # stored runs and digests are kept
 ```
 
-`questionme pause` stops everything scheduled without uninstalling: no job runs and no
+`questionme pause` stops the scheduler's work without uninstalling it: no job runs and no
 scheduled review starts until `questionme resume` (or the end of `--days N` / `--hours N`).
 Pausing cancels scheduled reviews that have not started; `--stop-running` also stops the
 ones running. Slots that pass while paused are skipped, not reported as missed. Costs and

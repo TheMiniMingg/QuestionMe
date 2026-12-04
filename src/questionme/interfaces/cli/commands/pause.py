@@ -57,8 +57,8 @@ def pause_cmd(
     typer.echo(tr("QuestionMe is now {pause}.", pause=done.pause.line()))
     typer.echo(
         tr(
-            "Nothing runs on a schedule until then: no sweeps, digests, follow-ups or "
-            "scheduled reviews, so no model calls in the background."
+            "Until then no sweep, digest, follow-up or scheduled review runs, so nothing calls "
+            "a model in the background. Scheduled backups still run."
         )
     )
     if done.cancelled:

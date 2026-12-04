@@ -1960,9 +1960,10 @@ MESSAGES: dict[str, str] = {
     ),
     "give --days or --hours, not both": "请只给出 --days 或 --hours 其中之一",
     "QuestionMe is now {pause}.": "QuestionMe 现在{pause}。",
-    "Nothing runs on a schedule until then: no sweeps, digests, follow-ups or scheduled "
-    "reviews, so no model calls in the background.": (
-        "在此之前不会按计划运行任何内容：没有定时扫描、晨报、跟进或定时评审，因此后台不会调用模型。"
+    "Until then no sweep, digest, follow-up or scheduled review runs, so nothing calls a "
+    "model in the background. Scheduled backups still run.": (
+        "在此之前不会运行定时扫描、晨报、跟进或定时评审，因此后台不会调用模型。"
+        "定时备份仍会照常运行。"
     ),
     "Cancelled {count} scheduled review(s) that had not started.": (
         "已取消 {count} 个尚未开始的定时评审。"

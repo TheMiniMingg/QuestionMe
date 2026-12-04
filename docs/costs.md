@@ -149,7 +149,7 @@ From the lightest to the most complete:
 
 | To | Run |
 | --- | --- |
-| Pause everything scheduled, until you resume | `questionme pause` |
+| Pause every scheduled job and review, until you resume | `questionme pause` |
 | Pause for a while, then resume by itself | `questionme pause --days 7` (or `--hours 12`) |
 | Also stop the scheduled reviews running right now | `questionme pause --stop-running` |
 | Start again | `questionme resume` |
@@ -163,7 +163,8 @@ doctor` can say it is paused, but nothing is swept, no digest is written and no 
 review starts. Pausing cancels the scheduled reviews still waiting to start. One already
 running finishes within its own budget, unless you add `--stop-running`. When you resume,
 each job starts from that moment; what it would have run while paused is skipped, not
-reported as missed. Reviews you start yourself still run while paused.
+reported as missed. Reviews you start yourself still run while paused, and so do scheduled
+backups, which call no model.
 
 ### Removing it completely
 

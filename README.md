@@ -396,7 +396,7 @@ Setup installs the scheduler (launchd on macOS, systemd on Linux).
 questionme watch <target>      # quick review when it changes, deep review every Saturday
 questionme digest              # the latest morning digest
 questionme schedule status     # each job's last and next run
-questionme pause --days 7      # nothing scheduled runs until it ends or `questionme resume`
+questionme pause --days 7      # no scheduled job or review until then, or `questionme resume`
 questionme caps                # every spend limit, and this month's spend
 ```
 
