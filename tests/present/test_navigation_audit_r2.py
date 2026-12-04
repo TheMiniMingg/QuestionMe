@@ -199,10 +199,10 @@ def test_no_link_from_unsafe_or_unknown_locators(locator: str) -> None:
 
 
 def test_labels_and_paths_carry_no_control_characters_and_stay_short() -> None:
-    p = place_for("file:/tmp/a\x1b[31m‮b.py", (1, 1))
+    p = place_for("file:/tmp/a\x1b[31m\u202eb.py", (1, 1))
     assert p is not None
     assert "\x1b" not in p.label
-    assert "‮" not in p.label
+    assert "\u202e" not in p.label
     assert p.path is not None
     assert "\x1b" not in p.path
     assert "\x1b" not in p.view()["locator"]
@@ -500,7 +500,7 @@ def test_context_page_reads_nothing_the_settings_do_not_allow(tmp_path: Path) ->
     page = WebApp().where_page(q.id, "0")
     assert page is not None
     assert "line_20" not in page
-    assert "QuestionMe cannot read this file now" in page
+    assert "QuestionMe cannot show this file" in page
 
 
 def test_context_page_unknown_places_are_not_found(tmp_path: Path) -> None:

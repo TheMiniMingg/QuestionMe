@@ -178,6 +178,14 @@ LINE_LABELS = {
     2.1: N_("Very loose"),
 }
 DENSITIES = (("comfortable", N_("Comfortable")), ("compact", N_("Compact")))
+#: Longest line the context page shows whole (a minified file has lines of megabytes).
+CONTEXT_LINE_CHARS = 400
+
+
+def _cut_line(line: str) -> str:
+    return line if len(line) <= CONTEXT_LINE_CHARS else line[: CONTEXT_LINE_CHARS - 1] + "…"
+
+
 #: How sure the review is of what it read, in words (the context page).
 EVIDENCE_STATUS = {
     "unchecked": N_("not checked yet"),
@@ -513,7 +521,7 @@ class WebApp:
             marked = range(place.lines[0], place.lines[1] + 1) if place.lines else range(0)
             rows = "".join(
                 f'<tr class="{"mark" if n in marked else ""}"><td class="ln">{n}</td>'
-                f"<td><code>{_e(all_lines[n - 1])}</code></td></tr>"
+                f"<td><code>{_e(_cut_line(all_lines[n - 1]))}</code></td></tr>"
                 for n in range(first, last + 1)
             )
             note = (
@@ -539,9 +547,9 @@ class WebApp:
             )
         elif place.kind == "file" and place.path:
             cannot = tr(
-                "QuestionMe cannot read this file now: it is outside the folders and "
-                "repositories your settings let it read, or it has moved. Open it with the "
-                "links above."
+                "QuestionMe cannot show this file's lines now: it is outside the folders and "
+                "repositories your settings let it read, it has moved, or it is not text. "
+                "Open it with the links above."
             )
             parts.append(f'<p class="sub">{_e(cannot)}</p>')
         if evidence:

@@ -170,7 +170,7 @@ def where_fragment(
             extras.append(f"<code>{_e(p.path_line)}</code>")
         if p.revision and p.kind == "file":
             extras.append(_e(tr("as read at {revision}", revision=p.revision[:12])))
-        why = f' <span class="why">({_e(tr(p.why))})</span>' if p.why else ""
+        why = f'<span class="why">{_e(tr(" ({detail})", detail=tr(p.why)))}</span>' if p.why else ""
         alt = f'<br><span class="alt">{" · ".join(extras)}</span>' if extras else ""
         items.append(f"<li>{head}{why}{alt}</li>")
     return (

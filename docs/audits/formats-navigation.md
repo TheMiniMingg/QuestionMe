@@ -92,3 +92,26 @@ question about one line can point there.
 | 4 | Medium | Nothing said which pack check raised a question, so the topic it addresses (and where its thresholds are documented) was hidden; only MCP's detail view had the bare id. | The web page, saved pages and terminal say "From check FIN-BT-001: Inputs used before they were available (look-ahead)"; MCP views carry `check` with id and title. A check from a private pack shows its id. |
 
 Regression tests: `tests/present/test_navigation_audit_r3.py`.
+
+## Round 4: Chinese and edge cases
+
+### Checked and working
+
+- Chinese pages in light and dark, at desktop and phone width: "Where to look", the
+  context page (Chinese code and comments draw in the monospace font with the Chinese
+  fallback), evidence statuses in words, the check line.
+- Nothing makes the page scroll sideways at phone width: long paths and labels wrap, wide
+  code scrolls inside its own box.
+- Long tool calls and pull request names, and the terminal and digest in Chinese.
+
+### Fixed
+
+| # | Severity | Problem | Fix |
+|---|---|---|---|
+| 1 | Medium | A long path was cut mid folder name ("…ity_targeting_and_regime_filters/very_lo…"), so the label read as noise. | Cut at a folder boundary: "…/very_long_module_name_for_testing.py, line 5"; the full path stays below to copy. |
+| 2 | Low | Chinese pages and the digest put half-width brackets around "(标记的行)" and the path. | Full-width in Chinese (（标记的行）), as the house style says. |
+| 3 | Low | The context page showed a minified line whole: one 200 KB line made a 200 KB page. | Lines over 400 characters are cut with "…". |
+| 4 | Low | A file that is not text got "cannot read: outside your settings, or moved". | The message names every reason, including "not text". |
+| 5 | Low | Two tests held a raw right-to-left override character (U+202E) in their source. | Written as an escape (`‮`). |
+
+Regression tests: `tests/present/test_navigation_audit_r4.py`.

@@ -346,7 +346,7 @@ def where_line(places: Sequence[Place]) -> str | None:
         label = _md_text(_short(p.label, 120))
         part = f"[{label}](<{p.url}>)" if p.url else label
         if p.path_line:
-            part += f" (`{p.path_line.replace('`', '')}`)"
+            part += tr(" ({detail})", detail=f"`{p.path_line.replace('`', '')}`")
         parts.append(part)
     if not parts:
         return None

@@ -154,8 +154,20 @@ def _lines_label(lines: tuple[int, int] | None) -> str:
     return tr(", line {line}", line=a) if a == b else tr(", lines {start} to {end}", start=a, end=b)
 
 
-def _short_path(path: str, limit: int = LABEL_CHARS - 20) -> str:
-    return path if len(path) <= limit else "…" + path[-(limit - 1) :]
+def _short_path(path: str, limit: int = LABEL_CHARS - 30) -> str:
+    """``path`` cut from the left at a folder boundary, so the file name and the folders
+    nearest it show whole (``…/strategies/signal.py``), never half a folder name."""
+    if len(path) <= limit:
+        return path
+    parts = path.split("/")
+    kept = parts[-1]
+    for part in reversed(parts[:-1]):
+        if len(kept) + len(part) + 3 > limit:
+            break
+        kept = f"{part}/{kept}"
+    if len(kept) + 2 > limit:  # one very long file name: its end, which has the extension
+        return "…" + kept[-(limit - 1) :]
+    return "…/" + kept
 
 
 def _file_url(path: str) -> str | None:
