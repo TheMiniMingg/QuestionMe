@@ -38,6 +38,14 @@ venue = "Financial Industry Regulatory Authority, investor insights"
 url = "https://www.finra.org/investors/investing/investment-products/stocks/day-trading"
 
 [[source]]
+key = "finra-rn-26-10"
+kind = "regulator"
+year = 2026
+title = "Regulatory Notice 26-10: FINRA Adopts New Intraday Margin Standards to Replace the Day Trading Margin Requirements"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/notices/26-10"
+
+[[source]]
 key = "reg-t-220-8"
 kind = "regulator"
 year = 2024
