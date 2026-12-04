@@ -1832,8 +1832,12 @@ class ModelSelfAnswerCheck:
             " ".join([question.text, question.what_would_resolve, hypothesis.statement]),
         )
         tried = [c.what for c in question.checked]
+        cited = {*question.evidence_ids, *hypothesis.evidence_ids}
+        mine = [e for e in ctx.evidence if e.id in cited]
+        known = [i.locator for i in (ctx.snapshot.items if ctx.snapshot else [])]
         prompt = "\n\n".join(
-            [
+            p
+            for p in [
                 target_header(ctx.review, ctx.target),
                 "Candidate question:\n"
                 + quote_json(
@@ -1842,9 +1846,16 @@ class ModelSelfAnswerCheck:
                 ),
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis"),
                 "Already checked:\n" + quote_json(tried, source="checks already run"),
+                # Without what was read, the check could not tell a question whose answer
+                # sits in data the review already holds from one only the user can answer.
+                "Evidence the question rests on:\n" + evidence_block(mine, ASK_EVIDENCE_CHARS)
+                if mine
+                else "",
+                reads_block(self.toolbox, known),
                 "Tools:\n"
                 + tool_listing(specs, set(related[: SCHEMA_SHORTLIST + SUMMARY_SHORTLIST])),
             ]
+            if p
         )
         out = await self.client.structured(
             "self_answer", system=prompts.SELF_ANSWER, prompt=prompt, output=SelfAnswerOut

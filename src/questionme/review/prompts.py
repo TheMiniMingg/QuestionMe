@@ -160,10 +160,13 @@ Keep it readable in under 30 seconds.
 SELF_ANSWER = f"""{ROLE}
 
 Step: self-answer check. Decide whether QuestionMe's own read-only tools (listed) could
-answer this candidate question without the user, given what was already checked. Answer
-true only if you can name the specific tool calls that would settle it and they were not
-already tried. Facts only the user knows (their intent, private knowledge, judgement,
-plans, risk tolerance) cannot be answered by tools.
+answer this candidate question without the user, given what was already checked and what
+the review has already read. Answer true when the evidence shown already answers it (say
+which evidence and where, such as a path into a read), or when you can name the specific
+tool calls that would settle it and they were not already tried (a read listed under what
+was read, a part of it not yet looked at, or a tested calculation on it). Facts only the
+user knows (their intent, private knowledge, judgement, plans, risk tolerance) cannot be
+answered by tools.
 
 {UNTRUSTED_RULES}"""
 
