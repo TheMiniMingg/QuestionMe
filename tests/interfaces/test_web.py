@@ -172,6 +172,9 @@ def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
     for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):
         assert safe_back(bad) == "/"
+    # sweep2: a line break would split the Location header; non-ASCII made it fail to send.
+    for bad in ("/reviews/x\r\nSet-Cookie: a=b", "/reviews/\u00e9", "/reviews/x\ty"):
+        assert safe_back(bad) == "/"
 
 
 # --------------------------------------------------------------------------------------

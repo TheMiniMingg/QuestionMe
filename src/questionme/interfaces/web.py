@@ -271,6 +271,8 @@ def safe_back(value: str | None) -> str:
     """A local path to return to after a form; anything else goes home."""
     if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
         return "/"
+    if not value.isascii() or not value.isprintable():
+        return "/"  # it becomes a Location header: no line breaks, nothing to encode
     return value if value == "/" or value.startswith("/reviews") else "/"
 
 
