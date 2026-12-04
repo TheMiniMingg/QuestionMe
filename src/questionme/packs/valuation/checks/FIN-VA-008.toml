@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["expectations_and_multiples"]
-sources = ["damodaran-2012"]
+sources = ["goedhart-wessels-2005", "mauboussin-callahan-2024-multiples"]
 
 [applies_when]
 text = "A stock is called cheap or dear against peers' multiples."
@@ -32,6 +32,7 @@ calcs = ["justified_multiple"]
 [trigger]
 expr = "compares_raw_multiples and cheapest_changes_after_adjusting"
 text = "Raw multiples pick a different cheapest stock than multiples adjusted for growth and returns."
+basis = "No threshold: a ranking that flips once growth and returns are allowed for is the problem. Comparing peers only with similar growth and returns on capital is from [@goedhart-wessels-2005]."
 
 [finding]
 pattern = "Comparison uses raw multiples: {compares_raw_multiples}. Cheapest peer changes after adjusting: {cheapest_changes_after_adjusting}."

@@ -4,7 +4,7 @@ version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["stock_pay_and_dilution"]
-sources = ["penman-2013"]
+sources = ["boudoukh-et-al-2007", "mauboussin-callahan-2023-sbc"]
 
 [applies_when]
 text = "A thesis counts buybacks as shareholder yield or support."
@@ -38,6 +38,7 @@ calcs = ["sbc_dilution"]
 [trigger]
 expr = "counts_buybacks_as_return and buyback_share_of_fcf > 0.2 and share_count_change >= 0"
 text = "Buybacks used over 20% of free cash flow and the share count still did not fall."
+basis = "Design choice: buybacks above 20% (0.2) of free cash flow are a material use of cash, and a share count that did not fall means they absorbed shares issued rather than returning cash."
 
 [finding]
 pattern = "Buybacks / free cash flow: {buyback_share_of_fcf}. Change in diluted shares over the window: {share_count_change}."

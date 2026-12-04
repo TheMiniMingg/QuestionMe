@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "low"
 kind = "missing_context"
 knowledge = ["pegs_and_tax"]
-sources = ["irs-pub-514"]
+sources = ["irs-pub-514", "treas-reg-1-901-2", "usc-26-901"]
 
 [applies_when]
 text = "An income position in a foreign stock or receipt."
@@ -33,6 +33,7 @@ calcs = ["dividend_withholding"]
 [trigger]
 expr = "yield_quoted_gross and share_of_yield_lost_after_credit > 0.1"
 text = "The plan quotes the gross yield and more than a tenth of it is lost for good to withholding that cannot be credited and to fees."
+basis = "Design choice: losing more than a tenth (0.1) of the quoted yield for good changes the income case. Which withholding can be credited is from [@irs-pub-514], [@treas-reg-1-901-2] and [@usc-26-901]."
 
 [finding]
 pattern = "Gross yield quoted: {yield_quoted_gross}. Share of the yield lost after any credit: {share_of_yield_lost_after_credit}."

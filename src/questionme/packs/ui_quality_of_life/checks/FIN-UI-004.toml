@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["access_and_speed"]
-sources = ["wcag-22", "birch-2012"]
+sources = ["wcag-22", "webaim-contrast", "birch-2012", "medlineplus-cvd"]
 
 [applies_when]
 text = "Gains, losses or status shown by colour."
@@ -32,6 +32,7 @@ calcs = ["contrast_ratio"]
 [trigger]
 expr = "status_by_colour_only and ratio < 2"
 text = "Status relies on two colours of nearly the same lightness and nothing else."
+basis = "Design choice: a lightness ratio under 2 between the two status colours leaves them hard to tell apart for someone with red-green colour deficiency. Colour not being the only cue is from [@wcag-22] and [@webaim-contrast]; prevalence from [@birch-2012] and [@medlineplus-cvd]."
 
 [finding]
 pattern = "Colour only: {status_by_colour_only}. Contrast between status colours: {ratio}."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "assumption"
 knowledge = ["ownership_and_control"]
-sources = ["sec-china-issuers-2021"]
+sources = ["sec-china-issuers-2021", "gensler-2021"]
 
 [applies_when]
 text = "A position in a company that runs its main business through contractual arrangements (a variable interest entity)."
@@ -32,6 +32,7 @@ calcs = ["ownership_structure"]
 [trigger]
 expr = "contract_revenue_share > 0.25 and not thesis_mentions_structure"
 text = "Over a quarter of revenue comes through contractual arrangements and the thesis does not mention it."
+basis = "Design choice: more than a quarter (0.25) of revenue through contracts rather than ownership makes the structure central to the case. The risks of variable interest entities are from [@sec-china-issuers-2021] and [@gensler-2021]."
 
 [finding]
 pattern = "Revenue through contractual arrangements: {contract_revenue_share}. Thesis mentions the structure: {thesis_mentions_structure}."

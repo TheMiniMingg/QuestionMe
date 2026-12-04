@@ -1,24 +1,18 @@
 [[source]]
-key = "beyer-2016"
-kind = "book"
-authors = ["Betsy Beyer", "Chris Jones", "Jennifer Petoff", "Niall Richard Murphy"]
-year = 2016
-title = "Site Reliability Engineering: How Google Runs Production Systems"
-venue = "O'Reilly Media"
-
-[[source]]
 key = "treynor-et-al-2017"
 kind = "paper"
 authors = ["Ben Treynor", "Mike Dahlin", "Vivek Rau", "Betsy Beyer"]
 year = 2017
 title = "The calculus of service availability"
-venue = "Communications of the ACM 60(9): 42-47"
+venue = "Communications of the ACM 60(9): 42-47 (first published in ACM Queue 15(2), 2017)"
+url = "https://queue.acm.org/detail.cfm?id=3096459"
 
 [[source]]
 key = "brooker-retries"
 kind = "docs"
 year = 2019
 title = "Timeouts, retries, and backoff with jitter"
+authors = ["Marc Brooker"]
 venue = "Amazon Builders' Library"
 url = "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
 
@@ -29,22 +23,6 @@ authors = ["Jeffrey Dean", "Luiz André Barroso"]
 year = 2013
 title = "The tail at scale"
 venue = "Communications of the ACM 56(2): 74-80"
-
-[[source]]
-key = "nygard-2018"
-kind = "book"
-authors = ["Michael T. Nygard"]
-year = 2018
-title = "Release It! Design and Deploy Production-Ready Software (2nd edition)"
-venue = "Pragmatic Bookshelf"
-
-[[source]]
-key = "kleppmann-2017"
-kind = "book"
-authors = ["Martin Kleppmann"]
-year = 2017
-title = "Designing Data-Intensive Applications"
-venue = "O'Reilly Media"
 
 [[source]]
 key = "python-zoneinfo"
@@ -70,10 +48,130 @@ title = "FinOps Framework"
 venue = "FinOps Foundation"
 url = "https://www.finops.org/framework/"
 
+
 [[source]]
-key = "letsencrypt-faq"
+key = "aws-wa-cost-budgets"
 kind = "docs"
-year = 2024
-title = "Frequently Asked Questions"
+year = 2026
+title = "COST01-BP03 Establish cloud budgets and forecasts (Well-Architected Framework)"
+venue = "Amazon Web Services"
+url = "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost_cloud_financial_management_budget_forecast.html"
+
+[[source]]
+key = "letsencrypt-lifetimes-2025"
+kind = "docs"
+year = 2025
+title = "Decreasing certificate lifetimes to 45 days (2 December 2025), with the 7 October 2026 update on 64-day certificates"
 venue = "Let's Encrypt"
-url = "https://letsencrypt.org/docs/faq/"
+url = "https://letsencrypt.org/2025/12/02/from-90-to-45"
+
+[[source]]
+key = "cabf-ballot-sc-081"
+kind = "regulator"
+year = 2025
+title = "Ballot SC-081v3: Introduce schedule of reducing validity and data reuse periods"
+venue = "CA/Browser Forum"
+url = "https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/"
+
+[[source]]
+key = "ulrich-sre-cascading"
+kind = "book"
+authors = ["Mike Ulrich"]
+year = 2016
+title = "Addressing cascading failures (chapter 22 of Site Reliability Engineering, ed. Beyer, Jones, Petoff and Murphy)"
+venue = "O'Reilly Media"
+url = "https://sre.google/sre-book/addressing-cascading-failures/"
+
+[[source]]
+key = "ewaschuk-sre-monitoring"
+kind = "book"
+authors = ["Rob Ewaschuk"]
+year = 2016
+title = "Monitoring distributed systems (chapter 6 of Site Reliability Engineering, ed. Beyer, Jones, Petoff and Murphy)"
+venue = "O'Reilly Media"
+url = "https://sre.google/sre-book/monitoring-distributed-systems/"
+
+[[source]]
+key = "brooker-backoff-2015"
+kind = "docs"
+authors = ["Marc Brooker"]
+year = 2015
+title = "Exponential backoff and jitter"
+venue = "AWS Architecture Blog, 4 March 2015"
+url = "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"
+
+[[source]]
+key = "fowler-circuit-breaker"
+kind = "guide"
+authors = ["Martin Fowler"]
+year = 2014
+title = "CircuitBreaker"
+venue = "martinfowler.com, 6 March 2014"
+url = "https://martinfowler.com/bliki/CircuitBreaker.html"
+
+[[source]]
+key = "azure-circuit-breaker"
+kind = "docs"
+year = 2025
+title = "Circuit Breaker pattern"
+venue = "Microsoft Azure Architecture Center"
+url = "https://learn.microsoft.com/azure/architecture/patterns/circuit-breaker"
+
+[[source]]
+key = "pep-495"
+kind = "docs"
+authors = ["Alexander Belopolsky", "Tim Peters"]
+year = 2015
+title = "PEP 495: Local time disambiguation"
+venue = "Python Enhancement Proposals"
+url = "https://peps.python.org/pep-0495/"
+
+[[source]]
+key = "nasdaq-trader-holidays"
+kind = "exchange"
+year = 2026
+title = "U.S. market holiday and early close schedule"
+venue = "Nasdaq Trader"
+url = "https://www.nasdaqtrader.com/trader.aspx?id=calendar"
+
+[[source]]
+key = "prometheus-alerting"
+kind = "docs"
+year = 2026
+title = "Alerting (best practices)"
+venue = "Prometheus documentation"
+url = "https://prometheus.io/docs/practices/alerting/"
+
+[[source]]
+key = "featonby-2021"
+kind = "docs"
+authors = ["Malcolm Featonby"]
+year = 2021
+title = "Making retries safe with idempotent APIs"
+venue = "Amazon Builders' Library"
+url = "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/"
+
+[[source]]
+key = "stripe-idempotency"
+kind = "docs"
+year = 2026
+title = "Idempotent requests (API reference)"
+venue = "Stripe"
+url = "https://docs.stripe.com/api/idempotent_requests"
+
+[[source]]
+key = "aws-wa-availability"
+kind = "docs"
+year = 2026
+title = "Availability (Reliability Pillar, Well-Architected Framework; calculating availability with hard dependencies)"
+venue = "Amazon Web Services"
+url = "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/availability.html"
+
+[[source]]
+key = "brooker-tail-2021"
+kind = "docs"
+authors = ["Marc Brooker"]
+year = 2021
+title = "Tail latency might matter more than you think"
+venue = "brooker.co.za, 19 April 2021"
+url = "https://brooker.co.za/blog/2021/04/19/latency.html"

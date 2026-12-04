@@ -32,6 +32,7 @@ calcs = ["segment_overlap"]
 [trigger]
 expr = "mean_overlap < 0.5 or peers_below_threshold >= 2"
 text = "Peers share less than half the mix on average, or two or more share less than half."
+basis = "Design choice: peers sharing less than half (0.5) of the business mix on average, or 2 or more such peers, do not make a like-for-like group. Peer choice changing comparisons is from [@bhojraj-lee-oler-2003] and [@hoberg-phillips-2016]."
 
 [finding]
 pattern = "Average revenue-mix overlap with peers: {mean_overlap}. Peers sharing less than half: {peers_below_threshold}."

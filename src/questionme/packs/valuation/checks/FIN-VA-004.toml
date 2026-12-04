@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["discounted_cash_flow"]
-sources = ["damodaran-2012", "koller-goedhart-wessels-2020"]
+sources = ["damodaran-dcf-myths-2016", "damodaran-valuation-slides-2023", "frc-discount-rates-2022", "pwc-inflation-2022"]
 
 [applies_when]
 text = "A DCF of any kind."
@@ -44,6 +44,7 @@ calcs = ["dcf_value"]
 [trigger]
 expr = "cash_flow_basis != discount_rate_basis or cash_flow_currency != discount_rate_currency"
 text = "Nominal and real are mixed, or cash flows are discounted at another currency's rate."
+basis = "No threshold: any mismatch is an error. Matching currency and real or nominal terms between cash flows and discount rate is from [@damodaran-dcf-myths-2016], [@frc-discount-rates-2022] and [@pwc-inflation-2022]."
 
 [finding]
 pattern = "Cash flows: {cash_flow_basis}, {cash_flow_currency}. Discount rate: {discount_rate_basis}, {discount_rate_currency}."

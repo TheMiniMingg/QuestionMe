@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["currency_returns_and_hedging"]
-sources = ["solnik-mcleavey-2009"]
+sources = ["rba-baker-wong-2009", "spdji-index-math"]
 
 [applies_when]
 text = "A position in a foreign-listed stock or fund, held by an investor in another currency."
@@ -32,6 +32,7 @@ calcs = ["fx_return_decomposition"]
 [trigger]
 expr = "judged_in_local_currency and abs(currency_contribution) > 0.03"
 text = "Returns are tracked in the local currency while currency moved the result by more than 3 points."
+basis = "Design choice: a currency contribution above 3 points (0.03) changes the result enough to matter. The compounding of local and currency returns is from [@rba-baker-wong-2009] and [@spdji-index-math]."
 
 [finding]
 pattern = "Tracked in local currency: {judged_in_local_currency}. Currency contribution: {currency_contribution}."

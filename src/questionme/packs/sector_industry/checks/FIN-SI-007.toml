@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "alternative"
 knowledge = ["peers_and_industry_returns"]
-sources = ["moskowitz-grinblatt-1999"]
+sources = ["moskowitz-grinblatt-1999", "grundy-martin-2001"]
 
 [applies_when]
 text = "A single-stock position held for a company-specific reason."
@@ -32,6 +32,7 @@ calcs = ["factor_regression"]
 [trigger]
 expr = "thesis_is_company_specific and r_squared > 0.6"
 text = "Over 60% of the stock's variance is sector moves, while the thesis is about the company."
+basis = "Design choice: when sector moves explain over 60% (0.6) of the stock's variance, the company story is a minority of the risk. The industry part of returns is from [@moskowitz-grinblatt-1999] and [@grundy-martin-2001]."
 
 [finding]
 pattern = "Variance explained by the sector: {r_squared}. Thesis is company-specific: {thesis_is_company_specific}."

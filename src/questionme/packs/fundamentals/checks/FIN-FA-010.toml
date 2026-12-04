@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["adjusted_earnings"]
-sources = ["sec-non-gaap-cdi"]
+sources = ["sec-non-gaap-cdi", "esma-apm-guidelines-2015"]
 
 [applies_when]
 text = "A thesis relies on the trend in an adjusted metric (adjusted earnings, adjusted margin, a company-defined KPI)."
@@ -32,6 +32,7 @@ calcs = ["adjusted_vs_reported"]
 [trigger]
 expr = "definition_changes >= 1 and not prior_periods_restated"
 text = "The definition changed and earlier periods were not restated."
+basis = "Design choice: one unexplained change is enough to ask, since regulators expect a changed measure to be explained and earlier periods restated [@sec-non-gaap-cdi] [@esma-apm-guidelines-2015]."
 
 [finding]
 pattern = "Definition changes in the window: {definition_changes}. Earlier periods restated: {prior_periods_restated}."

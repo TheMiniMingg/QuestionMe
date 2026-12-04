@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["expectations_and_multiples"]
-sources = ["rappaport-mauboussin-2001"]
+sources = ["rappaport-mauboussin-2001", "penman-2013"]
 
 [applies_when]
 text = "A long position, or a target price above the current one."
@@ -32,6 +32,7 @@ calcs = ["reverse_dcf"]
 [trigger]
 expr = "implied_growth - historical_growth > 0.05"
 text = "The price needs growth more than 5 points a year above the company's record."
+basis = "Design choice: needing growth 5 points (0.05) a year above the company's own record is a large gap to explain. Reading the price backwards to the growth it implies is from [@rappaport-mauboussin-2001] and [@penman-2013]."
 
 [finding]
 pattern = "Growth implied by the price: {implied_growth}. Historical growth: {historical_growth}."

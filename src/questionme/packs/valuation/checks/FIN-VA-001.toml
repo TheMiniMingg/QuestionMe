@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["discounted_cash_flow"]
-sources = ["koller-goedhart-wessels-2020"]
+sources = ["damodaran-dcf-myths-2016", "mauboussin-callahan-2021-dcf"]
 
 [applies_when]
 text = "A target price or fair value comes from a discounted cash flow model."
@@ -26,6 +26,7 @@ calcs = ["dcf_value", "dcf_sensitivity"]
 [trigger]
 expr = "terminal_share > 0.75"
 text = "More than three quarters of the value comes from the terminal value."
+basis = "Design choice: above 75% (0.75) the forecast years barely affect the answer. Terminal values often carry a large share of DCF value, 70 to 80 percent by one practitioner estimate [@damodaran-dcf-myths-2016] [@mauboussin-callahan-2021-dcf], so this fires on many models: it asks for the terminal assumptions to be tied to evidence, not for a different model."
 
 [finding]
 pattern = "Share of value from the terminal value: {terminal_share}."

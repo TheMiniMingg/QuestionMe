@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["holding_periods"]
-sources = ["irs-pub-550", "constantinides-1983"]
+sources = ["irs-topic-409", "constantinides-1983"]
 
 [applies_when]
 text = "An exit of a winning position held for most of a year in a taxable account."
@@ -32,6 +32,7 @@ calcs = ["after_tax_return"]
 [trigger]
 expr = "days_to_long_term > 0 and days_to_long_term <= 60 and breakeven_gain_drop_share > 0.1"
 text = "The sale is within 60 days of the long-term rate and waiting could absorb a loss of more than a tenth of the gain."
+basis = "Design choice: within 60 days of the long-term date, and waiting would absorb a price drop of more than a tenth (0.1) of the gain. The one-year holding period is from [@irs-topic-409]."
 
 [finding]
 pattern = "Days to long-term: {days_to_long_term}. Gain drop that waiting can absorb: {breakeven_gain_drop_share}."

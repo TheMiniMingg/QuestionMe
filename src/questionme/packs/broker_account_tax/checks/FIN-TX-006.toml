@@ -32,6 +32,7 @@ calcs = ["margin_call_price", "realised_volatility"]
 [trigger]
 expr = "drop_to_call > -1.5 * monthly_volatility"
 text = "The account is in a call, or one is less than one and a half monthly standard deviations away."
+basis = "Design choice: a call within 1.5 monthly standard deviations is roughly a one-in-fifteen monthly chance for a normal move. Maintenance margin is from [@finra-4210]."
 
 [finding]
 pattern = "Drop to call: {drop_to_call}. Monthly volatility: {monthly_volatility}."

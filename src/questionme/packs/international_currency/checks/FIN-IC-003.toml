@@ -32,6 +32,7 @@ calcs = ["adr_parity"]
 [trigger]
 expr = "abs(premium) > 0.03 or not ratio_verified"
 text = "The receipt is more than 3% from parity, or the ratio was never verified."
+basis = "Design choice: 3% (0.03) is far beyond the typical gap between cross-listed prices of a few basis points [@gagnon-karolyi-2010], so a larger gap points to a wrong ratio, fees or a real dislocation."
 
 [finding]
 pattern = "Receipt premium to parity: {premium}. Ratio verified: {ratio_verified}."

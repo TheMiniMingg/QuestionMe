@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["honest_charts"]
-sources = ["tufte-1983", "correll-bertini-franconeri-2020", "cleveland-mcgill-1984"]
+sources = ["tufte-1983", "correll-bertini-franconeri-2020", "cleveland-mcgill-1984", "heer-bostock-2010", "friendly-lie-factor", "pandey-et-al-2015"]
 
 [applies_when]
 text = "A bar or column chart used to compare values."
@@ -32,6 +32,7 @@ calcs = ["axis_exaggeration", "lie_factor"]
 [trigger]
 expr = "chart_is_bar and lie_factor > 1.5"
 text = "Bars drawn from a raised baseline show differences more than one and a half times their size."
+basis = "Design choice: a lie factor above 1.5 means differences are drawn half again as large as they are. The lie factor is from [@tufte-1983] and [@friendly-lie-factor]; truncated bars misleading readers from [@correll-bertini-franconeri-2020] and [@pandey-et-al-2015]."
 
 [finding]
 pattern = "Bar chart: {chart_is_bar}. Lie factor: {lie_factor}."

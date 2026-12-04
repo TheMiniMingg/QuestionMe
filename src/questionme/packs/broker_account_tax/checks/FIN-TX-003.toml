@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "alternative"
 knowledge = ["wash_sales_and_lots"]
-sources = ["irs-pub-550", "constantinides-1983"]
+sources = ["cfr-26-1-1012-1", "constantinides-1983"]
 
 [applies_when]
 text = "A partial sale of a position built from several purchases at different prices."
@@ -38,6 +38,7 @@ calcs = ["lot_relief"]
 [trigger]
 expr = "uses_default_method and tax_saved_vs_fifo > 0.2 * sale_tax_fifo and tax_saved_vs_fifo > 100"
 text = "Choosing lots would save more than a fifth of the tax and over 100."
+basis = "Design choice: the saving must exceed both a fifth (0.2) of the tax under first in, first out and 100 in currency to be worth a person's time. The first-in, first-out default and lot identification are from [@cfr-26-1-1012-1]."
 
 [finding]
 pattern = "Default method: {uses_default_method}. Saving from choosing lots: {tax_saved_vs_fifo} on tax of {sale_tax_fifo}."

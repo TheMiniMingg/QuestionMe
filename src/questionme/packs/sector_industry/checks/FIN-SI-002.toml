@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["customers_and_suppliers"]
-sources = ["barrot-sauvagnat-2016"]
+sources = ["barrot-sauvagnat-2016", "carvalho-et-al-2021"]
 
 [applies_when]
 text = "A company whose product depends on inputs from few suppliers."
@@ -32,6 +32,7 @@ calcs = ["concentration", "revenue_at_risk"]
 [trigger]
 expr = "sole_source_inputs >= 1 and months_to_qualify_alternative > 6"
 text = "A critical input comes from one supplier and replacing it would take over six months."
+basis = "Design choice: more than 6 months to qualify another supplier is long enough for a disruption to cut output. That shocks to suppliers of specific inputs spread to their customers is from [@barrot-sauvagnat-2016] and [@carvalho-et-al-2021]."
 
 [finding]
 pattern = "Sole-source critical inputs: {sole_source_inputs}. Months to qualify an alternative: {months_to_qualify_alternative}."

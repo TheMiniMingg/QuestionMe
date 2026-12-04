@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["odds_and_margins"]
-sources = ["strumbelj-2014"]
+sources = ["clarke-kovalchik-ingram-2017", "strumbelj-2014"]
 
 [applies_when]
 text = "A bet or pick justified by a model probability against a market price."
@@ -32,6 +32,7 @@ calcs = ["implied_probability"]
 [trigger]
 expr = "claimed_edge > 0 and ev_at_offered_odds <= 0"
 text = "The model beats the fair price but loses at the price offered."
+basis = "No threshold: a positive edge at fair odds that is negative at the offered odds is not an edge. Removing the margin is from [@clarke-kovalchik-ingram-2017] and [@strumbelj-2014]."
 
 [finding]
 pattern = "Claimed edge: {claimed_edge}. Expected value at offered odds: {ev_at_offered_odds}."

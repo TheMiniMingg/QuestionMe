@@ -38,6 +38,7 @@ calcs = ["closing_line_value"]
 [trigger]
 expr = "claims_edge and mean_clv < 0 and n >= 50"
 text = "Across at least 50 bets the prices taken were worse than the close on average."
+basis = "Design choice: 50 bets is the minimum for a mean closing-line value to say anything. Beating the closing line as the test of an edge is from [@kaunitz-zhong-kreiner-2017]."
 
 [finding]
 pattern = "Claims edge: {claims_edge}. Mean closing line value: {mean_clv} over {n} bets."

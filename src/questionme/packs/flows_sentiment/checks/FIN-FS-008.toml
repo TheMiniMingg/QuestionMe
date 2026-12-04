@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["systematic_flows"]
-sources = ["coval-stafford-2007"]
+sources = ["coval-stafford-2007", "lou-2012"]
 
 [applies_when]
 text = "A thesis or signal reacts to a price move on a known flow date (rebalance, index change, expiry, fund outflows)."
@@ -38,6 +38,7 @@ calcs = ["rebalance_flow", "supply_demand_shock"]
 [trigger]
 expr = "move_on_flow_date and treats_move_as_signal and flow_share_of_volume > 0.2"
 text = "The move happened on a flow date where mechanical flow was over a fifth of volume, and it is read as news."
+basis = "Design choice: mechanical flow above 20% (0.2) of a day's volume is large enough to move the price without news. That flow-driven moves reverse is from [@coval-stafford-2007] and [@lou-2012]."
 
 [finding]
 pattern = "Move on a flow date: {move_on_flow_date}. Mechanical flow / volume: {flow_share_of_volume}."

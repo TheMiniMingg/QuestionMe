@@ -32,6 +32,7 @@ calcs = ["operating_leverage"]
 [trigger]
 expr = "margin_held_constant and degree_of_operating_leverage > 3"
 text = "The forecast holds margins fixed although a 1% revenue change moves operating income over 3%."
+basis = "Design choice: a degree of operating leverage above 3 means a 1% revenue miss moves operating income by over 3%. Operating leverage raising earnings risk is from [@lev-1974] and [@novy-marx-2011]."
 
 [finding]
 pattern = "Margin held constant in the forecast: {margin_held_constant}. Degree of operating leverage: {degree_of_operating_leverage}."

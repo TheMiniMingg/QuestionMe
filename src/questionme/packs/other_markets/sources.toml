@@ -52,7 +52,8 @@ kind = "paper"
 authors = ["Songrun He", "Asaf Manela", "Omri Ross", "Victor von Wachter"]
 year = 2022
 title = "Fundamentals of perpetual futures"
-venue = "arXiv:2212.06888"
+venue = "arXiv:2212.06888 (version 7, 17 September 2026)"
+url = "https://arxiv.org/abs/2212.06888"
 
 [[source]]
 key = "makarov-schoar-2020"
@@ -61,3 +62,88 @@ authors = ["Igor Makarov", "Antoinette Schoar"]
 year = 2020
 title = "Trading and arbitrage in cryptocurrency markets"
 venue = "Journal of Financial Economics 135(2): 293-319"
+
+[[source]]
+key = "ackerer-hugonnier-jermann-2026"
+kind = "paper"
+authors = ["Damien Ackerer", "Julien Hugonnier", "Urban Jermann"]
+year = 2026
+title = "Perpetual futures pricing"
+venue = "Mathematical Finance 36(3): 481-499 (doi 10.1111/mafi.70018; arXiv:2310.11771)"
+url = "https://arxiv.org/abs/2310.11771"
+
+[[source]]
+key = "schmeling-schrimpf-todorov-2023"
+kind = "paper"
+authors = ["Maik Schmeling", "Andreas Schrimpf", "Karamfil Todorov"]
+year = 2023
+title = "Crypto carry"
+venue = "BIS Working Paper 1087"
+url = "https://www.bis.org/publ/work1087.htm"
+
+[[source]]
+key = "crepelliere-pelster-zeisberger-2023"
+kind = "paper"
+authors = ["Tommy Crepelliere", "Matthias Pelster", "Stefan Zeisberger"]
+year = 2023
+title = "Arbitrage in the market for cryptocurrencies"
+venue = "Journal of Financial Markets 64: 100817 (doi 10.1016/j.finmar.2023.100817)"
+
+[[source]]
+key = "clarke-kovalchik-ingram-2017"
+kind = "paper"
+authors = ["Stephen Clarke", "Stephanie Kovalchik", "Martin Ingram"]
+year = 2017
+title = "Adjusting bookmaker's odds to allow for overround"
+venue = "American Journal of Sports Science 5(6): 45-49 (doi 10.11648/j.ajss.20170506.12)"
+url = "https://www.sciencepublishinggroup.com/article/10.11648/j.ajss.20170506.12"
+
+[[source]]
+key = "paul-weinbach-2008"
+kind = "paper"
+authors = ["Rodney J. Paul", "Andrew P. Weinbach"]
+year = 2008
+title = "Price setting in the NBA gambling market: Tests of the Levitt model of sportsbook behavior"
+venue = "International Journal of Sport Finance 3(3): 137-145"
+
+[[source]]
+key = "ziemba-2020"
+kind = "paper"
+authors = ["William T. Ziemba"]
+year = 2020
+title = "Parimutuel betting markets: racetracks and lotteries revisited"
+venue = "LSE Systemic Risk Centre Discussion Paper 103"
+
+[[source]]
+key = "ukgc-restrictions-2025"
+kind = "regulator"
+year = 2025
+title = "Commercial restrictions by betting operators (blog, Andrew Rhodes, 23 July 2025)"
+venue = "UK Gambling Commission"
+url = "https://www.gamblingcommission.gov.uk/blog/post/commercial-restrictions-by-betting-operators"
+
+[[source]]
+key = "podesta-thomas-aifs"
+kind = "paper"
+authors = ["Jennifer Podesta", "Anna Thomas"]
+year = 2017
+title = "Betting restrictions and online wagering in Australia: A review of current knowledge"
+venue = "Australian Institute of Family Studies, research report, November 2017"
+url = "https://aifs.gov.au/agrc/publications/betting-restrictions-and-online-wagering-australia"
+
+[[source]]
+key = "manski-2006"
+kind = "paper"
+authors = ["Charles F. Manski"]
+year = 2006
+title = "Interpreting the predictions of prediction markets"
+venue = "Economics Letters 91(3): 425-429"
+
+[[source]]
+key = "thorp-2006"
+kind = "paper"
+authors = ["Edward O. Thorp"]
+year = 2006
+title = "The Kelly criterion in blackjack, sports betting, and the stock market"
+venue = "Handbook of Asset and Liability Management, volume 1, chapter 9 (doi 10.1016/S1872-0978(06)01009-X)"
+url = "https://sites.oxy.edu/lengyel/M330/thorp/paper.htm"

@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["reliability"]
-sources = ["treynor-et-al-2017", "beyer-2016"]
+sources = ["treynor-et-al-2017", "aws-wa-availability"]
 
 [applies_when]
 text = "A system with an uptime target that depends on several services."
@@ -32,6 +32,7 @@ calcs = ["service_availability"]
 [trigger]
 expr = "availability < target_availability"
 text = "The dependencies together are less available than the target."
+basis = "No threshold: a target above what the dependencies allow cannot be met. The bound is from [@treynor-et-al-2017]."
 
 [finding]
 pattern = "Availability of the chain: {availability}. Target: {target_availability}."

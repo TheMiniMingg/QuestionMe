@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["cost_and_expiry"]
-sources = ["finops-framework"]
+sources = ["finops-framework", "aws-wa-cost-budgets"]
 
 [applies_when]
 text = "A system with usage-based costs (compute, data, model calls)."
@@ -32,6 +32,7 @@ calcs = ["cost_projection"]
 [trigger]
 expr = "month_over_budget_or_beyond <= 7 and month_over_budget_or_beyond <= months_projected"
 text = "At recent growth the monthly cost passes the budget within six months."
+basis = "Design choice: a budget breach projected within 7 months, and within the projection horizon, leaves time to act. Tracking cost against budget is from [@finops-framework] and [@aws-wa-cost-budgets]."
 
 [finding]
 pattern = "First month over budget: {month_over_budget_or_beyond}. Months projected: {months_projected}."

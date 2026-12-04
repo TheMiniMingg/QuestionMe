@@ -1,12 +1,4 @@
 [[source]]
-key = "irs-pub-550"
-kind = "regulator"
-year = 2025
-title = "Publication 550: Investment Income and Expenses"
-venue = "U.S. Internal Revenue Service"
-url = "https://www.irs.gov/publications/p550"
-
-[[source]]
 key = "irs-rev-rul-2008-5"
 kind = "regulator"
 year = 2008
@@ -28,14 +20,6 @@ year = 2024
 title = "Rule 4210: Margin Requirements"
 venue = "Financial Industry Regulatory Authority"
 url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"
-
-[[source]]
-key = "finra-day-trading"
-kind = "regulator"
-year = 2024
-title = "Day Trading"
-venue = "Financial Industry Regulatory Authority, investor insights"
-url = "https://www.finra.org/investors/investing/investment-products/stocks/day-trading"
 
 [[source]]
 key = "finra-rn-26-10"
@@ -75,4 +59,175 @@ kind = "paper"
 authors = ["Brad M. Barber", "Terrance Odean"]
 year = 2000
 title = "Trading is hazardous to your wealth: The common stock investment performance of individual investors"
+url = "https://faculty.haas.berkeley.edu/odean/papers/returns/Returns.html"
 venue = "Journal of Finance 55(2): 773-806"
+
+[[source]]
+key = "irs-topic-409"
+kind = "regulator"
+year = 2026
+title = "Topic no. 409, Capital gains and losses"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/taxtopics/tc409"
+
+[[source]]
+key = "vanguard-qualified-dividends"
+kind = "guide"
+year = 2026
+title = "What are qualified dividends?"
+venue = "Vanguard"
+url = "https://investor.vanguard.com/investing/taxes/dividends"
+
+[[source]]
+key = "fidelity-qualified-dividends"
+kind = "guide"
+year = 2026
+title = "Qualified dividends"
+venue = "Fidelity Investments"
+url = "https://www.fidelity.com/taxes/tax-topics/qualified-dividends"
+
+[[source]]
+key = "ibkr-section-1256"
+kind = "guide"
+year = 2026
+title = "What is a Section 1256 option?"
+venue = "Interactive Brokers"
+url = "https://www.interactivebrokers.com/support/faq/content/35792881"
+
+[[source]]
+key = "investor-gov-pdt"
+kind = "regulator"
+year = 2026
+title = "Pattern day trader (glossary entry, with the 2026 notice on intraday margin)"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/pattern-day-trader"
+
+[[source]]
+key = "investor-gov-cash-accounts"
+kind = "regulator"
+year = 2026
+title = "Updated investor bulletin: Trading in cash accounts"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/updated-investor-bulletin-trading-cash-accounts"
+
+[[source]]
+key = "sec-settlement-2024"
+kind = "regulator"
+year = 2024
+title = "Press release 2024-62: shortening of the securities transaction settlement cycle to T+1 on 28 May 2024"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/news/press-release/2024-62"
+
+[[source]]
+key = "investor-gov-wash-sales"
+kind = "regulator"
+year = 2026
+title = "Wash sales (glossary entry)"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/wash-sales"
+
+[[source]]
+key = "kitces-ira-wash-sale"
+kind = "guide"
+authors = ["Michael Kitces"]
+year = 2008
+title = "IRS shuts down wash sale evasion technique"
+venue = "Kitces.com (Nerd's Eye View)"
+url = "https://www.kitces.com/blog/irs-shuts-down-wash-sale-evasion-technique/"
+
+[[source]]
+key = "cfr-26-1-1012-1"
+kind = "regulator"
+year = 2026
+title = "26 CFR 1.1012-1(c): sale of stock, identification of lots and first-in, first-out default"
+venue = "U.S. Department of the Treasury (Legal Information Institute)"
+url = "https://www.law.cornell.edu/cfr/text/26/1.1012-1"
+
+[[source]]
+key = "dammon-spatt-zhang-2001"
+kind = "paper"
+authors = ["Robert M. Dammon", "Chester S. Spatt", "Harold H. Zhang"]
+year = 2001
+title = "Optimal consumption and investment with capital gains taxes"
+venue = "Review of Financial Studies 14(3): 583-616"
+
+[[source]]
+key = "odean-1998"
+kind = "paper"
+authors = ["Terrance Odean"]
+year = 1998
+title = "Are investors reluctant to realize their losses?"
+venue = "Journal of Finance 53(5): 1775-1798"
+url = "https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html"
+
+[[source]]
+key = "anderson-2013"
+kind = "paper"
+authors = ["Anders Anderson"]
+year = 2013
+title = "Trading and under-diversification"
+venue = "Review of Finance 17(5): 1699-1741"
+
+[[source]]
+key = "usc-26-1222"
+kind = "regulator"
+year = 2026
+title = "26 U.S. Code 1222: other terms relating to capital gains and losses (long-term means held for more than 1 year)"
+venue = "U.S. Code (Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/26/1222"
+
+[[source]]
+key = "thinkadvisor-holding-period"
+kind = "guide"
+year = 2024
+title = "Tax Facts Q 699: When is capital gain or loss short-term, when is it long-term, and how is an individual's holding period calculated?"
+venue = "ThinkAdvisor, 13 March 2024"
+url = "https://www.thinkadvisor.com/tax-facts/2024/03/13/699-when-is-capital-gain-or-loss-short-term-when-is-it-long-term-how-is-an-individuals-holding-period-calculated/"
+
+[[source]]
+key = "sec-margin-investor-pub"
+kind = "regulator"
+year = 2009
+title = "Margin: borrowing money to pay for stocks"
+venue = "U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy"
+url = "https://www.sec.gov/reportspubs/investor-publications/investorpubsmarginhtm.html"
+
+[[source]]
+key = "cboe-strategy-margin"
+kind = "exchange"
+year = 2026
+title = "Strategy-based margin: margin requirements for certain options positions"
+venue = "Cboe Global Markets"
+url = "https://www.cboe.com/us/options/strategy_based_margin"
+
+[[source]]
+key = "finra-rn-23-15"
+kind = "regulator"
+year = 2023
+title = "Regulatory Notice 23-15: Regulation T and SEA Rule 15c3-3 extension of time requests under a T+1 settlement cycle"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/23-15"
+
+[[source]]
+key = "usc-26-1091"
+kind = "regulator"
+year = 2026
+title = "26 U.S. Code 1091: loss from wash sales of stock or securities"
+venue = "U.S. Code (Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/26/1091"
+
+[[source]]
+key = "fidelity-wash-sales"
+kind = "guide"
+year = 2026
+title = "Wash sale: avoid this tax pitfall"
+venue = "Fidelity Viewpoints, 28 August 2026"
+url = "https://www.fidelity.com/learning-center/personal-finance/wash-sales-rules-tax"
+
+[[source]]
+key = "irs-pub-551"
+kind = "regulator"
+year = 2025
+title = "Publication 551 (12/2025): Basis of Assets (identifying stock or bonds sold)"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/publications/p551"

@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["crypto_derivatives"]
-sources = ["he-manela-ross-vonwachter-2022"]
+sources = ["he-manela-ross-vonwachter-2022", "schmeling-schrimpf-todorov-2023"]
 
 [applies_when]
 text = "A perpetual futures position held longer than a day."
@@ -32,6 +32,7 @@ calcs = ["perp_funding"]
 [trigger]
 expr = "plan_ignores_funding and annualized_cost_to_side > 0.1"
 text = "The position's side has been paying more than 10% a year in funding and the plan leaves it out."
+basis = "Design choice: funding above 10% (0.1) a year is a material cost to carry. Funding payments and their size are from [@he-manela-ross-vonwachter-2022] and [@schmeling-schrimpf-todorov-2023]."
 
 [finding]
 pattern = "Funding left out: {plan_ignores_funding}. Annualised funding cost: {annualized_cost_to_side}."

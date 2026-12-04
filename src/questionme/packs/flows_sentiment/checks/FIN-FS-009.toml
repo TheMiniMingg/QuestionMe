@@ -32,6 +32,7 @@ calcs = ["buyback_blackout"]
 [trigger]
 expr = "counts_authorisation_as_demand and executed_share < 0.5"
 text = "The company has spent less than half of past authorisations."
+basis = "Design choice: a company that has executed less than half (0.5) of past authorisations has not treated them as commitments. An authorisation is permission, not an obligation, under the safe harbour [@sec-rule-10b-18]."
 
 [finding]
 pattern = "Thesis counts the authorisation as demand: {counts_authorisation_as_demand}. Share of past authorisations executed: {executed_share}."

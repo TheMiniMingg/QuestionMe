@@ -32,6 +32,7 @@ calcs = ["working_capital_trends"]
 [trigger]
 expr = "receivables_minus_revenue_growth > 0.15 or inventory_minus_cogs_growth > 0.2"
 text = "Receivables grew more than 15 points faster than revenue, or inventory 20 points faster than cost of sales."
+basis = "Design choice: receivables growing 15 points (0.15) faster than revenue, or inventory 20 points (0.2) faster than cost of sales. The same comparison underlies the receivables index in Beneish's M-score [@beneish-1999]."
 
 [finding]
 pattern = "Receivables growth minus revenue growth: {receivables_minus_revenue_growth}. Inventory growth minus cost-of-sales growth: {inventory_minus_cogs_growth}."

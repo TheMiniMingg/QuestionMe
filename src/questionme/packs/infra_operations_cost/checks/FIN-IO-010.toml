@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["cost_and_expiry"]
-sources = ["letsencrypt-faq", "beyer-2016"]
+sources = ["letsencrypt-lifetimes-2025", "cabf-ballot-sc-081"]
 
 [applies_when]
 text = "A system that relies on API keys, tokens, certificates or domains."
@@ -38,6 +38,7 @@ calcs = ["expiry_scan"]
 [trigger]
 expr = "expired > 0 or (expiring_soon > 0 and not renewal_automated)"
 text = "Something has expired, or will within 30 days with no automatic renewal."
+basis = "Design choice: an expiry within 30 days without automatic renewal. Shrinking certificate lifetimes that make automation necessary are from [@letsencrypt-lifetimes-2025] and [@cabf-ballot-sc-081]."
 
 [finding]
 pattern = "Expired: {expired}. Expiring within 30 days: {expiring_soon}. Automatic renewal: {renewal_automated}."

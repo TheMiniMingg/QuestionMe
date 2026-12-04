@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
-sources = ["moskowitz-ooi-pedersen-2012", "hurst-ooi-pedersen-2017"]
+sources = ["moskowitz-ooi-pedersen-2012", "kim-tse-wald-2016"]
 
 [applies_when]
 text = "A position in a liquid index, future or large stock that trend followers trade."
@@ -38,6 +38,7 @@ calcs = ["trend_signal"]
 [trigger]
 expr = "nearest_flip_distance < 0.03 and ((position_direction == 'long' and net_signal > 0) or (position_direction == 'short' and net_signal < 0))"
 text = "The position runs with the trend and a signal flips within 3% of the last close."
+basis = "Design choice: a signal within 3% (0.03) of flipping can flip on one ordinary day's move. How trend signals flip with the sign of the lookback return is from [@moskowitz-ooi-pedersen-2012] and [@kim-tse-wald-2016]."
 
 [finding]
 pattern = "Position: {position_direction}. Net trend signal: {net_signal}. Distance to the nearest flip: {nearest_flip_distance}."

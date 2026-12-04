@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["currency_returns_and_hedging"]
-sources = ["solnik-mcleavey-2009", "du-tepper-verdelhan-2018"]
+sources = ["borio-et-al-2016", "du-tepper-verdelhan-2018"]
 
 [applies_when]
 text = "A plan hedges the currency of a foreign holding."
@@ -32,6 +32,7 @@ calcs = ["fx_hedge_cost"]
 [trigger]
 expr = "plan_ignores_hedge_cost and hedge_return_annualized < -0.01"
 text = "The hedge costs more than 1% a year and the plan leaves it out."
+basis = "Design choice: a hedge costing more than 1% (0.01) a year is a material drag. Hedge costs following the interest differential and the cross-currency basis are from [@borio-et-al-2016] and [@du-tepper-verdelhan-2018]."
 
 [finding]
 pattern = "Plan leaves out the hedge carry: {plan_ignores_hedge_cost}. Annualised hedge return: {hedge_return_annualized}."

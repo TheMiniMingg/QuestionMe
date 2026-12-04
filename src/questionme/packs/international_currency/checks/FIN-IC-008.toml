@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["pegs_and_tax"]
-sources = ["krugman-1979", "obstfeld-rogoff-1995"]
+sources = ["krugman-1979", "obstfeld-rogoff-1995", "klein-shambaugh-2008"]
 
 [applies_when]
 text = "A holding or business exposure in a pegged or tightly managed currency."
@@ -32,6 +32,7 @@ calcs = ["fx_hedge_cost"]
 [trigger]
 expr = "plan_treats_rate_as_fixed and implied_foreign_depreciation > 0.03"
 text = "The plan assumes the peg holds while forwards price more than 3% a year of depreciation."
+basis = "Design choice: forwards pricing more than 3% (0.03) a year of depreciation is the market saying the peg may not hold. How pegs end is from [@krugman-1979] and [@klein-shambaugh-2008]."
 
 [finding]
 pattern = "Plan assumes the peg holds: {plan_treats_rate_as_fixed}. Forward-implied depreciation a year: {implied_foreign_depreciation}."

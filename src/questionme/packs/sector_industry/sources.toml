@@ -10,9 +10,9 @@ url = "https://asc.fasb.org/280"
 key = "doj-ftc-merger-guidelines-2023"
 kind = "regulator"
 year = 2023
-title = "Merger Guidelines"
+title = "Merger Guidelines, Guideline 1: concentration measured by the Herfindahl-Hirschman Index"
 venue = "U.S. Department of Justice and Federal Trade Commission"
-url = "https://www.justice.gov/atr/2023-merger-guidelines"
+url = "https://www.justice.gov/atr/merger-guidelines/applying-merger-guidelines/guideline-1"
 
 [[source]]
 key = "patatoukas-2012"
@@ -63,14 +63,6 @@ title = "Forecasting profitability and earnings"
 venue = "Journal of Business 73(2): 161-175"
 
 [[source]]
-key = "damodaran-2012"
-kind = "book"
-authors = ["Aswath Damodaran"]
-year = 2012
-title = "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset (3rd edition)"
-venue = "Wiley"
-
-[[source]]
 key = "weyl-fabinger-2013"
 kind = "paper"
 authors = ["E. Glen Weyl", "Michal Fabinger"]
@@ -109,3 +101,111 @@ authors = ["Michael E. Porter"]
 year = 2008
 title = "The five competitive forces that shape strategy"
 venue = "Harvard Business Review 86(1): 78-93"
+
+[[source]]
+key = "ifrs-8"
+kind = "regulator"
+year = 2006
+title = "IFRS 8 Operating Segments (paragraph 34, information about major customers)"
+venue = "International Accounting Standards Board"
+url = "https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ifrs8.html"
+
+[[source]]
+key = "campello-gao-2017"
+kind = "paper"
+authors = ["Murillo Campello", "Janet Gao"]
+year = 2017
+title = "Customer concentration and loan contract terms"
+venue = "Journal of Financial Economics 123(1): 108-136 (doi 10.1016/j.jfineco.2016.03.010)"
+
+[[source]]
+key = "irvine-park-yildizhan-2013"
+kind = "paper"
+authors = ["Paul J. Irvine", "Shawn Saeyeul Park", "Celim Yildizhan"]
+year = 2013
+title = "Customer-base concentration, profitability and distress across the corporate life cycle"
+venue = "Munich Personal RePEc Archive, MPRA Paper 53886 (working paper)"
+url = "https://mpra.ub.uni-muenchen.de/53886/"
+
+[[source]]
+key = "carvalho-et-al-2021"
+kind = "paper"
+authors = ["Vasco M. Carvalho", "Makoto Nirei", "Yukiko U. Saito", "Alireza Tahbaz-Salehi"]
+year = 2021
+title = "Supply chain disruptions: Evidence from the Great East Japan Earthquake"
+venue = "Quarterly Journal of Economics 136(2): 1255-1321 (doi 10.1093/qje/qjaa044)"
+
+[[source]]
+key = "nissim-penman-2001"
+kind = "paper"
+authors = ["Doron Nissim", "Stephen H. Penman"]
+year = 2001
+title = "Ratio analysis and equity valuation: From research to practice"
+venue = "Review of Accounting Studies 6(1): 109-154 (doi 10.1023/A:1011338221623)"
+url = "https://business.columbia.edu/sites/default/files-efs/pubfiles/1063/nissimpenmanratio.pdf"
+
+[[source]]
+key = "damodaran-normalized-earnings"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2012
+title = "Valuation questions: How do you normalize earnings?"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/normearn.htm"
+
+[[source]]
+key = "wessels-koller-goedhart-2025"
+kind = "guide"
+authors = ["David Wessels", "Tim Koller", "Marc Goedhart"]
+year = 2025
+title = "How to value cyclical companies"
+venue = "McKinsey & Company, 21 October 2025"
+url = "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/how-to-value-cyclical-companies"
+
+[[source]]
+key = "nakamura-zerom-2010"
+kind = "paper"
+authors = ["Emi Nakamura", "Dawit Zerom"]
+year = 2010
+title = "Accounting for incomplete pass-through"
+venue = "Review of Economic Studies 77(3): 1192-1230 (NBER working paper 15255)"
+
+[[source]]
+key = "lee-ma-wang-2015"
+kind = "paper"
+authors = ["Charles M. C. Lee", "Paul Ma", "Charles C. Y. Wang"]
+year = 2015
+title = "Search-based peer firms: Aggregating investor perceptions through internet co-searches"
+venue = "Journal of Financial Economics 116(2): 410-431 (doi 10.1016/j.jfineco.2015.02.003)"
+
+[[source]]
+key = "grundy-martin-2001"
+kind = "paper"
+authors = ["Bruce D. Grundy", "J. Spencer Martin"]
+year = 2001
+title = "Understanding the nature of the risks and the source of the rewards to momentum investing"
+venue = "Review of Financial Studies 14(1): 29-78"
+
+[[source]]
+key = "deloitte-segment-roadmap"
+kind = "guide"
+year = 2026
+title = "Roadmap: Segment Reporting, section 5.7 Information about major customers"
+venue = "Deloitte"
+url = "https://dart.deloitte.com/USDART/home/codification/presentation/asc280-10/roadmap-segment-reporting/chapter-5-entity-wide-disclosures/5-7-information-about-major-customers"
+
+[[source]]
+key = "bhattacharyya-nain-2011"
+kind = "paper"
+authors = ["Sugato Bhattacharyya", "Amrita Nain"]
+year = 2011
+title = "Horizontal acquisitions and buying power: A product market analysis"
+venue = "Journal of Financial Economics 99(1): 97-115"
+
+[[source]]
+key = "ftc-v-kroger-2024"
+kind = "regulator"
+year = 2024
+title = "FTC v. Kroger Co. and Albertsons Cos., Opinion and Order granting a preliminary injunction (ECF 521)"
+venue = "US District Court for the District of Oregon, No. 3:24-cv-00347-AN, 10 December 2024"
+url = "https://www.govinfo.gov/content/pkg/USCOURTS-ord-3_24-cv-00347/pdf/USCOURTS-ord-3_24-cv-00347-7.pdf"

@@ -1,8 +1,8 @@
 # Operating leverage, cycles and input costs
 
-Paraphrased notes. Each bullet cites its source.
+Paraphrased notes. Each bullet cites at least two independent sources that agree; each was read for the wave 3 audit (docs/audits/packs-wave3.md).
 
-- Firms with more fixed costs relative to variable costs have earnings that swing more with sales, and their stocks have higher systematic risk. [@lev-1974] [@novy-marx-2011]
-- Profitability mean-reverts: unusually high or low returns tend to move back toward the average over the following years. [@fama-french-2000]
-- Cyclical companies should be valued on normalised earnings across a cycle rather than on the latest year's. [@damodaran-2012]
-- How much of a cost increase firms pass on to customers depends on demand curvature and competition; pass-through can be well below or above one. [@weyl-fabinger-2013]
+- Firms with more fixed costs relative to variable costs have riskier earnings and stocks: higher operating leverage goes with higher overall and systematic risk, and it predicts higher average returns. [@lev-1974] [@novy-marx-2011]
+- Profitability mean-reverts toward typical long-run levels, fast by the standards of a forecast (Fama and French estimate about 38% of the gap closes each year in US data) and faster from below the mean than from above, so unusually high or low returns should not be extrapolated. [@fama-french-2000] [@nissim-penman-2001]
+- Cyclical companies should be valued on earnings normalised across a full cycle, or on probability-weighted scenarios built on normalised profit, rather than on the latest year's earnings. [@damodaran-normalized-earnings] [@wessels-koller-goedhart-2025]
+- How much of a cost change a firm passes on to its prices depends on competition and the shape of demand, so pass-through should be estimated rather than assumed to be complete; in the coffee market, local costs and markup adjustment absorbed much of each change in commodity costs. [@weyl-fabinger-2013] [@nakamura-zerom-2010]

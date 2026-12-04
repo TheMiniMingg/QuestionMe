@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["red_flags"]
-sources = ["beneish-1999", "dechow-sloan-sweeney-1996"]
+sources = ["beneish-1999", "beneish-lee-nichols-2013", "beneish-aaii-2023", "dechow-sloan-sweeney-1996", "tradingview-m-score", "investing-m-score"]
 
 [applies_when]
 text = "A position or thesis relies on a company's reported financial statements."
@@ -26,6 +26,7 @@ calcs = ["beneish_m_score"]
 [trigger]
 expr = "m_score > -1.78"
 text = "The M-score is above -1.78, the cut-off in Beneish (1999)."
+basis = "The cut-off of -1.78 is Beneish's own threshold for a likely manipulator [@beneish-1999] [@beneish-aaii-2023], also used by [@tradingview-m-score]. Some secondary sources quote -2.22 [@investing-m-score], a lower cut-off that flags more firms."
 
 [finding]
 pattern = "Beneish M-score: {m_score} (cut-off -1.78)."

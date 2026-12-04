@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["equity_bridge"]
-sources = ["fasb-asc-260"]
+sources = ["fasb-asc-260", "ias-33", "deloitte-eps-roadmap"]
 
 [applies_when]
 text = "A per-share value for a company with options, restricted stock or convertibles."
@@ -32,6 +32,7 @@ calcs = ["ev_bridge"]
 [trigger]
 expr = "uses_basic_shares and dilution_effect < -0.02"
 text = "The model uses basic shares and dilution cuts value per share by more than 2%."
+basis = "Design choice: a 2% (0.02) gap is more than the rounding of a target price. Counting dilution with the treasury stock and if-converted methods is from [@fasb-asc-260] (as reproduced in [@deloitte-eps-roadmap]) and [@ias-33]."
 
 [finding]
 pattern = "Model uses basic shares: {uses_basic_shares}. Effect of dilution on value per share: {dilution_effect}."
