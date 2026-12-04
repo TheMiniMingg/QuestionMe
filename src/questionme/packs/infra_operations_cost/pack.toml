@@ -1,6 +1,6 @@
 id = "infra_operations_cost"
 name = "Infrastructure, operations and cost"
-version = "0.3.0"
+version = "0.4.0"
 domain = 24
 wave = 3
 check_prefix = "FIN-IO"

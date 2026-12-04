@@ -1,6 +1,6 @@
 id = "FIN-VA-001"
 title = "The terminal value carries most of the value"
-version = "0.1.0"
+version = "0.4.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["discounted_cash_flow"]
@@ -24,9 +24,9 @@ steps = [
 calcs = ["dcf_value", "dcf_sensitivity"]
 
 [trigger]
-expr = "terminal_share > 0.75"
-text = "More than three quarters of the value comes from the terminal value."
-basis = "Design choice: above 75% (0.75) the forecast years barely affect the answer. Terminal values often carry a large share of DCF value, 70 to 80 percent by one practitioner estimate [@damodaran-dcf-myths-2016] [@mauboussin-callahan-2021-dcf], so this fires on many models: it asks for the terminal assumptions to be tied to evidence, not for a different model."
+expr = "terminal_share > 0.85"
+text = "More than 85% of the value comes from the terminal value, above the usual share."
+basis = "Design choice: above 85% (0.85) the forecast years barely affect the answer. Terminal values usually carry a large share of DCF value, often 70 to 80 percent by one practitioner estimate [@damodaran-dcf-myths-2016] [@mauboussin-callahan-2021-dcf], so the line sits above that usual range: it fires where the terminal value carries more than a typical model, and asks for the terminal assumptions to be tied to evidence, not for a different model."
 
 [finding]
 pattern = "Share of value from the terminal value: {terminal_share}."
@@ -44,9 +44,14 @@ change = "absolute"
 threshold = 0.05
 
 [[fixtures]]
-name = "85% terminal"
+name = "90% terminal"
 expect = "triggered"
-facts = { terminal_share = 0.85 }
+facts = { terminal_share = 0.9 }
+
+[[fixtures]]
+name = "a typical 78% terminal"
+expect = "clear"
+facts = { terminal_share = 0.78 }
 
 [[fixtures]]
 name = "half terminal"

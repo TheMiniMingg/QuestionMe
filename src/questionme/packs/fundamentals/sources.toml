@@ -256,3 +256,20 @@ year = 2023
 title = "Stock-Based Compensation"
 venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 18 April 2023"
 url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_stockbasedcompensation.pdf"
+
+[[source]]
+key = "cbiz-m-score-2023"
+kind = "guide"
+year = 2023
+title = "A simple calculation does not imply a simple conclusion (Beneish M-score, 11 December 2023)"
+venue = "CBIZ"
+url = "https://www.cbiz.com/insights/article/a-simple-calculation-does-not-imply-a-simple-conclusion"
+
+[[source]]
+key = "maniatis-2022"
+kind = "paper"
+authors = ["Andreas Maniatis"]
+year = 2022
+title = "Detecting the probability of financial fraud due to earnings manipulation in companies listed in Athens Stock Exchange Market"
+venue = "Journal of Financial Crime 29(2): 603-619 (doi 10.1108/JFC-04-2021-0083)"
+url = "https://ruomo.lib.uom.gr/bitstream/7000/1280/4/Article%20for%20RUOMO.pdf"

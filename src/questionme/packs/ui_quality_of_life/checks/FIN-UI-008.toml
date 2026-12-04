@@ -1,6 +1,6 @@
 id = "FIN-UI-008"
 title = "Rounded shares that do not add to 100"
-version = "0.2.0"
+version = "0.4.0"
 severity = "low"
 kind = "data_quality"
 knowledge = ["honest_numbers"]
@@ -16,6 +16,12 @@ type = "float"
 source = "tool"
 description = "Sum of the shares as displayed minus 100."
 
+[[context_needed]]
+fact = "has_rounding_note"
+type = "bool"
+source = "tool"
+description = "Whether the display says that shares may not add to 100 because of rounding."
+
 [investigate]
 steps = [
   "Round each share as displayed.",
@@ -24,8 +30,8 @@ steps = [
 calcs = ["rounded_shares"]
 
 [trigger]
-expr = "abs(off_by) > 0"
-text = "The displayed shares do not add to 100."
+expr = "abs(off_by) > 0 and not has_rounding_note"
+text = "The displayed shares do not add to 100 and nothing says why."
 basis = "No threshold: shares that do not add to 100 need a note or an apportionment method [@diaconis-freedman-1979] [@nces-std-5-3]."
 
 [finding]
@@ -43,10 +49,14 @@ fact = "off_by"
 change = "absolute"
 threshold = 0.5
 
+[[reopen]]
+fact = "has_rounding_note"
+change = "any"
+
 [[fixtures]]
 name = "adds to 99"
 expect = "triggered"
-facts = { off_by = -1.0 }
+facts = { off_by = -1.0, has_rounding_note = false }
 
 [[fixtures]]
 name = "adds to 100"
@@ -57,3 +67,13 @@ facts = { off_by = 0.0 }
 name = "shares not read"
 expect = "insufficient_context"
 facts = {  }
+
+[[fixtures]]
+name = "gap explained by a rounding note"
+expect = "clear"
+facts = { off_by = 1.0, has_rounding_note = true }
+
+[[fixtures]]
+name = "note not checked"
+expect = "insufficient_context"
+facts = { off_by = -1.0 }

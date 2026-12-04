@@ -20,20 +20,27 @@ def _cash_flows(ctx: GenContext, years: int) -> list[float]:
 @generator("VA-EX-01")
 def terminal_share(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    years = rng.randint(3, 10)
+    # About half the items use a short forecast and a narrow gap between the discount rate
+    # and terminal growth, so the terminal share lands above 85% often enough to test.
+    if rng.random() < 0.5:
+        years = rng.randint(3, 5)
+        r = round(rng.uniform(0.065, 0.08), 3)
+        g = round(min(0.04, r - rng.uniform(0.03, 0.035)), 3)
+    else:
+        years = rng.randint(5, 10)
+        r = round(rng.uniform(0.08, 0.12), 3)
+        g = round(rng.uniform(0.01, min(0.04, r - 0.03)), 3)
     cfs = _cash_flows(ctx, years)
-    r = round(rng.uniform(0.07, 0.12), 3)
-    g = round(rng.uniform(0.01, min(0.04, r - 0.03)), 3)
     out = ctx.calc("valuation.dcf", {"cash_flows": cfs, "discount_rate": r, "terminal_growth": g})
     share = defined(out["terminal_share"], "positive value")
-    require(abs(share - 0.75) > 0.02, "clearly on one side of 75%")
+    require(abs(share - 0.85) > 0.02, "clearly on one side of 85%")
     return ItemDraft(
         prompt=(
             f"An analyst's note says the {years}-year forecast 'carries the value' of this "
             f"company. Discount the free cash flows below at {r:.1%} (end-of-year), with a "
             f"constant-growth terminal value at {g:.1%} a year after the last forecast year. "
             "What is the enterprise value, what share of it comes from the terminal value, and "
-            "is that share above 75%?"
+            "is that share above 85%?"
         ),
         data={"free_cash_flows": cfs, "discount_rate": r, "terminal_growth": g},
         answers=[
@@ -44,7 +51,7 @@ def terminal_share(ctx: GenContext) -> ItemDraft:
                 rel_tol=0.01,
                 describe="present value of terminal value / enterprise value, decimal",
             ),
-            flag("terminal_above_75pct", share > 0.75, describe="true if above 0.75"),
+            flag("terminal_above_85pct", share > 0.85, describe="true if above 0.85"),
         ],
     )
 

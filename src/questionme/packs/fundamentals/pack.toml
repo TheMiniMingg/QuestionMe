@@ -1,6 +1,6 @@
 id = "fundamentals"
 name = "Fundamentals and accounting"
-version = "0.3.0"
+version = "0.4.0"
 domain = 12
 wave = 3
 check_prefix = "FIN-FA"

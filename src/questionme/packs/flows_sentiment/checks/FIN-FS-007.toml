@@ -1,6 +1,6 @@
 id = "FIN-FS-007"
 title = "A sentiment extreme used as a signal without a tested base rate"
-version = "0.2.0"
+version = "0.4.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["positioning_data"]
@@ -23,25 +23,25 @@ source = "tool"
 description = "Past extremes of the same measure in the test (observations where the condition held)."
 
 [[context_needed]]
-fact = "lower"
+fact = "difference_lower"
 type = "float"
 source = "tool"
-description = "Lower 95% bound of the hit rate after past extremes."
+description = "Lower 95% bound of the hit rate after past extremes minus the hit rate at all other times (conditional_vs_base_rate)."
 
 [investigate]
 steps = [
   "Find past occasions the measure reached the same extreme.",
   "Compute the hit rate after them with an interval, against the unconditional base rate.",
 ]
-calcs = ["conditional_vs_base_rate", "wilson_interval"]
+calcs = ["conditional_vs_base_rate"]
 
 [trigger]
-expr = "uses_sentiment_signal and (n_condition < 20 or lower < 0.5)"
-text = "Fewer than 20 past extremes, or a hit rate whose lower bound is below a coin flip."
-basis = "Design choice: fewer than 20 past extremes is too thin a record, and a hit rate whose lower bound is under 50% (0.5) cannot be told from a coin flip. That sentiment effects concentrate in hard-to-value stocks is from [@baker-wurgler-2006] and [@stambaugh-yu-yuan-2012]."
+expr = "uses_sentiment_signal and (n_condition < 20 or difference_lower <= 0)"
+text = "Fewer than 20 past extremes, or a hit rate after extremes not shown to beat the rate at other times."
+basis = "Design choice: fewer than 20 past extremes is too thin a record, and when the lower 95% bound of the hit rate after extremes minus the rate at other times is at or below zero, the extreme has not been shown to change the odds; comparing with a coin flip instead would pass a signal that merely matches a rising market. That sentiment effects concentrate in hard-to-value stocks is from [@baker-wurgler-2006] and [@stambaugh-yu-yuan-2012]."
 
 [finding]
-pattern = "Past extremes tested: {n_condition}. Hit rate lower bound: {lower}."
+pattern = "Past extremes tested: {n_condition}. Lower bound of the hit rate after extremes minus the rate at other times: {difference_lower}."
 
 [question]
 pattern = "What makes you expect this extreme to resolve like the few past ones, rather than run further?"
@@ -56,7 +56,7 @@ change = "absolute"
 threshold = 5
 
 [[reopen]]
-fact = "lower"
+fact = "difference_lower"
 change = "absolute"
 threshold = 0.05
 
@@ -67,24 +67,29 @@ change = "any"
 [[fixtures]]
 name = "eight past extremes"
 expect = "triggered"
-facts = { uses_sentiment_signal = true, n_condition = 8, lower = 0.55 }
+facts = { uses_sentiment_signal = true, n_condition = 8, difference_lower = 0.05 }
 
 [[fixtures]]
 name = "weak record"
 expect = "triggered"
-facts = { uses_sentiment_signal = true, n_condition = 40, lower = 0.42 }
+facts = { uses_sentiment_signal = true, n_condition = 40, difference_lower = -0.08 }
 
 [[fixtures]]
 name = "solid record"
 expect = "clear"
-facts = { uses_sentiment_signal = true, n_condition = 60, lower = 0.56 }
+facts = { uses_sentiment_signal = true, n_condition = 60, difference_lower = 0.06 }
 
 [[fixtures]]
 name = "no sentiment signal"
 expect = "clear"
-facts = { uses_sentiment_signal = false, n_condition = 3, lower = 0.2 }
+facts = { uses_sentiment_signal = false, n_condition = 3, difference_lower = -0.2 }
 
 [[fixtures]]
 name = "record not tested"
 expect = "insufficient_context"
 facts = { uses_sentiment_signal = true, n_condition = 40 }
+
+[[fixtures]]
+name = "beats a coin flip but not the market's usual rate"
+expect = "triggered"
+facts = { uses_sentiment_signal = true, n_condition = 60, difference_lower = -0.03 }

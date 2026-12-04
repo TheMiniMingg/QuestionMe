@@ -1,6 +1,6 @@
 id = "FIN-IO-010"
 title = "Keys and certificates that expire without renewal"
-version = "0.2.0"
+version = "0.4.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["cost_and_expiry"]
@@ -28,20 +28,26 @@ type = "bool"
 source = "tool"
 description = "Whether every expiring item renews automatically."
 
+[[context_needed]]
+fact = "overdue_renewals"
+type = "int"
+source = "tool"
+description = "Automatically renewed items with less than a quarter of their life left, where the renewal should already have run (the calculation's default overdue_fraction)."
+
 [investigate]
 steps = [
   "List credentials, certificates and domains with their expiry dates.",
-  "Check which renew automatically.",
+  "Check which renew automatically, and when each was issued or last renewed.",
 ]
 calcs = ["expiry_scan"]
 
 [trigger]
-expr = "expired > 0 or (expiring_soon > 0 and not renewal_automated)"
-text = "Something has expired, or will within 30 days with no automatic renewal."
-basis = "Design choice: an expiry within 30 days without automatic renewal. Shrinking certificate lifetimes that make automation necessary are from [@letsencrypt-lifetimes-2025] and [@cabf-ballot-sc-081]."
+expr = "expired > 0 or (expiring_soon > 0 and not renewal_automated) or overdue_renewals > 0"
+text = "Something has expired, will within 30 days with no automatic renewal, or renews automatically but has not renewed when it should have."
+basis = "Design choice: an expiry within 30 days without automatic renewal, or an automatic renewal with less than a quarter of the item's life left. Shrinking certificate lifetimes that make automation necessary are from [@letsencrypt-lifetimes-2025] and [@cabf-ballot-sc-081]; renewal about two-thirds of the way through a certificate's life is from [@letsencrypt-lifetimes-2025], so a quarter left means the automation missed its turn."
 
 [finding]
-pattern = "Expired: {expired}. Expiring within 30 days: {expiring_soon}. Automatic renewal: {renewal_automated}."
+pattern = "Expired: {expired}. Expiring within 30 days: {expiring_soon}. Automatic renewal: {renewal_automated}. Automatic renewals overdue: {overdue_renewals}."
 
 [question]
 pattern = "Which part of the system stops when this expires, and who renews it?"
@@ -60,19 +66,34 @@ fact = "expired"
 change = "absolute"
 threshold = 1
 
+[[reopen]]
+fact = "overdue_renewals"
+change = "absolute"
+threshold = 1
+
 [[fixtures]]
 name = "token expired"
 expect = "triggered"
-facts = { expired = 1, expiring_soon = 0, renewal_automated = true }
+facts = { expired = 1, expiring_soon = 0, renewal_automated = true, overdue_renewals = 0 }
 
 [[fixtures]]
 name = "manual renewal due"
 expect = "triggered"
-facts = { expired = 0, expiring_soon = 2, renewal_automated = false }
+facts = { expired = 0, expiring_soon = 2, renewal_automated = false, overdue_renewals = 0 }
 
 [[fixtures]]
-name = "automated"
+name = "automated and renewing on time"
 expect = "clear"
+facts = { expired = 0, expiring_soon = 2, renewal_automated = true, overdue_renewals = 0 }
+
+[[fixtures]]
+name = "automatic renewal that did not run"
+expect = "triggered"
+facts = { expired = 0, expiring_soon = 1, renewal_automated = true, overdue_renewals = 1 }
+
+[[fixtures]]
+name = "automated, issue dates unknown"
+expect = "insufficient_context"
 facts = { expired = 0, expiring_soon = 2, renewal_automated = true }
 
 [[fixtures]]

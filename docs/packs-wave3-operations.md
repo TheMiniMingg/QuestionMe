@@ -4,10 +4,10 @@ Four packs cover how account rules and taxes, betting and crypto venues, running
 
 | Pack | Domain | Prefix | Checks | Exam families | Depends on |
 |---|---|---|---|---|---|
-| `broker_account_tax@0.3.0` | 19 | FIN-TX | 10 | 5 | core_reasoning, probability, execution, derivatives |
+| `broker_account_tax@0.4.0` | 19 | FIN-TX | 10 | 5 | core_reasoning, probability, execution, derivatives |
 | `other_markets@0.3.0` | 20 | FIN-OM | 9 | 5 | core_reasoning, probability, portfolio_risk |
-| `infra_operations_cost@0.3.0` | 24 | FIN-IO | 10 | 5 | core_reasoning, data_integrity, system_design |
-| `ui_quality_of_life@0.3.0` | 26 | FIN-UI | 9 | 5 | core_reasoning, data_integrity |
+| `infra_operations_cost@0.4.0` | 24 | FIN-IO | 10 | 5 | core_reasoning, data_integrity, system_design |
+| `ui_quality_of_life@0.4.0` | 26 | FIN-UI | 9 | 5 | core_reasoning, data_integrity |
 
 ## New calculations
 
@@ -39,7 +39,7 @@ capabilities that name them:
 | `retry_amplification` | `ops.retry_amplification` | How retries multiply load on a failing dependency, layer by layer. |
 | `service_availability` | `ops.service_availability` | Availability of a chain of required components, some with redundant copies. |
 | `run_durations` | `ops.run_durations` | Tail and trend of a job's run times against its deadline. |
-| `expiry_scan` | `ops.expiry_scan` | Credentials, certificates, domains and contracts by days left before they expire. |
+| `expiry_scan` | `ops.expiry_scan` | Credentials, certificates, domains and contracts by days left before they expire, and automatic renewals that are overdue. |
 | `axis_exaggeration` | `display.axis_exaggeration` | How much a bar chart with a baseline above zero exaggerates differences. |
 | `precision_check` | `display.precision_check` | Digits shown beyond what a number's uncertainty supports. |
 | `contrast_ratio` | `display.contrast_ratio` | WCAG contrast ratio between two sRGB colours. |
@@ -48,7 +48,7 @@ capabilities that name them:
 | `change_framing` | `display.change_framing` | A change in a rate stated in points and as a relative change, side by side. |
 | `rounded_shares` | `display.rounded_shares` | Percent shares that are rounded one by one stop adding up to 100. |
 
-## Broker, account and tax (`broker_account_tax@0.3.0`, domain 19)
+## Broker, account and tax (`broker_account_tax@0.4.0`, domain 19)
 
 How the account and the tax code change what a trade is worth: losses disallowed by repurchases in another account, gains sold days before the long-term rate, the wrong lots relieved, dividends sold before they qualify, contracts assumed to get 60/40 treatment, margin calls closer than they look, the day-trade count, cash-account settlement violations, short puts that cannot all be assigned, and naked options margined at their premium.
 
@@ -97,7 +97,7 @@ Betting, prediction markets and crypto derivatives: edge measured against margin
 | OM-EX-04 | yes | Find where a leveraged perpetual is liquidated. | `calc:perp_liquidation_price` |
 | OM-EX-05 |  | Add up perpetual funding. | `calc:perp_funding` |
 
-## Infrastructure, operations and cost (`infra_operations_cost@0.3.0`, domain 24)
+## Infrastructure, operations and cost (`infra_operations_cost@0.4.0`, domain 24)
 
 How scheduled market jobs fail quietly and cost more than planned: schedules pinned to UTC that fire before the close for part of the year, runs on market holidays, missed runs nobody hears about, duplicate runs of jobs that are not idempotent, costs that outgrow the budget, API limits with no headroom, retries that multiply load on a failing dependency, availability promised above what the chain of dependencies allows, run times creeping toward their deadline, and keys and certificates that expire without renewal.
 
@@ -122,7 +122,7 @@ How scheduled market jobs fail quietly and cost more than planned: schedules pin
 | IO-EX-04 |  | Project costs that grow at different rates. | `calc:cost_projection` |
 | IO-EX-05 |  | Check a job against API rate limits. | `calc:rate_limit_budget` |
 
-## UI design and quality of life (`ui_quality_of_life@0.3.0`, domain 26)
+## UI design and quality of life (`ui_quality_of_life@0.4.0`, domain 26)
 
 How screens and charts mislead or slow the person acting on them: bar charts whose baseline exaggerates differences, digits shown beyond what the data supports, text too faint to read, status shown only by red and green of the same lightness, labels cut until two read the same, alerts that take too many steps to act on, rate changes stated as percent when they are points, rounded shares that do not add to 100, and numbers shown without how old they are.
 

@@ -1,0 +1,76 @@
+id = "FIN-VA-011"
+title = "Terminal growth with no reinvestment to pay for it"
+version = "0.4.0"
+severity = "high"
+kind = "logic_flaw"
+knowledge = ["discounted_cash_flow"]
+sources = ["damodaran-terminal-value", "mauboussin-callahan-2022-roic"]
+
+[applies_when]
+text = "A DCF terminal value assumes growth forever, stated as a rate or implied by an exit multiple."
+target_tags = ["valuation", "model"]
+
+[[context_needed]]
+fact = "terminal_growth"
+type = "float"
+source = "tool"
+description = "Perpetual growth rate in the model, or the rate an exit multiple implies."
+
+[[context_needed]]
+fact = "growth_paid_for"
+type = "float"
+source = "tool"
+description = "Terminal reinvestment rate times the return on new capital the model assumes (dcf_value). The reinvestment rate is net capital spending plus the rise in working capital over after-tax operating profit, from the final forecast year if the model does not state it; the return is the company's recent return on invested capital if the model does not say."
+
+[investigate]
+steps = [
+  "Read the terminal growth, or the growth an exit multiple implies.",
+  "Work out the share of after-tax operating profit reinvested after the forecast and the return on new capital the model assumes.",
+  "Rerun the DCF with both to get the growth they pay for and the gap to the growth assumed.",
+]
+calcs = ["dcf_value"]
+
+[trigger]
+expr = "terminal_growth - growth_paid_for > 0.01"
+text = "Terminal growth is more than 1 point above what the reinvestment, at the assumed return on new capital, can pay for."
+basis = "In stable growth, the growth rate equals the reinvestment rate times the return on new invested capital [@damodaran-terminal-value] [@mauboussin-callahan-2022-roic], so growth above that product is not paid for. Design choice: a gap above 1 point (0.01) leaves room for rounding in the model's inputs."
+
+[finding]
+pattern = "Terminal growth: {terminal_growth}. Growth the reinvestment pays for (reinvestment rate x return on new capital): {growth_paid_for}."
+
+[question]
+pattern = "What reinvestment, at what return on new capital, pays for the growth this terminal value assumes?"
+why_it_matters = "A terminal value that keeps the cash reinvestment would use and still books growth counts that cash twice, and overstates the value."
+
+[resolving_evidence]
+text = "A terminal reinvestment rate that, at a return on new capital the evidence supports, gives the growth assumed, or lower terminal growth."
+
+[[reopen]]
+fact = "terminal_growth"
+change = "absolute"
+threshold = 0.005
+
+[[reopen]]
+fact = "growth_paid_for"
+change = "absolute"
+threshold = 0.005
+
+[[fixtures]]
+name = "growth with nothing reinvested"
+expect = "triggered"
+facts = { terminal_growth = 0.03, growth_paid_for = 0.0 }
+
+[[fixtures]]
+name = "growth paid for"
+expect = "clear"
+facts = { terminal_growth = 0.03, growth_paid_for = 0.03 }
+
+[[fixtures]]
+name = "slightly short, inside the allowance"
+expect = "clear"
+facts = { terminal_growth = 0.03, growth_paid_for = 0.024 }
+
+[[fixtures]]
+name = "reinvestment not read"
+expect = "insufficient_context"
+facts = { terminal_growth = 0.03 }

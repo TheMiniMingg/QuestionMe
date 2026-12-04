@@ -1,6 +1,6 @@
 id = "valuation"
 name = "Valuation"
-version = "0.3.0"
+version = "0.4.0"
 domain = 13
 wave = 3
 check_prefix = "FIN-VA"
@@ -11,5 +11,6 @@ growth near or above the discount rate, a value that swings with interest rates,
 flows and discount rates on different bases, claims left out between enterprise and
 equity value, per-share value on basic shares, a price that implies growth the company
 has never had, peers compared on raw multiples, a discount rate on book weights or a
-noisy beta, and a single target with no scenarios.
+noisy beta, a single target with no scenarios, and terminal growth with no reinvestment
+to pay for it.
 """
