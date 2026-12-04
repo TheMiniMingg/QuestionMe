@@ -154,6 +154,18 @@ def test_a_pause_with_an_end_lifts_itself_and_jobs_start_from_its_end() -> None:
         assert current_pause(store) is None
 
 
+def test_resuming_after_a_pause_ran_out_keeps_what_came_due_after_it() -> None:
+    rec = Recorder()
+    j = job(rec)
+    with Store.open() as store:
+        run_tick(store, at(8, 0), [j])
+        pause(store, now=at(8, 30), until=at(8, 50))
+        # No tick saw the end (the computer slept); the user resumes by hand at 09:20.
+        resume(store, now=at(9, 20), jobs=[j])
+        run_tick(store, at(9, 25), [j])
+        assert rec.slots == [at(9, 0)]
+
+
 def test_an_unreadable_pause_is_no_pause() -> None:
     from questionme.schedule.health import SCHEDULER_STATE
     from questionme.schedule.jobs import state_set

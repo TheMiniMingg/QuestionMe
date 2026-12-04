@@ -108,12 +108,14 @@ def pause(
 
 
 def resume(store: Store, *, now: datetime, jobs: Iterable[Any] | None = None) -> Pause | None:
-    """End the pause. Each job starts again from ``now``: what it would have run while
-    paused is neither run nor reported as missed. Returns the pause that ended."""
+    """End the pause. Each job starts again from ``now`` (or from when the pause ran out):
+    what it would have run while paused is neither run nor reported as missed. Returns the
+    pause that ended."""
     held = current_pause(store)
     if held is None:
         return None
-    restart_jobs(store, now, jobs)
+    # A pause that already ran out ends when it ended: what came due after that still runs.
+    restart_jobs(store, held.until if held.until and held.until < now else now, jobs)
     state_set(store, SCHEDULER_STATE, PAUSE_KEY, None)
     return held
 
