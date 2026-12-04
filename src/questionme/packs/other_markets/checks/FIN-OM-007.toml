@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["testing_an_edge"]
-sources = ["kelly-1956"]
+sources = ["kelly-1956", "thorp-2006"]
 
 [applies_when]
 text = "Sizing a bet or binary position as a share of bankroll."
@@ -32,6 +32,7 @@ calcs = ["kelly_fraction", "ruin_probability"]
 [trigger]
 expr = "stake_fraction > full_kelly"
 text = "The stake is larger than the full Kelly fraction."
+basis = "No threshold: staking above full Kelly lowers growth and raises the risk of ruin [@kelly-1956] [@thorp-2006]."
 
 [finding]
 pattern = "Stake: {stake_fraction}. Kelly fraction: {full_kelly}."

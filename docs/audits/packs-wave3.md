@@ -51,3 +51,98 @@ cited a single source and 8 cited two or more. No trigger threshold said where i
 Fact descriptions were updated where a renamed fact needs a calculation parameter (for
 example FIN-SI-005 runs `input_price_change = 0.2`, FIN-IC-004 a 10% currency move). Every
 changed check's version and every wave 3 pack's version (0.2.0) was bumped.
+
+## Pass 2: provenance and depth
+
+Every knowledge bullet was re-checked against sources that were read for the claim it
+supports (the source itself where it is open: a statute, a regulator's page, a standard, a
+paper or its working-paper version; otherwise its abstract plus a publication that quotes
+it). Each bullet now says only what at least two independent sources agree on.
+`under_corroborated()` counts sources that share an author once, so a second paper from the
+same research group (the Sloan accruals papers, Beneish's papers and interview, Damodaran's
+book, slides and pages, the four Mauboussin and Callahan papers, the Moskowitz-Ooi-Pedersen
+papers) never counts as the second source. Where sources disagree, the bullet says so and
+follows the primary one.
+
+`tests/packs/test_wave3_provenance.py` holds the nine packs to this, as the wave 1 test does:
+every bullet has two independent sources (the allow-list for single-source primary law is
+empty), every trigger has a `basis`, every number in a trigger (other than 0 and 1) appears
+in its basis, the sources a basis cites are listed on the check, and a basis with no
+citation starts with `Design choice:`.
+
+### Result per pack
+
+Bullets as the loader counts them. "Two sources" is two or more independent sources that
+agree. Basis: design choice / no threshold / published threshold.
+
+| Pack | Bullets before | Two sources before | Bullets after | Two sources after | Sources | Basis |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fundamentals` | 17 | 1 | 17 | 17 | 11 -> 31 | 8 / 0 / 2 |
+| `valuation` | 14 | 3 | 15 | 15 | 8 -> 30 | 8 / 2 / 0 |
+| `flows_sentiment` | 11 | 1 | 13 | 13 | 12 -> 25 | 7 / 2 / 0 |
+| `sector_industry` | 13 | 1 | 12 | 12 | 14 -> 26 | 9 / 0 / 0 |
+| `international_currency` | 14 | 0 | 15 | 15 | 13 -> 29 | 9 / 0 / 0 |
+| `broker_account_tax` | 15 | 1 | 15 | 15 | 10 -> 29 | 5 / 4 / 1 |
+| `other_markets` | 10 | 0 | 9 | 9 | 8 -> 18 | 5 / 4 / 0 |
+| `infra_operations_cost` | 11 | 0 | 11 | 11 | 10 -> 21 | 5 / 5 / 0 |
+| `ui_quality_of_life` | 11 | 0 | 11 | 11 | 10 -> 23 | 6 / 2 / 1 |
+| **Total** | **116** | **7** | **118** | **118** | **96 -> 232** | **62 / 19 / 4** |
+
+The baseline line above counted 125 bullets by lines; the loader counts 116 claims. The four
+published thresholds are Beneish's -1.78 (FIN-FA-008), the one-year going-concern horizon
+(FIN-FA-009), the pattern day trader test of 4 day trades in five business days under
+$25,000, with FINRA's 2026 replacement noted (FIN-TX-007), and WCAG's 4.5:1 text contrast
+(FIN-UI-003). Every other number is labelled a design choice with its reasoning.
+
+Source types after the pass: 110 papers, 49 regulator texts (statutes, rules, standards,
+regulator guidance and one court opinion), 48 guides (Big Four handbooks, practitioner
+research, broker and regulator explainers), 13 software or platform documents, 8 books and
+4 exchange documents.
+
+### Sources removed
+
+| Source | Pack | Why |
+| --- | --- | --- |
+| Koller, Goedhart and Wessels, *Valuation* (2020) | valuation | Could not be read. Its claims now rest on Damodaran's pages and slides, Mauboussin and Callahan's papers and McKinsey articles that were read. |
+| Solnik and McLeavey (2009) | international_currency | Textbook not readable; the currency return formula now cites the RBA (Baker and Wong 2009) and S&P Dow Jones Indices' index mathematics. |
+| Nygard (2018), Kleppmann (2017), Beyer et al. (2016), Let's Encrypt FAQ | infra_operations_cost | Books not readable, and the SRE book was cited by its editors; its chapters are now cited by their authors (Ulrich, Ewaschuk). The FAQ is superseded by Let's Encrypt's 2025 announcement of shorter certificate lifetimes. |
+| Balinski and Young (1982) | ui_quality_of_life | Not readable; Diaconis and Freedman (1979), Happacher and Pukelsheim (1996) and NCES Standard 5-3 were read instead. |
+| IRS Publication 550, FINRA's day trading page | broker_account_tax | Pub 550 would not load; IRS Topic 409, 26 CFR 1.1012-1, Pub 551 and the statutes were read instead. The FINRA page is replaced by Investor.gov's pattern day trader page and Regulatory Notice 26-10. |
+| Hurst, Ooi and Pedersen (2017) | flows_sentiment | Same research group as Moskowitz, Ooi and Pedersen (2012); replaced by Kim, Tse and Wald (2016) and Huang et al. (2020). |
+| Damodaran (2012) | sector_industry | Replaced by his normalised earnings page and McKinsey's 2025 article on cyclical companies, which were read. |
+
+Penman (2013) moved from fundamentals to valuation: its reverse-engineering chapter was read
+for the reverse DCF bullet, but nothing read showed it supports the buyback claim it carried
+in fundamentals.
+
+### Claims corrected, narrowed or reworded after reading
+
+| Pack | Before | After, and why |
+| --- | --- | --- |
+| valuation | The terminal value is usually the largest share of a DCF. | "A large portion", often 70 to 80 percent by one practitioner estimate. Damodaran lists "the terminal value is the biggest number" among DCF myths. FIN-VA-001's basis said 75% was "well above the typical share"; it is inside the typical range, so the basis now says the check fires on many models (pass 3 reviews its firing rate). |
+| valuation | Cash flows and discount rates on the same basis (Damodaran only). | Corroborated by the UK Financial Reporting Council's 2022 review of discount rates and PwC's 2022 guide to IAS 36 (nominal with nominal, real with real); the currency point rests on Damodaran and the FRC's note that the risk-free rate's currency should match. |
+| valuation | Diluted shares by the treasury stock method (ASC 260 not read). | ASC 260-10-45-23 read as reproduced in Deloitte's EPS roadmap, with IAS 33 and KPMG's EPS handbook: proceeds buy back shares at the average price, only in-the-money options dilute, antidilutive instruments are left out. |
+| valuation | WACC weights are market values or target weights. | Market values, not book values; neither source read mentions target weights. |
+| valuation | Equity bridge listed employee options as a claim to subtract. | Options are either subtracted or counted in diluted shares, once: Damodaran subtracts them, Mauboussin and Callahan count them in diluted shares. |
+| valuation | (new) | Growth has to be paid for: growth equals the reinvestment rate times the return on capital, and adds value only when that return beats the cost of capital (Damodaran's terminal value slides; Mauboussin and Callahan). |
+| fundamentals | A buyback that offsets pay returns nothing on net (Penman). | Net payout is dividends plus buybacks minus issuance (Boudoukh et al. 2007; Mauboussin and Callahan 2023). |
+| fundamentals | M-score cut-off -1.78; most flagged firms are not frauds. | Secondary sources disagree on the cut-off (-2.22 is also quoted); the bullet keeps Beneish's -1.78 and says to check which one a screen uses. "Most flagged firms are not frauds" is now Beneish's own figure, attributed (120 to 150 flagged out of about 2,000, 10 to 15 frauds). |
+| fundamentals | McLean and Pontiff's percentages. | Numbers dropped (only the working paper could be read); returns are lower after publication. |
+| sector_industry | The HHI thresholds cited only to the agencies. | Corroborated by FTC v. Kroger (D. Or. 2024), which applied them; the 30% share trigger added. |
+| sector_industry | Lev (1974): operating leverage raises earnings volatility. | Lev shows higher overall and systematic risk; reworded. |
+| sector_industry | Irvine, Park and Yildizhan in *The Accounting Review*. | Cited as the 2013 working paper that was read. |
+| flows_sentiment | Short interest published twice a month. | Kept: FINRA's weekly proposal (SR-FINRA-2026-012) was withdrawn on 5 August 2026. |
+| flows_sentiment | (new) | Rule 10b5-1 cooling-off periods (90 to 120 days for directors and officers, 30 for others), buyback blackouts, the 1% buyback excise tax net of issuance (final rules, November 2025), and that trend-following without volatility scaling behaves much like buy-and-hold. |
+| international_currency | Currency hedging reduces risk. | Hedging cut volatility over one long sample, but the dollar, euro and Swiss franc have moved against world equities, so a risk-minimising equity investor may keep some of that exposure. |
+| international_currency | Withholding tax is credited. | Only tax up to the treaty rate is creditable, and not on a dividend held 15 days or less around the ex-date (IRC 901(k)). |
+| ui_quality_of_life | Lie factor acceptable between 0.95 and 1.05. | Range dropped: neither Tufte's definition nor Friendly's reproduces it. |
+| ui_quality_of_life | Colour vision deficiency in "northern European" men. | European ancestry: about 1 in 12 men and 1 in 200 to 250 women. |
+| ui_quality_of_life | KLM mental operator 1.35 s. | About 1.2 s (Kieras: 0.6 to 1.35 s, use 1.2). |
+| ui_quality_of_life | 0.1 / 1 / 10 s response limits as a general finding. | Attributed to Nielsen; Shneiderman does not state them; Liu and Heer give the same time scales. |
+| other_markets | Removing the bookmaker margin. | Clarke, Kovalchik and Ingram (2017) read; Strumbelj (2014) could only be read through papers that cite it, noted here. |
+
+Gordon (1962) and Sharpe (1964) are cited as the original statements of the constant-growth
+model and the CAPM; the formulas were read in Damodaran's slides and Fama and French (2004).
+Treas. Reg. 1.901-2(e)(2) was read through a summary and IRS Publication 514 verbatim; the
+regulation is cited as the primary source. Two practitioner explainers (TradingView,
+Investing.com) are the independent sources for the M-score; both are undated web pages.

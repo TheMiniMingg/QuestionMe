@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["margin_and_accounts"]
-sources = ["finra-day-trading", "finra-4210", "finra-rn-26-10"]
+sources = ["investor-gov-pdt", "finra-4210", "finra-rn-26-10"]
 
 [applies_when]
 text = "A strategy or journal that opens and closes positions the same day in a margin account."
@@ -33,6 +33,7 @@ calcs = ["pattern_day_trader"]
 [trigger]
 expr = "max_in_five_days >= 4 and account_equity < 25000"
 text = "Four or more day trades in five business days with equity under 25,000."
+basis = "The pattern day trader test of 4 day trades in five business days with equity under 25,000 (25000) is from [@investor-gov-pdt] and [@finra-4210]; whether the broker still applies it after the 2026 change is from [@finra-rn-26-10]."
 
 [finding]
 pattern = "Most day trades in five days: {max_in_five_days}. Equity: {account_equity}."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["schedules_and_calendars"]
-sources = ["python-zoneinfo", "nyse-hours"]
+sources = ["python-zoneinfo", "pep-495", "nyse-hours"]
 
 [applies_when]
 text = "A scheduled job meant to run on a trading day's closing data."
@@ -26,6 +26,7 @@ calcs = ["schedule_audit"]
 [trigger]
 expr = "runs_before_data_ready > 0"
 text = "Some runs fire before the day's closing data exists."
+basis = "No threshold: one run before the data exists produces a wrong result. Daylight saving moving a UTC schedule is from [@python-zoneinfo] and [@pep-495]; the close from [@nyse-hours]."
 
 [finding]
 pattern = "Runs before data is ready: {runs_before_data_ready}."

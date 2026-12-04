@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["adjusted_earnings"]
-sources = ["sec-non-gaap-cdi"]
+sources = ["sec-sk-non-gaap", "sec-non-gaap-cdi"]
 
 [applies_when]
 text = "A company excludes restructuring, impairment, litigation or similar charges as one-time."
@@ -32,6 +32,7 @@ calcs = ["adjusted_vs_reported"]
 [trigger]
 expr = "recurring_category_count >= 1 and recurring_adjustment_share > 0.3"
 text = "A charge excluded as one-time appears in three or more periods and makes up over 30% of the adjustments."
+basis = "Design choice: recurring 'one-time' charges above 30% (0.3) of the adjustments. The calculation counts a category as recurring when it appears in three or more periods, in line with the SEC's two-year test for calling a charge non-recurring [@sec-sk-non-gaap] [@sec-non-gaap-cdi]."
 
 [finding]
 pattern = "Excluded categories that recur in three or more periods: {recurring_category_count}. Their share of upward adjustments: {recurring_adjustment_share}."

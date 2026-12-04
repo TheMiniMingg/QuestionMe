@@ -1,12 +1,4 @@
 [[source]]
-key = "solnik-mcleavey-2009"
-kind = "book"
-authors = ["Bruno Solnik", "Dennis McLeavey"]
-year = 2009
-title = "Global Investments (6th edition)"
-venue = "Pearson Prentice Hall"
-
-[[source]]
 key = "campbell-et-al-2010"
 kind = "paper"
 authors = ["John Y. Campbell", "Karine Serfaty-de Medeiros", "Luis M. Viceira"]
@@ -36,7 +28,7 @@ kind = "regulator"
 year = 2012
 title = "Investor Bulletin: American Depositary Receipts"
 venue = "U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy"
-url = "https://www.sec.gov/investor/alerts/adr-bulletin.pdf"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-88"
 
 [[source]]
 key = "bartram-brown-minton-2010"
@@ -97,7 +89,148 @@ venue = "Journal of Economic Perspectives 9(4): 73-96"
 [[source]]
 key = "irs-pub-514"
 kind = "regulator"
-year = 2024
-title = "Publication 514: Foreign Tax Credit for Individuals"
+year = 2025
+title = "Publication 514 (2025): Foreign Tax Credit for Individuals"
 venue = "U.S. Internal Revenue Service"
 url = "https://www.irs.gov/publications/p514"
+
+[[source]]
+key = "citi-depositary-2025"
+kind = "guide"
+year = 2025
+title = "The role of the depositary bank"
+venue = "Citi Depositary Receipt Services"
+
+[[source]]
+key = "de-jong-rosenthal-van-dijk-2009"
+kind = "paper"
+authors = ["Abe de Jong", "Leonard Rosenthal", "Mathijs A. van Dijk"]
+year = 2009
+title = "The risk and return of arbitrage in dual-listed companies"
+venue = "Review of Finance 13(3): 495-520 (doi 10.1093/rof/rfn031)"
+
+[[source]]
+key = "goetzmann-ivkovic-rouwenhorst-2001"
+kind = "paper"
+authors = ["William N. Goetzmann", "Zoran Ivkovic", "K. Geert Rouwenhorst"]
+year = 2001
+title = "Day trading international mutual funds: Evidence and policy solutions"
+venue = "Journal of Financial and Quantitative Analysis 36(3): 287-309"
+
+[[source]]
+key = "rba-baker-wong-2009"
+kind = "paper"
+authors = ["Alexandra Baker", "Arlene Wong"]
+year = 2009
+title = "The impact of currency hedging on investment returns"
+venue = "Reserve Bank of Australia Bulletin, September 2009"
+url = "https://www.rba.gov.au/publications/bulletin/2009/sep/2.html"
+
+[[source]]
+key = "borio-et-al-2016"
+kind = "paper"
+authors = ["Claudio Borio", "Robert N. McCauley", "Patrick McGuire", "Vladyslav Sushko"]
+year = 2016
+title = "Covered interest parity lost: understanding the cross-currency basis"
+venue = "BIS Quarterly Review, September 2016"
+url = "https://www.bis.org/publ/qtrpdf/r_qt1609e.htm"
+
+[[source]]
+key = "schmittmann-2010"
+kind = "paper"
+authors = ["Jochen M. Schmittmann"]
+year = 2010
+title = "Currency hedging for international portfolios"
+venue = "IMF Working Paper WP/10/151 (doi 10.5089/9781455201341.001)"
+url = "https://www.imf.org/en/Publications/WP/Issues/2016/12/31/Currency-Hedging-for-International-Portfolios-23994"
+
+[[source]]
+key = "bodnar-dumas-marston-2002"
+kind = "paper"
+authors = ["Gordon M. Bodnar", "Bernard Dumas", "Richard C. Marston"]
+year = 2002
+title = "Pass-through and exposure"
+venue = "Journal of Finance 57(1): 199-231 (doi 10.1111/1540-6261.00420)"
+
+[[source]]
+key = "claessens-et-al-2000"
+kind = "paper"
+authors = ["Stijn Claessens", "Simeon Djankov", "Joseph P. H. Fan", "Larry H. P. Lang"]
+year = 2000
+title = "Expropriation of minority shareholders in East Asia"
+venue = "Center for Economic Institutions Working Paper 2000-4, Hitotsubashi University"
+url = "https://cei.ier.hit-u.ac.jp/English/pdf/wp2000-4.pdf"
+
+[[source]]
+key = "masulis-wang-xie-2009"
+kind = "paper"
+authors = ["Ronald W. Masulis", "Cong Wang", "Fei Xie"]
+year = 2009
+title = "Agency problems at dual-class companies"
+venue = "Journal of Finance 64(4): 1697-1727 (doi 10.1111/j.1540-6261.2009.01477.x)"
+
+[[source]]
+key = "gensler-2021"
+kind = "regulator"
+year = 2021
+title = "Statement on investor protection related to recent developments in China (Chair Gary Gensler, 30 July 2021)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/news/public-statement/gensler-2021-07-30"
+
+[[source]]
+key = "obstfeld-1984"
+kind = "paper"
+authors = ["Maurice Obstfeld"]
+year = 1984
+title = "Rational and self-fulfilling balance-of-payments crises"
+venue = "NBER Working Paper 1486"
+url = "https://www.nber.org/papers/w1486"
+
+[[source]]
+key = "klein-shambaugh-2008"
+kind = "paper"
+authors = ["Michael W. Klein", "Jay C. Shambaugh"]
+year = 2008
+title = "The dynamics of exchange rate regimes: Fixes, floats, and flips"
+venue = "Journal of International Economics 75(1): 70-92"
+url = "https://nber.org/system/files/working_papers/w12729/w12729.pdf"
+
+[[source]]
+key = "usc-26-901"
+kind = "regulator"
+year = 2026
+title = "26 U.S. Code 901(k): minimum holding period for withholding taxes on dividends"
+venue = "U.S. Code (Legal Information Institute)"
+url = "https://www.law.cornell.edu/uscode/text/26/901"
+
+[[source]]
+key = "treas-reg-1-901-2"
+kind = "regulator"
+year = 2026
+title = "26 CFR 1.901-2(e): amount of foreign income tax that is creditable (refunds and credits)"
+venue = "U.S. Department of the Treasury (eCFR)"
+url = "https://www.ecfr.gov/current/title-26/chapter-I/subchapter-A/part-1/subject-group-ECFReb01a6628c28b2c/section-1.901-2"
+
+[[source]]
+key = "irs-topic-856"
+kind = "regulator"
+year = 2026
+title = "Topic no. 856, Foreign tax credit"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/taxtopics/tc856"
+
+[[source]]
+key = "spdji-index-math"
+kind = "guide"
+year = 2020
+title = "Index mathematics methodology: currency and currency-hedged indices, return definitions"
+venue = "S&P Dow Jones Indices"
+url = "https://www.spglobal.com/spdji/en/documents/methodologies/methodology-index-math.pdf"
+
+[[source]]
+key = "uscc-chinese-listings-2025"
+kind = "regulator"
+year = 2025
+title = "Chinese companies listed on major U.S. stock exchanges (updated 7 March 2025)"
+venue = "U.S.-China Economic and Security Review Commission"
+url = "https://www.uscc.gov/research/chinese-companies-listed-major-us-stock-exchanges"

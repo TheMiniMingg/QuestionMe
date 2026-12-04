@@ -1,9 +1,10 @@
 # Discounted cash flow and the terminal value
 
-Paraphrased notes. Each bullet cites its source.
+Paraphrased notes. Each bullet cites at least two independent sources that agree; each was read for the wave 3 audit (docs/audits/packs-wave3.md).
 
-- The constant-growth model values a stream growing at rate g forever as next year's cash flow divided by (discount rate - g); it is only defined when g is below the discount rate. [@gordon-1962]
-- In most DCF models the terminal value is the largest part of the value, so its assumptions deserve the most scrutiny. [@koller-goedhart-wessels-2020] [@damodaran-2012]
-- A stable growth rate above the long-run nominal growth of the economy implies the company eventually becomes larger than the economy; terminal growth should be at or below it. [@damodaran-2012]
-- Cash flows and discount rates must be on the same basis: nominal with nominal, real with real, and in the same currency. [@damodaran-2012] [@koller-goedhart-wessels-2020]
-- Long-duration equity values, where most cash comes far in the future, move most when discount rates change. [@damodaran-2012]
+- The constant-growth model values a stream growing at rate g forever as next year's cash flow divided by (discount rate - g); it is only defined when g is below the discount rate, and the value explodes as g approaches it. [@gordon-1962] [@damodaran-terminal-value]
+- A large portion of a DCF value usually comes from the terminal (continuing) value, often 70 to 80 percent by one practitioner estimate, so its growth, return and discount-rate assumptions deserve the most scrutiny. [@damodaran-dcf-myths-2016] [@mauboussin-callahan-2021-dcf, p. 4]
+- Terminal growth must stay modest. A stable growth rate above the long-run nominal growth of the economy implies the company eventually becomes larger than the economy, so it should be at or below that rate (the risk-free rate is a common cap), and growth well above inflation already gives values that are unlikely to be realised. [@damodaran-terminal-value] [@mauboussin-callahan-2026-cap, p. 7]
+- Cash flows and discount rates must be on the same basis: nominal cash flows (which include inflation) at a nominal rate, real cash flows at a real rate, and the discount rate, starting with its risk-free rate, in the currency of the cash flows. [@damodaran-dcf-myths-2016] [@damodaran-valuation-slides-2023, sl. 95] [@frc-discount-rates-2022, sec. 6] [@pwc-inflation-2022, sec. 2]
+- Equity whose cash flows come mostly far in the future (long duration), such as many growth stocks, has prices that are more sensitive to changes in discount rates, and its prices are more volatile with higher betas. [@dechow-sloan-soliman-2004] [@lettau-wachter-2007]
+- Growth has to be paid for: in stable growth, the growth rate equals the reinvestment rate times the return on invested capital, so a terminal growth rate with no matching reinvestment is inconsistent, and growth adds value only when the return on new capital exceeds the cost of capital. [@damodaran-terminal-value, sl. 21] [@mauboussin-callahan-2022-roic, p. 10] [@mauboussin-callahan-2020-growth, p. 4]

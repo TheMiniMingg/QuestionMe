@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["reliability"]
-sources = ["nygard-2018", "brooker-retries"]
+sources = ["brooker-retries", "ulrich-sre-cascading"]
 
 [applies_when]
 text = "A job that calls a rate-limited data or broker API."
@@ -32,6 +32,7 @@ calcs = ["rate_limit_budget"]
 [trigger]
 expr = "minute_utilization > 0.8 or day_utilization > 0.8"
 text = "The job uses more than 80% of a rate limit."
+basis = "Design choice: using more than 80% (0.8) of a rate limit leaves no headroom for retries or bursts. Retry storms are from [@brooker-retries] and [@ulrich-sre-cascading]."
 
 [finding]
 pattern = "Minute utilisation: {minute_utilization}. Daily utilisation: {day_utilization}."

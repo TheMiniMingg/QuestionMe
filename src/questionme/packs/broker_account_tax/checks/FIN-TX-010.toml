@@ -32,6 +32,7 @@ calcs = ["short_option_margin"]
 [trigger]
 expr = "total_requirement > 1.5 * capital_assumed"
 text = "Required margin is more than one and a half times the capital the plan assumes."
+basis = "Design choice: required margin more than 1.5 times the capital assumed means the plan understates its capital at risk. Margin for uncovered options is from [@finra-4210]."
 
 [finding]
 pattern = "Capital assumed: {capital_assumed}. Margin required: {total_requirement}."

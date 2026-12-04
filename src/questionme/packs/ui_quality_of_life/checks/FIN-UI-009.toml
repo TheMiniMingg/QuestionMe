@@ -38,6 +38,7 @@ calcs = ["freshness_history"]
 [trigger]
 expr = "not shows_timestamp and data_age_minutes > 2 * refresh_interval_minutes"
 text = "Figures go stale past two refresh cycles and the screen does not say so."
+basis = "Design choice: data older than 2 refresh cycles with no timestamp looks current but is not."
 
 [finding]
 pattern = "Shows a timestamp: {shows_timestamp}. Oldest data: {data_age_minutes} minutes. Refresh interval: {refresh_interval_minutes} minutes."

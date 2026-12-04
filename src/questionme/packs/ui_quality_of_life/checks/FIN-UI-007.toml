@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["honest_numbers"]
-sources = ["gigerenzer-edwards-2003"]
+sources = ["gigerenzer-edwards-2003", "akl-et-al-2011"]
 
 [applies_when]
 text = "A display or note that reports a change in a rate (yield, win rate, margin, probability)."
@@ -38,6 +38,7 @@ calcs = ["change_framing"]
 [trigger]
 expr = "labelled_as_relative and abs(shown_change - relative_change) > 0.01"
 text = "The number labelled as a percent change is not the relative change."
+basis = "Design choice: a gap of more than 0.01 between the shown change and the relative change. Relative and absolute changes being read differently is from [@gigerenzer-edwards-2003] and [@akl-et-al-2011]."
 
 [finding]
 pattern = "Labelled relative: {labelled_as_relative}. Shown: {shown_change}. Relative change: {relative_change}."

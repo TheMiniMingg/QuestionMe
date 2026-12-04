@@ -32,6 +32,7 @@ calcs = ["working_capital_trends"]
 [trigger]
 expr = "inventory_minus_cogs_growth > 0.15 or industry_inventory_days_change > 15"
 text = "Inventory grew 15 points faster than cost of sales, or the industry's inventory days rose by more than 15."
+basis = "Design choice: inventory growing 15 points (0.15) faster than cost of sales, or industry inventory days up by more than 15, signals stock building ahead of demand."
 
 [finding]
 pattern = "Inventory growth minus cost-of-sales growth: {inventory_minus_cogs_growth}. Change in industry inventory days: {industry_inventory_days_change}."

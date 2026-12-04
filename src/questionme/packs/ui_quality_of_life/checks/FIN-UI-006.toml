@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["access_and_speed"]
-sources = ["card-moran-newell-1980", "nielsen-1993"]
+sources = ["card-moran-newell-1980", "kieras-1993", "nielsen-1993"]
 
 [applies_when]
 text = "An alert or signal that asks for a timely action (close, hedge, acknowledge)."
@@ -32,6 +32,7 @@ calcs = ["steps_to_act"]
 [trigger]
 expr = "seconds_to_act > seconds_available"
 text = "Acting on the alert takes longer than the time available."
+basis = "No threshold: an action that takes longer than the time available cannot be done in time. Step times are from [@card-moran-newell-1980] and [@kieras-1993]."
 
 [finding]
 pattern = "Time to act: {seconds_to_act} seconds. Time available: {seconds_available} seconds."

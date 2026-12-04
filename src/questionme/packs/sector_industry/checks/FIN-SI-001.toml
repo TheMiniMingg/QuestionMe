@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["customers_and_suppliers"]
-sources = ["fasb-asc-280", "dhaliwal-et-al-2016"]
+sources = ["fasb-asc-280", "dhaliwal-et-al-2016", "ifrs-8"]
 
 [applies_when]
 text = "A position in a company that sells to a small number of large customers."
@@ -32,6 +32,7 @@ calcs = ["concentration"]
 [trigger]
 expr = "top1_share >= 0.2 or above_threshold >= 2"
 text = "One customer is at least 20% of revenue, or two or more are at least 10%."
+basis = "Design choice: 20% (0.2) for one customer, or 2 or more customers at the 10% disclosure line. The 10% line is the major-customer disclosure threshold [@fasb-asc-280] [@ifrs-8]."
 
 [finding]
 pattern = "Largest customer's share of revenue: {top1_share}. Customers at or above 10%: {above_threshold}."

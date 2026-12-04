@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["holding_periods"]
-sources = ["usc-26-1256"]
+sources = ["usc-26-1256", "ibkr-section-1256"]
 
 [applies_when]
 text = "A plan or estimate applies 60/40 tax treatment to an options or futures position."
@@ -38,6 +38,7 @@ calcs = ["section_1256_tax"]
 [trigger]
 expr = "assumes_1256 and underlying_is_single_stock_or_narrow_index and difference > 0"
 text = "The estimate uses 60/40 treatment for a contract on a stock, an ETF or a narrow index."
+basis = "No threshold: any difference from 60/40 on a contract that does not get it misstates the tax. The scope of section 1256 is from [@usc-26-1256] and [@ibkr-section-1256]."
 
 [finding]
 pattern = "60/40 assumed: {assumes_1256}. Narrow underlying: {underlying_is_single_stock_or_narrow_index}. Tax understated by: {difference}."

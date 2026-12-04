@@ -39,14 +39,6 @@ title = "Simple tools for understanding risks: from innumeracy to insight"
 venue = "BMJ 327(7417): 741-744"
 
 [[source]]
-key = "balinski-young-1982"
-kind = "book"
-authors = ["Michel L. Balinski", "H. Peyton Young"]
-year = 1982
-title = "Fair Representation: Meeting the Ideal of One Man, One Vote"
-venue = "Yale University Press"
-
-[[source]]
 key = "wcag-22"
 kind = "guide"
 year = 2023
@@ -60,7 +52,8 @@ kind = "paper"
 authors = ["Jennifer Birch"]
 year = 2012
 title = "Worldwide prevalence of red-green color deficiency"
-venue = "Journal of the Optical Society of America A 29(3): 313-320"
+venue = "Journal of the Optical Society of America A 29(3): 313-320 (doi 10.1364/JOSAA.29.000313)"
+url = "https://pubmed.ncbi.nlm.nih.gov/22472762/"
 
 [[source]]
 key = "card-moran-newell-1980"
@@ -76,4 +69,125 @@ kind = "book"
 authors = ["Jakob Nielsen"]
 year = 1993
 title = "Usability Engineering"
-venue = "Academic Press"
+venue = "Academic Press (excerpt: Response times: the 3 important limits, Nielsen Norman Group)"
+url = "https://www.nngroup.com/articles/response-times-3-important-limits/"
+
+[[source]]
+key = "webaim-contrast"
+kind = "guide"
+year = 2026
+title = "Contrast and color accessibility: understanding WCAG 2 contrast and color requirements"
+venue = "WebAIM, Institute for Disability Research, Policy, and Practice, Utah State University"
+url = "https://webaim.org/articles/contrast/"
+
+[[source]]
+key = "medlineplus-cvd"
+kind = "guide"
+year = 2026
+title = "Color vision deficiency (genetics condition page)"
+venue = "MedlinePlus, U.S. National Library of Medicine"
+url = "https://medlineplus.gov/genetics/condition/color-vision-deficiency"
+
+[[source]]
+key = "kieras-1993"
+kind = "paper"
+authors = ["David Kieras"]
+year = 1993
+title = "Using the keystroke-level model to estimate execution times"
+venue = "University of Michigan"
+url = "https://www.cs.umd.edu/~golbeck/INST631/KSM.pdf"
+
+[[source]]
+key = "shneiderman-1984"
+kind = "paper"
+authors = ["Ben Shneiderman"]
+year = 1984
+title = "Response time and display rate in human performance with computers"
+venue = "ACM Computing Surveys 16(3): 265-285"
+url = "https://www.cs.umd.edu/users/ben/papers/Shneiderman1984Response.pdf"
+
+[[source]]
+key = "friendly-lie-factor"
+kind = "guide"
+authors = ["Michael Friendly"]
+year = 2026
+title = "Lie factor (gallery of data visualization)"
+venue = "datavis.ca"
+url = "https://datavis.ca/gallery/lie-factor.php"
+
+[[source]]
+key = "pandey-et-al-2015"
+kind = "paper"
+authors = ["Anshul Vikram Pandey", "Katharina Rall", "Margaret L. Satterthwaite", "Oded Nov", "Enrico Bertini"]
+year = 2015
+title = "How deceptive are deceptive visualizations? An empirical analysis of common distortion techniques"
+venue = "Proceedings of the 33rd ACM Conference on Human Factors in Computing Systems (CHI 2015): 1469-1478 (doi 10.1145/2702123.2702608)"
+
+[[source]]
+key = "heer-bostock-2010"
+kind = "paper"
+authors = ["Jeffrey Heer", "Michael Bostock"]
+year = 2010
+title = "Crowdsourcing graphical perception: Using Mechanical Turk to assess visualization design"
+venue = "Proceedings of the ACM CHI 2010 Conference: 203-212 (doi 10.1145/1753326.1753357)"
+url = "https://homes.cs.washington.edu/~jheer/files/2010-MTurk-CHI.pdf"
+
+[[source]]
+key = "akl-et-al-2011"
+kind = "paper"
+authors = ["Elie A. Akl", "Andrew D. Oxman", "Jeph Herrin", "Gunn E. Vist", "Irene Terrenato", "Francesca Sperati", "Cecilia Costiniuk", "Diana Blank", "Holger Schunemann"]
+year = 2011
+title = "Using alternative statistical formats for presenting risks and risk reductions"
+venue = "Cochrane Database of Systematic Reviews 2011(3): CD006776 (doi 10.1002/14651858.CD006776.pub2)"
+url = "https://www.cochrane.org/evidence/CD006776_using-different-statistical-formats-presenting-health-information"
+
+[[source]]
+key = "diaconis-freedman-1979"
+kind = "paper"
+authors = ["Persi Diaconis", "David Freedman"]
+year = 1979
+title = "On rounding percentages"
+venue = "Journal of the American Statistical Association 74(366): 359-364"
+
+[[source]]
+key = "happacher-pukelsheim-1996"
+kind = "paper"
+authors = ["Max Happacher", "Friedrich Pukelsheim"]
+year = 1996
+title = "Rounding probabilities: unbiased multipliers"
+venue = "Statistics and Decisions 14: 373-382"
+url = "https://www.math.uni-augsburg.de/emeriti/pukelsheim/1996c.pdf"
+
+[[source]]
+key = "nces-std-5-3"
+kind = "regulator"
+year = 2002
+title = "NCES Statistical Standards, Standard 5-3: Rounding"
+venue = "U.S. National Center for Education Statistics"
+url = "https://nces.ed.gov/statprog/2002/std5_3.asp"
+
+[[source]]
+key = "yang-et-al-2021"
+kind = "paper"
+authors = ["Brenda W. Yang", "Camila Vargas Restrepo", "Matthew L. Stanley", "Elizabeth J. Marsh"]
+year = 2021
+title = "Truncating bar graphs persistently misleads viewers"
+venue = "Journal of Applied Research in Memory and Cognition 10(2): 298-311 (doi 10.1016/j.jarmac.2020.10.002)"
+
+[[source]]
+key = "cole-2015"
+kind = "paper"
+authors = ["Tim J. Cole"]
+year = 2015
+title = "Too many digits: the presentation of numerical data"
+venue = "Archives of Disease in Childhood 100(7): 608-609 (doi 10.1136/archdischild-2014-307149)"
+url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC4483789/"
+
+[[source]]
+key = "liu-heer-2014"
+kind = "paper"
+authors = ["Zhicheng Liu", "Jeffrey Heer"]
+year = 2014
+title = "The effects of interactive latency on exploratory visual analysis"
+venue = "IEEE Transactions on Visualization and Computer Graphics 20(12): 2122-2131 (doi 10.1109/TVCG.2014.2346452)"
+url = "https://idl.cs.washington.edu/files/2014-Latency-InfoVis.pdf"

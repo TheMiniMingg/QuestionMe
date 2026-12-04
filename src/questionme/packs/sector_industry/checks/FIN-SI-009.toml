@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["customers_and_suppliers", "operating_leverage_and_cycles"]
-sources = ["patatoukas-2012", "lev-1974"]
+sources = ["patatoukas-2012", "lev-1974", "dhaliwal-et-al-2016"]
 
 [applies_when]
 text = "A downside case for a company with a large customer."
@@ -32,6 +32,7 @@ calcs = ["revenue_at_risk"]
 [trigger]
 expr = "operating_income_change < -0.3 and not downside_includes_customer_loss"
 text = "Losing the largest customer would cut operating income by over 30% and the downside case does not show it."
+basis = "Design choice: losing the largest customer cutting operating income by over 30% (0.3) belongs in any downside case. Concentration risk is from [@patatoukas-2012] and [@dhaliwal-et-al-2016]; operating leverage magnifying the hit from [@lev-1974]."
 
 [finding]
 pattern = "Operating income change if the largest customer is lost: {operating_income_change}. Downside case includes it: {downside_includes_customer_loss}."

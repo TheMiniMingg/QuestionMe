@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["schedules_and_calendars"]
-sources = ["kleppmann-2017"]
+sources = ["featonby-2021", "stripe-idempotency"]
 
 [applies_when]
 text = "A job that writes records, sends messages or places orders."
@@ -32,6 +32,7 @@ calcs = ["missed_runs", "idempotence_test"]
 [trigger]
 expr = "duplicate_runs > 0 and not idempotent"
 text = "The job has run twice in a row and a second run changes the result."
+basis = "No threshold: one duplicate run of a non-idempotent job can double its effect. Idempotency is from [@featonby-2021] and [@stripe-idempotency]."
 
 [finding]
 pattern = "Duplicate runs: {duplicate_runs}. Idempotent: {idempotent}."

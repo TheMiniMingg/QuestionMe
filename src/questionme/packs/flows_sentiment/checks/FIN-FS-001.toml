@@ -32,6 +32,7 @@ calcs = ["vol_target_flow", "realised_volatility"]
 [trigger]
 expr = "recent_to_longrun_vol > 1.5 and days_of_volume > 0.25"
 text = "Realised volatility up by half or more and the implied forced selling exceeds a quarter of a day's volume."
+basis = "Design choice: volatility 1.5 times its long-run level is a jump large enough to make volatility-targeting funds cut exposure [@harvey-et-al-2018], and forced selling above 25% (0.25) of a day's volume is enough to move the price."
 
 [finding]
 pattern = "Realised volatility ratio: {recent_to_longrun_vol}. Estimated forced selling in days of volume: {days_of_volume}."

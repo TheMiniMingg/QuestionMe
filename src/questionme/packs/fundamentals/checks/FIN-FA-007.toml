@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["growth_and_runway"]
-sources = ["penman-2013"]
+sources = ["goedhart-koller-2017"]
 
 [applies_when]
 text = "A thesis cites revenue growth for a company that made acquisitions or earns abroad."
@@ -32,6 +32,7 @@ calcs = ["organic_growth"]
 [trigger]
 expr = "cites_reported_growth and organic_share_of_growth < 0.6"
 text = "The thesis quotes reported growth and less than 60% of it is organic."
+basis = "Design choice: when less than 60% (0.6) of growth is organic, most of the headline comes from deals or currency. That acquired growth has earned lower returns than organic growth is from [@goedhart-koller-2017]."
 
 [finding]
 pattern = "Thesis quotes reported growth: {cites_reported_growth}. Organic share of reported growth: {organic_share_of_growth}."

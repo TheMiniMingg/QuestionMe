@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["operating_leverage_and_cycles"]
-sources = ["fama-french-2000", "damodaran-2012"]
+sources = ["fama-french-2000", "damodaran-normalized-earnings", "wessels-koller-goedhart-2025"]
 
 [applies_when]
 text = "A cyclical company valued on current earnings or margins."
@@ -38,6 +38,7 @@ calcs = ["margin_cycle"]
 [trigger]
 expr = "is_cyclical and percentile >= 0.9 and values_on_current_earnings"
 text = "A cyclical company at or above the 90th percentile of its own margin history, valued on current earnings."
+basis = "Design choice: the 90th percentile (0.9) of the company's own margin history marks a likely cyclical peak. Mean reversion of profitability is from [@fama-french-2000]; valuing cyclicals on normalised earnings from [@damodaran-normalized-earnings] and [@wessels-koller-goedhart-2025]."
 
 [finding]
 pattern = "Cyclical: {is_cyclical}. Current margin percentile in its history: {percentile}. Valued on current earnings: {values_on_current_earnings}."

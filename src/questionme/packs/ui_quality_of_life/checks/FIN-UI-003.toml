@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["access_and_speed"]
-sources = ["wcag-22"]
+sources = ["wcag-22", "webaim-contrast"]
 
 [applies_when]
 text = "A screen with text over coloured or grey backgrounds, in light or dark mode."
@@ -26,6 +26,7 @@ calcs = ["contrast_ratio"]
 [trigger]
 expr = "min_text_contrast < 4.5"
 text = "Some normal-size text is below 4.5:1 contrast."
+basis = "The 4.5:1 minimum for normal text is WCAG 2.2's [@wcag-22] [@webaim-contrast]."
 
 [finding]
 pattern = "Lowest text contrast: {min_text_contrast}."

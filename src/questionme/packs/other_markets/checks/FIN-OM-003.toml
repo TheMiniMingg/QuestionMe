@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["odds_and_margins"]
-sources = ["levitt-2004"]
+sources = ["levitt-2004", "paul-weinbach-2008"]
 
 [applies_when]
 text = "A multi-leg bet or entry whose legs come from the same game or event."
@@ -38,6 +38,7 @@ calcs = ["correlation", "parlay_pricing"]
 [trigger]
 expr = "legs_from_same_game and model_assumes_independence and abs(pearson) > 0.15"
 text = "Correlated same-game legs are multiplied as if independent."
+basis = "Design choice: a correlation above 0.15 between legs is enough to misprice the parlay if ignored. Prices set against bettors' tendencies are from [@levitt-2004] and [@paul-weinbach-2008]."
 
 [finding]
 pattern = "Same game: {legs_from_same_game}. Correlation: {pearson}. Independence assumed: {model_assumes_independence}."

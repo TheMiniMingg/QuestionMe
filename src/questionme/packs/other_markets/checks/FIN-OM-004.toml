@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["testing_an_edge"]
-sources = ["wolfers-zitzewitz-2004"]
+sources = ["wolfers-zitzewitz-2004", "manski-2006"]
 
 [applies_when]
 text = "Buying a binary contract that resolves weeks or months out."
@@ -32,6 +32,7 @@ calcs = ["prediction_market_return"]
 [trigger]
 expr = "annualized_return < cash_rate"
 text = "After fees and time, the expected return is below the cash rate."
+basis = "No threshold: a position expected to earn less than cash is a loss in real terms. Prediction-market prices and their limits are from [@wolfers-zitzewitz-2004] and [@manski-2006]."
 
 [finding]
 pattern = "Annualised expected return: {annualized_return}. Cash rate: {cash_rate}."

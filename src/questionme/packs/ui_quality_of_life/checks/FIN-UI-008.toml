@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "low"
 kind = "data_quality"
 knowledge = ["honest_numbers"]
-sources = ["balinski-young-1982"]
+sources = ["diaconis-freedman-1979", "happacher-pukelsheim-1996", "nces-std-5-3"]
 
 [applies_when]
 text = "Allocation, exposure or mix shown as rounded percentages."
@@ -26,6 +26,7 @@ calcs = ["rounded_shares"]
 [trigger]
 expr = "abs(off_by) > 0"
 text = "The displayed shares do not add to 100."
+basis = "No threshold: shares that do not add to 100 need a note or an apportionment method [@diaconis-freedman-1979] [@nces-std-5-3]."
 
 [finding]
 pattern = "Displayed total off by: {off_by} points."
