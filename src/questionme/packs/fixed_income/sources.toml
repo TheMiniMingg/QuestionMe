@@ -373,3 +373,80 @@ year = 2018
 title = "Carry"
 venue = "Journal of Financial Economics 127(2): 197-225"
 url = "https://doi.org/10.1016/j.jfineco.2017.11.002"
+
+[[source]]
+key = "finra-bonds-interest-rates"
+kind = "regulator"
+year = 2026
+title = "Bonds and interest rates"
+venue = "FINRA, investor education"
+url = "https://www.finra.org/investors/learn-to-invest/types-investments/bonds/bonds-and-interest-rates"
+
+[[source]]
+key = "fidelity-bond-funds"
+kind = "guide"
+year = 2026
+title = "What are bond funds?"
+venue = "Fidelity Investments, Learning Center"
+url = "https://www.fidelity.com/learning-center/investment-products/mutual-funds/what-are-bond-funds"
+
+[[source]]
+key = "cfa-interest-rate-risk-2026"
+kind = "guide"
+year = 2026
+title = "Interest rate risk and return (2026 Level I refresher reading)"
+venue = "CFA Institute"
+url = "https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/interest-rate-risk-and-return"
+
+[[source]]
+key = "leibowitz-bova-kogelman-2014"
+kind = "paper"
+authors = ["Martin L. Leibowitz", "Anthony Bova", "Stanley Kogelman"]
+year = 2014
+title = "Long-term bond returns under duration targeting"
+venue = "Financial Analysts Journal 70(1): 31-51"
+url = "https://rpc.cfainstitute.org/research/financial-analysts-journal/2014/long-term-bond-returns-under-duration-targeting"
+
+[[source]]
+key = "sec-credit-markets-covid-2020"
+kind = "regulator"
+year = 2020
+title = "U.S. credit markets interconnectedness and the effects of the COVID-19 economic shock"
+venue = "U.S. Securities and Exchange Commission, staff report, October 2020"
+url = "https://www.sec.gov/files/us-credit-markets_covid-19_report.pdf"
+
+[[source]]
+key = "diebold-li-2006"
+kind = "paper"
+authors = ["Francis X. Diebold", "Canlin Li"]
+year = 2006
+title = "Forecasting the term structure of government bond yields"
+venue = "Journal of Econometrics 130(2): 337-364"
+url = "https://www.nber.org/papers/w10048"
+
+[[source]]
+key = "kim-wright-2005"
+kind = "paper"
+authors = ["Don H. Kim", "Jonathan H. Wright"]
+year = 2005
+title = "An arbitrage-free three-factor term structure model and the recent behavior of long-term yields and distant-horizon forward rates"
+venue = "Finance and Economics Discussion Series 2005-33, Federal Reserve Board"
+url = "https://www.federalreserve.gov/pubs/feds/2005/200533/200533abs.html"
+
+[[source]]
+key = "damico-kim-wei-2018"
+kind = "paper"
+authors = ["Stefania D'Amico", "Don H. Kim", "Min Wei"]
+year = 2018
+title = "Tips from TIPS: the informational content of Treasury Inflation-Protected Security prices"
+venue = "Journal of Financial and Quantitative Analysis 53(1): 395-436"
+url = "https://econpapers.repec.org/RePEc:cup:jfinqa:v:53:y:2018:i:01:p:395-436_00"
+
+[[source]]
+key = "andreasen-christensen-riddell-2021"
+kind = "paper"
+authors = ["Martin M. Andreasen", "Jens H. E. Christensen", "Simon Riddell"]
+year = 2021
+title = "The TIPS liquidity premium"
+venue = "Review of Finance 25(6): 1639-1675"
+url = "https://econpapers.repec.org/RePEc:oup:revfin:v:25:y:2021:i:6:p:1639-1675"

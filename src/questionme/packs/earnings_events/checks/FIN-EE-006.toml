@@ -1,10 +1,10 @@
 id = "FIN-EE-006"
 title = "A lockup expiry ahead in a holding"
-version = "0.1.1"
+version = "0.1.2"
 severity = "high"
 kind = "edge_case"
 knowledge = ["index_lockup_and_supply"]
-sources = ["field-hanka-2001"]
+sources = ["field-hanka-2001", "ofek-richardson-2000"]
 
 [applies_when]
 text = "A held stock went public or issued shares recently with a lockup period."

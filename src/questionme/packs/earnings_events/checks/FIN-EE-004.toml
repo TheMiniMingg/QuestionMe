@@ -1,6 +1,6 @@
 id = "FIN-EE-004"
 title = "An event-day loss beyond the position limit"
-version = "0.1.1"
+version = "0.1.2"
 severity = "high"
 kind = "edge_case"
 knowledge = ["earnings_moves_and_options"]
@@ -40,7 +40,7 @@ pattern = "Loss at the largest past event-day move: {loss_at_largest_past_move} 
 
 [question]
 pattern = "Should the position be cut before the event to what the limit allows at the worst past move, or is breaching the limit on such a move accepted?"
-why_it_matters = "A stop cannot limit the loss across an overnight event gap: once triggered it becomes a market order and fills at the first available price after the gap."
+why_it_matters = "A stop cannot cap the loss across an overnight event gap: once triggered it becomes a market order, and its fill can be far from the stop price."
 
 [resolving_evidence]
 text = "Size that keeps the worst-past-move loss inside the limit, or a defined-risk structure."

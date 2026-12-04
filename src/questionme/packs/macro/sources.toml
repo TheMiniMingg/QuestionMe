@@ -122,12 +122,13 @@ venue = "Board of Governors of the Federal Reserve System"
 url = "https://www.federalreserve.gov/releases/h41/"
 
 [[source]]
-key = "copeland-duffie-yang-2021"
+key = "copeland-duffie-yang-2025"
 kind = "paper"
 authors = ["Adam Copeland", "Darrell Duffie", "Yilin Yang"]
-year = 2021
+year = 2025
 title = "Reserves were not so ample after all"
-venue = "NBER Working Paper 29090"
+venue = "Quarterly Journal of Economics 140(1): 239-281 (NBER Working Paper 29090, 2021)"
+url = "https://doi.org/10.1093/qje/qjae034"
 
 [[source]]
 key = "estrella-mishkin-1998"
@@ -201,6 +202,7 @@ authors = ["Stefania D'Amico", "Don H. Kim", "Min Wei"]
 year = 2018
 title = "Tips from TIPS: the informational content of Treasury Inflation-Protected Security prices"
 venue = "Journal of Financial and Quantitative Analysis 53(1): 395-436"
+url = "https://econpapers.repec.org/RePEc:cup:jfinqa:v:53:y:2018:i:01:p:395-436_00"
 
 [[source]]
 key = "fisher-1930"
@@ -275,3 +277,91 @@ year = 2026
 title = "Monetary Policy Report, July 2026, Part 2: Monetary Policy"
 venue = "Board of Governors of the Federal Reserve System"
 url = "https://www.federalreserve.gov/monetarypolicy/2026-07-mpr-part2.htm"
+
+[[source]]
+key = "atlanta-fed-taylor-rule"
+kind = "regulator"
+year = 2026
+title = "Taylor Rule Utility: detailed description"
+venue = "Federal Reserve Bank of Atlanta, Center for Quantitative Economic Research"
+url = "https://www.atlantafed.org/cqer/research/taylor-rule"
+
+[[source]]
+key = "nelson-nikolov-2001"
+kind = "paper"
+authors = ["Edward Nelson", "Kalin Nikolov"]
+year = 2001
+title = "UK inflation in the 1970s and 1980s: the role of output gap mismeasurement"
+venue = "Bank of England working paper"
+url = "https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2001/uk-inflation-in-the-1970s-and-1980s-the-role-of-output-gap-mismeasurement.pdf"
+
+[[source]]
+key = "clark-kozicki-2005"
+kind = "paper"
+authors = ["Todd E. Clark", "Sharon Kozicki"]
+year = 2005
+title = "Estimating equilibrium real interest rates in real time"
+venue = "North American Journal of Economics and Finance 16(3): 395-413"
+url = "https://ideas.repec.org/a/eee/ecofin/v16y2005i3p395-413.html"
+
+[[source]]
+key = "anbil-anderson-senyuz-2020"
+kind = "regulator"
+authors = ["Sriya Anbil", "Alyssa Anderson", "Zeynep Senyuz"]
+year = 2020
+title = "What happened in money markets in September 2019?"
+venue = "FEDS Notes, Board of Governors of the Federal Reserve System, 27 February 2020"
+url = "https://www.federalreserve.gov/econres/notes/feds-notes/what-happened-in-money-markets-in-september-2019-20200227.html"
+
+[[source]]
+key = "fred-blog-real-rates-2022"
+kind = "docs"
+year = 2022
+title = "Constructing ex ante real interest rates on FRED"
+venue = "FRED Blog, Federal Reserve Bank of St. Louis, 19 May 2022"
+url = "https://fred.stlouisfed.org/blog/2022/05/constructing-ex-ante-real-interest-rates-on-fred/"
+
+[[source]]
+key = "bianco-haubrich-2010"
+kind = "regulator"
+authors = ["Timothy Bianco", "Joseph G. Haubrich"]
+year = 2010
+title = "Inflation: noise, risk, and expectations"
+venue = "Federal Reserve Bank of Cleveland, Economic Commentary 2010-05"
+url = "https://www.clevelandfed.org/publications/economic-commentary/2010/ec-201005-inflation-noise-risk-and-expectations"
+
+[[source]]
+key = "andreasen-christensen-riddell-2021"
+kind = "paper"
+authors = ["Martin M. Andreasen", "Jens H. E. Christensen", "Simon Riddell"]
+year = 2021
+title = "The TIPS liquidity premium"
+venue = "Review of Finance 25(6): 1639-1675"
+url = "https://econpapers.repec.org/RePEc:oup:revfin:v:25:y:2021:i:6:p:1639-1675"
+
+[[source]]
+key = "faust-rogers-wright-2005"
+kind = "paper"
+authors = ["Jon Faust", "John H. Rogers", "Jonathan H. Wright"]
+year = 2005
+title = "News and noise in G-7 GDP announcements"
+venue = "Journal of Money, Credit and Banking 37(3): 403-419"
+url = "https://ideas.repec.org/a/mcb/jmoncb/v37y2005i3p403-19.html"
+
+[[source]]
+key = "chung-2023"
+kind = "paper"
+authors = ["Seulki Chung"]
+year = 2023
+title = "Inside the black box: neural network-based real-time prediction of US recessions"
+venue = "arXiv 2310.17571"
+url = "https://arxiv.org/abs/2310.17571"
+
+[[source]]
+key = "pinheiro-quinlan-2026"
+kind = "regulator"
+authors = ["Roberto B. Pinheiro", "Rory G. Quinlan"]
+year = 2026
+title = "BLS benchmark revisions: is this time different?"
+venue = "Federal Reserve Bank of Cleveland, Economic Commentary 2026-12, 3 June 2026"
+url = "https://www.clevelandfed.org/publications/economic-commentary/2026/ec-202612-bls-benchmark-revisions-is-this-time-different"

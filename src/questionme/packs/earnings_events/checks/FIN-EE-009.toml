@@ -1,10 +1,10 @@
 id = "FIN-EE-009"
-title = "A related company's announcement before exit is ignored"
-version = "0.1.1"
+title = "A peer's or customer's announcement before exit is ignored"
+version = "0.1.2"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["drift_and_read_through"]
-sources = ["cohen-frazzini-2008"]
+sources = ["cohen-frazzini-2008", "menzly-ozbas-2010", "thomas-zhang-2008"]
 
 [applies_when]
 text = "A held company has major peers, suppliers or customers that report during the holding period."
@@ -40,7 +40,7 @@ pattern = "Related-company announcements before exit: {peer_events_before_exit};
 
 [question]
 pattern = "Could a peer's or customer's results move this position before its own news, and should the plan account for those dates?"
-why_it_matters = "News about related companies, such as major customers, is priced into a stock slowly, so their announcements are events for it."
+why_it_matters = "News about related companies moves a stock: customers' and suppliers' news is priced in slowly, and a same-industry peer's earnings move it at once, sometimes too far, so their announcements are events for it."
 
 [resolving_evidence]
 text = "Related-company dates in the plan with an action for each."
