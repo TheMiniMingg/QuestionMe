@@ -77,9 +77,12 @@ call.cost.cost_usd  # dollars, computed by code from the provider's usage report
   settings name another; `ANTHROPIC_BASE_URL` and `OPENAI_BASE_URL` are ignored. An
   `openai_compatible` server never gets `OPENAI_API_KEY`, nor the `OpenAI-Organization` and
   `OpenAI-Project` headers the SDK would fill from `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID`.
-- **Exams.** A pass needs a full-length run (the pack's `items_per_run`, 10 to 32 questions)
-  at 80%; `exams run --items N` with fewer is a try-out that is saved but cannot pass. Setup
-  takes only the exams not passed yet. `exams run` shows this month's spend against the cap
+- **Exams.** A topic is on while every full-length run (the pack's `items_per_run`, 10 to
+  32 questions) of one model version on the current exam, pooled, scores 80%;
+  `exams run --items N` with fewer is a try-out that is saved but never counts. Each run
+  stores a fingerprint of its exam, so a QuestionMe update that changes an exam (an answer
+  key fixed in a generator or a calculation, say) asks for that topic only to be taken
+  again ([exams.md](exams.md#which-topics-are-on)). Setup takes only the exams not on yet. `exams run` shows this month's spend against the cap
   before it starts (exams count toward it) and what each exam cost. All answers in a run must
   come from one model version, so a router's automatic choice (`openrouter/auto`) cannot
   pass: pick a fixed model.

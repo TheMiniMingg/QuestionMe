@@ -106,6 +106,7 @@ def test_setup_takes_only_the_exams_not_passed_yet(monkeypatch: pytest.MonkeyPat
     """Setup used to start `exams run --yes` for every exam whenever one was missing, so
     running it again paid for every exam the model had already passed."""
     from questionme.config.settings import ModelChoice, ProviderKind, Settings
+    from questionme.exams.standing import exam_version
     from questionme.onboarding import steps
     from questionme.packs.loader import load_packs
     from questionme.schemas import Domain, ExamResult
@@ -132,6 +133,7 @@ def test_setup_takes_only_the_exams_not_passed_yet(monkeypatch: pytest.MonkeyPat
                 pass_threshold=0.8,
                 passed=True,
                 items_required=every[derivatives],
+                exam_version=exam_version(pack.exam()),
             )
         )
     todo = steps.exams_to_take(settings)

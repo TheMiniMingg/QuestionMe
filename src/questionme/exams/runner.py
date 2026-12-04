@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from questionme.exams.framework import PackExam, answer_schema, grade_answer
+from questionme.exams.standing import exam_version
 from questionme.models.base import (
     EXAM_MAX_TOKENS,
     TRUNCATED,
@@ -99,7 +100,9 @@ async def run_exam(
     ``items`` replaces generation, for held-out items loaded from the private repo; the
     result is then marked ``held_out``. A run whose calls reported more than one model
     version is refused, because a pass must belong to one exact version. A generated run
-    shorter than the exam's ``items_per_run`` is recorded but cannot pass.
+    shorter than the exam's ``items_per_run`` is recorded but cannot pass. The result
+    records the exam's fingerprint, so it stops counting once the exam changes
+    (:mod:`questionme.exams.standing`).
     """
     held_out = items is not None
     if items is not None:
@@ -156,6 +159,7 @@ async def run_exam(
         passed=(held_out or total >= exam.items_per_run) and correct / total >= exam.pass_threshold,
         held_out=held_out,
         items_required=exam.items_per_run,
+        exam_version=exam_version(exam),
         cost_record_ids=[c.id for c in costs],
     )
     return ExamRun(result=result, items=batch, grades=grades, cost_records=costs)

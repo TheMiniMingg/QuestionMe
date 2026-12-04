@@ -148,7 +148,10 @@ class ReviewIteration(Record):
 
 
 class ExamResult(Record):
-    """One exam run for one domain on one exact model version. Append-only."""
+    """One exam run for one domain on one exact model version. Append-only.
+
+    ``passed`` is this run's own outcome. Whether a topic is switched on pools every
+    full-length run on the current exam (``questionme.exams.standing``)."""
 
     kind_name: ClassVar[str] = "exam_result"
     model_config = ConfigDict(frozen=True)
@@ -168,6 +171,10 @@ class ExamResult(Record):
     items_required: int | None = Field(default=None, ge=1)
     """The exam's full length when it was run. A generated run with fewer items is a try-out
     and cannot pass. ``None`` on results recorded before this rule."""
+    exam_version: str | None = Field(default=None, pattern=r"^[0-9a-f]{16}$")
+    """Fingerprint of the exam this run was taken on (``questionme.exams.standing``). A run
+    counts toward its topic only while the pack's exam still has this fingerprint; ``None``
+    on results recorded before exams had one, which no longer count."""
     cost_record_ids: list[RecordId] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=4000)
 

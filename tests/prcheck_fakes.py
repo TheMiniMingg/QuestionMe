@@ -198,7 +198,17 @@ def passed_exam(domain: Any, model: str) -> Any:
         items_correct=10,
         pass_threshold=0.8,
         passed=True,
+        exam_version=current_exam_version(domain),
     )
+
+
+def current_exam_version(domain: Any) -> str | None:
+    """The installed pack's current exam fingerprint for ``domain`` (``None`` if none), so
+    a fake exam run counts the way a real one on today's exam would."""
+    from questionme.exams.standing import builtin_exams
+
+    info = builtin_exams().get(domain)
+    return info.version if info is not None else None
 
 
 def private_repo(tmp: Path, *, exams: bool = True, extra_toml: str = "") -> Path:
