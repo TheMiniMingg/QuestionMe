@@ -42,7 +42,7 @@ CALC_FACTS = {
     "FIN-OP-001": ["overrides_total", "override_rate_ratio", "overrides_only_after_losses"],
     "FIN-OP-002": ["overrides_total", "overrides_with_counterfactual"],
     "FIN-OP-003": ["overrides_with_counterfactual", "value_added_upper"],
-    "FIN-OP-004": ["reviews_total", "reviews_following_outcome_share"],
+    "FIN-OP-004": ["reviews_disagreeing", "reviews_following_outcome_share"],
     "FIN-OP-008": ["n_needed"],
     "FIN-OP-009": ["turnover_change_ratio", "cost_share_of_gross"],
     "FIN-OP-011": ["n", "base_rate", "upper"],
