@@ -7,6 +7,7 @@ import asyncio
 import json
 import re
 from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -182,6 +183,9 @@ def test_replay_runs_on_a_past_date_and_nothing_later_reaches_the_model() -> Non
     assert "2026-01-29" not in seen.replace("date=2026-01-29", "")
     assert "-46.8" not in seen
     assert "Treat 2026-01-15T21:00:00Z as now" in seen
+    today = datetime.now(UTC).date()
+    for day in (today, today - timedelta(days=1)):
+        assert day.isoformat() not in seen, "the real clock never reaches a prompt"
     assert "Exit rule: -40% stop." in seen, "context known at the moment is shown"
 
     # Every look-ahead attempt was refused (and the live quote never even fetched).

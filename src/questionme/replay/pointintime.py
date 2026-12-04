@@ -16,8 +16,11 @@ A replay pretends it is a past moment (the *cutoff*). Every read goes through
   checked. Anything later than the cutoff, outside the keys a rule marks as forward-looking
   by nature (an option expiry, a scheduled report), refuses the whole item and names where
   the date was. Dates are found as ISO values (``2026-11-24``, ``2026-11-24T20:33:00Z``),
-  inside longer strings too, and as US short dates (``11/24/26``). Epoch numbers are not
-  dates to the scan; a rule must drop fields that hold them.
+  inside longer strings too, as US short dates (``11/24/26``) and with month names
+  (``Nov 24, 2026``, ``24 November 2026``). Epoch numbers, compact digits (``20261124``) and
+  dates without a year are not dates to the scan; a rule must drop fields that hold them.
+* **Refusals do not repeat what they refuse.** The reason the review sees never quotes the
+  later value or names the later date; the full detail is kept for the report only.
 
 Each item says how it was rebuilt (:class:`Provenance`): ``dated`` (the source answered for
 the past moment itself, such as a daily archive; its own ``as_of`` must not be later than the
@@ -74,6 +77,35 @@ _ISO = re.compile(
     r"(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?(?![0-9])"
 )
 _US_SHORT = re.compile(r"(?<![0-9/])(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})(?![0-9/])")
+_MONTHS = {
+    name: i + 1
+    for i, names in enumerate(
+        [
+            ("jan", "january"),
+            ("feb", "february"),
+            ("mar", "march"),
+            ("apr", "april"),
+            ("may",),
+            ("jun", "june"),
+            ("jul", "july"),
+            ("aug", "august"),
+            ("sep", "sept", "september"),
+            ("oct", "october"),
+            ("nov", "november"),
+            ("dec", "december"),
+        ]
+    )
+    for name in names
+}
+_MONTH = "|".join(sorted(_MONTHS, key=len, reverse=True))
+_MONTH_FIRST = re.compile(
+    rf"(?<![A-Za-z])({_MONTH})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+((?:19|20)\d{{2}})(?![0-9])",
+    re.IGNORECASE,
+)
+_DAY_FIRST = re.compile(
+    rf"(?<![0-9])(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})\.?,?\s+((?:19|20)\d{{2}})(?![0-9])",
+    re.IGNORECASE,
+)
 
 
 def as_utc(value: datetime | date) -> datetime:
@@ -116,6 +148,15 @@ def dates_in(text: str) -> list[tuple[datetime, bool]]:
             found.append((as_utc(date(year, month, day)), False))
         except ValueError:
             continue
+    for pattern, order in ((_MONTH_FIRST, (0, 1, 2)), (_DAY_FIRST, (1, 0, 2))):
+        for m in pattern.finditer(text):
+            groups = m.groups()
+            month_name, day_text, year_text = (groups[i] for i in order)
+            try:
+                d = date(int(year_text), _MONTHS[month_name.lower()], int(day_text))
+            except (KeyError, ValueError):
+                continue
+            found.append((as_utc(d), False))
     return found
 
 
@@ -446,6 +487,9 @@ def chain(*transforms: Transform) -> Transform:
 class Refusal:
     locator: str
     reason: str
+    """What the review was told (never the later value itself)."""
+    detail: str = ""
+    """What was found, for the report only (it may quote later data)."""
 
 
 @dataclass(frozen=True)
@@ -523,10 +567,19 @@ class PointInTimeConnector:
 
     async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
         refs = await self._inner.list_items(locator, limit=limit)
-        return [r for r in refs if find_rule(self._rules, r.locator) is not None]
+        return [
+            r
+            for r in refs
+            if find_rule(self._rules, r.locator) is not None
+            and not self._later_in(r.title)
+            and not self._later_in(r.locator)
+        ]
 
-    def _refuse(self, locator: str, reason: str) -> NotAsOfError:
-        self.refusals.append(Refusal(locator, reason))
+    def _later_in(self, text: str | None) -> bool:
+        return bool(text) and any(is_after(m, t, self.cutoff) for m, t in dates_in(text or ""))
+
+    def _refuse(self, locator: str, reason: str, detail: str = "") -> NotAsOfError:
+        self.refusals.append(Refusal(locator, reason, detail))
         return NotAsOfError(
             f"not available as of the replay moment {self.cutoff.isoformat()}: {reason}"
         )
@@ -569,7 +622,10 @@ class PointInTimeConnector:
                 # usable if the rule filters it down; it then counts as rebuilt.
                 if rule.transform is None:
                     raise self._refuse(
-                        locator, f"the source answered as of {own.isoformat()}, after the moment"
+                        locator,
+                        "the source's answer is from after the moment and the rule cannot "
+                        "filter it",
+                        f"the source answered as of {own.isoformat()}",
                     )
                 provenance = Provenance.REBUILT
         if rule.transform is not None:
@@ -585,10 +641,14 @@ class PointInTimeConnector:
             _stamp_as_of(data, self.cutoff)
             as_of = None
         leaks = scan_for_leaks(data, self.cutoff, future_keys=rule.future_keys)
+        if self._later_in(item.source.title):
+            leaks.append(Leak("(title)", item.source.title or ""))
         if leaks:
             shown = "; ".join(f"{leak.path}={leak.value[:60]!r}" for leak in leaks[:3])
             raise self._refuse(
-                locator, f"{len(leaks)} value(s) dated after the moment remain ({shown})"
+                locator,
+                f"{len(leaks)} value(s) dated after the moment remain after the rule ran",
+                shown,
             )
         self.served.append(ServedRead(locator, read, provenance, as_of))
         return make_item(
@@ -610,6 +670,8 @@ class PointInTimeConnector:
         ):
             raise self._refuse(locator, "the source does not show it is from before the moment")
         later = [m for m, t in dates_in(text) if is_after(m, t, self.cutoff)]
+        if self._later_in(item.source.title):
+            later.append(self.cutoff)
         if later:
             raise self._refuse(locator, f"the text names {len(later)} date(s) after the moment")
         self.served.append(ServedRead(locator, read, rule.provenance, item.source.as_of))

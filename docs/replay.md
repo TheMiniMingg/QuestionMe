@@ -50,15 +50,19 @@ Then, for every item:
    The filter must be able to place every row in time: if a shape of the answer carries no
    times (a search result, say), the transform should refuse it.
 3. **The leak scan fails closed.** After the rule runs, any date later than the moment left
-   anywhere in the payload (values, keys, inside longer strings, ISO or US short dates)
-   refuses the whole item and names where it was. A bare date counts from the start of its
+   anywhere in the payload or its title (values, keys, inside longer strings; ISO, US short
+   or month-name dates such as `Jan 29, 2026`) refuses the whole item. The report says where
+   it was; the review is only told that the read was refused, never the later value. A bare date counts from the start of its
    day, so the moment's own day passes; drop same-day rows written later by their timestamps.
 4. `generated_at` is removed, and a rebuilt item's own `as_of` becomes the moment.
 
 What the scan cannot see is later state with no date on it, such as a mark or an outcome
 field. That is why rules for current files should keep an allowlist of fields known at the
-time (`only_keys`) rather than drop the ones they know about. Epoch numbers are not read as
-dates either.
+time (`only_keys`) rather than drop the ones they know about. Epoch numbers, compact digits
+(`20260129`) and dates without a year are not read as dates either.
+
+The case's own text (title, decision and visible context) is yours and is not scanned, since
+it can rightly name forward dates such as an expiry. Write it as it stood at the moment.
 
 ## The rest of the review is closed off too
 

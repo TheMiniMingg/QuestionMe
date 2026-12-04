@@ -54,6 +54,8 @@ def test_dates_are_found_inside_text_and_in_us_short_form() -> None:
         date(2026, 1, 29),
     ]
     assert dates_in("version 2026.1, 12/40 rows, 1234-56") == []
+    named = dates_in("filled Jan. 29th, 2026; reviewed 3 February 2026; may 2026 maybe")
+    assert [m.date() for m, _ in named] == [date(2026, 1, 29), date(2026, 2, 3)]
 
 
 def test_bare_date_counts_from_start_of_day_and_times_compare_exactly() -> None:
@@ -141,8 +143,10 @@ def test_dated_archive_from_after_the_moment_is_refused_without_a_filter() -> No
         AsOfRule(source=f"mcp:{SERVER}/get_feature", provenance=Provenance.DATED, args=clip_day())
     ]
     conn = PointInTimeConnector(FakeStreet(), MOMENT, rules)
-    with pytest.raises(NotAsOfError, match="answered as of 2026-01-15T21:30"):
+    with pytest.raises(NotAsOfError, match="from after the moment") as raised:
         fetch(conn, call("get_feature", feature_id="picks", dataset="runs"))
+    assert "21:30" not in str(raised.value), "the review is not told when 'now' is"
+    assert "answered as of 2026-01-15T21:30" in conn.refusals[-1].detail
 
 
 def test_a_rule_that_misses_a_later_field_fails_closed() -> None:
@@ -154,9 +158,13 @@ def test_a_rule_that_misses_a_later_field_fails_closed() -> None:
         )
     ]
     conn = PointInTimeConnector(FakeStreet(), MOMENT, sloppy)
-    with pytest.raises(NotAsOfError, match="dated after the moment remain"):
+    with pytest.raises(NotAsOfError, match="dated after the moment remain") as raised:
         fetch(conn, call("get_feature", feature_id="picks", dataset="engines-record"))
-    assert "exitDate" in conn.refusals[-1].reason or "entryDate" in conn.refusals[-1].reason
+    detail = conn.refusals[-1].detail
+    assert "exitDate" in detail or "entryDate" in detail
+    shown = str(raised.value)
+    for later in (PLANT, "2026-01-2", "exitDate"):
+        assert later not in shown, "the refusal the review sees never repeats the later value"
 
 
 def test_rows_without_a_date_are_dropped() -> None:
@@ -234,6 +242,28 @@ def test_text_with_a_later_date_is_refused_and_earlier_text_passes() -> None:
         fetch(late, "file:/notes/a.md")
     early = PointInTimeConnector(TextSource("Rule set on 2026-01-12."), MOMENT, rules)
     assert fetch(early, "file:/notes/a.md").text == "Rule set on 2026-01-12."
+    named = PointInTimeConnector(TextSource("Stopped out Jan 29, 2026."), MOMENT, rules)
+    with pytest.raises(NotAsOfError):
+        fetch(named, "file:/notes/a.md")
+
+
+def test_a_title_with_a_later_date_is_refused() -> None:
+    from questionme.connectors._common import make_item
+    from questionme.schemas import SourceKind
+
+    class Titled(TextSource):
+        async def fetch(self, locator: str):
+            return make_item(
+                kind=SourceKind.FILE,
+                locator=locator,
+                raw="calm notes",
+                title="Post-mortem 2026-01-29",
+            )
+
+    rules = [AsOfRule(source="file:/notes/", provenance=Provenance.STATIC)]
+    conn = PointInTimeConnector(Titled(""), MOMENT, rules)
+    with pytest.raises(NotAsOfError):
+        fetch(conn, "file:/notes/a.md")
 
 
 def test_list_items_only_offers_reads_a_rule_covers() -> None:
@@ -241,7 +271,11 @@ def test_list_items_only_offers_reads_a_rule_covers() -> None:
 
     class Lister(FakeStreet):
         async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:
-            return [ItemRef(locator=call("get_journal")), ItemRef(locator=call("get_live_quotes"))]
+            return [
+                ItemRef(locator=call("get_journal")),
+                ItemRef(locator=call("get_live_quotes")),
+                ItemRef(locator=call("get_journal", until="2026-01-10"), title="Fixed 2026-01-29"),
+            ]
 
     conn = PointInTimeConnector(Lister(), MOMENT, RULES)
     refs = asyncio.run(conn.list_items(f"mcp:{SERVER}"))

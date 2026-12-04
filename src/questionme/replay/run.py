@@ -182,6 +182,8 @@ class ServedReadOut(QMModel):
 class RefusalOut(QMModel):
     locator: str
     reason: str
+    detail: str = ""
+    """What was found (for the report; never shown to the review)."""
 
 
 class ReplayRun(QMModel):
@@ -298,7 +300,7 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
                     for s in w.served
                 ],
                 refused=[
-                    RefusalOut(locator=r.locator, reason=r.reason)
+                    RefusalOut(locator=r.locator, reason=r.reason, detail=r.detail)
                     for w in wrapped
                     for r in w.refusals
                 ],
