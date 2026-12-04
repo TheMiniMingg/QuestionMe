@@ -23,6 +23,7 @@ import html
 import ipaddress
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -154,6 +155,9 @@ def _settings_style() -> str:
     for choice in ("system", "serif", "rounded", "legible", "mono"):
         out = out.replace(f"FAMILY_{choice.upper()}", FONT_STACKS[FontChoice(choice)])
     return out
+
+
+_CODE = re.compile(r"`([^`]+)`")
 
 
 def _e(text: object) -> str:
@@ -321,6 +325,23 @@ class WebApp:
             f"<h1>{_e(title)}</h1>{note}{body}"
             f'<p class="notice">{_e(tr(PAGE_NOTICE))}</p>'
             "</main></body></html>"
+        )
+
+    def not_found(self, message: str) -> str:
+        """A missing page or review, inside the usual page, so its links lead back."""
+        return self._page(tr("Not found"), f"<p>{_e(message)}</p>", here="")
+
+    def refusal(self, message: str) -> str:
+        """A refused request as a small page in the saved look and language. It has no
+        links: the reader is not signed in, or the request did not come from the page."""
+        d = self.display()
+        lang = HTML_LANG.get(current_language(), "en")
+        text = _CODE.sub(r"<code>\1</code>", _e(message))
+        return (
+            f'<!doctype html><html {root_attrs(d, lang)}><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>QuestionMe</title><style>{page_css(d)}{STYLE}{EXTRA_STYLE}</style></head>"
+            f"<body><main><h1>QuestionMe</h1><p>{text}</p></main></body></html>"
         )
 
     def _respond_forms(self, q: Question, back: str) -> str:
@@ -975,13 +996,15 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         def _get(self) -> None:
             app.touch()
             if not self._host_ok():
-                self._send(HTTPStatus.FORBIDDEN, tr("Wrong host."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Wrong host.")))
                 return
             url = urlsplit(self.path)
             if url.path == "/login":
                 token = parse_qs(url.query).get("t", [None])[0]
                 if not app.login_ok(token):
-                    self._send(HTTPStatus.FORBIDDEN, tr("This link is not valid any more."))
+                    self._send(
+                        HTTPStatus.FORBIDDEN, app.refusal(tr("This link is not valid any more."))
+                    )
                     return
                 cookie = f"{COOKIE}={app.session}; HttpOnly; SameSite=Strict; Path=/"
                 self._redirect("/", {"Set-Cookie": cookie})
@@ -989,7 +1012,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             if not app.login_ok(self._cookie()):
                 self._send(
                     HTTPStatus.FORBIDDEN,
-                    tr("Open QuestionMe with the link `questionme web` printed."),
+                    app.refusal(tr("Open QuestionMe with the link `questionme web` printed.")),
                 )
                 return
             path = url.path.rstrip("/") or "/"
@@ -1009,11 +1032,11 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             elif path.startswith("/reviews/"):
                 page = app.review(path.split("/", 2)[2], self._flash())
                 if page is None:
-                    self._send(HTTPStatus.NOT_FOUND, tr("No such review."))
+                    self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("No such review.")))
                 else:
                     self._send(HTTPStatus.OK, page)
             else:
-                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
 
         do_HEAD = do_GET
 
@@ -1026,23 +1049,25 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         def _post(self) -> None:
             app.touch()
             if not self._host_ok() or not app.login_ok(self._cookie()):
-                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Not allowed.")))
                 return
             origin = self.headers.get("Origin")
             if origin is not None and urlsplit(origin).netloc not in allowed_hosts:
-                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed from another site."))
+                self._send(HTTPStatus.FORBIDDEN, app.refusal(tr("Not allowed from another site.")))
                 return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = -1
             if not 0 <= length <= MAX_BODY:
-                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, tr("Too large."))
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, app.refusal(tr("Too large.")))
                 return
             raw = self.rfile.read(length).decode("utf-8", "replace")
             form = {k: v[0] for k, v in parse_qs(raw, max_num_fields=20).items()}
             if not app.csrf_ok(form.get("csrf")):
-                self._send(HTTPStatus.FORBIDDEN, tr("The form expired. Reload the page."))
+                self._send(
+                    HTTPStatus.FORBIDDEN, app.refusal(tr("The form expired. Reload the page."))
+                )
                 return
             path = urlsplit(self.path).path
             if path == "/respond":
@@ -1056,7 +1081,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 if problem:
                     self._set_flash(problem)
             else:
-                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
                 return
             self._redirect(safe_back(form.get("back")))
 

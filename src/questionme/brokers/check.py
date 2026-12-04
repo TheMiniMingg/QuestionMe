@@ -626,7 +626,7 @@ def entry_issues(
                     figures=[
                         (N_("Filled quantity"), "fill_quantity"),
                         (N_("Planned quantity"), "plan_quantity"),
-                        (N_("Difference (%)"), "quantity_difference_pct"),
+                        (N_("Size difference"), "quantity_difference_pct"),
                     ],
                     present=True,
                     **common,

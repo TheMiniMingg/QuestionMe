@@ -172,3 +172,25 @@ def test_settings_form_refuses_an_unsafe_font_name(server) -> None:
     client.request("POST", "/settings", form)
     _, _, page = client.request("GET", "/settings")
     assert "Type a font name" in page
+
+
+def test_a_missing_page_keeps_the_way_back_in_the_saved_language(server) -> None:
+    client, app = _login(server)
+    client.request("POST", "/prefs", {"csrf": app.csrf, "language": "zh-CN", "back": "/"})
+    for path in ("/questions/qst_x", "/reviews/rev_nope"):
+        status, _, page = client.request("GET", path)
+        assert status == 404
+        assert '<html lang="zh-CN"' in page
+        assert 'href="/reviews"' in page  # the usual links lead back
+        assert "<h1>页面不存在</h1>" in page
+
+
+def test_a_refusal_is_a_page_in_the_saved_look_without_links(server) -> None:
+    client, app = _login(server)
+    client.request("POST", "/prefs", {"csrf": app.csrf, "theme": "dark", "back": "/"})
+    client.cookie = None
+    status, _, page = client.request("GET", "/")
+    assert status == 403
+    assert 'data-theme="dark"' in page
+    assert "<code>questionme web</code>" in page
+    assert "<a " not in page

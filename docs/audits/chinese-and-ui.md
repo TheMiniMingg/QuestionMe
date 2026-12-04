@@ -121,3 +121,39 @@ formats in the text version; those were found here too and are not changed twice
 - The web page answers an unknown address with a bare "找不到该页面。" and no way back
   (both languages). Round 3, with the terminal, digest and notifications.
 
+## Round 3
+
+Terminal commands (`questions`, `reviews`, `show`, `respond`, `doctor`, `schedule status`,
+`digest --now`, `info`, `costs`, `caps`, `settings show`, `trades status`, `problem list`),
+the morning digest file and every desktop notification text were read in Chinese.
+
+### Fixed
+
+**Medium**
+
+- *Times inside brackets read "（2026-12-02 09:00（美东时间））".* Eastern Time is now named
+  first, as Chinese names a time zone ("美东时间 2026-12-02 09:00"), in trade questions,
+  scheduled-run times and the schedule list ("交易日美东时间 08:45；下次：美东时间 12月4日周五
+  08:45"). A day reads 12月4日周五 everywhere (it was sometimes 12月4日 周五).
+- *"Problem" was written 问题, the word for a question,* in notifications and labels: a
+  scheduler failure ("调度程序出现 2 个问题"), a failed review ("评审出现问题"), data
+  problems ("数据问题") and a finding's meaning ("问题已证实" next to the 问题 list). They
+  are now 故障, 评审出错, 数据异常 and 已证实存在隐患 / 已核查，不构成隐患, as the house rule
+  already did for logged problems (事件).
+- *The web page's error answers were bare text*: an unknown address or review showed only
+  "找不到该页面。" with no way back, and a refused request showed backticks as text. A
+  missing page now has the usual page with its links; a refusal is a small page in the
+  saved theme and language, with commands in code style.
+
+**Low**
+
+- A trade question's figure read "相差（%） 100%"; it is now "与计划的规模相差 100%" (the
+  value already carries the percent sign; in English "Size difference").
+- An urgent notice's title joined "QuestionMe" with an English colon in Chinese.
+
+### Seen and left as they are
+
+- `questionme info` lists the database's table names (targets, reviews…) and `costs` the
+  review step names (ask, evaluate…): they are names in the data, like ids.
+- Commands, settings keys and values (`font-size`, `comfortable`) stay as typed.
+
