@@ -103,6 +103,16 @@ disagree, the authoritative primary source (statute, regulator rule, standard
 or original study) wins and the knowledge says so. Audited packs enforce this
 in their wave's tests; audit logs are in [audits/](audits/).
 
+`under_corroborated(packs)` in `packs/loader.py` lists the bullets that fall
+short; pass a wave's packs and the packs they depend on, since a claim may cite
+a dependency's sources. It counts independent sources, not keys: sources that
+share an author count once, even through a chain of co-authors (two papers from
+one research group do not corroborate each other), and author names are
+matched ignoring accents, case and middle initials. Sources without authors, such as a rule and
+the regulator's guidance on it, count separately. A claim that only primary
+law or a single official specification can state goes on that wave's
+commented allow-list rather than gaining a padded second citation.
+
 ## Exams
 
 `exam/spec.toml` lists item families. Each family states the judgement it
