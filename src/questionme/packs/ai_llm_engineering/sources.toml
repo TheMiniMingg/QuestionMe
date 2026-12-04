@@ -301,3 +301,21 @@ year = 2022
 title = "Time-aware language models as temporal knowledge bases"
 venue = "Transactions of the Association for Computational Linguistics 10: 257-273"
 url = "https://doi.org/10.1162/tacl_a_00459"
+
+[[source]]
+key = "sharma-et-al-2023"
+kind = "paper"
+authors = ["Mrinank Sharma", "Meg Tong", "Tomasz Korbak", "David Duvenaud", "Amanda Askell", "Samuel R. Bowman", "Newton Cheng", "Esin Durmus", "Zac Hatfield-Dodds", "Scott R. Johnston", "Shauna Kravec", "Timothy Maxwell", "Sam McCandlish", "Kamal Ndousse", "Oliver Rausch", "Nicholas Schiefer", "Da Yan", "Miranda Zhang", "Ethan Perez"]
+year = 2023
+title = "Towards Understanding Sycophancy in Language Models"
+venue = "arXiv:2310.13548"
+url = "https://arxiv.org/abs/2310.13548"
+
+[[source]]
+key = "wei-et-al-2023-sycophancy"
+kind = "paper"
+authors = ["Jerry Wei", "Da Huang", "Yifeng Lu", "Denny Zhou", "Quoc V. Le"]
+year = 2023
+title = "Simple synthetic data reduces sycophancy in large language models"
+venue = "arXiv:2308.03958"
+url = "https://arxiv.org/abs/2308.03958"

@@ -450,3 +450,38 @@ year = 2021
 title = "The TIPS liquidity premium"
 venue = "Review of Finance 25(6): 1639-1675"
 url = "https://econpapers.repec.org/RePEc:oup:revfin:v:25:y:2021:i:6:p:1639-1675"
+
+[[source]]
+key = "vissing-jorgensen-2021"
+kind = "paper"
+authors = ["Annette Vissing-Jorgensen"]
+year = 2021
+title = "The Treasury Market in Spring 2020 and the Response of the Federal Reserve"
+venue = "Journal of Monetary Economics; NBER Working Paper 29128"
+url = "https://www.nber.org/papers/w29128"
+
+[[source]]
+key = "he-nagel-song-2021"
+kind = "paper"
+authors = ["Zhiguo He", "Stefan Nagel", "Zhaogang Song"]
+year = 2021
+title = "Treasury Inconvenience Yields during the COVID-19 Crisis"
+venue = "Journal of Financial Economics; NBER Working Paper 27416"
+url = "https://www.nber.org/papers/w27416"
+
+[[source]]
+key = "duffie-2020-safe-haven"
+kind = "paper"
+authors = ["Darrell Duffie"]
+year = 2020
+title = "Still the world's safe haven? Redesigning the U.S. Treasury market after the COVID-19 crisis"
+venue = "Hutchins Center Working Paper 62, Brookings Institution"
+url = "https://www.brookings.edu/articles/still-the-worlds-safe-haven/"
+
+[[source]]
+key = "fed-fsr-2020-05"
+kind = "regulator"
+year = 2020
+title = "Financial Stability Report, May 2020: Asset valuation"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.federalreserve.gov/publications/2020-may-financial-stability-report-asset-valuation.htm"

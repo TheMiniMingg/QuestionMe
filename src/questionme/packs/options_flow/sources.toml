@@ -222,3 +222,21 @@ year = 2014
 title = "Does option trading convey stock price information?"
 venue = "Journal of Financial Economics 111(3): 625-645"
 url = "https://ink.library.smu.edu.sg/lkcsb_research/3607"
+
+[[source]]
+key = "cboe-zero-dte-record-2025"
+kind = "exchange"
+authors = ["Mandy Xu"]
+year = 2025
+title = "SPX 0DTE Options Jump to Record 62% Share in August"
+venue = "Cboe Insights, 2 September 2025"
+url = "https://www.cboe.com/insights/posts/spx-0-dte-options-jump-to-record-62-share-in-august"
+
+[[source]]
+key = "ecb-fsr-2023-zero-dte"
+kind = "regulator"
+authors = ["Andrzej Sowiński"]
+year = 2023
+title = "The risks from hidden leverage in short-term equity options"
+venue = "ECB Financial Stability Review, November 2023, Box 2"
+url = "https://www.ecb.europa.eu/press/financial-stability-publications/fsr/focus/2023/html/ecb.fsrbox202311_02~0cf2c71d00.en.html"

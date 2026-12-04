@@ -1,0 +1,87 @@
+id = "FIN-ML-012"
+title = "One model is preferred to another on a single training run"
+version = "0.1.0"
+severity = "medium"
+kind = "logic_flaw"
+knowledge = ["evaluation_and_calibration"]
+sources = ["bouthillier-et-al-2021", "henderson-et-al-2018", "picard-2021"]
+
+[applies_when]
+text = "Two or more trained models or configurations are compared and one is chosen or reported as better."
+target_tags = ["model", "signal", "engine", "research", "forecast", "backtest"]
+
+[[context_needed]]
+fact = "models_compared"
+type = "int"
+source = "tool"
+description = "Trained models or configurations compared before one was chosen or reported as better."
+
+[[context_needed]]
+fact = "training_runs_per_model"
+type = "int"
+source = "tool"
+description = "Training runs (different random seeds or data splits) behind each compared model's score; the smallest count if they differ."
+
+[[context_needed]]
+fact = "score_gap"
+type = "float"
+source = "tool"
+description = "The chosen model's score minus the best alternative's, in the score's own units (averages over runs if there are several)."
+
+[[context_needed]]
+fact = "run_spread"
+type = "float"
+source = "tool"
+description = "Standard deviation of the chosen model's score across its own training runs, in the same units as score_gap."
+
+[investigate]
+steps = [
+  "Find how many training runs, seeds or data splits sit behind each compared score.",
+  "Re-train the chosen model and the best alternative over several seeds or splits.",
+  "Compare the gap between them with the spread of each model's score across its runs.",
+]
+
+[trigger]
+expr = "models_compared > 1 and (training_runs_per_model < 2 or score_gap < 2 * run_spread)"
+text = "The chosen model's lead rests on one run, or is smaller than the noise between runs of the same model."
+basis = "Design choice: fewer than 2 runs per model gives no measure of run-to-run noise, and a lead under 2 standard deviations of one model's score across runs is within that noise; seeds, data sampling and hyperparameters move scores enough to make single-run comparisons unreliable [@bouthillier-et-al-2021] [@henderson-et-al-2018]."
+
+[finding]
+pattern = "Models compared: {models_compared}. Training runs per model: {training_runs_per_model}. Lead of the chosen model: {score_gap}; spread of its score across runs: {run_spread}."
+
+[question]
+pattern = "Does the chosen model still win when both are re-trained over several seeds or data splits?"
+why_it_matters = "A score from one training run moves with the seed, the data sample and the hyperparameters, so a small lead can be luck, and searching over seeds easily finds a run far better than average."
+
+[resolving_evidence]
+text = "Scores over several seeds or splits for each model, with the lead larger than the run-to-run spread."
+
+[[reopen]]
+fact = "score_gap"
+change = "absolute"
+threshold = 0.01
+
+[[fixtures]]
+name = "one run each"
+expect = "triggered"
+facts = { models_compared = 3, training_runs_per_model = 1 }
+
+[[fixtures]]
+name = "lead inside the noise"
+expect = "triggered"
+facts = { models_compared = 2, training_runs_per_model = 5, score_gap = 0.004, run_spread = 0.006 }
+
+[[fixtures]]
+name = "lead well outside the noise"
+expect = "clear"
+facts = { models_compared = 2, training_runs_per_model = 5, score_gap = 0.05, run_spread = 0.006 }
+
+[[fixtures]]
+name = "only one model"
+expect = "clear"
+facts = { models_compared = 1 }
+
+[[fixtures]]
+name = "spread not measured"
+expect = "insufficient_context"
+facts = { models_compared = 2, training_runs_per_model = 5, score_gap = 0.05 }

@@ -221,3 +221,30 @@ year = 2009
 title = "A survey of cross-validation procedures for model selection"
 venue = "arXiv 0907.4728"
 url = "https://arxiv.org/abs/0907.4728"
+
+[[source]]
+key = "bouthillier-et-al-2021"
+kind = "paper"
+authors = ["Xavier Bouthillier", "Pierre Delaunay", "Mirko Bronzi", "Assya Trofimov", "Brennan Nichyporuk", "Justin Szeto", "Naz Sepah", "Edward Raff", "Kanika Madan", "Vikram Voleti", "Samira Ebrahimi Kahou", "Vincent Michalski", "Dmitriy Serdyuk", "Tal Arbel", "Chris Pal", "Gaël Varoquaux", "Pascal Vincent"]
+year = 2021
+title = "Accounting for Variance in Machine Learning Benchmarks"
+venue = "arXiv:2103.03098 (submitted to MLSys 2021)"
+url = "https://arxiv.org/abs/2103.03098"
+
+[[source]]
+key = "henderson-et-al-2018"
+kind = "paper"
+authors = ["Peter Henderson", "Riashat Islam", "Philip Bachman", "Joelle Pineau", "Doina Precup", "David Meger"]
+year = 2018
+title = "Deep Reinforcement Learning that Matters"
+venue = "arXiv:1709.06560"
+url = "https://arxiv.org/abs/1709.06560"
+
+[[source]]
+key = "picard-2021"
+kind = "paper"
+authors = ["David Picard"]
+year = 2021
+title = "torch.manual_seed(3407) is all you need: On the influence of random seeds in deep learning architectures for computer vision"
+venue = "arXiv:2109.08203"
+url = "https://arxiv.org/abs/2109.08203"

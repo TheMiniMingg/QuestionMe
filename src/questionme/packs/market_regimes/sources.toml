@@ -419,3 +419,20 @@ year = 2015
 title = "The cost of capital for alternative investments"
 venue = "Journal of Finance 70(5): 2185-2226"
 url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:70:y:2015:i:5:p:2185-2226"
+
+[[source]]
+key = "bis-2018-volatility-etps"
+kind = "regulator"
+year = 2018
+title = "The equity market turbulence of 5 February: the role of exchange-traded volatility products"
+venue = "BIS Quarterly Review, March 2018"
+url = "https://www.bis.org/publ/qtrpdf/r_qt1803t.htm"
+
+[[source]]
+key = "augustin-cheng-van-den-bergen-2021"
+kind = "paper"
+authors = ["Patrick Augustin", "Ing-Haw Cheng", "Ludovic Van den Bergen"]
+year = 2021
+title = "Volmageddon and the Failure of Short Volatility Products"
+venue = "Financial Analysts Journal 77(3): 35-51"
+url = "https://ideas.repec.org/a/taf/ufajxx/v77y2021i3p35-51.html"

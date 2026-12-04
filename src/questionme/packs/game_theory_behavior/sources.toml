@@ -260,3 +260,39 @@ year = 2017
 title = "The sterling 'flash event' of 7 October 2016"
 venue = "BIS Markets Committee report (13 January 2017)"
 url = "https://www.bis.org/publications/sterling-flash-event-7-october-2016.pdf"
+
+[[source]]
+key = "thaler-1988-winners-curse"
+kind = "paper"
+authors = ["Richard H. Thaler"]
+year = 1988
+title = "Anomalies: The Winner's Curse"
+venue = "Journal of Economic Perspectives 2(1): 191-202"
+url = "https://kylewoodward.com/blog-data/pdfs/references/thaler-journal-of-economic-perspectives-1988A.pdf"
+
+[[source]]
+key = "kagel-levin-1986"
+kind = "paper"
+authors = ["John Kagel", "Dan Levin"]
+year = 1986
+title = "The Winner's Curse and Public Information in Common Value Auctions"
+venue = "American Economic Review 76(5): 894-920"
+url = "https://econpapers.repec.org/RePEc:aea:aecrev:v:76:y:1986:i:5:p:894-920"
+
+[[source]]
+key = "beatty-ritter-1986"
+kind = "paper"
+authors = ["Randolph P. Beatty", "Jay R. Ritter"]
+year = 1986
+title = "Investment Banking, Reputation, and the Underpricing of Initial Public Offerings"
+venue = "Journal of Financial Economics 15: 213-232"
+url = "https://deepblue.lib.umich.edu/bitstream/handle/2027.42/26376/0000463.pdf"
+
+[[source]]
+key = "koh-walter-1989"
+kind = "paper"
+authors = ["Francis Koh", "Terry Walter"]
+year = 1989
+title = "A Direct Test of Rock's Model of the Pricing of Unseasoned Issues"
+venue = "Journal of Financial Economics 23(2): 251-272"
+url = "https://ink.library.smu.edu.sg/lkcsb_research/617"

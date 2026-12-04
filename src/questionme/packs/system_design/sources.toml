@@ -233,3 +233,12 @@ year = 2026
 title = "Idempotent requests"
 venue = "Stripe API reference"
 url = "https://docs.stripe.com/api/idempotent_requests"
+
+[[source]]
+key = "huang-et-al-2022"
+kind = "paper"
+authors = ["Lexiang Huang", "Matthew Magnusson", "Abishek Bangalore Muralikrishna", "Salman Estyak", "Rebecca Isaacs", "Abutalib Aghayev", "Timothy Zhu", "Aleksey Charapko"]
+year = 2022
+title = "Metastable Failures in the Wild"
+venue = "16th USENIX Symposium on Operating Systems Design and Implementation (OSDI 22): 73-90"
+url = "https://www.usenix.org/conference/osdi22/presentation/huang-lexiang"

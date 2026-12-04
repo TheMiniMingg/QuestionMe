@@ -260,3 +260,39 @@ year = 2024
 title = "Don't get stuck paying the dividend on your short trade"
 venue = "Cboe Insights, 15 April 2024"
 url = "https://www.cboe.com/insights/posts/dont-get-stuck-paying-the-dividend-on-your-short-trade"
+
+[[source]]
+key = "factset-earnings-2026-11"
+kind = "guide"
+authors = ["John Butters"]
+year = 2026
+title = "S&P 500 Earnings Season Update: November 6, 2026"
+venue = "FactSet Insight"
+url = "https://insight.factset.com/sp-500-earnings-season-update-november-6-2026"
+
+[[source]]
+key = "richardson-teoh-wysocki-2004"
+kind = "paper"
+authors = ["Scott Richardson", "Siew Hong Teoh", "Peter D. Wysocki"]
+year = 2004
+title = "The Walk-down to Beatable Analyst Forecasts: The Role of Equity Issuance and Insider Trading Incentives"
+venue = "Contemporary Accounting Research 21(4): 885-924"
+url = "https://ideas.repec.org/a/wly/coacre/v21y2004i4p885-924.html"
+
+[[source]]
+key = "matsumoto-2002"
+kind = "paper"
+authors = ["D. A. Matsumoto"]
+year = 2002
+title = "Management's Incentives to Avoid Negative Earnings Surprises"
+venue = "The Accounting Review 77(3): 483-514"
+url = "https://scilit.com/publications/be5a3a00d842c78c6fad8811c02c4ca9"
+
+[[source]]
+key = "bartov-givoly-hayn-2002"
+kind = "paper"
+authors = ["Eli Bartov", "Dan Givoly", "Carla Hayn"]
+year = 2002
+title = "The rewards to meeting or beating earnings expectations"
+venue = "Journal of Accounting and Economics 33(2): 173-204"
+url = "https://pure.psu.edu/en/publications/the-rewards-to-meeting-or-beating-earnings-expectations/"

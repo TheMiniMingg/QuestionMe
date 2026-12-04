@@ -400,3 +400,43 @@ year = 2018
 title = "Policy rules and how policymakers use them"
 venue = "Board of Governors of the Federal Reserve System"
 url = "https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm"
+
+[[source]]
+key = "bls-ces-birth-death"
+kind = "regulator"
+year = 2026
+title = "CES Net Birth-Death Model"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/web/empsit/cesbd.htm"
+
+[[source]]
+key = "bls-ces-birth-death-faq"
+kind = "regulator"
+year = 2026
+title = "CES Birth-Death Model Frequently Asked Questions"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/web/empsit/cesbdqa.htm"
+
+[[source]]
+key = "bls-lapse-release-dates"
+kind = "regulator"
+year = 2026
+title = "Revised news release dates following the 2025 and 2026 lapses in appropriations"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/bls/2025-lapse-revised-release-dates.htm"
+
+[[source]]
+key = "bea-release-schedule-2025"
+kind = "regulator"
+year = 2025
+title = "Economic Release Schedule Updates"
+venue = "U.S. Bureau of Economic Analysis, 24 November 2025"
+url = "https://bea.gov/news/blog/2025-11-24/economic-release-schedule-updates"
+
+[[source]]
+key = "fred-blog-missing-data-2026"
+kind = "docs"
+year = 2026
+title = "A blank space: Missing and imputed economic data"
+venue = "FRED Blog, Federal Reserve Bank of St. Louis, 5 January 2026"
+url = "https://fred.stlouisfed.org/blog/2026/01/a-blank-space-missing-and-imputed-economic-data"

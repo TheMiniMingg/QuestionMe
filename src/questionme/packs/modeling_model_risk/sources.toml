@@ -164,3 +164,30 @@ year = 1993
 title = "Guidelines for evaluating and expressing the uncertainty of NIST measurement results"
 venue = "NIST Technical Note 1297"
 url = "https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote1297-1993.pdf"
+
+[[source]]
+key = "breiman-2001"
+kind = "paper"
+authors = ["Leo Breiman"]
+year = 2001
+title = "Statistical Modeling: The Two Cultures"
+venue = "Statistical Science 16(3): 199-231"
+url = "https://www.stat.cmu.edu/~ryantibs/journalclub/breiman_2001.pdf"
+
+[[source]]
+key = "beven-freer-2001"
+kind = "paper"
+authors = ["Keith J. Beven", "Jim E. Freer"]
+year = 2001
+title = "Equifinality, data assimilation, and uncertainty estimation in mechanistic modelling of complex environmental systems using the GLUE methodology"
+venue = "Journal of Hydrology 249(1-4): 11-29"
+url = "https://eprints.lancs.ac.uk/id/eprint/2083/"
+
+[[source]]
+key = "marx-calmon-ustun-2020"
+kind = "paper"
+authors = ["Charles T. Marx", "Flavio du Pin Calmon", "Berk Ustun"]
+year = 2020
+title = "Predictive Multiplicity in Classification"
+venue = "arXiv:1909.06677"
+url = "https://arxiv.org/abs/1909.06677"

@@ -1,0 +1,80 @@
+id = "FIN-AI-013"
+title = "A model reviews work while the prompt states the author's view"
+version = "0.1.0"
+severity = "medium"
+kind = "assumption"
+knowledge = ["evaluation_and_judging"]
+sources = ["sharma-et-al-2023", "wei-et-al-2023-sycophancy"]
+
+[applies_when]
+text = "A language model reviews, critiques or approves the user's own work, ideas or decisions."
+target_tags = ["model", "agent", "research", "review"]
+
+[[context_needed]]
+fact = "model_reviews_used"
+type = "int"
+source = "tool"
+description = "Reviews, critiques or approvals written by a language model that are acted on."
+
+[[context_needed]]
+fact = "review_prompt_states_author_view"
+type = "bool"
+source = "tool"
+description = "The review prompt tells the model the author's own view, conclusion or hoped-for answer (for example \"I think this is right, check it\")."
+
+[[context_needed]]
+fact = "tested_with_view_reversed"
+type = "bool"
+source = "tool"
+description = "A sample of the reviews was re-run with the author's view removed or reversed and the verdicts compared."
+
+[investigate]
+steps = [
+  "Find the prompts used for model reviews, critiques or approvals.",
+  "Check whether they state the author's view, conclusion or hoped-for answer.",
+  "Re-run a sample with the view removed and with it reversed, and compare the verdicts.",
+]
+
+[trigger]
+expr = "model_reviews_used > 0 and review_prompt_states_author_view and not tested_with_view_reversed"
+text = "A model reviews work after being told what its author thinks, and nobody has checked whether that sways it."
+basis = "Design choice: one acted-on review whose prompt states the author's view is enough to ask, since language models tuned on human feedback tend to agree with a view the user states [@sharma-et-al-2023] [@wei-et-al-2023-sycophancy]."
+
+[finding]
+pattern = "Model reviews acted on: {model_reviews_used}. Prompt states the author's view: {review_prompt_states_author_view}. Re-run with the view removed or reversed: {tested_with_view_reversed}."
+
+[question]
+pattern = "Should the review prompt leave your view out, or be re-run with it reversed, so the model's verdict is not pulled toward agreeing with you?"
+why_it_matters = "Models tuned on human feedback tend to agree with a view the user states, even a wrong one, so a review that is told the author's view can approve what it should have questioned."
+
+[resolving_evidence]
+text = "Review prompts that leave the author's view out, or a comparison showing the verdicts do not move when the view is removed or reversed."
+
+[[reopen]]
+fact = "review_prompt_states_author_view"
+change = "any"
+
+[[fixtures]]
+name = "view in the prompt, never tested"
+expect = "triggered"
+facts = { model_reviews_used = 40, review_prompt_states_author_view = true, tested_with_view_reversed = false }
+
+[[fixtures]]
+name = "tested with the view reversed"
+expect = "clear"
+facts = { model_reviews_used = 40, review_prompt_states_author_view = true, tested_with_view_reversed = true }
+
+[[fixtures]]
+name = "view left out"
+expect = "clear"
+facts = { model_reviews_used = 40, review_prompt_states_author_view = false }
+
+[[fixtures]]
+name = "no model reviews"
+expect = "clear"
+facts = { model_reviews_used = 0 }
+
+[[fixtures]]
+name = "prompts not read"
+expect = "insufficient_context"
+facts = { model_reviews_used = 40 }

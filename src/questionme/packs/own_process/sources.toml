@@ -205,3 +205,30 @@ year = 2011
 title = "Using implementation intentions prompts to enhance influenza vaccination rates"
 venue = "Proceedings of the National Academy of Sciences 108(26): 10415-10420"
 url = "https://www.nber.org/papers/w17183"
+
+[[source]]
+key = "hoffmann-post-2014"
+kind = "paper"
+authors = ["Arvid Hoffmann", "Thomas Post"]
+year = 2014
+title = "Self-attribution bias in consumer financial decision-making: How investment returns affect individuals' belief in skill"
+venue = "Journal of Behavioral and Experimental Economics 52: 23-28"
+url = "https://econpapers.repec.org/RePEc:eee:soceco:v:52:y:2014:i:c:p:23-28"
+
+[[source]]
+key = "gervais-odean-2001"
+kind = "paper"
+authors = ["Simon Gervais", "Terrance Odean"]
+year = 2001
+title = "Learning to Be Overconfident"
+venue = "Review of Financial Studies 14(1): 1-27"
+url = "https://sites.duke.edu/sgervais/?p=67"
+
+[[source]]
+key = "statman-thorley-vorkink-2006"
+kind = "paper"
+authors = ["Meir Statman", "Steven Thorley", "Keith Vorkink"]
+year = 2006
+title = "Investor Overconfidence and Trading Volume"
+venue = "Review of Financial Studies 19(4): 1531-1565"
+url = "https://econpapers.repec.org/RePEc:oup:rfinst:v:19:y:2006:i:4:p:1531-1565"
