@@ -1976,6 +1976,18 @@ MESSAGES: dict[str, str] = {
         "`questionme exams run` 会测验尚未通过的领域）"
     ),
     # Pausing QuestionMe (`questionme pause` / `questionme resume`)
+    "QuestionMe is {pause}, so no scheduled job runs, even by hand (`questionme resume` ends "
+    "the pause). A review you start yourself (`questionme review`) still runs.": (
+        "QuestionMe {pause}，因此不运行任何定时任务，手动运行也不行（`questionme resume` "
+        "可结束暂停）。你自己发起的评审（`questionme review`）仍会运行。"
+    ),
+    # A misspelt job name under "enabled" in schedule.json
+    "{name} (did you mean {match}?)": "{name}（是不是想写 {match}？）",
+    "schedule.json switches a job that does not exist, so it changes nothing: {names}. "
+    "`questionme schedule jobs` lists the names.": (
+        "schedule.json 开关了不存在的任务，因此不起任何作用：{names}。"
+        "`questionme schedule jobs` 会列出所有任务名。"
+    ),
     "paused until you run `questionme resume`": "已暂停，直到你运行 `questionme resume`",
     "paused until {until}": "已暂停，直到 {until}",
     "paused: nothing runs until `questionme resume`, or the pause ends": (

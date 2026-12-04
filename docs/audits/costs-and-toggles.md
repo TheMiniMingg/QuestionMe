@@ -51,3 +51,38 @@ Severity is the impact on a user before the fix.
   `questionme models` and the health line all read the same records.
 * A settings change (`caps set ...`) takes effect at the next review without restarting
   Claude or the scheduler: the engine reads settings for every review.
+
+## Round 2: schedule, pause and notification switches
+
+Every field of `schedule.json` was traced to the code that reads it and switched end to end
+with a fake Mingstreet (set it, tick, check what was queued, logged or sent). Eight switches
+had no test of their own (`critical_at_once`, `desktop`, `include_watch`,
+`review_new_trades`, `review_new_journal_calls`, `max_running_reviews`,
+`first_lookback_days`, `wait_minutes`); each now has one, and each did what it says.
+
+### Fixed
+
+| # | Sev | Switch | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 7 | Medium | `postmortem.*` | The review switches also turned off the free problem log. With `"top_picks": false` a Top Pick that lost 60% was not logged; with `engine_loss_pct: -40` (which costs.md suggests for fewer postmortems) an engine trade at -31% was not logged although `log_problem_loss_pct` is -25%; and a `journal_outcomes` list without `wrong` stopped wrong calls being logged. The caught-before rate then missed them. | The switches choose which outcomes get a review; a loss past `log_problem_loss_pct` and a wrong call are recorded and logged either way, without a review. Tests for all three and the defaults. |
+| 8 | Medium | `enabled` | A misspelt job name (`"top_pick": false`) switched nothing off, silently, so the job kept running and spending. Names cannot be checked when the file is read, because plugins add jobs. | `schedule jobs`, `schedule status` and `doctor` name it, with the closest real name. |
+| 9 | Low | `sweep.sources`, `postmortem.journal_outcomes` | Any string was accepted, so `"owner-controls"` quietly stopped Owner-control sweeps and `"Wrong"` never matched. | Refused when the file is read, naming the allowed values; case and repeats are tidied. |
+| 10 | Low | Pause | `questionme schedule run <job>` and `questionme digest --now` ran while paused. Reviews they queued did not start (the paused tick starts none) but did start, and spend, the moment the pause ended. | Refused while paused, saying how to resume; a review you start yourself still runs. |
+| 11 | Low | `max_running_reviews` | A review whose worker had been started but had not claimed it yet was not counted, so a tick in that window could start one more than the limit. | It counts as running. Test. |
+
+### Checked, no change needed
+
+* `questionme pause`, `--days`, `--hours`, `--stop-running` and `resume`: a paused tick runs
+  no job and starts no review, waiting scheduled reviews are cancelled, `--stop-running`
+  stops running ones at their next step, and resumed jobs skip (not report) what they missed.
+* Quiet hours hold back the desktop but not critical items or the files; `desktop: false`
+  writes files only; `critical_at_once: false` stops the critical push;
+  `data_problems_at_once: false` stops data-problem pushes.
+* Disabled jobs record their slots as seen, so switching one back on reports nothing missed.
+* `review_cost_usd`, `max_reviews_per_day`, `digest.max_questions`, `digest.copy_to`,
+  `top_picks.max_questions`, `journal_authors`, `learning.min_questions` and
+  `extra_closures` each reach the code that uses them (existing tests).
+* The scheduler process shows text in the language saved in settings (it reads it per
+  string), so a digest follows `questionme settings language`.
+* Cancelled scheduled reviews still count toward `reviews-per-day`; the cap counts reviews
+  queued, as documented.

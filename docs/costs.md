@@ -135,11 +135,14 @@ From the biggest saving to the smallest:
    * `"top_picks": {"times": ["11:00"]}` for one Top Picks follow-up a day;
    * `"sweep": {"times": ["08:15"], "sources": ["journal", "trades"]}` to sweep once a day
      and only for the sources you care about;
-   * `"postmortem": {"engine_loss_pct": -40}` for fewer postmortems.
+   * `"postmortem": {"engine_loss_pct": -40}` for fewer postmortem reviews (a loss past
+     `log_problem_loss_pct`, -25% by default, is still logged as a problem, which costs
+     nothing).
 
 5. **Switch off jobs you don't want.** In `schedule.json`, `"enabled": {"top_picks": false,
-   "weekly_deep_review": false}`. `questionme schedule jobs` lists the names. Slots that pass
-   while a job is off are not reported as missed.
+   "weekly_deep_review": false}`. `questionme schedule jobs` lists the names, and names one
+   in `enabled` that matches no job (a typo switches nothing off). Slots that pass while a
+   job is off are not reported as missed.
 
 6. **Watch fewer targets.** `questionme unwatch <target>` stops its change reviews and its
    Saturday deep review.
@@ -166,8 +169,9 @@ doctor` can say it is paused, but nothing is swept, no digest is written and no 
 review starts. Pausing cancels the scheduled reviews still waiting to start. One already
 running finishes within its own budget, unless you add `--stop-running`. When you resume,
 each job starts from that moment; what it would have run while paused is skipped, not
-reported as missed. Reviews you start yourself still run while paused, and so do scheduled
-backups, which call no model.
+reported as missed. A scheduled job cannot be run by hand while paused either (`questionme
+schedule run`, `questionme digest --now`). Reviews you start yourself still run while
+paused, and so do scheduled backups, which call no model.
 
 ### Removing it completely
 

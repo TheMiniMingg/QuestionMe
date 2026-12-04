@@ -139,6 +139,12 @@ for a loss past `log_problem_loss_pct` or a wrong call (you confirm or reject th
 an earlier question; the scheduler never does), and a short review asks what the outcome
 shows about what was assumed.
 
+The review is the only part that costs money, and the switches under `postmortem` turn
+only it down: `"top_picks": false`, a lower `engine_loss_pct` or a shorter
+`journal_outcomes` list means fewer postmortem reviews. A loss past `log_problem_loss_pct`
+and a call marked wrong are still recorded and logged as problems, without a review, so the
+caught-before rate keeps counting them.
+
 ## Learning report
 
 Monthly, from your own feedback only (the assistant's and the scheduler's never count):
@@ -181,6 +187,12 @@ back or pushed down by them.
   "max_reviews_per_day": 20, "max_running_reviews": 2, "review_cost_usd": 1.0
 }
 ```
+
+`sweep.sources` takes `journal`, `trades`, `engines`, `owner_controls` and `data_health`,
+and `journal_outcomes` takes `right`, `wrong` and `mixed`; any other name is refused when
+the file is read, rather than quietly reading nothing. A job name under `enabled` that no
+job has (`questionme schedule jobs` lists them) changes nothing, so `schedule jobs`,
+`schedule status` and `questionme doctor` name it, with the closest real name.
 
 Two defaults stand until you decide otherwise: the sweep reads **every** decision source,
 and `journal_authors` is empty, so **every author's** journal entries are questioned. Set

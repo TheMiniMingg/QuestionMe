@@ -563,6 +563,22 @@ def _claude(ctx: Context) -> Check:
 
 
 def _scheduler(ctx: Context) -> Check:
+    from questionme.schedule.jobs import unknown_job_names
+    from questionme.schedule.settings import load_schedule_settings
+
+    found = _scheduler_state(ctx)
+    unknown = unknown_job_names(load_schedule_settings(ctx.base))
+    if unknown is None:
+        return found
+    return Check(
+        found.name,
+        "fail" if found.state == "fail" else "warn",
+        f"{found.detail}{item_sep()}{unknown}",
+        found.fix or "questionme schedule jobs",
+    )
+
+
+def _scheduler_state(ctx: Context) -> Check:
     from questionme.schedule.health import SCHEDULER_STATE, TICK_LATE, _ago
     from questionme.schedule.install import installed, launchd_path
     from questionme.schedule.jobs import state_get

@@ -26,6 +26,7 @@ from questionme.schedule import postmortem
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.health import SCHEDULER_STATE
 from questionme.schedule.jobs import JobContext, JobResult, state_get, state_set
+from questionme.schedule.settings import JOURNAL_OUTCOMES
 from questionme.schemas import (
     Actor,
     ActorKind,
@@ -41,7 +42,6 @@ POSTMORTEMS = N_("Postmortems")
 DATA_HEALTH = N_("Data health")
 DECISION_SOURCES = N_("Decision sources")
 MAX_SEEN = 3000
-JOURNAL_OUTCOMES = ("right", "wrong", "mixed")
 
 
 def parse_time(value: Any) -> datetime | None:
@@ -191,16 +191,21 @@ async def _sweep_trades(
             seen[tid] = "closed"  # closed before QuestionMe started watching
             continue
         seen[tid] = "closed"
-        if not settings.postmortem.top_picks:
-            continue
         pnl = trade.get("option_pnl_pct")
+        pnl_pct = float(pnl) if isinstance(pnl, int | float) else None
+        # `postmortem.top_picks` turns off the review (the part that costs money); a loss
+        # past `log_problem_loss_pct` is still recorded and logged as a problem, so the
+        # caught-before rate keeps counting it.
+        review = settings.postmortem.top_picks
+        if not review and not _past(pnl_pct, settings.postmortem.log_problem_loss_pct):
+            continue
         outcome = postmortem.Outcome(
             key=f"top_pick:{tid}",
             title=f"Top Pick {sym} {clean(str(trade.get('side') or ''), 20)} ({tid})",
             kind=DecisionKind.TRADE_CLOSE,
             instrument=sym,
             closed_at=closed_at,
-            result_pct=float(pnl) if isinstance(pnl, int | float) else None,
+            result_pct=pnl_pct,
             facts={
                 N_("close reason"): trade.get("close_reason") or trade.get("status"),
                 N_("structure"): trade.get("structure"),
@@ -216,7 +221,7 @@ async def _sweep_trades(
         done = postmortem.handle(
             ctx,
             outcome,
-            review=True,
+            review=review,
             problem_below_pct=settings.postmortem.log_problem_loss_pct,
         )
         if done:
@@ -246,8 +251,10 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
         result = trade.get("result_pct")
         result_pct = float(result) if isinstance(result, int | float) else None
         title = f"{engine} engine {sym} {clean(str(trade.get('side') or ''), 20)}"
-        big_loss = result_pct is not None and result_pct <= settings.postmortem.engine_loss_pct
-        if not big_loss:
+        # A review for a loss past `engine_loss_pct`; the outcome is recorded (and logged as a
+        # problem) for a loss past `log_problem_loss_pct`, even when that is the smaller loss.
+        review = _past(result_pct, settings.postmortem.engine_loss_pct)
+        if not review and not _past(result_pct, settings.postmortem.log_problem_loss_pct):
             continue
         outcome = postmortem.Outcome(
             key=f"engine:{key}",
@@ -267,7 +274,7 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
         done = postmortem.handle(
             ctx,
             outcome,
-            review=True,
+            review=review,
             problem_below_pct=settings.postmortem.log_problem_loss_pct,
         )
         if done:
@@ -339,6 +346,11 @@ async def sweep_changes(
 # --------------------------------------------------------------------------------------
 # Journal
 # --------------------------------------------------------------------------------------
+
+
+def _past(result_pct: float | None, threshold: float) -> bool:
+    """The result is a loss at or below ``threshold`` (a negative percentage)."""
+    return result_pct is not None and result_pct <= threshold
 
 
 def _outcome_of(entry: dict[str, Any]) -> str | None:
@@ -413,7 +425,10 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                 continue
             if verdict and seen.get(eid) != verdict:
                 seen[eid] = verdict
-                if verdict not in ctx.settings.postmortem.journal_outcomes:
+                # `journal_outcomes` chooses the verdicts that get a review; a call marked
+                # wrong is still recorded and logged as a problem without one.
+                review = verdict in ctx.settings.postmortem.journal_outcomes
+                if not review and verdict != "wrong":
                     continue
                 outcome = postmortem.Outcome(
                     key=f"journal:{eid}:{verdict}",
@@ -439,7 +454,7 @@ async def sweep_journal(ctx: JobContext, since: datetime) -> list[str]:
                     ]
                     + ([f"{TARGET_SCHEME}stock/{subject}"] if subject else []),
                 )
-                done = postmortem.handle(ctx, outcome, review=True, problem_below_pct=None)
+                done = postmortem.handle(ctx, outcome, review=review, problem_below_pct=None)
                 if done:
                     add_digest_items(ctx, POSTMORTEMS, [done.line])
     finally:  # what was recorded stays recorded, even if a later entry fails
