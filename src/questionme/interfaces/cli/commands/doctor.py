@@ -18,12 +18,12 @@ def doctor(
         bool,
         typer.Option(
             "--online",
-            help="Also check GitHub for a newer release and make one read from Mingstreet.",
+            help="Also check GitHub for a newer release and read each connected source once.",
         ),
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Check the model, key, Mingstreet, Claude, the scheduler and notifications."""
+    """Check the model, key, connected sources, Claude, the scheduler and notifications."""
     json_in_english(as_json)
     import json
 

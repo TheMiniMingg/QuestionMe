@@ -247,7 +247,7 @@ def create_server(
             Field(
                 description=(
                     "What to review: a folder or repo path, owner/repo, a URL, or an MCP "
-                    "locator such as mingstreet:top_pick/NVDA."
+                    "locator such as mcp:<server>/<tool>."
                 )
             ),
         ],
@@ -439,7 +439,8 @@ def create_server(
     ) -> dict[str, Any]:
         """Questions waiting for the user, most severe first, with the review's status.
         Each question's ``where`` lists what it points at (files with line numbers and local
-        paths, GitHub, data and Mingstreet pages), most precise first, so you can open it."""
+        paths, GitHub, data and connected sources' pages), most precise first, so you can open
+        it."""
         store = state.ready()
         payload: dict[str, Any] = {}
         if review_id:

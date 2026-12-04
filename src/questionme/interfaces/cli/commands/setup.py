@@ -223,6 +223,7 @@ def setup(
         typer.Option(
             "--mingstreet-url",
             help="Mingstreet's MCP address (found from Claude Code when it has it).",
+            hidden=True,  # its owner's site: not shown to everyone else
         ),
     ] = None,
     mingstreet: Annotated[
@@ -233,6 +234,7 @@ def setup(
                 "Connect Mingstreet. When not given, setup brings it up only if it is "
                 "connected already or its private add-on is installed."
             ),
+            hidden=True,
         ),
     ] = None,
     claude: Annotated[
