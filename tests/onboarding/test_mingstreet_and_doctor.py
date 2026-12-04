@@ -186,6 +186,8 @@ def test_doctor_shows_the_version_and_online_says_when_a_newer_release_is_out(
 
     assert release_number("v0.10.1") == (0, 10, 1)
     assert release_number("v0.10.1") > release_number("v0.9.9")  # type: ignore[operator]
+    assert release_number("0.2.0") == (0, 2, 0)  # v0.2.0 was tagged without the v
+    assert release_number("0.2.0") > release_number("v0.1.2")  # type: ignore[operator]
     assert release_number("main") is None
     assert release_number("3145326") is None  # a commit, even one of digits only
 
