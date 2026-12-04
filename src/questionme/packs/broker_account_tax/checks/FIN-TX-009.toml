@@ -32,6 +32,7 @@ calcs = ["assignment_cash_need"]
 [trigger]
 expr = "described_as_cash_secured and coverage < 1"
 text = "The puts are called cash-secured but the cash covers less than all of them."
+basis = "No threshold: cash-secured means fully covered, so any shortfall is a misdescription. Margin for short options is from [@finra-4210]."
 
 [finding]
 pattern = "Called cash-secured: {described_as_cash_secured}. Coverage if all assigned: {coverage}."

@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["accruals_and_cash"]
-sources = ["sloan-1996", "richardson-et-al-2005"]
+sources = ["sloan-1996", "xie-2001", "richardson-et-al-2005"]
 
 [applies_when]
 text = "A thesis relies on reported earnings or their growth."
@@ -32,6 +32,7 @@ calcs = ["accruals_ratio"]
 [trigger]
 expr = "latest_accruals_ratio > 0.08 or latest_cash_conversion < 0.6"
 text = "Accruals above 8% of assets, or operating cash flow below 60% of net income."
+basis = "Design choice: accruals above 8% (0.08) of total assets, or operating cash flow below 60% (0.6) of net income, mark earnings running well ahead of cash. That the accrual part of earnings is less persistent is from [@sloan-1996] and [@xie-2001]."
 
 [finding]
 pattern = "Accruals ratio: {latest_accruals_ratio}. Cash conversion: {latest_cash_conversion}."

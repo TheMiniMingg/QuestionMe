@@ -51,7 +51,10 @@ skipped for that reason. Let them finish before your first review.
 
 For your own work, ask Claude to review it with QuestionMe, or run
 `questionme review <folder | owner/repo | URL>`. The first time, it tells you the one
-setting that lets it read that folder or site.
+setting that lets it read that folder or site. To have it keep looking on its own,
+`questionme watch <folder | owner/repo | URL>` (as many as you like): a quick review when
+it changes and a deep one every Saturday. Pointed at nothing and without Mingstreet, it
+reviews only what you ask; `questionme doctor` says what it watches.
 
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
 tested with a mock model and fake data. The first runs with a real model and the first

@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["reliability"]
-sources = ["dean-barroso-2013"]
+sources = ["dean-barroso-2013", "brooker-tail-2021"]
 
 [applies_when]
 text = "A job that must finish before a fixed time, such as the open or a publish slot."
@@ -32,6 +32,7 @@ calcs = ["run_durations"]
 [trigger]
 expr = "p95 > 0.8 * deadline_minutes"
 text = "One run in twenty already uses more than 80% of the time available."
+basis = "Design choice: a 95th percentile above 80% (0.8) of the deadline leaves little room as data grows. Tail latency is from [@dean-barroso-2013]."
 
 [finding]
 pattern = "95th percentile run: {p95} minutes. Deadline: {deadline_minutes} minutes."

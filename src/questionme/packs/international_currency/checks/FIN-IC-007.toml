@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["cross_listings"]
-sources = ["zitzewitz-2003", "gagnon-karolyi-2010"]
+sources = ["zitzewitz-2003", "gagnon-karolyi-2010", "goetzmann-ivkovic-rouwenhorst-2001"]
 
 [applies_when]
 text = "A signal or valuation uses US closes of a foreign company's receipt, or foreign closes in a US-time process."
@@ -32,6 +32,7 @@ calcs = ["session_overlap"]
 [trigger]
 expr = "uses_cross_market_prices and share_of_home_session_with_foreign_closed > 0.5"
 text = "The process mixes prices across markets that overlap for less than half the session."
+basis = "Design choice: when the markets overlap for less than half (0.5) of the session, most prices compared are stale. Stale foreign prices are from [@zitzewitz-2003] and [@goetzmann-ivkovic-rouwenhorst-2001]."
 
 [finding]
 pattern = "Mixes prices across markets: {uses_cross_market_prices}. Share of the US session with the company's home market closed: {share_of_home_session_with_foreign_closed}."

@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["operating_leverage_and_cycles"]
-sources = ["weyl-fabinger-2013"]
+sources = ["weyl-fabinger-2013", "nakamura-zerom-2010"]
 
 [applies_when]
 text = "A company with a large commodity, energy or component cost."
@@ -32,6 +32,7 @@ calcs = ["input_cost_sensitivity"]
 [trigger]
 expr = "operating_income_change_share < -0.15 and not thesis_mentions_input_costs"
 text = "A 20% input price rise cuts operating income by more than 15% and the thesis is silent on it."
+basis = "Design choice: a 15% (0.15) fall in operating income from the tested input price rise is material. That pass-through is often incomplete is from [@weyl-fabinger-2013] and [@nakamura-zerom-2010]."
 
 [finding]
 pattern = "Operating income change for a 20% input price rise: {operating_income_change_share}. Thesis mentions input costs: {thesis_mentions_input_costs}."

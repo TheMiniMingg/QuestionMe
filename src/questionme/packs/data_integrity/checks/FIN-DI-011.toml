@@ -1,6 +1,6 @@
 id = "FIN-DI-011"
 title = "Units or scale mixed between components"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Interfaces where producer and consumer use different units or scales (from code, docs and value ranges)."
 
 [[context_needed]]
-fact = "units_declared"
-type = "bool"
+fact = "ambiguous_undeclared_fields"
+type = "int"
 source = "tool"
-description = "Whether field names, types or schema declare units for the values passed."
+description = "Fields crossing a boundary whose unit is declared nowhere (name, type, schema or docs) and whose values fit more than one reading, such as 0.05 that could be 5% or 0.05%, or 150 that could be cents or dollars."
 
 [investigate]
 steps = [
@@ -30,15 +30,15 @@ steps = [
 calcs = ["unit_range_scan"]
 
 [trigger]
-expr = "unit_mismatches_found > 0 or not units_declared"
-text = "A unit mismatch exists, or units are not declared where values cross boundaries."
+expr = "unit_mismatches_found > 0 or ambiguous_undeclared_fields > 0"
+text = "A unit mismatch exists, or a value that could be read in two units crosses a boundary with no declared unit."
 basis = "Unit mismatches pass internal checks and can be catastrophic [@nasa-mco-1999] [@jpl-1999-mco-cause]; schema checks should declare units [@schelter-et-al-2018]."
 
 [finding]
-pattern = "{unit_mismatches_found} interfaces pass values in different units, and units declared: {units_declared}; each mismatch is listed with sample values."
+pattern = "{unit_mismatches_found} interfaces pass values in different units, and {ambiguous_undeclared_fields} fields with no declared unit could be read two ways; each is listed with sample values."
 
 [question]
-pattern = "For each mismatch, which unit is the intended one?"
+pattern = "For each mismatched or ambiguous field, which unit is the intended one?"
 why_it_matters = "Unit mismatches pass every internal check while every downstream number is off by a factor."
 
 [resolving_evidence]
@@ -49,22 +49,27 @@ fact = "unit_mismatches_found"
 change = "absolute"
 threshold = 1
 
+[[reopen]]
+fact = "ambiguous_undeclared_fields"
+change = "absolute"
+threshold = 1
+
 [[fixtures]]
 name = "volatility in percent meets fraction"
 expect = "triggered"
-facts = { unit_mismatches_found = 1, units_declared = true }
+facts = { unit_mismatches_found = 1, ambiguous_undeclared_fields = 0 }
 
 [[fixtures]]
-name = "no declared units"
+name = "a yield field that could be percent or fraction"
 expect = "triggered"
-facts = { unit_mismatches_found = 0, units_declared = false }
+facts = { unit_mismatches_found = 0, ambiguous_undeclared_fields = 2 }
 
 [[fixtures]]
 name = "declared and consistent"
 expect = "clear"
-facts = { unit_mismatches_found = 0, units_declared = true }
+facts = { unit_mismatches_found = 0, ambiguous_undeclared_fields = 0 }
 
 [[fixtures]]
 name = "interfaces not scanned"
 expect = "insufficient_context"
-facts = { units_declared = true }
+facts = { ambiguous_undeclared_fields = 0 }

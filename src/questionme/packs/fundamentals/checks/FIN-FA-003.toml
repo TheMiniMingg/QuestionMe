@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["adjusted_earnings"]
-sources = ["sec-regulation-g", "bradshaw-sloan-2002"]
+sources = ["sec-sk-non-gaap", "sec-regulation-g", "bradshaw-sloan-2002", "bhattacharya-et-al-2003"]
 
 [applies_when]
 text = "A thesis, screen or valuation uses adjusted (non-GAAP) earnings."
@@ -32,6 +32,7 @@ calcs = ["adjusted_vs_reported"]
 [trigger]
 expr = "uses_adjusted_figures and gap_share_total > 0.25"
 text = "Adjustments make up more than a quarter of the adjusted earnings the thesis uses."
+basis = "Design choice: when adjustments exceed 25% (0.25) of the adjusted figure, the case rests mostly on what management chose to exclude. That Street earnings run above GAAP, often by excluding routine expenses, is from [@bradshaw-sloan-2002] and [@bhattacharya-et-al-2003]."
 
 [finding]
 pattern = "Thesis uses adjusted figures: {uses_adjusted_figures}. Share of adjusted earnings made by adjustments: {gap_share_total}."

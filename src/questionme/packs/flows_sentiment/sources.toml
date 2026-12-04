@@ -23,14 +23,6 @@ title = "Time series momentum"
 venue = "Journal of Financial Economics 104(2): 228-250"
 
 [[source]]
-key = "hurst-ooi-pedersen-2017"
-kind = "paper"
-authors = ["Brian Hurst", "Yao Hua Ooi", "Lasse Heje Pedersen"]
-year = 2017
-title = "A century of evidence on trend-following investing"
-venue = "Journal of Portfolio Management 44(1): 15-29"
-
-[[source]]
 key = "perold-sharpe-1988"
 kind = "paper"
 authors = ["Andre F. Perold", "William F. Sharpe"]
@@ -65,31 +57,145 @@ venue = "Journal of Finance 61(4): 1645-1680"
 [[source]]
 key = "sec-rule-10b-18"
 kind = "regulator"
-year = 1982
-title = "Rule 10b-18: Purchases of certain equity securities by the issuer and others (17 CFR 240.10b-18)"
+year = 2004
+title = "Division of Trading and Markets: Answers to frequently asked questions concerning Rule 10b-18 (17 CFR 240.10b-18)"
 venue = "U.S. Securities and Exchange Commission"
-url = "https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFR4ad1d0d3d9ec6d0/section-240.10b-18"
+url = "https://www.sec.gov/divisions/marketreg/r10b18faq0504.htm"
 
 [[source]]
 key = "sec-rule-10b5-1-2022"
 kind = "regulator"
 year = 2022
-title = "Insider trading arrangements and related disclosures (Rule 10b5-1 amendments, Release 33-11138)"
+title = "Insider trading arrangements and related disclosures: fact sheet (Rule 10b5-1 amendments, Release 33-11138)"
 venue = "U.S. Securities and Exchange Commission"
-url = "https://www.sec.gov/rules-regulations/2022/12/insider-trading-arrangements-related-disclosures"
+url = "https://www.sec.gov/files/33-11138-fact-sheet.pdf"
 
 [[source]]
 key = "cftc-cot-notes"
 kind = "regulator"
-year = 2024
-title = "Commitments of Traders: explanatory notes"
+year = 2026
+title = "Commitments of Traders: release schedule"
 venue = "U.S. Commodity Futures Trading Commission"
-url = "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ExplanatoryNotes/index.htm"
+url = "https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm"
 
 [[source]]
 key = "finra-short-interest"
 kind = "regulator"
-year = 2024
-title = "Short interest reporting (FINRA Rule 4560)"
+year = 2026
+title = "Equity short interest reporting and data (FINRA Rule 4560)"
 venue = "FINRA"
 url = "https://www.finra.org/filing-reporting/short-interest"
+
+[[source]]
+key = "kim-tse-wald-2016"
+kind = "paper"
+authors = ["Abby Y. Kim", "Yiuman Tse", "John K. Wald"]
+year = 2016
+title = "Time series momentum and volatility scaling"
+venue = "Journal of Financial Markets 30: 103-124 (doi 10.1016/j.finmar.2016.05.003)"
+
+[[source]]
+key = "huang-et-al-2020"
+kind = "paper"
+authors = ["Dashan Huang", "Jiangyuan Li", "Liyao Wang", "Guofu Zhou"]
+year = 2020
+title = "Time series momentum: Is it there?"
+venue = "Journal of Financial Economics 135(3): 774-794"
+url = "https://core.ac.uk/download/287750773.pdf"
+
+[[source]]
+key = "jaconetti-kinniry-zilbering-2010"
+kind = "paper"
+authors = ["Colleen M. Jaconetti", "Francis M. Kinniry Jr.", "Yan Zilbering"]
+year = 2010
+title = "Best practices for portfolio rebalancing"
+venue = "Vanguard Research, July 2010"
+
+[[source]]
+key = "tuzun-2013"
+kind = "paper"
+authors = ["Tugkan Tuzun"]
+year = 2013
+title = "Are leveraged and inverse ETFs the new portfolio insurers?"
+venue = "Federal Reserve Board, Finance and Economics Discussion Series 2013-48"
+url = "https://www.federalreserve.gov/pubs/feds/2013/201348/201348pap.pdf"
+
+[[source]]
+key = "lou-2012"
+kind = "paper"
+authors = ["Dong Lou"]
+year = 2012
+title = "A flow-based explanation for return predictability"
+venue = "Review of Financial Studies 25(12): 3457-3489 (doi 10.1093/rfs/hhs103)"
+
+[[source]]
+key = "stambaugh-yu-yuan-2012"
+kind = "paper"
+authors = ["Robert F. Stambaugh", "Jianfeng Yu", "Yu Yuan"]
+year = 2012
+title = "The short of it: Investor sentiment and anomalies"
+venue = "Journal of Financial Economics 104(2): 288-302 (doi 10.1016/j.jfineco.2011.12.001)"
+
+[[source]]
+key = "dittmann-et-al-2025"
+kind = "paper"
+authors = ["Ingolf Dittmann", "Amy Yazhu Li", "Stefan Obernberger", "Jiaqi Zheng"]
+year = 2025
+title = "Equity-based compensation and the timing of share repurchases: The role of the corporate calendar"
+venue = "Journal of Accounting and Economics 80(1): 101798 (doi 10.1016/j.jacceco.2025.101798)"
+
+[[source]]
+key = "irs-buyback-excise-regs-2025"
+kind = "regulator"
+year = 2025
+title = "Excise tax on repurchase of corporate stock: final regulations (T.D. 10037, 90 FR 53144)"
+venue = "U.S. Internal Revenue Service and Department of the Treasury"
+
+[[source]]
+key = "kpmg-buyback-excise-2025"
+kind = "guide"
+year = 2025
+title = "Final regulations and guidance on the 1% excise tax on repurchases of corporate stock (21 November 2025)"
+venue = "KPMG TaxNewsFlash"
+url = "https://kpmg.com/us/en/taxnewsflash/news/2025/11/final-regulations-guidance-one-percent-excise-tax-repurchases-corporate-stock.html"
+
+[[source]]
+key = "alston-bird-repurchase-2008"
+kind = "guide"
+year = 2008
+title = "SEC adopts issuer stock repurchase amendments (securities law advisory)"
+venue = "Alston & Bird LLP (reprinted by FindLaw)"
+url = "https://corporate.findlaw.com/finance/sec-adopts-issuer-stock-repurchase-amendments.html"
+
+[[source]]
+key = "skadden-trading-plans-2022"
+kind = "guide"
+year = 2022
+title = "SEC amends rules for Rule 10b5-1 trading plans and adds new disclosure requirements (20 December 2022)"
+venue = "Skadden, Arps, Slate, Meagher & Flom LLP"
+url = "https://www.skadden.com/insights/publications/2022/12/sec-amends-rules-for-rule-10b51-trading-plans-and-adds-new-disclosure-requirement"
+
+[[source]]
+key = "bettis-coles-lemmon-2000"
+kind = "paper"
+authors = ["J. Carr Bettis", "Jeffrey L. Coles", "Michael L. Lemmon"]
+year = 2000
+title = "Corporate policies restricting trading by insiders"
+venue = "Journal of Financial Economics 57(2): 191-220 (doi 10.1016/S0304-405X(00)00055-6)"
+
+[[source]]
+key = "cme-cot"
+kind = "exchange"
+year = 2026
+title = "Commitment of Traders (QuikStrike tool page)"
+venue = "CME Group"
+url = "https://www.cmegroup.com/tools-information/quikstrike/commitment-of-traders.html"
+
+[[source]]
+key = "schwab-short-interest-2026"
+kind = "guide"
+authors = ["Will Daniel"]
+year = 2026
+title = "The short interest monitor explained"
+venue = "Charles Schwab, 13 May 2026"
+url = "https://workplace.schwab.com/story/short-interest-monitor"

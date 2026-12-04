@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["testing_an_edge"]
-sources = ["kelly-1956", "kaunitz-zhong-kreiner-2017"]
+sources = ["kelly-1956", "kaunitz-zhong-kreiner-2017", "thorp-2006"]
 
 [applies_when]
 text = "A decision to raise stakes or trust a model after a winning run."
@@ -38,6 +38,7 @@ calcs = ["wilson_interval", "breakeven_win_rate"]
 [trigger]
 expr = "raising_stakes and observed_lower < breakeven_win_rate"
 text = "Stakes go up while the record cannot rule out a losing win rate."
+basis = "No threshold: if the record cannot rule out a losing win rate, raising stakes risks the bankroll on noise. Growth-optimal staking is from [@kelly-1956] and [@thorp-2006]."
 
 [finding]
 pattern = "Raising stakes: {raising_stakes}. Lower bound of win rate: {observed_lower}. Break-even: {breakeven_win_rate}."

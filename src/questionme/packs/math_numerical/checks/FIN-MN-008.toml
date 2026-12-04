@@ -1,6 +1,6 @@
 id = "FIN-MN-008"
 title = "Money handled in binary floating point"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["numerical_methods"]
@@ -39,7 +39,7 @@ basis = "Binary floating point cannot represent most decimal fractions and equal
 pattern = "Equality tests on computed floats: {float_equality_comparisons}. Largest gap between float and exact decimal totals (cents): {reconciliation_error_cents}."
 
 [question]
-pattern = "Which totals must reconcile to the cent with the broker statement, so they can be kept in exact decimals?"
+pattern = "Which amounts must match the broker to the cent or the tick, so they can be kept in exact decimals or compared with a tolerance?"
 why_it_matters = "Binary floating point cannot represent most decimal fractions exactly; sums drift, equality tests fail unpredictably, and subtracting nearly equal numbers loses precision."
 
 [resolving_evidence]

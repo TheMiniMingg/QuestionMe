@@ -88,10 +88,15 @@ jobs:
       # No setup-uv here on purpose: the script installs uv itself, as on a new computer.
       - name: Install the latest release, the way the README says
         run: sh install.sh </dev/null
+      - name: Install main, then run it again with no version (it updates main, not the release)
+        run: |
+          QUESTIONME_VERSION=main sh install.sh </dev/null
+          sh install.sh </dev/null | tee "$RUNNER_TEMP/again.log"
+          grep -q "updates it from main" "$RUNNER_TEMP/again.log"
       - name: Install this commit over it (also checks that a second run updates)
         run: QUESTIONME_SOURCE="$GITHUB_WORKSPACE" sh install.sh </dev/null
       - name: The installed command runs
         run: |
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"
-          "$HOME/.local/bin/questionme" --version
+          "$HOME/.local/bin/questionme" --version | tee /dev/stderr | grep -q "installed from a local folder"
           "$HOME/.local/bin/questionme" info

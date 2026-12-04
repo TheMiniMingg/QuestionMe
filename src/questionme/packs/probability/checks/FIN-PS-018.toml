@@ -1,6 +1,6 @@
 id = "FIN-PS-018"
 title = "Statistically significant but too small to matter"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["inference_and_regression"]
@@ -20,7 +20,7 @@ description = "p-value of the effect, as reported or recomputed."
 fact = "effect_per_trade"
 type = "float"
 source = "tool"
-description = "Estimated effect per trade or per period, as a return."
+description = "Estimated effect per trade before trading costs, as a return; an effect measured per period is converted to per trade using the trades per period."
 
 [[context_needed]]
 fact = "cost_per_trade"

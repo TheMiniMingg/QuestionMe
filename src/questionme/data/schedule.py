@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from questionme.config.paths import DATA_DIR_ENV, data_dir
-from questionme.onboarding.install import LASTING_INSTALL_HINT
+from questionme.i18n import tr
+from questionme.onboarding.install import INSTALL_COMMAND
 
 LABEL = "io.questionme.backup"
 SYSTEMD_UNIT = "questionme-backup"
@@ -53,8 +54,15 @@ def questionme_command() -> tuple[list[str], list[str]]:
         resolved = str(Path(exe).resolve())
         if "/.cache/uv/" in resolved or "/uv/archive-" in resolved:
             warnings.append(
-                "questionme is running from a temporary uvx environment, so a scheduled job "
-                f"would stop working. {LASTING_INSTALL_HINT}"
+                tr(
+                    "questionme is running from a temporary uvx environment, so a scheduled job "
+                    "would stop working. {hint}",
+                    hint=tr(
+                        "Install it to a lasting place first, for example with `{command}` "
+                        "(or `uv sync` in a clone, then `uv run questionme setup`).",
+                        command=INSTALL_COMMAND,
+                    ),
+                )
             )
         return [resolved], warnings
     return [sys.executable, "-m", "questionme.interfaces.cli.app"], warnings
@@ -143,8 +151,11 @@ def install(
         return result
 
     result.warnings.append(
-        f"Scheduling is not supported on {plat} yet; run `questionme backup run --if-due` "
-        "from your own scheduler."
+        tr(
+            "Scheduling is not supported on {platform} yet; run "
+            "`questionme backup run --if-due` from your own scheduler.",
+            platform=plat,
+        )
     )
     return result
 

@@ -26,6 +26,7 @@ calcs = ["label_truncation"]
 [trigger]
 expr = "labels_in_collisions > 0"
 text = "Two or more labels look identical once cut."
+basis = "Design choice: one pair of labels that read the same after cutting is enough to cause a wrong choice."
 
 [finding]
 pattern = "Labels in collisions: {labels_in_collisions}."

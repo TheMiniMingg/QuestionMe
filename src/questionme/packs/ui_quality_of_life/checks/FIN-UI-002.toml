@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "low"
 kind = "data_quality"
 knowledge = ["honest_numbers"]
-sources = ["ehrenberg-1977"]
+sources = ["ehrenberg-1977", "cole-2015"]
 
 [applies_when]
 text = "Estimated figures on a screen or report (win rates, Sharpe ratios, forecasts)."
@@ -26,6 +26,7 @@ calcs = ["precision_check"]
 [trigger]
 expr = "max_excess_decimals >= 2"
 text = "An estimate shows two or more digits that are noise."
+basis = "Design choice: 2 or more digits of noise. Rounding to two effective digits is from [@ehrenberg-1977]."
 
 [finding]
 pattern = "Most excess decimals: {max_excess_decimals}."

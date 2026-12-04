@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["schedules_and_calendars"]
-sources = ["nyse-hours"]
+sources = ["nyse-hours", "nasdaq-trader-holidays"]
 
 [applies_when]
 text = "A weekday job that trades, scores or reports on market data."
@@ -32,6 +32,7 @@ calcs = ["schedule_audit"]
 [trigger]
 expr = "runs_on_closed_days > 0 and not job_checks_calendar"
 text = "The job fires on market holidays and nothing stops it acting on stale data."
+basis = "No threshold: one run on a closed day acts on stale data. Market holidays and early closes are from [@nyse-hours] and [@nasdaq-trader-holidays]."
 
 [finding]
 pattern = "Runs on closed days: {runs_on_closed_days}. Calendar check: {job_checks_calendar}."

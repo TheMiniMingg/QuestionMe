@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["equity_bridge"]
-sources = ["koller-goedhart-wessels-2020", "fasb-asc-842"]
+sources = ["damodaran-equity-bridge", "fasb-asc-842", "ifrs-16", "mauboussin-callahan-2023-wacc", "kpmg-leases-2026"]
 
 [applies_when]
 text = "A per-share value is derived from an enterprise value."
@@ -26,6 +26,7 @@ calcs = ["ev_bridge"]
 [trigger]
 expr = "omitted_claims_share > 0.05"
 text = "Claims left out exceed 5% of the reported equity value."
+basis = "Design choice: claims above 5% (0.05) of equity value change value per share by more than a typical rounding of a target price. Which claims sit ahead of shareholders is from [@damodaran-equity-bridge]."
 
 [finding]
 pattern = "Omitted claims as a share of reported equity value: {omitted_claims_share}."

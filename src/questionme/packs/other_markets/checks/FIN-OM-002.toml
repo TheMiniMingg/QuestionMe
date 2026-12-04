@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["odds_and_margins"]
-sources = ["strumbelj-2014", "levitt-2004"]
+sources = ["strumbelj-2014", "levitt-2004", "clarke-kovalchik-ingram-2017"]
 
 [applies_when]
 text = "A plan or record that includes multi-leg bets."
@@ -32,6 +32,7 @@ calcs = ["parlay_pricing", "implied_probability"]
 [trigger]
 expr = "uses_parlays and house_edge > 0.1"
 text = "The parlays carry a house edge above 10%."
+basis = "Design choice: a combined house edge above 10% (0.1) makes a positive expectation very unlikely. Margins compounding across legs follows from how the overround is built [@clarke-kovalchik-ingram-2017]."
 
 [finding]
 pattern = "Uses parlays: {uses_parlays}. House edge on the parlay: {house_edge}."

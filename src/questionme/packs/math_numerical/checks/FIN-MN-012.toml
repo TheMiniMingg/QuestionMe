@@ -1,6 +1,6 @@
 id = "FIN-MN-012"
 title = "A first-order approximation used for a large move"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["calculus_and_approximation", "rates_and_time_value"]
@@ -39,7 +39,7 @@ basis = "First-order Taylor approximations fail for large moves [@apostol-1969] 
 pattern = "At the largest move used, the first-order estimate misses full revaluation by {approximation_error_share} of the result, and no second-order term is included."
 
 [question]
-pattern = "Are the moves used here as large as the ones you actually worry about, or should bigger ones be added?"
+pattern = "For the moves you worry about most, is an estimate that misses full revaluation by this much close enough to act on?"
 why_it_matters = "A Taylor expansion is accurate only near where it is taken; for large moves convexity and gamma dominate, so duration-only or delta-only estimates misstate losses, usually understating them for short-option books."
 
 [resolving_evidence]

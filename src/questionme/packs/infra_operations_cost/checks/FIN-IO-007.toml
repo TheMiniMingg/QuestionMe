@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["reliability"]
-sources = ["brooker-retries", "nygard-2018"]
+sources = ["brooker-retries", "brooker-backoff-2015", "ulrich-sre-cascading"]
 
 [applies_when]
 text = "Services or jobs that retry calls to each other or to a provider."
@@ -32,6 +32,7 @@ calcs = ["retry_amplification"]
 [trigger]
 expr = "worst_case_multiplier >= 8 and not has_backoff_and_jitter"
 text = "A failure at the bottom can be retried eight or more times over, without backoff."
+basis = "Design choice: 8 or more attempts for one failure is the point where retries can overwhelm a struggling dependency. Retry amplification and backoff are from [@brooker-retries] and [@ulrich-sre-cascading]."
 
 [finding]
 pattern = "Worst-case attempts per call: {worst_case_multiplier}. Backoff with jitter: {has_backoff_and_jitter}."

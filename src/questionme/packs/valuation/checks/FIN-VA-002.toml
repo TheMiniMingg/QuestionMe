@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["discounted_cash_flow"]
-sources = ["gordon-1962", "damodaran-2012"]
+sources = ["gordon-1962", "damodaran-terminal-value", "mauboussin-callahan-2026-cap"]
 
 [applies_when]
 text = "A DCF uses a perpetual growth rate."
@@ -32,6 +32,7 @@ calcs = ["dcf_value"]
 [trigger]
 expr = "terminal_growth > 0.04 or discount_rate - terminal_growth < 0.03"
 text = "Perpetual growth above 4%, or within 3 points of the discount rate."
+basis = "Design choice: 4% (0.04) is a conservative ceiling for long-run nominal growth, and a gap under 3 points (0.03) between the discount rate and growth makes the value very sensitive to either input. Capping stable growth at the economy's growth rate, proxied by the risk-free rate, is from [@damodaran-terminal-value]; a practitioner guide warns that growth well above inflation already overstates value [@mauboussin-callahan-2026-cap]."
 
 [finding]
 pattern = "Terminal growth: {terminal_growth}. Discount rate: {discount_rate}."

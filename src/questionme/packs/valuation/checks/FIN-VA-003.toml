@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["discounted_cash_flow"]
-sources = ["damodaran-2012"]
+sources = ["dechow-sloan-soliman-2004", "lettau-wachter-2007"]
 
 [applies_when]
 text = "A position rests on a DCF value for a long-duration business."
@@ -32,6 +32,7 @@ calcs = ["dcf_sensitivity"]
 [trigger]
 expr = "change_rate_up < -0.15 and not thesis_mentions_rates"
 text = "A one-point rise in the discount rate cuts the value by more than 15% and the thesis is silent on rates."
+basis = "Design choice: a value that falls more than 15% (0.15) when the discount rate rises one point is rate-sensitive enough that the thesis should say why rates will not matter. That long-duration equity moves more with discount rates is from [@dechow-sloan-soliman-2004] and [@lettau-wachter-2007]."
 
 [finding]
 pattern = "Value change for a one-point rise in the discount rate: {change_rate_up}. Thesis mentions rates: {thesis_mentions_rates}."

@@ -39,15 +39,16 @@ Set these before `sh` to change what it does:
 
 | Setting | What it does |
 | --- | --- |
-| `QUESTIONME_VERSION=v0.1.2` | installs that release tag (or a branch or commit) instead of the latest release |
+| `QUESTIONME_VERSION=v0.1.2` | installs that release tag (or a branch or commit) instead of the latest release (or of `main`, when your copy came from `main`) |
 | `QUESTIONME_NO_SETUP=1` | installs only; run `questionme setup` yourself later |
 | `QUESTIONME_SOURCE=<path or URL>` | installs from a local clone or another source archive |
 
 For example: `curl -LsSf .../install.sh | QUESTIONME_VERSION=v0.1.2 sh`.
 
 The guides in the repository describe `main`, which can be ahead of the latest release. If a
-setting or command they describe is missing from yours (`questionme --version` says which
-you have), install `main` with `QUESTIONME_VERSION=main`, or wait for the next release.
+setting or command they describe is missing from yours (`questionme --version` says the
+version and where it was installed from), install `main` with `QUESTIONME_VERSION=main`, or
+wait for the next release.
 
 ### Read it before you run it
 
@@ -115,9 +116,10 @@ Things to know about WSL (not yet tested there, so tell us what you find):
 ## Updating
 
 Run the one-line install again. It replaces the installed version with the latest release,
-and setup skips everything that is already done. With uv directly, run the same
-`uv tool install` command with the new tag. Your questions, answers and settings stay in
-your data folder and are not touched.
+or with the newest `main` when your copy came from `main` (a release is older than `main`;
+`QUESTIONME_VERSION=<tag>` moves you to one). Setup skips everything that is already done.
+With uv directly, run the same `uv tool install` command with the new tag. Your questions,
+answers and settings stay in your data folder and are not touched.
 
 ## Uninstalling
 

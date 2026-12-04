@@ -5,14 +5,7 @@ authors = ["Aswath Damodaran"]
 year = 2012
 title = "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset (3rd edition)"
 venue = "Wiley"
-
-[[source]]
-key = "koller-goedhart-wessels-2020"
-kind = "book"
-authors = ["Tim Koller", "Marc Goedhart", "David Wessels"]
-year = 2020
-title = "Valuation: Measuring and Managing the Value of Companies (7th edition)"
-venue = "Wiley"
+url = "https://pages.stern.nyu.edu/~adamodar/pdfiles/val3ed/c33.pdf"
 
 [[source]]
 key = "gordon-1962"
@@ -61,3 +54,201 @@ year = 2016
 title = "ASC 842 Leases (ASU 2016-02)"
 venue = "Financial Accounting Standards Board"
 url = "https://asc.fasb.org/842"
+
+[[source]]
+key = "damodaran-terminal-value"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2019
+title = "Terminal value (presentation slides)"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/pdfiles/country/TerminalValue.pdf"
+
+[[source]]
+key = "damodaran-dcf-myths-2016"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2016
+title = "DCF myths (CFA Institute presentation)"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/pdfiles/country/DCFmythsCFA2016.pdf"
+
+[[source]]
+key = "damodaran-valuation-slides-2023"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2023
+title = "Valuation, spring 2023, session 6 slides (risk-free rates, betas and the cost of capital)"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/podcasts/valspr23/session6slides.pdf"
+
+[[source]]
+key = "damodaran-wacc-weights"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2012
+title = "Valuation questions: book value or market value weights in the cost of capital?"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/a13.htm"
+
+[[source]]
+key = "damodaran-equity-bridge"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2021
+title = "Valuation, spring 2021, session 11 slides (from firm value to equity value per share)"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/podcasts/valspr21/session11slides.pdf"
+
+[[source]]
+key = "goedhart-wessels-2005"
+kind = "guide"
+authors = ["Marc Goedhart", "David Wessels"]
+year = 2005
+title = "The right role for multiples in valuation"
+venue = "McKinsey on Finance"
+url = "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/the-right-role-for-multiples-in-valuation"
+
+[[source]]
+key = "wessels-koller-goedhart-2025"
+kind = "guide"
+authors = ["David Wessels", "Tim Koller", "Marc Goedhart"]
+year = 2025
+title = "How to value cyclical companies"
+venue = "McKinsey & Company, 21 October 2025"
+url = "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/how-to-value-cyclical-companies"
+
+[[source]]
+key = "dechow-sloan-soliman-2004"
+kind = "paper"
+authors = ["Patricia M. Dechow", "Richard G. Sloan", "Mark T. Soliman"]
+year = 2004
+title = "Implied equity duration: A new measure of equity risk"
+venue = "Review of Accounting Studies 9(2-3): 197-228"
+
+[[source]]
+key = "ias-33"
+kind = "regulator"
+year = 2003
+title = "IAS 33 Earnings per Share (paragraphs 36, 45-47 and 49: options, warrants and convertibles in diluted earnings per share)"
+venue = "International Accounting Standards Board"
+url = "https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2021/issued/ias33.html"
+
+[[source]]
+key = "ifrs-16"
+kind = "regulator"
+year = 2016
+title = "IFRS 16 Leases (standard summary)"
+venue = "International Accounting Standards Board"
+url = "https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/"
+
+[[source]]
+key = "penman-2013"
+kind = "book"
+authors = ["Stephen H. Penman"]
+year = 2013
+title = "Financial Statement Analysis and Security Valuation (5th edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "mauboussin-callahan-2023-wacc"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2023
+title = "Cost of Capital"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 15 February 2023"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_costofcapital.pdf"
+
+[[source]]
+key = "mauboussin-callahan-2021-dcf"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2021
+title = "Everything Is a DCF Model"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 3 August 2021"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_everythingisadcfmodel_us.pdf"
+
+[[source]]
+key = "mauboussin-callahan-2026-cap"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2026
+title = "Competitive Advantage Period: The Neglected Value Driver"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 14 April 2026"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_theneglectedvaluedriver_ltr.pdf"
+
+[[source]]
+key = "mauboussin-callahan-2024-multiples"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2024
+title = "Valuation Multiples"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 23 April 2024"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_valuationmultiples.pdf"
+
+[[source]]
+key = "lettau-wachter-2007"
+kind = "paper"
+authors = ["Martin Lettau", "Jessica A. Wachter"]
+year = 2007
+title = "Why is long-horizon equity less risky? A duration-based explanation of the value premium"
+venue = "Journal of Finance 62(1): 55-92 (working paper read: NBER w11144, 2005)"
+url = "https://www.nber.org/system/files/working_papers/w11144/w11144.pdf"
+
+[[source]]
+key = "mauboussin-callahan-2022-roic"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2022
+title = "Return on Invested Capital"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 6 October 2022"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_returnoninvestedcapital.pdf"
+
+[[source]]
+key = "mauboussin-callahan-2020-growth"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2020
+title = "The Math of Value and Growth"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 9 June 2020"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_themathofvalueandgrowth.pdf"
+
+[[source]]
+key = "frc-discount-rates-2022"
+kind = "regulator"
+year = 2022
+title = "Thematic Review: Discount Rates"
+venue = "Financial Reporting Council (UK), May 2022"
+url = "https://media.frc.org.uk/documents/Discount_Rates.pdf"
+
+[[source]]
+key = "pwc-inflation-2022"
+kind = "guide"
+year = 2022
+title = "Navigating IFRS Accounting Standards in periods of rising inflation (In depth INT2022-12)"
+venue = "PwC, 14 October 2022"
+url = "https://www.pwc.at/de/newsletter/ifrs/in-brief-in-depth/2022/in-depth-2022-10-navigating-ifrs-standards-in-periods-of-rising-inflation.pdf"
+
+[[source]]
+key = "deloitte-eps-roadmap"
+kind = "guide"
+year = 2026
+title = "Roadmap: Earnings per Share, section 4.2 Treasury Stock Method (reproduces ASC 260-10-45-21A to 45-25)"
+venue = "Deloitte"
+url = "https://dart.deloitte.com/USDART/home/codification/presentation/asc260-10/roadmap-earnings-per-share/chapter-4-diluted-eps/4-2-treasury-stock-method"
+
+[[source]]
+key = "kpmg-eps-2026"
+kind = "guide"
+year = 2026
+title = "Handbook: Earnings per share"
+venue = "KPMG LLP, September 2026"
+url = "https://kpmg.com/kpmg-us/content/dam/kpmg/frv/pdf/2026/earnings-per-share.pdf"
+
+[[source]]
+key = "kpmg-leases-2026"
+kind = "guide"
+year = 2026
+title = "Handbook: Leases (US GAAP, ASC 842)"
+venue = "KPMG LLP, August 2026"
+url = "https://kpmg.com/kpmg-us/content/dam/kpmg/frv/pdf/2026/handbook-leases.pdf"

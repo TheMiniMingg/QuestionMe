@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["wash_sales_and_lots"]
-sources = ["irs-pub-550", "irs-rev-rul-2008-5"]
+sources = ["investor-gov-wash-sales", "irs-rev-rul-2008-5"]
 
 [applies_when]
 text = "A plan or tax estimate counts a realised loss on a security."
@@ -32,6 +32,7 @@ calcs = ["wash_sale_scan"]
 [trigger]
 expr = "loss_counted_in_plan and disallowed_share > 0"
 text = "The plan counts a loss that a nearby repurchase disallows in part or in full."
+basis = "No threshold: any disallowed loss counted in the plan overstates the tax benefit. The wash-sale rule is from [@investor-gov-wash-sales] and [@irs-rev-rul-2008-5]."
 
 [finding]
 pattern = "Loss counted: {loss_counted_in_plan}. Share disallowed: {disallowed_share}."

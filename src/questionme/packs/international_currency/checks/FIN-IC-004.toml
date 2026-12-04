@@ -32,6 +32,7 @@ calcs = ["currency_exposure"]
 [trigger]
 expr = "abs(operating_income_change) > 0.1 and not thesis_mentions_currency"
 text = "A 10% currency move changes operating income by over 10% and the thesis is silent on currency."
+basis = "Design choice: a 10% currency move changing operating income by more than 10% (0.1) is a material exposure. How pricing and hedges shape exposure is from [@bartram-brown-minton-2010]."
 
 [finding]
 pattern = "Operating income change for a 10% stronger reporting currency: {operating_income_change}. Thesis mentions currency: {thesis_mentions_currency}."

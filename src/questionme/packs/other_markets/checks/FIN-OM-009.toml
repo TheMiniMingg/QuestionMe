@@ -26,6 +26,7 @@ calcs = ["perp_liquidation_price", "realised_volatility"]
 [trigger]
 expr = "touch_probability > 0.1"
 text = "There is more than a one-in-ten chance of touching the liquidation price while the position is held."
+basis = "Design choice: more than a one-in-ten (0.1) chance of liquidation over the holding period is too high to leave unplanned."
 
 [finding]
 pattern = "Chance of touching liquidation: {touch_probability}."

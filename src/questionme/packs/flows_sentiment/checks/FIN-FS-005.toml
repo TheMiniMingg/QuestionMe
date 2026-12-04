@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
-sources = ["cheng-madhavan-2009"]
+sources = ["cheng-madhavan-2009", "tuzun-2013"]
 
 [applies_when]
 text = "Orders placed near the close in an index or stock with large leveraged or inverse ETFs on it."
@@ -32,6 +32,7 @@ calcs = ["leveraged_etf_rebalance_flow"]
 [trigger]
 expr = "trades_near_close and days_of_volume > 0.05"
 text = "The strategy trades at the close and leveraged ETF rebalancing on a big day exceeds 5% of daily volume."
+basis = "Design choice: leveraged ETF rebalancing above 5% (0.05) of daily volume at the close is enough to move the closing price. The size and direction of the flow are from [@cheng-madhavan-2009] and [@tuzun-2013]."
 
 [finding]
 pattern = "Trades near the close: {trades_near_close}. Leveraged ETF flow on a large-move day, days of volume: {days_of_volume}."

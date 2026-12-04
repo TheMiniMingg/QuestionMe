@@ -374,3 +374,30 @@ authors = ["Gurdip Bakshi", "Nikunj Kapadia"]
 year = 2003
 title = "Delta-hedged gains and the negative market volatility risk premium"
 venue = "Review of Financial Studies 16(2): 527-566"
+
+[[source]]
+key = "hentschel-2003"
+kind = "paper"
+authors = ["Ludger Hentschel"]
+year = 2003
+title = "Errors in implied volatility estimation"
+venue = "Journal of Financial and Quantitative Analysis 38(4): 779-810"
+url = "https://ideas.repec.org/a/cup/jfinqa/v38y2003i04p779-810_00.html"
+
+[[source]]
+key = "wallmeier-2024"
+kind = "paper"
+authors = ["Martin Wallmeier"]
+year = 2024
+title = "Quality issues of implied volatilities of index and stock options in the OptionMetrics IvyDB database"
+venue = "Journal of Futures Markets 44(5): 854-875"
+url = "https://econpapers.repec.org/RePEc:wly:jfutmk:v:44:y:2024:i:5:p:854-875"
+
+[[source]]
+key = "boyle-byoun-park-2002"
+kind = "paper"
+authors = ["Phelim P. Boyle", "Soku Byoun", "Hun Y. Park"]
+year = 2002
+title = "The lead-lag relation between spot and option markets and implied volatility in option prices"
+venue = "Research in Finance 19 (Emerald)"
+url = "https://doi.org/10.1016/S0196-3821(02)19012-5"

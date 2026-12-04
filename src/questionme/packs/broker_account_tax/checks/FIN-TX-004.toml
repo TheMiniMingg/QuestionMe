@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["holding_periods"]
-sources = ["irs-pub-550"]
+sources = ["vanguard-qualified-dividends", "fidelity-qualified-dividends"]
 
 [applies_when]
 text = "A trade bought around an ex-dividend date with the dividend as part of its return."
@@ -32,6 +32,7 @@ calcs = ["qualified_dividend_test"]
 [trigger]
 expr = "plan_assumes_qualified_rate and not qualifies"
 text = "The return assumes the qualified rate but the planned holding is too short."
+basis = "No threshold: the qualified rate needs the holding period. The 61-day rule is from [@vanguard-qualified-dividends] and [@fidelity-qualified-dividends]."
 
 [finding]
 pattern = "Assumes qualified rate: {plan_assumes_qualified_rate}. Holding qualifies: {qualifies}."

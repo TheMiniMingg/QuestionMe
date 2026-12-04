@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
-sources = ["perold-sharpe-1988"]
+sources = ["perold-sharpe-1988", "jaconetti-kinniry-zilbering-2010"]
 
 [applies_when]
 text = "A position in broad equities or bonds held into a month or quarter end after a large move."
@@ -38,6 +38,7 @@ calcs = ["rebalance_flow"]
 [trigger]
 expr = "days_to_period_end <= 5 and rebalance_flow_against_position and days_of_volume > 0.1"
 text = "Within five days of period end, fixed-weight funds must trade against the position, sized over a tenth of a day's volume."
+basis = "Design choice: within 5 days of period end, with rebalancing flow above 10% (0.1) of a day's volume. That fixed-weight funds trade against the move is from [@perold-sharpe-1988] and [@jaconetti-kinniry-zilbering-2010]."
 
 [finding]
 pattern = "Days to period end: {days_to_period_end}. Flow against the position: {rebalance_flow_against_position}. Flow in days of volume: {days_of_volume}."

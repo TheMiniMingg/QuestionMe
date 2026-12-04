@@ -1,6 +1,6 @@
 id = "FIN-CR-004"
 title = "No alternative or do-nothing comparison"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "alternative"
 knowledge = ["assumptions"]
@@ -37,7 +37,7 @@ basis = "Inside-view plans without a reference class are systematically optimist
 pattern = "The decision is compared with {alternatives_considered} alternatives. Outside-view base rate checked: {reference_class_checked}."
 
 [question]
-pattern = "Was doing nothing, or a simpler way to express the same view, considered and rejected for a reason that is not written down?"
+pattern = "Set against doing nothing, a simpler way to express the same view, and how similar past decisions turned out, what makes this one worth doing?"
 why_it_matters = "Plans judged only on their own details are systematically optimistic; a reference class corrects much of that."
 
 [resolving_evidence]

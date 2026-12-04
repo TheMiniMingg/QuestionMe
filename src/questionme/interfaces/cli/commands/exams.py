@@ -55,6 +55,19 @@ def _exam_packs(only: list[str] | None) -> list[Any]:
     return packs
 
 
+def _passed_domains(choice: Any) -> set[Any]:
+    """Domains whose exam this exact review model has passed (the review's own match)."""
+    from questionme.review.loop import is_version_of
+    from questionme.store import Store
+
+    with Store.open() as store:
+        return {
+            r.domain
+            for r in store.exam_results.find(provider=choice.provider.value)
+            if r.passed and is_version_of(r.model, choice.model)
+        }
+
+
 @app.callback()
 def status(ctx: typer.Context) -> None:
     """Show, for your review model, which domains' exams it has passed."""
@@ -143,7 +156,8 @@ class _GatedProvider:
 @app.command("run")
 def run(
     pack: Annotated[
-        list[str] | None, typer.Argument(help="Pack ids to examine (default: every exam).")
+        list[str] | None,
+        typer.Argument(help="Pack ids to examine (default: the exams not passed yet)."),
     ] = None,
     items: Annotated[
         int | None,
@@ -155,12 +169,19 @@ def run(
     ] = None,
     seed: Annotated[int | None, typer.Option(help="Seed for the generated items.")] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask before starting.")] = False,
+    every: Annotated[
+        bool,
+        typer.Option("--all", help="Take every exam again, including the ones already passed."),
+    ] = False,
 ) -> None:
-    """Run exams against your review model and save the results."""
+    """Run exams against your review model and save the results.
+
+    Without pack ids it takes the exams your review model has not passed yet."""
     import asyncio
     import secrets as _random
 
     from questionme.config.secrets import SecretStore
+    from questionme.exams.framework import NO_ANSWER
     from questionme.exams.runner import ExamRunAborted, run_exam
     from questionme.models.base import ModelError
     from questionme.models.registry import build_client, build_provider
@@ -169,6 +190,26 @@ def run(
 
     settings, choice = _review_choice()
     packs = _exam_packs(pack)
+    if not pack and not every:
+        passed = _passed_domains(choice)
+        left = [p for p in packs if p.domain not in passed]
+        if not left:
+            typer.echo(
+                tr(
+                    "{model} has passed every exam. `questionme exams run --all` takes them again.",
+                    model=f"{choice.provider.value} {choice.model}",
+                )
+            )
+            return
+        if len(left) < len(packs):
+            typer.echo(
+                tr(
+                    "Skipping the {count} exam(s) this model has passed "
+                    "(`--all` takes them again).",
+                    count=len(packs) - len(left),
+                )
+            )
+        packs = left
     total = sum(items or p.exam().items_per_run for p in packs)
     typer.echo(
         tr(
@@ -189,6 +230,7 @@ def run(
         typer.echo(f"{exc}\n" + tr("Run `questionme setup` to add the key."), err=True)
         raise typer.Exit(code=2) from exc
     failed = 0
+    unreadable = asked = 0
     answered: set[str] = set()
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
@@ -215,6 +257,11 @@ def run(
                 f"  {p.id:<24} "
                 + tr("{result}. Cost {cost}", result=_result_line(result), cost=f"${spent:.2f}")
             )
+            lost = sum(g.detail == NO_ANSWER for g in done.grades)
+            unreadable += lost
+            asked += len(done.grades)
+            if lost:
+                typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
         spent = client.ledger.recorded_since(run_started)
     typer.echo(
         "\n"
@@ -224,6 +271,17 @@ def run(
             seed=run_seed,
         )
     )
+    if asked and unreadable * 2 >= asked:
+        typer.echo(
+            tr(
+                "{unreadable} of {asked} answers could not be read: the model did not reply in "
+                "the JSON format asked for. A model or server without JSON output cannot pass; "
+                "a model that supports structured output can (docs/models-and-data.md).",
+                unreadable=unreadable,
+                asked=asked,
+            ),
+            err=True,
+        )
     from questionme.interfaces.cli.commands.setup import answered_as_note
 
     for name in sorted(answered):

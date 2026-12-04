@@ -4,7 +4,7 @@ version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["growth_and_runway"]
-sources = ["fasb-asc-205-40"]
+sources = ["fasb-asc-205-40", "illuzzi-2015"]
 
 [applies_when]
 text = "A position in a company that is burning cash."
@@ -38,6 +38,7 @@ calcs = ["cash_runway"]
 [trigger]
 expr = "average_burn > 0 and (months_of_runway < 12 or months_of_runway < holding_horizon_months)"
 text = "Less than a year of cash, or less cash runway than the intended holding period."
+basis = "12 months matches the one-year horizon of the going-concern assessment [@fasb-asc-205-40] [@illuzzi-2015]; a runway shorter than the intended holding period is a design choice, since the holder needs the company to last that long."
 
 [finding]
 pattern = "Months of runway at the recent burn: {months_of_runway}. Intended holding period: {holding_horizon_months} months."

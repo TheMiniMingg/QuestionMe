@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["stock_pay_and_dilution", "adjusted_earnings"]
-sources = ["fasb-asc-718", "sec-non-gaap-cdi"]
+sources = ["fasb-asc-718", "sec-non-gaap-cdi", "damodaran-sbc-2014"]
 
 [applies_when]
 text = "A thesis or valuation relies on earnings, cash flow or a margin for a company that pays staff in stock."
@@ -38,6 +38,7 @@ calcs = ["sbc_dilution", "adjusted_vs_reported"]
 [trigger]
 expr = "metric_adds_back_sbc and (sbc_share_of_fcf > 0.2 or net_dilution_per_year > 0.02)"
 text = "The thesis metric adds back stock-based pay that is over 20% of free cash flow or dilutes holders over 2% a year."
+basis = "Design choice: stock pay above 20% (0.2) of free cash flow, or net dilution above 2% (0.02) a year, is large enough to move value per share. That stock pay is a real cost, so adding it back overstates earnings, is from [@fasb-asc-718] and [@damodaran-sbc-2014]."
 
 [finding]
 pattern = "Thesis metric adds back stock-based pay: {metric_adds_back_sbc}. Stock-based pay / free cash flow: {sbc_share_of_fcf}. Net dilution per year: {net_dilution_per_year}."

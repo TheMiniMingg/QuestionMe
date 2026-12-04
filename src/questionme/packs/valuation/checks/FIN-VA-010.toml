@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["cost_of_capital"]
-sources = ["koller-goedhart-wessels-2020"]
+sources = ["damodaran-2012", "wessels-koller-goedhart-2025"]
 
 [applies_when]
 text = "A position is justified by a target price."
@@ -32,6 +32,7 @@ calcs = ["scenario_value"]
 [trigger]
 expr = "scenario_count < 2 and target_upside > 0.15"
 text = "One target, more than 15% above the price, and no scenarios."
+basis = "Design choice: a target more than 15% (0.15) above the price with fewer than 2 scenarios is a strong claim with no range around it. Valuing several scenarios to see the range is from [@damodaran-2012, ch. 33] and [@wessels-koller-goedhart-2025]."
 
 [finding]
 pattern = "Scenarios in the thesis: {scenario_count}. Upside to the target: {target_upside}."

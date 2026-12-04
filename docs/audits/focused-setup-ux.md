@@ -50,7 +50,7 @@ Severity is the impact on a user before the fix.
 | 8 | Medium | Scheduler (Linux) | On a Linux without systemd (WSL 1, many containers), setup ended in a traceback: `systemctl` was not found and the error was not caught. Found in the audit of the fixes. | A missing or hanging program is a failed step with its own fix ("run `questionme schedule tick` every 5 minutes another way, cron for example"); setup carries on. |
 | 9 | Low | Doctor | For an OpenAI-compatible API with no key, doctor said "fine if the server needs none" even for a hosted API, where every call fails. | A server that is not on this computer or its network with no key is a failure naming its host; a local one (Ollama, LM Studio, LAN) is fine. |
 | 10 | Low | Delivery | Targets were shown by their full locator (`file:/Users/.../backtest-repo`) in notification subtitles, the digest, the web page and the review header. | A short name: the name you gave, else a folder's or file's own name, a site's host and last path part. The review view still carries the full locator. |
-| 11 | Low | Terminal | `questionme questions` showed no labels and not which project a question is about, so questions from several projects could not be told apart. The README promises labelled questions. | A label line under each question: categories, topics and "about <project>". Web page cards say "About: <project>". |
+| 11 | Low | Terminal | `questionme questions` showed no topics and not which project a question is about, so questions from several projects could not be told apart. The README promises labelled questions. | The label line (#57 added its categories meanwhile) also lists the topics and "about <project>". Web page cards say "About: <project>". |
 | 12 | Low | Delivery | The digest notification's subtitle was cut at 120 characters with no ellipsis. | Cut with an ellipsis like every other notification text. |
 | 13 | Low | Docs | `docs/pr-check.md` and `docs/schedule.md` still used workstream names (W8 to W11) and said "a full commit SHA until tags exist" and "The scheduler (W10) will run the import" (it does not). | Reworded to what is true now. |
 
@@ -62,4 +62,60 @@ Severity is the impact on a user before the fix.
   "Background Items Added" notice (it may name python3, which is QuestionMe's scheduler),
   the notification permission prompt, a keychain prompt after a uv Python upgrade, and
   privacy prompts if a reviewed folder sits in Documents, Desktop or iCloud Drive.
-- Private repo: see below.
+
+### Private repo (questionme-mingstreet, PR #8)
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| P1 | Medium | `settings apply` refused once `questionme setup` had written settings, and `--force` replaced the whole file, dropping what setup added: the Mingstreet connection, providers, the SEC EDGAR contact, backups. | `apply` replaces only what the template sets and keeps the rest; `--force` still replaces everything. |
+| P2 | Medium | The Quick start ran `uv run questionme setup` inside the private repo, which pointed Claude and the scheduler at that repo's pinned copy: a second install beside the one the public installer makes. | Install with the public one-liner first; the README says not to run setup in the private repo. |
+| P3 | Low | The README named pin `3145326` while `pyproject.toml` pinned `c35760c`. | Corrected. |
+
+## Pass 2
+
+Pass 2 started from main with pass 1 merged (`be8bdec`), and was rebased onto #60 and #65, in new home folders again, and
+walked the same ground in a different order: install `main`, install again, setup against
+the fake server, exams, a review with and without passed exams, Claude over MCP, the web
+page in Chromium, the PR check, the private repo's `settings apply` on top of that setup,
+and the uninstall steps.
+
+### Pass 1 fixes, checked again
+
+All hold on merged main: a tap on the web page saves (303, flash shown, the request carries
+the page's own origin); a review with no passed exam names the skipped topics and what to
+run; `questions` shows labels and "about <project>"; with no systemd bus, setup names the
+real error and its fix and doctor says the agent is not loaded; private `settings apply`
+keeps the Mingstreet connection.
+
+### Checked and working
+
+- 107 commands and flags in the README and guides exist (the guides grew since pass 1).
+- The installer with `QUESTIONME_VERSION=main`, again with no version, then with
+  `QUESTIONME_SOURCE`; shellcheck is clean.
+- Over MCP: `list_questions`, `respond` with the confirm form, `review_target`, `get_review`.
+- `pr-check run --diff` offline with the mock, `digest --now`, `open`, numbered `respond`.
+- The uninstall steps in `docs/install.md` remove the scheduler's units, the Claude Code
+  entry and the command, and keep the data folder.
+- Data written by v0.1.2 opens on main.
+
+### Fixed
+
+| # | Sev | Area | Finding | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | High | Private repo | After setup from `main`, `settings apply` in the private repo stopped with a traceback: its pinned QuestionMe (`c35760c`) does not know `question_style`, which setup on main now writes. The first real run follows exactly this path. | Private PR: `apply` keeps settings its pinned copy does not know, and says which; the pin moves to main with these fixes. |
+| 2 | Medium | Installer | Run again to update, as `docs/install.md` says, the installer moved a `main` install back to the latest release (v0.1.2), which is older; settings that main wrote then stop loading. | When the installed copy came from `main`, running it again updates `main`; `QUESTIONME_VERSION=<tag>` moves to a release. CI runs it. |
+| 3 | Medium | Exams | Setup asks "Take the exams now? N questions", counting only the exams not passed yet, and then ran every exam, passed ones included (up to 435 calls). `questionme exams run`, which doctor and the review's hint suggest, did the same. | The model-layer audit (#60) fixed setup meanwhile by naming the exams to take. Here `exams run` without pack ids takes only the exams this model has not passed; `--all` takes every one again. |
+| 4 | Medium | Exams | A model or server that does not return the JSON asked for (some local models) scored 0 on every exam, shown only as "not passed (0/5)", and doctor kept saying "questionme exams run". | The run counts answers it could not read and says what that means. Doctor tells "took N exams so far and passed none" apart from "not taken", and shows partial passes as "N of 31 domains". |
+| 5 | Low | Doctor | Nothing said that QuestionMe reviews nothing on its own until it is pointed at something (MiniMe asked). | A Watching line: Mingstreet and the watched targets, or "nothing, so it reviews only what you ask it to" with `questionme watch`. The README says how to watch several things. |
+| 6 | Low | Version | `questionme --version` said 0.1.2 for both the release and `main` (main keeps the number until the next release), so nobody could tell which was installed. | It adds where it came from: `main`, a tag, a commit or a local folder. |
+
+### Logged, not changed
+
+- No dollar estimate before the exams (435 calls, about 2,800 characters of question each;
+  the spend caps apply). Since #60, `exams run` shows the month's spend against the cap
+  before it starts and each exam's cost as it finishes; output length decides most of the
+  cost, and the first real run will measure it.
+- A review before any exam passes still reads the target and may ask a clarifying question,
+  which needs no exam by design; its coverage line now says why nothing else was asked.
+- The page `questionme open` starts keeps running after an uninstall until its 30-minute
+  idle stop.

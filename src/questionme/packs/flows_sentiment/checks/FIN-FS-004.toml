@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["buybacks"]
-sources = ["sec-rule-10b5-1-2022"]
+sources = ["sec-rule-10b5-1-2022", "bettis-coles-lemmon-2000", "dittmann-et-al-2025"]
 
 [applies_when]
 text = "A thesis counts on company buybacks to support the stock."
@@ -38,6 +38,7 @@ calcs = ["buyback_blackout"]
 [trigger]
 expr = "relies_on_buybacks and in_blackout and not has_preset_plan"
 text = "The thesis counts on buybacks while the company is likely in its blackout with no pre-set plan."
+basis = "No threshold: the question is whether buying support is assumed while it is least likely. Blackout periods are from [@bettis-coles-lemmon-2000] and [@dittmann-et-al-2025]; plans that keep buying through them from [@sec-rule-10b5-1-2022]."
 
 [finding]
 pattern = "Thesis relies on buybacks: {relies_on_buybacks}. In blackout: {in_blackout}. Pre-set plan: {has_preset_plan}."

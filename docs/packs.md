@@ -142,7 +142,7 @@ maps each name to a tested function. Wave 1 needs these:
 
 ## Wave 1 packs
 
-### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.3.0`, domain 0)
+### Core reasoning: logic, edge cases and assumptions (`core_reasoning@0.4.0`, domain 0)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -154,7 +154,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-CR-006 | medium | assumption | No condition would show the plan is wrong |
 | FIN-CR-007 | medium | logic_flaw | A thesis needs several things to all go right |
 
-### Probability, statistics, econometrics and data analysis (`probability@0.4.0`, domain 1)
+### Probability, statistics, econometrics and data analysis (`probability@0.5.0`, domain 1)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -184,7 +184,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-PS-024 | high | logic_flaw | A positive-expectancy bet that still shrinks capital |
 | FIN-PS-025 | high | edge_case | Size raised after losses (martingale betting) |
 
-### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.3.0`, domain 2)
+### Stochastic calculus, derivatives pricing, financial engineering and trade design (`derivatives@0.4.0`, domain 2)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -195,7 +195,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DV-005 | high | logic_flaw | European formula used for an American option where it matters |
 | FIN-DV-006 | medium | logic_flaw | Risk-neutral odds presented as a forecast |
 | FIN-DV-007 | medium | edge_case | Short gamma near expiry judged from a single point |
-| FIN-DV-008 | medium | data_quality | Implied volatility backed out of stale or wide quotes |
+| FIN-DV-008 | medium | data_quality | Implied volatility backed out of stale, wide or mismatched prices |
 | FIN-DV-009 | medium | edge_case | Spread risk assumes the legs stay together |
 | FIN-DV-010 | medium | assumption | A hedge assumed to be perfect |
 | FIN-DV-011 | medium | missing_context | A packaged payoff not broken into its parts |
@@ -204,7 +204,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DV-014 | high | assumption | Model assumptions treated as facts |
 | FIN-DV-015 | high | edge_case | AM-settled index options held into settlement without a plan for the gap |
 
-### Quantitative finance, research and backtesting (`backtesting@0.3.0`, domain 3)
+### Quantitative finance, research and backtesting (`backtesting@0.4.0`, domain 3)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -222,7 +222,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-BT-012 | medium | logic_flaw | Strategy and benchmark count dividends differently |
 | FIN-BT-013 | medium | assumption | Short positions assume free and always-available borrow |
 
-### Data quality, integrity and systems (`data_integrity@0.3.0`, domain 4)
+### Data quality, integrity and systems (`data_integrity@0.4.0`, domain 4)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
@@ -239,13 +239,13 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-DI-011 | high | data_quality | Units or scale mixed between components |
 | FIN-DI-012 | medium | data_quality | Late records counted in the period they arrived, not when they happened |
 
-### Market structure, microstructure, high-frequency trading and execution (`execution@0.3.0`, domain 17)
+### Market structure, microstructure, high-frequency trading and execution (`execution@0.4.0`, domain 17)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|
 | FIN-EX-001 | critical | assumption | Paper or model fills on wide option spreads |
 | FIN-EX-002 | high | missing_context | Implementation shortfall not measured |
-| FIN-EX-003 | high | edge_case | Market orders on wide option quotes |
+| FIN-EX-003 | high | edge_case | Market or stop orders on wide option quotes |
 | FIN-EX-004 | medium | edge_case | Orders placed in the opening minutes |
 | FIN-EX-005 | high | edge_case | Automation assumes trading never stops |
 | FIN-EX-006 | medium | edge_case | End-of-day work ignores early closes |
@@ -258,7 +258,7 @@ maps each name to a tested function. Wave 1 needs these:
 | FIN-EX-013 | medium | edge_case | Short sales assume the bid is always hittable |
 | FIN-EX-014 | high | edge_case | Extended-hours orders handled like regular-hours orders |
 
-### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.3.0`, domain 30)
+### Linear algebra, calculus, optimization and numerical methods (`math_numerical@0.4.0`, domain 30)
 
 | Check | Severity | Kind | Title |
 |---|---|---|---|

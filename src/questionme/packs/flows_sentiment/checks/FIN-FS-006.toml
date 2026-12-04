@@ -32,6 +32,7 @@ calcs = ["report_lag", "availability_timing_test"]
 [trigger]
 expr = "used_before_published > 0 or stale > 0"
 text = "A report is used before it was published, or after it has gone stale."
+basis = "No threshold: one report used before it was published is look-ahead. Publication lags are from [@cftc-cot-notes] and [@finra-short-interest]."
 
 [finding]
 pattern = "Reports used before publication: {used_before_published}. Stale reports: {stale}."

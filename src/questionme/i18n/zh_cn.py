@@ -839,6 +839,30 @@ MESSAGES: dict[str, str] = {
     "{count} domain(s) switched on (`questionme exams`)": (
         "已开启 {count} 个领域（`questionme exams`）"
     ),
+    "{passed} of {total} domains switched on; reviews skip the rest (`questionme exams` "
+    "shows each; `questionme exams run` takes the ones not passed)": (
+        "{total} 个领域中已开启 {passed} 个，评审会跳过其余领域（`questionme exams` 列出每个领域；"
+        "`questionme exams run` 会测验尚未通过的领域）"
+    ),
+    "your model took {count} exam(s) so far and passed none, so reviews skip every domain; "
+    "`questionme exams` shows the scores, and the end of `questionme exams run` says when "
+    "the answers could not be read": (
+        "你的模型目前参加了 {count} 项能力测验，一项都没有通过，所以评审会跳过所有领域；"
+        "`questionme exams` 会显示分数，`questionme exams run` 结束时会说明是否有回答无法读取"
+    ),
+    "questionme exams run (fresh questions), or a stronger model: questionme setup": (
+        "questionme exams run（换一批新题），或换用更强的模型：questionme setup"
+    ),
+    "Watching": "关注",
+    "questionme setup --mingstreet-url <its MCP address>": (
+        "questionme setup --mingstreet-url <它的 MCP 地址>"
+    ),
+    "Mingstreet (sweeps and Top Picks follow-ups)": "Mingstreet（定时扫描和 Top Picks 跟进）",
+    "{count} watched: {names}": "关注了 {count} 个：{names}",
+    "nothing, so it reviews only what you ask it to": "没有，所以只评审你要求评审的内容",
+    "questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)": (
+        "questionme watch <文件夹、仓库或 URL>（或连接 Mingstreet：questionme setup）"
+    ),
     "this version cannot keep connectors in settings yet; scheduled sweeps and Top Picks "
     "follow-ups are off": "这个版本还不能在设置中保存连接器；定时扫描和 Top Picks 跟进已关闭",
     "not connected: scheduled sweeps and Top Picks follow-ups are off": (
@@ -983,6 +1007,23 @@ MESSAGES: dict[str, str] = {
         "{exams} 项能力测验，共 {total} 道题，每题调用一次模型，发送给 {model}。"
     ),
     "Start?": "开始吗？",
+    "{model} has passed every exam. `questionme exams run --all` takes them again.": (
+        "{model} 已通过所有能力测验。`questionme exams run --all` 会重新测验一遍。"
+    ),
+    "Skipping the {count} exam(s) this model has passed (`--all` takes them again).": (
+        "跳过这个模型已通过的 {count} 项能力测验（`--all` 会重新测验）。"
+    ),
+    "{count} answer(s) could not be read": "有 {count} 个回答无法读取",
+    "{unreadable} of {asked} answers could not be read: the model did not reply in the JSON "
+    "format asked for. A model or server without JSON output cannot pass; a model that "
+    "supports structured output can (docs/models-and-data.md).": (
+        "{asked} 个回答中有 {unreadable} 个无法读取：模型没有按要求的 JSON 格式回复。"
+        "不支持 JSON 输出的模型或服务器无法通过测验；支持结构化输出的模型可以通过"
+        "（见 docs/models-and-data.md）。"
+    ),
+    " (installed from {source})": "（安装来源：{source}）",
+    "a local folder": "本地文件夹",
+    "the default branch (main)": "默认分支（main）",
     "Run `questionme setup` to add the key.": "运行 `questionme setup` 添加密钥。",
     "no exam for {packs} (exams: {known})": "没有 {packs} 的能力测验（现有测验：{known}）",
     "Review model: {model}": "评审模型：{model}",
@@ -1125,6 +1166,13 @@ MESSAGES: dict[str, str] = {
     "scheduling is not supported on {platform} yet (macOS and Linux are)": (
         "暂不支持在 {platform} 上定时运行（支持 macOS 和 Linux）"
     ),
+    "Scheduling is not supported on {platform} yet; run `questionme backup run --if-due` "
+    "from your own scheduler.": (
+        "暂不支持在 {platform} 上定时运行；"
+        "请用你自己的调度程序运行 `questionme backup run --if-due`。"
+    ),
+    "questionme is running from a temporary uvx environment, so a scheduled job would stop "
+    "working. {hint}": "questionme 正在临时的 uvx 环境中运行，定时任务以后会失效。{hint}",
     # Watching targets
     "{name} is not watched.": "{name} 不在关注列表中。",
     "Stopped watching {name}.": "已停止关注 {name}。",

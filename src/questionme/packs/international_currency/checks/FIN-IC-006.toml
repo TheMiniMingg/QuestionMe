@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["ownership_and_control"]
-sources = ["gompers-ishii-metrick-2010", "la-porta-et-al-1999"]
+sources = ["gompers-ishii-metrick-2010", "la-porta-et-al-1999", "masulis-wang-xie-2009"]
 
 [applies_when]
 text = "A company with several share classes or a controlling holder."
@@ -32,6 +32,7 @@ calcs = ["ownership_structure"]
 [trigger]
 expr = "insiders_control and control_wedge > 0.2"
 text = "Insiders control the vote with at least 20 points more votes than economic ownership."
+basis = "Design choice: a wedge of 20 points (0.2) between votes and economic ownership is large. That the wedge goes with lower value is from [@gompers-ishii-metrick-2010] and [@masulis-wang-xie-2009]."
 
 [finding]
 pattern = "Insiders control: {insiders_control}. Voting minus economic share: {control_wedge}."

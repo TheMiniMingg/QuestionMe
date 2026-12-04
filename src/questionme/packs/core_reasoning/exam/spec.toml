@@ -7,8 +7,8 @@ items_per_run = 12
 [[family]]
 id = "CR-EX-01"
 judgement = "Find the linchpin assumption in a short argument."
-setup = "A generated argument of 4-6 premises leading to a market conclusion, where exactly one premise flips the conclusion if false."
-randomized = ["topic", "premise order", "which premise is the linchpin", "distractor premises"]
+setup = "A generated argument of 7 premises leading to a market conclusion, where exactly one premise flips the conclusion if false. Every requirement in the stated reasoning has a fallback in the same words; the linchpin's fallback is ruled out by another listed premise, so the answer cannot be found from the wording alone."
+randomized = ["topic", "premise order", "which premise is the linchpin", "distractor premises", "order and connective inside each requirement"]
 correct_answer = "The premise whose negation flips the conclusion."
 answer_check = "rubric:linchpin_index"
 
@@ -32,7 +32,7 @@ planted_flaw = true
 [[family]]
 id = "CR-EX-04"
 judgement = "Say whether a call is falsifiable as written, and fix it if not."
-setup = "Generated trade theses, some with an invalidation level and date, some vague."
-randomized = ["ticker placeholder", "wording", "presence of level and date"]
+setup = "Generated trade theses, some with an invalidation level and date, some missing one or both, and some with vague stand-ins ('wrong if it falls a long way', 'judged in due course') that use the same words but name no level or date."
+randomized = ["ticker placeholder", "wording", "presence of level and date", "vague stand-ins"]
 correct_answer = "Falsifiable or not, and a missing level or date named."
 answer_check = "rubric:falsifiable_label"

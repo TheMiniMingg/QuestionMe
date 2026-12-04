@@ -1,6 +1,6 @@
 id = "sector_industry"
 name = "Sector and industry dynamics"
-version = "0.2.0"
+version = "0.3.0"
 domain = 16
 wave = 3
 check_prefix = "FIN-SI"

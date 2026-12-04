@@ -1,10 +1,10 @@
 # Customers, suppliers and bargaining power
 
-Paraphrased notes. Each bullet cites its source.
+Paraphrased notes. Each bullet cites at least two independent sources that agree; each was read for the wave 3 audit (docs/audits/packs-wave3.md).
 
-- Companies disclose the fact and amount of revenue from any single external customer that is 10% or more of revenue. [@fasb-asc-280]
-- Powerful buyers and suppliers capture value from an industry; concentrated customers can force price cuts and better terms. [@porter-2008]
-- Firms with concentrated customer bases face higher costs of equity, consistent with investors pricing the risk of losing a major customer. [@dhaliwal-et-al-2016]
-- Customer-base concentration is associated with efficiencies as well as risk, so its effect on margins has to be measured, not assumed. [@patatoukas-2012]
-- Shocks to suppliers of specific, hard-to-replace inputs propagate to their customers' sales and to other suppliers of those customers. [@barrot-sauvagnat-2016]
-- The Herfindahl-Hirschman index, the sum of squared shares, measures concentration; the agencies treat markets above 1,800 (on a 0-10,000 scale) as highly concentrated. [@doj-ftc-merger-guidelines-2023]
+- Under both US GAAP and IFRS a company discloses that a single external customer provides 10% or more of its revenue, the revenue from each such customer and the segments involved, but it need not name the customer, so who it is often has to be found elsewhere. [@fasb-asc-280] [@deloitte-segment-roadmap] [@ifrs-8]
+- Powerful buyers capture value from their suppliers by forcing down prices and demanding better terms; buyers are powerful when they are few or buy in large volumes, and when customers merge their dependent suppliers see lower prices and weaker performance. [@porter-2008] [@bhattacharyya-nain-2011]
+- A supplier that depends on a few customers carries the risk of losing one: firms with concentrated customer bases face a higher cost of equity and stricter, costlier bank loans (higher spreads, more covenants, shorter maturities). [@dhaliwal-et-al-2016] [@campello-gao-2017]
+- Customer concentration brings efficiencies as well as risk (lower operating costs relative to sales, better use of assets), and its effect on profitability changes over the relationship, negative early and positive as it matures, so the effect on margins has to be measured, not assumed. [@patatoukas-2012] [@irvine-park-yildizhan-2013]
+- Shocks spread along supply chains: when a supplier of specific, hard-to-replace inputs is disrupted, its customers lose output and the shock reaches the customers' other suppliers, both upstream and downstream. [@barrot-sauvagnat-2016] [@carvalho-et-al-2021]
+- The Herfindahl-Hirschman index (HHI), the sum of squared market shares on a 0-10,000 scale, measures concentration. The 2023 US merger guidelines presume a merger substantially lessens competition when it leaves a market with an HHI above 1,800 and raises it by more than 100, or gives the merged firm more than 30% of the market with an increase above 100; a federal court applied these thresholds in blocking the Kroger-Albertsons merger in 2024. [@doj-ftc-merger-guidelines-2023, sec. 2.1] [@ftc-v-kroger-2024, p. 27]
