@@ -12,8 +12,16 @@ A position whose first fill closes something (bought or sold before the imported
 begins) is marked ``opened_before_data`` and only its exit is checked. That includes a sale
 of shares with nothing held when the export does not say whether it was a short sale: a
 sale of shares bought before the history begins is far more common than an unmarked short
-sale (exports mark short sales as such). An option sold with nothing held opens a short
-position, since selling options to open is common; exports that say open or close settle it.
+sale (exports mark short sales as such). The same goes for the part of such a sale beyond
+what the imported history holds: selling 150 shares with 50 bought in the history closes
+the 50 and sells 100 held from before it, rather than opening a short. An option sold with
+nothing held opens a short position, since selling options to open is common; exports that
+say open or close settle it.
+
+An option still held after its expiry with no expiration, assignment or exercise in the
+history (Webull's exports and API list none) is taken as gone at the close of its expiry day
+(``expired_at``), whichever of the three it was. An event that gives only its date sorts
+after that day's timed fills.
 """
 
 from __future__ import annotations
@@ -22,10 +30,16 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from questionme.brokers.schema import Effect, Fill, FillEvent, Instrument, Side
+from questionme.schedule.calendar import MARKET_TZ
+
+#: When an option expires: the close of its expiry day (16:00 ET). One still held with no
+#: event recorded is taken as gone :data:`EXPIRY_MARGIN` later (some trade until 16:15).
+EXPIRY_CLOSE = time(16, 0)
+EXPIRY_MARGIN = timedelta(minutes=30)
 
 
 @dataclass
@@ -39,6 +53,8 @@ class Position:
     exits: list[Fill] = field(default_factory=list)
     open_quantity: Decimal = Decimal(0)
     opened_before_data: bool = False
+    expired_at: datetime | None = None
+    """Set for an option still held after its expiry day with no event recorded for it."""
 
     @property
     def id(self) -> str:
@@ -56,7 +72,9 @@ class Position:
 
     @property
     def closed_at(self) -> datetime | None:
-        return self.exits[-1].executed_at if self.exits and self.open_quantity == 0 else None
+        if self.exits and self.open_quantity == 0:
+            return self.exits[-1].executed_at
+        return self.expired_at
 
     @property
     def quantity(self) -> Decimal:
@@ -89,7 +107,11 @@ class Position:
 
     @property
     def closed_by(self) -> FillEvent | None:
-        return self.exits[-1].event if self.closed_at is not None else None
+        if self.closed_at is None:
+            return None
+        if self.open_quantity > 0:  # still held when it expired, with nothing recorded
+            return FillEvent.EXPIRATION
+        return self.exits[-1].event
 
     def describe(self) -> str:
         verb = "long" if self.side is Side.BUY else "short"
@@ -101,11 +123,25 @@ def _order_key(fill: Fill) -> tuple[datetime, int, int, int, str]:
     event_rank = 0 if fill.event is FillEvent.TRADE else 1
     # Buys before sells matters only when the export gives no time of day.
     side_rank = 0 if fill.time_known or fill.side is Side.BUY else 1
-    return (fill.executed_at, event_rank, effect_rank, side_rank, fill.id)
+    at = fill.executed_at
+    if not fill.time_known and fill.event is not FillEvent.TRADE:
+        # An expiration dated 2026-12-04 happened after that day's trades, timed or not.
+        at = datetime.combine(at.astimezone(MARKET_TZ).date(), time(23, 59, 59), MARKET_TZ)
+    return (at, event_rank, effect_rank, side_rank, fill.id)
 
 
-def build_positions(fills: Iterable[Fill]) -> list[Position]:
-    """Positions from fills (any order, any accounts), oldest opening first."""
+def expiry_close(instrument: Instrument) -> datetime | None:
+    """When an option expires: :data:`EXPIRY_CLOSE` ET on its expiry day."""
+    if not instrument.is_option or instrument.expiry is None:
+        return None
+    return datetime.combine(instrument.expiry, EXPIRY_CLOSE, MARKET_TZ)
+
+
+def build_positions(fills: Iterable[Fill], *, now: datetime | None = None) -> list[Position]:
+    """Positions from fills (any order, any accounts), oldest opening first.
+
+    With ``now``, an option position still open after its expiry day is marked
+    ``expired_at`` (the history recorded no expiration, assignment or exercise for it)."""
     by_key: dict[tuple[str, str | None, str], list[Fill]] = defaultdict(list)
     for f in fills:
         by_key[(f.broker, f.account, f.instrument.key)].append(f)
@@ -137,13 +173,7 @@ def build_positions(fills: Iterable[Fill]) -> list[Position]:
                     current = None
                 continue
             if net == 0:
-                unmarked_share_sale = (
-                    f.side is Side.SELL
-                    and f.effect is Effect.UNKNOWN
-                    and f.event is FillEvent.TRADE
-                    and not f.instrument.is_option
-                )
-                if f.effect is Effect.CLOSE or unmarked_share_sale:
+                if f.effect is Effect.CLOSE or _unmarked_share_sale(f):
                     pos = Position(
                         broker,
                         account,
@@ -173,14 +203,42 @@ def build_positions(fills: Iterable[Fill]) -> list[Position]:
                 if net == 0:
                     current = None
                 continue
-            # Crosses zero: the part that closes, then a new position with the rest.
+            # Crosses zero: the part that closes, then the rest.
             closing = abs(net)
             current.exits.append(f.model_copy(update={"quantity": closing}))
             current.open_quantity = Decimal(0)
-            rest = f.quantity - closing
-            opened = f.model_copy(update={"quantity": rest})
-            current = Position(broker, account, f.instrument, f.side, entries=[opened])
-            net = rest if f.side is Side.BUY else -rest
+            rest = f.model_copy(update={"quantity": f.quantity - closing})
+            if f.effect is Effect.CLOSE or _unmarked_share_sale(f):
+                # The rest closes a holding from before the imported history, not a new
+                # position the other way (see the module docstring).
+                out.append(
+                    Position(
+                        broker,
+                        account,
+                        f.instrument,
+                        Side.SELL if f.side is Side.BUY else Side.BUY,
+                        exits=[rest],
+                        opened_before_data=True,
+                    )
+                )
+                current, net = None, Decimal(0)
+                continue
+            current = Position(broker, account, f.instrument, f.side, entries=[rest])
+            net = rest.quantity if f.side is Side.BUY else -rest.quantity
             current.open_quantity = abs(net)
             out.append(current)
+    if now is not None:
+        for pos in out:
+            gone = expiry_close(pos.instrument)
+            if pos.open_quantity > 0 and gone is not None and now >= gone + EXPIRY_MARGIN:
+                pos.expired_at = gone
     return sorted(out, key=lambda p: (p.opened_at, p.id))
+
+
+def _unmarked_share_sale(f: Fill) -> bool:
+    return (
+        f.side is Side.SELL
+        and f.effect is Effect.UNKNOWN
+        and f.event is FillEvent.TRADE
+        and not f.instrument.is_option
+    )

@@ -18,7 +18,7 @@ from questionme.brokers.importers import (
     sample_of,
 )
 from questionme.brokers.importers.mapped import MAPPING_TEMPLATE, MappingSpec
-from questionme.brokers.schema import Effect, FillEvent
+from questionme.brokers.schema import Effect, FillEvent, Side
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "fake" / "brokers"
 PUT = "FAKE 2027-01-15 35 P"
@@ -277,3 +277,57 @@ def test_oversized_files_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(registry, "MAX_IMPORT_BYTES", 10)
     with pytest.raises(ImportFormatError):
         import_bytes(b"x" * 11, name="big.csv")
+
+
+# -- shares delivered by an assignment, and IBKR's date formats ---------------------------
+
+
+def test_fidelity_shares_delivered_by_an_assignment_are_the_assignment() -> None:
+    data = (
+        b"Run Date,Action,Symbol,Description,Type,Quantity,Price ($),Commission ($),Fees ($),"
+        b"Amount ($)\n"
+        b"12/04/2026,ASSIGNED as of Dec-04-2026 PUT (ZZAS) ZZAS CORP DEC 04 26 $20 (Margin),"
+        b"-ZZAS261204P20,PUT (ZZAS) ZZAS CORP DEC 04 26 $20,Margin,1,,,,\n"
+        b"12/04/2026,YOU BOUGHT ASSIGNED PUTS AS OF 12-04-2026 ZZAS CORP (ZZAS) (Margin),ZZAS,"
+        b"ZZAS CORP,Margin,100,20.00,,,-2000.00\n"
+    )
+    shares = [f for f in import_bytes(data, name="History.csv").fills if not f.instrument.is_option]
+    assert [(f.event, f.side, f.quantity) for f in shares] == [
+        (FillEvent.ASSIGNMENT, Side.BUY, 100)
+    ]
+
+
+def test_ofx_stock_named_by_an_assignment_is_the_assignment() -> None:
+    text = (FIXTURES / "statement.ofx").read_text(encoding="utf-8")
+    text = text.replace("<OPTACTION>EXPIRE<UNITS>-2", "<OPTACTION>ASSIGN<RELFITID>F2<UNITS>-2")
+    fills = import_bytes(text.encode(), name="s.ofx").fills
+    (sold,) = [f for f in fills if f.instrument.symbol == "ZZTP"]
+    assert sold.event is FillEvent.ASSIGNMENT
+
+
+def _flex_csv(*times: str) -> bytes:
+    rows = [
+        '"ClientAccountID","AssetClass","Symbol","DateTime","Quantity","TradePrice","Buy/Sell",'
+        '"LevelOfDetail"'
+    ]
+    rows += [f'"U0000001","STK","ZZTP","{t}","10","11.98","BUY","EXECUTION"' for t in times]
+    return ("\n".join(rows) + "\n").encode()
+
+
+@pytest.mark.parametrize(
+    ("times", "first"),
+    [
+        (("20261202;113205",), "2026-12-02T11:32:05"),
+        (("12/02/2026;113205", "12/15/2026;09:30:00"), "2026-12-02T11:32:05"),
+        (("02/12/2026;11:32:05", "15/12/2026 09:30:00"), "2026-12-02T11:32:05"),
+        (("02-Dec-26 11:32:05",), "2026-12-02T11:32:05"),
+    ],
+)
+def test_ibkr_flex_dates_in_each_format_flex_offers(times: tuple[str, ...], first: str) -> None:
+    fills = import_bytes(_flex_csv(*times), name="flex.csv", broker="ibkr_flex_csv").fills
+    assert fills[0].executed_at.isoformat().startswith(first)
+
+
+def test_ibkr_flex_slash_dates_that_could_be_either_order_are_refused() -> None:
+    with pytest.raises(ImportFormatError, match="month/day or day/month"):
+        import_bytes(_flex_csv("02/12/2026;113205"), name="flex.csv", broker="ibkr_flex_csv")

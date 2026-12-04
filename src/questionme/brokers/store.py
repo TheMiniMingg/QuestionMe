@@ -1,9 +1,11 @@
 """Where imported trades are kept: ``trades/trades.db`` in the data folder.
 
 A separate SQLite file from the question store, so turning trade reading off and running
-``questionme trades forget`` removes every trade QuestionMe read in one step, and so the
-question store never holds a fill. The folder must be outside every git working tree
-(:func:`~questionme.config.paths.ensure_outside_git`) and is readable only by this user.
+``questionme trades forget`` removes every trade QuestionMe read in one step. (The trade
+check keeps a fill list and its calculation as evidence for each question it asks; ``forget``
+clears those too, see :func:`questionme.brokers.check.scrub_trades`.) The folder must be
+outside every git working tree (:func:`~questionme.config.paths.ensure_outside_git`) and is
+readable only by this user.
 """
 
 from __future__ import annotations

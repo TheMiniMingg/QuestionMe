@@ -215,6 +215,14 @@ class OfxStatement(Importer):
         root = parse_tree(decode(data))
         secs = _securities(root)
         out = FillBuilder(self, name=name, data=data, options=options)
+        # Shares an assignment or exercise delivered: CLOSUREOPT names their transaction in
+        # RELFITID, so that BUYSTOCK or SELLSTOCK is the event, not a trade decision.
+        delivered: dict[str, FillEvent] = {}
+        for tx in root.walk("CLOSUREOPT"):
+            event = _CLOSURES.get((tx.text_of("OPTACTION") or "").upper())
+            rel = tx.text_of("RELFITID")
+            if rel and (event is FillEvent.ASSIGNMENT or event is FillEvent.EXERCISE):
+                delivered[rel] = event
         n = 0
         for tranlist in root.walk("INVTRANLIST"):
             account = None
@@ -227,7 +235,7 @@ class OfxStatement(Importer):
                 n += 1
                 try:
                     if tx.tag in _TRADES:
-                        self._trade(out, tx, secs, account, n, options)
+                        self._trade(out, tx, secs, account, n, options, delivered)
                     elif tx.tag == "CLOSUREOPT":
                         self._closure(out, tx, secs, account, n, options)
                     else:
@@ -256,6 +264,7 @@ class OfxStatement(Importer):
         account: str | None,
         n: int,
         options: ImportOptions,
+        delivered: dict[str, FillEvent] | None = None,
     ) -> None:
         side, inner_tag, type_tag = _TRADES[tx.tag]
         inner = tx.child(inner_tag)
@@ -275,6 +284,10 @@ class OfxStatement(Importer):
             else Effect.UNKNOWN
         )
         fees = [to_decimal(inner.text_of("COMMISSION")), to_decimal(inner.text_of("FEES"))]
+        fitid = inner.text_of("INVTRAN", "FITID")
+        event = (delivered or {}).get(fitid or "", FillEvent.TRADE)
+        if instrument.is_option:
+            event = FillEvent.TRADE
         out.add(
             row=n,
             instrument=instrument,
@@ -284,9 +297,10 @@ class OfxStatement(Importer):
             executed_at=executed_at,
             time_known=known,
             effect=effect,
+            event=event,
             fees=sum((abs(f) for f in fees if f is not None), Decimal(0)) or None,
             account=account,
-            broker_ref=inner.text_of("INVTRAN", "FITID"),
+            broker_ref=fitid,
         )
 
     def _closure(

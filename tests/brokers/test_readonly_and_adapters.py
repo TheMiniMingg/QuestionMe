@@ -344,7 +344,7 @@ def test_webull_reads_filled_orders_only_through_read_tools(tmp_path) -> None:  
     ]
     assert result.ignored == 1  # the cancelled order
     assert result.fills[0].effect is Effect.OPEN
-    assert result.fills[2].effect is Effect.UNKNOWN  # a spread's intent is not each leg's
+    assert result.fills[2].effect is Effect.OPEN  # the order's intent, for each of its legs
     assert result.fills[0].executed_at == et(1, 9, 45).replace(second=3)
     assert all("per-leg" in " ".join(f.warnings) or f.price is not None for f in result.fills)
 

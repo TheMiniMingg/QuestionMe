@@ -131,14 +131,26 @@ BROKER_STATEMENT_CONTENT = tuple(
          "an E*TRADE transactions export"),
         (rb'Root Symbol"?,"?Underlying Symbol"?,"?Expiration Date"?,',
          "a tastytrade history export"),
+        (_header("Date", "Type", "Sub Type", "Action", "Symbol"), "a tastytrade history export"),
+        # IBKR Flex CSV: the columns are the user's choice, in any order.
+        (rb"^(?=[^\n]*\bBuy/Sell\b)(?=[^\n]*\b(?:TradePrice|IBCommission|ClientAccountID|"
+         rb"IBExecID|IBOrderID)\b)", "an Interactive Brokers Flex Query export"),
+        # Webull's MCP server answers (order history copied into a file).
+        (rb"^\s*\[Order (?:Entry \d+|Details)\]|^\s*Position Intent:\s*(?:BUY|SELL)_TO_",
+         "Webull order history"),
+        (rb'"activity_type"\s*:\s*"(?:FILL|OPEXP|OPASN|OPEXC|OPTRD)"',
+         "Alpaca account activities"),
     )
 )  # fmt: skip
 # How far into a file the statement markers are looked for, and in which kinds of file
 # (data files saved under another name; source code and docs that mention the format pass).
 STATEMENT_SNIFF_BYTES = 4096
 STATEMENT_SNIFF_SUFFIXES = frozenset(
-    {"", ".txt", ".xml", ".sgml", ".dat", ".csv", ".tsv", ".out", ".download", ".htm", ".html"}
-)
+    {
+        "", ".txt", ".xml", ".sgml", ".dat", ".csv", ".tsv", ".out", ".download", ".htm",
+        ".html", ".json", ".jsonl", ".log",
+    }
+)  # fmt: skip
 
 TEXT_DATA_SUFFIXES = frozenset({".csv", ".tsv", ".json", ".jsonl", ".ndjson"})
 

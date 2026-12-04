@@ -83,6 +83,9 @@ class TradeSourceConfig(QMModel):
     importer: str = Field(default="auto", max_length=40)
     mapping: Path | None = None
     """file: a mapping TOML for brokers without a built-in importer."""
+    first_sync_days: int | None = Field(default=None, ge=1, le=3650)
+    """API sources: how far back the first read goes (default 30 days). Reading further
+    back lets a later sale or close be matched with the trade that opened it."""
     # webull_mcp
     command: str | None = Field(default=None, max_length=300)
     """webull_mcp: the program that starts Webull's MCP server (default ``uvx``)."""
@@ -178,9 +181,6 @@ class TradeSettings(QMModel):
     sources: list[TradeSourceConfig] = Field(default_factory=list)
     plans: list[PlanSourceConfig] = Field(default_factory=list)
     checks: CheckSettings = Field(default_factory=CheckSettings)
-    model_follow_up: bool = False
-    """Let a model review a questioned trade further. Off: trade details go to a model only
-    when the user turns this on, and then only under the source policy for ``trades``."""
     last_changed: AwareDatetime | None = None
 
     @model_validator(mode="after")

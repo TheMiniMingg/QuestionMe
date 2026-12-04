@@ -35,6 +35,7 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
         return JobResult(status=JobRunStatus.SKIPPED, summary=why)
     runs = await service.sync(base=ctx.base, now=ctx.now, trade=trade)
     added = sum(r.added for r in runs)
+    failed = {r.source for r in runs if r.error}
     for r in runs:
         if r.error:
             ctx.notice(f"Could not read trades from {r.source}: {r.error}")
@@ -52,6 +53,7 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
         fetch=ctx.fetcher,
         requested_by=CHECK_ACTOR,
         settings=settings,
+        skip_sources=failed,
     )
     for w in result.warnings[:5]:
         ctx.note(w)

@@ -35,12 +35,31 @@ def test_partial_close_leaves_the_position_open() -> None:
 
 def test_a_fill_that_crosses_zero_closes_and_opens_the_other_way() -> None:
     b = Fills()
-    b.add(shares(), Side.BUY, 10, 12.0, et(1))
-    b.add(shares(), Side.SELL, 25, 12.5, et(2))
+    b.add(put(), Side.BUY, 1, 1.50, et(1))
+    b.add(put(), Side.SELL, 3, 2.00, et(2))
     long, short = build_positions(b.fills)
-    assert (long.side, long.quantity, long.closed_at) == (Side.BUY, 10, et(2))
-    assert long.exits[0].quantity == 10
-    assert (short.side, short.quantity, short.open_quantity) == (Side.SELL, 15, 15)
+    assert (long.side, long.quantity, long.closed_at) == (Side.BUY, 1, et(2))
+    assert long.exits[0].quantity == 1
+    assert (short.side, short.quantity, short.open_quantity) == (Side.SELL, 2, 2)
+
+
+def test_a_marked_short_sale_past_zero_opens_a_short() -> None:
+    b = Fills()
+    b.add(shares(), Side.BUY, 10, 12.0, et(1))
+    b.add(shares(), Side.SELL, 25, 12.5, et(2), effect=Effect.OPEN)
+    long, short = build_positions(b.fills)
+    assert long.closed_at == et(2)
+    assert (short.side, short.quantity, short.opened_before_data) == (Side.SELL, 15, False)
+
+
+def test_an_unmarked_share_sale_past_zero_sells_shares_held_before_the_history() -> None:
+    b = Fills()
+    b.add(shares(), Side.BUY, 50, 12.0, et(1))
+    b.add(shares(), Side.SELL, 150, 12.5, et(2))
+    bought, older = build_positions(b.fills)
+    assert (bought.quantity, bought.closed_at) == (50, et(2))
+    assert (older.side, older.opened_before_data, older.entries) == (Side.BUY, True, [])
+    assert older.exits[0].quantity == 100
 
 
 def test_an_expiration_closes_what_is_left() -> None:

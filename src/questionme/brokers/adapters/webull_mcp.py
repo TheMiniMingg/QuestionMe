@@ -277,7 +277,9 @@ def add_orders(
                     price=leg_price,
                     executed_at=when,
                     time_known=known,
-                    effect=Effect.UNKNOWN,  # the order's intent is not each leg's
+                    # A leg's own intent, else the order's: an order that closes a spread
+                    # (SELL_TO_CLOSE) closes each of its legs.
+                    effect=_INTENTS.get((leg.get("position intent") or "").upper(), effect),
                     account=account,
                     order_id=order_id,
                     broker_ref=f"{ref}:leg:{instrument.key}:{leg.get('side')}" if ref else None,

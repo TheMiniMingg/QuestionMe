@@ -10,12 +10,18 @@ The Activity Statement CSV (Reports > Statements > Activity, Download CSV) puts 
 sections in one file; only its ``Trades`` rows at ``Order`` level are read.
 
 Times are read in the time zone the import is given (US Eastern by default); Flex lets you
-pick the date and time format, and every common one is read.
+pick the date and time format, and every one it offers is read. Slash dates (``02/12/2026``)
+are read as month/day or day/month from the file's own dates (a day above 12 settles it); a
+file whose slash dates could be either is refused rather than guessed: choose ``yyyyMMdd``
+or ``yyyy-MM-dd`` in the Flex Query.
 """
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+from dataclasses import dataclass
 from decimal import Decimal
 
 from questionme.brokers.importers.base import (
@@ -121,7 +127,44 @@ def _event(row: Row) -> FillEvent:
     return FillEvent.TRADE
 
 
-def _add_row(out: FillBuilder, row: Row, options: ImportOptions, *, statement: bool) -> None:
+_SLASH_DATE = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/\d{2,4}\b")
+_TIME_FIELDS = ("dateTime", "Date/Time", "DateTime", "tradeDate", "TradeDate")
+
+
+@dataclass(frozen=True)
+class _Dates:
+    day_first: bool = False
+
+
+def _slash_order(values: Iterable[str | None]) -> _Dates:
+    """Whether the file's slash dates are day/month. Raises when they could be either."""
+    seen = day_first = month_first = False
+    for value in values:
+        m = _SLASH_DATE.match(value or "")
+        if not m:
+            continue
+        seen = True
+        a, b = int(m.group(1)), int(m.group(2))
+        day_first |= a > 12
+        month_first |= b > 12
+    if day_first and month_first:
+        raise ImportFormatError("the file mixes month/day and day/month dates")
+    if seen and not (day_first or month_first):
+        raise ImportFormatError(
+            "its dates (like 02/03/2026) could be month/day or day/month; choose the date "
+            "format yyyyMMdd or yyyy-MM-dd in the Flex Query and run it again"
+        )
+    return _Dates(day_first=day_first)
+
+
+def _add_row(
+    out: FillBuilder,
+    row: Row,
+    options: ImportOptions,
+    *,
+    statement: bool,
+    dates: _Dates = _Dates(),
+) -> None:
     level = (row.get("levelOfDetail", "LevelOfDetail", "DataDiscriminator") or "").upper()
     if level in _SUMMARY_LEVELS and not (statement and level == "ORDER"):
         out.ignore()
@@ -146,7 +189,7 @@ def _add_row(out: FillBuilder, row: Row, options: ImportOptions, *, statement: b
     when = row.get("dateTime", "Date/Time", "DateTime", "tradeDate", "TradeDate")
     if not when:
         raise ParseError("no trade time")
-    executed_at, time_known = parse_datetime(when, options.tz)
+    executed_at, time_known = parse_datetime(when, options.tz, day_first=dates.day_first)
     fees = to_decimal(
         row.get("ibCommission", "IBCommission", "Comm/Fee", "Comm in USD", "commission")
     )
@@ -190,11 +233,12 @@ class IbkrFlexXml(Importer):
         except ET.ParseError as exc:
             raise ImportFormatError(f"not well-formed XML: {exc}") from None
         out = FillBuilder(self, name=name, data=data, options=options)
-        trades = root.iter("Trade")
+        trades = list(root.iter("Trade"))
+        dates = _slash_order(el.attrib.get(k) for el in trades for k in _TIME_FIELDS)
         for n, el in enumerate(trades, start=1):
             row = Row(n, {norm_header(k): v for k, v in el.attrib.items()})
             try:
-                _add_row(out, row, options, statement=False)
+                _add_row(out, row, options, statement=False, dates=dates)
             except (ParseError, ValueError) as exc:
                 out.skip(n, str(exc))
         result = out.done()
@@ -239,11 +283,15 @@ class IbkrFlexCsv(Importer):
 
     def parse(self, data: bytes, *, name: str | None, options: ImportOptions) -> ImportResult:
         out = FillBuilder(self, name=name, data=data, options=options)
-        for row in read_rows(decode(data), _FLEX_CSV_REQUIRED):
-            if norm_header(row.get("Symbol") or "") == "symbol":
-                continue  # a repeated header (one per account section)
+        rows = [
+            row
+            for row in read_rows(decode(data), _FLEX_CSV_REQUIRED)
+            if norm_header(row.get("Symbol") or "") != "symbol"  # one header per account
+        ]
+        dates = _slash_order(row.get(*_TIME_FIELDS) for row in rows)
+        for row in rows:
             try:
-                _add_row(out, row, options, statement=False)
+                _add_row(out, row, options, statement=False, dates=dates)
             except (ParseError, ValueError) as exc:
                 out.skip(row.number, str(exc))
         return out.done()

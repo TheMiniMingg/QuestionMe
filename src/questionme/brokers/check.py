@@ -21,9 +21,14 @@ check                  raised when                                              
 ``no_journal_note``    no journal note on the symbol around an entry that followed  low
                        no plan (when a source keeps a journal; a plan already
                        says why the trade was made)
-``exit_not_done``      an exit plan's deadline passed and the position is open     high
+``exit_not_done``      an exit plan's deadline passed and the position is open,    high,
+                       or was held until it expired or was assigned                medium
 ``exit_price_off``     closed outside the exit plan's range                        medium
 =====================  ==========================================================  ========
+
+A position's entry is its first day of fills (and the rest of the order that opened it);
+each later addition is checked on its own. A check about a whole multi-leg trade is asked
+about one of its legs.
 
 What the check establishes is recorded as a finding (it is a fact: the fill and the plan
 differ, with every number from ``trades.compare_to_plan``). What it cannot know is why, so
@@ -37,9 +42,9 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -48,11 +53,12 @@ from questionme.brokers.plans import (
     JournalNote,
     Plan,
     PlanBundle,
+    PlanLeg,
     Signal,
     combined_bet,
     exposure,
 )
-from questionme.brokers.positions import Position, build_positions
+from questionme.brokers.positions import Position, build_positions, expiry_close
 from questionme.brokers.schema import (
     AssetClass,
     Fill,
@@ -144,9 +150,13 @@ def _verb(side: Side) -> str:
 
 
 def _after(out: dict[str, Any]) -> str:
-    """``40 minutes after`` or, from two hours, ``18 hours after`` (both calc outputs)."""
+    """``40 minutes after`` or, from two hours, ``18 hours after`` (both calc outputs); by
+    calendar day (``2 days after``) when only the day is known."""
     minutes = out.get("minutes_after_deadline")
     if minutes is None:
+        days = out.get("days_after_deadline")
+        if days:
+            return f"{_num(days)} {'day' if days == 1 else 'days'} after"
         return "on a day after"
     if minutes >= 120 and out.get("hours_after_deadline") is not None:
         return f"{_num(out['hours_after_deadline'])} hours after"
@@ -161,6 +171,14 @@ def _still_open(quantity: float | Decimal, instrument: Instrument) -> str:
     else:
         unit = "share is" if one else "shares are"
     return f"{_num(quantity)} {unit} still open"
+
+
+def _units(quantity: float | Decimal, instrument: Instrument) -> str:
+    """``2 contracts`` or ``30 shares``."""
+    one = Decimal(str(quantity)) == 1
+    if instrument.is_option:
+        return f"{_num(quantity)} {'contract' if one else 'contracts'}"
+    return f"{_num(quantity)} {'share' if one else 'shares'}"
 
 
 def _sized(quantity: float | Decimal, instrument: Instrument) -> str:
@@ -218,17 +236,36 @@ def match_plan(position: Position, plans: Sequence[Plan], checks: CheckSettings)
     return best[1] if best else None
 
 
+def _day_of(at: datetime) -> tuple[datetime, datetime]:
+    """The start and end of ``at``'s day in market time."""
+    start = datetime.combine(at.astimezone(MARKET_TZ).date(), time(0), MARKET_TZ)
+    return start, start + timedelta(days=1)
+
+
 def latest_signal(
     position: Position, signals: Sequence[Signal], checks: CheckSettings
 ) -> Signal | None:
+    """The latest signal on the symbol before the position was opened.
+
+    When the export gives only the day of the trade, a signal that day may have come before
+    or after it: the signal is then the latest one through that day, unless the day's signals
+    (with the one before them) disagree, when it cannot be told which the trade followed
+    (``None``)."""
     opened = position.opened_at
-    since = opened - timedelta(hours=checks.signal_hours)
-    found = [
-        s
-        for s in signals
-        if s.symbol.upper() == position.instrument.symbol and since <= s.at <= opened
-    ]
-    return max(found, key=lambda s: s.at) if found else None
+    mine = [s for s in signals if s.symbol.upper() == position.instrument.symbol]
+    if position.time_known:
+        since = opened - timedelta(hours=checks.signal_hours)
+        found = [s for s in mine if since <= s.at <= opened]
+        return max(found, key=lambda s: s.at) if found else None
+    start, end = _day_of(opened)
+    since = start - timedelta(hours=checks.signal_hours)
+    before = [s for s in mine if since <= s.at < start]
+    candidates = [s for s in mine if start <= s.at < end]
+    if before:
+        candidates.append(max(before, key=lambda s: s.at))
+    if not candidates or len({s.direction for s in candidates}) > 1:
+        return None
+    return max(candidates, key=lambda s: s.at)
 
 
 def nearest_note(
@@ -236,7 +273,7 @@ def nearest_note(
 ) -> JournalNote | None:
     opened = position.opened_at
     sym = position.instrument.symbol
-    pattern = re.compile(rf"(?<![A-Za-z0-9$]){re.escape(sym)}(?![A-Za-z0-9])")
+    pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(sym)}(?![A-Za-z0-9])")
     window_start = opened - timedelta(hours=checks.journal_hours)
     window_end = opened + timedelta(hours=24)
     found = [
@@ -256,8 +293,11 @@ def position_bet(
     One leg of a spread does not bet alone: a bull call spread's short call is part of a
     bullish trade. So a position that is a leg of its multi-leg plan bets the plan's way; one
     opened in the same order as other contracts bets the way of the order's legs. ``None``
-    (not known) when the legs do not settle it. (A call sold against shares held, a covered
-    call, caps a gain rather than betting on a fall; the caller leaves that out.)
+    (not known) when the legs do not settle it.
+
+    A call sold on its own is ``None`` too: against shares held (a covered call) it caps a
+    gain rather than betting on a fall, and the shares may have been bought before the
+    imported history began, so the trades read cannot tell a covered call from a bearish one.
     """
     inst, side = position.instrument, position.side
     if plan is not None and plan.single is None and _leg_matches(plan, inst, side):
@@ -265,6 +305,8 @@ def position_bet(
     if together:
         legs = {(f.instrument.key, f.side): (f.instrument, f.side) for f in together}
         return combined_bet(list(legs.values()))
+    if inst.is_option and inst.right is OptionRight.CALL and side is Side.SELL:
+        return None
     return exposure(inst, side)
 
 
@@ -302,10 +344,20 @@ class Issue:
     note: JournalNote | None = None
     present: bool = False
     """Show the plan and the fill side by side."""
+    part: str = ""
+    """Set for an addition to a position (``add:<first fill id>``): asked apart from the
+    opening entry, under its own fingerprint and calculation."""
+    trade: tuple[str, ...] | None = None
+    """The multi-leg order or plan this leg belongs to: a check that is about the whole
+    trade (no plan, against a signal, a missed exit) is asked about one leg, not each."""
 
     @property
     def check_id(self) -> str:
         return CHECK_PREFIX + self.check
+
+    @property
+    def fingerprint(self) -> str:
+        return f"chk:{self.check_id}" + (f":{self.part}" if self.part else "")
 
 
 @dataclass
@@ -328,13 +380,13 @@ def _terms(instrument: Instrument, side: Side) -> dict[str, Any]:
     return out
 
 
-def _plan_terms(plan: Plan, position: Position) -> dict[str, Any]:
+def _plan_leg(plan: Plan, position: Position) -> PlanLeg:
     """The plan's leg that this position is (or should have been)."""
     legs = plan.legs
     leg = next((lg for lg in legs if lg.instrument.key == position.instrument.key), None)
     if leg is None:
         leg = next((lg for lg in legs if lg.side is position.side), legs[0])
-    return _terms(leg.instrument, leg.side)
+    return leg
 
 
 def _f(value: Decimal | None) -> float | None:
@@ -347,10 +399,16 @@ def entry_inputs(
     signal: Signal | None,
     note: JournalNote | None,
     checks: CheckSettings,
+    *,
+    sized: bool = True,
+    quantity: Decimal | None = None,
 ) -> dict[str, Any]:
+    """Inputs for ``trades.compare_to_plan``. ``sized`` False leaves the plan's size out;
+    ``quantity`` replaces the position's (an addition is sized by what it brought the
+    position to)."""
     inputs: dict[str, Any] = {
         "filled": _terms(position.instrument, position.side),
-        "quantity": float(position.quantity),
+        "quantity": float(position.quantity if quantity is None else quantity),
         "average_price": _f(position.average_entry),
         "multiplier": float(position.instrument.multiplier),
         "fees": _f(position.entry_fees),
@@ -364,9 +422,12 @@ def entry_inputs(
     }
     if plan is not None:
         single = plan.single is not None
+        leg = _plan_leg(plan, position)
+        # A ratio leg (the 2 in a 1x2 spread) is that many times the plan's quantity.
+        planned_quantity = plan.quantity * leg.ratio if plan.quantity is not None else None
         inputs |= {
-            "planned": _plan_terms(plan, position),
-            "plan_quantity": _f(plan.quantity),
+            "planned": _terms(leg.instrument, leg.side),
+            "plan_quantity": _f(planned_quantity) if sized else None,
             # A multi-leg plan's range is a net per spread: not comparable with one leg.
             "plan_price_low": _f(plan.price_low) if single else None,
             "plan_price_high": _f(plan.price_high) if single else None,
@@ -403,10 +464,19 @@ def entry_issues(
     bundle: PlanBundle,
     together: Sequence[Fill] = (),
     covered: bool = False,
+    added: str = "",
 ) -> list[Issue]:
+    """``added``: ``add`` for an addition to a position (its own fills), ``held`` for what
+    an addition brought the position to (its size)."""
     issues: list[Issue] = []
     inst = position.instrument
-    what = f"{_verb(position.side)} {_sized(out['fill_quantity'], inst)}"
+    if added == "held":
+        what = f"added to the {_contract(inst)} to hold {_units(out['fill_quantity'], inst)}"
+    else:
+        verb = "added" if added == "add" else _verb(position.side)
+        what = f"{verb} {_sized(out['fill_quantity'], inst)}"
+    if together:
+        what += " in a multi-leg order"
     when = _when(position.opened_at, position.time_known)
     common = {"position": position, "plan": plan, "signal": signal, "note": note}
     plan_from = f"the {plan.source} plan" if plan else ""
@@ -650,6 +720,12 @@ def entry_issues(
         )
     bet = None if covered else position_bet(position, plan, together)
     if signal is not None and bet is not None and _conflicts(bet, signal):
+        if position.time_known and out.get("hours_after_signal") is not None:
+            after = f"{_num(out['hours_after_signal'])} hours after"
+            signal_figures = [("Hours after the signal", "hours_after_signal")]
+        else:  # only the day is known: no hours to count
+            after = f"on a day when the latest signal ({_when(signal.at)}) was"
+            signal_figures = [("Filled quantity", "fill_quantity")]
         issues.append(
             Issue(
                 check="against_signal",
@@ -659,17 +735,17 @@ def entry_issues(
                 domains=[Domain.GAME_THEORY_BEHAVIOR, Domain.FLOWS_SENTIMENT_POSITIONING],
                 statement=f"The position bets {bet} against the latest {signal.direction} signal "
                 f"on {inst.symbol}.",
-                finding=f"You {what} on {when}, a {bet} bet, {_num(out['hours_after_signal'])} "
-                f"hours after a {signal.direction} signal on {inst.symbol} from {signal.source}.",
-                question=f"You {what} on {when}, a {bet} bet, {_num(out['hours_after_signal'])} "
-                f"hours after {signal.source} gave a {signal.direction} signal on {inst.symbol}: "
-                "what did you see that outweighed the signal?",
+                finding=f"You {what} on {when}, a {bet} bet, {after} a {signal.direction} "
+                f"signal on {inst.symbol} from {signal.source}.",
+                question=f"You {what} on {when}, a {bet} bet, {after} a {signal.direction} "
+                f"signal on {inst.symbol} from {signal.source}: what did you see that outweighed "
+                "the signal?",
                 why="Trading against your own signal means either the signal is wrong and should "
                 "be fixed, or this position bets on something the signal says will not happen; "
                 "either way money is at risk on one of them.",
                 resolve="Say why you went against the signal; if the signal was wrong, note what "
                 "it missed.",
-                figures=[("Hours after the signal", "hours_after_signal")],
+                figures=signal_figures,
                 **common,
             )
         )
@@ -704,6 +780,11 @@ def exit_issues(
     plan_from = f"the {plan.source} exit plan"
     deadline = plan.valid_until
     common = {"position": position, "plan": plan, "calc_key": "exit"}
+    contract = _contract(inst) + (" with the plan's other legs" if len(plan.legs) > 1 else "")
+    ended_by = position.closed_by if position.closed_at is not None else None
+    by_event = ended_by not in (None, FillEvent.TRADE) and not any(
+        f.event is FillEvent.TRADE for f in position.exits
+    )
     if position.closed_at is None and deadline is not None and out["entered_late"]:
         issues.append(
             Issue(
@@ -714,10 +795,10 @@ def exit_issues(
                 domains=[Domain.PORTFOLIO_RISK],
                 statement=f"{plan_from.capitalize()}'s deadline passed and the position is still "
                 "open.",
-                finding=f"{plan_from.capitalize()} said to close the {_contract(inst)} by "
+                finding=f"{plan_from.capitalize()} said to close the {contract} by "
                 f"{_when(deadline)}; {_still_open(out['fill_quantity'], inst)}, "
                 f"{_after(out)} it.",
-                question=f"{plan_from.capitalize()} said to close the {_contract(inst)} by "
+                question=f"{plan_from.capitalize()} said to close the {contract} by "
                 f"{_when(deadline)}, and {_still_open(out['fill_quantity'], inst)} "
                 f"{_after(out)} it: is holding it a decision, or was the exit missed?",
                 why="An exit plan exists to cap a loss or take a gain at a set time, so holding "
@@ -727,6 +808,45 @@ def exit_issues(
                 figures=[
                     ("Still open", "fill_quantity"),
                     ("Minutes past the deadline", "minutes_after_deadline"),
+                ],
+                **common,
+            )
+        )
+    elif by_event and deadline is not None and out["entered_late"]:
+        assert position.closed_at is not None
+        how = (
+            "reached its expiry"
+            if position.expired_at is not None and position.open_quantity > 0
+            else {
+                FillEvent.EXPIRATION: "expired",
+                FillEvent.ASSIGNMENT: "was assigned",
+                FillEvent.EXERCISE: "was exercised",
+            }.get(ended_by or FillEvent.EXPIRATION, "ended")
+        )
+        ended = _when(position.closed_at, time_known=False)
+        issues.append(
+            Issue(
+                check="exit_not_done",
+                severity=Severity.MEDIUM,
+                kind=HypothesisKind.CONTRADICTION,
+                categories=[QuestionCategory.TIMING, QuestionCategory.EXECUTION],
+                domains=[Domain.PORTFOLIO_RISK, Domain.DERIVATIVES],
+                statement=f"{plan_from.capitalize()}'s deadline passed and the position was held "
+                f"until it {how}.",
+                finding=f"{plan_from.capitalize()} said to close the {contract} by "
+                f"{_when(deadline)}; it was held until it {how} on {ended}, {_after(out)} the "
+                "deadline.",
+                question=f"{plan_from.capitalize()} said to close the {contract} by "
+                f"{_when(deadline)}, but it was held until it {how} on {ended}: was holding it "
+                "a decision, or was the exit missed?",
+                why="An exit plan that closes before expiry steps away from the last days, when "
+                "an option's value can swing to nothing or into an assignment; holding through "
+                "them took on the risk the plan meant to avoid.",
+                resolve="Say whether holding to the end was a decision; if the exit was missed, "
+                "note what would have caught it.",
+                figures=[
+                    ("Held at the end", "fill_quantity"),
+                    ("Days past the deadline", "days_after_deadline"),
                 ],
                 **common,
             )
@@ -773,6 +893,16 @@ def exit_inputs(
     closed = position.closed_at is not None
     quantity = sum((f.quantity for f in trades), Decimal(0)) if closed else position.open_quantity
     when = (trades[0].executed_at if trades else position.closed_at) if closed else now
+    time_known = all(f.time_known for f in trades) if closed and trades else True
+    if closed and not trades:
+        # Ended by an expiration (at the expiry day's close) or by an assignment or
+        # exercise, whose time exports rarely give: then only its day is known.
+        gone = expiry_close(position.instrument)
+        if position.closed_by is FillEvent.EXPIRATION and gone is not None:
+            when, time_known = gone, True
+        else:
+            time_known = all(f.time_known for f in position.exits) and bool(position.exits)
+        quantity = position.open_quantity or sum((f.quantity for f in position.exits), Decimal(0))
     single = plan.single is not None
     inputs: dict[str, Any] = {
         "filled": _terms(position.instrument, closing),
@@ -780,7 +910,7 @@ def exit_inputs(
         "average_price": _f(position.average_exit) if closed and trades else None,
         "multiplier": float(position.instrument.multiplier),
         "executed_at": (when or now).isoformat(),
-        "time_known": all(f.time_known for f in trades) if closed and trades else True,
+        "time_known": time_known,
         "planned": _terms(position.instrument, closing),
         "plan_price_low": _f(plan.price_low) if single else None,
         "plan_price_high": _f(plan.price_high) if single else None,
@@ -841,6 +971,11 @@ def _calc(inputs: dict[str, Any]) -> Any:
     return result
 
 
+#: Checks about one leg's own contract or price; every other check is about the whole
+#: multi-leg trade and is asked about one of its legs only.
+PER_LEG = frozenset({"contract_differs", "price_outside", "exit_price_off"})
+
+
 def find_issues(
     fills: Sequence[Fill],
     bundle: PlanBundle,
@@ -848,62 +983,197 @@ def find_issues(
     *,
     now: datetime,
 ) -> tuple[list[Issue], dict[tuple[str, str], Any], int]:
-    """Issues in the lookback window, the calc results behind them, and positions checked."""
+    """Issues in the lookback window, the calc results behind them, and positions checked.
+
+    A position's opening entry (its first day's fills, and the rest of the order that opened
+    it) is checked against its plan; each later addition is checked on its own (its price,
+    timing and what it brought the position's size to), so a scale-in is not read as one
+    larger entry on the first day."""
     since = now - timedelta(days=checks.lookback_days)
+    every = build_positions(fills, now=now)
+    opening = {f.id for p in every for f in p.entries}
     positions = [
-        p
-        for p in build_positions(fills)
-        if p.opened_at >= since
-        or (p.closed_at is not None and p.closed_at >= since)
-        or p.closed_at is None
+        p for p in every if p.opened_at >= since or p.closed_at is None or p.closed_at >= since
     ]
+    # The fills of each order that opened something: the closing leg of a roll is not part
+    # of the bet the order makes.
     orders: dict[tuple[str, str | None, str], list[Fill]] = {}
     for f in fills:
-        if f.order_id and f.event is FillEvent.TRADE:
+        if f.order_id and f.event is FillEvent.TRADE and f.id in opening:
             orders.setdefault((f.broker, f.account, f.order_id), []).append(f)
     issues: list[Issue] = []
     calcs: dict[tuple[str, str], Any] = {}
     checked = 0
     for pos in positions:
         try:
+            found: list[Issue] = []
             if (
                 not pos.opened_before_data
-                and pos.opened_at >= since
                 and pos.entries
                 and pos.entries[0].event is FillEvent.TRADE  # not shares from an assignment
             ):
-                checked += 1
-                plan = match_plan(pos, bundle.plans, checks)
-                signal = latest_signal(pos, bundle.signals, checks)
-                note = nearest_note(pos, bundle.notes, checks)
-                result = _calc(entry_inputs(pos, plan, signal, note, checks))
-                calcs[(pos.id, "entry")] = result
-                issues += entry_issues(
-                    pos,
-                    result.outputs,
-                    plan=plan,
-                    signal=signal,
-                    note=note,
-                    bundle=bundle,
-                    together=_order_legs(pos, orders),
-                    covered=_covered_call(pos, fills),
-                )
+                groups = _entry_groups(pos)
+                first = replace(pos, entries=groups[0])
+                plan = match_plan(first, bundle.plans, checks)
+                signal = latest_signal(first, bundle.signals, checks)
+                if first.opened_at >= since:
+                    checked += 1
+                    note = nearest_note(first, bundle.notes, checks)
+                    together = _order_legs(first, orders)
+                    result = _calc(entry_inputs(first, plan, signal, note, checks))
+                    calcs[(pos.id, "entry")] = result
+                    trade = _trade_key(first, together, plan)
+                    for issue in entry_issues(
+                        first,
+                        result.outputs,
+                        plan=plan,
+                        signal=signal,
+                        note=note,
+                        bundle=bundle,
+                        together=together,
+                        covered=_covered_call(first, fills),
+                    ):
+                        issue.trade = trade
+                        found.append(issue)
+                for group in groups[1:]:
+                    found += _addition_issues(
+                        pos, group, plan, signal, bundle, checks, since=since, calcs=calcs
+                    )
             exit_plan = match_exit_plan(pos, bundle.plans)
             if exit_plan is not None and not (
                 pos.closed_at is None and exit_plan.valid_until is None
             ):
                 result = _calc(exit_inputs(pos, exit_plan, checks, now))
                 calcs[(pos.id, "exit")] = result
-                issues += exit_issues(pos, exit_plan, result.outputs, now=now)
+                for issue in exit_issues(pos, exit_plan, result.outputs, now=now):
+                    if len(exit_plan.legs) > 1:
+                        issue.trade = ("exit", exit_plan.source, exit_plan.id)
+                    found.append(issue)
+            for issue in found:
+                issue.position = pos  # the whole position is the question's target
+            issues += found
         except Exception:
             log.exception("trade check skipped the %s", pos.describe())
-    return issues, calcs, checked
+    return _one_per_trade(issues), calcs, checked
+
+
+def _entry_groups(position: Position) -> list[list[Fill]]:
+    """A position's entries by when they were made: the fills of one trading day (or of one
+    order) together, in time order. The first group is the opening entry."""
+    groups: list[list[Fill]] = []
+    by_day: dict[Any, int] = {}
+    by_order: dict[str, int] = {}
+    for f in position.entries:
+        day = f.executed_at.astimezone(MARKET_TZ).date()
+        if f.order_id and f.order_id in by_order:
+            i = by_order[f.order_id]
+        elif day in by_day:
+            i = by_day[day]
+        else:
+            groups.append([])
+            i = by_day[day] = len(groups) - 1
+        groups[i].append(f)
+        if f.order_id:
+            by_order.setdefault(f.order_id, i)
+    return groups
+
+
+def _held_after(position: Position, group: Sequence[Fill]) -> Decimal:
+    """How much the position held once ``group`` (an addition) was filled."""
+    end = group[-1].executed_at
+    bought = sum((f.quantity for f in position.entries if f.executed_at <= end), Decimal(0))
+    sold = sum((f.quantity for f in position.exits if f.executed_at <= end), Decimal(0))
+    return bought - sold
+
+
+def _addition_issues(
+    position: Position,
+    group: list[Fill],
+    opening_plan: Plan | None,
+    opening_signal: Signal | None,
+    bundle: PlanBundle,
+    checks: CheckSettings,
+    *,
+    since: datetime,
+    calcs: dict[tuple[str, str], Any],
+) -> list[Issue]:
+    """An addition to a position against the plan it followed: its own price and timing, a
+    signal that came after the opening, and the size it brought the position to. An
+    addition that follows no plan is left alone (the opening already asked about that)."""
+    add = replace(position, entries=group)
+    if add.opened_at < since:
+        return []
+    plan = match_plan(add, bundle.plans, checks)
+    if plan is None:
+        return []
+    same = opening_plan is not None and (plan.source, plan.id) == (
+        opening_plan.source,
+        opening_plan.id,
+    )
+    signal = latest_signal(add, bundle.signals, checks)
+    if signal == opening_signal:
+        signal = None  # asked about with the opening entry
+    part = f"add:{group[0].id}"
+    keep = {"price_outside", "entered_late", "against_signal"}
+    if not same:  # an entry on a new plan: its contract, size and status too
+        keep |= {"contract_differs", "plan_blocked", "off_size", "over_budget"}
+    priced = _calc(entry_inputs(add, plan, signal, None, checks, sized=not same))
+    calcs[(position.id, part)] = priced
+    found = [
+        i
+        for i in entry_issues(
+            add, priced.outputs, plan=plan, signal=signal, note=None, bundle=bundle, added="add"
+        )
+        if i.check in keep
+    ]
+    for issue in found:
+        issue.part = issue.calc_key = part
+    if same:
+        key = f"{part}:held"
+        held = _calc(
+            entry_inputs(add, plan, None, None, checks, quantity=_held_after(position, group))
+        )
+        calcs[(position.id, key)] = held
+        for issue in entry_issues(
+            add, held.outputs, plan=plan, signal=None, note=None, bundle=bundle, added="held"
+        ):
+            if issue.check == "off_size":
+                issue.part, issue.calc_key = part, key
+                found.append(issue)
+    return found
+
+
+def _trade_key(
+    position: Position, together: Sequence[Fill], plan: Plan | None
+) -> tuple[str, ...] | None:
+    """The multi-leg trade a position is one leg of: its order, or its multi-leg plan."""
+    if together:
+        first = position.entries[0]
+        return ("order", first.broker, first.account or "", first.order_id or "")
+    if plan is not None and plan.single is None and _leg_matches(plan, position.instrument):
+        return ("plan", plan.source, plan.id)
+    return None
+
+
+def _one_per_trade(issues: Sequence[Issue]) -> list[Issue]:
+    """One question per multi-leg trade for checks about the whole trade (the first leg's)."""
+    seen: set[tuple[Any, ...]] = set()
+    out: list[Issue] = []
+    for issue in issues:
+        if issue.trade is not None and issue.check not in PER_LEG:
+            key = (issue.trade, issue.check, issue.part)
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(issue)
+    return out
 
 
 def _order_legs(
     position: Position, orders: dict[tuple[str, str | None, str], list[Fill]]
 ) -> list[Fill]:
-    """The fills of the multi-leg order that opened this position (empty for one leg)."""
+    """The opening fills of the multi-leg order that opened this position (empty for one
+    leg)."""
     first = position.entries[0]
     if not first.order_id:
         return []
@@ -928,6 +1198,12 @@ def _covered_call(position: Position, fills: Sequence[Fill]) -> bool:
         ):
             held += f.quantity if f.side is Side.BUY else -f.quantity
     return held >= position.quantity * inst.multiplier
+
+
+def _calc_label(issue: Issue) -> str:
+    if issue.calc_key in ("entry", "exit"):
+        return issue.calc_key
+    return "size after an addition" if issue.calc_key.endswith(":held") else "addition"
 
 
 def _source_label(position: Position) -> str:
@@ -1035,8 +1311,7 @@ def record(
     by_position: dict[str, list[Issue]] = {}
     for issue in ordered:
         target = _target(store, issue.position)
-        fp = f"chk:{issue.check_id}"
-        if store.questions.find(target_id=target.id, fingerprint=fp, limit=1):
+        if store.questions.find(target_id=target.id, fingerprint=issue.fingerprint, limit=1):
             report.already_asked += 1
             continue
         if sum(len(v) for v in by_position.values()) >= max_questions:
@@ -1090,7 +1365,7 @@ def record(
                         target_id=target.id,
                         summary=(
                             "Calculation trades.compare_to_plan (in-process tested function) for "
-                            f"the {issue.calc_key} of this position. Inputs "
+                            f"the {_calc_label(issue)} of this position. Inputs "
                             f"{_compact(calc.inputs)}; outputs {_compact(out)}."
                         )[:4000],
                         status=EvidenceStatus.SUPPORTED,
@@ -1222,7 +1497,7 @@ def record(
                     provenance=QuestionProvenance(
                         provider=PROVIDER, model=MODEL, check_id=issue.check_id
                     ),
-                    fingerprint=f"chk:{issue.check_id}",
+                    fingerprint=issue.fingerprint,
                     presentation=presentation,
                 )
                 problems = specificity_problems(question)
@@ -1344,5 +1619,56 @@ def _target(store: Store, position: Position) -> Any:
             "symbol": position.instrument.symbol,
             "broker": position.broker,
             "trades_position": position.id,
+            "trade_sources": sorted({f.source.name for f in [*position.entries, *position.exits]}),
         },
     )
+
+
+SCRUBBED_FILLS = (
+    "The imported fills behind this question were deleted with `questionme trades forget`."
+)
+SCRUBBED_CALC = (
+    "Calculation trades.compare_to_plan for this position; its inputs and outputs were deleted "
+    "with `questionme trades forget`."
+)
+
+
+def scrub_trades(store: Store, sources: Collection[str] | None = None) -> int:
+    """Delete the trade details the check kept for its questions: the fill lists, the
+    calculations' inputs and outputs and the facts drawn from them, for positions read from
+    ``sources`` (every position when ``None``). The questions stay, with the figures they
+    quote. Returns how many records were cleared."""
+    cleared = 0
+    for target in store.targets.find(kind=TargetKind.POSITION):
+        if not target.locator.startswith(LOCATOR_SCHEME):
+            continue
+        read_from = target.attributes.get("trade_sources")
+        if (
+            sources is not None
+            and isinstance(read_from, list)
+            and not {str(s) for s in read_from} & set(sources)
+        ):
+            continue
+        for ev in store.evidence.find(target_id=target.id):
+            fills = any(r.locator.startswith(LOCATOR_SCHEME) for r in ev.sources)
+            calc = any(
+                r.kind is SourceKind.SANDBOX and r.title == "trades.compare_to_plan"
+                for r in ev.sources
+            )
+            summary = SCRUBBED_FILLS if fills else SCRUBBED_CALC if calc else None
+            if summary is None or ev.summary == summary:
+                continue
+            refs = [
+                r.model_copy(update={"title": "imported fills (deleted)"})
+                if r.locator.startswith(LOCATOR_SCHEME)
+                else r
+                for r in ev.sources
+            ]
+            store.evidence.update(ev.model_copy(update={"summary": summary, "sources": refs}))
+            cleared += 1
+        for hyp in store.hypotheses.find(target_id=target.id):
+            check = hyp.provenance.check_id if hyp.provenance else None
+            if hyp.facts and check and check.startswith(CHECK_PREFIX):
+                store.hypotheses.update(hyp.model_copy(update={"facts": {}}))
+                cleared += 1
+    return cleared

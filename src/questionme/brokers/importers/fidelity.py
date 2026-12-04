@@ -75,6 +75,12 @@ def _classify(action: str) -> tuple[Side, Effect, FillEvent] | None:
         return Side.BUY, Effect.CLOSE, FillEvent.ASSIGNMENT
     if a.startswith("EXERCISED") or a.startswith("YOU EXERCISED"):
         return Side.SELL, Effect.CLOSE, FillEvent.EXERCISE
+    bought = a.startswith(("YOU BOUGHT", "BOUGHT"))
+    if (bought or a.startswith(("YOU SOLD", "SOLD"))) and ("ASSIGNED" in a or "EXERCISED" in a):
+        # "YOU BOUGHT ASSIGNED PUTS AS OF ...": the shares an assignment or exercise delivered,
+        # not a trade decision.
+        event = FillEvent.ASSIGNMENT if "ASSIGNED" in a else FillEvent.EXERCISE
+        return (Side.BUY if bought else Side.SELL), Effect.UNKNOWN, event
     effect = Effect.UNKNOWN
     if "OPENING TRANSACTION" in a:
         effect = Effect.OPEN

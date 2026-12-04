@@ -107,6 +107,7 @@ _DATE_FORMATS = (
     "%m/%d/%y",
     "%Y%m%d",
     "%d-%b-%Y",
+    "%d-%b-%y",
     "%d %b %Y",
     "%b %d, %Y",
     "%b %d %Y",
@@ -119,8 +120,11 @@ _OFX_TIME = re.compile(
 )
 
 
-def _parse_date(text: str) -> date | None:
-    for fmt in _DATE_FORMATS:
+def _parse_date(text: str, day_first: bool = False) -> date | None:
+    formats = (
+        tuple(f.replace("%m/%d", "%d/%m") for f in _DATE_FORMATS) if day_first else _DATE_FORMATS
+    )
+    for fmt in formats:
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:
@@ -137,15 +141,18 @@ def _parse_time(text: str) -> time | None:
     return None
 
 
-def parse_datetime(value: object, tz: str | None = None) -> tuple[datetime, bool]:
+def parse_datetime(
+    value: object, tz: str | None = None, *, day_first: bool = False
+) -> tuple[datetime, bool]:
     """A broker's timestamp as an aware datetime, and whether it had a time of day.
 
     Reads ISO 8601 (with ``Z`` or an offset), ``MM/DD/YYYY [HH:MM[:SS] [AM|PM]] [EST]``,
-    IBKR's ``YYYYMMDD;HHMMSS``, OFX's ``YYYYMMDDHHMMSS[.xxx][-5:EST]``, epoch seconds or
-    milliseconds, and Schwab's ``MM/DD/YYYY as of MM/DD/YYYY`` (the "as of" date, when the
-    trade took effect; the first date is when it was posted). A time
-    without a zone is read in ``tz`` (US Eastern by default). A date without a time is that
-    day's start, with ``time_known`` False.
+    IBKR's Flex forms (``YYYYMMDD;HHMMSS``, ``MM/dd/yyyy;HH:mm:ss``, ``dd-MMM-yy HHmmss`` and
+    the rest; ``day_first`` reads slash dates as day/month), OFX's
+    ``YYYYMMDDHHMMSS[.xxx][-5:EST]``, epoch seconds or milliseconds, and Schwab's
+    ``MM/DD/YYYY as of MM/DD/YYYY`` (the "as of" date, when the trade took effect; the first
+    date is when it was posted). A time without a zone is read in ``tz`` (US Eastern by
+    default). A date without a time is that day's start, with ``time_known`` False.
     """
     if isinstance(value, datetime):
         dt = value if value.tzinfo else value.replace(tzinfo=zone(tz))
@@ -182,11 +189,16 @@ def parse_datetime(value: object, tz: str | None = None) -> tuple[datetime, bool
             dt = None
         if dt is not None:
             return (dt if dt.tzinfo else dt.replace(tzinfo=zone(tz))), True
-    # IBKR: 20261202;113205 or 2026-12-02;11:32:05 or "2026-12-02, 11:32:05"
-    ib = re.match(r"^(\d{8}|\d{4}-\d{2}-\d{2})[;,]\s*(\d{2}:?\d{2}:?\d{2})$", text)
+    # IBKR Flex: 20261202;113205, 2026-12-02;11:32:05, "2026-12-02, 11:32:05",
+    # 12/02/2026;113205, 02-Dec-26 11:32:05 ...
+    ib = re.match(
+        r"^(\d{8}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2}-[A-Za-z]{3}-\d{2,4})"
+        r"(?:[;,]\s*|\s+)(\d{2}:?\d{2}:?\d{2})$",
+        text,
+    )
     if ib:
         day_text, t = ib.group(1), ib.group(2).replace(":", "")
-        d = _parse_date(day_text)
+        d = _parse_date(day_text, day_first)
         if d is None:
             raise ParseError(f"{text[:40]!r} is not a date")
         dt = datetime.combine(d, time(int(t[:2]), int(t[2:4]), int(t[4:6])))
@@ -198,13 +210,13 @@ def parse_datetime(value: object, tz: str | None = None) -> tuple[datetime, bool
         parts = parts[:-1]
     text = " ".join(parts).replace(",", ", ").replace(",  ", ", ")
     text = " ".join(text.split())
-    d = _parse_date(text)
+    d = _parse_date(text, day_first)
     if d is not None:
         return datetime.combine(d, time()).replace(tzinfo=zone(tzname)), False
     # date, then a time of day (with or without AM/PM)
     for split_at in (1, 2, 3):
         head, tail = " ".join(text.split(" ")[:split_at]), " ".join(text.split(" ")[split_at:])
-        d = _parse_date(head.rstrip(","))
+        d = _parse_date(head.rstrip(","), day_first)
         if d is None or not tail:
             continue
         t = _parse_time(tail)

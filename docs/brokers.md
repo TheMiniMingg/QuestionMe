@@ -29,7 +29,8 @@ questionme trades check       # compare and ask
   is read while it is off: `sync`, `check` and `list` refuse, and the scheduled job is
   skipped without opening anything.
 - `questionme trades forget [--source NAME]` deletes the trades QuestionMe stored (and the
-  Webull sign-in token). Questions it already asked stay, like any other question.
+  Webull sign-in token), and the fill lists, calculation inputs and figures it kept as
+  evidence for the questions it asked. The questions stay, with the figures they quote.
 - `questionme trades import FILE --dry-run` reads one export and shows what QuestionMe
   understood, without storing anything. It is the one command that works while trade
   reading is off, because you run it on a file you name.
@@ -97,7 +98,15 @@ account).
 
 **Interactive Brokers.** In Client Portal, create an Activity Flex Query (Trades section,
 Execution level, XML) and turn on the Flex Web Service to get a token. Then
-`questionme trades enable ibkr --kind ibkr_flex --query-id 123456`.
+`questionme trades enable ibkr --kind ibkr_flex --query-id 123456`. Any of Flex's date
+formats is read. With a slash date format the file's own dates settle month/day or
+day/month (a day above 12); a file whose every date could be either is refused, so choose
+`yyyyMMdd` if you can.
+
+The first read of a connection goes back 30 days. A position opened before that and closed
+later reads as a new trade the other way unless the broker says the fill closes something
+(the Webull connection and IBKR say; Alpaca does not for options): set `"first_sync_days"`
+on the source in `settings.json` to read further back the first time.
 
 ## What trades are compared with
 
@@ -141,8 +150,10 @@ range is the net per spread. `questionme trades plans validate FILE` says what i
 `questionme.plan_sources` entry-point group. The entry point is a callable
 `(config, context) -> PlanSource`, where a `PlanSource` has a `name`, the set of things it
 `provides` (`plans`, `signals`, `journal`) and `async load(since, until) -> PlanBundle`.
-When one of its reads fails, `load` sets the bundle's `provides` to what it did read, so a
-journal that could not be read is not taken as a journal with no note.
+When one of its reads fails, `load` sets the bundle's `read` to what it did read, so a
+journal that could not be read is not taken as a journal with no note; when it read only
+part of something (the newest of more entries than it can fetch), it sets `complete` to
+`False`, and nothing is said to be missing that run.
 
 The plugin's package must be installed where QuestionMe runs, which for the one-line install
 is uv's tool environment. Install it there without its dependencies (QuestionMe is already
@@ -162,7 +173,10 @@ package can add one for its own research tool's picks, signals and journal.
 For each position opened in the last 30 days (or still open), the check finds the plan it
 most likely followed (same symbol; still valid, or made, in the 10 days before the trade, or
 written up to 24 hours after it; the same contract scores highest), the latest signal on the
-symbol before it, and the nearest journal note. Then:
+symbol before it, and the nearest journal note. A position's entry is its first day of
+fills (with the rest of the order that opened it); each later addition is checked on its
+own: its price and timing against the plan, a signal that came after the opening, and the
+size it brought the position to. Then:
 
 | Check | Asked when | Severity |
 | --- | --- | --- |
@@ -176,31 +190,46 @@ symbol before it, and the nearest journal note. Then:
 | `against_signal` | the position bets against the latest signal (within 72 hours) | high |
 | `no_plan` | no plan for the symbol at all (only with a plan source) | medium |
 | `no_journal_note` | a trade that followed no plan has no note on the symbol within 48 hours (only with a journal source) | low |
-| `exit_not_done` | an exit plan's deadline passed and the position is still open | high |
+| `exit_not_done` | an exit plan's deadline passed and the position is still open (high), or was held until it expired or was assigned (medium) | high or medium |
 | `exit_price_off` | closed outside the exit plan's range by more than the tolerance | medium |
 
 Each question names one trade, gives the numbers, shows the fill and the plan side by side,
 and says what the difference could cost. Every number comes from the tested calculation
 `trades.compare_to_plan`, cited in the evidence; no model is involved. A question is asked
 once per position and check, and at most 5 new ones per run (most severe first, after your
-priorities raise them; the rest wait for the next run). When a plan source could not be read
-in full, nothing is said to be missing (no plan, no journal note) in that run.
+priorities raise them; the rest wait for the next run). A check about a whole multi-leg
+trade (no plan, against a signal, a missed exit) is asked about one of its legs, not each.
+When a plan source could not be read in full, or is not installed (a QuestionMe update
+removes plugins until you install them again), nothing is said to be missing (no plan, no
+journal note) in that run. A trade source whose read failed is left out of that run's
+check, so a sale it missed is not taken for a missed exit. A fill that two sources read
+(an export and the connection for the same account) is counted once.
 
 Positions are worked out from the running quantity of each contract across everything
 imported, so exports that never say "open" or "close" (Webull) work too:
 
 - A fill that closes something with nothing open (bought or sold before the imported history
   begins) starts a position whose exit alone is checked. A sale of shares with nothing held
-  counts as that too, unless the export marks it as a short sale (they do).
+  counts as that too, unless the export marks it as a short sale (they do), and so does the
+  part of a sale beyond the shares the history holds (selling 150 with 50 bought closes the
+  50 and sells 100 held from before).
 - An option sold with nothing open opens a short position, since selling options to open is
   common. With an export that does not say open or close (Webull's CSV), a contract bought
   before your first import and sold after it reads as a new short: import from before you
-  opened the options you hold, or use Webull's MCP server, which says.
+  opened the options you hold, or use Webull's MCP server, which says (for a multi-leg
+  order, the order's open or close applies to each leg).
+- An option still held after its expiry day with nothing recorded for it (Webull lists no
+  expirations) is taken as gone at that day's close. An expiration dated without a time
+  comes after that day's trades.
+- When an export gives only the day of a trade, a signal that day may have come before or
+  after it: the trade is compared with that day's signals and the one before them, and only
+  when they agree.
 - Shares delivered by an assignment or exercise count like a buy or sale of shares; a
   position they open is not questioned as a trade decision.
 - One leg of a spread is judged with its other legs: the short call of a bull call spread is
-  not a bearish bet, and a call sold against shares held (a covered call) is not checked
-  against your signals.
+  not a bearish bet, and the closing leg of a roll is not part of its bet. A call sold on its
+  own is not checked against your signals: it may be covered by shares bought before the
+  imported history began.
 
 Tolerances and windows live in `settings.json` under `"trades": {"checks": {...}}`
 (`price_tolerance_pct`, `size_tolerance_pct`, `late_grace_minutes`, `match_before_hours`,
@@ -221,6 +250,8 @@ for manual checks, set `"enabled": {"trade_check": false}` in `schedule.json`
 - Nothing is sent anywhere by the check: it runs on your computer without a model. Only the
   broker connections you turn on make network requests, and only to read.
 - The repository's guard blocks broker statements (`.ofx`, `.qfx`, `.qbo`, `.qif`, and
-  OFX or Flex XML content under another name) and CSV or JSON files that pair real tickers or
-  option symbols with prices, so an export cannot be committed by mistake.
+  OFX or Flex XML content under another name), the exports of IBKR, Schwab, Fidelity,
+  Webull (CSV and the connection's answers), Robinhood, E*TRADE, tastytrade and Alpaca by
+  their headers, also when saved as `.txt` or `.json`, and CSV or JSON files that pair real
+  tickers or option symbols with prices, so an export cannot be committed by mistake.
 - Keys stay in the keychain or environment, and are removed from every log line.

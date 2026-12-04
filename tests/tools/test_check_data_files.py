@@ -475,6 +475,31 @@ MADE_UP = "QM" + "XY"
             "Activity Date,Process Date,Settle Date,Instrument,Description,Trans Code\n"
             f"12/1/2026,12/1/2026,12/2/2026,{MADE_UP},X Corp,Buy\n",
         ),
+        # The same exports saved as text, and the ones without a fixed first column.
+        (
+            "ibkr_flex.txt",
+            '"ClientAccountID","AssetClass","Symbol","Buy/Sell","Quantity","TradePrice"\n'
+            f'"U0000000","STK","{MADE_UP}","BUY","10","12.5"\n',
+        ),
+        (
+            "flex_reordered.csv",
+            f'"Symbol","Quantity","Buy/Sell","IBCommission"\n"{MADE_UP}","10","BUY","-1"\n',
+        ),
+        (
+            "tasty.txt",
+            "Date,Type,Sub Type,Action,Symbol,Instrument Type,Description,Value,Quantity\n"
+            f"2026-12-01,Trade,Buy to Open,BUY_TO_OPEN,{MADE_UP},Equity,x,-120,10\n",
+        ),
+        (
+            "webull_orders.txt",
+            f"[Order Entry 1]\n  [Order Details]\n    Symbol:  {MADE_UP}\n"
+            "    Position Intent:    BUY_TO_OPEN\n",
+        ),
+        (
+            "alpaca.json",
+            f'[{{"activity_type":"FILL","symbol":"{MADE_UP}","side":"buy","qty":"2",'
+            '"price":"0.35"}]',
+        ),
     ],
 )
 def test_short_broker_exports_are_blocked_by_their_headers(name: str, content: str) -> None:

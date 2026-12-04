@@ -8,7 +8,8 @@ opened, no broker is contacted, no plan source is loaded. That is tested.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -23,15 +24,20 @@ from questionme.brokers.importers import (
 )
 from questionme.brokers.importers.base import sha256
 from questionme.brokers.parsing import DEFAULT_TZ
+from questionme.brokers.schema import Fill
 from questionme.brokers.settings import TradeSettings, TradeSourceConfig, consent_text
 from questionme.brokers.store import TradeStore, trades_dir
 from questionme.config.settings import Settings, load_settings, save_settings
 from questionme.schemas import utcnow
 
-#: How far back the first read of an API source goes, and the overlap kept on later reads
-#: (fills are stored by id, so reading one twice changes nothing).
+#: How far back the first read of an API source goes (``first_sync_days`` on the source
+#: changes it), and the overlap kept on later reads (fills are stored by id, so reading one
+#: twice changes nothing).
 FIRST_SYNC = timedelta(days=30)
 OVERLAP = timedelta(days=3)
+#: Two sources' fills this close in time (same broker, contract, side, size and price) are
+#: one fill read twice, such as a Webull export and the Webull connection.
+SAME_FILL_WITHIN = timedelta(minutes=2)
 MAX_FILES_PER_SYNC = 50
 EXPORT_SUFFIXES = frozenset(s for i in IMPORTERS for s in i.suffixes) | {".txt"}
 
@@ -120,8 +126,12 @@ def remove_source(name: str, *, base: Path | None = None) -> TradeSettings:
 
 def forget(name: str | None = None, *, base: Path | None = None) -> int:
     """Delete stored trades and Webull sign-in tokens: one source's, or (no name) all of
-    them. Works whether trade reading is on or off."""
+    them, and the fill lists and calculation inputs the trade check kept as evidence for its
+    questions (the questions stay, with the figures they quote). Works whether trade reading
+    is on or off."""
     from questionme.brokers.adapters.webull_mcp import TOKEN_FOLDER, token_dir
+    from questionme.brokers.check import scrub_trades
+    from questionme.store import Store
 
     store = TradeStore.open(base)
     count = store.forget(name)
@@ -129,6 +139,8 @@ def forget(name: str | None = None, *, base: Path | None = None) -> int:
     token = folder / TOKEN_FOLDER if name is None else token_dir(folder, name)
     if token.exists():
         shutil.rmtree(token, ignore_errors=True)
+    with Store.open(base) as questions:
+        scrub_trades(questions, None if name is None else {name})
     return count
 
 
@@ -266,7 +278,8 @@ async def sync(
                 _sync_files(cfg, store, run)
                 continue
             last = store.state_get(cfg.name, "synced_until")
-            since = (datetime.fromisoformat(str(last)) - OVERLAP) if last else now - FIRST_SYNC
+            first = timedelta(days=cfg.first_sync_days) if cfg.first_sync_days else FIRST_SYNC
+            since = (datetime.fromisoformat(str(last)) - OVERLAP) if last else now - first
             adapter = build_adapter(
                 cfg, secrets=lookup, trades_folder=store.folder, **(adapter_kwargs or {})
             )
@@ -317,8 +330,14 @@ async def check(
     requested_by: Any = None,
     settings: Settings | None = None,
     plan_factories: dict[str, Any] | None = None,
+    skip_sources: Collection[str] = (),
 ) -> CheckRun:
-    """Compare stored trades from enabled sources with plans from enabled plan sources."""
+    """Compare stored trades from enabled sources with plans from enabled plan sources.
+
+    ``skip_sources``: trade sources whose read failed this run; their trades wait for a run
+    that reads them, so a sale the failed read missed is not taken for a missed exit. A
+    configured plan source that could not be made (a plugin that is not installed) leaves
+    the plans incomplete, so nothing is said to be missing from them."""
     from questionme.brokers.check import find_issues, record
     from questionme.brokers.plans import PlanContext, build_sources, load_all
     from questionme.schemas import Actor
@@ -328,16 +347,26 @@ async def check(
     require_enabled(trade)
     now = now or utcnow()
     run = CheckRun()
-    names = [s.name for s in trade.active_sources()]
+    names = [s.name for s in trade.active_sources() if s.name not in skip_sources]
+    run.warnings += [
+        f"{n}: not checked this run (its trades could not be read)" for n in sorted(skip_sources)
+    ]
     # Every stored fill: a position is worked out from its first fill, so a holding bought
     # long ago and sold now is a sale of that holding, not a new short position.
-    fills = TradeStore.open(base).fills(sources=names)
+    trades = TradeStore.open(base)
+    fills, twice = one_copy(
+        [_from_source(f, name) for name in names for f in trades.fills(sources=[name])], names
+    )
+    if twice:
+        run.warnings.append(f"{twice} fill(s) read by more than one source were counted once")
     run.fills = len(fills)
     sources, problems = build_sources(
         trade.active_plans(), PlanContext(fetch=fetch), factories=plan_factories
     )
     run.warnings += problems
     bundle = await load_all(sources, now - timedelta(days=trade.checks.lookback_days + 30), now)
+    if problems:
+        bundle.complete = False
     run.warnings += bundle.warnings
     run.plan_sources = bundle.sources
     issues, calcs, positions = find_issues(fills, bundle, trade.checks, now=now)
@@ -353,6 +382,56 @@ async def check(
     report.positions = positions
     run.report = report
     return run
+
+
+def _from_source(fill: Fill, name: str) -> Fill:
+    """The fill labelled with the trade source it was read for (``source.name``)."""
+    if fill.source.name == name:
+        return fill
+    return fill.model_copy(update={"source": fill.source.model_copy(update={"name": name})})
+
+
+def one_copy(fills: Sequence[Fill], order: Sequence[str]) -> tuple[list[Fill], int]:
+    """The fills with each fill that two trade sources read (an export and an API for the
+    same account) kept once: the copy from the source listed first (``source.name`` is the
+    trade source). Returns the fills and how
+    many copies were dropped. Fills from one source are never merged: two identical rows in
+    one export are two fills."""
+    rank = {name: i for i, name in enumerate(order)}
+    by_source: dict[str, list[Fill]] = defaultdict(list)
+    for f in fills:
+        by_source[f.source.name].append(f)
+    kept: list[Fill] = []
+    # Fills of the sources already gone through, by what a copy must share with them.
+    index: dict[tuple[Any, ...], list[Fill]] = defaultdict(list)
+    dropped = 0
+    for source in sorted(by_source, key=lambda n: (rank.get(n, len(rank)), n)):
+        claimed: set[str] = set()
+        mine: list[Fill] = []
+        for f in by_source[source]:
+            same = index[_fill_key(f)]
+            match = next((k for k in same if k.id not in claimed and _same_time(k, f)), None)
+            if match is not None:
+                claimed.add(match.id)
+                dropped += 1
+                continue
+            mine.append(f)
+        for f in mine:
+            index[_fill_key(f)].append(f)
+        kept += mine
+    return kept, dropped
+
+
+def _fill_key(f: Fill) -> tuple[Any, ...]:
+    return (f.broker, f.instrument.key, f.side, f.event, f.quantity, f.price)
+
+
+def _same_time(a: Fill, b: Fill) -> bool:
+    if a.time_known and b.time_known:
+        return abs(a.executed_at - b.executed_at) <= SAME_FILL_WITHIN
+    from questionme.schedule.calendar import MARKET_TZ
+
+    return a.executed_at.astimezone(MARKET_TZ).date() == b.executed_at.astimezone(MARKET_TZ).date()
 
 
 # --------------------------------------------------------------------------------------
@@ -379,7 +458,6 @@ def status(trade: TradeSettings, base: Path | None = None) -> dict[str, Any]:
         "stored_fills": counts.fills,
         "first": counts.first.isoformat() if counts.first else None,
         "last": counts.last.isoformat() if counts.last else None,
-        "model_follow_up": trade.model_follow_up,
     }
 
 

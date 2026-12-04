@@ -1,8 +1,8 @@
 """The one shape every broker's trades take inside QuestionMe.
 
 Importers and read-only adapters turn a broker's own export or API answer into
-:class:`Fill` records. Everything downstream (the trade store, the trade-vs-plan check, the
-``broker:`` connector) reads only this shape, so adding a broker never touches them.
+:class:`Fill` records. Everything downstream (the trade store, the positions, the
+trade-vs-plan check) reads only this shape, so adding a broker never touches them.
 
 Money is :class:`~decimal.Decimal`, never binary floating point. Account numbers are never
 kept: only a masked label (``…1234``) or a name the user chose.
