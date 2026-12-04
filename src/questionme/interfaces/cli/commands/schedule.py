@@ -21,7 +21,7 @@ import typer
 from questionme.interfaces.cli.commands import json_in_english
 
 schedule_app = typer.Typer(
-    help="Run QuestionMe on a schedule: digest, Top Picks follow-ups, sweeps, reports.",
+    help="Run QuestionMe on a schedule: a morning digest, sweeps and reports.",
     no_args_is_help=True,
 )
 learning_app = typer.Typer(
@@ -178,7 +178,9 @@ def tick_cmd() -> None:
 
 @schedule_app.command("run")
 def run_cmd(
-    job: Annotated[str, typer.Argument(help="Job name, such as morning_digest or top_picks.")],
+    job: Annotated[
+        str, typer.Argument(help="Job name, such as morning_digest or weekly_deep_review.")
+    ],
 ) -> None:
     """Run one job now, outside its schedule (reviews it queues start on the next tick)."""
     from questionme.i18n import term, tr

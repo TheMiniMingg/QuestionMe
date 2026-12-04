@@ -124,3 +124,41 @@ def test_info_is_read_only_and_reports_a_newer_schema(isolated_data_dir: Path) -
     assert result.exit_code == 1
     assert "newer QuestionMe" in result.output
     assert (isolated_data_dir / "questionme.db").stat().st_mtime_ns == before
+
+
+#: Words that belong to Mingstreet, one person's site, and its jobs. Broker names are not
+#: here: reading broker trades is a public feature.
+_MINGSTREET_WORDS = ("mingstreet", "top pick", "top_pick", "decision_sweep")
+
+
+def test_no_help_page_names_mingstreet_without_its_add_on(monkeypatch) -> None:
+    """Every --help page of a public install, top to bottom: Mingstreet is one person's site,
+    so it is only ever named where its private add-on is installed."""
+    import re
+
+    from questionme.onboarding import mingstreet
+
+    monkeypatch.setattr(mingstreet, "addon_installed", lambda: False)
+    app = build_app(plugins=False)
+    root = typer.main.get_command(app)
+    pages: dict[str, str] = {}
+
+    def walk(command, path: list[str]) -> None:
+        result = runner.invoke(app, [*path, "--help"], env={"COLUMNS": "200"})
+        assert result.exit_code == 0, (path, result.output)
+        pages[" ".join(path) or "questionme"] = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+        if hasattr(command, "list_commands"):
+            ctx = type(command).context_class(command)
+            for name in command.list_commands(ctx):
+                sub = command.get_command(ctx, name)
+                if sub is not None and not getattr(sub, "hidden", False):
+                    walk(sub, [*path, name])
+
+    walk(root, [])
+    assert len(pages) > 50  # every command, not just the top page
+    named = {
+        page: [w for w in _MINGSTREET_WORDS if w in text.lower()]
+        for page, text in pages.items()
+        if any(w in text.lower() for w in _MINGSTREET_WORDS)
+    }
+    assert not named
