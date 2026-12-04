@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["model_risk_management"]
-sources = ["sr-11-7", "dietvorst-simmons-massey-2015"]
+sources = ["pra-ss1-23", "sr-26-2", "dietvorst-simmons-massey-2015"]
 
 [applies_when]
 text = "People can override, skip or adjust model outputs."

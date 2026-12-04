@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["assumptions_and_sensitivity"]
-sources = ["saltelli-et-al-2020", "sr-11-7"]
+sources = ["saltelli-et-al-2020", "pra-ss1-23"]
 
 [applies_when]
 text = "The output of one model is the input to another (a forecast feeding a pricer feeding a sizer)."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["evaluation_and_calibration"]
-sources = ["saito-rehmsmeier-2015"]
+sources = ["saito-rehmsmeier-2015", "sklearn-precision-recall"]
 
 [applies_when]
 text = "A classifier predicts an event that is rare in the data (big moves, defaults, breakouts)."

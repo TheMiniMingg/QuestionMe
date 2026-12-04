@@ -40,7 +40,7 @@ pattern = "Payoff probability: {payoff_probability}; expected value per dollar: 
 
 [question]
 pattern = "On these odds the trade loses money on average; what makes the long shot worth its price here?"
-why_it_matters = "People overweight small probabilities of big wins, so long shots tend to be overpriced."
+why_it_matters = "People overweight small probabilities of big wins, so long shots can be overpriced."
 
 [resolving_evidence]
 text = "An estimate showing positive expected value, or the trade sized as a deliberate cost (for example, a hedge)."

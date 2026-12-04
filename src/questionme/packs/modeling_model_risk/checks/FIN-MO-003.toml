@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "alternative"
 knowledge = ["model_risk_management"]
-sources = ["sr-11-7", "cont-2006"]
+sources = ["sr-26-2", "pra-ss1-23", "cont-2006"]
 
 [applies_when]
 text = "A model's output is used where another reasonable model could give a different answer."

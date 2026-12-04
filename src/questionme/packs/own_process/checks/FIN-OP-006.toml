@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["outcomes_vs_decisions"]
-sources = ["fischhoff-1975", "baron-hershey-1988"]
+sources = ["fischhoff-1975", "wu-shimojo-wang-camerer-2012", "baron-hershey-1988"]
 
 [applies_when]
 text = "A journal or decision log is used to judge past reasoning."

@@ -125,3 +125,19 @@ year = 2025
 title = "sklearn.model_selection.TimeSeriesSplit"
 venue = "scikit-learn documentation"
 url = "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html"
+
+[[source]]
+key = "sklearn-precision-recall"
+kind = "docs"
+year = 2026
+title = "Precision-Recall (example)"
+venue = "scikit-learn documentation"
+url = "https://scikit-learn.org/stable/auto_examples/model_selection/plot_precision_recall.html"
+
+[[source]]
+key = "sklearn-nested-cv"
+kind = "docs"
+year = 2026
+title = "Nested versus non-nested cross-validation (example)"
+venue = "scikit-learn documentation"
+url = "https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html"

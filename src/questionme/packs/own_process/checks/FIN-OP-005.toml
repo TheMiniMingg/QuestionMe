@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["outcomes_vs_decisions", "calibration_and_overconfidence"]
-sources = ["tetlock-2015-superforecasting", "fischhoff-1975"]
+sources = ["tetlock-2015-superforecasting", "fischhoff-1975", "wu-shimojo-wang-camerer-2012"]
 
 [applies_when]
 text = "Trades or decisions are logged."

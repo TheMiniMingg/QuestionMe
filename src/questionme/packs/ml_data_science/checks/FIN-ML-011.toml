@@ -39,7 +39,7 @@ pattern = "Claims from feature importance: {importance_claims}. Tested by ablati
 
 [question]
 pattern = "Which of these explanations are you about to act on?"
-why_it_matters = "Importance shows what the fitted model leans on, not what drives the market; correlated features split or steal credit."
+why_it_matters = "Importance shows what the fitted model leans on, not what drives the market, and importance scores can be biased by a feature's scale or number of categories."
 
 [resolving_evidence]
 text = "Each acted-on claim backed by an out-of-sample ablation or an independent test."

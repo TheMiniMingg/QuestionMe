@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "low"
 kind = "edge_case"
 knowledge = ["gains_losses_and_reference_points", "other_side_and_crowding"]
-sources = ["osler-2003", "brunnermeier-pedersen-2005"]
+sources = ["osler-2003", "bhattacharya-holden-jacobsen-2012"]
 
 [applies_when]
 text = "Stop orders are set for positions."
@@ -39,7 +39,7 @@ pattern = "Share of stops at round numbers: {share_at_round_numbers}; expected b
 
 [question]
 pattern = "Many of your stops sit where everyone else's do; would a level just beyond the cluster protect the position better?"
-why_it_matters = "Stops cluster at round numbers, so prices can run through them as orders trigger together, filling stops at worse prices."
+why_it_matters = "Traders treat round numbers as reference points, and stop orders have been found to cluster just beyond them; prices have tended to move faster once those levels are crossed, so a stop there can fill at a worse price."
 
 [resolving_evidence]
 text = "Stops set from the stock's own volatility or levels, placed away from obvious clusters."

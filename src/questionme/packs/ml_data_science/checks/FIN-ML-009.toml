@@ -40,7 +40,7 @@ pattern = "Complex models: {complex_models}. Compared with a simple baseline out
 
 [question]
 pattern = "If the simple model did as well, would you switch to it for being easier to understand and check?"
-why_it_matters = "Complex models often fail to beat simple baselines out of sample; the extra complexity then adds only risk."
+why_it_matters = "Complex models sometimes fail to beat simple baselines out of sample (as in the M3 competition) and sometimes beat them by small margins (as in stock return prediction); only a side-by-side test shows which, and complexity that adds nothing adds only risk."
 
 [resolving_evidence]
 text = "An out-of-sample comparison with a simple baseline, with an interval on the difference."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["leakage_and_splits"]
-sources = ["cawley-talbot-2010"]
+sources = ["cawley-talbot-2010", "sklearn-nested-cv"]
 
 [applies_when]
 text = "Several model configurations were tried and one was chosen."
@@ -40,7 +40,7 @@ pattern = "Configurations tried: {configurations_tried}. Reported score measured
 
 [question]
 pattern = "Which score should be shown as this model's expected performance from now on?"
-why_it_matters = "The best of many tries on the same data is biased upward by the selection itself, more so the more configurations were tried."
+why_it_matters = "The best of many tries on the same data is biased upward by the selection itself."
 
 [resolving_evidence]
 text = "A score on data untouched by selection, or nested cross-validation."

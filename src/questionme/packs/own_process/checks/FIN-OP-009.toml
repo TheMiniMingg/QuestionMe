@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["calibration_and_overconfidence"]
-sources = ["barber-odean-2000", "odean-1999"]
+sources = ["barber-odean-2000", "odean-1999", "grinblatt-keloharju-2009"]
 
 [applies_when]
 text = "Trading frequency or turnover changed over time."

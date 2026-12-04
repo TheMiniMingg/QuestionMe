@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["model_risk_management"]
-sources = ["sr-11-7", "pra-ss1-23"]
+sources = ["sr-26-2", "pra-ss1-23"]
 
 [applies_when]
 text = "Decisions depend on several models, rules or calculators."

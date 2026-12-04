@@ -1,17 +1,18 @@
 [[source]]
-key = "sr-11-7"
+key = "sr-26-2"
 kind = "regulator"
-year = 2011
-title = "Supervisory Guidance on Model Risk Management (SR 11-7)"
-venue = "Board of Governors of the Federal Reserve System and Office of the Comptroller of the Currency"
-url = "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm"
+year = 2026
+title = "Revised Guidance on Model Risk Management (SR 26-2, superseding SR 11-7)"
+venue = "Board of Governors of the Federal Reserve System, Office of the Comptroller of the Currency and Federal Deposit Insurance Corporation, April 17, 2026"
+url = "https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf"
 
 [[source]]
 key = "pra-ss1-23"
 kind = "regulator"
 year = 2023
 title = "Model risk management principles for banks (Supervisory Statement SS1/23)"
-venue = "Bank of England, Prudential Regulation Authority"
+venue = "Bank of England, Prudential Regulation Authority; May 2023, effective 17 May 2024, updated April 2026"
+url = "https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss"
 
 [[source]]
 key = "derman-1996"
@@ -84,3 +85,11 @@ authors = ["Berkeley J. Dietvorst", "Joseph P. Simmons", "Cade Massey"]
 year = 2015
 title = "Algorithm aversion: People erroneously avoid algorithms after seeing them err"
 venue = "Journal of Experimental Psychology: General 144(1): 114-126"
+
+[[source]]
+key = "python-floating-point-tutorial"
+kind = "docs"
+year = 2026
+title = "Floating-point arithmetic: Issues and limitations (The Python Tutorial, section 15)"
+venue = "Python Software Foundation"
+url = "https://docs.python.org/3/tutorial/floatingpoint.html"

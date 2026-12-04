@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["gains_losses_and_reference_points"]
-sources = ["thaler-johnson-1990", "kahneman-tversky-1979"]
+sources = ["thaler-johnson-1990", "kahneman-tversky-1979", "coval-shumway-2005"]
 
 [applies_when]
 text = "A sizing record with the account's equity path is available."

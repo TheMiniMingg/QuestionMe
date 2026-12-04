@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["herding_and_consensus"]
-sources = ["bikhchandani-hirshleifer-welch-1992", "scharfstein-stein-1990", "lakonishok-shleifer-vishny-1992"]
+sources = ["bikhchandani-hirshleifer-welch-1992", "banerjee-1992", "scharfstein-stein-1990", "graham-1999"]
 
 [applies_when]
 text = "An idea cites several analysts, models, signals or people who agree."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["model_risk_management"]
-sources = ["sr-11-7", "pra-ss1-23"]
+sources = ["sr-26-2", "pra-ss1-23"]
 
 [applies_when]
 text = "Models, their parameters or their code change over time."

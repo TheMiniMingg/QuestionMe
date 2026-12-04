@@ -46,7 +46,7 @@ pattern = "Features traced: {features_reviewed}. Using later data: {features_usi
 
 [question]
 pattern = "Should every reported result from this model be withdrawn until it is retrained without these inputs?"
-why_it_matters = "Leaked information makes a model look skilled in testing and useless live; it is the most common reason backtested models fail."
+why_it_matters = "Leaked information makes a model look skilled in testing and useless live; it is a common reason backtested models fail."
 
 [resolving_evidence]
 text = "Every feature's availability time before its prediction time, and preprocessing fitted inside each training fold."

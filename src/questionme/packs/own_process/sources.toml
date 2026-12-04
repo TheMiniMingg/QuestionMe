@@ -101,3 +101,54 @@ authors = ["Peter M. Gollwitzer"]
 year = 1999
 title = "Implementation intentions: Strong effects of simple plans"
 venue = "American Psychologist 54(7): 493-503"
+
+[[source]]
+key = "grinblatt-keloharju-2009"
+kind = "paper"
+authors = ["Mark Grinblatt", "Matti Keloharju"]
+year = 2009
+title = "Sensation seeking, overconfidence, and trading activity"
+venue = "Journal of Finance 64(2): 549-578"
+url = "https://doi.org/10.1111/j.1540-6261.2009.01443.x"
+
+[[source]]
+key = "buehler-griffin-ross-1994"
+kind = "paper"
+authors = ["Roger Buehler", "Dale Griffin", "Michael Ross"]
+year = 1994
+title = "Exploring the \"planning fallacy\": Why people underestimate their task completion times"
+venue = "Journal of Personality and Social Psychology 67(3): 366-381"
+
+[[source]]
+key = "aiyer-et-al-2023"
+kind = "paper"
+authors = ["Sriraj Aiyer", "Hoi Ching Kam", "Ka Yuk Ng", "Nathaniel A. Young", "Jiaxin Shi", "Gilad Feldman"]
+year = 2023
+title = "Outcomes affect evaluations of decision quality: Replication and extensions of Baron and Hershey's (1988) outcome bias Experiment 1"
+venue = "International Review of Social Psychology 36: article 12"
+url = "https://doi.org/10.5334/irsp.751"
+
+[[source]]
+key = "wu-shimojo-wang-camerer-2012"
+kind = "paper"
+authors = ["Daw-An Wu", "Shinsuke Shimojo", "Stephanie W. Wang", "Colin F. Camerer"]
+year = 2012
+title = "Shared visual attention reduces hindsight bias"
+venue = "Psychological Science 23(12): 1524-1533"
+
+[[source]]
+key = "rabin-2002"
+kind = "paper"
+authors = ["Matthew Rabin"]
+year = 2002
+title = "Inference by believers in the law of small numbers"
+venue = "Quarterly Journal of Economics 117(3): 775-816"
+url = "https://ideas.repec.org/a/oup/qjecon/v117y2002i3p775-816..html"
+
+[[source]]
+key = "nws-verification-glossary"
+kind = "guide"
+year = 2026
+title = "Glossary of forecast verification metrics"
+venue = "NOAA National Weather Service, Office of Water Prediction (undated; read 2026)"
+url = "https://www.weather.gov/media/owp/oh/rfcdev/docs/Glossary_Forecast_Verification_Metrics.pdf"

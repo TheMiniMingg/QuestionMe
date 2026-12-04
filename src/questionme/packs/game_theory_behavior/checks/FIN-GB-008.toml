@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["gains_losses_and_reference_points"]
-sources = ["thaler-johnson-1990"]
+sources = ["thaler-johnson-1990", "liu-tsai-wang-zhu-2010"]
 
 [applies_when]
 text = "A sizing record is available."
