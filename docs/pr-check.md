@@ -73,6 +73,9 @@ builtin = true                  # the packs shipped with QuestionMe
 dirs = ["packs"]                # your private packs (docs/packs.md)
 knowledge = ["knowledge"]       # Markdown notes shown to the review as context
 
+[packs.thresholds]             # optional: your own trigger thresholds
+FIN-FA-002 = { buyback_share_of_fcf = 0.3 }
+
 [diff]
 extra_exclude = ["*.generated.ts"]
 
@@ -81,7 +84,10 @@ allow_public = false
 ```
 
 Every path is relative to the config file and must stay inside its folder. The file must
-not hold a key; the check refuses one that looks like it does.
+not hold a key; the check refuses one that looks like it does. `[packs.thresholds]` uses the
+check ids and keys listed in [docs/thresholds.md](thresholds.md); one that no loaded check
+has stops the check with an error naming it, rather than being skipped, and the comment
+says how many thresholds were changed.
 
 ### 2. Ship your exam results
 

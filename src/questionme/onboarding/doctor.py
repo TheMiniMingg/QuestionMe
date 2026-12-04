@@ -42,6 +42,7 @@ NAMES = (
     N_("Model key"),
     N_("Reviews"),
     N_("Exams"),
+    N_("Thresholds"),
     N_("Mingstreet"),
     N_("Claude"),
     N_("Scheduler"),
@@ -76,6 +77,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _model_key,
         _reviews,
         _exams,
+        _thresholds,
         _mingstreet,
         _watching,
         _claude,
@@ -311,6 +313,43 @@ def _exams(ctx: Context) -> Check | None:
         "Exams",
         "ok",
         tr("{count} domain(s) switched on (`questionme exams`)", count=len(passed)),
+    )
+
+
+def _thresholds(ctx: Context) -> Check:
+    from questionme.packs.loader import load_packs
+    from questionme.packs.thresholds import override_problems
+
+    mine = _settings(ctx).thresholds
+    if not mine:
+        return Check(
+            "Thresholds", "ok", tr("all at the pack defaults (`questionme thresholds list`)")
+        )
+    count = sum(len(v) for v in mine.values())
+    problems = override_problems(load_packs(), mine)
+    if problems:
+        first = problems[0].split(":")[0].split()
+        return Check(
+            "Thresholds",
+            "warn",
+            tr(
+                "{bad} of your {count} threshold setting(s) match no check, so reviews skip "
+                "them: {problems}",
+                bad=len(problems),
+                count=count,
+                problems=item_sep().join(problems),
+            ),
+            f"questionme thresholds reset {' '.join(first)}"
+            if len(problems) == 1
+            else "questionme thresholds list --changed",
+        )
+    return Check(
+        "Thresholds",
+        "ok",
+        tr(
+            "{count} changed from the pack defaults (`questionme thresholds list --changed`)",
+            count=count,
+        ),
     )
 
 

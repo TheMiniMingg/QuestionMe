@@ -16,7 +16,7 @@ import logging
 import posixpath
 import threading
 import weakref
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -323,7 +323,7 @@ def default_engine_factory(
             provider=gateway.provider(choice.provider),
             model=choice.model,
             connectors=connectors,
-            packs=_optional_packs(),
+            packs=_optional_packs(settings.thresholds),
             calc=calc,
             sandbox=sandbox,
             gateway=gateway,
@@ -385,9 +385,20 @@ def _calc(settings: Settings) -> tuple[CalcRegistry, SandboxRunner]:
     return registry(), default_runner(allow_model_code=settings.sandbox.model_code)
 
 
-def _optional_packs() -> list[Pack]:
+def _optional_packs(thresholds: Mapping[str, Mapping[str, float]] | None = None) -> list[Pack]:
+    """The built-in packs, with the user's own thresholds applied. An override that names no
+    check or key is skipped here (``questionme doctor`` reports it), so a pack update that
+    renames one never stops reviews."""
     load = _optional("questionme.packs.loader", "load_packs")
-    return list(load()) if load is not None else []
+    packs: list[Pack] = list(load()) if load is not None else []
+    if packs and thresholds:
+        from questionme.packs.thresholds import with_overrides
+
+        applied, problems = with_overrides(packs, thresholds)  # type: ignore[arg-type]
+        for problem in problems:
+            log.warning("threshold setting skipped: %s", problem)
+        packs = list(applied)
+    return packs
 
 
 def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:

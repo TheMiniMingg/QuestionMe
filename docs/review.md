@@ -165,6 +165,27 @@ proposes hypotheses and writes questions, and code enforces them:
 
 With no priorities set, severity is whatever the review judged.
 
+## Your thresholds
+
+A pack check fires when a fact crosses a number, such as buybacks over 20% of free cash
+flow. Most of those numbers are judgement calls, and each check's basis says why it was
+chosen; [thresholds.md](thresholds.md) lists all of them. If one does not fit how you work,
+set your own:
+
+```sh
+questionme thresholds show FIN-FA-002          # what fires, the basis, an example
+questionme thresholds set FIN-FA-002 buyback_share_of_fcf 0.3
+questionme thresholds list --changed
+questionme thresholds reset FIN-FA-002         # back to the pack's value
+```
+
+The values live in `settings.json` under `thresholds` (by check id, then key). A review
+uses them from its next run, and a question or finding from that check ends with
+"(Your threshold: buyback_share_of_fcf 0.3 instead of 0.2.)" so you always know which line
+it used. A setting that no check has any more (a pack update renamed it) is skipped and
+flagged by `questionme doctor`. The PR check reads the same map from `[packs.thresholds]`
+in its config ([pr-check.md](pr-check.md)).
+
 Every review ends with a coverage line: domains questioned, checked with nothing material,
 and not inspected or not finished. A domain is not inspected when the model has not passed
 its exam, and not finished when the review stopped (budget or iteration cap) with one of its

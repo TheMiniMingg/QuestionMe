@@ -81,6 +81,16 @@ loader rejects a basis that does neither, or that cites an unknown source.
 The field is optional in the format; each wave's tests require it for that
 wave's audited packs.
 
+Every threshold of every pack, with its key, default, kind (judgement call or
+from a source), the basis that gives it and a fixture that fires, is listed in
+[thresholds.md](thresholds.md). That file is generated from the packs, and a
+test fails when the two disagree: after changing a trigger, its basis or its
+fixtures, run `questionme thresholds doc --write docs/thresholds.md` and commit
+the result. Users can change any threshold for themselves
+(`questionme thresholds set`), so a key is part of the format: renaming the fact
+a number is compared with renames its key, and `questionme doctor` then flags
+the old setting.
+
 ### Fixtures
 
 Every check needs at least one fixture for each outcome. `tests/packs` runs

@@ -568,6 +568,66 @@ MESSAGES: dict[str, str] = {
     "The page did not start in time; run `questionme web` to start it here.": (
         "页面没有及时启动；请运行 `questionme web` 在这里启动它。"
     ),
+    # -- Command line: thresholds --------------------------------------------------------
+    "judgement call": "主观判断",
+    "from a source": "有来源",
+    "explained": "有说明",
+    "{check} has no thresholds to change (its trigger compares with 0 or 1 only).": (
+        "{check} 没有可修改的阈值（它的触发条件只与 0 或 1 比较）。"
+    ),
+    "{check} is not a check id (`questionme thresholds list` shows them).": (
+        "{check} 不是检查项编号（用 `questionme thresholds list` 查看全部）。"
+    ),
+    "No thresholds for {names} (a check id like FIN-FA-002 or a pack id like fundamentals).": (
+        "没有 {names} 的阈值（请输入检查项编号，例如 FIN-FA-002，"
+        "或知识包编号，例如 fundamentals）。"
+    ),
+    "You have not changed any threshold; every check uses its pack's values.": (
+        "你还没有修改任何阈值；所有检查项都使用知识包的默认值。"
+    ),
+    "No thresholds match.": "没有符合条件的阈值。",
+    "{yours} (yours; pack {pack})": "{yours}（你的值；知识包默认 {pack}）",
+    "{count} threshold(s). `questionme thresholds show <check>` explains one; "
+    "docs/thresholds.md lists them all with their basis.": (
+        "共 {count} 个阈值。用 `questionme thresholds show <check>` 查看某一个的说明；"
+        "docs/thresholds.md 列出了全部阈值及其依据。"
+    ),
+    "{check} {title} ({pack}, wave {wave})": "{check} {title}（{pack}，第 {wave} 批）",
+    "Fires when": "触发条件",
+    "Basis": "依据",
+    "in": "所在条件",
+    "yours": "你的值",
+    "fires for": "触发示例",
+    "Change one with `questionme thresholds set {check} <key> <value>`.": (
+        "修改其中一个：`questionme thresholds set {check} <key> <value>`。"
+    ),
+    "{check} has no threshold {key!r} (it has: {keys}).": (
+        "{check} 没有阈值 {key!r}（它的阈值有：{keys}）。"
+    ),
+    "{value!r} is not a plain number. Write fractions as decimals (0.3 for 30%, not 30% or "
+    "0,3), the same way the pack does.": (
+        "{value!r} 不是普通数字。请像知识包一样用小数写比例（30% 写作 0.3，不要写 30% 或 0,3）。"
+    ),
+    "{check} {key}: {value} is the pack's own value.": (
+        "{check} {key}：{value} 就是知识包的默认值。"
+    ),
+    "{check} {key}: now {value} (pack: {pack}). Reviews use it from the next run.": (
+        "{check} {key}：现在是 {value}（知识包默认：{pack}）。从下一次评审起生效。"
+    ),
+    "Note: {value} has the opposite sign to the pack's {pack}; check that is what you meant "
+    "for: {condition}": (
+        "注意：{value} 与知识包默认值 {pack} 的正负号相反，请确认这符合你的本意：{condition}"
+    ),
+    "Give a check id or --all, not both.": "请给出检查项编号或 --all，不要同时给出。",
+    "Reset {count} threshold(s); every check uses its pack's values.": (
+        "已重置 {count} 个阈值；所有检查项都使用知识包的默认值。"
+    ),
+    "Give a check id (and optionally a key), or --all.": (
+        "请给出检查项编号（可以再加一个键名），或者 --all。"
+    ),
+    "nothing to reset (you have not changed it).": "无需重置（你没有修改过它）。",
+    "reset {count} threshold(s) to the pack's value.": "已将 {count} 个阈值重置为知识包的默认值。",
+    "Wrote {path} ({count} lines).": "已写入 {path}（{count} 行）。",
     # -- Command line: settings ----------------------------------------------------------
     "on": "开",
     "off": "关",
@@ -821,6 +881,16 @@ MESSAGES: dict[str, str] = {
     "Notifications": "通知",
     "Waiting for you": "等你处理",
     "could not check: {error}": "无法检查：{error}",
+    "Thresholds": "阈值",
+    "all at the pack defaults (`questionme thresholds list`)": (
+        "全部使用知识包的默认值（`questionme thresholds list`）"
+    ),
+    "{bad} of your {count} threshold setting(s) match no check, so reviews skip them: {problems}": (
+        "你设置的 {count} 个阈值中有 {bad} 个找不到对应的检查项，评审会跳过它们：{problems}"
+    ),
+    "{count} changed from the pack defaults (`questionme thresholds list --changed`)": (
+        "{count} 个已改为你自己的值（`questionme thresholds list --changed`）"
+    ),
     "set QUESTIONME_DATA_DIR outside any repo": "请把 QUESTIONME_DATA_DIR 设为任何仓库之外的位置",
     "{folder} (outside every git repository)": "{folder}（不在任何 git 仓库中）",
     "no model chosen yet": "还没有选择模型",

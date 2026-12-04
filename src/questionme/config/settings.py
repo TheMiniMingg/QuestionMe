@@ -12,6 +12,7 @@ not by instructions to a model.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, ValidationError, field_validator, model_validator
+from pydantic import Field, StrictFloat, ValidationError, field_validator, model_validator
 
 from questionme.config.display import DisplaySettings
 from questionme.config.paths import data_dir, ensure_outside_git
@@ -32,6 +33,34 @@ from questionme.schemas import QMModel
 
 if TYPE_CHECKING:
     from questionme.connectors.registry import ConnectorSettings
+
+#: A check id (``FIN-FA-002``) and a threshold key (``buyback_share_of_fcf``).
+CHECK_ID = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$")
+THRESHOLD_KEY = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def clean_thresholds(
+    value: dict[str, dict[str, float]], where: str = "thresholds"
+) -> dict[str, dict[str, float]]:
+    """Check the shape of a thresholds map (check id, then key, then a finite number) and
+    drop checks with no values. Whether each check and key exists is checked against the
+    packs, by ``questionme.packs.thresholds.override_problems``."""
+    out: dict[str, dict[str, float]] = {}
+    for check_id, values in value.items():
+        if not CHECK_ID.match(check_id):
+            raise ValueError(f"{where}: {check_id!r} is not a check id (like FIN-FA-002)")
+        for key, number in values.items():
+            if not THRESHOLD_KEY.match(key):
+                raise ValueError(
+                    f"{where}: {check_id} {key!r} is not a threshold key "
+                    "(`questionme thresholds list` shows them)"
+                )
+            if not math.isfinite(number):
+                raise ValueError(f"{where}: {check_id} {key} must be a finite number")
+        if values:
+            out[check_id] = dict(values)
+    return out
+
 
 SETTINGS_FILENAME = "settings.json"
 SETTINGS_FORMAT_VERSION = 1
@@ -219,6 +248,11 @@ class Settings(QMModel):
     models and trades involved" or "Ask what a choice was meant to achieve"). Shown to the
     steps that write questions, with what the user's answers and taps say; it shapes
     wording and emphasis, never the rules on evidence and numbers."""
+    thresholds: dict[str, dict[str, StrictFloat]] = Field(default_factory=dict)
+    """The user's own trigger thresholds, keyed by check id and then by threshold key
+    (``{"FIN-FA-002": {"buyback_share_of_fcf": 0.3}}``). Every threshold, its key and its
+    default are in docs/thresholds.md and ``questionme thresholds list``; one that no check
+    has is skipped by reviews and flagged by ``questionme doctor``."""
     connectors: dict[str, Any] = Field(default_factory=dict)
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
@@ -246,6 +280,11 @@ class Settings(QMModel):
         if len(out) > MAX_STYLE_LINES:
             raise ValueError(f"question_style: at most {MAX_STYLE_LINES} entries")
         return out
+
+    @field_validator("thresholds")
+    @classmethod
+    def _valid_thresholds(cls, value: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+        return clean_thresholds(value, "thresholds")
 
     @field_validator("connectors")
     @classmethod
