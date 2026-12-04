@@ -37,7 +37,7 @@ from questionme.present.data import DataSources, select
 from questionme.review import prompts
 from questionme.review.base import ReviewContext
 from questionme.review.loop import _tested_numbers
-from questionme.review.packs import PackIndex, clip_note
+from questionme.review.packs import PackIndex, _get, clip_note
 from questionme.review.quality import _allowed_numbers, numbers_in
 from questionme.review.steps import existing_hypotheses
 from questionme.review.tools import MAX_FOCUS, ToolBox, focus_view
@@ -161,7 +161,7 @@ def test_the_hypothesize_step_sees_every_hypothesis_it_must_not_repeat() -> None
 def test_known_failure_modes_say_when_every_check_is_already_in_hand() -> None:
     index = _index()
     domains = [Domain.DERIVATIVES]
-    every = {str(c.id) for _p, c in index.for_domains(domains)}
+    every = {str(_get(c, "id")) for _p, c in index.for_domains(domains)}
     text = index.knowledge_digest(domains, skip=every)
     assert "already proposed or judged not to apply" in text
     assert "no pack checks for these domains" not in text
@@ -367,7 +367,7 @@ def test_a_long_note_is_cut_at_a_sentence_and_keeps_its_citation() -> None:
 def test_no_background_note_reaches_a_prompt_cut_through_its_citation() -> None:
     index = PackIndex(list(_index().packs))
     for _pack, check in index.for_domains(list(Domain)):
-        h = _hyp("x", "y", [Domain.CORE_REASONING], check_id=str(check.id))
+        h = _hyp("x", "y", [Domain.CORE_REASONING], check_id=str(_get(check, "id")))
         for b in index.background(h):
             assert len(b) <= 600
             assert b.count("[@") == b.count("]") or b.rstrip().endswith("]"), b
