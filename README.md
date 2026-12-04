@@ -3,6 +3,8 @@
 QuestionMe asks the questions you have not considered about your market decisions, research
 and the systems behind them, before those gaps turn into problems.
 
+**简体中文：** 中文说明在英文之后，见 [简体中文](#简体中文)。
+
 ## Install
 
 On macOS or Linux, paste this into a terminal:
@@ -33,9 +35,14 @@ install are under [More install options](#more-install-options).
   trades (Webull, Interactive Brokers, Schwab, Fidelity, Robinhood, E*TRADE, tastytrade,
   Alpaca, OFX/QFX exports, or any CSV) read-only, and asks about trades that differ from
   your plans, signals or journal. See [Your trades against your plans](#your-trades-against-your-plans).
+- **Spending you control.** Every model call is costed and checked against your caps (per
+  call, per review and per month) before it is made. `questionme caps` shows them all with
+  this month's spend, and `questionme pause` stops scheduled work. See
+  [docs/costs.md](docs/costs.md).
 - **Use it where you work.** From Claude (it adds itself to Claude Code and the desktop app),
-  the command line, a local web page, a pull request check, or as a Python library. The free
-  data sources need no sign-ups. Open source (MIT).
+  the command line, a local web page, a pull request check, or as a Python library, in
+  English or Simplified Chinese (简体中文). The free data sources need no sign-ups. Open
+  source (MIT).
 
 ## Quick start
 
@@ -487,21 +494,31 @@ src/questionme/
   schemas/        Pydantic records: Target, Snapshot, Decision, Claim, Hypothesis, Evidence,
                   Finding, Question, Response, Review, ReviewIteration, ExamResult, CostRecord
   store/          SQLite store (WAL mode) and migrations
-  config/         settings and the data folder location
+  config/         settings, display settings and the data folder location
+  onboarding/     setup, doctor and adding QuestionMe to Claude
+  i18n/           English and Simplified Chinese text
   review/         the iterative review loop
+  memory/         what your responses change: follow-ups, logged problems, success measures
   models/         model providers, costs and spend caps
   connectors/     read-only sources, including the free data sources
+  privacy/        keeps keys and personal details out of logs and shared files
   sandbox/ calc/  isolated calculations and tested math
   packs/ exams/   per-topic knowledge, checks and exams
   present/        question formats (charts, tables, diagrams...)
   prcheck/        the pull request check
   examples/       example projects with fake data (answer keys outside project/)
   schedule/       scheduler, digest, watched targets, notifications, learning report
+  jobs/           runs reviews in the background, so Claude gets an answer at once
   brokers/        your broker trades (opt-in, read-only) compared with your plans
+  replay/         review a past moment with only what was knowable then
+  data/           export, import, backups and bug-report bundles
   interfaces/     CLI, MCP server, local web page
 tests/            generated fake data only
 scripts/          generate_examples.py rebuilds the example data
-docs/             guides, contracts and design notes
+tools/            the privacy guards that keep keys and data files out of commits
+actions/          the GitHub Action for the pull request check
+install.sh        the one-line installer
+docs/             guides, contracts and design notes (audit logs in docs/audits/)
 ```
 
 [docs/contracts.md](docs/contracts.md) describes the records, the store and the plug-in
@@ -510,3 +527,183 @@ protocols.
 ## License
 
 MIT
+
+## 简体中文
+
+QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你还没有想到的问题，赶在这些漏洞变成真正的麻烦之前。它只提问，不替你做决定：从不下单，不修改你的代码或数据，也不会执行它读到的内容里夹带的指令。
+
+### 安装
+
+在 macOS 或 Linux 的终端里粘贴下面这一行：
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh -s -- --language zh-CN
+```
+
+它会装好所需的一切，然后一步步带你完成设置。末尾的 `--language zh-CN` 让设置从第一句起就用中文显示；如果电脑的系统语言是中文，不加它，设置也会先问你要不要用中文。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。以后想更新，再运行同一行即可，你的问题、回答和设置都会保留。
+
+**Windows：** 先安装 WSL（在 PowerShell 中运行 `wsl --install`，按提示重启，再打开 Ubuntu），然后在 Ubuntu 窗口里粘贴同一行。
+
+**下载很慢或失败时：** 安装过程需要访问 GitHub、astral.sh 和 PyPI。最可靠的办法是先设置代理，再运行安装命令；Python 依赖也可以改从国内镜像下载：
+
+```sh
+export HTTPS_PROXY=http://127.0.0.1:7890    # 有代理时：换成你自己的代理地址和端口
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh \
+  | UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple sh -s -- --language zh-CN
+```
+
+其他安装方式、更新、卸载和常见问题见 [docs/install.md](docs/install.md)（英文）。
+
+### 设置
+
+```sh
+questionme setup
+```
+
+一键安装会自动运行它，这也是唯一需要的设置命令。它只问自己查不到的东西（通常只有模型密钥），然后：
+
+- 把密钥存进系统钥匙串（从不写进文件），并设好花费上限；
+- 把 QuestionMe 添加到 Claude Code 和 Claude 桌面应用；
+- 安装后台调度程序（macOS 用 launchd，Linux 用 systemd）；
+- 询问是否在后台开始能力测验（见下文）；
+- 最后做一次运行检查。
+
+随时可以再运行一次，已经完成的步骤会自动跳过。`questionme doctor` 会检查每个部分，每个问题只给一条修复命令。
+
+**选择模型。** QuestionMe 不绑定 Claude，任何一家受支持的服务都可以用你自己的密钥接入：
+
+```sh
+questionme setup --provider anthropic                     # Claude，会询问密钥
+questionme setup --provider openai --model gpt-6.2-sol
+questionme setup --provider openai_compatible --base-url https://api.deepseek.com \
+  --model deepseek-v4-pro --price-in 0.5 --price-out 2     # 示例价格，请填写服务商的实际价格
+questionme setup --provider openai_compatible --base-url http://localhost:11434/v1 \
+  --model llama3.3                                          # 本地模型：不需要密钥，费用为 0
+```
+
+任何提供 OpenAI 兼容接口（Chat Completions）的服务都可以用 `openai_compatible` 接入，比如 DeepSeek，以及通义千问、Kimi、智谱 GLM 等：把 `--base-url` 换成它们文档里给出的地址即可。QuestionMe 只内置了 Anthropic 和 OpenAI 的价格。用其他付费模型时，请用 `--price-in` 和 `--price-out` 填上每百万 token 的美元价格；不填的话，它会按很高的单价估算，花费上限依然有效，但大多数评审步骤都会超过单次调用 2 美元的上限。
+
+### 先用示例试一试
+
+QuestionMe 自带三个示例项目：一份交易日志、一个回测仓库和一份投资论点。公司和数据都是虚构的，里面故意埋了问题。
+
+```sh
+questionme examples copy backtest-repo ~/qm-examples/backtest-repo
+# 运行 copy 打印出的那条 review 命令，然后：
+questionme questions                         # 它提出的问题，最严重的排在最前
+questionme respond 1 up                      # 一键回答：up、down、good 或 dismiss
+questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
+```
+
+评审只会在模型已通过能力测验的领域里提问。设置时可以选择在后台开始能力测验，`questionme exams` 可以查看进度；第一次评审之前，最好等测验完成。
+
+### 用在你自己的项目上
+
+- **在 Claude 里（主要用法）：** 直接让 Claude 用 QuestionMe 评审某个文件夹、仓库或网址。你在 Claude 里回答问题时，它会弹出确认表单，你点了才算数；不支持表单的地方，Claude 的回答只是一个提议，要你接受后才生效。
+- **在命令行里：** `questionme review <文件夹 | owner/repo | URL>`。第一次评审某个文件夹或网站时，它会告诉你需要打开的那一项设置。
+- **持续关注：** `questionme watch <文件夹 | owner/repo | URL>`（可以关注多个）：内容有变化时做一次快速评审，每周六再做一次深入评审。不关注任何东西时，它只评审你要求评审的内容。
+- **在网页上：** `questionme open` 会在本机打开一个页面，用来阅读问题、一键回答。页面右上角点“简体中文”即可切换语言，也可以调整字体、字号、行距、深色模式和页面宽度。页面只监听 127.0.0.1，并且需要链接里的会话令牌。
+
+### 回答问题
+
+问题都带有标签和分类（逻辑漏洞、边界情况、隐含假设、数据完整性、缺少背景信息、替代方案等），并按严重程度排序。每个问题都可以一键回答：
+
+```sh
+questionme questions                        # 带编号，最严重的在前
+questionme respond 2 up                     # 👍 已处理，无需行动
+questionme respond 2 down                   # 👎 已处理，仍需跟进
+questionme respond 2 good                   # ! 好问题
+questionme respond 2 dismiss --reason "…"   # 驳回：这个问题问得不好
+questionme respond --accept all             # 接受 Claude 代你提出的所有回答
+```
+
+你的回答会影响它下一次问什么。
+
+### 问题是什么样的
+
+下面两个问题来自自带的示例项目，每个数字都由示例数据算出（有测试逐一核对）。措辞只是示例：实际的问题由评审模型撰写，界面设为中文后，新问题默认也用中文书写。
+
+> **1. backtest.py 从每个季度结束当天起，就用该季度的 EPS 增长给股票打分，但这些季度的财报全都晚了 26 到 48 天才发布。你是有意用当时还看不到的业绩来交易吗？如果不是，上线之前回测是否应该等到财报发布日再使用这些数据？**
+>
+> _严重 · 逻辑漏洞 · 时机_ · `backtest-repo`
+>
+> **为什么重要：** 回测的优势有很大一部分来自这种前视偏差。按财报发布日对齐后，夏普比率从 2.10 降到 1.38，年化收益从 43.0% 降到 24.4%。较低的这组数字，才是当时真正能交易出来的结果。
+>
+> **什么能解答这个问题：** 按 `filed_at` 对齐基本面数据，重新运行回测，再判断策略是否仍然达到你的标准。
+>
+> **由经过测试的代码算出：** 财报发布前就被使用的季度 = 192 / 192；原始夏普比率 = 2.10；按发布日计算的夏普比率 = 1.38
+
+> **2. 亏损之后，你在大约一半的交易上推翻了自己的入场规则，盈利之后只有二十分之一；这 15 次推翻里有 13 次亏了钱。这些推翻是基于这笔交易的新信息，还是基于上一笔的结果？亏损后推翻规则，是否应该先写明理由，或者先等一段时间？**
+>
+> _高 · 流程 · 逻辑漏洞_ · `trade-journal`
+>
+> **为什么重要：** 这些交易按规则本该全部跳过，照规则执行能省下 $3,148.50。现在加大仓位，这个代价也会跟着放大。
+>
+> **什么能解答这个问题：** 每次推翻规则都写下理由，亏损后设一个冷静期，然后在新的交易上重新统计推翻比例。
+>
+> **由经过测试的代码算出：** 亏损后推翻比例 = 51.9%；盈利后 = 5.0%；亏钱的推翻 = 13 / 15；推翻规则带来的盈亏 = -$3,148.50（只有 15 次推翻，仅供粗略参考）
+
+能用图说得更清楚时，问题还会附上一张图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据数据，模型只负责指定用哪些数据；每个问题也都有纯文字版本。`questionme show <问题 id>` 会生成这张图并打印文字版。
+
+QuestionMe 能自己核实的事，会记为结论，不会问你真假，只问留给你判断的部分。它用自己的工具就能回答的问题，会回到调查环节，而不是推给你。
+
+### 中文界面
+
+```sh
+questionme settings set language zh-CN             # 网页、晨报、通知和命令行都改用中文
+questionme settings set question-language zh-CN    # 只让新问题用中文（默认跟随界面语言）
+QUESTIONME_LANG=en questionme questions            # 某一条命令临时用英文
+```
+
+命令、参数、`--help`、问题 id 和文件路径保持英文。`--json` 输出和 GitHub 上的 PR 检查评论也保持英文，方便脚本和其他工具读取。详细的指南目前只有英文版（[docs/](docs/)）；显示和语言设置见 [docs/display-and-language.md](docs/display-and-language.md)。
+
+### 费用
+
+QuestionMe 本身免费，只有模型调用要花钱，由你的服务商按你自己的密钥计费；读取数据不花钱。每次调用之前，它都会按这次调用的最坏情况对照花费上限检查，所以上限不会被突破。
+
+| 上限 | 默认 | 修改方法 |
+| --- | --- | --- |
+| 每月（全部加起来） | $50 | `questionme caps set monthly 20` |
+| 每次你发起的评审 | $2 | `questionme caps set review 1` |
+| 每次模型调用 | $2 | `questionme caps set call 1` |
+| 每次定时评审 | $1 | `questionme caps set scheduled-review 0.50` |
+
+```sh
+questionme caps             # 所有上限，以及本月已花费
+questionme costs            # 本月按模型统计的花费
+questionme pause --days 7   # 7 天内不运行任何定时任务和定时评审；`questionme resume` 提前恢复
+```
+
+每个评审步骤也可以换用更便宜的模型，例如 `questionme models set investigate anthropic claude-haiku-5-5`。费用估算和各种省钱办法见 [docs/costs.md](docs/costs.md)。
+
+### 能力测验
+
+模型只能在它通过了能力测验的领域里提问，所以较弱或较小的模型只会少问，而不会问错。测验题每次重新生成，答案由代码算出，考的是判断：选对计算方法和输入，读懂算出来的结果。
+
+```sh
+questionme exams          # 每个领域是否已通过
+questionme exams run      # 参加还没通过的测验（每道题调用一次模型）
+```
+
+全部测验约 435 道题，计入每月花费上限。
+
+### 你的真实交易（需要你主动开启）
+
+默认关闭。开启后，QuestionMe 以只读方式读取你券商导出的成交记录（Webull、Interactive Brokers、Schwab、Fidelity、Robinhood、E*TRADE、tastytrade、Alpaca、OFX/QFX 文件或任意 CSV），对照你的交易计划，就每一笔和计划不一致的交易提问：行权价或到期日不同、仓位更大、价格超出计划区间、过了计划期限才入场或违背自己的信号、没有计划或没有日志记录、没有按计划离场。
+
+```sh
+questionme trades enable mybroker --path ~/Downloads/exports   # 先说明会读取什么，征得同意后才开启
+questionme trades plans add myplans --path ~/trading/plans.toml
+questionme trades check
+questionme trades disable          # 重新关闭；`questionme trades forget` 删除已读取的内容
+```
+
+它从不下单、改单或撤单，交易数据只保存在你的数据文件夹里。详见 [docs/brokers.md](docs/brokers.md)（英文）。
+
+### 数据和隐私
+
+你的问题、回答、快照和日志都保存在任何 git 仓库之外的数据文件夹里：macOS 上是 `~/Library/Application Support/questionme`，Linux 上是 `~/.local/share/questionme`，也可以用 `QUESTIONME_DATA_DIR` 改到别处。如果数据文件夹位于某个 git 工作区内，QuestionMe 会拒绝使用，所以私人数据永远不会出现在 git 能看到的地方。QuestionMe 只把密钥存放在系统钥匙串里，从不写进文件。`questionme export`、`import` 和 `backup` 用来导出、导入和备份数据。
+
+### 目前的状态
+
+仍处于早期开发阶段，优先支持 macOS（Linux 也能用）。所有部分都已合并，并用模拟模型和虚构数据测试过；用真实模型的首次运行和首批能力测验结果还没有完成。以 MIT 许可证开源。
