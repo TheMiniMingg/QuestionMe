@@ -1,6 +1,6 @@
 id = "FIN-TX-010"
 title = "Naked options sized by their premium"
-version = "0.1.1"
+version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["margin_and_accounts"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Capital the plan assumes the short options tie up."
 
 [[context_needed]]
-fact = "margin_requirement"
+fact = "total_requirement"
 type = "float"
 source = "tool"
 description = "Margin the uncovered short options require under the rule."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["short_option_margin"]
 
 [trigger]
-expr = "margin_requirement > 1.5 * capital_assumed"
+expr = "total_requirement > 1.5 * capital_assumed"
 text = "Required margin is more than one and a half times the capital the plan assumes."
 
 [finding]
-pattern = "Capital assumed: {capital_assumed}. Margin required: {margin_requirement}."
+pattern = "Capital assumed: {capital_assumed}. Margin required: {total_requirement}."
 
 [question]
 pattern = "Does the plan still meet its return target on the margin actually required, and is there cash for a larger call if the stock moves toward the strike?"
@@ -44,19 +44,19 @@ why_it_matters = "Return on premium overstates return on capital, and the requir
 text = "Returns and sizing restated on the real requirement, with room for it to grow."
 
 [[reopen]]
-fact = "margin_requirement"
+fact = "total_requirement"
 change = "relative"
 threshold = 0.2
 
 [[fixtures]]
 name = "premium-sized"
 expect = "triggered"
-facts = { capital_assumed = 380.0, margin_requirement = 4380.0 }
+facts = { capital_assumed = 380.0, total_requirement = 4380.0 }
 
 [[fixtures]]
 name = "sized on margin"
 expect = "clear"
-facts = { capital_assumed = 4500.0, margin_requirement = 4380.0 }
+facts = { capital_assumed = 4500.0, total_requirement = 4380.0 }
 
 [[fixtures]]
 name = "requirement not computed"

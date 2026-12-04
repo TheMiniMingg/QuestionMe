@@ -1,6 +1,6 @@
 id = "FIN-IO-009"
 title = "Run times creeping toward their deadline"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["reliability"]
@@ -11,7 +11,7 @@ text = "A job that must finish before a fixed time, such as the open or a publis
 target_tags = ["scheduler", "pipeline", "engine"]
 
 [[context_needed]]
-fact = "p95_minutes"
+fact = "p95"
 type = "float"
 source = "tool"
 description = "95th percentile of recent run times."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["run_durations"]
 
 [trigger]
-expr = "p95_minutes > 0.8 * deadline_minutes"
+expr = "p95 > 0.8 * deadline_minutes"
 text = "One run in twenty already uses more than 80% of the time available."
 
 [finding]
-pattern = "95th percentile run: {p95_minutes} minutes. Deadline: {deadline_minutes} minutes."
+pattern = "95th percentile run: {p95} minutes. Deadline: {deadline_minutes} minutes."
 
 [question]
 pattern = "What is served on the day the run misses its deadline, and how fast is the run time growing?"
@@ -44,21 +44,21 @@ why_it_matters = "Runs grow with data and slow providers; the tail misses first,
 text = "A faster run, an earlier start, or a stated fallback when the deadline is missed."
 
 [[reopen]]
-fact = "p95_minutes"
+fact = "p95"
 change = "relative"
 threshold = 0.1
 
 [[fixtures]]
 name = "tail near deadline"
 expect = "triggered"
-facts = { p95_minutes = 27.0, deadline_minutes = 30.0 }
+facts = { p95 = 27.0, deadline_minutes = 30.0 }
 
 [[fixtures]]
 name = "plenty of time"
 expect = "clear"
-facts = { p95_minutes = 12.0, deadline_minutes = 30.0 }
+facts = { p95 = 12.0, deadline_minutes = 30.0 }
 
 [[fixtures]]
 name = "deadline unknown"
 expect = "insufficient_context"
-facts = { p95_minutes = 27.0 }
+facts = { p95 = 27.0 }

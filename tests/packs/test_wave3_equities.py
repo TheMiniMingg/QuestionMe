@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from questionme.calc import all_calcs
+from questionme.calc.capabilities import functions_for
 from questionme.exams import build_exam, grade_answer
 from questionme.packs.loader import builtin_pack_dirs, load_packs
 from questionme.schemas.common import DOMAIN_INFO
@@ -78,3 +80,65 @@ def test_no_pack_names_a_private_system() -> None:
         text = f.read_text(encoding="utf-8").lower()
         for word in banned:
             assert word not in text, f"{f} mentions {word!r}"
+
+
+# Facts each check takes straight from its own calculations. The review loop reads a fact
+# from a calculation only when a top-level output has exactly the fact's name; any other
+# name makes the model pull the number out of truncated evidence text.
+CALC_FACTS = {
+    "FIN-FA-001": ["sbc_share_of_fcf", "net_dilution_per_year"],
+    "FIN-FA-002": ["buyback_share_of_fcf", "share_count_change"],
+    "FIN-FA-003": ["gap_share_total"],
+    "FIN-FA-004": ["recurring_category_count", "recurring_adjustment_share"],
+    "FIN-FA-005": ["latest_accruals_ratio", "latest_cash_conversion"],
+    "FIN-FA-006": ["receivables_minus_revenue_growth", "inventory_minus_cogs_growth"],
+    "FIN-FA-007": ["organic_share_of_growth"],
+    "FIN-FA-008": ["m_score"],
+    "FIN-FA-009": ["average_burn", "months_of_runway"],
+    "FIN-VA-001": ["terminal_share"],
+    "FIN-VA-003": ["change_rate_up"],
+    "FIN-VA-006": ["dilution_effect"],
+    "FIN-VA-007": ["implied_growth"],
+    "FIN-VA-009": ["book_minus_market"],
+    "FIN-FS-001": ["recent_to_longrun_vol", "days_of_volume"],
+    "FIN-FS-002": ["net_signal", "nearest_flip_distance"],
+    "FIN-FS-003": ["days_of_volume"],
+    "FIN-FS-004": ["in_blackout"],
+    "FIN-FS-005": ["days_of_volume"],
+    "FIN-FS-006": ["used_before_published", "stale"],
+    "FIN-FS-007": ["n_condition", "lower"],
+    "FIN-SI-001": ["top1_share", "above_threshold"],
+    "FIN-SI-003": ["degree_of_operating_leverage"],
+    "FIN-SI-004": ["percentile"],
+    "FIN-SI-005": ["operating_income_change_share"],
+    "FIN-SI-006": ["mean_overlap", "peers_below_threshold"],
+    "FIN-SI-007": ["r_squared"],
+    "FIN-SI-008": ["inventory_minus_cogs_growth"],
+    "FIN-SI-009": ["operating_income_change"],
+    "FIN-IC-001": ["currency_contribution"],
+    "FIN-IC-002": ["hedge_return_annualized"],
+    "FIN-IC-003": ["premium"],
+    "FIN-IC-004": ["operating_income_change"],
+    "FIN-IC-005": ["contract_revenue_share"],
+    "FIN-IC-006": ["insiders_control", "control_wedge"],
+    "FIN-IC-007": ["share_of_home_session_with_foreign_closed"],
+    "FIN-IC-008": ["implied_foreign_depreciation"],
+    "FIN-IC-009": ["share_of_yield_lost_after_credit"],
+}
+OUTPUT_FIELDS = {
+    c.name: set(c.output_model.model_fields) | set(c.output_model.model_computed_fields)
+    for c in all_calcs()
+}
+
+
+def test_calc_facts_come_from_the_checks_own_calculations() -> None:
+    checks = {c.id: c for pid in EQUITY_PACKS for c in PACKS[pid].checks()}
+    for cid, facts in CALC_FACTS.items():
+        check = checks[cid]
+        needed = {f.name for f in check.context_needed}
+        fields = set().union(
+            *(OUTPUT_FIELDS[fn] for cap in check.calcs for fn in functions_for(cap))
+        )
+        for fact in facts:
+            assert fact in needed, f"{cid}: {fact} is not a fact the check asks for"
+            assert fact in fields, f"{cid}: no calculation of the check outputs {fact}"

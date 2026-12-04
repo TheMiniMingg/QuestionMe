@@ -1,6 +1,6 @@
 id = "FIN-FS-005"
 title = "Leveraged ETF rebalancing at the close adds to the move"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether the strategy trades in the last half hour or at the close."
 
 [[context_needed]]
-fact = "leveraged_etf_flow_days_of_volume"
+fact = "days_of_volume"
 type = "float"
 source = "tool"
-description = "Leveraged and inverse ETF rebalancing on a typical large-move day, in days of volume."
+description = "Leveraged and inverse ETF rebalancing on a typical large-move day, in days of average volume."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["leveraged_etf_rebalance_flow"]
 
 [trigger]
-expr = "trades_near_close and leveraged_etf_flow_days_of_volume > 0.05"
+expr = "trades_near_close and days_of_volume > 0.05"
 text = "The strategy trades at the close and leveraged ETF rebalancing on a big day exceeds 5% of daily volume."
 
 [finding]
-pattern = "Trades near the close: {trades_near_close}. Leveraged ETF flow on a large-move day, days of volume: {leveraged_etf_flow_days_of_volume}."
+pattern = "Trades near the close: {trades_near_close}. Leveraged ETF flow on a large-move day, days of volume: {days_of_volume}."
 
 [question]
 pattern = "On big-move days, are your closing orders trading alongside forced leveraged-ETF flow that will push the price further and then fade?"
@@ -44,7 +44,7 @@ why_it_matters = "All leveraged and inverse ETFs trade in the direction of the d
 text = "Closing fills compared with next-morning prices on big-move days, or orders moved away from the close."
 
 [[reopen]]
-fact = "leveraged_etf_flow_days_of_volume"
+fact = "days_of_volume"
 change = "relative"
 threshold = 0.3
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "big flow at the close"
 expect = "triggered"
-facts = { trades_near_close = true, leveraged_etf_flow_days_of_volume = 0.12 }
+facts = { trades_near_close = true, days_of_volume = 0.12 }
 
 [[fixtures]]
 name = "trades in the morning"
 expect = "clear"
-facts = { trades_near_close = false, leveraged_etf_flow_days_of_volume = 0.12 }
+facts = { trades_near_close = false, days_of_volume = 0.12 }
 
 [[fixtures]]
 name = "small funds"
 expect = "clear"
-facts = { trades_near_close = true, leveraged_etf_flow_days_of_volume = 0.01 }
+facts = { trades_near_close = true, days_of_volume = 0.01 }
 
 [[fixtures]]
 name = "flow not estimated"

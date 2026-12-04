@@ -63,9 +63,10 @@ def test_recurring_one_offs_check_settles_from_its_own_calculation() -> None:
     assert outcome.ok
     ev = toolbox.evidence_for(outcome, target_id=ctx.target.id, purpose="x", snapshot_id=None)
     verdict = asyncio.run(evaluator.evaluate(ctx, h, [ev]))
-    # Two categories recur in all four quarters and make every upward adjustment.
+    # Restructuring recurs in all four quarters and makes 40% of the upward adjustments
+    # (stock pay recurs too, but is never claimed as one-time, so it does not count).
     assert verdict.status is HypothesisStatus.SUPPORTED
-    assert evaluator.facts[h.id]["recurring_category_count"] == 2
+    assert evaluator.facts[h.id]["recurring_category_count"] == 1
 
 
 def test_a_calculation_output_of_the_wrong_type_never_fails_the_review() -> None:

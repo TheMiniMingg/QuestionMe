@@ -118,6 +118,8 @@ class WashSaleRow(CalcRecord):
 class WashSaleOutput(CalcOutput):
     total_loss: float
     disallowed_loss: float
+    disallowed_share: float | None
+    """Disallowed loss / total loss (None when there is no loss)."""
     allowed_loss: float
     wash_sales: int
     """Loss sales with at least one replacement share."""
@@ -238,6 +240,7 @@ def wash_sale_scan(inputs: WashSaleInput) -> WashSaleOutput:
     return WashSaleOutput(
         total_loss=total_loss,
         disallowed_loss=disallowed,
+        disallowed_share=disallowed / total_loss if total_loss > 0 else None,
         allowed_loss=total_loss - disallowed,
         wash_sales=len(washes),
         cross_account_wash_sales=cross,
@@ -282,6 +285,8 @@ class LotMethodRow(CalcRecord):
 class LotReliefOutput(CalcOutput):
     rows: list[LotMethodRow]
     lowest_tax_method: str
+    sale_tax_fifo: float
+    """Tax on the sale under first in, first out (the usual broker default)."""
     tax_saved_vs_fifo: float
 
 
@@ -322,7 +327,10 @@ def lot_relief(inputs: LotReliefInput) -> LotReliefOutput:
     rows = [run(m) for m in ("fifo", "lifo", "hifo")]
     best = min(rows, key=lambda r: (r.tax, -r.gain))
     return LotReliefOutput(
-        rows=rows, lowest_tax_method=best.method, tax_saved_vs_fifo=rows[0].tax - best.tax
+        rows=rows,
+        lowest_tax_method=best.method,
+        sale_tax_fifo=rows[0].tax,
+        tax_saved_vs_fifo=rows[0].tax - best.tax,
     )
 
 
@@ -617,6 +625,8 @@ class SettlementInput(CalcInput):
     trades: list[CashTrade] = Field(min_length=1, max_length=5000)
     settlement_days: int = Field(default=1, ge=0, le=5)
     holidays: list[date] = Field(default_factory=list, max_length=1000)
+    as_of: date | None = None
+    """Date the trailing twelve months end on (default: the last trade date)."""
 
 
 class ViolationRow(CalcRecord):
@@ -629,6 +639,10 @@ class SettlementOutput(CalcOutput):
     good_faith_violations: int
     unfunded_buys: int
     max_violations_in_12_months: int
+    """Most good-faith violations inside any twelve-month span of the log."""
+    violations_in_last_12_months: int
+    """Good-faith violations in the twelve months ending on ``as_of``: the count a broker's
+    rolling limit looks at today."""
     restriction_likely: bool
     """Three or more good-faith violations within twelve months usually bring a 90-day
     settled-cash-only restriction."""
@@ -687,6 +701,7 @@ def settlement_check(inputs: SettlementInput) -> SettlementOutput:
                 rows.append(ViolationRow(date=t.date, symbol=t.symbol, kind="good_faith"))
             pending.append([_add_business_days(t.date, inputs.settlement_days, hol), float(amount)])
     gfv_dates = sorted(r.date for r in rows if r.kind == "good_faith")
+    end = inputs.as_of or max(t.date for t in inputs.trades)
     worst = 0
     for k, d in enumerate(gfv_dates):
         worst = max(worst, sum(1 for e in gfv_dates[k:] if e < _anniversary(d)))
@@ -694,6 +709,7 @@ def settlement_check(inputs: SettlementInput) -> SettlementOutput:
         good_faith_violations=len(gfv_dates),
         unfunded_buys=sum(1 for r in rows if r.kind == "unfunded_buy"),
         max_violations_in_12_months=worst,
+        violations_in_last_12_months=sum(1 for d in gfv_dates if d <= end < _anniversary(d)),
         restriction_likely=worst >= 3,
         rows=rows,
     )
@@ -907,12 +923,20 @@ class PredictionMarketInput(CalcInput):
     """Your probability of the outcome."""
     fee_on_profit: float = Field(default=0.0, ge=0, lt=1)
     fee_per_contract: float = Field(default=0.0, ge=0, lt=1)
+    variance_fee_rate: float = Field(default=0.0, ge=0, le=0.5)
+    """Fee of rate x contracts x price x (1 - price), rounded up to the cent per order: the
+    form Kalshi's fee schedule uses (check the venue's current rate). Added to
+    ``fee_per_contract``."""
+    contracts: int = Field(default=1, ge=1, le=1_000_000)
+    """Contracts in the order (the variance fee is rounded per order)."""
     days_to_resolution: float = Field(gt=0, le=3650)
     cash_rate: float = Field(default=0.0, ge=-0.05, le=0.5)
     """Annual rate the stake could earn elsewhere."""
 
 
 class PredictionMarketOutput(CalcOutput):
+    fee_per_contract_total: float
+    """All per-contract fees, the variance fee included."""
     win_profit: float
     loss: float
     expected_profit: float
@@ -927,14 +951,19 @@ class PredictionMarketOutput(CalcOutput):
 def prediction_market_return(inputs: PredictionMarketInput) -> PredictionMarketOutput:
     """Expected and annualised return of buying a binary contract, after fees and time."""
     i = inputs
-    win = (1 - i.price) * (1 - i.fee_on_profit) - i.fee_per_contract
-    lose = -i.price - i.fee_per_contract
+    order_fee = (
+        math.ceil(round(i.variance_fee_rate * i.contracts * i.price * (1 - i.price) * 100, 9)) / 100
+    )
+    fee = i.fee_per_contract + order_fee / i.contracts
+    win = (1 - i.price) * (1 - i.fee_on_profit) - fee
+    lose = -i.price - fee
     ev = i.probability * win + (1 - i.probability) * lose
-    stake = i.price + i.fee_per_contract
+    stake = i.price + fee
     er = ev / stake
     ann = (1 + er) ** (365 / i.days_to_resolution) - 1 if er > -1 else None
     be = -lose / (win - lose)
     return PredictionMarketOutput(
+        fee_per_contract_total=fee,
         win_profit=win,
         loss=lose,
         expected_profit=ev,
@@ -992,6 +1021,7 @@ class PerpFundingInput(CalcInput):
     side: Literal["long", "short"]
     notional: float = Field(gt=0)
     intervals_per_day: float = Field(default=3, gt=0, le=1440)
+    """3 for eight-hour funding; some venues fund hourly (24)."""
 
     @field_validator("funding_rates")
     @classmethod
@@ -1009,6 +1039,8 @@ class PerpFundingOutput(CalcOutput):
     mean_rate: float
     annualized_rate: float
     """Mean rate x intervals a day x 365 (sign as paid by longs)."""
+    annualized_cost_to_side: float
+    """The same rate signed for this position: positive means its side pays."""
 
 
 @calc("crypto.perp_funding")
@@ -1023,6 +1055,7 @@ def perp_funding(inputs: PerpFundingInput) -> PerpFundingOutput:
         days=len(inputs.funding_rates) / inputs.intervals_per_day,
         mean_rate=mean,
         annualized_rate=mean * inputs.intervals_per_day * 365,
+        annualized_cost_to_side=sign * mean * inputs.intervals_per_day * 365,
     )
 
 

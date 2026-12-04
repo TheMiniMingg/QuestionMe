@@ -1,6 +1,6 @@
 id = "FIN-OM-005"
 title = "A claimed edge the closing line does not confirm"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["testing_an_edge"]
@@ -23,10 +23,10 @@ source = "tool"
 description = "Mean of taken odds / closing odds - 1 across the bets."
 
 [[context_needed]]
-fact = "bets_count"
+fact = "n"
 type = "int"
 source = "tool"
-description = "Bets with both prices recorded."
+description = "Bets with both the taken and the closing price recorded."
 
 [investigate]
 steps = [
@@ -36,11 +36,11 @@ steps = [
 calcs = ["closing_line_value"]
 
 [trigger]
-expr = "claims_edge and mean_clv < 0 and bets_count >= 50"
+expr = "claims_edge and mean_clv < 0 and n >= 50"
 text = "Across at least 50 bets the prices taken were worse than the close on average."
 
 [finding]
-pattern = "Claims edge: {claims_edge}. Mean closing line value: {mean_clv} over {bets_count} bets."
+pattern = "Claims edge: {claims_edge}. Mean closing line value: {mean_clv} over {n} bets."
 
 [question]
 pattern = "If the bets were taken at worse prices than the market settled on, where does the claimed edge come from?"
@@ -55,26 +55,26 @@ change = "absolute"
 threshold = 0.01
 
 [[reopen]]
-fact = "bets_count"
+fact = "n"
 change = "relative"
 threshold = 0.5
 
 [[fixtures]]
 name = "worse than close"
 expect = "triggered"
-facts = { claims_edge = true, mean_clv = -0.02, bets_count = 140 }
+facts = { claims_edge = true, mean_clv = -0.02, n = 140 }
 
 [[fixtures]]
 name = "beats close"
 expect = "clear"
-facts = { claims_edge = true, mean_clv = 0.025, bets_count = 140 }
+facts = { claims_edge = true, mean_clv = 0.025, n = 140 }
 
 [[fixtures]]
 name = "too few"
 expect = "clear"
-facts = { claims_edge = true, mean_clv = -0.02, bets_count = 12 }
+facts = { claims_edge = true, mean_clv = -0.02, n = 12 }
 
 [[fixtures]]
 name = "closing odds missing"
 expect = "insufficient_context"
-facts = { claims_edge = true, bets_count = 140 }
+facts = { claims_edge = true, n = 140 }

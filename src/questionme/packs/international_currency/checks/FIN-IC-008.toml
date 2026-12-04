@@ -1,6 +1,6 @@
 id = "FIN-IC-008"
 title = "A pegged currency treated as fixed while forwards price a break"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["pegs_and_tax"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether the plan assumes the peg holds."
 
 [[context_needed]]
-fact = "forward_implied_depreciation"
+fact = "implied_foreign_depreciation"
 type = "float"
 source = "tool"
-description = "Annualised depreciation the one-year forward prices in."
+description = "Depreciation of the pegged currency that the one-year forward prices in (forward below spot)."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["fx_hedge_cost"]
 
 [trigger]
-expr = "plan_treats_rate_as_fixed and forward_implied_depreciation > 0.03"
+expr = "plan_treats_rate_as_fixed and implied_foreign_depreciation > 0.03"
 text = "The plan assumes the peg holds while forwards price more than 3% a year of depreciation."
 
 [finding]
-pattern = "Plan assumes the peg holds: {plan_treats_rate_as_fixed}. Forward-implied depreciation a year: {forward_implied_depreciation}."
+pattern = "Plan assumes the peg holds: {plan_treats_rate_as_fixed}. Forward-implied depreciation a year: {implied_foreign_depreciation}."
 
 [question]
 pattern = "What happens to the position if the peg breaks, and is the forward discount a cost you would pay to hedge it?"
@@ -44,7 +44,7 @@ why_it_matters = "Pegs end suddenly and by large steps; a forward discount is th
 text = "A scenario for a devaluation, a hedge, or a size small enough to absorb it."
 
 [[reopen]]
-fact = "forward_implied_depreciation"
+fact = "implied_foreign_depreciation"
 change = "absolute"
 threshold = 0.01
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "forwards price 8%"
 expect = "triggered"
-facts = { plan_treats_rate_as_fixed = true, forward_implied_depreciation = 0.08 }
+facts = { plan_treats_rate_as_fixed = true, implied_foreign_depreciation = 0.08 }
 
 [[fixtures]]
 name = "forward near spot"
 expect = "clear"
-facts = { plan_treats_rate_as_fixed = true, forward_implied_depreciation = 0.005 }
+facts = { plan_treats_rate_as_fixed = true, implied_foreign_depreciation = 0.005 }
 
 [[fixtures]]
 name = "plan allows a break"
 expect = "clear"
-facts = { plan_treats_rate_as_fixed = false, forward_implied_depreciation = 0.08 }
+facts = { plan_treats_rate_as_fixed = false, implied_foreign_depreciation = 0.08 }
 
 [[fixtures]]
 name = "forward not priced"
