@@ -21,6 +21,7 @@ from questionme.present.formats.base import (
     Resolved,
     SpecModel,
     register,
+    wrap,
 )
 
 MAX_ITEMS = 12
@@ -344,13 +345,14 @@ class WorkedExampleHandler(FormatHandler):
         if s.inputs or s.outputs:
             rows = "".join(
                 f'<tr class="{"markrow" if i.marked else ""}"><th>{html.escape(tr(kind))}</th>'
-                f"<td>{html.escape(s.name(i.key))}</td><td>{html.escape(_fmt(i.value))}</td></tr>"
+                f"<td{wrap(s.name(i.key))}>{html.escape(s.name(i.key))}</td>"
+                f"<td{wrap(_fmt(i.value))}>{html.escape(_fmt(i.value))}</td></tr>"
                 for kind, items in ((KIND_INPUT, s.inputs), (KIND_OUTPUT, s.outputs))
                 for i in items
             )
             parts.append(
-                f'<table class="qm-table"><thead><tr><th colspan="3">{html.escape(s.source)}'
-                f"</th></tr></thead><tbody>{rows}</tbody></table>"
+                f'<table class="qm-table"><thead><tr><th class="w" colspan="3">'
+                f"{html.escape(s.source)}</th></tr></thead><tbody>{rows}</tbody></table>"
             )
         if s.grid:
             parts.append(_grid_html(s.grid))

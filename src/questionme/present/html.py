@@ -59,6 +59,8 @@ dd { margin: 0 0 8px; }
 .qm-table .mark, .qm-table .markrow td, .qm-table .markrow th { background: var(--markbg);
   font-weight: 600; outline: 1px solid var(--mark); }
 .qm-table .gap td { text-align: center; color: var(--text2); }
+.qm-table th, .qm-table td { white-space: nowrap; }
+.qm-table .w { white-space: normal; overflow-wrap: anywhere; min-width: 10em; }
 .qm-grid { width: auto; max-width: 100%; }
 .qm-table + .qm-table { margin-top: 8px; }
 .qm-grid td { text-align: right; font-variant-numeric: tabular-nums; }

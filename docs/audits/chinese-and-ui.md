@@ -157,3 +157,32 @@ the morning digest file and every desktop notification text were read in Chinese
   review step names (ask, evaluate…): they are names in the data, like ids.
 - Commands, settings keys and values (`font-size`, `comfortable`) stay as typed.
 
+## Round 4
+
+Display settings: every page (open questions, reviews, a review, settings, a missing page)
+was checked for content wider than the window at 320, 390 and 1280 pixels, in both
+languages, with the largest text (24px), the widest line spacing (2.4), the full page width,
+the monospaced font and details opened, and again with the smallest text, compact cards, the
+narrow width, the serif font and high contrast. No page is wider than the window at any of
+them. Question cards were then looked at on a phone in dark mode with high contrast.
+
+### Fixed
+
+**Medium**
+
+- *Tables broke words and dates apart on a phone.* A table squeezed every column to its
+  narrowest, so headings read 编/号, 成交/价, 成交时/间 one or two characters per line, dates
+  broke as "2026-/11-02", and a grid's corner read 天/数/\/价/格 down the cell. Short cells
+  and headings now stay on one line and the table scrolls sideways (it already could); only
+  cells longer than 24 characters wrap.
+- *The answer and dismiss boxes cut off their hint on a phone* ("为什么这是个不好的问题？（可"),
+  worse with larger text. The button now moves under the box when the box would be too
+  narrow, so the hint is shown in full.
+
+### Seen and left as they are
+
+- A long source path wraps inside its line on a phone (…/fills.jso / n), since it has no
+  space to break at.
+- Font choices already end in Chinese fonts (PingFang SC, Songti SC, Noto…) and the charts
+  in installed Chinese fonts, so each choice changes Chinese text too.
+

@@ -261,3 +261,21 @@ def test_worked_example_keys_can_be_named_for_readers() -> None:
     assert ">delta<" not in html
     assert ">> Delta 值 = " in p.description
     assert [o["key"] for o in p.spec["outputs"]] == ["price", "delta"]
+
+
+def test_short_table_cells_stay_on_one_line_and_long_ones_wrap() -> None:
+    from questionme.present.formats.base import wrap
+    from questionme.present.html import STYLE
+
+    data, refs = sources()
+    request = requests(refs)["table"] | {"labels": {"fill_price": "成交价"}}
+    with use_language("zh-CN"):
+        p = build_presentation(
+            PresentationOut(format="table", title="成交记录", request=request), data
+        )
+        html = render.native_html(p) or ""
+    assert "<th>成交价</th>" in html  # not broken into 成交 / 价 on a phone
+    assert wrap("2026-11-05") == ""
+    assert wrap("2026-11-05", "mark") == ' class="mark"'
+    assert wrap("a sentence long enough to need more than one line") == ' class="w"'
+    assert ".qm-table th, .qm-table td { white-space: nowrap; }" in STYLE
