@@ -266,6 +266,10 @@ def question_block(store: Store, q: Question, number: int) -> str:
     lines = [
         f"{number}. **{_short(q.text, 600)}**",
         f"   - {labels}" + (f" · on {_short(target.name, 120)}" if target else ""),
+    ]
+    if q.priorities:
+        lines.append(f"   - Touches your priorities: {_short(', '.join(q.priorities), 200)}")
+    lines += [
         f"   - Why it matters: {_short(q.why_it_matters, 600)}",
         f"   - What would settle it: {_short(q.what_would_resolve, 600)}",
     ]

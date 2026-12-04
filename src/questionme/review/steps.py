@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
 
+from questionme.config.priorities import Priority, prompt_block
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
@@ -468,9 +469,11 @@ class ModelHypothesisGenerator:
         knowledge: Callable[[Sequence[Domain]], str] | None = None,
         first_batch: int = 6,
         later_batch: int = 4,
+        priorities: Sequence[Priority] = (),
     ) -> None:
         self.client = client
         self.knowledge = knowledge
+        self.priorities = list(priorities)
         self.first_batch = first_batch
         self.later_batch = later_batch
 
@@ -483,6 +486,7 @@ class ModelHypothesisGenerator:
                 target_header(ctx.review, ctx.target),
                 f"Iteration {ctx.iteration_number}. Propose at most {n} new hypotheses.",
                 "Domains switched on: " + ", ".join(d.value for d in ctx.domains),
+                prompt_block(self.priorities),
                 "Map of the target:\n" + claim_lines(ctx.claims),
                 (
                     "Known failure modes for these domains (from QuestionMe's packs):\n"
@@ -783,10 +787,12 @@ class ModelAsker:
         toolbox: ToolBox | None = None,
         *,
         question_hint: Callable[[Hypothesis], str | None] | None = None,
+        priorities: Sequence[Priority] = (),
     ) -> None:
         self.client = client
         self.toolbox = toolbox
         self.question_hint = question_hint
+        self.priorities = list(priorities)
         self.unanswerable: dict[str, str] = {}
         self.presentations_dropped: dict[str, str] = {}
         """Hypothesis id -> why its question's presentation was refused (shown as text)."""
@@ -855,6 +861,7 @@ class ModelAsker:
             p
             for p in [
                 target_header(ctx.review, ctx.target),
+                prompt_block(self.priorities),
                 "Hypotheses to ask about:\n\n" + "\n\n".join(blocks),
                 "Calculation results available for figures:\n" + json.dumps(calcs) if calcs else "",
                 formats_prompt() if (showable or ctx.evidence) else "",

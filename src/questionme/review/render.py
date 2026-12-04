@@ -62,6 +62,11 @@ def question_view(q: Question, *, detail: bool = True) -> dict[str, Any]:
         "review_id": q.review_id,
         "target_id": q.target_id,
     }
+    if q.priorities:
+        view["your_priorities"] = [clean(p) for p in q.priorities]
+        view["why_this_severity"] = "touches your priorities: " + ", ".join(
+            clean(p) for p in q.priorities
+        )
     if q.presentation is not None:
         view["presentation"] = presentation_view(q.presentation)
         view["picture"] = f"show_question {q.id} (MCP) or questionme show {q.id} (CLI)"

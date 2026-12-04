@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from questionme.config.priorities import Priority
 from questionme.config.secrets import SecretStore
 from questionme.config.settings import ProviderKind, Settings
 from questionme.connectors.base import (
@@ -80,6 +81,8 @@ class EngineConfig:
     """Which configured provider ``provider`` is (needed with ``gateway``)."""
     memory: bool = True
     """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
+    priorities: Sequence[Priority] = ()
+    """The user's priorities (``settings.priorities``): told to the model, enforced by code."""
 
 
 def build_engine(
@@ -130,7 +133,11 @@ def build_engine(
     if len(index):
         generators.append(PackCheckGenerator(index, client=client))
     generators.append(
-        ModelHypothesisGenerator(client, knowledge=index.knowledge_digest if len(index) else None)
+        ModelHypothesisGenerator(
+            client,
+            knowledge=index.knowledge_digest if len(index) else None,
+            priorities=config.priorities,
+        )
     )
     memory = (
         MemoryHooks(
@@ -146,7 +153,9 @@ def build_engine(
         generators=generators,
         investigator=investigator,
         evaluator=RoutingEvaluator(pack_eval, model_eval),
-        asker=ModelAsker(client, toolbox, question_hint=pack_eval.question_hint),
+        asker=ModelAsker(
+            client, toolbox, question_hint=pack_eval.question_hint, priorities=config.priorities
+        ),
         meter=meter,
         toolbox=toolbox,
         self_answer=ModelSelfAnswerCheck(client, toolbox),
@@ -159,6 +168,7 @@ def build_engine(
         cancel_event=cancel_event,
         log_dir=config.log_dir or store.path.parent / "review-logs",
         memory=memory,
+        priorities=config.priorities,
     )
 
 
@@ -291,6 +301,7 @@ def default_engine_factory(
             gateway=gateway,
             provider_kind=choice.provider,
             model_code=settings.sandbox.model_code,
+            priorities=settings.priorities,
         ),
         cancel_event=cancel_event,
     )

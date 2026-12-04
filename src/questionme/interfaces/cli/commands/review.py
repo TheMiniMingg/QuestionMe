@@ -184,6 +184,8 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     typer.echo(f"\n  {lead}{q['id']}  [{q['severity']}] {label}{q['text']}")
     if q.get("hypothetical_premise"):
         typer.echo(f"    premise: {q['hypothetical_premise']}")
+    if q.get("your_priorities"):
+        typer.echo(f"    touches your priorities: {', '.join(q['your_priorities'])}")
     typer.echo(f"    why it matters: {q['why_it_matters']}")
     typer.echo(f"    what would resolve it: {q['what_would_resolve']}")
     for fig in q.get("figures") or []:

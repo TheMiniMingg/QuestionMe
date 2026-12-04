@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
 from questionme.schemas import QMModel
 
@@ -202,10 +203,19 @@ class Settings(QMModel):
     """Keyed by source name, such as ``mcp:mingstreet`` or ``file``. A key also covers
     names under it (``mcp:mingstreet`` covers ``mcp:mingstreet/get_journal``). Sources
     without a policy may go to any configured model."""
+    priorities: list[Priority] = Field(default_factory=list)
+    """What matters most to the user (data, trade decisions, budget, ...): a question touching
+    one is shown at its ``min_severity`` or higher and says so. See
+    :mod:`questionme.config.priorities`."""
     connectors: dict[str, Any] = Field(default_factory=dict)
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as
     plain data so loading settings does not import every connector; validated on load."""
+
+    @field_validator("priorities")
+    @classmethod
+    def _valid_priorities(cls, value: list[Priority]) -> list[Priority]:
+        return validate_priorities(value)
 
     @field_validator("connectors")
     @classmethod
