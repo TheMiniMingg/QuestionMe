@@ -317,6 +317,14 @@ for units and definitions.
 * Two trade-date conventions apply after 8:00 p.m.: exchanges date trades from 9:00 p.m.
   to midnight as the next day, and trade reporting facilities roll at 8:00 p.m. The note's
   "generally carries the next calendar day's trade date" covers both.
+* The options disclosure document was listed as the 2022 edition. OCC's page says the
+  current edition took effect on June 3, 2024 (the June 2024 ODD, with a one-page
+  supplement for holders of the March 2023 edition), so the source now names that
+  edition. The bullets that cite it make claims every edition has carried.
+* Two exercise notes gained a second readable source. The OIC exercise FAQ says the
+  chance of call assignment rises as an ex-dividend date nears, so it now sits beside
+  Hull and Merton on the early-exercise note. The pin-risk note now also cites FINRA's
+  5:30 p.m. exercise cut-off, the rule that lets holders decide after the close.
 
 ### After four passes
 
