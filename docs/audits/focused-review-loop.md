@@ -162,3 +162,28 @@ quick and a deep one. Baseline: main at `6ca6178` (after #57).
   questions are carried into the next review, and ones the budget held back come up again
   as new.
 
+## Pass 4
+
+Pass 3 found a High problem, so a fourth pass looked at what a review shows when a model
+step fails. The model-layer audit (#60) had just made refusals and full context windows
+fail at once instead of retrying, so these paths are now reached faster on a real model.
+Each failure was injected into the loop with stub steps and into whole scripted reviews.
+Baseline: main at `3142e94` (after #65).
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | A failed step was only logged. When the step that proposes concerns failed (a refusal, a full context window, output that never validated), the review finished "done" and its coverage line read "Checked, nothing material" for every domain: a false all-clear. When the step that writes questions failed, the review finished "done" with no questions and no word why, though it had found concerns, and a scheduled digest then suppressed it as "no new open questions". | Each failed step is recorded (`step_failures` in the review log) and named in the review's `error` ("Incomplete: ... What failed: ..."), with the concerns left without a question listed by severity. A failed concern-proposing step leaves the domains not finished, never checked clear. A review with a failed step and nothing to show is `failed`, so the digest says so, the health line counts it and a failed weekly deep review does not count as that week's. A digest also notes a finished review whose error names a failed step, and the PR check no longer calls such a review "stopped early". |
+| 2 | High | Every question is written in one model call, so one refusal, one answer cut off at its length limit or one full context window lost all of them, and a concern the model skipped was dropped silently. | A failed call is tried again in halves and a skipped concern is asked once more on its own, at most 4 extra calls per ask (`ASK_RETRIES`). A scripted review whose model can write only one question per call now gets all of them. What still has no question is recorded (`unwritten`) and named. |
+| 3 | High | A question about a concern no tool verified must carry evidence or a hypothetical premise. When investigation found nothing to read and the model left the premise out, building that one question raised a validation error that failed the whole review, losing every other question; a blank question text did the same. | The ask step gives such a question the concern itself as its labelled premise ("If this holds: ..."), the same wording the grounding gate uses. A blank or otherwise invalid question is skipped and asked for again instead of failing the review. |
+
+### Audit of the fixes
+
+* Ten regression tests (`tests/review/test_focused_review_loop_pass4.py`), all failing
+  before the fix: a failed generator alone and beside a working one, a refused batch tried
+  in halves, a skipped concern re-asked, every ask failing, a budget spent before asking, the
+  real engine with a model that can write one question per call, a digest, a missing
+  premise and a blank question in whole scripted reviews.
+* A failure the retries recover from is not reported (only what is still missing is), so a
+  review that got every question stays plain "done". Retries go through the same budget
+  meter, so they never spend past the review's cap.
+* Full suite, ruff, ruff format and pyright pass.
