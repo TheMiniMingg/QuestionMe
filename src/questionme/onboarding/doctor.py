@@ -86,6 +86,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         _mingstreet,
         _watching,
         _claude,
+        _claude_hook,
         _scheduler,
         _notifications,
         _trades,
@@ -600,6 +601,38 @@ def _watching(ctx: Context) -> Check:
             tr("questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)"),
         )
     return Check("Watching", "ok", item_sep().join(parts))
+
+
+def _claude_hook(ctx: Context) -> Check | None:
+    """The optional Claude Code hook: shown only when it is on, or left behind."""
+    from questionme.onboarding import claude_hook
+
+    path = claude_hook.claude_settings_path(ctx.home)
+    command = claude_hook.installed_command(path)
+    if not _settings(ctx).claude_hook.enabled:
+        if command is None:
+            return None
+        return Check(
+            "Claude Code hook",
+            "ok",
+            tr("off (still in {path}, and quiet)", path=path),
+            "questionme hook off",
+        )
+    if command is None:
+        return Check(
+            "Claude Code hook",
+            "warn",
+            tr("on, but missing from {path}, so Claude never runs it", path=path),
+            "questionme hook on",
+        )
+    if command != claude_hook.hook_command():
+        return Check(
+            "Claude Code hook",
+            "warn",
+            tr("on, but it starts a different QuestionMe install"),
+            "questionme hook on",
+        )
+    return Check("Claude Code hook", "ok", tr("on (`questionme hook status`)"))
 
 
 def _claude(ctx: Context) -> Check:

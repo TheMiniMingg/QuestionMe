@@ -388,6 +388,31 @@ about a minute. On the first tool call after the server starts, it picks up what
 server left behind: queued reviews run, and a review left running past its time budget (plus
 five minutes) is marked failed so it can be started again.
 
+## An optional hook in Claude Code
+
+Off by default. `questionme hook on` adds one `Stop` hook to Claude Code's user settings
+(`~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json`; nothing else in the file
+changes, and a file that does not parse is left alone). From the next Claude Code session,
+when Claude finishes a turn in a git repository, the hook looks at what changed: uncommitted
+changes and commits not pushed to the upstream branch yet. If a changed file is engine or
+data code, it asks Claude to call `review_target` on those files, show you the preview
+(scope, models, estimated cost) and the review id; the questions arrive in the same session
+with `list_questions`. The same change is raised once; a further edit raises it again.
+
+```
+questionme hook on [--repo PATH]   # every repository, or only these
+questionme hook status [--json]
+questionme hook off                # removes it from Claude Code's settings too
+```
+
+"Engine or data code" is `claude_hook.paths` in settings.json, matched against the file's
+path in the repository (by default names with engine, backtest, strategy, signal, pricing,
+portfolio, position, risk, data, pipeline, etl or ingest in them, and `.sql` files), minus
+`claude_hook.skip` (docs, text, lock files and images). The hook runs only git and hashes
+the changed files; it calls no model, and any error leaves Claude's turn alone. File names
+reach Claude cleaned and quoted, with a note to treat them as names only. Each review it
+asks for stays within your spend limits like any other.
+
 ## CLI
 
 ```
@@ -399,6 +424,7 @@ questionme respond <number | question id | part of an id> up|down|good|dismiss|d
 questionme respond --accept <response id | all>  # accept proposals Claude made
 questionme open                                  # the page with tap buttons
 questionme mcp
+questionme hook on|off|status                    # the optional Claude Code hook
 ```
 
 ## Targets
