@@ -13,6 +13,7 @@ authors = ["Sebastian Schelter", "Dustin Lange", "Philipp Schmidt", "Meltem Celi
 year = 2018
 title = "Automating large-scale data quality verification"
 venue = "Proceedings of the VLDB Endowment 11(12): 1781-1794"
+url = "https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf"
 
 [[source]]
 key = "buneman-khanna-tan-2001"

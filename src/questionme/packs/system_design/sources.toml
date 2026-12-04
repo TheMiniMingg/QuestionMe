@@ -26,7 +26,7 @@ url = "https://how.complexsystems.fail/"
 [[source]]
 key = "dean-barroso-2013"
 kind = "paper"
-authors = ["Jeffrey Dean", "Luiz Andre Barroso"]
+authors = ["Jeffrey Dean", "Luiz André Barroso"]
 year = 2013
 title = "The tail at scale"
 venue = "Communications of the ACM 56(2): 74-80"

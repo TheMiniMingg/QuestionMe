@@ -28,8 +28,8 @@ venue = "Journal of Money, Credit and Banking 40(2-3): 319-340"
 [[source]]
 key = "alfred"
 kind = "docs"
-year = 2024
-title = "ALFRED: Archival Federal Reserve Economic Data"
+year = 2026
+title = "ALFRED: Archival Federal Reserve Economic Data (vintage data)"
 venue = "Federal Reserve Bank of St. Louis"
 url = "https://alfred.stlouisfed.org/"
 
