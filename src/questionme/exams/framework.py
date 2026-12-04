@@ -533,10 +533,14 @@ def _field_ok(spec: Mapping[str, Any], got: object) -> bool:
     return False
 
 
+NO_ANSWER = "no parseable answer"
+"""The grade detail for a reply that held no answer in the JSON format asked for."""
+
+
 def grade_answer(item: ExamItem, answer: object) -> ExamGrade:
     """Correct only if every expected key is present and right. Extra keys are ignored."""
     if not isinstance(answer, Mapping):
-        return ExamGrade(item_id=item.id, correct=False, detail="no parseable answer")
+        return ExamGrade(item_id=item.id, correct=False, detail=NO_ANSWER)
     if not item.expected:
         return ExamGrade(item_id=item.id, correct=False, detail="item has no answer key")
     wrong = [

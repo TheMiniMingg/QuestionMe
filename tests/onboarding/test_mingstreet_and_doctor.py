@@ -301,3 +301,74 @@ def test_doctor_expects_a_key_for_a_hosted_compatible_api_only(tmp_path: Path) -
         "http://gpu-box.local:8000/v1",
     ):
         assert key_for(local).state == "ok", local
+
+
+def test_doctor_says_what_it_reviews_without_being_asked(tmp_path: Path) -> None:
+    """MiniMe asked what happens when QuestionMe is pointed at nothing: nothing is reviewed
+    on its own, and doctor now says so, with how to point it at something."""
+    from questionme.schedule.watch import WatchSettings, watch
+    from questionme.schemas import Target, TargetKind
+
+    plain = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    nothing = _by_name(doctor.run_checks(_ctx(tmp_path, plain)))["Watching"]
+    assert nothing.state == "off"
+    assert "only what you ask" in nothing.detail
+    assert nothing.fix is not None
+    assert "questionme watch" in nothing.fix
+
+    with Store.open() as store:
+        for name in ("backtest-repo", "thesis", "trade-journal", "notes", "engine"):
+            t = store.targets.add(Target.create(TargetKind.REPO, f"file:/fake/{name}"))
+            watch(store, t, WatchSettings())
+    connected = mingstreet.with_mingstreet(plain, "https://fake-mingstreet.example/mcp")
+    some = _by_name(doctor.run_checks(_ctx(tmp_path, connected)))["Watching"]
+    assert some.state == "ok"
+    assert some.detail.startswith("Mingstreet (sweeps and Top Picks follow-ups); 5 watched: ")
+    assert some.detail.endswith("and 2 more")
+    assert "file:" not in some.detail
+
+
+def test_doctor_tells_exams_not_taken_failed_and_partly_passed_apart(tmp_path: Path) -> None:
+    from questionme.exams.framework import PackExam
+    from questionme.packs.loader import load_packs
+    from questionme.schemas.review import ExamResult
+
+    exams = [e for e in (p.exam() for p in load_packs()) if isinstance(e, PackExam)]
+    settings = WithConnectors(
+        default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock-1.0.0")
+    )
+
+    def exams_line() -> doctor.Check:
+        return _by_name(doctor.run_checks(_ctx(tmp_path, settings)))["Exams"]
+
+    assert "passed no domain's exam yet" in exams_line().detail
+
+    def add(exam: PackExam, passed: bool) -> None:
+        with Store.open() as store:
+            store.exam_results.add(
+                ExamResult(
+                    id=ExamResult.make_id(),
+                    domain=exam.domain,
+                    pack_ref=exam.pack_ref,
+                    provider="mock",
+                    model="mock-1.0.0",
+                    seed=1,
+                    items_total=5,
+                    items_correct=5 if passed else 0,
+                    pass_threshold=0.8,
+                    passed=passed,
+                )
+            )
+
+    add(exams[0], passed=False)
+    add(exams[1], passed=False)
+    failed = exams_line()
+    assert failed.state == "warn"
+    assert "took 2 exam(s) so far and passed none" in failed.detail
+    assert failed.fix is not None
+    assert "stronger model" in failed.fix
+
+    add(exams[0], passed=True)
+    partly = exams_line()
+    assert partly.state == "ok"
+    assert f"1 of {len(exams)} domains switched on" in partly.detail

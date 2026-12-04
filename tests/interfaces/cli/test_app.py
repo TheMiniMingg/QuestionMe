@@ -20,6 +20,32 @@ def test_version() -> None:
     assert __version__ in result.output
 
 
+def test_version_says_where_uv_installed_it_from(tmp_path: Path, monkeypatch) -> None:
+    """0.1.2 from the release and 0.1.2 from main looked the same; the guides follow main."""
+    import pytest
+
+    from questionme.onboarding.install import installed_from
+
+    def receipt(req: str) -> str | None:
+        (tmp_path / "uv-receipt.toml").write_text(
+            f'[tool]\nrequirements = [{{ name = "questionme", {req} }}]\n'
+        )
+        return installed_from(tmp_path)
+
+    # The shapes uv writes for the installer's archive and for `uv tool install git+...@tag`.
+    archive = 'url = "https://github.com/TheMiniMingg/QuestionMe/archive/main.tar.gz"'
+    assert receipt(archive) == "main"
+    assert receipt('git = "https://github.com/TheMiniMingg/QuestionMe?rev=v0.1.2"') == "v0.1.2"
+    assert receipt('directory = "/fake/clone"') == "a local folder"
+    (tmp_path / "uv-receipt.toml").unlink()
+    assert installed_from(tmp_path) is None
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("questionme.onboarding.install.installed_from", lambda: "main")
+        result = runner.invoke(build_app(plugins=False), ["--version"])
+    assert result.output.strip() == f"questionme {__version__} (installed from main)"
+
+
 def test_commands_are_discovered_from_the_commands_package() -> None:
     names = [name for name, _ in builtin_registrars()]
     assert "questionme.interfaces.cli.commands.info" in names

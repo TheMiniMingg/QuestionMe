@@ -31,7 +31,10 @@ Register = Callable[[typer.Typer], None]
 
 def _version_callback(value: bool) -> None:
     if value:
-        typer.echo(f"questionme {__version__}")
+        from questionme.onboarding.install import installed_from
+
+        source = installed_from()
+        typer.echo(f"questionme {__version__}" + (f" (installed from {source})" if source else ""))
         raise typer.Exit()
 
 
