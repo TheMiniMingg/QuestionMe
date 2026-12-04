@@ -219,6 +219,17 @@ class SecretStore:
         _register_with_redactor(raw)
         return FoundSecret(name, SecretStr(raw), SecretSource.KEYCHAIN)
 
+    def in_keychain(self, name: SecretName) -> bool:
+        """Whether the keychain holds ``name``, whatever the environment says. Background
+        runs (the scheduler, Claude's apps) see only the keychain."""
+        backend = self._keyring()
+        if backend is None:
+            return False
+        try:
+            return bool(backend.get_password(KEYRING_SERVICE, name.value))
+        except Exception:
+            return False
+
     def lookup(self, name: str) -> str | None:
         """A secret by the name a setting gives (for connectors that name their token).
 

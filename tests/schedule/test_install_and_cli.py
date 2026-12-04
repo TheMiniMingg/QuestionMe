@@ -13,6 +13,7 @@ import pytest
 from typer.testing import CliRunner
 
 from questionme.interfaces.cli.app import build_app
+from questionme.schedule import install as install_module
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.install import (
     LABEL,
@@ -20,6 +21,7 @@ from questionme.schedule.install import (
     install,
     installed,
     launchd_plist,
+    loaded,
     systemd_units,
     uninstall,
 )
@@ -97,6 +99,80 @@ def test_a_bootstrap_racing_the_old_copys_removal_is_retried(tmp_path: Path) -> 
 
     result = install(home=tmp_path, run=run, platform="darwin", sleep=lambda _s: None)
     assert result.loaded
+
+
+def test_a_failed_launchctl_shows_its_error_not_the_line_after_it(tmp_path: Path) -> None:
+    """launchctl prints its error, then "Try re-running the command as root": that advice
+    is wrong for a per-user agent and used to be all setup showed."""
+
+    def run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        err = (
+            "Bootstrap failed: 5: Input/output error\n"
+            "Try re-running the command as root for richer errors.\n"
+        )
+        return subprocess.CompletedProcess(list(argv), 5, "", err)
+
+    result = install(home=tmp_path, run=run, platform="darwin", sleep=lambda _s: None)
+    assert not result.loaded
+    assert "Bootstrap failed: 5: Input/output error" in result.message
+    assert "as root" not in result.message
+    assert "Login Items" in result.message
+    assert "questionme schedule install" in result.message
+
+
+def test_a_failed_systemctl_shows_the_error_after_created_symlink(tmp_path: Path) -> None:
+    def run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        if "enable" in argv:
+            err = (
+                "Created symlink /home/u/.config/systemd/user/timers.target.wants/x.timer -> "
+                "/home/u/.config/systemd/user/x.timer.\n"
+                "Failed to connect to bus: No medium found\n"
+            )
+            return subprocess.CompletedProcess(list(argv), 1, "", err)
+        return subprocess.CompletedProcess(list(argv), 0, "", "")
+
+    result = install(home=tmp_path, run=run, platform="linux")
+    assert not result.loaded
+    assert "Failed to connect to bus: No medium found" in result.message
+    assert "Created symlink" not in result.message
+    assert "loginctl enable-linger" in result.message
+
+
+def test_the_setup_step_shows_the_whole_scheduler_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    from questionme.onboarding import steps
+
+    def failed(**_kw: object) -> install_module.InstallResult:
+        return install_module.InstallResult(Path("/x"), False, "launchctl bootstrap failed: e. Fix")
+
+    monkeypatch.setattr(install_module, "install", failed)
+    result = steps.install_scheduler()
+    assert not result.ok
+    assert result.detail == "launchctl bootstrap failed: e. Fix"
+
+
+def test_loaded_asks_launchd_or_systemd() -> None:
+    def answer(code: int, out: str = "") -> install_module.Runner:
+        return lambda argv: subprocess.CompletedProcess(list(argv), code, out, "")
+
+    assert loaded(run=answer(0), platform="darwin") is True
+    assert loaded(run=answer(113), platform="darwin") is False
+    assert loaded(run=answer(0, "active\n"), platform="linux") is True
+    assert loaded(run=answer(3, "inactive\n"), platform="linux") is False
+    assert loaded(run=answer(0), platform="win32") is None
+
+    def missing(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError(argv[0])
+
+    assert loaded(run=missing, platform="linux") is None
+
+
+def test_tests_never_reach_the_real_launchctl_or_systemctl(tmp_path: Path) -> None:
+    """The conftest replaces the module's runner; the default must pick that up rather than
+    the real one bound when the module loaded (which replaced a developer's own agent)."""
+    result = install(home=tmp_path, platform="darwin", sleep=lambda _s: None)
+    assert not result.loaded
+    assert "not run in tests" in result.message
+    assert loaded(platform="linux") is False
 
 
 def test_the_systemd_timer_catches_up_after_sleep_and_holds_no_secret(

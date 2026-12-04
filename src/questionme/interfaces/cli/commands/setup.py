@@ -327,6 +327,8 @@ def setup(
         # (a rotated key, for example).
         if found is not None and not (replace_key or key_stdin):
             typer.echo(f"Model key: using the one in your {found.where}.")
+            if found.source is SecretSource.ENV and not secrets.in_keychain(secret_name):
+                _offer_keychain_copy(secrets, found, interactive=interactive)
         else:
             key: str | None = None
             if key_stdin:
@@ -621,6 +623,30 @@ _FREE_DATA_KEYS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+def _offer_keychain_copy(secrets: SecretStore, found: Any, *, interactive: bool) -> None:
+    """A key only in the shell's environment is invisible to the background scheduler and
+    to Claude's apps, which start without that environment. Offer to keep a copy in the
+    keychain (asked, since it copies a secret somewhere new)."""
+    from questionme.config.secrets import KeychainUnavailableError, SecretError
+
+    unseen = "the background scheduler and Claude's apps cannot see it"
+    if not interactive:
+        typer.echo(
+            f'Note: {unseen}. To fix: echo "${found.env_var}" | questionme setup --key-stdin'
+        )
+        return
+    if not typer.confirm(
+        f"It is only in your shell, so {unseen}. Keep a copy in the system keychain?",
+        default=True,
+    ):
+        return
+    try:
+        secrets.set(found.name, found.value.get_secret_value())
+        typer.echo(f"Model key: copied to the system keychain ({secrets.keychain_name()}).")
+    except (KeychainUnavailableError, SecretError) as exc:
+        typer.echo(f"Model key NOT copied: {exc}", err=True)
+
+
 def _optional_key(
     secrets: SecretStore, secret: str, label: str, ask: str, *, interactive: bool
 ) -> None:
@@ -801,5 +827,7 @@ def _background_steps(
             typer.echo(result.line())
     typer.echo("")
     typer.echo("Health check (`questionme doctor` shows this any time):")
-    for check in run_checks(Context(base=base)):
+    from questionme.schedule.install import loaded
+
+    for check in run_checks(Context(base=base, scheduler_loaded=loaded)):
         typer.echo("  " + check.line().replace("\n", "\n  "))

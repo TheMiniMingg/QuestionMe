@@ -89,6 +89,7 @@ SAFE_KEYS = frozenset(
         "questioned",
         "checked_clear",
         "not_inspected",
+        "not_examined",
         "question_ids",
         "finding_ids",
         "hypotheses_added",

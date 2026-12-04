@@ -325,7 +325,31 @@ def load_settings(base: Path | None = None) -> Settings:
     try:
         return Settings.model_validate_json(raw)
     except ValidationError as exc:
-        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}{fix}") from exc
+        unknown = sorted(
+            {
+                str(err["loc"][0])
+                for err in exc.errors()
+                if err["type"] == "extra_forbidden" and len(err["loc"]) == 1
+            }
+        )
+        newer = (
+            f"\nThis version of QuestionMe ({_version()}) does not know "
+            f"{', '.join(repr(k) for k in unknown)}. If a guide told you to add "
+            f"{'it' if len(unknown) == 1 else 'them'}, it may describe a newer version than "
+            "yours: update QuestionMe (docs/install.md says how), or remove the setting."
+            if unknown
+            else ""
+        )
+        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}{newer}{fix}") from exc
+
+
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("questionme")
+    except PackageNotFoundError:
+        return "unknown version"
 
 
 def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:

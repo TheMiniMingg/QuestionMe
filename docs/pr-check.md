@@ -1,7 +1,7 @@
 # The PR check: questions on a pull request, before it merges
 
-Built by workstream W11 (Roadmap v3, step 5). Code: `src/questionme/prcheck/`, Action:
-`actions/pr-check/action.yml`, command: `questionme pr-check`.
+Code: `src/questionme/prcheck/`, Action: `actions/pr-check/action.yml`, command:
+`questionme pr-check`.
 
 ## What it does
 
@@ -49,7 +49,7 @@ What it never does:
 
 ## Install (about 15 minutes)
 
-You need: the private repo (`TheMiniMingg/questionme-mingstreet`, created by W8), admin
+You need: the private repo (`TheMiniMingg/questionme-mingstreet`), admin
 access to the repository whose pull requests you want checked, and a model key.
 
 ### 1. Add the config to the private repo
@@ -70,7 +70,7 @@ exam_results = "exam-results.json"
 
 [packs]
 builtin = true                  # the packs shipped with QuestionMe
-dirs = ["packs"]                # your private packs (W7 format)
+dirs = ["packs"]                # your private packs (docs/packs.md)
 knowledge = ["knowledge"]       # Markdown notes shown to the review as context
 
 [diff]
@@ -143,7 +143,7 @@ jobs:
           anthropic-api-key: ${{ secrets.QUESTIONME_MODEL_KEY }}
 ```
 
-Pin `@<tag or commit>` to a release tag (or a full commit SHA until tags exist), never to
+Pin `@<tag or commit>` to a release tag (`@v0.1.2`, say) or a full commit SHA, never to
 `main`. Use `pull_request`, never `pull_request_target`: the check needs no code from the
 pull request, and `pull_request_target` would hand secrets to whoever opened it.
 
@@ -164,8 +164,7 @@ Import is idempotent. It reads only comments posted by `github-actions[bot]` (ch
 `--author` if the Action posts as a GitHub App), checks that the payload names the same
 repository and pull request as the comment it sits in, and resets anything a payload must not
 decide: questions arrive open, with no quality mark, and no responses are ever imported. A
-token that can write is refused. The scheduler (W10) will run the import on each scheduled
-run; until then run it by hand.
+token that can write is refused. The scheduler does not import them yet, so run it by hand.
 
 ## Try it without GitHub
 
@@ -212,4 +211,4 @@ imported.
 * Pull requests from forks are skipped, and so are draft pull requests in the example
   workflow.
 * Duplicate questions across pushes of the same pull request are merged by the memory
-  step (W9), not by the check.
+  step on your computer, not by the check.

@@ -39,6 +39,30 @@ def test_review_prints_findings_questions_and_coverage(factory) -> None:
     assert "Not inspected or not finished:" in result.output
 
 
+def test_a_review_names_the_topics_it_skipped_for_want_of_an_exam(factory) -> None:
+    """With no exam passed (a new setup whose exams are still running), a review asks
+    nothing; it must say why and what to run, not leave an empty list."""
+    result = cli("review", TRACKER, "--kind", "engine", "--tag", "backtest", "--tag", "engine")
+    assert result.exit_code == 0, result.output
+    assert "Skipped until this model passes their exam:" in result.output
+    assert "questionme exams run" in result.output
+    as_json = cli("reviews", "--json")
+    assert as_json.exit_code == 0, as_json.output
+
+
+def test_questions_show_their_labels_and_what_they_are_about(factory) -> None:
+    with Store.open() as store:
+        ready_store(store)
+    cli("review", TRACKER, "--kind", "engine", "--tag", "backtest", "--tag", "engine")
+    listed = cli("questions")
+    assert listed.exit_code == 0, listed.output
+    first = listed.output.split("\n  1. ", 1)[1].split("\n  2. ", 1)[0]
+    labels = first.splitlines()[1]
+    assert labels.startswith("    labels: "), labels
+    assert " · about " in labels
+    assert labels.rstrip().endswith("about mcp:fakestreet/bottom_tracker"), labels
+
+
 def test_review_json_then_questions_and_user_respond(factory) -> None:
     with Store.open() as store:
         ready_store(store)

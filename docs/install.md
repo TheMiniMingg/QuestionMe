@@ -45,6 +45,10 @@ Set these before `sh` to change what it does:
 
 For example: `curl -LsSf .../install.sh | QUESTIONME_VERSION=v0.1.2 sh`.
 
+The guides in the repository describe `main`, which can be ahead of the latest release. If a
+setting or command they describe is missing from yours (`questionme --version` says which
+you have), install `main` with `QUESTIONME_VERSION=main`, or wait for the next release.
+
 ### Read it before you run it
 
 Piping a script into `sh` runs it without showing it to you. To read it first:

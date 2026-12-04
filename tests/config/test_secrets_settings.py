@@ -242,3 +242,17 @@ def test_connector_settings_are_validated_and_kept_plain(isolated_data_dir: Path
     assert loaded.connector_settings().github_repos == ["owner/repo"]
     with pytest.raises(ValidationError):
         Settings(connectors={"no_such_field": 1})
+
+
+def test_a_setting_from_a_newer_version_is_named_with_what_to_do(isolated_data_dir: Path) -> None:
+    """The guides follow main; an older install meeting a newer setting (say `priorities`)
+    used to show only pydantic's "Extra inputs are not permitted"."""
+    isolated_data_dir.mkdir(parents=True)
+    settings_path().write_text(json.dumps({"format_version": 1, "shiny_new_setting": []}))
+    with pytest.raises(SettingsError) as err:
+        load_settings()
+    text = str(err.value)
+    assert "does not know 'shiny_new_setting'" in text
+    assert "newer version" in text
+    assert "docs/install.md" in text
+    assert "move it aside" in text
