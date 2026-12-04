@@ -568,6 +568,40 @@ def test_reinvestigated_hypothesis_left_open_is_still_asked() -> None:
         assert len(review.question_ids) == 1
 
 
+def test_an_iteration_cap_stop_survives_the_second_look() -> None:
+    counter = iter(range(100))
+    gen = StubGenerator([(lambda t: [hyp(t, f"h{next(counter)}")]) for _ in range(10)])
+
+    def decide(h: Hypothesis, ev: Sequence[Evidence]) -> tuple[HypothesisStatus, list[str]]:
+        return (HypothesisStatus.OPEN if ev else HypothesisStatus.UNRESOLVED), []
+
+    looked: set[str] = set()
+
+    def second_look(statement: str) -> Callable[[Target], list[Evidence]]:
+        def make(t: Target) -> list[Evidence]:
+            if statement in looked:  # the self-answer pass finds something, not enough
+                return [verified_evidence(t, "partial")]
+            looked.add(statement)
+            return []
+
+        return make
+
+    inv = StubInvestigator({f"h{i}": second_look(f"h{i}") for i in range(10)})
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                generators=[gen],
+                investigator=inv,
+                evaluator=StubEvaluator(decide),
+                self_answer=PlanOnce(),
+                settings=LoopSettings(max_iterations=2),
+            ),
+        )
+        assert review.iterations == 3  # the cap, then one second look
+        assert review.stop_reason is StopReason.BUDGET
+
+
 def test_failed_tool_calls_are_not_new_evidence() -> None:
     gen = StubGenerator([lambda t: [hyp(t, "unreadable")]])
     inv = StubInvestigator({"unreadable": lambda t: [unverified_evidence(t, "call failed")]})

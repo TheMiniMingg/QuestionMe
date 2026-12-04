@@ -607,7 +607,11 @@ class ReviewLoop:
             if screened.reinvestigate and stop is not StopReason.USER_CANCELLED:
                 for hid, plan in screened.reinvestigate.items():
                     self._reopen(ctx, hid, plan)
-                stop = await self._iterate(ctx, generate=False)
+                again = await self._iterate(ctx, generate=False)
+                # A budget or iteration-cap stop stays on record: the short second look
+                # after it does not make the review one that ran to completion.
+                if stop is not StopReason.BUDGET:
+                    stop = again
                 self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
