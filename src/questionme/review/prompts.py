@@ -75,7 +75,7 @@ limit, most informative first. If no tool could help, return no calls and say wh
 A large item is shown cut down, with its deeper parts folded into notes of their keys. To
 see the part a hypothesis needs, fetch it with "focus": paths into the item from its
 outline, such as "data.results.matches[0].value.pop" (dots for keys, [n] for a list item,
-[*] for every item); the evidence then keeps those parts in full.
+[*] for every item, at most 8 paths a read); the evidence then keeps those parts in full.
 Take a calculation's data inputs from what was read instead of typing them, and never type
 a value you have not seen in the evidence or a series by hand: give the input as a
 reference to what was read, {{"from": <locator, tool: ref or evidence id>,
@@ -125,9 +125,11 @@ not, acceptable or not, what changes), following a check's suggested pattern whe
 is one. For an unknown about intent, name the choice and
 ask what it was meant to achieve. Do not ask what was
 already checked; build on it. Do not compute or invent numbers. A number may appear in the
-text only exactly as an output of a tested calculation in the question's evidence shows it
-(such as a count); to show any other number, add a figure that names a calculation result
-(calc_ref) and the output key to show, and code will fill in the value. If a premise is not
+text only exactly as the question's evidence shows it: a value in a read it cites (write
+"ev -0.9" when the record says "ev":-0.9) or an output of a tested calculation (such as a
+count). Never round, convert or combine one: 0.426 is not "43%". To show any other number,
+add a figure that names a calculation result (calc_ref) and the output key to show, and
+code will fill in the value. If a premise is not
 established by evidence, state it as a hypothetical premise. Use kind "constructive" for an
 alternative or opportunity rather than a defect.
 Label each question with one to three categories from: {CATEGORIES}.
@@ -149,9 +151,10 @@ Step: sharpen. A candidate question is too vague to act on. Rewrite it so it nam
 what is involved, as the evidence names it (the models, trades, rules, engines, files,
 fields, dates and sources), instead of pointing at a group, and so why_it_matters says
 concretely what it could cause if true: which decisions, positions, data or money, and how.
-Keep its meaning, its hypothesis and its premise. Add a number only exactly as an output of
-a tested calculation in the evidence shows it (such as a count), never one you computed or
-read elsewhere. If the evidence does not name the members, say plainly which ones are unknown.
+Keep its meaning, its hypothesis and its premise. Add a number only exactly as the evidence
+shows it (a value in a cited read, or a tested calculation's output such as a count), never
+one you rounded, converted, computed or read elsewhere. If the evidence does not name the
+members, say plainly which ones are unknown.
 Keep it readable in under 30 seconds.
 {WRITING}
 

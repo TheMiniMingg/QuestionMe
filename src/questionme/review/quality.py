@@ -205,19 +205,23 @@ def _zh_value(numeral: str) -> Decimal | None:
     return value
 
 
-def numbers_in(text: str) -> list[str]:
-    """Numbers shown in ``text``, normalised, ignoring dates, clock times and years.
+def numbers_in(text: str, *, years: bool = False) -> list[str]:
+    """Numbers shown in ``text``, normalised, ignoring dates, clock times and (unless
+    ``years``) years.
 
     Full-width digits count as digits, and Chinese numerals count when a unit makes them a
-    quantity (a percentage, a multiple or an amount of money)."""
+    quantity (a percentage, a multiple or an amount of money). A bare 1900 to 2099 reads as a
+    year, so a question may name one freely; the numbers a source shows keep them
+    (``years=True``), since there "paths":2000 is a count a question may quote as 2,000."""
     text = _JSON_VALUE.sub('": ', text.translate(_FULL_WIDTH))
     stripped = _TIME.sub(" ", _DATE.sub(" ", text))
     stripped = _ZH_CLOCK.sub(" ", _ZH_DATE.sub(" ", stripped))
     found: list[str] = []
     for match in _NUMBER.finditer(stripped):
         token = match.group(0)
-        bare = token.lstrip("+-$")
-        if re.fullmatch(r"(19|20)\d\d", bare):  # a year
+        # "In 2026, the..." ends its token with the sentence's comma: still a year.
+        bare = token.lstrip("+-$").rstrip(",")
+        if not years and re.fullmatch(r"(19|20)\d\d", bare):  # a year
             continue
         norm = _norm_number(token)
         if norm is not None:
@@ -230,9 +234,10 @@ def numbers_in(text: str) -> list[str]:
 
 
 def _allowed_numbers(texts: Iterable[str]) -> set[str]:
+    """The numbers ``texts`` show, years included, signed and unsigned."""
     allowed: set[str] = set()
     for text in texts:
-        for n in numbers_in(text):
+        for n in numbers_in(text, years=True):
             allowed.add(n)
             allowed.add(n.lstrip("-"))
     return allowed
@@ -387,9 +392,11 @@ class QualityGates:
         sharpener: Sharpener | None = None,
         may_sharpen: Callable[[], bool] | None = None,
         calc_numbers: Callable[[Sequence[str]], set[str]] | None = None,
+        tools_tried_out: Callable[[str], bool] | None = None,
     ) -> None:
         self.store = store
-        # Calculation ref -> the numbers its outputs show (tested functions only).
+        # Refs a question's evidence cites -> the numbers they show: a tested calculation's
+        # outputs, or the whole of a read (not only the excerpt kept of it).
         self._calc_numbers = calc_numbers or (lambda _refs: set())
         self.priorities = list(priorities)
         self.sharpener = sharpener
@@ -402,6 +409,8 @@ class QualityGates:
         self._may_reinvestigate = may_reinvestigate or (lambda _hid: False)
         # Whether a hypothesis was already sent back once (if not, the budget stopped it).
         self._reinvestigated = reinvestigated or (lambda _hid: True)
+        # Whether a hypothesis's last investigation gathered nothing new (its tools tried).
+        self._tools_tried_out = tools_tried_out or (lambda _hid: False)
 
     async def screen(
         self, ctx: ReviewContext, gate: GateAssessment, candidates: Sequence[Question]
@@ -601,9 +610,9 @@ class QualityGates:
 
     def _numbers_for(self, q: Question, hyp: Hypothesis | None, ctx: ReviewContext) -> set[str]:
         """Numbers ``q`` may show besides the target's own: its figures, a pack check's
-        thresholds, the excerpts of the sources it cites, and the outputs of the tested
-        calculations it cites (code computed those, so a count such as "47 trades" may be
-        named in the text)."""
+        thresholds, the sources it cites (their excerpts and the whole of what was read), and
+        the outputs of the tested calculations it cites (code computed those, so a count such
+        as "47 trades" may be named in the text)."""
         allowed = _figure_numbers(q)
         if hyp is not None and hyp.provenance is not None and hyp.provenance.check_id:
             # A pack check's statement is its trigger text (reviewed pack content), and
@@ -753,7 +762,11 @@ class QualityGates:
     async def _self_answer_plan(
         self, ctx: ReviewContext, hyp: Hypothesis, q: Question
     ) -> str | None:
-        if self.tool_fact_gaps is not None:
+        if self.tool_fact_gaps is not None and not self._tools_tried_out(hyp.id):
+            # A pack check's missing tool facts send its question back, unless investigating
+            # it just gathered nothing new: the replay sent six such questions back, paid
+            # twelve calls and a second ask, and their tools found nothing more. The model
+            # check below still looks for an answer in what was read.
             gaps = self.tool_fact_gaps(hyp)
             if gaps:
                 return "establish with tools: " + ", ".join(gaps)

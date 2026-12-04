@@ -325,6 +325,46 @@ def hypothesis_view(h: Hypothesis) -> dict[str, JSONValue]:
     }
 
 
+#: Characters of the hypotheses a later iteration is told not to repeat. Every statement is
+#: shown whole: cut at the default 6,000, the replay's later iterations saw 8 of 20.
+EXISTING_CHARS = 24_000
+#: Characters of a hypothesis's note in that list (what investigating it found so far).
+EXISTING_NOTE_CHARS = 300
+
+
+def existing_hypotheses(hypotheses: Sequence[Hypothesis], findings: Sequence[Finding]) -> str:
+    """The hypotheses already proposed, and the findings so far, for the step that proposes
+    new ones: compact rows with every statement whole, the notes clipped (and left out if
+    even that does not fit), so nothing already proposed is out of sight."""
+
+    def rows(note_chars: int) -> list[dict[str, JSONValue]]:
+        out: list[dict[str, JSONValue]] = []
+        for h in hypotheses:
+            row: dict[str, JSONValue] = {
+                "kind": h.kind.value,
+                "statement": h.statement,
+                "status": h.status.value,
+            }
+            if note_chars and h.resolution_note:
+                row["note"] = clean(h.resolution_note, note_chars)
+            out.append(row)
+        return out
+
+    listed = rows(EXISTING_NOTE_CHARS)
+    if len(json.dumps(listed, ensure_ascii=False)) > EXISTING_CHARS:
+        listed = rows(0)
+    text = "Existing hypotheses (do not repeat):\n" + quote_json(
+        listed, source="earlier hypotheses", limit=EXISTING_CHARS + 2000
+    )
+    if findings:
+        text += "\n\nFindings so far:\n" + quote_json(
+            [clean(f.summary, 600) for f in findings],
+            source="earlier findings",
+            limit=EXISTING_CHARS // 2,
+        )
+    return text
+
+
 #: Characters of each evidence excerpt shown when a step works on one concern's own
 #: evidence (planning, judging, asking). A focused read keeps up to this much.
 EVIDENCE_CHARS = 3000
@@ -390,6 +430,10 @@ def evidence_block(
             parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
     return "\n".join(parts) if parts else "(no evidence gathered)"
 
+
+#: Characters of the list of data a question may show (refs and shapes, no values). At the
+#: default 6,000 the replay's list was cut partway through its sixth entry.
+SHOWABLE_CHARS = 12_000
 
 #: Characters of each excerpt when questions are written: enough for a focused read's
 #: parts, so a question can name the models, trades and fields the evidence shows.
@@ -796,7 +840,8 @@ class ModelHypothesisGenerator:
                 "Map of the target:\n" + claim_lines(ctx.claims),
                 (
                     "Known failure modes for these domains (from QuestionMe's packs; the ones "
-                    "already proposed are under existing hypotheses):\n"
+                    "already proposed or picked to be, and the ones judged not to apply, are "
+                    "left out):\n"
                     + self.knowledge(
                         ctx.domains,
                         {
@@ -808,10 +853,7 @@ class ModelHypothesisGenerator:
                 )
                 if self.knowledge
                 else "",
-                "Existing hypotheses (do not repeat):\n"
-                + quote_json(
-                    [hypothesis_view(h) for h in ctx.hypotheses], source="earlier hypotheses"
-                ),
+                existing_hypotheses(ctx.hypotheses, ctx.findings),
                 "Concerns the user already answered in earlier reviews of this target:\n"
                 + quote_json(
                     [
@@ -826,10 +868,6 @@ class ModelHypothesisGenerator:
                     source="earlier questions and the user's taps",
                 )
                 if ctx.answered_before
-                else "",
-                "Findings so far:\n"
-                + quote_json([f.summary for f in ctx.findings], source="earlier findings")
-                if ctx.findings
                 else "",
                 "Recent evidence:\n" + evidence_block(recent, 800) if recent else "",
             ]
@@ -1644,7 +1682,9 @@ class ModelAsker:
                 "Calculation results available for figures:\n" + json.dumps(calcs) if calcs else "",
                 formats_prompt() if (showable or ctx.evidence) else "",
                 "Data you can show (refs and the shape of their data; values are not listed):\n"
-                + quote_json(showable, source="shapes of fetched and computed data")
+                + quote_json(
+                    showable, source="shapes of fetched and computed data", limit=SHOWABLE_CHARS
+                )
                 if showable
                 else "",
             ]
