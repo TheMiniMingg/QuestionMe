@@ -54,6 +54,7 @@ from questionme.schedule.jobs import (
     state_get,
     state_set,
 )
+from questionme.schedule.pause import current_pause, restart_jobs, resume
 from questionme.schedule.settings import ScheduleSettings, load_schedule_settings
 from questionme.schemas import (
     FINAL_RUN_STATUSES,
@@ -108,10 +109,14 @@ class TickReport:
     started_reviews: list[str] = field(default_factory=list)
     locked: bool = False
     """Another tick was running, so this one did nothing."""
+    paused: bool = False
+    """QuestionMe is paused (``questionme pause``), so this tick ran nothing."""
 
     def summary(self) -> str:
         if self.locked:
             return tr("another scheduler tick is running")
+        if self.paused:
+            return tr("paused: nothing runs until `questionme resume`, or the pause ends")
         parts = []
         for name, label in _SUMMARY_LABELS:
             items = getattr(self, name)
@@ -636,6 +641,17 @@ async def tick_async(
             report.locked = True
             return report
         previous_tick = state_get(store, SCHEDULER_STATE, "last_tick")
+        held = current_pause(store)
+        if held is not None and held.active(now):
+            # Paused (`questionme pause`): no job runs and no review starts. Each job's
+            # slots count as seen, so resuming neither runs them nor reports them missed.
+            restart_jobs(store, now, jobs)
+            report.paused = True
+            state_set(store, SCHEDULER_STATE, "last_tick", now.isoformat())
+            return report
+        if held is not None and held.until is not None:
+            # The pause ran out: every job starts again from when it ended.
+            resume(store, now=held.until, jobs=jobs)
         for job in jobs if jobs is not None else all_jobs():
             if only is not None and job.name != only:
                 continue

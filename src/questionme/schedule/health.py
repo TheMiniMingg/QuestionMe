@@ -65,6 +65,8 @@ class Health:
     delivery_errors: int = 0
     last_tick: datetime | None = None
     sources: dict[str, Any] = field(default_factory=dict)
+    paused: Any = None
+    """The pause in force (:class:`questionme.schedule.pause.Pause`), or ``None``."""
 
     @property
     def ok(self) -> bool:
@@ -76,6 +78,8 @@ class Health:
 
     def line(self) -> str:
         parts: list[str] = []
+        if self.paused is not None:
+            parts.append(self.paused.line())
         total = self.runs_ok + self.runs_skipped + len(self.missed) + len(self.failed)
         parts.append(
             tr(
@@ -194,4 +198,7 @@ def compute(store: Store, *, since: datetime, now: datetime) -> Health:
     last = state_get(store, SCHEDULER_STATE, "last_tick")
     health.last_tick = datetime.fromisoformat(last) if last else None
     health.sources = state_get(store, SCHEDULER_STATE, "sources", {}) or {}
+    from questionme.schedule.pause import paused_now
+
+    health.paused = paused_now(store, now)
     return health

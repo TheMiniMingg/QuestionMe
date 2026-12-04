@@ -1949,4 +1949,64 @@ MESSAGES: dict[str, str] = {
         "评审会跳过其余领域（`questionme exams` 列出每个领域；"
         "`questionme exams run` 会测验尚未通过的领域）"
     ),
+    # Pausing QuestionMe (`questionme pause` / `questionme resume`)
+    "paused until you run `questionme resume`": "已暂停，直到你运行 `questionme resume`",
+    "paused until {until}": "已暂停，直到 {until}",
+    "paused: nothing runs until `questionme resume`, or the pause ends": (
+        "已暂停：在你运行 `questionme resume` 或暂停到期之前，不会运行任何任务"
+    ),
+    "{pause}: no job runs and no scheduled review starts": (
+        "{pause}：不运行任何任务，也不启动定时评审"
+    ),
+    "give --days or --hours, not both": "请只给出 --days 或 --hours 其中之一",
+    "QuestionMe is now {pause}.": "QuestionMe 现在{pause}。",
+    "Until then no sweep, digest, follow-up or scheduled review runs, so nothing calls a "
+    "model in the background. Scheduled backups still run.": (
+        "在此之前不会运行定时扫描、晨报、跟进或定时评审，因此后台不会调用模型。"
+        "定时备份仍会照常运行。"
+    ),
+    "Cancelled {count} scheduled review(s) that had not started.": (
+        "已取消 {count} 个尚未开始的定时评审。"
+    ),
+    "Told {count} running scheduled review(s) to stop at their next step.": (
+        "已通知 {count} 个正在运行的定时评审在下一步停止。"
+    ),
+    "{count} review(s) still running; each finishes within its own budget. Stop one with "
+    "`questionme reviews <id> --cancel`.": (
+        "还有 {count} 个评审正在运行，每个都会在自己的预算内结束。"
+        "要停止其中一个，请运行 `questionme reviews <id> --cancel`。"
+    ),
+    "Reviews you start yourself still run, and the PR check on GitHub runs on its own "
+    "(docs/costs.md says how to turn each off).": (
+        "你自己发起的评审仍会运行，GitHub 上的 PR 检查也会独立运行（关闭方法见 docs/costs.md）。"
+    ),
+    "The scheduler is not installed, so nothing was running on a schedule.": (
+        "调度程序没有安装，所以本来就没有按计划运行的内容。"
+    ),
+    "Start again with: questionme resume": "恢复运行：questionme resume",
+    "QuestionMe is not paused.": "QuestionMe 没有暂停。",
+    "Resumed. Each job starts again from now; what it would have run while paused is "
+    "skipped, not reported as missed.": (
+        "已恢复。每个任务从现在起重新开始；暂停期间本该运行的内容会被跳过，不会记为错过。"
+    ),
+    # Spend limits in one place (`questionme caps`)
+    "everything together, per calendar month (UTC)": "所有花费合计，按自然月（UTC）计",
+    "each review you start": "你发起的每次评审",
+    "each model call, at its worst case": "每次模型调用，按最坏情况估算",
+    "each scheduled review": "每次定时评审",
+    "scheduled reviews queued per day": "每天排队的定时评审数量",
+    "Spend limits, each checked before a model call:": "花费上限（每次调用模型前都会检查）：",
+    "; {spent} spent so far": "；本月已花 {spent}",
+    "Change one: `questionme caps set monthly 20`": (
+        "修改其中一项：`questionme caps set monthly 20`"
+    ),
+    "`none` turns the monthly or per-call cap off. docs/costs.md explains each.": (
+        "`none` 可关闭每月或每次调用的花费上限。各项说明见 docs/costs.md。"
+    ),
+    "unknown limit {name}; choose one of: {names}": "未知的上限 {name}；请从以下选择：{names}",
+    "Saved: {name} is now {value} ({what}).": "已保存：{name} 现在是 {value}（{what}）。",
+    "{name} cannot be turned off; give an amount": "{name} 不能关闭，请给出一个金额",
+    "{name} takes a whole number": "{name} 需要一个整数",
+    "{name} takes 0 to 500": "{name} 的取值范围是 0 到 500",
+    "{name} takes a dollar amount such as 2.50": "{name} 需要一个美元金额，例如 2.50",
 }

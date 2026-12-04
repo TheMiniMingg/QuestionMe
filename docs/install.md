@@ -132,7 +132,8 @@ uv tool uninstall questionme           # or: pipx uninstall questionme
 Setup also adds a `questionme` entry under `mcpServers` in the Claude desktop app's
 `claude_desktop_config.json`; remove that entry if you added QuestionMe there. Your data
 folder (`questionme info` shows where) and the keychain entries under the service name
-`questionme` are kept until you delete them.
+`questionme` are kept until you delete them; [costs.md](costs.md#removing-it-completely)
+says how. To stop it for a while instead, `questionme pause`.
 
 ## Troubleshooting
 
