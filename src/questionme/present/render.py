@@ -79,7 +79,7 @@ def _save(p: Presentation, fmt: str) -> bytes | None:
             mpl.rc_context(
                 {
                     "text.parse_math": False,
-                    "font.family": style.FONT,
+                    "font.family": style.font_families(),
                     "svg.fonttype": "none",
                     "svg.hashsalt": "questionme",
                     "path.simplify": True,

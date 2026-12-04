@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from questionme.i18n import N_
 from questionme.review.attention import coverage_line
 from questionme.review.untrusted import clean
 from questionme.schemas import Finding, Presentation, Question, Review
@@ -102,9 +103,9 @@ def finding_view(f: Finding) -> dict[str, Any]:
     return {
         "id": f.id,
         "outcome": f.outcome.value,
-        "meaning": "problem confirmed"
+        "meaning": N_("problem confirmed")
         if f.outcome.value == "supported"
-        else "checked, not a problem",
+        else N_("checked, not a problem"),
         "severity": f.severity.value,
         "summary": clean(f.summary),
         "domains": [d.value for d in f.domains],

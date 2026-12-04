@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 import typer
 
 from questionme.config.settings import ProviderKind
+from questionme.i18n import LANGUAGES, N_, tr
 
 if TYPE_CHECKING:
     from questionme.config.secrets import SecretStore
@@ -207,6 +208,14 @@ def setup(
             help="Take the exams in the background now (asked when not given).",
         ),
     ] = None,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Interface language: en or zh-CN (简体中文). Asked the first time when not "
+            "given; change it later with `questionme settings set language`.",
+        ),
+    ] = None,
 ) -> None:
     """Set up QuestionMe: model provider and key, data sources, spend caps and backups."""
     import asyncio
@@ -231,30 +240,34 @@ def setup(
         save_settings,
     )
     from questionme.data.backup import BackupError, backup_folder
+    from questionme.i18n import normalize
     from questionme.models.base import ModelError
     from questionme.store import Store
 
     interactive = not yes and not key_stdin and _stdin_is_tty()
+    if language is not None and normalize(language) is None:
+        raise typer.BadParameter("--language must be en or zh-CN")
     secrets = _secret_store()
     review_cap_d = _money(review_cap, "--review-cap")
     price_in_d = _money(price_in, "--price-in")
     price_out_d = _money(price_out, "--price-out")
     if (price_in_d is None) != (price_out_d is None):
-        typer.echo("Give both --price-in and --price-out.", err=True)
+        typer.echo(tr("Give both --price-in and --price-out."), err=True)
         raise typer.Exit(2)
     monthly_cap_d = _money(monthly_cap, "--monthly-cap")
 
     try:
         base = data_dir()
     except UnsafeLocationError as exc:
-        typer.echo(f"Refused: {exc}", err=True)
+        typer.echo(tr("Refused: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
     try:
         settings = load_settings(base)
     except SettingsError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
-    typer.echo(f"Data folder: {base} (outside every git repository)")
+    display = _choose_language(settings, base, language, interactive=interactive)
+    typer.echo(tr("Data folder: {folder} (outside every git repository)", folder=base))
 
     # -- provider -----------------------------------------------------------------------
     existing = settings.default_model
@@ -269,20 +282,24 @@ def setup(
         elif local:
             provider = ProviderKind.OPENAI_COMPATIBLE
         if provider is not None:
-            typer.echo(f"Model provider: {provider.value} (change with --provider)")
+            typer.echo(tr("Model provider: {provider} (change with --provider)", provider=provider))
         elif interactive:
             choices = [k.value for k in ProviderKind if k is not ProviderKind.MOCK]
             default = ProviderKind.ANTHROPIC.value
             while True:
-                answer = typer.prompt(f"Model provider ({', '.join(choices)})", default=default)
+                answer = typer.prompt(
+                    tr("Model provider ({choices})", choices=", ".join(choices)), default=default
+                )
                 if answer in choices:
                     provider = ProviderKind(answer)
                     break
-                typer.echo(f"Choose one of: {', '.join(choices)}")
+                typer.echo(tr("Choose one of: {choices}", choices=", ".join(choices)))
         else:
             typer.echo(
-                "No provider given and none detected. Pass --provider, or set "
-                "ANTHROPIC_API_KEY or OPENAI_API_KEY.",
+                tr(
+                    "No provider given and none detected. Pass --provider, or set "
+                    "ANTHROPIC_API_KEY or OPENAI_API_KEY."
+                ),
                 err=True,
             )
             raise typer.Exit(2)
@@ -294,20 +311,20 @@ def setup(
         current = settings.provider_config(provider).base_url
         url = base_url or current or (local[0][1] if local else None)
         if local and not base_url and not current:
-            typer.echo(f"Found {local[0][0]} running at {local[0][1]}.")
+            typer.echo(tr("Found {name} running at {url}.", name=local[0][0], url=local[0][1]))
         if interactive:
             url = typer.prompt(
-                "Server URL (OpenAI-compatible)", default=url or "http://localhost:11434/v1"
+                tr("Server URL (OpenAI-compatible)"), default=url or "http://localhost:11434/v1"
             )
         if not url:
-            typer.echo("openai_compatible needs --base-url.", err=True)
+            typer.echo(tr("openai_compatible needs --base-url."), err=True)
             raise typer.Exit(2)
         try:
             providers[provider] = settings.provider_config(provider).model_copy(
                 update={"base_url": ProviderConfig(base_url=url).base_url}
             )
         except ValueError as exc:
-            typer.echo(f"Invalid server URL: {exc}", err=True)
+            typer.echo(tr("Invalid server URL: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
     elif base_url is not None:
         try:
@@ -315,7 +332,7 @@ def setup(
                 update={"base_url": ProviderConfig(base_url=base_url).base_url}
             )
         except ValueError as exc:
-            typer.echo(f"Invalid --base-url: {exc}", err=True)
+            typer.echo(tr("Invalid --base-url: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
 
     # -- key -------------------------------------------------------------------------------
@@ -326,22 +343,22 @@ def setup(
         # A piped key is always meant to be stored, even over one that is already there
         # (a rotated key, for example).
         if found is not None and not (replace_key or key_stdin):
-            typer.echo(f"Model key: using the one in your {found.where}.")
+            typer.echo(tr("Model key: using the one in your {where}.", where=found.where))
         else:
             key: str | None = None
             if key_stdin:
                 key = sys.stdin.readline().strip() or None
             elif interactive:
                 hint = (
-                    " (Enter to skip if the server needs none)"
+                    tr(" (Enter to skip if the server needs none)")
                     if provider is ProviderKind.OPENAI_COMPATIBLE
-                    else " (Enter to skip if you signed in with `ant auth login`)"
+                    else tr(" (Enter to skip if you signed in with `ant auth login`)")
                     if provider is ProviderKind.ANTHROPIC
                     else ""
                 )
                 key = (
                     typer.prompt(
-                        f"{provider.value} API key{hint}",
+                        tr("{provider} API key", provider=provider.value) + hint,
                         hide_input=True,
                         default="",
                         show_default=False,
@@ -350,27 +367,37 @@ def setup(
                 )
             if key is None and not optional:
                 typer.echo(
-                    f"No {provider.value} key. Set {secret_name.value.upper()} or use --key-stdin.",
+                    tr(
+                        "No {provider} key. Set {var} or use --key-stdin.",
+                        provider=provider.value,
+                        var=secret_name.value.upper(),
+                    ),
                     err=True,
                 )
                 raise typer.Exit(2)
             if key is not None:
                 if provider is ProviderKind.ANTHROPIC and not key.startswith("sk-ant-"):
-                    typer.echo("Note: Anthropic keys usually start with sk-ant-.")
+                    typer.echo(tr("Note: Anthropic keys usually start with sk-ant-."))
                 try:
                     secrets.set(secret_name, key)
                     typer.echo(
-                        f"Model key: stored in the system keychain ({secrets.keychain_name()})."
+                        tr(
+                            "Model key: stored in the system keychain ({keychain}).",
+                            keychain=secrets.keychain_name(),
+                        )
                     )
                     if found is not None and found.source is SecretSource.ENV:
                         typer.echo(
-                            f"Note: your {found.where} is still set and is used before "
-                            "the keychain. Unset it to use the new key."
+                            tr(
+                                "Note: your {where} is still set and is used before "
+                                "the keychain. Unset it to use the new key.",
+                                where=found.where,
+                            )
                         )
                 except KeychainUnavailableError as exc:
-                    typer.echo(f"Model key NOT stored: {exc}", err=True)
+                    typer.echo(tr("Model key NOT stored: {error}", error=exc), err=True)
                 except SecretError as exc:
-                    typer.echo(f"Model key NOT stored: {exc}", err=True)
+                    typer.echo(tr("Model key NOT stored: {error}", error=exc), err=True)
                     raise typer.Exit(2) from exc
 
     # -- model -----------------------------------------------------------------------------
@@ -381,9 +408,9 @@ def setup(
         else:
             suggested = DEFAULT_MODELS.get(provider)
     if interactive and model is None and not suggested:
-        suggested = typer.prompt("Model")
+        suggested = typer.prompt(tr("Model"))
     if not suggested:
-        typer.echo("Pass --model.", err=True)
+        typer.echo(tr("Pass --model."), err=True)
         raise typer.Exit(2)
     default_model = ModelChoice(provider=provider, model=suggested)
 
@@ -392,20 +419,24 @@ def setup(
     model_url = (providers.get(provider) or settings.provider_config(provider)).base_url
     if price_in_d is None and not _price_known(settings, provider, suggested, model_url):
         typer.echo(
-            f"QuestionMe has no price for {provider.value} / {suggested}. Without one, its "
-            "calls are costed at the highest rate, and most review steps would go over the "
-            "per-call spend cap."
+            tr(
+                "QuestionMe has no price for {provider} / {model}. Without one, its "
+                "calls are costed at the highest rate, and most review steps would go over the "
+                "per-call spend cap.",
+                provider=provider.value,
+                model=suggested,
+            )
         )
         if interactive:
             answer_in = typer.prompt(
-                "  Dollars per million input tokens (Enter to skip)",
+                "  " + tr("Dollars per million input tokens (Enter to skip)"),
                 default="",
                 show_default=False,
             )
             if answer_in:
                 price_in_d = _money(answer_in, "input price")
                 price_out_d = _money(
-                    typer.prompt("  Dollars per million output tokens"), "output price"
+                    typer.prompt("  " + tr("Dollars per million output tokens")), "output price"
                 )
     if price_in_d is not None and price_out_d is not None:
         prices = [p for p in prices if not (p.provider is provider and p.model == suggested)] + [
@@ -422,8 +453,10 @@ def setup(
         _optional_key(secrets, secret_name, label, ask, interactive=interactive and more_keys)
     if not more_keys:
         typer.echo(
-            "Free data works without sign-ups. Optional keys (FRED, BLS, BEA, FINRA) add "
-            "higher limits and a few extra datasets: `questionme setup --more-keys`."
+            tr(
+                "Free data works without sign-ups. Optional keys (FRED, BLS, BEA, FINRA) add "
+                "higher limits and a few extra datasets: `questionme setup --more-keys`."
+            )
         )
 
     # -- SEC EDGAR contact -----------------------------------------------------------------
@@ -435,18 +468,18 @@ def setup(
         name = name or git_name
         email = email or git_email
     if interactive and not (name and email):
-        typer.echo("SEC EDGAR asks every automated client for a contact name and email.")
-        name = typer.prompt("  Contact name", default=name or "") or None
-        email = typer.prompt("  Contact email", default=email or "") or None
+        typer.echo(tr("SEC EDGAR asks every automated client for a contact name and email."))
+        name = typer.prompt("  " + tr("Contact name"), default=name or "") or None
+        email = typer.prompt("  " + tr("Contact email"), default=email or "") or None
     if name and email:
         try:
             sec = SecEdgarContact(name=name, email=email)
         except ValueError as exc:
-            typer.echo(f"SEC contact not saved: {exc}", err=True)
+            typer.echo(tr("SEC contact not saved: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
     else:
         sec = None
-        typer.echo("SEC contact: not set (EDGAR lookups stay off until it is).")
+        typer.echo(tr("SEC contact: not set (EDGAR lookups stay off until it is)."))
 
     # -- backup folder ---------------------------------------------------------------------
     backup = settings.backup
@@ -459,7 +492,7 @@ def setup(
             backup_folder(settings.model_copy(update={"backup": candidate}), base=base)
             backup = candidate
         except (UnsafeLocationError, BackupError, ValueError) as exc:
-            typer.echo(f"Refused backup folder: {exc}", err=True)
+            typer.echo(tr("Refused backup folder: {error}", error=exc), err=True)
             raise typer.Exit(2) from exc
 
     # -- spend caps ------------------------------------------------------------------------
@@ -477,33 +510,58 @@ def setup(
             "backup": backup,
             "spend": spend,
             "prices": prices,
+            "display": display,
         }
     )
     try:
         new = type(new).model_validate(new.model_dump())
         path = save_settings(new, base, known_secrets=secrets.known_values())
     except (SettingsError, ValueError) as exc:
-        typer.echo(f"Settings not saved: {exc}", err=True)
+        typer.echo(tr("Settings not saved: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
 
     typer.echo("")
-    typer.echo(f"Saved settings to {path}")
-    typer.echo(f"  model: {provider.value} / {default_model.model}")
-    monthly = "none" if spend.monthly_usd is None else f"${spend.monthly_usd}"
-    per_call = "none" if spend.per_call_usd is None else f"${spend.per_call_usd}"
+    typer.echo(tr("Saved settings to {path}", path=path))
     typer.echo(
-        f"  spend caps: ${spend.per_review_usd} per review, {monthly} per month, "
-        f"{per_call} per call (change with --review-cap / --monthly-cap)"
+        "  " + tr("model: {provider} / {model}", provider=provider.value, model=default_model.model)
+    )
+    typer.echo(
+        "  "
+        + tr(
+            "language: {language} (change with `questionme settings set language`)",
+            language=LANGUAGES[display.language],
+        )
+    )
+    monthly = tr("none") if spend.monthly_usd is None else f"${spend.monthly_usd}"
+    per_call = tr("none") if spend.per_call_usd is None else f"${spend.per_call_usd}"
+    typer.echo(
+        "  "
+        + tr(
+            "spend caps: {review} per review, {monthly} per month, {call} per call "
+            "(change with --review-cap / --monthly-cap)",
+            review=f"${spend.per_review_usd}",
+            monthly=monthly,
+            call=per_call,
+        )
     )
     if not _price_known(new, provider, default_model.model, model_url):
         typer.echo(
-            "  price: unknown, so calls are costed at the highest rate (set it with "
-            "--price-in and --price-out, from your provider's price page)"
+            "  "
+            + tr(
+                "price: unknown, so calls are costed at the highest rate (set it with "
+                "--price-in and --price-out, from your provider's price page)"
+            )
         )
     if backup.folder is not None:
-        typer.echo(f"  backups: {backup.folder} (`questionme backup schedule` turns them on)")
+        typer.echo(
+            "  "
+            + tr(
+                "backups: {folder} (`questionme backup schedule` turns them on)",
+                folder=backup.folder,
+            )
+        )
     else:
-        typer.echo("  backups: not set (add a folder with --backup-dir)")
+        typer.echo("  " + tr("backups: not set (add a folder with --backup-dir)"))
 
     # -- test call -------------------------------------------------------------------------
     if check is None:
@@ -521,10 +579,10 @@ def setup(
                     )
                 )
         except (ModelError, SettingsError) as exc:
-            typer.echo(f"Test call failed: {exc}", err=True)
+            typer.echo(tr("Test call failed: {error}", error=exc), err=True)
             check_failed = True
         else:
-            typer.echo(f"Test call worked: {call.cost_line}")
+            typer.echo(tr("Test call worked: {cost}", cost=call.cost_line))
             note = answered_as_note(
                 new.model_for("setup:check").model, call.response.model, setup_hint=True
             )
@@ -560,15 +618,50 @@ def answered_as_note(configured: str, answered: str, *, setup_hint: bool = False
     if is_version_of(answered, configured):
         return None
     fix = (
-        f"Run setup again with --model {answered} (and its --price-in and --price-out)"
+        tr(
+            "Run setup again with --model {answered} (and its --price-in and --price-out)",
+            answered=answered,
+        )
         if setup_hint
-        else f"Run `questionme setup --model {answered}` (with its --price-in and --price-out)"
+        else tr(
+            "Run `questionme setup --model {answered}` (with its --price-in and --price-out)",
+            answered=answered,
+        )
     )
-    return (
-        f"  Note: the server answered as {answered!r}, not {configured!r}. Exam passes are kept "
-        f"for the model that answered, and reviews look for passes by the name in your "
-        f"settings, so they would not count. {fix} so the two match."
+    return "  " + tr(
+        "Note: the server answered as {answered}, not {configured}. Exam passes are kept for "
+        "the model that answered, and reviews look for passes by the name in your settings, "
+        "so they would not count. {fix} so the two match.",
+        answered=repr(answered),
+        configured=repr(configured),
+        fix=fix,
     )
+
+
+def _choose_language(settings: Any, base: Path, language: str | None, *, interactive: bool) -> Any:
+    """The interface language: ``--language``, else the saved one, else English. Setup asks
+    only when the computer itself is set to Chinese and no language is saved yet (the one
+    case with a real choice to make); the rest of setup is then shown in the answer.
+    Returns the display settings to save."""
+    from questionme.i18n import ZH_CN, normalize, saved_language, set_language, system_language
+
+    display = settings.display
+    chosen = normalize(language) if language else None
+    if (
+        chosen is None
+        and interactive
+        and saved_language(base) is None
+        and system_language() == ZH_CN
+    ):
+        use_chinese = typer.confirm(
+            "Show QuestionMe in Simplified Chinese? / 使用简体中文显示 QuestionMe？",  # noqa: RUF001
+            default=True,
+        )
+        chosen = ZH_CN if use_chinese else "en"
+    if chosen is not None:
+        display = display.model_copy(update={"language": chosen})
+    set_language(display.language)
+    return display
 
 
 def _price_known(settings: Any, provider: ProviderKind, model: str, base_url: str | None) -> bool:
@@ -582,32 +675,40 @@ def _price_known(settings: Any, provider: ProviderKind, model: str, base_url: st
 _FREE_DATA_KEYS: tuple[tuple[str, str, str], ...] = (
     (
         "fred_api_key",
-        "FRED key",
-        "FRED API key (optional: adds metadata, search and past vintages; free from "
-        "fred.stlouisfed.org; Enter to skip)",
+        N_("FRED key"),
+        N_(
+            "FRED API key (optional: adds metadata, search and past vintages; free from "
+            "fred.stlouisfed.org; Enter to skip)"
+        ),
     ),
     (
         "bls_api_key",
-        "BLS key",
-        "BLS API key (optional: higher daily limit; free from "
-        "data.bls.gov/registrationEngine; Enter to skip)",
+        N_("BLS key"),
+        N_(
+            "BLS API key (optional: higher daily limit; free from "
+            "data.bls.gov/registrationEngine; Enter to skip)"
+        ),
     ),
     (
         "bea_api_key",
-        "BEA UserID",
-        "BEA UserID (optional: BEA's own tables; FRED mirrors the main ones without it; "
-        "free from apps.bea.gov/API/signup; Enter to skip)",
+        N_("BEA UserID"),
+        N_(
+            "BEA UserID (optional: BEA's own tables; FRED mirrors the main ones without it; "
+            "free from apps.bea.gov/API/signup; Enter to skip)"
+        ),
     ),
     (
         "finra_client_id",
-        "FINRA client id",
-        "FINRA API client id (optional: FINRA's query API; the public short-volume and "
-        "short-interest files need none; Enter to skip)",
+        N_("FINRA client id"),
+        N_(
+            "FINRA API client id (optional: FINRA's query API; the public short-volume and "
+            "short-interest files need none; Enter to skip)"
+        ),
     ),
     (
         "finra_client_secret",
-        "FINRA client secret",
-        "FINRA API client secret (Enter to skip)",
+        N_("FINRA client secret"),
+        N_("FINRA API client secret (Enter to skip)"),
     ),
 )
 
@@ -625,19 +726,20 @@ def _optional_key(
     if name is SecretName.FINRA_CLIENT_SECRET and secrets.get(SecretName.FINRA_CLIENT_ID) is None:
         return  # no client id, so the secret is not needed
     found = secrets.get(name)
+    label = tr(label)
     if found is not None:
-        typer.echo(f"{label}: using the one in your {found.where}.")
+        typer.echo(tr("{label}: using the one in your {where}.", label=label, where=found.where))
         return
     if not interactive:
         return  # optional: say nothing about keys the user never asked for
-    value = typer.prompt(ask, hide_input=True, default="", show_default=False)
+    value = typer.prompt(tr(ask), hide_input=True, default="", show_default=False)
     if not value:
         return
     try:
         secrets.set(name, value)
-        typer.echo(f"{label}: stored in the system keychain.")
+        typer.echo(tr("{label}: stored in the system keychain.", label=label))
     except (KeychainUnavailableError, SecretError) as exc:
-        typer.echo(f"{label} NOT stored: {exc}", err=True)
+        typer.echo(tr("{label} NOT stored: {error}", label=label, error=exc), err=True)
 
 
 # --------------------------------------------------------------------------------------
@@ -667,21 +769,23 @@ def _connect_mingstreet(
         return settings
     if not ms.supported(settings):
         typer.echo(
-            "Mingstreet: this version cannot keep connectors in settings yet, so scheduled "
-            "sweeps and Top Picks follow-ups stay off."
+            tr(
+                "Mingstreet: this version cannot keep connectors in settings yet, so scheduled "
+                "sweeps and Top Picks follow-ups stay off."
+            )
         )
         return settings
     existing = ms.current(settings)
     if existing is not None and existing.transport == "stdio" and not url:
-        typer.echo("Mingstreet: connected through the local program you set up (kept as is).")
+        typer.echo(tr("Mingstreet: connected through the local program you set up (kept as is)."))
         return settings
     address = url or (existing.url if existing else None) or ms.detect_url()
     if address and not url and not existing:
-        typer.echo(f"Mingstreet: found its address in Claude Code ({address}).")
+        typer.echo(tr("Mingstreet: found its address in Claude Code ({address}).", address=address))
     if address is None and interactive:
         address = (
             typer.prompt(
-                "Mingstreet MCP address (the one Claude uses; Enter to skip)",
+                tr("Mingstreet MCP address (the one Claude uses; Enter to skip)"),
                 default="",
                 show_default=False,
             ).strip()
@@ -689,14 +793,16 @@ def _connect_mingstreet(
         )
     if address is None:
         typer.echo(
-            "Mingstreet: not connected, so scheduled sweeps and Top Picks follow-ups stay "
-            "off. Connect it with `questionme setup --mingstreet-url <its MCP address>`."
+            tr(
+                "Mingstreet: not connected, so scheduled sweeps and Top Picks follow-ups stay "
+                "off. Connect it with `questionme setup --mingstreet-url <its MCP address>`."
+            )
         )
         return settings
     try:
         updated = ms.with_mingstreet(settings, address)
     except ValueError as exc:
-        typer.echo(f"Mingstreet: not connected: {exc}", err=True)
+        typer.echo(tr("Mingstreet: not connected: {error}", error=exc), err=True)
         return settings
     if updated != settings:
         save_settings(updated, base, known_secrets=secrets.known_values())
@@ -705,27 +811,34 @@ def _connect_mingstreet(
     if not ms.signed_in(cfg):
         if not interactive:
             typer.echo(
-                "Mingstreet: added, but it needs one browser sign-in. Run `questionme setup` "
-                "in a terminal to do it."
+                tr(
+                    "Mingstreet: added, but it needs one browser sign-in. Run `questionme setup` "
+                    "in a terminal to do it."
+                )
             )
             return updated
-        typer.echo("Mingstreet: opening your browser to sign in (once; it stays signed in).")
+        typer.echo(tr("Mingstreet: opening your browser to sign in (once; it stays signed in)."))
         try:
             from questionme.connectors.oauth import sign_in
 
             asyncio.run(sign_in(cfg, open_browser=webbrowser.open))
         except (ConnectorError, OSError) as exc:
-            typer.echo(f"Mingstreet: sign-in did not finish: {exc}", err=True)
+            typer.echo(tr("Mingstreet: sign-in did not finish: {error}", error=exc), err=True)
             return updated
         except Exception as exc:
-            typer.echo(f"Mingstreet: sign-in did not finish: {type(exc).__name__}", err=True)
+            typer.echo(
+                tr("Mingstreet: sign-in did not finish: {error}", error=type(exc).__name__),
+                err=True,
+            )
             return updated
     try:
         status = asyncio.run(ms.check(cfg))
     except Exception as exc:
-        typer.echo(f"Mingstreet: connected, but a test read failed: {exc}", err=True)
+        typer.echo(
+            tr("Mingstreet: connected, but a test read failed: {error}", error=exc), err=True
+        )
         return updated
-    typer.echo(f"Mingstreet: connected ({status}).")
+    typer.echo(tr("Mingstreet: connected ({status}).", status=status))
     return updated
 
 
@@ -740,14 +853,21 @@ def _background_steps(
 ) -> None:
     from questionme.onboarding import steps
     from questionme.onboarding.doctor import Context, run_checks
-    from questionme.onboarding.install import LASTING_INSTALL_HINT, ephemeral_install
+    from questionme.onboarding.install import INSTALL_COMMAND, ephemeral_install
 
     results: list[steps.StepResult] = []
     lasting = not ephemeral_install()
     if (claude or schedule) and not lasting:
         typer.echo(
-            "This QuestionMe runs from a temporary environment, so Claude and the scheduler "
-            f"are not pointed at it. {LASTING_INSTALL_HINT}"
+            tr(
+                "This QuestionMe runs from a temporary environment, so Claude and the scheduler "
+                "are not pointed at it. {hint}",
+                hint=tr(
+                    "Install it to a lasting place first, for example with `{command}` "
+                    "(or `uv sync` in a clone, then `uv run questionme setup`).",
+                    command=INSTALL_COMMAND,
+                ),
+            )
         )
     if claude and lasting:
         results += steps.register_with_claude()
@@ -757,8 +877,10 @@ def _background_steps(
         interactive
         and steps.brew_can_install_notifier()
         and typer.confirm(
-            "Install terminal-notifier with Homebrew, so clicking a notification opens your "
-            "questions?",
+            tr(
+                "Install terminal-notifier with Homebrew, so clicking a notification opens your "
+                "questions?"
+            ),
             default=True,
         )
     )
@@ -770,21 +892,24 @@ def _background_steps(
         take = exams
         if take is None and interactive:
             take = typer.confirm(
-                f"Take the exams now, in the background? {to_take} questions, one model call "
-                "each; your spend caps apply. Until a domain's exam passes, reviews skip it.",
+                tr(
+                    "Take the exams now, in the background? {count} questions, one model call "
+                    "each; your spend caps apply. Until a domain's exam passes, reviews skip it.",
+                    count=to_take,
+                ),
                 default=True,
             )
         if take:
             results.append(steps.start_exams_in_background(base))
         else:
             results.append(
-                steps.StepResult("Exams", False, "not taken yet: `questionme exams run`")
+                steps.StepResult("Exams", False, tr("not taken yet: `questionme exams run`"))
             )
     if results:
         typer.echo("")
         for result in results:
             typer.echo(result.line())
     typer.echo("")
-    typer.echo("Health check (`questionme doctor` shows this any time):")
+    typer.echo(tr("Health check (`questionme doctor` shows this any time):"))
     for check in run_checks(Context(base=base)):
         typer.echo("  " + check.line().replace("\n", "\n  "))

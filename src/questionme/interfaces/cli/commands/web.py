@@ -12,6 +12,8 @@ from typing import Annotated
 
 import typer
 
+from questionme.i18n import tr
+
 #: A page started by ``questionme open`` stops after this long without a request.
 OPEN_IDLE_SECONDS = 1800
 
@@ -45,14 +47,22 @@ def web(
         server, app, url = make_server("127.0.0.1", port)
     except OSError as exc:  # the port is taken (often by another `questionme web`)
         typer.echo(
-            f"Cannot listen on port {port} ({exc.strerror or type(exc).__name__}). "
-            "Pick another with --port, leave --port out for a free one, or reuse a running "
-            "page with `questionme open`.",
+            tr(
+                "Cannot listen on port {port} ({error}). Pick another with --port, leave "
+                "--port out for a free one, or reuse a running page with `questionme open`.",
+                port=port,
+                error=exc.strerror or type(exc).__name__,
+            ),
             err=True,
         )
         raise typer.Exit(code=2) from exc
-    typer.echo("QuestionMe web page, on this computer only. Open this link (it holds your")
-    typer.echo(f"session, so do not share it):\n\n  {url}\n\nPress Ctrl+C to stop.")
+    typer.echo(
+        tr(
+            "QuestionMe web page, on this computer only. Open this link (it holds your "
+            "session, so do not share it):"
+        )
+    )
+    typer.echo(f"\n  {url}\n\n" + tr("Press Ctrl+C to stop."))
     # If this fails, `questionme open` starts another page instead of reusing this one.
     with contextlib.suppress(OSError):
         write_state(url)
@@ -61,7 +71,7 @@ def web(
     try:
         serve_until_idle(server, app, idle_exit or None)
     except KeyboardInterrupt:
-        typer.echo("\nStopped.")
+        typer.echo("\n" + tr("Stopped."))
     finally:
         server.server_close()
         clear_state()
@@ -83,8 +93,11 @@ def _has_browser() -> bool:
 
 def _print_link(url: str) -> None:
     typer.echo(
-        "No browser was found here. Open this link in one on this computer (it holds your "
-        f"session, so do not share it):\n\n  {url}"
+        tr(
+            "No browser was found here. Open this link in one on this computer (it holds your "
+            "session, so do not share it):"
+        )
+        + f"\n\n  {url}"
     )
 
 
@@ -99,7 +112,7 @@ def open_page() -> None:
     url = running_url()
     if url is not None:
         if webbrowser.open(url):
-            typer.echo("Opened the QuestionMe page.")
+            typer.echo(tr("Opened the QuestionMe page."))
         else:
             _print_link(url)
         return
@@ -114,7 +127,7 @@ def open_page() -> None:
         start_new_session=True,  # outlives this command and the click that ran it
         close_fds=True,
     )
-    typer.echo("Opening the QuestionMe page (it stops by itself after 30 minutes unused).")
+    typer.echo(tr("Opening the QuestionMe page (it stops by itself after 30 minutes unused)."))
     if _has_browser():
         return
     # No browser (a server, an SSH session): nothing would open, so print the link.
@@ -125,4 +138,4 @@ def open_page() -> None:
             _print_link(url)
             return
         time.sleep(0.2)
-    typer.echo("The page did not start in time; run `questionme web` to start it here.")
+    typer.echo(tr("The page did not start in time; run `questionme web` to start it here."))

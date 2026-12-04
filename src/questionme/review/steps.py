@@ -675,10 +675,15 @@ class VerdictOut(StepOutput):
 
 class ModelEvaluator:
     def __init__(
-        self, client: ModelClient, *, investigator_notes: dict[str, str] | None = None
+        self,
+        client: ModelClient,
+        *,
+        investigator_notes: dict[str, str] | None = None,
+        language: str | None = None,
     ) -> None:
         self.client = client
         self.investigator_notes = investigator_notes if investigator_notes is not None else {}
+        self.system = prompts.in_language(prompts.EVALUATE, language)
 
     async def evaluate(
         self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
@@ -699,7 +704,7 @@ class ModelEvaluator:
             if p
         )
         out = await self.client.structured(
-            "evaluate", system=prompts.EVALUATE, prompt=prompt, output=VerdictOut
+            "evaluate", system=self.system, prompt=prompt, output=VerdictOut
         )
         status = HypothesisStatus(out.status)
         note = clean(out.note, 4000).strip() or "No reason given."
@@ -875,9 +880,11 @@ class ModelAsker:
         question_hint: Callable[[Hypothesis], str | None] | None = None,
         priorities: Sequence[Priority] = (),
         check_categories: Callable[[Hypothesis], list[QuestionCategory]] | None = None,
+        language: str | None = None,
     ) -> None:
         self.client = client
         self.toolbox = toolbox
+        self.system = prompts.in_language(prompts.ASK, language)
         self.question_hint = question_hint
         self.check_categories = check_categories
         self.priorities = list(priorities)
@@ -961,7 +968,7 @@ class ModelAsker:
             if p
         )
         out = await self.client.structured(
-            "ask", system=prompts.ASK, prompt=prompt, output=QuestionsOut
+            "ask", system=self.system, prompt=prompt, output=QuestionsOut
         )
         questions: list[Question] = []
         for q in out.questions:
@@ -1026,7 +1033,7 @@ class ModelAsker:
                         else h.resolution_note or "Its tools could not settle it."
                     )[:2000],
                     provenance=self.client.provenance(
-                        "ask", prompts.ASK, pack_refs=pack_refs, check_id=check_id
+                        "ask", self.system, pack_refs=pack_refs, check_id=check_id
                     ),
                     presentation=presentation,
                 )
@@ -1048,8 +1055,9 @@ class SharpenOut(StepOutput):
 class ModelSharpener:
     """Rewrites a vague question to name what is involved and what it could cause."""
 
-    def __init__(self, client: ModelClient) -> None:
+    def __init__(self, client: ModelClient, *, language: str | None = None) -> None:
         self.client = client
+        self.system = prompts.in_language(prompts.SHARPEN, language)
 
     async def sharpen(
         self,
@@ -1081,7 +1089,7 @@ class ModelSharpener:
             if p
         )
         out = await self.client.structured(
-            "sharpen", system=prompts.SHARPEN, prompt=prompt, output=SharpenOut
+            "sharpen", system=self.system, prompt=prompt, output=SharpenOut
         )
         text, why = clean(out.text, 1000).strip(), clean(out.why_it_matters, 2000).strip()
         if not text or not why:
@@ -1136,9 +1144,10 @@ class ClarifyOut(StepOutput):
 class ModelClarifier:
     """Words the clarifying question; falls back to a plain one if the model fails."""
 
-    def __init__(self, client: ModelClient) -> None:
+    def __init__(self, client: ModelClient, *, language: str | None = None) -> None:
         self.client = client
         self.fallback = DefaultClarifier()
+        self.system = prompts.in_language(prompts.CLARIFY, language)
 
     async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:
         base = await self.fallback.clarify(ctx, gate)
@@ -1151,7 +1160,7 @@ class ModelClarifier:
         )
         try:
             out = await self.client.structured(
-                "clarify", system=prompts.CLARIFY, prompt=prompt, output=ClarifyOut
+                "clarify", system=self.system, prompt=prompt, output=ClarifyOut
             )
         except Exception:
             return base
@@ -1162,6 +1171,6 @@ class ModelClarifier:
             update={
                 "text": text,
                 "why_it_matters": clean(out.why_it_matters, 2000).strip() or base.why_it_matters,
-                "provenance": self.client.provenance("clarify", prompts.CLARIFY),
+                "provenance": self.client.provenance("clarify", self.system),
             }
         )

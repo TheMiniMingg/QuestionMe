@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 
+from questionme.config.display import DisplaySettings
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
@@ -207,6 +208,8 @@ class Settings(QMModel):
     """What matters most to the user (data, trade decisions, budget, ...): a question touching
     one is shown at its ``min_severity`` or higher and says so. See
     :mod:`questionme.config.priorities`."""
+    display: DisplaySettings = Field(default_factory=DisplaySettings)
+    """Language, theme, font, text size and spacing: see :mod:`questionme.config.display`."""
     connectors: dict[str, Any] = Field(default_factory=dict)
     """What the user allowed QuestionMe to read: the fields of
     ``questionme.connectors.ConnectorSettings`` (names of secrets, never secrets). Kept as

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Protocol
 
 from questionme.config.paths import data_dir
+from questionme.i18n import list_sep, term, tr
 from questionme.review.untrusted import clean
 from questionme.schedule.overrides import Overrides, load_overrides
 from questionme.schedule.overrides import apply as apply_overrides
@@ -266,32 +267,45 @@ def question_block(store: Store, q: Question, number: int) -> str:
     target = store.targets.get(q.target_id)
     labels = " · ".join(
         [
-            q.severity.value,
-            *(c.value.replace("_", " ") for c in q.categories[:2]),
-            *(d.value.replace("_", " ") for d in q.domains[:1]),
+            term(q.severity),
+            *(term(c) for c in q.categories[:2]),
+            *(term(d) for d in q.domains[:1]),
         ]
     )
-    lines = [
-        f"{number}. **{_short(q.text, 600)}**",
-        f"   - {labels}" + (f" · on {_short(target.name, 120)}" if target else ""),
-    ]
+    if target:
+        labels = tr("{labels} · on {target}", labels=labels, target=_short(target.name, 120))
+    lines = [f"{number}. **{_short(q.text, 600)}**", f"   - {labels}"]
     if q.priorities:
-        lines.append(f"   - Touches your priorities: {_short(', '.join(q.priorities), 200)}")
+        lines.append(
+            "   - "
+            + tr(
+                "Touches your priorities: {priorities}",
+                priorities=_short(list_sep().join(q.priorities), 200),
+            )
+        )
     lines += [
-        f"   - Why it matters: {_short(q.why_it_matters, 600)}",
-        f"   - What would settle it: {_short(q.what_would_resolve, 600)}",
+        "   - " + tr("Why it matters: {text}", text=_short(q.why_it_matters, 600)),
+        "   - " + tr("What would settle it: {text}", text=_short(q.what_would_resolve, 600)),
     ]
     if q.hypothetical_premise:
         lines.append(
-            f"   - Hypothetical, premise not verified: {_short(q.hypothetical_premise, 300)}"
+            "   - "
+            + tr(
+                "Hypothetical, premise not verified: {premise}",
+                premise=_short(q.hypothetical_premise, 300),
+            )
         )
     if q.figures:
         figs = "; ".join(f"{_short(f.label, 80)} {f.value}" for f in q.figures[:4])
-        lines.append(f"   - Figures (computed): {figs}")
+        lines.append("   - " + tr("Figures (computed): {figures}", figures=figs))
     if q.reopens:
-        lines.append(f"   - Reopened: {_short(q.reopens[-1].reason, 200)}")
+        lines.append("   - " + tr("Reopened: {reason}", reason=_short(q.reopens[-1].reason, 200)))
     lines.append(
-        f"   - Respond: `questionme respond {q.id} up|down|good|dismiss` (or tap it in Claude)"
+        "   - "
+        + tr(
+            "Respond: `questionme respond {id} up|down|good|dismiss` (or tap it in Claude)",
+            id=q.id,
+        )
     )
     return "\n".join(lines)
 
@@ -340,7 +354,7 @@ def queue_notice(
     delivery = Delivery(
         id=Delivery.make_id(),
         kind=DeliveryKind.NOTICE,
-        title=_short(text, 300) or "Notice",
+        title=_short(text, 300) or tr("Notice"),
         body=clean(text, 4000),
         job_run_id=job_run_id,
         details={"urgent": urgent},
@@ -444,11 +458,11 @@ def flush_pending(
     if urgent and not in_quiet_hours(settings.notifications, now):
         first = urgent[0]
         title = "QuestionMe: " + (
-            first.title if len(urgent) == 1 else f"{len(urgent)} scheduler problems"
+            first.title if len(urgent) == 1 else tr("{count} scheduler problems", count=len(urgent))
         )
         body = first.body or first.title
         if len(urgent) > 1:
-            body += f" And {len(urgent) - 1} more: `questionme schedule status`."
+            body += tr(" And {count} more: `questionme schedule status`.", count=len(urgent) - 1)
         try:
             notifier.send(title, body)
         except NotifyError as exc:
@@ -476,12 +490,20 @@ def flush_pending(
         notes: list[str] = []
         if unfinished:
             notes.append(
-                f"{len(unfinished)} review(s) still running; their questions go in the next digest."
+                tr(
+                    "{count} review(s) still running; their questions go in the next digest.",
+                    count=len(unfinished),
+                )
             )
         if failed_reviews:
             notes.append(
-                f"{len(failed_reviews)} review(s) failed: "
-                + "; ".join(_short(r.error or "unknown error", 160) for r in failed_reviews[:3])
+                tr(
+                    "{count} review(s) failed: {errors}",
+                    count=len(failed_reviews),
+                    errors="; ".join(
+                        _short(r.error or tr("unknown error"), 160) for r in failed_reviews[:3]
+                    ),
+                )
             )
         if not shown and not failed_reviews:
             _save(
@@ -498,18 +520,21 @@ def flush_pending(
         body_lines = [f"# {delivery.title}", ""]
         body_lines += [question_block(store, q, i) for i, q in enumerate(shown, 1)]
         if len(questions) > len(shown):
-            body_lines += ["", f"{len(questions) - len(shown)} more in the next digest."]
+            body_lines += [
+                "",
+                tr("{count} more in the next digest.", count=len(questions) - len(shown)),
+            ]
         body_lines += ["", *(f"_{n}_" for n in notes)]
         message = _short(shown[0].text, 220) if shown else (notes[0] if notes else delivery.title)
         if len(shown) > 1:
-            message += f" (+{len(shown) - 1} more)"
+            message += tr(" (+{count} more)", count=len(shown) - 1)
         sent = send_now(
             store,
             delivery,
             notifier,
             message=message,
             body="\n".join(body_lines) + "\n",
-            subtitle=f"{len(shown)} question(s)" if shown else "review problem",
+            subtitle=tr("{count} question(s)", count=len(shown)) if shown else tr("review problem"),
             question_ids=[q.id for q in shown],
             base=base,
             desktop=not quiet,
@@ -555,7 +580,11 @@ def push_critical(
         Delivery(
             id=Delivery.make_id(),
             kind=DeliveryKind.NOTIFICATION,
-            title="QuestionMe: critical" + (f" ({len(fresh)})" if len(fresh) > 1 else ""),
+            title=(
+                tr("QuestionMe: critical ({count})", count=len(fresh))
+                if len(fresh) > 1
+                else tr("QuestionMe: critical")
+            ),
             max_questions=len(fresh),
             details={"critical": True},
         )
@@ -566,7 +595,10 @@ def push_critical(
         *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
     ]
     if more > 0:
-        lines += ["", f"{more} more critical question(s): `questionme questions`."]
+        lines += [
+            "",
+            tr("{count} more critical question(s): `questionme questions`.", count=more),
+        ]
     body = "\n".join(lines)
     target = store.targets.get(fresh[0].target_id)
     return send_now(
@@ -636,7 +668,11 @@ def push_data_problems(
         Delivery(
             id=Delivery.make_id(),
             kind=DeliveryKind.NOTIFICATION,
-            title="QuestionMe: data problem" + (f"s ({len(fresh)})" if len(fresh) > 1 else ""),
+            title=(
+                tr("QuestionMe: data problems ({count})", count=len(fresh))
+                if len(fresh) > 1
+                else tr("QuestionMe: data problem")
+            ),
             max_questions=len(fresh),
             details={"data_problem": True},
         )
@@ -644,12 +680,17 @@ def push_data_problems(
     lines = [
         f"# {delivery.title}",
         "",
-        "Bad data feeds every decision made on it, so these are sent as soon as they are found.",
+        tr(
+            "Bad data feeds every decision made on it, so these are sent as soon as they are found."
+        ),
         "",
         *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
     ]
     if more > 0:
-        lines += ["", f"{more} more data problem(s): `questionme questions`."]
+        lines += [
+            "",
+            tr("{count} more data problem(s): `questionme questions`.", count=more),
+        ]
     target = store.targets.get(fresh[0].target_id)
     return send_now(
         store,

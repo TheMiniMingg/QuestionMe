@@ -14,6 +14,8 @@ from typing import Annotated
 
 import typer
 
+from questionme.i18n import tr
+
 
 def register(app: typer.Typer) -> None:
     app.command("show")(show)
@@ -24,7 +26,10 @@ def _open(path: str) -> None:
     try:
         subprocess.run([opener, path], check=False, timeout=10)  # noqa: S603
     except (OSError, subprocess.SubprocessError) as exc:
-        typer.echo(f"could not open it ({type(exc).__name__}); the path is above", err=True)
+        typer.echo(
+            tr("could not open it ({error}); the path is above", error=type(exc).__name__),
+            err=True,
+        )
 
 
 def show(
@@ -43,40 +48,40 @@ def show(
     from questionme.store import Store
 
     if (question_id is None) == (review_id is None):
-        raise typer.BadParameter("give a question id, or --review <review id>")
+        raise typer.BadParameter(tr("give a question id, or --review <review id>"))
     with Store.open() as store:
         base = store.path.parent
         if review_id is not None:
             review = store.reviews.get(review_id)
             if review is None:
-                raise typer.BadParameter(f"no review {review_id}")
+                raise typer.BadParameter(tr("no review {id}", id=review_id))
             try:
                 page = files.write_review_page(store, review, base)
             except (OSError, UnsafeLocationError) as exc:
-                typer.echo(f"could not write the page: {exc}", err=True)
+                typer.echo(tr("could not write the page: {error}", error=exc), err=True)
                 raise typer.Exit(1) from None
             if as_json:
                 typer.echo(json.dumps({"review_id": review_id, "html": str(page)}))
             else:
-                typer.echo(f"Review page: {page}")
+                typer.echo(tr("Review page: {path}", path=page))
             if open_it:
                 _open(str(page))
             return
         assert question_id is not None
         q = store.questions.get(question_id)
         if q is None:
-            raise typer.BadParameter(f"no question {question_id}")
+            raise typer.BadParameter(tr("no question {id}", id=question_id))
     if q.presentation is None:
         if as_json:
             typer.echo(json.dumps({"question_id": q.id, "presentation": None}))
         else:
-            typer.echo("This question is plain text; it has no picture.")
+            typer.echo(tr("This question is plain text; it has no picture."))
         return
     try:
         written = files.write_visuals(q, base)
     except (OSError, UnsafeLocationError) as exc:
         typer.echo(clean(describe(q.presentation)))
-        typer.echo(f"could not write the picture: {exc}", err=True)
+        typer.echo(tr("could not write the picture: {error}", error=exc), err=True)
         raise typer.Exit(1) from None
     assert written is not None
     if as_json:
@@ -96,8 +101,8 @@ def show(
         typer.echo("")
         typer.echo(clean(describe(q.presentation)))
         typer.echo("")
-        typer.echo(f"Page:    {written.html}")
+        typer.echo(tr("Page:    {path}", path=written.html))
         if written.png:
-            typer.echo(f"Picture: {written.png}")
+            typer.echo(tr("Picture: {path}", path=written.png))
     if open_it:
         _open(str(written.html))

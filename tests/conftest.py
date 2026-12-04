@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from questionme.config.secrets import ENV_VARS
+from questionme.i18n import set_language
 
 from repo_guard import diff_trees, snapshot_tree
 
@@ -64,6 +65,10 @@ def isolated_data_dir(
     monkeypatch.setattr("questionme.schedule.install._run", _refused)
     monkeypatch.setattr("questionme.onboarding.steps._run", _refused)
     monkeypatch.setattr("questionme.onboarding.steps.brew_can_install_notifier", lambda: False)
+    # English, whatever language the machine running the tests is set to.
+    monkeypatch.delenv("QUESTIONME_LANG", raising=False)
+    monkeypatch.setattr("questionme.i18n.system_language", lambda: None)
+    set_language("en")  # a language one test chose never carries over to the next
     return base / "data"
 
 

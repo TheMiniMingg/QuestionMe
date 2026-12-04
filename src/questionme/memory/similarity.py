@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import re
 
+from questionme.i18n import CJK
 from questionme.schemas import Hypothesis, Question, QuestionKind
 
 #: Two questions with this much content-word overlap are treated as the same question.
@@ -34,7 +35,16 @@ _STOP_WORDS = (
 )
 _STOP = frozenset(_STOP_WORDS.split())
 
-_WORD = re.compile(r"[a-z0-9]+")
+#: Latin words, or runs of Chinese characters (Chinese is written without spaces).
+_WORD = re.compile(rf"[a-z0-9]+|[{CJK}]+")
+_IS_CJK = re.compile(rf"[{CJK}]")
+#: Chinese character pairs too common to say what a question is about.
+_STOP_ZH_WORDS = (
+    "是否 是不 不是 这个 那个 一个 这些 那些 我们 你们 他们 你的 我的 如果 因为 所以 可能 "
+    "什么 怎么 如何 为何 哪些 还是 或者 以及 并且 而且 已经 没有 需要 应该 能否 会不 "
+    "不会 是在 的是 了吗 的话 时候"
+)
+_STOP_ZH = frozenset(_STOP_ZH_WORDS.split())
 
 
 def _stem(word: str) -> str:
@@ -46,9 +56,18 @@ def _stem(word: str) -> str:
 
 
 def content_words(text: str) -> frozenset[str]:
-    """Lower-cased, stemmed words of ``text`` without stop words or check-id noise."""
-    words = _WORD.findall(text.lower())
-    return frozenset(_stem(w) for w in words if w not in _STOP and len(w) > 1)
+    """Lower-cased, stemmed words of ``text`` without stop words or check-id noise.
+
+    Chinese has no spaces between words, so a run of Chinese characters gives its
+    overlapping character pairs ("最大回撤" gives 最大, 大回, 回撤), the usual way to compare
+    Chinese text without a dictionary."""
+    out: set[str] = set()
+    for w in _WORD.findall(text.lower()):
+        if _IS_CJK.match(w):
+            out.update(p for i in range(len(w) - 1) if (p := w[i : i + 2]) not in _STOP_ZH)
+        elif w not in _STOP and len(w) > 1:
+            out.add(_stem(w))
+    return frozenset(out)
 
 
 def normalized(text: str) -> str:

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from questionme.connectors import to_locator
+from questionme.i18n import tr
 from questionme.review.loop import ReviewEngine
 from questionme.schemas import (
     Actor,
@@ -84,7 +85,9 @@ def get_engine_factory() -> EngineFactory:
     try:
         settings = load_settings()
     except SettingsError as exc:
-        raise EngineUnavailableError(f"Your settings could not be read: {exc}") from exc
+        raise EngineUnavailableError(
+            tr("Your settings could not be read: {error}", error=exc)
+        ) from exc
     try:
         settings.model_for("review")
         configured = True
@@ -95,9 +98,11 @@ def get_engine_factory() -> EngineFactory:
 
         return default_engine_factory
     raise EngineUnavailableError(
-        "No model provider is set up yet, so QuestionMe cannot run a review. Run "
-        "`questionme setup`, or set "
-        f"{ENGINE_FACTORY_ENV} to a factory (see docs/review.md)."
+        tr(
+            "No model provider is set up yet, so QuestionMe cannot run a review. Run "
+            "`questionme setup`, or set {env} to a factory (see docs/review.md).",
+            env=ENGINE_FACTORY_ENV,
+        )
     )
 
 

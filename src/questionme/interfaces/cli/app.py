@@ -85,6 +85,9 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
         ),
     ) -> None:
         """QuestionMe command line."""
+        from questionme.i18n import set_language
+
+        set_language(None)  # QUESTIONME_LANG, else the saved language, for this command
 
     for _name, register in builtin_registrars():
         register(app)

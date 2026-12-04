@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from questionme.i18n import N_
 from questionme.onboarding.install import questionme_argv
 
 SERVER_NAME = "questionme"
@@ -126,7 +127,7 @@ def register_claude_code(*, claude: str | None = None, run: Runner = _run) -> Re
     if out.returncode != 0:
         detail = (out.stderr or out.stdout).strip()[:300]
         return Registration("Claude Code", "failed", detail or f"exit {out.returncode}")
-    return Registration("Claude Code", state, "for all your projects")
+    return Registration("Claude Code", state, N_("for all your projects"))
 
 
 # --------------------------------------------------------------------------------------
@@ -211,7 +212,7 @@ def register_claude_desktop(path: Path | None = None) -> Registration:
         _write_json(path, data)
     except OSError as exc:
         return Registration("Claude desktop app", "failed", f"could not write {path}: {exc}")
-    return Registration("Claude desktop app", state, "restart the app to load it")
+    return Registration("Claude desktop app", state, N_("restart the app to load it"))
 
 
 def _write_json(path: Path, data: dict[str, object]) -> None:

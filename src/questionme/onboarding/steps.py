@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from questionme.i18n import N_, labelled, tr
+
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 
@@ -31,7 +33,11 @@ class StepResult:
     detail: str
 
     def line(self) -> str:
-        return f"  {'✓' if self.ok else '!'} {self.name}: {self.detail}"
+        return f"  {'✓' if self.ok else '!'} {labelled(tr(self.name), self.detail)}"
+
+
+#: Step names, translated when shown.
+NAMES = (N_("Claude"), N_("Claude Code"), N_("Claude desktop app"), N_("Exams"))
 
 
 # --------------------------------------------------------------------------------------
@@ -46,19 +52,26 @@ def register_with_claude() -> list[StepResult]:
     for reg in claude.register_everywhere():
         if reg.state == "not_installed":
             continue
-        verb = {"added": "added", "updated": "updated to this install", "already": "already added"}
+        verb = {
+            "added": tr("added"),
+            "updated": tr("updated to this install"),
+            "already": tr("already added"),
+        }
         detail = verb.get(reg.state, reg.detail)
         if reg.state in ("added", "updated") and reg.detail:
-            detail += f" ({reg.detail})"
-        out.append(StepResult(reg.app, reg.ok, detail if reg.ok else f"failed: {reg.detail}"))
+            detail += f" ({tr(reg.detail)})"
+        failed = tr("failed: {detail}", detail=reg.detail)
+        out.append(StepResult(reg.app, reg.ok, detail if reg.ok else failed))
     if not out:
         out.append(
             StepResult(
                 "Claude",
                 False,
-                "neither Claude Code nor the Claude desktop app was found; add QuestionMe "
-                f"later with `claude mcp add --scope user questionme -- "
-                f"{' '.join(claude.server_argv())}`",
+                tr(
+                    "neither Claude Code nor the Claude desktop app was found; add QuestionMe "
+                    "later with `claude mcp add --scope user questionme -- {argv}`",
+                    argv=" ".join(claude.server_argv()),
+                ),
             )
         )
     return out
@@ -82,8 +95,10 @@ def install_scheduler() -> StepResult:
     return StepResult(
         "Scheduler",
         True,
-        "runs every 5 minutes in the background and catches up after sleep "
-        "(digest 08:45 ET on trading days; only critical items pop up)",
+        tr(
+            "runs every 5 minutes in the background and catches up after sleep "
+            "(digest 08:45 ET on trading days; only critical items pop up)"
+        ),
     )
 
 
@@ -105,16 +120,19 @@ def clickable_notifications(*, install: bool, run: Runner = _run) -> StepResult 
         return StepResult(
             "Notifications",
             False,
-            "they show, but a click opens nothing; `brew install terminal-notifier` fixes that",
+            tr("they show, but a click opens nothing; `brew install terminal-notifier` fixes that"),
         )
     out = run([brew, "install", "terminal-notifier"])
     if out.returncode != 0:
         return StepResult(
             "Notifications",
             False,
-            f"`brew install terminal-notifier` failed: {(out.stderr or out.stdout).strip()[:200]}",
+            tr(
+                "`brew install terminal-notifier` failed: {error}",
+                error=(out.stderr or out.stdout).strip()[:200],
+            ),
         )
-    return StepResult("Notifications", True, "a click opens your questions")
+    return StepResult("Notifications", True, tr("a click opens your questions"))
 
 
 def brew_can_install_notifier() -> bool:
@@ -179,5 +197,8 @@ def start_exams_in_background(base: Path | None = None) -> StepResult:
     return StepResult(
         "Exams",
         True,
-        f"running in the background (progress: {log_path}; `questionme exams` shows results)",
+        tr(
+            "running in the background (progress: {log}; `questionme exams` shows results)",
+            log=log_path,
+        ),
     )
