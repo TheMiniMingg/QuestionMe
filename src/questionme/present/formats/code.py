@@ -22,6 +22,19 @@ MAX_LINES = 40
 LINE_CHARS = 200
 
 
+def file_label(locator: str, limit: int = 70) -> str:
+    """The file a locator names, short enough for a caption: the path inside a repository
+    (``git:/repo@sha:src/a.py`` -> ``src/a.py``), else the locator without its scheme, cut
+    from the left so the file name always shows."""
+    loc = locator
+    at = loc.rfind("@")
+    if at >= 0 and ":" in loc[at:]:
+        loc = loc[at:].split(":", 1)[1]
+    elif loc.startswith(("file:", "git:")):
+        loc = loc.split(":", 1)[1]
+    return loc if len(loc) <= limit else "…" + loc[-(limit - 1) :]
+
+
 class CodeRequest(RequestModel):
     ref: str
     """A fetched text item (a file, a diff)."""
@@ -103,7 +116,7 @@ class CodeHandler(FormatHandler):
 
     def size(self, spec: Any) -> tuple[float, float]:
         s: CodeSpec = spec
-        return (10.0, 0.8 + 0.22 * len(s.lines))
+        return (10.0, 1.0 + 0.22 * len(s.lines))
 
     def draw(self, spec: Any, fig: Any) -> None:
         s: CodeSpec = spec
@@ -111,7 +124,23 @@ class CodeHandler(FormatHandler):
         ax.axis("off")
         n = len(s.lines)
         ax.set_xlim(0, 1)
-        ax.set_ylim(n, -0.5)
+        ax.set_ylim(n, -1.5)
+        mono = style.mono_families()
+        # Which file and lines, so the picture alone says where to look.
+        ax.text(
+            0.01,
+            -1,
+            tr(
+                "{file}, lines {start} to {end}",
+                file=file_label(s.locator),
+                start=s.start,
+                end=s.start + n - 1,
+            ),
+            family=mono,
+            fontsize=8.5,
+            color=style.TEXT_2,
+            va="center",
+        )
         for i, ln in enumerate(s.lines):
             num = s.start + i
             marked = num in s.marked
@@ -127,7 +156,7 @@ class CodeHandler(FormatHandler):
                 0.01,
                 i,
                 f"{num:>4}",
-                family="monospace",
+                family=mono,
                 fontsize=8.5,
                 color=style.TEXT_2,
                 va="center",
@@ -138,7 +167,7 @@ class CodeHandler(FormatHandler):
                 0.07,
                 i,
                 shown if shown.strip() else "",
-                family="monospace",
+                family=mono,
                 fontsize=8.5,
                 color=color,
                 va="center",

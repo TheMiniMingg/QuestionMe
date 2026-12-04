@@ -58,6 +58,9 @@ dd { margin: 0 0 8px; }
 .qm-table .mark, .qm-table .markrow td, .qm-table .markrow th { background: var(--markbg);
   font-weight: 600; outline: 1px solid var(--mark); }
 .qm-table .gap td { text-align: center; color: var(--text2); }
+.qm-grid { width: auto; max-width: 100%; }
+.qm-table + .qm-table { margin-top: 8px; }
+.qm-grid td { text-align: right; font-variant-numeric: tabular-nums; }
 .qm-code td { padding: 0 8px; white-space: pre; font: 0.83rem/1.5 var(--mono); }
 .qm-code .ln { color: var(--text2); text-align: right; user-select: none; }
 .qm-code tr.mark td { background: var(--markbg); font-weight: 600; }
@@ -85,7 +88,8 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
         return ""
     body = render.native_html(p)
     if body is None:
-        svg = render.svg(p)
+        # The title is the heading right above the picture: drawing it again is noise.
+        svg = render.svg(p, titled=False)
         if svg is not None:
             data = base64.b64encode(svg.encode("utf-8")).decode("ascii")
             body = f'<img alt="{_e(p.description[:1000])}" src="data:image/svg+xml;base64,{data}">'

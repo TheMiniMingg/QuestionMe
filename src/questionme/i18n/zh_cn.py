@@ -380,6 +380,11 @@ MESSAGES: dict[str, str] = {
     "What would settle it: {text}": "什么能解答这个问题：{text}",
     "Hypothetical, premise not verified: {premise}": "假设性问题，前提未经证实：{premise}",
     "Figures (computed): {figures}": "数值（由代码计算）：{figures}",
+    "Shown as a {format}: {title}": "以{format}形式展示：{title}",
+    "Marked: {note}": "标记：{note}",
+    "… {count} more line(s) on the page": "……页面上还有 {count} 行",
+    "Picture: [open the page]({url}) or {command}": "图片：[打开页面]({url})，或运行 {command}",
+    "Picture: {command}": "图片：{command}",
     "Reopened: {reason}": "已重新打开：{reason}",
     "Respond: `questionme respond {id} up|down|good|dismiss` (or tap it in Claude)": (
         "回复：`questionme respond {id} up|down|good|dismiss`（或在 Claude 中点选）"
@@ -492,6 +497,10 @@ MESSAGES: dict[str, str] = {
     "already checked: {items}": "已核查：{items}",
     "why it asks you: {text}": "为什么要问你：{text}",
     "shown as a {format}:": "以{format}形式展示：",
+    "{file}, lines {start} to {end}": "{file}，第 {start} 至 {end} 行",
+    "Difference": "差值",
+    "Input": "输入",
+    "Output": "输出",
     "picture: questionme show {id} --open": "查看图片：questionme show {id} --open",
     "depth must be one of {choices}": "深度必须是以下之一：{choices}",
     "unknown kind {kind}": "无法识别的类型 {kind}",

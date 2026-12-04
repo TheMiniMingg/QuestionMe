@@ -253,7 +253,9 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))
     shown = q.get("presentation")
     if shown:
-        typer.echo("    " + tr("shown as a {format}:", format=term(shown["format"])))
+        from questionme.present.render import format_name
+
+        typer.echo("    " + tr("shown as a {format}:", format=format_name(shown["format"])))
         for line in shown["text"].splitlines()[1:]:
             typer.echo(f"      {line}")
         typer.echo("    " + tr("picture: questionme show {id} --open", id=q["id"]))

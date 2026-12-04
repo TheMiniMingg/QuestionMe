@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -20,6 +21,7 @@ from questionme.present.formats.base import (
 )
 
 MAX_EVENTS = 24
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class TimelineRequest(RequestModel):
@@ -141,15 +143,20 @@ class TimelineHandler(FormatHandler):
         n = len(s.events)
         ys = list(range(n, 0, -1))
         ax.plot(times, [0] * n, color=style.GRID, linewidth=2, zorder=1)
+        # Events in the later half are labelled to their left, so a long label never runs
+        # off the right edge (which squeezed the whole axis into a corner).
+        middle = times[0] + (times[-1] - times[0]) / 2
         for t, y, e in zip(times, ys, s.events, strict=True):
             color = style.MARK if e.marked else style.SERIES[0]
             ax.vlines(t, 0, y, color=color if e.marked else style.GRID, linewidth=1, zorder=2)
             ax.scatter([t], [0], s=60 if e.marked else 28, color=color, zorder=3)
+            left = n > 1 and t > middle
             ax.annotate(
                 f"{e.at[:16]}  {style.short(e.label, 50)}",
                 xy=(t, y),
-                xytext=(4, 0),
+                xytext=(-4 if left else 4, 0),
                 textcoords="offset points",
+                ha="right" if left else "left",
                 va="center",
                 fontsize=8.5,
                 color=style.TEXT,
@@ -158,9 +165,13 @@ class TimelineHandler(FormatHandler):
                 if e.marked
                 else None,
             )
-        from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+        from matplotlib.dates import AutoDateLocator, ConciseDateFormatter, DayLocator
 
-        locator = AutoDateLocator()
+        span_days = (times[-1] - times[0]).days
+        locator: Any = AutoDateLocator()
+        if all(_DATE_ONLY.fullmatch(e.at) for e in s.events) and span_days < 60:
+            # Dates without times: tick whole days, never "12:00" between them.
+            locator = DayLocator(interval=max(1, -(-span_days // 7)))
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
         ax.set_yticks([])
