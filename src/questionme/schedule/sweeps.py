@@ -66,10 +66,22 @@ def add_digest_items(ctx: JobContext, heading: str, items: list[str]) -> None:
     state_set(ctx.store, SCHEDULER_STATE, DIGEST_SECTIONS, sections)
 
 
-def pop_digest_sections(ctx_store: Any) -> list[tuple[str, list[str]]]:
+def digest_sections(ctx_store: Any) -> list[tuple[str, list[str]]]:
+    """The sections waiting for the next digest (left in place until it is sent)."""
     sections: dict[str, list[str]] = state_get(ctx_store, SCHEDULER_STATE, DIGEST_SECTIONS, {})
-    state_set(ctx_store, SCHEDULER_STATE, DIGEST_SECTIONS, {})
     return list(sections.items())
+
+
+def clear_digest_sections(ctx_store: Any, shown: list[tuple[str, list[str]]]) -> None:
+    """Drop the items a sent digest showed; anything added since stays for the next one."""
+    sections: dict[str, list[str]] = state_get(ctx_store, SCHEDULER_STATE, DIGEST_SECTIONS, {})
+    done = {heading: set(items) for heading, items in shown}
+    left = {
+        heading: kept
+        for heading, items in sections.items()
+        if (kept := [i for i in items if i not in done.get(heading, set())])
+    }
+    state_set(ctx_store, SCHEDULER_STATE, DIGEST_SECTIONS, left)
 
 
 def record_source_health(ctx: JobContext, **values: Any) -> None:
