@@ -1843,4 +1843,110 @@ MESSAGES: dict[str, str] = {
         "QuestionMe 的工具已经查明了问题（见已核查的内容）；接下来怎么处理，需要你来判断。"
     ),
     "Its tools could not settle it.": "QuestionMe 的工具无法查明这一点。",
+    # A model per review step (`questionme models`)
+    "reads the target and maps what it claims": "读取评审对象，梳理它的各项主张",
+    "picks which knowledge-pack checks apply": "挑选适用的知识包检查项",
+    "proposes what could be wrong or assumed": "提出可能出错或隐含假设的地方",
+    "plans the read-only lookups that test each concern": "规划只读查询，逐一检验每个疑点",
+    "pulls the numbers a pack check needs from what was read": "从读取的内容中提取检查项需要的数字",
+    "judges whether the evidence settles a concern": "判断证据能否解决某个疑点",
+    "writes the questions": "撰写问题",
+    "checks whether QuestionMe could answer a question itself": (
+        "检查 QuestionMe 能否自己回答某个问题"
+    ),
+    "rewrites a vague question to name what is involved": "改写含糊的问题，点明涉及的对象",
+    "words a question when the target itself is unclear": "评审对象本身不清楚时，撰写澄清问题",
+    "Steps (this month's spend in brackets):": "各步骤（方括号内为本月花费）：",
+    "[{cost}, {calls} calls]": "[{cost}，{calls} 次调用]",
+    "<- uses {model}": "<- 使用 {model}",
+    "Exams this month: {cost}, {calls} calls.": "本月能力测验：{cost}，{calls} 次调用。",
+    "Your reviews use {count} models. A review inspects a topic only when each of them has "
+    "passed its exam (`questionme exams`).": (
+        "你的评审使用了 {count} 个模型。只有每个模型都通过了某个领域的能力测验，"
+        "评审才会检查该领域（`questionme exams`）。"
+    ),
+    "Give a step its own model: `questionme models set <step> <provider> <model>`": (
+        "为某个步骤单独指定模型：`questionme models set <step> <provider> <model>`"
+    ),
+    "Back to the review model: `questionme models reset <step>`": (
+        "改回使用评审模型：`questionme models reset <step>`"
+    ),
+    "The PR check picks its own model in questionme-pr-check.toml (docs/pr-check.md).": (
+        "PR 检查在 questionme-pr-check.toml 中单独指定模型（见 docs/pr-check.md）。"
+    ),
+    "{step} is not a review step. Steps: {steps}": "{step} 不是评审步骤。可用步骤：{steps}",
+    "unknown provider {provider}; use one of {providers}": (
+        "未知的服务商 {provider}；请使用以下之一：{providers}"
+    ),
+    "Choose a model with `questionme setup` first.": "请先用 `questionme setup` 选择模型。",
+    "Note: every step on {provider} now goes to {url} (it was {current}).": (
+        "注意：所有使用 {provider} 的步骤现在都会发送到 {url}（原来是 {current}）。"
+    ),
+    "QuestionMe has no price for {model}, so its calls are costed at the provider's highest "
+    "rate and most would go over the per-call spend cap. Add --price-in and --price-out.": (
+        "QuestionMe 没有 {model} 的价格，所以它的调用会按该服务商的最高费率估算，"
+        "大多数调用都会超出单次调用的花费上限。请加上 --price-in 和 --price-out。"
+    ),
+    "Saved: every review step uses {model}.": "已保存：所有评审步骤都使用 {model}。",
+    "Saved: the {step} step uses {model}.": "已保存：{step} 步骤使用 {model}。",
+    "Saved: every review step uses {model}, except {steps}, which keep their own model.": (
+        "已保存：除 {steps} 保留各自的模型外，所有评审步骤都使用 {model}。"
+    ),
+    "name a step, or use --all": "请指定一个步骤，或使用 --all",
+    "Nothing to reset: those steps already use the review model.": (
+        "无需重置：这些步骤已经在使用评审模型。"
+    ),
+    "Reset: {steps}.": "已重置：{steps}。",
+    "{provider} key: using the one in your {where}.": "{provider} 密钥：使用{where}中的密钥。",
+    "{provider} API key (Enter to skip)": "{provider} API 密钥（按 Enter 跳过）",
+    "No {provider} key, so this step would fail. Run this again with --key-stdin, or set "
+    "{variable}.": (
+        "没有 {provider} 密钥，这个步骤会失败。请加上 --key-stdin 重新运行，或设置 {variable}。"
+    ),
+    "{provider} key NOT stored: {error}": "{provider} 密钥未保存：{error}",
+    "{provider} key: stored in the system keychain ({keychain}).": (
+        "{provider} 密钥：已存入系统钥匙串（{keychain}）。"
+    ),
+    "Reviews inspect a topic only when every model they use has passed its exam: {model} "
+    "still needs {missing} of {total}. Run: `questionme exams run`": (
+        "只有评审使用的每个模型都通过了某个领域的能力测验，评审才会检查该领域："
+        "{model} 在 {total} 项中还有 {missing} 项需要通过。请运行：`questionme exams run`"
+    ),
+    "by step: {steps} (`questionme models` gives a step a cheaper model)": (
+        "按步骤：{steps}（`questionme models` 可以给某个步骤换用更便宜的模型）"
+    ),
+    "every step": "所有步骤",
+    "Review model {n} of {count}: {model} ({steps})": "评审模型 {n}/{count}：{model}（{steps}）",
+    "Reviews inspect a topic only when every model above has it on.": (
+        "只有上面每个模型都开启了某个领域，评审才会检查该领域。"
+    ),
+    "Skipping the {count} exam(s) {model} has passed (`--all` takes them again).": (
+        "跳过 {model} 已通过的 {count} 项能力测验（`--all` 会重新测验）。"
+    ),
+    "{model} ({count} exam(s))": "{model}（{count} 项能力测验）",
+    "Exams for {model}:": "{model} 的能力测验：",
+    "Spent {cost}. Seed {seed}. Reviews inspect the topics marked on for every model.": (
+        "共花费 {cost}。随机种子 {seed}。评审会检查对每个模型都标为开启的领域。"
+    ),
+    "; review steps with their own model: {steps}": "；单独指定模型的评审步骤：{steps}",
+    "{steps} on {model}": "{steps} 使用 {model}",
+    "the {models} models your reviews use took {count} exam(s) so far, and no domain is on "
+    "for all of them (or they took them on an earlier version of the exam), so reviews skip "
+    "every domain; `questionme exams` shows each model's scores": (
+        "你的评审使用的 {models} 个模型目前参加了 {count} 项能力测验，没有一个领域对所有模型都开启"
+        "（或者是在旧版能力测验上参加的），所以评审会跳过所有领域；"
+        "`questionme exams` 会显示每个模型的分数"
+    ),
+    "no domain's exam is passed by all {models} models your reviews use yet, and reviews skip "
+    "every domain until one is (the coverage line lists what was skipped)": (
+        "你的评审使用的 {models} 个模型还没有共同通过任何领域的能力测验，"
+        "在此之前评审会跳过所有领域（覆盖范围一行会列出跳过的内容）"
+    ),
+    "{passed} of {total} domains switched on for all {models} models your reviews use; "
+    "reviews skip the rest (`questionme exams` shows each; `questionme exams run` takes the "
+    "ones not passed)": (
+        "{total} 个领域中有 {passed} 个对你的评审使用的全部 {models} 个模型都已开启，"
+        "评审会跳过其余领域（`questionme exams` 列出每个领域；"
+        "`questionme exams run` 会测验尚未通过的领域）"
+    ),
 }

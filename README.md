@@ -224,6 +224,7 @@ questionme doctor             # checks everything and names one fix per problem
 questionme doctor --online    # also makes one read from Mingstreet
 questionme exams              # which topics are on, for which model
 questionme thresholds list    # the numbers checks fire on; `thresholds set` changes one
+questionme models             # which model each review step uses, and what each cost
 ```
 
 Every number a check fires on, most of them judgement calls, is listed with
@@ -295,10 +296,13 @@ Things worth knowing:
 - **Local models need a big enough context.** Ollama gives models only 4k tokens of
   context on computers with less than 24 GiB of GPU memory, too little for a review; start
   it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).
-- **One model per review.** A review, and the exams that switch its topics on, all use one
-  model: a pass counts only for the model that took the exam. `step_models["review"]` in
-  [docs/models-and-data.md](docs/models-and-data.md) picks a review model other than your
-  default. Only one OpenAI-compatible server can be set up at a time.
+- **A model per step, if you want.** Every review step uses your model unless you give it
+  another: `questionme models set investigate anthropic claude-haiku-5-5` sends the
+  lookups to a cheaper model, and `questionme models` shows which step uses what and what
+  each cost this month. A review inspects a topic only when every model it uses has passed
+  that topic's exam, so a model you add takes the exams too (`questionme exams run`). The PR
+  check names its own model. Only one OpenAI-compatible server can be set up at a time
+  ([docs/models-and-data.md](docs/models-and-data.md#a-model-per-step)).
 - **Check the name the server answers with.** Setup's test call shows the exact model that
   answered. If a service answers under another name than the one you set (a router such as
   OpenRouter can), setup says so: run it again with that name, or exam passes will not

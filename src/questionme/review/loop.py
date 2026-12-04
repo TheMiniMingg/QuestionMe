@@ -155,7 +155,7 @@ class DefaultClarifier:
 
 
 class ExamPolicy:
-    """Switches on only the domains whose exam the reasoning model has passed.
+    """Switches on only the domains whose exam every model the review uses has passed.
 
     Exam results are stored per exact model version. ``model`` may be the configured name;
     a passed exam recorded for a dated snapshot of it (``<model>-YYYYMMDD``,
@@ -167,6 +167,9 @@ class ExamPolicy:
     version of a topic's exam (from ``packs``, the packs this review loaded) is pooled, and
     the topic is on while the pooled score reaches the pass mark. A topic none of ``packs``
     has an exam for is judged on its recorded runs, whatever their exam version.
+
+    ``also`` names the other (provider, model) pairs a review sends steps to
+    (``review:<step>`` in ``step_models``): a topic is on only when each has passed too.
     """
 
     def __init__(
@@ -175,26 +178,31 @@ class ExamPolicy:
         provider: str,
         model: str,
         *,
+        also: Sequence[tuple[str, str]] = (),
         required: bool = True,
         packs: Sequence[Any] = (),
     ) -> None:
         self.store = store
         self.provider = provider
         self.model = model
+        self.models: list[tuple[str, str]] = list(dict.fromkeys([(provider, model), *also]))
         self.required = required
         self._packs = list(packs)
         self._exams: dict[Domain, Any] | None = None
 
-    def standing(self, domain: Domain) -> Standing:
+    def standing(
+        self, domain: Domain, provider: str | None = None, model: str | None = None
+    ) -> Standing:
+        """``domain``'s standing for one of the review's models (default: the first)."""
         from questionme.exams.standing import current_exams, standing
 
         if self._exams is None:
             self._exams = current_exams(self._packs)
-        rows = self.store.exam_results.find(provider=self.provider, domain=domain)
-        return standing(rows, domain, self.model, exam=self._exams.get(domain))
+        rows = self.store.exam_results.find(provider=provider or self.provider, domain=domain)
+        return standing(rows, domain, model or self.model, exam=self._exams.get(domain))
 
     def passed(self, domain: Domain) -> bool:
-        return bool(self.standing(domain).passed)
+        return all(self.standing(domain, p, m).passed for p, m in self.models)
 
     def split(self, domains: Sequence[Domain]) -> tuple[list[Domain], list[Domain]]:
         if not self.required:

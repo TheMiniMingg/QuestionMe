@@ -155,23 +155,80 @@ def _model(ctx: Context) -> Check:
             tr("mock (for tests and demos: it asks nothing useful)"),
             "questionme setup --provider anthropic",
         )
-    return Check("Model", "ok", f"{choice.provider.value} / {choice.model}")
+    detail = f"{choice.provider.value} / {choice.model}"
+    others = _step_models(settings)
+    if others:
+        detail += tr(
+            "; review steps with their own model: {steps}",
+            steps=item_sep().join(
+                tr(
+                    "{steps} on {model}",
+                    steps=list_sep().join(steps),
+                    model=f"{c.provider.value} / {c.model}",
+                )
+                for c, steps in others
+            ),
+        )
+    return Check("Model", "ok", detail)
+
+
+def _step_models(settings: Any) -> list[tuple[Any, list[str]]]:
+    """Each model review steps use other than the default, with those steps."""
+    from questionme.config.settings import REVIEW_STEPS
+
+    out: dict[tuple[str, str], tuple[Any, list[str]]] = {}
+    for step in REVIEW_STEPS:
+        c = settings.review_model_for(step)
+        if c != settings.default_model:
+            out.setdefault((c.provider.value, c.model), (c, []))[1].append(step)
+    return list(out.values())
 
 
 def _model_key(ctx: Context) -> Check | None:
+    """The key of the default model's provider, and of each other provider a review step
+    uses (one line, naming each provider when there are several)."""
+    settings = _settings(ctx)
+    choice = settings.default_model
+    if choice is None:
+        return None
+    found: list[tuple[str, Check]] = []
+    seen = set()
+    for provider, step in [
+        (choice.provider, None),
+        *((c.provider, (steps[0], c.model)) for c, steps in _step_models(settings)),
+    ]:
+        if provider in seen:
+            continue
+        seen.add(provider)
+        check = _key_check(ctx, provider, step)
+        if check is not None:
+            found.append((provider.value, check))
+    if len(found) <= 1:
+        return found[0][1] if found else None
+    rank = {"fail": 0, "warn": 1, "ok": 2}
+    worst = min((c for _, c in found), key=lambda c: rank[c.state])
+    detail = item_sep().join(labelled(provider, c.detail) for provider, c in found)
+    return Check("Model key", worst.state, detail, worst.fix)
+
+
+def _key_check(ctx: Context, provider: Any, step: tuple[str, str] | None) -> Check | None:
+    """One provider's key. ``step`` (a review step and its model) is set when the provider
+    is not the default model's, so the fix stores the key for that step's model."""
     from questionme.config.secrets import SecretSource
     from questionme.config.settings import PROVIDER_SECRET
 
-    choice = _settings(ctx).default_model
-    if choice is None:
-        return None
-    name = PROVIDER_SECRET.get(choice.provider)
+    name = PROVIDER_SECRET.get(provider)
     if name is None:
         return None
+    command = (
+        "questionme setup"
+        if step is None
+        else f"questionme models set {step[0]} {provider.value} {step[1]}"
+    )
     found = _secrets(ctx).get(name)
     if found is None:
-        if choice.provider.value == "openai_compatible":
-            host = _hosted(_settings(ctx).provider_config(choice.provider).base_url)
+        if provider.value == "openai_compatible":
+            host = _hosted(_settings(ctx).provider_config(provider).base_url)
             if host:
                 return Check(
                     "Model key",
@@ -181,20 +238,20 @@ def _model_key(ctx: Context) -> Check | None:
                         "needs one",
                         host=host,
                     ),
-                    "questionme setup --replace-key",
+                    f"{command} --replace-key",
                 )
             return Check(
                 "Model key",
                 "ok",
                 tr("none stored (a server on this computer usually needs none)"),
             )
-        optional = choice.provider.value == "anthropic"
+        optional = provider.value == "anthropic"
         return Check(
             "Model key",
             "warn" if optional else "fail",
             tr("none stored")
             + (tr(" (fine if you signed in with `ant auth login`)") if optional else ""),
-            None if optional else "questionme setup --replace-key",
+            None if optional else f"{command} --replace-key",
         )
     if found.source is SecretSource.ENV and _secrets(ctx).in_keychain(name):
         return Check(
@@ -214,7 +271,7 @@ def _model_key(ctx: Context) -> Check | None:
                 "your shell's environment, so they cannot see it",
                 where=found.where,
             ),
-            f'echo "${found.env_var}" | questionme setup --key-stdin',
+            f'echo "${found.env_var}" | {command} --key-stdin',
         )
     return Check("Model key", "ok", tr("in the system keychain"))
 
@@ -254,7 +311,7 @@ def _reviews(ctx: Context) -> Check:
 
 
 def _exams(ctx: Context) -> Check | None:
-    from questionme.exams.standing import builtin_exams, on_for
+    from questionme.exams.standing import builtin_exams, on_for_all
     from questionme.review.loop import is_version_of
     from questionme.store import Store
 
@@ -262,18 +319,22 @@ def _exams(ctx: Context) -> Check | None:
     if settings.default_model is None:
         return None
     try:
-        choice = settings.model_for("review")
+        choices = settings.review_models()
     except Exception:
         return None
+    models = [(c.provider.value, c.model) for c in choices]
+    one = len(models) == 1
     with Store.open(ctx.base) as store:
         mine = [
             r
-            for r in store.exam_results.find(provider=choice.provider.value)
-            if is_version_of(r.model, choice.model)
+            for provider, model in models
+            for r in store.exam_results.find(provider=provider)
+            if is_version_of(r.model, model)
         ]
         exams = builtin_exams()
-        passed = on_for(store, choice.provider.value, choice.model, exams)
+        passed = on_for_all(store, models, exams)
     if not passed and mine:
+        count = len({r.domain for r in mine})
         return Check(
             "Exams",
             "warn",
@@ -282,7 +343,16 @@ def _exams(ctx: Context) -> Check | None:
                 "earlier version of the exam), so reviews skip every domain; `questionme exams` "
                 "shows the scores, and the end of `questionme exams run` says when the answers "
                 "could not be read",
-                count=len({r.domain for r in mine}),
+                count=count,
+            )
+            if one
+            else tr(
+                "the {models} models your reviews use took {count} exam(s) so far, and no "
+                "domain is on for all of them (or they took them on an earlier version of the "
+                "exam), so reviews skip every domain; `questionme exams` shows each model's "
+                "scores",
+                models=len(models),
+                count=count,
             ),
             tr("questionme exams run (fresh questions), or a stronger model: questionme setup"),
         )
@@ -293,6 +363,13 @@ def _exams(ctx: Context) -> Check | None:
             tr(
                 "your model has passed no domain's exam yet, and reviews skip every domain "
                 "until it does (the coverage line lists what was skipped)"
+            )
+            if one
+            else tr(
+                "no domain's exam is passed by all {models} models your reviews use yet, and "
+                "reviews skip every domain until one is (the coverage line lists what was "
+                "skipped)",
+                models=len(models),
             ),
             "questionme exams run",
         )
@@ -307,6 +384,15 @@ def _exams(ctx: Context) -> Check | None:
                 "not passed)",
                 passed=len(passed & examined),
                 total=len(examined),
+            )
+            if one
+            else tr(
+                "{passed} of {total} domains switched on for all {models} models your reviews "
+                "use; reviews skip the rest (`questionme exams` shows each; `questionme exams "
+                "run` takes the ones not passed)",
+                passed=len(passed & examined),
+                total=len(examined),
+                models=len(models),
             ),
         )
     return Check(

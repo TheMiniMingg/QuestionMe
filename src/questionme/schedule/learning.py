@@ -20,7 +20,7 @@ changes go to the overrides file (:mod:`questionme.schedule.overrides`) and can 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -432,31 +432,41 @@ def exam_gate(
     store: Store,
     p: ChangeProposal,
     *,
-    provider: str,
-    model: str,
+    provider: str | None = None,
+    model: str | None = None,
+    models: Sequence[tuple[str, str]] = (),
     now: datetime | None = None,
     exams: Mapping[Domain, Any] | None = None,
 ) -> tuple[list[str], list[Domain]]:
     """(exam result ids that switch the proposal's domains on, domains not switched on).
 
-    A domain counts when its exam standing for ``model`` passes (every full run on the
-    current exam pooled, :mod:`questionme.exams.standing`) and its newest counted run is
-    within :data:`EXAM_FRESHNESS`. ``exams`` defaults to the installed packs' exams."""
+    A domain counts when its exam standing passes (every full run on the current exam
+    pooled, :mod:`questionme.exams.standing`) with its newest counted run within
+    :data:`EXAM_FRESHNESS`, for ``provider``/``model`` and each of ``models`` (every model
+    reviews use). ``exams`` defaults to the installed packs' exams."""
     from questionme.exams.standing import builtin_exams, standing
 
     now = now or utcnow()
     current = builtin_exams() if exams is None else exams
-    rows = list(store.exam_results.find(provider=provider))
+    first: list[tuple[str, str]] = [(provider, model)] if provider and model else []
+    wanted: list[tuple[str, str]] = list(dict.fromkeys([*first, *models]))
+    if not wanted:
+        raise ValueError("exam_gate needs a model")
+    rows = {pv: list(store.exam_results.find(provider=pv)) for pv in {pv for pv, _ in wanted}}
 
     def fresh(d: Domain) -> list[str] | None:
-        s = standing(rows, d, model, exam=current.get(d))
-        if s.passed and s.latest is not None and now - s.latest <= EXAM_FRESHNESS:
-            return list(s.result_ids)
-        return None
+        ids: list[str] = []
+        for pv, m in wanted:
+            s = standing(rows[pv], d, m, exam=current.get(d))
+            if not (s.passed and s.latest is not None and now - s.latest <= EXAM_FRESHNESS):
+                return None
+            ids += s.result_ids
+        return ids
 
     if not p.domains:
         # No domain to examine: some domain must be switched on by a recent run.
-        for d in sorted({r.domain for r in rows}, key=lambda d: d.value):
+        taken = {r.domain for found in rows.values() for r in found}
+        for d in sorted(taken, key=lambda d: d.value):
             ids = fresh(d)
             if ids:
                 return ids, []
@@ -504,8 +514,11 @@ def rebuild_overrides(store: Store, *, without: str | None = None) -> Overrides:
 def apply_approved(
     store: Store, *, provider: str | None = None, model: str | None = None, base: Path | None = None
 ) -> list[ChangeProposal]:
-    """Apply every approved (or blocked) proposal whose exams have passed."""
-    if provider is None or model is None:
+    """Apply every approved (or blocked) proposal whose exams have passed, on every model
+    reviews use (``provider``/``model`` replaces them)."""
+    if provider is not None and model is not None:
+        models = [(provider, model)]
+    else:
         from questionme.config.settings import load_settings
 
         settings = load_settings()
@@ -513,9 +526,8 @@ def apply_approved(
             raise LearningError(
                 tr("no model is configured, so exams cannot gate a change; run `questionme setup`")
             )
-        # Exams examine the review model (``step_models["review"]``, else the default).
-        choice = settings.model_for("review")
-        provider, model = choice.provider.value, choice.model
+        # Exams examine every model a review uses (``step_models``, else the default).
+        models = [(c.provider.value, c.model) for c in settings.review_models()]
     from questionme.exams.standing import builtin_exams
 
     out: list[ChangeProposal] = []
@@ -525,14 +537,14 @@ def apply_approved(
     for p in store.proposals.find(
         status=[ProposalStatus.APPROVED.value, ProposalStatus.BLOCKED.value], order_by="created_at"
     ):
-        exam_ids, missing = exam_gate(store, p, provider=provider, model=model, exams=exams)
+        exam_ids, missing = exam_gate(store, p, models=models, exams=exams)
         now = utcnow()
         if missing:
             note = tr(
                 "waiting for passing exams on {domains} for {model}: run `questionme exams run` "
                 "for those domains",
                 domains=list_sep().join(d.value for d in missing),  # ids: what exams take
-                model=model,
+                model=list_sep().join(m for _, m in models),
             )
             out.append(
                 store.proposals.update(

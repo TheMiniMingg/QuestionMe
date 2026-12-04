@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from questionme.i18n import N_, item_sep, labelled, tr
+from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 
 
 def register(app: typer.Typer) -> None:
@@ -364,7 +364,7 @@ def costs(
     from datetime import UTC, datetime, timedelta
 
     from questionme.models.client import month_start
-    from questionme.models.costs import spend_by_model, total
+    from questionme.models.costs import spend_by_model, spend_by_purpose, total
     from questionme.schemas import utcnow
     from questionme.store import Store
 
@@ -408,6 +408,15 @@ def costs(
                     usd=f"${line.cost_usd:.4f}",
                 )
                 + est
+            )
+        steps = spend_by_purpose(store, since=since, until=until, review_id=review)
+        if len(steps) > 1:
+            typer.echo(
+                "  "
+                + tr(
+                    "by step: {steps} (`questionme models` gives a step a cheaper model)",
+                    steps=list_sep().join(f"{p.purpose} ${p.cost_usd:.4f}" for p in steps.values()),
+                )
             )
         if recent:
             calls = (

@@ -10,7 +10,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -152,9 +152,10 @@ def brew_can_install_notifier() -> bool:
 
 
 def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
-    """The exams that have not switched their topic on for the review model yet (never
-    taken, taken only on an earlier version of the exam, or below the pass mark): pack id
-    to its number of questions (empty: nothing to do)."""
+    """The exams that have not switched their topic on for every model a review uses yet
+    (never taken, taken only on an earlier version of the exam, or below the pass mark):
+    pack id to the number of questions all those models still have to answer (empty:
+    nothing to do)."""
     from questionme.exams.framework import PackExam
     from questionme.exams.standing import current_exams, on_for
     from questionme.packs.loader import load_packs
@@ -162,21 +163,27 @@ def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
 
     if settings.default_model is None:
         return {}
-    choice = settings.model_for("review")
-    if choice.provider.value == "mock":
+    choices = [c for c in settings.review_models() if c.provider.value != "mock"]
+    if not choices:
         return {}
     packs = [p for p in load_packs() if isinstance(p.exam(), PackExam)]
     exams = current_exams(packs)
+    todo: dict[str, int] = {}
     with Store.open(base) as store:
-        on = on_for(store, choice.provider.value, choice.model, exams)
-    return {p.id: exams[p.domain].items_per_run for p in packs if p.domain not in on}
+        for choice in choices:
+            on = on_for(store, choice.provider.value, choice.model, exams)
+            for p in packs:
+                if p.domain not in on:
+                    todo[p.id] = todo.get(p.id, 0) + exams[p.domain].items_per_run
+    return {p.id: todo[p.id] for p in packs if p.id in todo}
 
 
-def start_exams_in_background(packs: Iterable[str], base: Path | None = None) -> StepResult:
-    """``questionme exams run --yes <packs>`` in the background; its output goes to the logs.
+def start_exams_in_background(base: Path | None = None) -> StepResult:
+    """``questionme exams run --yes`` in the background; its output goes to the logs.
 
-    Only ``packs`` (the exams not passed yet) are taken: running setup again must not pay
-    for every exam the model has already passed."""
+    Without pack ids it takes only the exams not passed yet, for each model a review uses
+    (:func:`exams_to_take` lists them): running setup again must not pay for an exam a model
+    has already passed, and pack ids would make every model take them."""
     from questionme.config.paths import data_dir
     from questionme.onboarding.install import questionme_argv
 
@@ -185,7 +192,7 @@ def start_exams_in_background(packs: Iterable[str], base: Path | None = None) ->
     log_path = logs / "exams.log"
     with open(log_path, "a", encoding="utf-8") as log:
         subprocess.Popen(  # noqa: S603 - our own program, fixed arguments
-            [*questionme_argv(), "exams", "run", "--yes", *packs],
+            [*questionme_argv(), "exams", "run", "--yes"],
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,

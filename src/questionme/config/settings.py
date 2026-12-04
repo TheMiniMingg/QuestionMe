@@ -102,6 +102,27 @@ class ModelChoice(QMModel):
     provider: ProviderKind
     model: str = Field(min_length=1, max_length=200)
 
+    @property
+    def label(self) -> str:
+        return f"{self.provider.value} {self.model}"
+
+
+#: The model steps of a review, in the order a review runs them, with what each does. Each
+#: can have its own model (``step_models["review:<step>"]``); the rest use the review model.
+REVIEW_STEPS: dict[str, str] = {
+    "frame": N_("reads the target and maps what it claims"),
+    "select_checks": N_("picks which knowledge-pack checks apply"),
+    "hypothesize": N_("proposes what could be wrong or assumed"),
+    "investigate": N_("plans the read-only lookups that test each concern"),
+    "extract_facts": N_("pulls the numbers a pack check needs from what was read"),
+    "evaluate": N_("judges whether the evidence settles a concern"),
+    "ask": N_("writes the questions"),
+    "self_answer": N_("checks whether QuestionMe could answer a question itself"),
+    "sharpen": N_("rewrites a vague question to name what is involved"),
+    "clarify": N_("words a question when the target itself is unclear"),
+}
+REVIEW_STEP_PREFIX = "review:"
+
 
 class ProviderConfig(QMModel):
     base_url: str | None = Field(default=None, max_length=500)
@@ -224,8 +245,10 @@ class Settings(QMModel):
     format_version: int = SETTINGS_FORMAT_VERSION
     default_model: ModelChoice | None = None
     step_models: dict[str, ModelChoice] = Field(default_factory=dict)
-    """Model per step, keyed by request purpose or a purpose prefix ending in ``:``
-    (``exam:`` matches ``exam:derivatives``). The longest match wins."""
+    """Model per step. ``review`` is the model for every step of a review, and
+    ``review:<step>`` (a name from :data:`REVIEW_STEPS`) one step's own. Other keys are a
+    request purpose or a purpose prefix ending in ``:`` (``setup:`` matches
+    ``setup:check``); the longest match wins. Exams examine every model a review uses."""
     providers: dict[ProviderKind, ProviderConfig] = Field(default_factory=dict)
     spend: SpendCaps = Field(default_factory=SpendCaps)
     prices: list[PriceOverride] = Field(default_factory=list)
@@ -286,6 +309,20 @@ class Settings(QMModel):
     def _valid_thresholds(cls, value: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
         return clean_thresholds(value, "thresholds")
 
+    @field_validator("step_models")
+    @classmethod
+    def _known_review_steps(cls, value: dict[str, ModelChoice]) -> dict[str, ModelChoice]:
+        # A misspelt step would silently use the review model, so it is refused.
+        for key in value:
+            if key.startswith(REVIEW_STEP_PREFIX) and (
+                key.removeprefix(REVIEW_STEP_PREFIX) not in REVIEW_STEPS
+            ):
+                raise ValueError(
+                    f"step_models: {key!r} names no review step; the steps are "
+                    + ", ".join(REVIEW_STEP_PREFIX + s for s in REVIEW_STEPS)
+                )
+        return value
+
     @field_validator("connectors")
     @classmethod
     def _valid_connectors(cls, value: dict[str, Any]) -> dict[str, Any]:
@@ -334,6 +371,25 @@ class Settings(QMModel):
         if self.default_model is None:
             raise SettingsError(tr("No model is configured. Run `questionme setup`."))
         return self.default_model
+
+    def review_model_for(self, step: str) -> ModelChoice:
+        """The model one review step uses: its own (``review:<step>``), else the review
+        model (``review``, else the default)."""
+        own = self.step_models.get(REVIEW_STEP_PREFIX + step)
+        return own if own is not None else self.model_for("review")
+
+    def review_models(self) -> list[ModelChoice]:
+        """Every model a review uses, the one most steps use first. Each must pass a topic's
+        exam for reviews to inspect that topic."""
+        counts: dict[tuple[ProviderKind, str], int] = {}
+        choices: dict[tuple[ProviderKind, str], ModelChoice] = {}
+        for step in REVIEW_STEPS:
+            choice = self.review_model_for(step)
+            key = (choice.provider, choice.model)
+            counts[key] = counts.get(key, 0) + 1
+            choices.setdefault(key, choice)
+        order = sorted(counts, key=lambda k: -counts[k])  # stable: ties keep step order
+        return [choices[k] for k in order]
 
     def source_policy(self, source: str) -> SourcePolicy:
         best: tuple[int, SourcePolicy] | None = None

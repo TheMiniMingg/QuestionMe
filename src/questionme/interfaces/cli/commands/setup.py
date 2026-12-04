@@ -994,7 +994,7 @@ def _background_steps(
                 default=True,
             )
         if take:
-            results.append(steps.start_exams_in_background(todo, base))
+            results.append(steps.start_exams_in_background(base))
         else:
             results.append(
                 steps.StepResult("Exams", False, tr("not taken yet: `questionme exams run`"))

@@ -23,7 +23,7 @@ from typing import Any
 
 from questionme.config.priorities import Priority
 from questionme.config.secrets import SecretStore
-from questionme.config.settings import ProviderKind, Settings
+from questionme.config.settings import REVIEW_STEPS, ProviderKind, Settings
 from questionme.connectors.base import (
     AccessDeniedError,
     Connector,
@@ -38,7 +38,7 @@ from questionme.models.client import ModelClient as Gateway
 from questionme.packs.base import Pack
 from questionme.review.base import HypothesisGenerator
 from questionme.review.budget import BudgetMeter
-from questionme.review.llm import ModelClient
+from questionme.review.llm import ModelClient, StepRoute
 from questionme.review.loop import ExamPolicy, LoopSettings, ReviewEngine
 from questionme.review.packs import PackCheckGenerator, PackEvaluator, PackIndex, RoutingEvaluator
 from questionme.review.steps import (
@@ -80,6 +80,9 @@ class EngineConfig:
     spend caps and source policies apply and it writes the cost records."""
     provider_kind: ProviderKind | None = None
     """Which configured provider ``provider`` is (needed with ``gateway``)."""
+    step_routes: Mapping[str, StepRoute] = field(default_factory=dict)
+    """Steps with a model of their own (``review:<step>`` in ``step_models``), keyed by step.
+    Every model the review uses must pass a topic's exam for the topic to be inspected."""
     memory: bool = True
     """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
     priorities: Sequence[Priority] = ()
@@ -104,14 +107,19 @@ def build_engine(
     allowed: Callable[[Sequence[str]], bool] | None = None
     carried: set[str] = set()  # sources of content carried from earlier reviews
     if config.gateway is not None:
-        if config.provider_kind is None:
-            raise ValueError("EngineConfig.gateway needs provider_kind")
-        gateway, kind = config.gateway, config.provider_kind
+        if config.provider_kind is None or any(
+            r.provider_kind is None for r in config.step_routes.values()
+        ):
+            raise ValueError("EngineConfig.gateway needs provider_kind on every model")
+        gateway = config.gateway
+        # What one step reads can reach every later step's prompt, so content is read only
+        # when every model this review uses may see it.
+        kinds = {config.provider_kind, *(r.provider_kind for r in config.step_routes.values())}
 
-        # Content a source policy keeps from this model is never read, so it can never end
+        # Content a source policy keeps from these models is never read, so it can never end
         # up in a prompt; the gateway still checks every call as a second line.
         def _allowed(srcs: Sequence[str]) -> bool:
-            return gateway.sources_allowed(kind, srcs)
+            return all(gateway.sources_allowed(k, srcs) for k in kinds if k is not None)
 
         allowed = _allowed
         connectors = [PolicyGuard(c, _allowed) for c in connectors]
@@ -134,6 +142,7 @@ def build_engine(
         gateway=config.gateway,
         provider_kind=config.provider_kind,
         sources=lambda: [*target_sources, *sources_read(toolbox), *sorted(carried)],
+        routes=config.step_routes,
     )
     index = PackIndex(config.packs)
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
@@ -183,13 +192,7 @@ def build_engine(
         self_answer=ModelSelfAnswerCheck(client, toolbox),
         sharpener=ModelSharpener(client, language=config.question_language),
         clarifier=ModelClarifier(client, language=config.question_language),
-        exam_policy=ExamPolicy(
-            store,
-            config.provider.name,
-            config.model,
-            required=config.require_exams,
-            packs=config.packs,
-        ),
+        exam_policy=_exam_policy(store, config),
         tool_fact_gaps=pack_eval.tool_fact_gaps,
         settings=config.settings,
         cancel_event=cancel_event,
@@ -197,6 +200,30 @@ def build_engine(
         memory=memory,
         priorities=config.priorities,
         question_style=config.question_style,
+    )
+
+
+def review_models(config: EngineConfig) -> list[tuple[str, str]]:
+    """(provider name, model) of every model a review with ``config`` calls."""
+    used: list[tuple[str, str]] = []
+    if any(step not in config.step_routes for step in REVIEW_STEPS):
+        used.append((config.provider.name, config.model))
+    for route in config.step_routes.values():
+        if (route.provider.name, route.model) not in used:
+            used.append((route.provider.name, route.model))
+    return used
+
+
+def _exam_policy(store: Store, config: EngineConfig) -> ExamPolicy:
+    """Topics are inspected only when every model the review uses passed their exam."""
+    (provider, model), *also = review_models(config)
+    return ExamPolicy(
+        store,
+        provider,
+        model,
+        also=also,
+        required=config.require_exams,
+        packs=config.packs,
     )
 
 
@@ -311,6 +338,11 @@ def default_engine_factory(
     choice = settings.model_for("review")
     secrets = SecretStore()
     gateway = _shared_gateway(store, settings, lambda: build_client(store, settings, secrets))
+    routes = {
+        step: StepRoute(gateway.provider(own.provider), own.model, own.provider)
+        for step in REVIEW_STEPS
+        if (own := settings.review_model_for(step)) != choice
+    }
     connectors: list[Connector] = list(
         build_registry(settings.connector_settings(), secrets=secrets.lookup).connectors
     )
@@ -328,6 +360,7 @@ def default_engine_factory(
             sandbox=sandbox,
             gateway=gateway,
             provider_kind=choice.provider,
+            step_routes=routes,
             model_code=settings.sandbox.model_code,
             priorities=settings.priorities,
             question_language=settings.display.questions_in(),
