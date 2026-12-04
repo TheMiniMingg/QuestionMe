@@ -22,8 +22,9 @@ uv tool install git+https://github.com/TheMiniMingg/QuestionMe   # installs `que
 ```
 
 To pin a release, add its tag, for example
-`git+https://github.com/TheMiniMingg/QuestionMe@v0.1.1`. Tags before `v0.1.1` predate the
-second full audit's fixes.
+`git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2`. Use `v0.1.2` or later with Claude:
+earlier versions send review steps a schema the Anthropic API refuses (see
+[sweep 4](docs/audits/sweep-4.md)).
 
 For development, clone it instead:
 

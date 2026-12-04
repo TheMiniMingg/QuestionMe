@@ -494,3 +494,20 @@ def test_float_scan() -> None:
     assert out.float_equality_comparisons == 2
     assert [f.line for f in out.findings] == [1, 4]
     assert out.tolerant_comparisons == 1
+
+
+def test_drawdown_refuses_levels_sent_as_returns() -> None:
+    """An equity curve near 1.0 sent as returns (the default kind) used to give a finite,
+    plausible and wrong drawdown."""
+    from questionme.calc._framework import CalcError
+
+    dd = registry().get("risk.drawdown")
+    curve = [1.0, 1.02, 0.97, 1.05, 0.9, 1.1]
+    with pytest.raises(CalcError, match="kind='equity'"):
+        dd({"values": curve})
+    with pytest.raises(CalcError, match="below -100%"):
+        dd({"values": [0.1, -1.5]})
+    as_equity = dd({"values": curve, "kind": "equity"})
+    assert as_equity.model_dump()["max_drawdown"] == pytest.approx(1 - 0.9 / 1.05)
+    as_returns = dd({"values": [0.02, -0.05, 0.08]})
+    assert as_returns.model_dump()["max_drawdown"] == pytest.approx(0.05)

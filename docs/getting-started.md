@@ -29,7 +29,7 @@ itself, usually just your model key, and then:
 - installs the background scheduler (morning digest, Top Picks follow-ups, sweeps);
 - on macOS, offers to install `terminal-notifier` so a notification click opens your
   questions;
-- offers to take the exams in the background (see step 3);
+- offers to take the exams in the background (see step 2);
 - ends with a health check.
 
 Run it again whenever you like: every step notices what is already done. No data-source
@@ -45,7 +45,7 @@ questionme doctor --online   # also makes one read from Mingstreet
 To try the plumbing offline with no key at all, use `questionme setup --yes --provider
 mock`. The mock model asks nothing useful; it is there for tests and demos.
 
-## 3. Run the exams
+## 2. Run the exams
 
 ```sh
 questionme exams        # which domains your model has passed
@@ -59,7 +59,7 @@ inputs, and reading what comes out. Results are saved per exact model version, s
 models means taking them again. You can run a subset: `questionme exams run own_process
 portfolio_risk`.
 
-## 4. Copy an example
+## 3. Copy an example
 
 ```sh
 questionme examples                          # list them
@@ -75,7 +75,7 @@ questionme examples copy trade-journal ~/qm-examples/trade-journal
 `copy` copies only the project files (the answer key stays behind), lets QuestionMe read
 the new folder, and prints the exact review command for it.
 
-## 5. Review it
+## 4. Review it
 
 Paste the command `copy` printed. For the journal it looks like:
 
@@ -92,7 +92,7 @@ prints two lists: **findings** it settled itself (nothing for you to answer) and
 and why the tools could not settle it. The coverage line at the end lists domains that
 were not inspected because their exam has not been passed.
 
-## 6. Compare with the answer key
+## 5. Compare with the answer key
 
 ```sh
 questionme examples answers trade-journal
@@ -102,7 +102,7 @@ Each planted issue names the pack check that covers it (for example `FIN-OP-001`
 overrides that cluster after losses). A good review finds most of them as findings or
 questions. The backtest example also runs on its own: `python backtest.py` in the copy.
 
-## 7. Respond
+## 6. Respond
 
 The quickest ways, in order:
 
@@ -138,4 +138,5 @@ model gives fewer, narrower reviews rather than wrong ones.
 These have not been measured yet: the first real exam runs happen on macOS with a real
 key, and this table will then list each model's pass rate per domain. Until then, run
 `questionme exams run` with the model you want and use `questionme exams` to see which
-domains it switched on. Not every domain has an exam yet; a domain without one stays off.
+domains it switched on. Every domain has an exam; a domain whose exam the model has not
+passed stays off.

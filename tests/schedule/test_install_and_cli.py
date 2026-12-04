@@ -79,9 +79,24 @@ def test_the_launchd_agent_runs_the_tick_every_five_minutes_and_holds_no_secret(
 
 
 def test_a_failed_launchctl_is_reported(tmp_path: Path) -> None:
-    result = install(home=tmp_path, run=FakeRun(returncode=5), platform="darwin")
+    run = FakeRun(returncode=5)
+    waits: list[float] = []
+    result = install(home=tmp_path, run=run, platform="darwin", sleep=waits.append)
     assert not result.loaded
     assert "fake failure" in result.message
+    assert [c[1] for c in run.calls].count("bootstrap") == 3  # retried, then reported
+    assert len(waits) == 2
+
+
+def test_a_bootstrap_racing_the_old_copys_removal_is_retried(tmp_path: Path) -> None:
+    """Running setup again: bootout returns before launchd has let go of the old agent."""
+    answers = iter([0, 5, 0])  # bootout, a first bootstrap that races it, then success
+
+    def run(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(list(argv), next(answers), "", "5: Input/output error")
+
+    result = install(home=tmp_path, run=run, platform="darwin", sleep=lambda _s: None)
+    assert result.loaded
 
 
 def test_the_systemd_timer_catches_up_after_sleep_and_holds_no_secret(

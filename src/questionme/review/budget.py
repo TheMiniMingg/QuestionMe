@@ -50,6 +50,7 @@ class BudgetMeter:
         self.tool_calls = 0
         self.cost_usd = Decimal(0)
         self.halted: str | None = None
+        self.investigation_stopped: str | None = None
         self.ask_reserve = ask_reserve
 
     def usage(self) -> BudgetUsage:
@@ -68,6 +69,11 @@ class BudgetMeter:
         cap from the user's settings)."""
         self.halted = reason
 
+    def stop_investigating(self, reason: str) -> None:
+        """Stop investigating but still allow the calls that write and screen questions
+        (the review's own cap refused a call: what is left may still fit a smaller one)."""
+        self.investigation_stopped = reason
+
     def ensure_available(self) -> None:
         """Raise :class:`BudgetExhaustedError` if any limit is already reached."""
         usage = self.usage()
@@ -78,7 +84,7 @@ class BudgetMeter:
     def loop_exhausted(self) -> bool:
         """True once the loop should stop investigating: the budget is spent, or only the
         share kept for asking (:data:`ASK_RESERVE` of the seconds and dollars) is left."""
-        if self.exhausted:
+        if self.exhausted or self.investigation_stopped is not None:
             return True
         usage = self.usage()
         keep = 1 - self.ask_reserve

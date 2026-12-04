@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from questionme.models.structured import decode_json_text
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats import get_handler, handlers
 from questionme.review.untrusted import clean
@@ -29,7 +30,14 @@ class PresentationOut(BaseModel):
     mark_note: str = ""
     """What the marker points at, in a few words."""
     request: JSONValue = Field(default_factory=dict)
-    """Checked by the format's handler, so a malformed request drops only this presentation."""
+    """Checked by the format's handler, so a malformed request drops only this presentation.
+    Providers that cannot take a free-form object in structured output (Anthropic) ask for
+    it as JSON text, which is decoded here."""
+
+    @field_validator("request", mode="before")
+    @classmethod
+    def _decode_json_text(cls, v: Any) -> Any:
+        return decode_json_text(v)
 
     @field_validator("format", "title", "mark_note", mode="before")
     @classmethod
