@@ -44,3 +44,9 @@ was rebased on it and `app-state` now reads `mingstreet.offered()` directly.
 | 5 | The Health tab shows doctor's fixes as Terminal commands with no hint that the app has buttons for them. | Low | A line under it says which tab does each. |
 | 6 | `app-state --full`'s help and `app-sign-in`'s help named Mingstreet, reachable with `--help`. | Low | Worded without it. |
 | 7 | The questions window handed every link that left the page to macOS to open. A browser refuses `file:` links from the page and asks before opening other apps; the app opened them, so a link to a file in a reviewed repository (a `.command` script, say) would have run it. | High | Only web pages, mail and the two editor links open; a local file is shown in the Finder, never opened; anything else is ignored (`ExternalLink`, with tests). |
+
+## Round 3
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | With bytecode compiled at install, the page still took 35.8 s to print its link in CI: Python's HTTP server looks up the host's full name when it binds (`socket.getfqdn`), which can wait on the network. The same wait hit `questionme open` and `questionme web` in Terminal. | High | The page's server skips the lookup (it never used the name); a test fails if it is called. |

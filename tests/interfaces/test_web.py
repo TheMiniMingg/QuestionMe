@@ -327,3 +327,23 @@ def test_web_on_a_taken_port_is_a_message_not_a_traceback() -> None:
     assert result.exit_code == 2, result.output
     assert f"Cannot listen on port {port}" in result.output
     assert not isinstance(result.exception, OSError)
+
+
+def test_starting_the_page_never_looks_up_the_host_name(monkeypatch) -> None:
+    # http.server looks up the host's full name when it binds, which took over 30 s on a
+    # new Mac in CI; the page has no use for it (macOS app audit, round 3).
+    import socket
+
+    from questionme.interfaces.web import make_server
+
+    def slow_lookup(*args: object) -> str:
+        raise AssertionError("socket.getfqdn was called")
+
+    monkeypatch.setattr(socket, "getfqdn", slow_lookup)
+    server, _app, url = make_server("127.0.0.1", 0)
+    try:
+        assert url.startswith(f"http://127.0.0.1:{server.server_address[1]}/login?t=")
+        assert server.server_name == "127.0.0.1"
+        assert server.server_port == server.server_address[1]
+    finally:
+        server.server_close()

@@ -132,6 +132,15 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - name: Screens in the log (TEMPORARY, for the audit; removed before merging)
+        if: github.event_name == 'pull_request'
+        run: |
+          (cd "$RUNNER_TEMP" && zip -qr screens.zip screens)
+          echo "::group::screens.zip as base64"
+          echo "BEGIN-SCREENS"
+          base64 -b 76 -i "$RUNNER_TEMP/screens.zip"
+          echo "END-SCREENS"
+          echo "::endgroup::"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg

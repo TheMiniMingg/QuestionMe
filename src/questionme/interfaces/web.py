@@ -25,6 +25,7 @@ import json
 import os
 import re
 import secrets
+import socketserver
 import threading
 import time
 from collections.abc import Callable
@@ -1110,12 +1111,23 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
     return Handler
 
 
+class _LoopbackServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # HTTPServer.server_bind asks for the host's full name (socket.getfqdn), a lookup
+        # that took over 30 s on a new Mac in CI before the page could print its link. The
+        # page never uses that name, so the address stands in for it.
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = int(port)
+
+
 def make_server(host: str = "127.0.0.1", port: int = 0, app: WebApp | None = None):
     """A server bound to a loopback address only. Returns (server, app, login URL)."""
     if not ipaddress.ip_address(host).is_loopback:
         raise ValueError(tr("the web page only listens on this computer (a loopback address)"))
     app = app or WebApp()
-    server = ThreadingHTTPServer((host, port), make_handler(app, set()))
+    server = _LoopbackServer((host, port), make_handler(app, set()))
     real_port = server.server_address[1]
     hosts = {f"{host}:{real_port}"}
     if host == "127.0.0.1":
