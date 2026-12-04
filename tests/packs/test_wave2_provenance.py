@@ -7,6 +7,8 @@ calculation instead of asking a model to read them out of evidence text.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from questionme.calc import functions_for
@@ -42,7 +44,7 @@ CALC_FACTS = {
     "FIN-OP-001": ["overrides_total", "override_rate_ratio", "overrides_only_after_losses"],
     "FIN-OP-002": ["overrides_total", "overrides_with_counterfactual"],
     "FIN-OP-003": ["overrides_with_counterfactual", "value_added_upper"],
-    "FIN-OP-004": ["reviews_total", "reviews_following_outcome_share"],
+    "FIN-OP-004": ["reviews_disagreeing", "reviews_following_outcome_share"],
     "FIN-OP-008": ["n_needed"],
     "FIN-OP-009": ["turnover_change_ratio", "cost_share_of_gross"],
     "FIN-OP-011": ["n", "base_rate", "upper"],
@@ -73,6 +75,28 @@ def test_every_trigger_says_where_its_thresholds_come_from(pid: str) -> None:
         basis = check.trigger_basis
         assert basis, f"{check.id} has no trigger basis"
         assert basis.startswith(DESIGN_CHOICE) or check.basis_citations, check.id
+
+
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:e-?\d+)?(?![\w.])")
+
+
+@pytest.mark.parametrize("pid", WAVE2)
+def test_every_trigger_number_appears_in_its_basis(pid: str) -> None:
+    """Each number in a trigger (other than 0 and 1) is written in its basis as it is in the
+    trigger, so a reader can match each threshold to its reason (the wave 1 rule)."""
+    for check in PACKS[pid].checks():
+        unexplained = [
+            n
+            for n in NUMBER.findall(check.trigger.source)
+            if n not in {"0", "1"} and n not in check.trigger_basis
+        ]
+        assert unexplained == [], f"{check.id}: thresholds {unexplained} are not in its basis"
+
+
+@pytest.mark.parametrize("pid", WAVE2)
+def test_basis_citations_are_listed_on_the_check(pid: str) -> None:
+    for check in PACKS[pid].checks():
+        assert check.basis_citations <= set(check.sources), check.id
 
 
 def test_calc_facts_come_from_the_checks_own_calculations() -> None:

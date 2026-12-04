@@ -1,10 +1,10 @@
 id = "FIN-FI-002"
 title = "Modified duration used for a callable or mortgage bond"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["duration_convexity_and_options"]
-sources = ["fabozzi-2021", "tuckman-serrat-2022"]
+sources = ["fabozzi-2021", "tuckman-serrat-2022", "cfa-bonds-embedded-options", "occ-handbook-interest-rate-risk-2020"]
 
 [applies_when]
 text = "A bond, fund or model holds securities whose cash flows change with rates (callable bonds, mortgage-backed securities)."

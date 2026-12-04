@@ -1,10 +1,10 @@
 id = "FIN-SW-008"
 title = "Untrusted input reaches a code-running call"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["secrets_access_and_input"]
-sources = ["owasp-top10-2021", "python-pickle-docs"]
+sources = ["owasp-top10-2025", "cwe-89", "python-pickle-docs"]
 
 [applies_when]
 text = "The target handles input from outside (web pages, feeds, files, users, model output) and has calls that interpret text as code or commands."

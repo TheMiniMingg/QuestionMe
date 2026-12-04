@@ -1,10 +1,10 @@
 id = "FIN-FI-011"
 title = "Carry and roll-down presented as expected return"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["rates_and_curves"]
-sources = ["tuckman-serrat-2022", "fama-bliss-1987", "campbell-shiller-1991"]
+sources = ["campbell-shiller-1991", "cochrane-piazzesi-2002", "fama-bliss-1987"]
 
 [applies_when]
 text = "A bond or rate position is justified by its yield, carry or roll-down over a holding period."

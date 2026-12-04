@@ -1,10 +1,10 @@
 id = "FIN-MA-004"
 title = "Reserve drains from Treasury cash or the Fed's balance sheet ignored"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["policy_and_liquidity"]
-sources = ["fed-h41", "copeland-duffie-yang-2021"]
+sources = ["fed-h41", "copeland-duffie-yang-2025", "frbny-reserve-management-purchases-2026", "fed-implementation-note-2025-12", "fed-mpr-2026-07"]
 
 [applies_when]
 text = "A view on short-term funding, repo, bank stocks or broad risk appetite over the coming weeks or months."
@@ -33,14 +33,14 @@ calcs = ["net_liquidity"]
 [trigger]
 expr = "not liquidity_considered and abs(reserve_change_share) > 0.05"
 text = "Reserves are set to move by more than 5% over the horizon and the view does not mention it."
-basis = "Design choice: a reserve change of more than 5% over the horizon is large enough to be worth stating in a rates or liquidity view."
+basis = "Design choice: a reserve change of more than 5% (0.05) over the horizon is large enough to be worth stating in a rates or liquidity view."
 
 [finding]
 pattern = "Projected change in reserves over the horizon: {reserve_change_share}. Liquidity addressed: {liquidity_considered}."
 
 [question]
 pattern = "Does the view hold if this drain (or injection) of reserves happens on schedule?"
-why_it_matters = "Rebuilding Treasury cash or shrinking the Fed's balance sheet drains reserves without any rate change; in September 2019 that was enough to spike repo rates."
+why_it_matters = "Rebuilding Treasury cash, and balance-sheet runoff when the Fed is shrinking, drains reserves without any rate change; in September 2019 that was enough to spike repo rates. Runoff ended on 1 December 2025 and since then the Fed has bought Treasury bills to keep reserves ample, so check the pace of those purchases against expected moves in Treasury cash."
 
 [resolving_evidence]
 text = "A reserves projection over the horizon and the view restated with it."

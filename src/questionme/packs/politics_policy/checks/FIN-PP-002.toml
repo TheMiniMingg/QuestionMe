@@ -1,6 +1,6 @@
 id = "FIN-PP-002"
 title = "A political outcome treated as certain"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["elections_and_event_odds"]
@@ -39,7 +39,7 @@ calcs = ["event_scenarios"]
 [trigger]
 expr = "position_assumes_outcome and outcome_probability < 0.8 and loss_if_wrong_share > 0.02"
 text = "The plan relies on an outcome that is far from certain, and losing would cost more than 2% of the account."
-basis = "Design choice: an outcome less than 80% likely, with more than 2% of the account lost if it goes the other way."
+basis = "Design choice: an outcome less than 80% (0.8) likely, with more than 2% (0.02) of the account lost if it goes the other way."
 
 [finding]
 pattern = "Probability of the needed outcome: {outcome_probability}. Plan has no case for the other outcome: {position_assumes_outcome}. Loss if wrong, share of account: {loss_if_wrong_share}."

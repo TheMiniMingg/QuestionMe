@@ -1,10 +1,10 @@
 id = "FIN-SW-007"
 title = "A secret is in the code or its history"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "data_quality"
 knowledge = ["secrets_access_and_input"]
-sources = ["meli-mcniece-reaves-2019", "nist-sp-800-218"]
+sources = ["meli-mcniece-reaves-2019", "github-removing-sensitive-data"]
 
 [applies_when]
 text = "The target is a git repository, or ships files, logs or pages others can read."

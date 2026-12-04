@@ -1,6 +1,6 @@
 id = "FIN-GB-002"
 title = "A short in a crowded name"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["other_side_and_crowding"]
@@ -33,7 +33,7 @@ calcs = ["crowding_metrics"]
 [trigger]
 expr = "position_is_short and days_to_cover > 5"
 text = "The position is short a stock whose short interest would take more than five days of volume to cover."
-basis = "Design choice: more than five days to cover marks a crowded short where a squeeze can outlast a stop."
+basis = "Design choice: more than 5 days to cover marks a crowded short where a squeeze can outlast a stop."
 
 [finding]
 pattern = "Days to cover: {days_to_cover}."

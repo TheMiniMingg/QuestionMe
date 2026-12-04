@@ -1,10 +1,10 @@
 id = "FIN-SD-001"
 title = "A single component can stop a critical output"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["failure_and_redundancy"]
-sources = ["cook-1998", "aws-well-architected-reliability"]
+sources = ["aws-well-architected-reliability", "beyer-et-al-2016-sre"]
 
 [applies_when]
 text = "A system produces outputs someone relies on (signals, picks, reports, alerts, prices)."

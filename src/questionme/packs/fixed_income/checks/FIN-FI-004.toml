@@ -1,10 +1,10 @@
 id = "FIN-FI-004"
 title = "Bond prices that are evaluated, not traded, used as live"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]
-sources = ["finra-trace", "sec-2020-rule-2a-5", "bao-pan-wang-2011"]
+sources = ["finra-trace", "sec-2020-rule-2a-5", "bao-pan-wang-2011", "choi-kronlund-oh-2022"]
 
 [applies_when]
 text = "Corporate or municipal bond prices, or spreads built from them, feed a signal, mark or alert."
@@ -39,7 +39,7 @@ calcs = ["quote_staleness", "carried_value_scan"]
 [trigger]
 expr = "evaluated_price_share > 0.5 or median_days_since_trade > signal_horizon_days"
 text = "Most prices are model marks, or the bonds last traded longer ago than the signal's horizon."
-basis = "Design choice: when more than half the prices are evaluated marks, or the median bond last traded before the signal's horizon, the signal mostly measures the pricing model."
+basis = "Design choice: when more than half (0.5) the prices are evaluated marks, or the median bond last traded before the signal's horizon, the signal mostly measures the pricing model."
 
 [finding]
 pattern = "Evaluated or carried price share: {evaluated_price_share}. Median days since last trade: {median_days_since_trade}. Signal horizon in days: {signal_horizon_days}."

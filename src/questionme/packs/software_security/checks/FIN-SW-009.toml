@@ -1,10 +1,10 @@
 id = "FIN-SW-009"
 title = "Errors are caught and silently dropped"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["testing_that_tests"]
-sources = ["yuan-et-al-2014"]
+sources = ["yuan-et-al-2014", "owasp-top10-2025"]
 
 [applies_when]
 text = "The code catches exceptions or checks error results."

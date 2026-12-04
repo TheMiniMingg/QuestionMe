@@ -7,11 +7,11 @@ every exam family has a generator whose answer key comes from a tested calculati
 
 | Pack | Domain | Prefix | Checks | Exam families | Depends on |
 |---|---|---|---|---|---|
-| `portfolio_risk@0.1.0` | 5 | FIN-PR | 11 | 6 | core_reasoning, probability, derivatives, backtesting, execution, math_numerical |
-| `own_process@0.1.0` | 6 | FIN-OP | 11 | 5 | core_reasoning, probability, derivatives, backtesting, execution, math_numerical |
-| `earnings_events@0.1.0` | 7 | FIN-EE | 10 | 5 | core_reasoning, probability, derivatives, backtesting, execution |
-| `options_flow@0.1.0` | 8 | FIN-OF | 9 | 5 | core_reasoning, probability, derivatives, backtesting, execution, earnings_events |
-| `game_theory_behavior@0.1.0` | 11 | FIN-GB | 11 | 5 | core_reasoning, probability, backtesting, execution, portfolio_risk, own_process |
+| `portfolio_risk@0.2.0` | 5 | FIN-PR | 11 | 6 | core_reasoning, probability, derivatives, backtesting, execution, math_numerical |
+| `own_process@0.2.0` | 6 | FIN-OP | 11 | 5 | core_reasoning, probability, derivatives, backtesting, execution, math_numerical |
+| `earnings_events@0.2.0` | 7 | FIN-EE | 10 | 5 | core_reasoning, probability, derivatives, backtesting, execution |
+| `options_flow@0.2.0` | 8 | FIN-OF | 9 | 5 | core_reasoning, probability, derivatives, backtesting, execution, earnings_events |
+| `game_theory_behavior@0.2.0` | 11 | FIN-GB | 11 | 5 | core_reasoning, probability, backtesting, execution, portfolio_risk, own_process |
 
 ## New calculations
 
@@ -39,7 +39,7 @@ capabilities that name them:
 | `anchor_scan` | `behavior.anchor_scan` | How many stops, targets or exits sit on round numbers, on the entry price or on a salient past high, against what chance would give. |
 | `nash_equilibrium` | `game.bimatrix_2x2` | Nash equilibria of a two-player, two-action game: pure, fully mixed, and dominant strategies. |
 
-## Portfolio construction and risk management (`portfolio_risk@0.1.0`, domain 5)
+## Portfolio construction and risk management (`portfolio_risk@0.2.0`, domain 5)
 
 How a book of positions hides risk: the same bet held through several engines or accounts, total time decay nobody adds up, leveraged and inverse ETFs held as if they track a multiple, position sizes with no loss limit, drawdown limits history already broke, short-volatility tails behind steady gains, risk concentrated where capital looks spread, positions too large to exit, and leverage or net exposure nobody watches.
 
@@ -66,7 +66,7 @@ How a book of positions hides risk: the same bet held through several engines or
 | PR-EX-05 |  | Size a bet when the edge is uncertain. | `calc:kelly_fraction` |
 | PR-EX-06 |  | Add up the book's daily time decay. | `calc:book_exposure` |
 
-## Your own process (`own_process@0.1.0`, domain 6)
+## Your own process (`own_process@0.2.0`, domain 6)
 
 How a trader's own process misleads them: rules overridden after losses, overrides never scored against the rule they replaced, calls judged by outcome instead of reasoning, decisions with no forecast written first, journals edited after the fact, no exit condition at entry, confidence raised on a short streak, trading more while keeping less, rules changed after one bad result, and stated odds that run hotter than results.
 
@@ -92,7 +92,7 @@ How a trader's own process misleads them: rules overridden after losses, overrid
 | OP-EX-04 |  | Check whether stated probabilities add skill. | `calc:brier_score` |
 | OP-EX-05 |  | Separate trading more from earning more. | `calc:cost_drag` |
 
-## Earnings and corporate events (`earnings_events@0.1.0`, domain 7)
+## Earnings and corporate events (`earnings_events@0.2.0`, domain 7)
 
 How scheduled events catch positions out: earnings and other events inside a holding period that the plan never mentions, estimated dates treated as confirmed, event moves bought or sold without comparing them with history, event-day losses beyond the position limit, index rebalances and lockup expiries, ex-dividend drops, expiry-week pinning, peers' announcements, and post-earnings drift assumed without testing it after costs.
 
@@ -117,7 +117,7 @@ How scheduled events catch positions out: earnings and other events inside a hol
 | EE-EX-04 |  | Size an index change against liquidity. | `calc:supply_demand_shock` |
 | EE-EX-05 | yes | Spot early assignment risk before an ex-dividend date. | `calc:dividend_schedule` |
 
-## Options flow and dealer positioning (`options_flow@0.1.0`, domain 8)
+## Options flow and dealer positioning (`options_flow@0.2.0`, domain 8)
 
 How option flow gets misread: large prints read as buying without knowing the side, volume read as new positions when it may be closing, one leg of a spread read as a directional bet, premium or contract counts compared without delta, dealer gamma signs that rest on an unstated holder assumption, yesterday's open interest used intraday, unusual volume judged against a short baseline, put/call ratios that mix index hedges with stock bets, and flow signals traded without a test.
 
@@ -141,7 +141,7 @@ How option flow gets misread: large prints read as buying without knowing the si
 | OF-EX-04 |  | Compare two flows by delta rather than premium. | `calc:greeks` |
 | OF-EX-05 |  | Put an interval on a flow signal's hit rate. | `calc:wilson_interval` |
 
-## Game theory and behavioral finance (`game_theory_behavior@0.1.0`, domain 11)
+## Game theory and behavioral finance (`game_theory_behavior@0.2.0`, domain 11)
 
 How other traders and our own biases shape outcomes: trades that never ask who is on the other side, crowded positions others can force out, winners sold and losers held, exits anchored to the entry price or to round numbers, agreeing opinions counted as independent, risk raised to win back a loss or after a run of gains, published edges assumed to survive, plans that ignore how others will respond, and long-shot payoffs bought at prices that lose money on average.
 

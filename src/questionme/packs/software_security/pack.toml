@@ -1,6 +1,6 @@
 id = "software_security"
 name = "Software engineering and security"
-version = "0.1.0"
+version = "0.2.0"
 domain = 22
 wave = 2
 check_prefix = "FIN-SW"

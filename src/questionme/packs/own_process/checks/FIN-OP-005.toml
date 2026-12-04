@@ -1,10 +1,10 @@
 id = "FIN-OP-005"
 title = "Decisions made without a forecast written first"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["outcomes_vs_decisions", "calibration_and_overconfidence"]
-sources = ["tetlock-2015-superforecasting", "fischhoff-1975"]
+sources = ["tetlock-2015-superforecasting", "fischhoff-1975", "wu-shimojo-wang-camerer-2012"]
 
 [applies_when]
 text = "Trades or decisions are logged."
@@ -32,7 +32,7 @@ calcs = ["summary_statistics"]
 [trigger]
 expr = "decisions_total >= 5 and decisions_with_prior_forecast < 0.8 * decisions_total"
 text = "Fewer than 80% of decisions have a forecast written before entry."
-basis = "Design choice: at least five decisions, with fewer than 80% carrying a forecast written before entry."
+basis = "Design choice: at least 5 decisions, with fewer than 80% (0.8) carrying a forecast written before entry."
 
 [finding]
 pattern = "Decisions: {decisions_total}; with a forecast written before entry: {decisions_with_prior_forecast}."

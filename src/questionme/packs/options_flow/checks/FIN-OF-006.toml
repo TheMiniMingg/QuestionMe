@@ -1,10 +1,10 @@
 id = "FIN-OF-006"
 title = "Yesterday's open interest used for an intraday decision"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["volume_and_information", "dealer_positioning"]
-sources = ["hull-2021", "ni-pearson-poteshman-2005"]
+sources = ["hull-2021", "oic-general-faq", "oic-open-interest-2025"]
 
 [applies_when]
 text = "An intraday decision uses open interest, gamma levels or max-pain strikes."
@@ -32,7 +32,7 @@ calcs = ["quote_staleness", "dealer_gamma_exposure"]
 [trigger]
 expr = "decision_uses_open_interest and volume_to_open_interest > 0.5"
 text = "Today's volume is more than half of the open interest the decision relies on."
-basis = "Design choice: volume over half the open interest means the open interest figure may have changed materially by its next daily update."
+basis = "Design choice: volume over half (0.5) the open interest means the open interest figure may have changed materially by its next daily update."
 
 [finding]
 pattern = "Today's volume as a share of this morning's open interest: {volume_to_open_interest}."

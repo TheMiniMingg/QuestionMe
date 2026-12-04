@@ -1,10 +1,10 @@
 id = "FIN-FI-005"
 title = "A debt maturity wall larger than the cash to meet it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["capital_structure"]
-sources = ["he-xiong-2012", "almeida-campello-laranjeira-weisbenner-2012"]
+sources = ["he-xiong-2012", "almeida-campello-laranjeira-weisbenner-2012", "gopalan-song-yerramilli-2014"]
 
 [applies_when]
 text = "A position in a company's shares or bonds, where the company has debt maturing within two years."

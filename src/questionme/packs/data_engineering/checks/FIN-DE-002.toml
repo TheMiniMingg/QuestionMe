@@ -1,10 +1,10 @@
 id = "FIN-DE-002"
 title = "A number cannot be traced back to its source"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["lineage_and_time"]
-sources = ["buneman-khanna-tan-2001", "w3c-prov-o-2013"]
+sources = ["buneman-khanna-tan-2001", "w3c-prov-o-2013", "simmhan-plale-gannon-2005"]
 
 [applies_when]
 text = "The target shows or acts on derived numbers (scores, grades, prices, P/L, probabilities)."
@@ -39,7 +39,7 @@ pattern = "Numbers sampled: {numbers_sampled}. Without traceable lineage: {numbe
 
 [question]
 pattern = "Which of these numbers do you act on often enough that they need a full trail?"
-why_it_matters = "When a number is wrong, a missing trail turns a five-minute fix into guesswork, and nobody can show it was right either."
+why_it_matters = "When a number is wrong, a missing trail turns a quick fix into guesswork, and nobody can show it was right either."
 
 [resolving_evidence]
 text = "Each decision number stored with its inputs, code version and source times."

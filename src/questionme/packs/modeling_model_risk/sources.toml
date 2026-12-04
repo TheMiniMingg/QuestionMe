@@ -1,17 +1,18 @@
 [[source]]
-key = "sr-11-7"
+key = "sr-26-2"
 kind = "regulator"
-year = 2011
-title = "Supervisory Guidance on Model Risk Management (SR 11-7)"
-venue = "Board of Governors of the Federal Reserve System and Office of the Comptroller of the Currency"
-url = "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm"
+year = 2026
+title = "Revised Guidance on Model Risk Management (SR 26-2, superseding SR 11-7)"
+venue = "Board of Governors of the Federal Reserve System, Office of the Comptroller of the Currency and Federal Deposit Insurance Corporation, April 17, 2026"
+url = "https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf"
 
 [[source]]
 key = "pra-ss1-23"
 kind = "regulator"
 year = 2023
 title = "Model risk management principles for banks (Supervisory Statement SS1/23)"
-venue = "Bank of England, Prudential Regulation Authority"
+venue = "Bank of England, Prudential Regulation Authority; May 2023, effective 17 May 2024, updated April 2026"
+url = "https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss"
 
 [[source]]
 key = "derman-1996"
@@ -84,3 +85,118 @@ authors = ["Berkeley J. Dietvorst", "Joseph P. Simmons", "Cade Massey"]
 year = 2015
 title = "Algorithm aversion: People erroneously avoid algorithms after seeing them err"
 venue = "Journal of Experimental Psychology: General 144(1): 114-126"
+
+[[source]]
+key = "python-floating-point-tutorial"
+kind = "docs"
+year = 2026
+title = "Floating-point arithmetic: Issues and limitations (The Python Tutorial, section 15)"
+venue = "Python Software Foundation"
+url = "https://docs.python.org/3/tutorial/floatingpoint.html"
+
+[[source]]
+key = "prahl-van-swol-2017"
+kind = "paper"
+authors = ["Andrew Prahl", "Lyn Van Swol"]
+year = 2017
+title = "Understanding algorithm aversion: When is advice from automation discounted?"
+venue = "Journal of Forecasting 36(6): 691-702"
+url = "https://ideas.repec.org/a/wly/jforec/v36y2017i6p691-702.html"
+
+[[source]]
+key = "logg-minson-moore-2019"
+kind = "paper"
+authors = ["Jennifer M. Logg", "Julia A. Minson", "Don A. Moore"]
+year = 2019
+title = "Algorithm appreciation: People prefer algorithmic to human judgment"
+venue = "Organizational Behavior and Human Decision Processes 151: 90-103"
+url = "https://ideas.repec.org/a/eee/jobhdp/v151y2019icp90-103.html"
+
+[[source]]
+key = "pianosi-et-al-2016"
+kind = "paper"
+authors = ["Francesca Pianosi", "Keith Beven", "Jim Freer", "Jim W. Hall", "Jonathan Rougier", "David B. Stephenson", "Thorsten Wagener"]
+year = 2016
+title = "Sensitivity analysis of environmental models: A systematic review with practical workflow"
+venue = "Environmental Modelling & Software 79: 214-232"
+url = "https://research-information.bris.ac.uk/ws/files/67057136/1_s2.0_S1364815216300287_main.pdf"
+
+[[source]]
+key = "paternoster-et-al-1998"
+kind = "paper"
+authors = ["Raymond Paternoster", "Robert Brame", "Paul Mazerolle", "Alex Piquero"]
+year = 1998
+title = "Using the correct statistical test for the equality of regression coefficients"
+venue = "Criminology 36(4): 859-866"
+url = "https://doi.org/10.1111/j.1745-9125.1998.tb01268.x"
+
+[[source]]
+key = "stodden-et-al-2016"
+kind = "paper"
+authors = ["Victoria Stodden", "Marcia McNutt", "David H. Bailey", "Ewa Deelman", "Yolanda Gil", "Brooks Hanson", "Michael A. Heroux", "John P. A. Ioannidis", "Michela Taufer"]
+year = 2016
+title = "Enhancing reproducibility for computational methods"
+venue = "Science 354(6317): 1240-1241"
+url = "https://escholarship.org/content/qt9wh3k06p/qt9wh3k06p.pdf"
+
+[[source]]
+key = "saltelli-et-al-2019"
+kind = "paper"
+authors = ["Andrea Saltelli", "Ksenia Aleksankina", "William Becker", "Pamela Fennell", "Federico Ferretti", "Niels Holst", "Sushan Li", "Qiongli Wu"]
+year = 2019
+title = "Why so many published sensitivity analyses are false: a systematic review of sensitivity analysis practices"
+venue = "Environmental Modelling and Software 114: 29-39"
+url = "https://pure.au.dk/ws/files/193871031/1_s2.0_S1364815218302822_main.pdf"
+
+[[source]]
+key = "aqua-book-2025"
+kind = "guide"
+year = 2025
+title = "The AQuA Book: guidance on producing quality analysis for government"
+venue = "UK Government (GOV.UK), 30 July 2025"
+url = "https://www.gov.uk/guidance/the-aqua-book"
+
+[[source]]
+key = "nist-tn-1297"
+kind = "guide"
+authors = ["Barry N. Taylor", "Chris E. Kuyatt"]
+year = 1993
+title = "Guidelines for evaluating and expressing the uncertainty of NIST measurement results"
+venue = "NIST Technical Note 1297"
+url = "https://nvlpubs.nist.gov/nistpubs/Legacy/TN/nbstechnicalnote1297-1993.pdf"
+
+[[source]]
+key = "breiman-2001"
+kind = "paper"
+authors = ["Leo Breiman"]
+year = 2001
+title = "Statistical Modeling: The Two Cultures"
+venue = "Statistical Science 16(3): 199-231"
+url = "https://www.stat.cmu.edu/~ryantibs/journalclub/breiman_2001.pdf"
+
+[[source]]
+key = "beven-freer-2001"
+kind = "paper"
+authors = ["Keith J. Beven", "Jim E. Freer"]
+year = 2001
+title = "Equifinality, data assimilation, and uncertainty estimation in mechanistic modelling of complex environmental systems using the GLUE methodology"
+venue = "Journal of Hydrology 249(1-4): 11-29"
+url = "https://eprints.lancs.ac.uk/id/eprint/2083/"
+
+[[source]]
+key = "marx-calmon-ustun-2020"
+kind = "paper"
+authors = ["Charles T. Marx", "Flavio du Pin Calmon", "Berk Ustun"]
+year = 2020
+title = "Predictive Multiplicity in Classification"
+venue = "arXiv:1909.06677"
+url = "https://arxiv.org/abs/1909.06677"
+
+[[source]]
+key = "clogg-petkova-haritou-1995"
+kind = "paper"
+authors = ["Clifford C. Clogg", "Eva Petkova", "Adamantios Haritou"]
+year = 1995
+title = "Statistical Methods for Comparing Regression Coefficients Between Models"
+venue = "American Journal of Sociology 100(5): 1261-1293"
+url = "https://www.scilit.com/publications/ce11c778e0155ce5da3bb3e2390fc3cb"

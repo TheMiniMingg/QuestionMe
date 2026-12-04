@@ -1,6 +1,6 @@
 id = "FIN-OP-001"
 title = "Rules overridden more often after losses"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rules_and_discretion"]
@@ -46,7 +46,7 @@ pattern = "Overrides: {overrides_total}; override rate after losses vs after win
 
 [question]
 pattern = "Were these overrides based on new information about the trade, or on the last result, and should overrides after a loss need a written reason or a waiting period?"
-why_it_matters = "Overrides driven by the last result replace a tested rule with mood, usually at the worst time."
+why_it_matters = "Overrides driven by the last result replace a tested rule with mood, often right after the rule has erred, when people lose confidence in it fastest."
 
 [resolving_evidence]
 text = "A written reason for each override with a cooling-off rule after losses, and override rates that no longer depend on the last result."

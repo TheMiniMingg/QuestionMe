@@ -68,6 +68,7 @@ kind = "paper"
 authors = ["Brad M. Barber", "Terrance Odean"]
 year = 2000
 title = "Trading is hazardous to your wealth: The common stock investment performance of individual investors"
+url = "https://faculty.haas.berkeley.edu/odean/papers/returns/Returns.html"
 venue = "Journal of Finance 55(2): 773-806"
 
 [[source]]
@@ -84,7 +85,7 @@ kind = "paper"
 authors = ["Sarah Lichtenstein", "Baruch Fischhoff", "Lawrence D. Phillips"]
 year = 1982
 title = "Calibration of probabilities: The state of the art to 1980"
-venue = "In Judgment under Uncertainty: Heuristics and Biases, Cambridge University Press, 306-334"
+venue = "In Kahneman, Slovic and Tversky (eds.), Judgment under Uncertainty: Heuristics and Biases, Cambridge University Press: 306-334"
 
 [[source]]
 key = "gawande-2009"
@@ -101,3 +102,133 @@ authors = ["Peter M. Gollwitzer"]
 year = 1999
 title = "Implementation intentions: Strong effects of simple plans"
 venue = "American Psychologist 54(7): 493-503"
+
+[[source]]
+key = "grinblatt-keloharju-2009"
+kind = "paper"
+authors = ["Mark Grinblatt", "Matti Keloharju"]
+year = 2009
+title = "Sensation seeking, overconfidence, and trading activity"
+venue = "Journal of Finance 64(2): 549-578"
+url = "https://doi.org/10.1111/j.1540-6261.2009.01443.x"
+
+[[source]]
+key = "buehler-griffin-ross-1994"
+kind = "paper"
+authors = ["Roger Buehler", "Dale Griffin", "Michael Ross"]
+year = 1994
+title = "Exploring the planning fallacy: Why people underestimate their task completion times"
+venue = "Journal of Personality and Social Psychology 67(3): 366-381"
+
+[[source]]
+key = "aiyer-et-al-2023"
+kind = "paper"
+authors = ["Sriraj Aiyer", "Hoi Ching Kam", "Ka Yuk Ng", "Nathaniel A. Young", "Jiaxin Shi", "Gilad Feldman"]
+year = 2023
+title = "Outcomes affect evaluations of decision quality: Replication and extensions of Baron and Hershey's (1988) outcome bias Experiment 1"
+venue = "International Review of Social Psychology 36: article 12"
+url = "https://doi.org/10.5334/irsp.751"
+
+[[source]]
+key = "wu-shimojo-wang-camerer-2012"
+kind = "paper"
+authors = ["Daw-An Wu", "Shinsuke Shimojo", "Stephanie W. Wang", "Colin F. Camerer"]
+year = 2012
+title = "Shared visual attention reduces hindsight bias"
+venue = "Psychological Science 23(12): 1524-1533"
+
+[[source]]
+key = "rabin-2002"
+kind = "paper"
+authors = ["Matthew Rabin"]
+year = 2002
+title = "Inference by believers in the law of small numbers"
+venue = "Quarterly Journal of Economics 117(3): 775-816"
+url = "https://ideas.repec.org/a/oup/qjecon/v117y2002i3p775-816..html"
+
+[[source]]
+key = "nws-verification-glossary"
+kind = "guide"
+year = 2026
+title = "Glossary of forecast verification metrics"
+venue = "NOAA National Weather Service, Office of Water Prediction (undated; read 2026)"
+url = "https://www.weather.gov/media/owp/oh/rfcdev/docs/Glossary_Forecast_Verification_Metrics.pdf"
+
+[[source]]
+key = "prahl-van-swol-2017"
+kind = "paper"
+authors = ["Andrew Prahl", "Lyn Van Swol"]
+year = 2017
+title = "Understanding algorithm aversion: When is advice from automation discounted?"
+venue = "Journal of Forecasting 36(6): 691-702"
+url = "https://ideas.repec.org/a/wly/jforec/v36y2017i6p691-702.html"
+
+[[source]]
+key = "logg-minson-moore-2019"
+kind = "paper"
+authors = ["Jennifer M. Logg", "Julia A. Minson", "Don A. Moore"]
+year = 2019
+title = "Algorithm appreciation: People prefer algorithmic to human judgment"
+venue = "Organizational Behavior and Human Decision Processes 151: 90-103"
+url = "https://ideas.repec.org/a/eee/jobhdp/v151y2019icp90-103.html"
+
+[[source]]
+key = "ecmwf-probabilistic-verification"
+kind = "docs"
+year = 2026
+title = "Forecast User Guide 12.B: statistical concepts, probabilistic data"
+venue = "European Centre for Medium-Range Weather Forecasts"
+url = "https://confluence.ecmwf.int/x/lViaE"
+
+[[source]]
+key = "nist-proportion-intervals"
+kind = "docs"
+year = 2026
+title = "NIST/SEMATECH e-Handbook of Statistical Methods, 7.2.4.1: confidence intervals (for a proportion)"
+venue = "National Institute of Standards and Technology"
+url = "https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm"
+
+[[source]]
+key = "fischhoff-1974"
+kind = "paper"
+authors = ["Baruch Fischhoff"]
+year = 1974
+title = "Hindsight: thinking backward?"
+venue = "Oregon Research Institute Research Monograph 14(1)"
+url = "https://apps.dtic.mil/sti/pdfs/ADA001807.pdf"
+
+[[source]]
+key = "milkman-et-al-2011"
+kind = "paper"
+authors = ["Katherine L. Milkman", "John Beshears", "James J. Choi", "David Laibson", "Brigitte C. Madrian"]
+year = 2011
+title = "Using implementation intentions prompts to enhance influenza vaccination rates"
+venue = "Proceedings of the National Academy of Sciences 108(26): 10415-10420"
+url = "https://www.nber.org/papers/w17183"
+
+[[source]]
+key = "hoffmann-post-2014"
+kind = "paper"
+authors = ["Arvid Hoffmann", "Thomas Post"]
+year = 2014
+title = "Self-attribution bias in consumer financial decision-making: How investment returns affect individuals' belief in skill"
+venue = "Journal of Behavioral and Experimental Economics 52: 23-28"
+url = "https://econpapers.repec.org/RePEc:eee:soceco:v:52:y:2014:i:c:p:23-28"
+
+[[source]]
+key = "gervais-odean-2001"
+kind = "paper"
+authors = ["Simon Gervais", "Terrance Odean"]
+year = 2001
+title = "Learning to Be Overconfident"
+venue = "Review of Financial Studies 14(1): 1-27"
+url = "https://sites.duke.edu/sgervais/?p=67"
+
+[[source]]
+key = "statman-thorley-vorkink-2006"
+kind = "paper"
+authors = ["Meir Statman", "Steven Thorley", "Keith Vorkink"]
+year = 2006
+title = "Investor Overconfidence and Trading Volume"
+venue = "Review of Financial Studies 19(4): 1531-1565"
+url = "https://econpapers.repec.org/RePEc:oup:rfinst:v:19:y:2006:i:4:p:1531-1565"

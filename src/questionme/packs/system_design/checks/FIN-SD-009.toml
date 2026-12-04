@@ -1,10 +1,10 @@
 id = "FIN-SD-009"
 title = "Events ordered by clocks closer than their skew"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["distributed_state"]
-sources = ["lamport-1978", "kleppmann-2017"]
+sources = ["lamport-1978", "kleppmann-2017", "corbett-et-al-2012"]
 
 [applies_when]
 text = "The system orders or joins events from different machines, providers or processes by their timestamps (quote vs signal time, fill vs decision time)."

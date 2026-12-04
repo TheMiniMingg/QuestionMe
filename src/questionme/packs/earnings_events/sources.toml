@@ -101,3 +101,216 @@ authors = ["Avner Kalay"]
 year = 1982
 title = "The ex-dividend day behavior of stock prices: A re-examination of the clientele effect"
 venue = "Journal of Finance 37(4): 1059-1070"
+
+[[source]]
+key = "golez-jackwerth-2012"
+kind = "paper"
+authors = ["Benjamin Golez", "Jens Carsten Jackwerth"]
+year = 2012
+title = "Pinning in the S&P 500 futures"
+venue = "Journal of Financial Economics 106(3): 566-585"
+url = "https://ideas.repec.org/a/eee/jfinec/v106y2012i3p566-585.html"
+
+[[source]]
+key = "boyd-jagannathan-1994"
+kind = "paper"
+authors = ["John H. Boyd", "Ravi Jagannathan"]
+year = 1994
+title = "Ex-dividend price behavior of common stocks"
+venue = "Review of Financial Studies 7(4): 711-741"
+url = "https://minneapolisfed.org/research/staff-reports/exdividend-price-behavior-of-common-stocks"
+
+[[source]]
+key = "investor-gov-ex-dividend"
+kind = "regulator"
+year = 2026
+title = "Ex-Dividend Dates: When Are You Entitled to Stock and Cash Dividends"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and"
+
+[[source]]
+key = "garfinkel-sokobin-2006"
+kind = "paper"
+authors = ["Jon A. Garfinkel", "Jonathan Sokobin"]
+year = 2006
+title = "Volume, opinion divergence, and returns: A study of post-earnings announcement drift"
+venue = "Journal of Accounting Research 44(1): 85-112"
+url = "https://www.biz.uiowa.edu/faculty/jgarfinkel/pubs/drift_JAR.pdf"
+
+[[source]]
+key = "investor-gov-stop-orders"
+kind = "regulator"
+year = 2026
+title = "Investor Bulletin: Stop, Stop-Limit, and Trailing Stop Orders"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop"
+
+[[source]]
+key = "beaver-mcnichols-wang-2018"
+kind = "paper"
+authors = ["William H. Beaver", "Maureen F. McNichols", "Zach Z. Wang"]
+year = 2018
+title = "The information content of earnings announcements: new insights from intertemporal and cross-sectional behavior"
+venue = "Review of Accounting Studies 23(1): 95-135"
+url = "https://ideas.repec.org/a/spr/reaccs/v23y2018i1d10.1007_s11142-017-9417-z.html"
+
+[[source]]
+key = "donders-vorst-1996"
+kind = "paper"
+authors = ["Monique W. M. Donders", "Ton C. F. Vorst"]
+year = 1996
+title = "The impact of firm specific news on implied volatilities"
+venue = "Journal of Banking and Finance 20(9): 1447-1461"
+url = "https://repub.eur.nl/pub/69503/1-s2.0-S0378426696000118-main.pdf"
+
+[[source]]
+key = "edwards-1988"
+kind = "paper"
+authors = ["Franklin R. Edwards"]
+year = 1988
+title = "Does futures trading increase stock market volatility?"
+venue = "Financial Analysts Journal 44(1): 63-69"
+url = "https://rpc.cfainstitute.org/research/financial-analysts-journal/1988/does-futures-trading-increase-stock-market-volatility"
+
+[[source]]
+key = "feinstein-goetzmann-1988"
+kind = "paper"
+authors = ["Steven P. Feinstein", "William N. Goetzmann"]
+year = 1988
+title = "The effect of the 'triple witching hour' on stock market volatility"
+venue = "Federal Reserve Bank of Atlanta Economic Review 73(5): 2-18"
+url = "https://fraser.stlouisfed.org/files/docs/publications/frbatlreview/pages/67107_1985-1989.pdf"
+
+[[source]]
+key = "dellavigna-pollet-2009"
+kind = "paper"
+authors = ["Stefano DellaVigna", "Joshua M. Pollet"]
+year = 2009
+title = "Investor inattention and Friday earnings announcements"
+venue = "Journal of Finance 64(2): 709-749"
+url = "https://ideas.repec.org/a/bla/jfinan/v64y2009i2p709-749.html"
+
+[[source]]
+key = "menzly-ozbas-2010"
+kind = "paper"
+authors = ["Lior Menzly", "Oguzhan Ozbas"]
+year = 2010
+title = "Market segmentation and cross-predictability of returns"
+venue = "Journal of Finance 65(4): 1555-1580"
+url = "https://ideas.repec.org/a/bla/jfinan/v65y2010i4p1555-1580.html"
+
+[[source]]
+key = "thomas-zhang-2008"
+kind = "paper"
+authors = ["Jacob Thomas", "Frank Zhang"]
+year = 2008
+title = "Overreaction to intra-industry information transfers?"
+venue = "Journal of Accounting Research 46(4): 909-940"
+url = "https://ideas.repec.org/a/bla/joares/v46y2008i4p909-940.html"
+
+[[source]]
+key = "chen-noronha-singal-2006"
+kind = "paper"
+authors = ["Honghui Chen", "Gregory Noronha", "Vijay Singal"]
+year = 2006
+title = "Index changes and losses to index fund investors"
+venue = "Financial Analysts Journal 62(4): 31-47"
+url = "https://rpc.cfainstitute.org/research/financial-analysts-journal/2006/index-changes-and-losses-to-index-fund-investors"
+
+[[source]]
+key = "greenwood-sammon-2022"
+kind = "paper"
+authors = ["Robin Greenwood", "Marco C. Sammon"]
+year = 2022
+title = "The disappearing index effect"
+venue = "NBER Working Paper 30748"
+url = "https://www.nber.org/papers/w30748"
+
+[[source]]
+key = "ofek-richardson-2000"
+kind = "paper"
+authors = ["Eli Ofek", "Matthew Richardson"]
+year = 2000
+title = "The IPO lock-up period: implications for market efficiency and downward sloping demand curves"
+venue = "NYU Stern School of Business working paper"
+url = "https://archive.nyu.edu/bitstream/2451/27072/2/wpa99054.pdf"
+
+[[source]]
+key = "johnson-so-2018"
+kind = "paper"
+authors = ["Travis L. Johnson", "Eric C. So"]
+year = 2018
+title = "Time will tell: information in the timing of scheduled earnings news"
+venue = "Journal of Financial and Quantitative Analysis 53(6): 2431-2464"
+url = "https://ideas.repec.org/a/cup/jfinqa/v53y2018i06p2431-2464_00.html"
+
+[[source]]
+key = "bagnoli-kross-watts-2002"
+kind = "paper"
+authors = ["Mark Bagnoli", "William Kross", "Susan G. Watts"]
+year = 2002
+title = "The information in management's expected earnings report date: a day late, a penny short"
+venue = "Journal of Accounting Research 40(5): 1275-1296"
+url = "https://ideas.repec.org/a/bla/joares/v40y2002i5p1275-1296.html"
+
+[[source]]
+key = "cboe-dividend-short-2024"
+kind = "exchange"
+year = 2024
+title = "Don't get stuck paying the dividend on your short trade"
+venue = "Cboe Insights, 15 April 2024"
+url = "https://www.cboe.com/insights/posts/dont-get-stuck-paying-the-dividend-on-your-short-trade"
+
+[[source]]
+key = "factset-earnings-2026-11"
+kind = "guide"
+authors = ["John Butters"]
+year = 2026
+title = "S&P 500 Earnings Season Update: November 6, 2026"
+venue = "FactSet Insight"
+url = "https://insight.factset.com/sp-500-earnings-season-update-november-6-2026"
+
+[[source]]
+key = "richardson-teoh-wysocki-2004"
+kind = "paper"
+authors = ["Scott Richardson", "Siew Hong Teoh", "Peter D. Wysocki"]
+year = 2004
+title = "The Walk-down to Beatable Analyst Forecasts: The Role of Equity Issuance and Insider Trading Incentives"
+venue = "Contemporary Accounting Research 21(4): 885-924"
+url = "https://ideas.repec.org/a/wly/coacre/v21y2004i4p885-924.html"
+
+[[source]]
+key = "matsumoto-2002"
+kind = "paper"
+authors = ["D. A. Matsumoto"]
+year = 2002
+title = "Management's Incentives to Avoid Negative Earnings Surprises"
+venue = "The Accounting Review 77(3): 483-514"
+url = "https://scilit.com/publications/be5a3a00d842c78c6fad8811c02c4ca9"
+
+[[source]]
+key = "bartov-givoly-hayn-2002"
+kind = "paper"
+authors = ["Eli Bartov", "Dan Givoly", "Carla Hayn"]
+year = 2002
+title = "The rewards to meeting or beating earnings expectations"
+venue = "Journal of Accounting and Economics 33(2): 173-204"
+url = "https://pure.psu.edu/en/publications/the-rewards-to-meeting-or-beating-earnings-expectations/"
+
+[[source]]
+key = "gao-xing-zhang-2018"
+kind = "paper"
+authors = ["Chao Gao", "Yuhang Xing", "Xiaoyan Zhang"]
+year = 2018
+title = "Anticipating Uncertainty: Straddles around Earnings Announcements"
+venue = "Journal of Financial and Quantitative Analysis 53(6): 2587-2617"
+url = "https://ideas.repec.org/a/cup/jfinqa/v53y2018i06p2587-2617_00.html"
+
+[[source]]
+key = "kaul-mehrotra-morck-2000"
+kind = "paper"
+authors = ["Aditya Kaul", "Vikas Mehrotra", "Randall Morck"]
+year = 2000
+title = "Demand Curves for Stocks Do Slope Down: New Evidence from an Index Weights Adjustment"
+venue = "Journal of Finance 55(2): 893-912"
+url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:55:y:2000:i:2:p:893-912"

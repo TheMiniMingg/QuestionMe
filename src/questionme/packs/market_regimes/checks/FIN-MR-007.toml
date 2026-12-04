@@ -1,10 +1,10 @@
 id = "FIN-MR-007"
 title = "Regime labels in a backtest assigned with hindsight"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["regime_models_and_breaks"]
-sources = ["kim-1994", "hamilton-1994"]
+sources = ["kim-1994", "hamilton-1994", "hamilton-2005-regime-switching", "statsmodels-markov-switching"]
 
 [applies_when]
 text = "A backtest switches rules, weights or sizes by a regime classification."
@@ -39,14 +39,14 @@ calcs = ["markov_switching_filter"]
 [trigger]
 expr = "regime_labels_in_backtest and not labels_real_time and label_disagreement_share > 0.02"
 text = "The backtest switches on labels that used future data, and real-time labels differ on more than 2% of dates."
-basis = "Design choice: real-time and full-sample labels disagreeing on more than 2% of dates."
+basis = "Design choice: real-time and full-sample labels disagreeing on more than 2% (0.02) of dates."
 
 [finding]
 pattern = "Backtest decisions use regime labels: {regime_labels_in_backtest}. Labels use only past data: {labels_real_time}. Dates where real-time and full-sample labels differ: {label_disagreement_share}."
 
 [question]
 pattern = "Should the reported results be replaced with the real-time-label backtest before anything relies on them?"
-why_it_matters = "Smoothed regime probabilities use the whole sample, including what happened next; switching on them is look-ahead and flatters the backtest, often most at turning points."
+why_it_matters = "Smoothed regime probabilities use the whole sample, including what happened next; switching on them is look-ahead and flatters the backtest."
 
 [resolving_evidence]
 text = "The backtest rerun with filtered labels from a model refit on past data only."

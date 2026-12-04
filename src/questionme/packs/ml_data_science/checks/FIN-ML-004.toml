@@ -1,10 +1,10 @@
 id = "FIN-ML-004"
 title = "Live features have drifted from training"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["drift_and_feedback"]
-sources = ["gama-et-al-2014"]
+sources = ["gama-et-al-2014", "breck-et-al-2017"]
 
 [applies_when]
 text = "A trained model is running on live data."

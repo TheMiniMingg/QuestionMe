@@ -1,10 +1,10 @@
 id = "FIN-AI-003"
 title = "Evaluation items leak into prompts or tuning"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["evaluation_and_judging"]
-sources = ["sainz-et-al-2023", "nist-ai-100-1"]
+sources = ["sainz-et-al-2023", "magar-schwartz-2022"]
 
 [applies_when]
 text = "A model, prompt or agent is evaluated on a test set used to decide whether it is good enough."

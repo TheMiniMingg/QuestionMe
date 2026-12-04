@@ -1,10 +1,10 @@
 id = "FIN-PR-011"
 title = "Opposite bets on the same underlying in different engines"
-version = "0.1.0"
+version = "0.1.2"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["concentration_and_same_bet"]
-sources = ["grinold-kahn-2000", "almgren-chriss-2001"]
+sources = ["novy-marx-velikov-2016", "devanathan-et-al-2026", "grinold-kahn-2000"]
 
 [applies_when]
 text = "A book holds positions from more than one engine, strategy or account."
@@ -26,14 +26,14 @@ calcs = ["book_exposure", "realised_cost"]
 [trigger]
 expr = "opposite_bet_underlyings > 0"
 text = "Engines hold opposite positions in the same underlying."
-basis = "Design choice: one case is enough to ask, because opposite bets in one underlying pay costs on both sides for little net exposure."
+basis = "Design choice: one case is enough to ask, because opposite bets in one underlying that are held and traded separately pay costs on both sides for little net exposure."
 
 [finding]
 pattern = "Underlyings held long by one engine and short by another: {opposite_bet_underlyings}."
 
 [question]
 pattern = "Are these opposite positions an intended hedge or spread, or should one engine's signal veto the other's so the book stops paying costs on both sides?"
-why_it_matters = "Offsetting positions pay spread, fees and time decay on both sides while the net exposure is close to nothing."
+why_it_matters = "Opposite positions held and traded separately, not netted, each pay their own spread, fees, borrowing and time decay, while the net exposure is close to nothing."
 
 [resolving_evidence]
 text = "A rule that nets or vetoes conflicting signals, or a written reason each opposing pair is intended."

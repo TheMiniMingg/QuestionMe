@@ -1,10 +1,10 @@
 id = "FIN-EE-006"
 title = "A lockup expiry ahead in a holding"
-version = "0.1.0"
+version = "0.1.2"
 severity = "high"
 kind = "edge_case"
 knowledge = ["index_lockup_and_supply"]
-sources = ["field-hanka-2001"]
+sources = ["field-hanka-2001", "ofek-richardson-2000"]
 
 [applies_when]
 text = "A held stock went public or issued shares recently with a lockup period."
@@ -32,7 +32,7 @@ calcs = ["supply_demand_shock", "event_overlap"]
 [trigger]
 expr = "lockup_before_exit and shock_share_of_float > 0.1"
 text = "A lockup expiring before exit frees more than 10% of the float."
-basis = "Design choice: 10% of the float freed at once is a supply shock large enough to matter for the price."
+basis = "Design choice: an expiry that frees more than 10% of the float (0.1) is enough to ask about."
 
 [finding]
 pattern = "Lockup expiry before exit: {lockup_before_exit}; shares freed: {shock_share_of_float} of float."

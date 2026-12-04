@@ -1,10 +1,10 @@
 id = "FIN-MR-002"
 title = "An edge that comes almost entirely from one regime"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["regime_models_and_breaks"]
-sources = ["guidolin-timmermann-2007", "hamilton-1989"]
+sources = ["guidolin-timmermann-2007", "hamilton-1989", "daniel-moskowitz-2016"]
 
 [applies_when]
 text = "A strategy's track record or backtest is summarised by overall performance."
@@ -33,7 +33,7 @@ calcs = ["regime_split"]
 [trigger]
 expr = "not regime_split_shown and top_regime_pnl_share > 0.7"
 text = "More than 70% of the profit comes from one regime and the record does not show it."
-basis = "Design choice: more than 70% of the profit from one regime."
+basis = "Design choice: more than 70% (0.7) of the profit from one regime."
 
 [finding]
 pattern = "Share of profit from the best regime: {top_regime_pnl_share}. Split by regime shown: {regime_split_shown}."

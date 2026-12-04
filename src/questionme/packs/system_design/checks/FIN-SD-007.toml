@@ -1,10 +1,10 @@
 id = "FIN-SD-007"
 title = "External calls without timeouts or backoff"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["failure_and_redundancy"]
-sources = ["nygard-2018", "brooker-2019-backoff", "fowler-2014-circuit-breaker"]
+sources = ["nygard-2018", "brooker-2019-backoff", "fowler-2014-circuit-breaker", "aws-well-architected-reliability"]
 
 [applies_when]
 text = "The system calls external services, data providers, brokers or model APIs."

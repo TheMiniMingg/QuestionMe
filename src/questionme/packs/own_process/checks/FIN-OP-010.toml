@@ -1,6 +1,6 @@
 id = "FIN-OP-010"
 title = "Rules changed right after a single loss"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["small_samples_and_streaks"]
@@ -32,7 +32,7 @@ calcs = ["results_by_version"]
 [trigger]
 expr = "rule_changes_total >= 2 and rule_changes_after_single_loss / rule_changes_total > 0.5"
 text = "Most rule changes came right after one losing trade."
-basis = "Design choice: at least two rule changes, more than half of them right after a single losing trade."
+basis = "Design choice: at least 2 rule changes, more than half (0.5) of them right after a single losing trade."
 
 [finding]
 pattern = "Rule changes: {rule_changes_total}; made within three days of a single loss: {rule_changes_after_single_loss}."

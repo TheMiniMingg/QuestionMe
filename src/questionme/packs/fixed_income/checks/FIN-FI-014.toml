@@ -1,10 +1,10 @@
 id = "FIN-FI-014"
 title = "A credit rating used as current while spreads say otherwise"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["credit_spreads_and_default"]
-sources = ["hull-predescu-white-2004", "collin-dufresne-goldstein-martin-2001"]
+sources = ["hull-predescu-white-2004", "norden-weber-2004"]
 
 [applies_when]
 text = "An agency credit rating drives a filter, limit or risk score."
@@ -33,7 +33,7 @@ calcs = ["spread_rating_gap"]
 [trigger]
 expr = "rating_only and implied_rating_gap_notches >= 3"
 text = "The rule uses the agency rating alone while the market prices the issuer three or more notches lower."
-basis = "Design choice: three notches, about a full rating category, is wide enough that market pricing and the rating clearly disagree."
+basis = "Design choice: 3 notches, about a full rating category, is wide enough that market pricing and the rating clearly disagree."
 
 [finding]
 pattern = "Rating used without a market signal: {rating_only}. Market-implied rating is {implied_rating_gap_notches} notches below the agency rating."

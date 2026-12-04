@@ -1,10 +1,10 @@
 id = "FIN-OF-004"
 title = "Flow compared by premium or contracts instead of delta"
-version = "0.1.1"
+version = "0.1.2"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["dealer_positioning"]
-sources = ["hull-2021", "easley-ohara-srinivas-1998"]
+sources = ["hull-2021", "occ-understanding-greeks-2023", "cme-options-delta"]
 
 [applies_when]
 text = "Call and put flow, or flows across strikes, are added or compared to call a direction."

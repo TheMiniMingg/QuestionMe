@@ -1,10 +1,10 @@
 id = "FIN-AI-002"
 title = "Untrusted text can steer a model that has tools"
-version = "0.1.0"
+version = "0.1.1"
 severity = "critical"
 kind = "edge_case"
 knowledge = ["injection_and_agency"]
-sources = ["greshake-et-al-2023", "owasp-llm-top10-2025"]
+sources = ["greshake-et-al-2023", "owasp-llm-top10-2026"]
 
 [applies_when]
 text = "A model reads outside text (web pages, filings, news, emails, repository content, tool results) and can call tools or trigger actions."

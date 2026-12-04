@@ -1,10 +1,10 @@
 id = "FIN-MO-002"
 title = "A model in use has no outcomes analysis"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["model_risk_management"]
-sources = ["sr-11-7"]
+sources = ["sr-26-2", "pra-ss1-23"]
 
 [applies_when]
 text = "Models produce forecasts, prices, scores or probabilities that are used repeatedly."

@@ -1,10 +1,10 @@
 id = "FIN-OF-001"
 title = "A large print read as buying without knowing the side"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["trade_side"]
-sources = ["lee-ready-1991", "ellis-michaely-ohara-2000", "savickas-wilson-2003"]
+sources = ["lee-ready-1991", "ellis-michaely-ohara-2000", "savickas-wilson-2003", "lakonishok-et-al-2007"]
 
 [applies_when]
 text = "An idea, alert or decision cites option trades as bullish or bearish buying."
@@ -33,14 +33,14 @@ calcs = ["trade_side_classification"]
 [trigger]
 expr = "flow_read_directional and share_classified < 0.8"
 text = "The cited flow is read as buying or selling, but more than a fifth of its volume cannot be signed."
-basis = "Design choice: more than a fifth of volume unsigned is too much to read the rest as the net direction."
+basis = "Design choice: more than a fifth of volume unsigned (under 0.8 classified) is too much to read the rest as the net direction."
 
 [finding]
 pattern = "Share of the cited volume with a known side: {share_classified}."
 
 [question]
 pattern = "With this much of the volume printed where the side cannot be told, what tells you these prints were buyers rather than sellers?"
-why_it_matters = "A large print at the midpoint is as likely to be a sale as a purchase, and selling calls is common."
+why_it_matters = "The classification rules cannot tell whether a print at the midpoint was a sale or a purchase, and investors other than market makers write more calls than they buy."
 
 [resolving_evidence]
 text = "Trade-by-trade classification against the quote at each print, with buy, sell and unknown volume reported."

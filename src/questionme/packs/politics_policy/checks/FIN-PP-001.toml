@@ -1,6 +1,6 @@
 id = "FIN-PP-001"
 title = "Revenue exposed to a policy change left unmeasured"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["trade_and_industrial_policy", "policy_uncertainty_and_pricing"]
@@ -33,7 +33,7 @@ calcs = ["policy_exposure_scenario"]
 [trigger]
 expr = "not exposure_measured and policy_exposed_revenue_share > 0.1"
 text = "More than a tenth of revenue sits in the policy's path and its effect is not measured."
-basis = "Design choice: more than a tenth of revenue in the policy's path."
+basis = "Design choice: more than a tenth (0.1) of revenue in the policy's path."
 
 [finding]
 pattern = "Revenue exposed to the policy: {policy_exposed_revenue_share}. Effect measured: {exposure_measured}."

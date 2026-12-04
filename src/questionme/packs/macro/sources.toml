@@ -28,8 +28,8 @@ venue = "Journal of Money, Credit and Banking 40(2-3): 319-340"
 [[source]]
 key = "alfred"
 kind = "docs"
-year = 2024
-title = "ALFRED: Archival Federal Reserve Economic Data"
+year = 2026
+title = "ALFRED: Archival Federal Reserve Economic Data (vintage data)"
 venue = "Federal Reserve Bank of St. Louis"
 url = "https://alfred.stlouisfed.org/"
 
@@ -122,12 +122,13 @@ venue = "Board of Governors of the Federal Reserve System"
 url = "https://www.federalreserve.gov/releases/h41/"
 
 [[source]]
-key = "copeland-duffie-yang-2021"
+key = "copeland-duffie-yang-2025"
 kind = "paper"
 authors = ["Adam Copeland", "Darrell Duffie", "Yilin Yang"]
-year = 2021
+year = 2025
 title = "Reserves were not so ample after all"
-venue = "NBER Working Paper 29090"
+venue = "Quarterly Journal of Economics 140(1): 239-281 (NBER Working Paper 29090, 2021)"
+url = "https://doi.org/10.1093/qje/qjae034"
 
 [[source]]
 key = "estrella-mishkin-1998"
@@ -152,6 +153,7 @@ authors = ["Michael D. Bauer", "Thomas M. Mertens"]
 year = 2018
 title = "Economic forecasts with the yield curve"
 venue = "FRBSF Economic Letter 2018-07, Federal Reserve Bank of San Francisco"
+url = "https://www.frbsf.org/wp-content/uploads/el2018-07.pdf"
 
 [[source]]
 key = "bauer-mertens-2018-recessions"
@@ -189,9 +191,10 @@ url = "https://www.bls.gov/opub/hom/ces/"
 [[source]]
 key = "census-x13"
 kind = "docs"
-year = 2024
-title = "X-13ARIMA-SEATS Seasonal Adjustment Program"
+year = 2021
+title = "X-13ARIMA-SEATS: seasonal adjustment questions and answers"
 venue = "U.S. Census Bureau"
+url = "https://www.census.gov/data/software/x13as/seasonal-adjustment-questions-answers.html"
 
 [[source]]
 key = "damico-kim-wei-2018"
@@ -200,6 +203,7 @@ authors = ["Stefania D'Amico", "Don H. Kim", "Min Wei"]
 year = 2018
 title = "Tips from TIPS: the informational content of Treasury Inflation-Protected Security prices"
 venue = "Journal of Financial and Quantitative Analysis 53(1): 395-436"
+url = "https://econpapers.repec.org/RePEc:cup:jfinqa:v:53:y:2018:i:01:p:395-436_00"
 
 [[source]]
 key = "fisher-1930"
@@ -208,3 +212,231 @@ authors = ["Irving Fisher"]
 year = 1930
 title = "The Theory of Interest"
 venue = "Macmillan"
+
+[[source]]
+key = "frbny-reserve-management-purchases-2026"
+kind = "regulator"
+year = 2026
+title = "The implementation of reserve management purchases to maintain ample reserves"
+venue = "Federal Reserve Bank of New York, Teller Window (31 March 2026)"
+url = "https://tellerwindow.newyorkfed.org/2026/03/31/the-implementation-of-reserve-management-purchases-to-maintain-ample-reserves/"
+
+[[source]]
+key = "estrella-trubin-2006"
+kind = "paper"
+authors = ["Arturo Estrella", "Mary R. Trubin"]
+year = 2006
+title = "The yield curve as a leading indicator: Some practical issues"
+venue = "Federal Reserve Bank of New York, Current Issues in Economics and Finance 12(5)"
+url = "https://www.newyorkfed.org/medialibrary/media/research/current_issues/ci12-5.pdf"
+
+[[source]]
+key = "fred-t10y3mm"
+kind = "docs"
+year = 2026
+title = "10-Year Treasury Constant Maturity Minus 3-Month Treasury Constant Maturity (T10Y3MM, monthly)"
+venue = "Federal Reserve Bank of St. Louis, FRED"
+url = "https://fred.stlouisfed.org/data/T10Y3MM"
+
+[[source]]
+key = "nber-dating-procedure-faq"
+kind = "guide"
+year = 2026
+title = "Business Cycle Dating Procedure: Frequently Asked Questions"
+venue = "National Bureau of Economic Research"
+url = "https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions"
+
+[[source]]
+key = "ecb-2005-base-effects"
+kind = "regulator"
+year = 2005
+title = "Base effects and their impact on HICP inflation in early 2005 (Box 3)"
+venue = "European Central Bank, Monthly Bulletin, January 2005: 31-33"
+url = "https://www.ecb.europa.eu/pub/pdf/other/mb200501_focus03.en.pdf"
+
+[[source]]
+key = "kliesen-2023-base-effects"
+kind = "guide"
+authors = ["Kevin L. Kliesen"]
+year = 2023
+title = "Scenarios for inflation in 2023: Base effects in action"
+venue = "Federal Reserve Bank of St. Louis, On the Economy blog (30 May 2023)"
+url = "https://www.stlouisfed.org/on-the-economy/2023/may/scenarios-inflation-2023-base-effects-action"
+
+[[source]]
+key = "fed-implementation-note-2025-12"
+kind = "regulator"
+year = 2025
+title = "Implementation Note issued December 10, 2025"
+venue = "Board of Governors of the Federal Reserve System, press release"
+url = "https://www.federalreserve.gov/newsevents/pressreleases/monetary20251210a1.htm"
+
+[[source]]
+key = "fed-mpr-2026-07"
+kind = "regulator"
+year = 2026
+title = "Monetary Policy Report, July 2026, Part 2: Monetary Policy"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.federalreserve.gov/monetarypolicy/2026-07-mpr-part2.htm"
+
+[[source]]
+key = "atlanta-fed-taylor-rule"
+kind = "regulator"
+year = 2026
+title = "Taylor Rule Utility: detailed description"
+venue = "Federal Reserve Bank of Atlanta, Center for Quantitative Economic Research"
+url = "https://www.atlantafed.org/cqer/research/taylor-rule"
+
+[[source]]
+key = "nelson-nikolov-2001"
+kind = "paper"
+authors = ["Edward Nelson", "Kalin Nikolov"]
+year = 2001
+title = "UK inflation in the 1970s and 1980s: the role of output gap mismeasurement"
+venue = "Bank of England working paper"
+url = "https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2001/uk-inflation-in-the-1970s-and-1980s-the-role-of-output-gap-mismeasurement.pdf"
+
+[[source]]
+key = "clark-kozicki-2005"
+kind = "paper"
+authors = ["Todd E. Clark", "Sharon Kozicki"]
+year = 2005
+title = "Estimating equilibrium real interest rates in real time"
+venue = "North American Journal of Economics and Finance 16(3): 395-413"
+url = "https://ideas.repec.org/a/eee/ecofin/v16y2005i3p395-413.html"
+
+[[source]]
+key = "anbil-anderson-senyuz-2020"
+kind = "regulator"
+authors = ["Sriya Anbil", "Alyssa Anderson", "Zeynep Senyuz"]
+year = 2020
+title = "What happened in money markets in September 2019?"
+venue = "FEDS Notes, Board of Governors of the Federal Reserve System, 27 February 2020"
+url = "https://www.federalreserve.gov/econres/notes/feds-notes/what-happened-in-money-markets-in-september-2019-20200227.html"
+
+[[source]]
+key = "fred-blog-real-rates-2022"
+kind = "docs"
+year = 2022
+title = "Constructing ex ante real interest rates on FRED"
+venue = "FRED Blog, Federal Reserve Bank of St. Louis, 19 May 2022"
+url = "https://fred.stlouisfed.org/blog/2022/05/constructing-ex-ante-real-interest-rates-on-fred/"
+
+[[source]]
+key = "bianco-haubrich-2010"
+kind = "regulator"
+authors = ["Timothy Bianco", "Joseph G. Haubrich"]
+year = 2010
+title = "Inflation: noise, risk, and expectations"
+venue = "Federal Reserve Bank of Cleveland, Economic Commentary 2010-05"
+url = "https://www.clevelandfed.org/publications/economic-commentary/2010/ec-201005-inflation-noise-risk-and-expectations"
+
+[[source]]
+key = "andreasen-christensen-riddell-2021"
+kind = "paper"
+authors = ["Martin M. Andreasen", "Jens H. E. Christensen", "Simon Riddell"]
+year = 2021
+title = "The TIPS liquidity premium"
+venue = "Review of Finance 25(6): 1639-1675"
+url = "https://econpapers.repec.org/RePEc:oup:revfin:v:25:y:2021:i:6:p:1639-1675"
+
+[[source]]
+key = "faust-rogers-wright-2005"
+kind = "paper"
+authors = ["Jon Faust", "John H. Rogers", "Jonathan H. Wright"]
+year = 2005
+title = "News and noise in G-7 GDP announcements"
+venue = "Journal of Money, Credit and Banking 37(3): 403-419"
+url = "https://ideas.repec.org/a/mcb/jmoncb/v37y2005i3p403-19.html"
+
+[[source]]
+key = "chung-2023"
+kind = "paper"
+authors = ["Seulki Chung"]
+year = 2023
+title = "Inside the black box: neural network-based real-time prediction of US recessions"
+venue = "arXiv 2310.17571"
+url = "https://arxiv.org/abs/2310.17571"
+
+[[source]]
+key = "pinheiro-quinlan-2026"
+kind = "regulator"
+authors = ["Roberto B. Pinheiro", "Rory G. Quinlan"]
+year = 2026
+title = "BLS benchmark revisions: is this time different?"
+venue = "Federal Reserve Bank of Cleveland, Economic Commentary 2026-12, 3 June 2026"
+url = "https://www.clevelandfed.org/publications/economic-commentary/2026/ec-202612-bls-benchmark-revisions-is-this-time-different"
+
+[[source]]
+key = "nist-proportion-intervals"
+kind = "docs"
+year = 2026
+title = "NIST/SEMATECH e-Handbook of Statistical Methods, 7.2.4.1: confidence intervals (for a proportion)"
+venue = "National Institute of Standards and Technology"
+url = "https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm"
+
+[[source]]
+key = "batini-nelson-2001"
+kind = "paper"
+authors = ["Nicoletta Batini", "Edward Nelson"]
+year = 2001
+title = "The lag from monetary policy actions to inflation: Friedman revisited"
+venue = "International Finance 4(3): 381-400"
+url = "https://ideas.repec.org/a/bla/intfin/v4y2001i3p381-400.html"
+
+[[source]]
+key = "abrahams-adrian-crump-moench-2015"
+kind = "paper"
+authors = ["Michael Abrahams", "Tobias Adrian", "Richard K. Crump", "Emanuel Moench"]
+year = 2015
+title = "Decomposing real and nominal yield curves"
+venue = "Federal Reserve Bank of New York Staff Report 570 (2012, revised)"
+url = "https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr570.html"
+
+[[source]]
+key = "fed-policy-rules"
+kind = "regulator"
+year = 2018
+title = "Policy rules and how policymakers use them"
+venue = "Board of Governors of the Federal Reserve System"
+url = "https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm"
+
+[[source]]
+key = "bls-ces-birth-death"
+kind = "regulator"
+year = 2026
+title = "CES Net Birth-Death Model"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/web/empsit/cesbd.htm"
+
+[[source]]
+key = "bls-ces-birth-death-faq"
+kind = "regulator"
+year = 2026
+title = "CES Birth-Death Model Frequently Asked Questions"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/web/empsit/cesbdqa.htm"
+
+[[source]]
+key = "bls-lapse-release-dates"
+kind = "regulator"
+year = 2026
+title = "Revised news release dates following the 2025 and 2026 lapses in appropriations"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/bls/2025-lapse-revised-release-dates.htm"
+
+[[source]]
+key = "bea-release-schedule-2025"
+kind = "regulator"
+year = 2025
+title = "Economic Release Schedule Updates"
+venue = "U.S. Bureau of Economic Analysis, 24 November 2025"
+url = "https://bea.gov/news/blog/2025-11-24/economic-release-schedule-updates"
+
+[[source]]
+key = "fred-blog-missing-data-2026"
+kind = "docs"
+year = 2026
+title = "A blank space: Missing and imputed economic data"
+venue = "FRED Blog, Federal Reserve Bank of St. Louis, 5 January 2026"
+url = "https://fred.stlouisfed.org/blog/2026/01/a-blank-space-missing-and-imputed-economic-data"

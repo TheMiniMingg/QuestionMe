@@ -1,10 +1,10 @@
 id = "FIN-MA-005"
 title = "A yield-curve inversion used as a recession timer"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["cycles_and_recession_signals"]
-sources = ["estrella-mishkin-1998", "bauer-mertens-2018", "engstrom-sharpe-2019"]
+sources = ["estrella-mishkin-1998", "bauer-mertens-2018", "engstrom-sharpe-2019", "nber-business-cycle-dating", "bauer-mertens-2018-recessions"]
 
 [applies_when]
 text = "A position or forecast relies on a yield-curve inversion or another recession signal."
@@ -46,7 +46,7 @@ pattern = "Recession signal used: {curve_signal_used}. Lead-time spread allowed 
 
 [question]
 pattern = "Can the position survive if the recession comes later than the horizon, or not at all?"
-why_it_matters = "Inversions have led recessions by anywhere from about six months to two years, with false signals; a position that expires in between can be right about the recession and still lose."
+why_it_matters = "Inversions have led recessions by anywhere from about six months to two years, and some were false signals: the 2022-24 inversion had no recession after it as of December 2026. A position that expires in between can be right about the recession and still lose."
 
 [resolving_evidence]
 text = "The historical lead-time range against the position's horizon, and a plan for a late or missing recession."

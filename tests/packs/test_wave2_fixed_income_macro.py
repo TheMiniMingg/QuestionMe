@@ -56,7 +56,7 @@ CALC_FACTS = {
     "FIN-MR-003": ["max_rolling_correlation"],
     "FIN-MR-004": ["days_to_exit_stressed"],
     "FIN-MR-005": ["recent_to_longrun_vol"],
-    "FIN-MR-006": ["break_p_value"],
+    "FIN-MR-006": ["break_p_value", "sup_f_p_value"],
     "FIN-MR-007": ["label_disagreement_share"],
     "FIN-MR-009": ["post_publication_edge_ratio"],
     "FIN-MR-011": ["worst_gap_through_stop"],

@@ -1,10 +1,10 @@
 id = "FIN-PR-004"
 title = "Position size not tied to a loss limit"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["sizing_and_drawdowns", "liquidity_and_leverage"]
-sources = ["maclean-thorp-ziemba-2011", "thorp-2006"]
+sources = ["maclean-thorp-ziemba-2011", "thorp-2006", "kelly-1956", "baker-mchale-2013"]
 
 [applies_when]
 text = "Positions are opened by a rule, engine or plan that sets their size."
@@ -39,7 +39,7 @@ calcs = ["payoff_decomposition", "scenario_grid", "kelly_fraction"]
 [trigger]
 expr = "positions_checked > 0 and (positions_without_max_loss > 0 or largest_position_loss_share > 0.05)"
 text = "Some position has no defined maximum loss, or one position can lose more than 5% of equity."
-basis = "Design choice: one position able to lose more than 5% of equity, or any position with no defined maximum loss."
+basis = "Design choice: one position able to lose more than 5% (0.05) of equity, or any position with no defined maximum loss."
 
 [finding]
 pattern = "Of {positions_checked} positions, {positions_without_max_loss} have no defined maximum loss; the largest plausible single-position loss is {largest_position_loss_share} of equity."

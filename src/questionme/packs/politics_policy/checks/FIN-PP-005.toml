@@ -1,6 +1,6 @@
 id = "FIN-PP-005"
 title = "Who pays a tariff assumed without evidence"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trade_and_industrial_policy"]
@@ -39,7 +39,7 @@ calcs = ["tariff_impact"]
 [trigger]
 expr = "not incidence_sourced and affected_import_share_of_cogs * tariff_rate > 0.01"
 text = "The tariff raises costs by more than 1% of cost of goods sold and the split of who pays it is assumed without evidence."
-basis = "Design choice: a cost effect of more than 1% of cost of goods sold."
+basis = "Design choice: a cost effect of more than 1% (0.01) of cost of goods sold."
 
 [finding]
 pattern = "Imported share of costs under the tariff: {affected_import_share_of_cogs}. Tariff rate: {tariff_rate}. Incidence backed by evidence: {incidence_sourced}."

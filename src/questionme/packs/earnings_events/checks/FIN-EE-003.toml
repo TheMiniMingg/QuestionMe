@@ -1,6 +1,6 @@
 id = "FIN-EE-003"
 title = "An event move bought or sold without checking it against history"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["earnings_moves_and_options"]
@@ -39,7 +39,7 @@ calcs = ["historical_event_moves", "implied_event_move", "expected_move"]
 [trigger]
 expr = "n >= 8 and ((premium_side == 'long' and implied_to_historical_ratio > 1.25) or (premium_side == 'short' and implied_to_historical_ratio < 0.8))"
 text = "Over at least eight past events, buying an event move at least 25% richer than history, or selling one at least 20% cheaper."
-basis = "Design choice: at least 8 past events (two years of quarterly reports), and options priced 25% richer than the historical move for a buyer, or 20% cheaper (the reciprocal of 1.25) for a seller. With 8 to 12 events the mean absolute move has a standard error of roughly a quarter of itself or more, so the gap is a prompt to justify the price, not proof of mispricing."
+basis = "Design choice: at least 8 past events (two years of quarterly reports), and options priced 25% richer than the historical move for a buyer, or 20% cheaper (a ratio below 0.8, the reciprocal of 1.25) for a seller. With 8 to 12 events the mean absolute move has a standard error of roughly a quarter of itself or more, so the gap is a prompt to justify the price, not proof of mispricing."
 
 [finding]
 pattern = "Premium side: {premium_side}; implied event move is {implied_to_historical_ratio} times the mean of {n} past event-day moves."

@@ -1,10 +1,10 @@
 id = "FIN-PP-010"
 title = "A political outcome mapped to market direction by story, not evidence"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["elections_and_event_odds"]
-sources = ["snowberg-wolfers-zitzewitz-2007", "mackinlay-1997", "tetlock-2015-superforecasting"]
+sources = ["snowberg-wolfers-zitzewitz-2007", "blinder-watson-2016", "mackinlay-1997", "tetlock-2015-superforecasting"]
 
 [applies_when]
 text = "A trade assumes that a political outcome (a party winning, a bill passing) moves a market in a given direction."
@@ -33,14 +33,14 @@ calcs = ["event_study", "conditional_vs_base_rate"]
 [trigger]
 expr = "mapping_evidence in ['none', 'anecdote'] or (mapping_evidence == 'study' and n_historical_episodes < 5)"
 text = "The link from outcome to price rests on a story, or on a study of fewer than five episodes."
-basis = "Design choice: a story or anecdote is never enough, and a study needs at least five episodes. Market evidence (the asset moving as the outcome's odds move) is exempt from the count, because a single event gives many observations as the odds change."
+basis = "Design choice: a story or anecdote is never enough, and a study needs at least 5 episodes. Market evidence (the asset moving as the outcome's odds move) is exempt from the count, because a single event gives many observations as the odds change."
 
 [finding]
 pattern = "Evidence for the link: {mapping_evidence}. Comparable episodes: {n_historical_episodes}."
 
 [question]
 pattern = "What would you expect to see in prices if the link were wrong, and have you looked?"
-why_it_matters = "Claims like 'party X is good for stocks' rest on a few terms where starting conditions and luck dominate; the market may already price a different link."
+why_it_matters = "Claims like 'party X is good for stocks' rest on a few terms, and the gap in growth by party has been traced mostly to factors outside policy; the market may already price a different link."
 
 [resolving_evidence]
 text = "An event study or market evidence (asset moving with the outcome's odds) across enough episodes."

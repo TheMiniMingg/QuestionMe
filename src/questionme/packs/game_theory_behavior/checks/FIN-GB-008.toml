@@ -1,10 +1,10 @@
 id = "FIN-GB-008"
 title = "Risk raised after a run of gains"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["gains_losses_and_reference_points"]
-sources = ["thaler-johnson-1990"]
+sources = ["thaler-johnson-1990", "liu-tsai-wang-zhu-2010"]
 
 [applies_when]
 text = "A sizing record is available."
@@ -32,7 +32,7 @@ calcs = ["risk_after_outcomes"]
 [trigger]
 expr = "trades_counted >= 30 and risk_ratio_after_gains > 1.25"
 text = "Risk per trade is more than 25% higher after wins than after losses."
-basis = "Design choice: at least 30 trades, and 25% more risk after wins than after losses."
+basis = "Design choice: at least 30 trades, and more than 25% more risk after wins than after losses (a ratio above 1.25)."
 
 [finding]
 pattern = "Risk after wins vs after losses: {risk_ratio_after_gains}x over {trades_counted} trades."

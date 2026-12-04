@@ -1,10 +1,10 @@
 id = "FIN-SD-006"
 title = "A retried action is not safe to repeat"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["distributed_state"]
-sources = ["hohpe-woolf-2003", "kleppmann-2017"]
+sources = ["hohpe-woolf-2003", "kleppmann-2017", "aws-sqs-at-least-once", "stripe-idempotent-requests"]
 
 [applies_when]
 text = "Jobs, calls or messages can be retried or re-run (schedulers, queues, webhooks, catch-up after sleep)."
@@ -40,7 +40,7 @@ pattern = "Actions that can repeat: {retried_actions}. Actions not safe to repea
 
 [question]
 pattern = "For each of these, is a duplicate harmless, annoying, or costly enough to need a de-duplication key?"
-why_it_matters = "Delivery is at least once in practice; an action that is not safe to repeat will sooner or later run twice, and a duplicate order or record is hard to spot afterwards."
+why_it_matters = "A message can arrive more than once even when sent once; an action that is not safe to repeat can run twice and create a duplicate order or record."
 
 [resolving_evidence]
 text = "Each repeatable action is idempotent or keyed, shown by running it twice in a test."

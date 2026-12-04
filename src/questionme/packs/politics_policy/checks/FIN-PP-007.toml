@@ -1,10 +1,10 @@
 id = "FIN-PP-007"
 title = "A merger timeline that ignores an antitrust second request"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["rules_process_and_timing"]
-sources = ["ftc-premerger-notification", "mitchell-pulvino-2001"]
+sources = ["ftc-premerger-notification", "usc-15-18a", "mitchell-pulvino-2001"]
 
 [applies_when]
 text = "A position in a target or acquirer whose payoff depends on a pending merger closing."
@@ -39,14 +39,14 @@ calcs = ["merger_arb"]
 [trigger]
 expr = "second_request_issued and assumed_days_to_close < 180 and implied_completion_probability < 0.95"
 text = "A second request is out and the price shows real doubt about the deal, but the analysis assumes it closes within six months."
-basis = "Design choice: closing assumed within 180 days after a second request, while the price implies under 95% odds of completion."
+basis = "Design choice: closing assumed within 180 days after a second request, while the price implies under 95% (0.95) odds of completion."
 
 [finding]
 pattern = "Second request issued: {second_request_issued}. Assumed days to close: {assumed_days_to_close}. Completion probability implied by the price: {implied_completion_probability}."
 
 [question]
 pattern = "Is the trade still worth it if closing slips by six months or more, or the deal is blocked?"
-why_it_matters = "A second request adds months to the review; a longer wait cuts the annualised return, and a blocked deal sends the target back toward its pre-deal price."
+why_it_matters = "A second request extends the wait until the parties comply with it; a longer wait cuts the annualised return, and a blocked deal can send the target back toward its pre-deal price."
 
 [resolving_evidence]
 text = "Returns under later closing dates and under a blocked deal, with the probability the price implies."

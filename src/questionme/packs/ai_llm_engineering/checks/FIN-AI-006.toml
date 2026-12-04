@@ -1,10 +1,10 @@
 id = "FIN-AI-006"
 title = "A model judges quality without being checked against people"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["evaluation_and_judging"]
-sources = ["zheng-et-al-2023-judge"]
+sources = ["zheng-et-al-2023-judge", "wang-et-al-2024-fair-evaluators", "panickssery-bowman-feng-2024"]
 
 [applies_when]
 text = "A language model grades, ranks or filters outputs (LLM-as-judge)."

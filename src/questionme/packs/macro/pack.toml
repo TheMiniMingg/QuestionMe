@@ -1,6 +1,6 @@
 id = "macro"
 name = "Macro and economics"
-version = "0.1.0"
+version = "0.2.0"
 domain = 9
 wave = 2
 check_prefix = "FIN-MA"

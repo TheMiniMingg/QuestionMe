@@ -1,10 +1,10 @@
 id = "FIN-PR-010"
 title = "Gross leverage or net market exposure nobody limits"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["liquidity_and_leverage", "concentration_and_same_bet"]
-sources = ["frb-regulation-t", "finra-rule-4210", "brunnermeier-pedersen-2009"]
+sources = ["frb-regulation-t", "finra-rule-4210", "brunnermeier-pedersen-2009", "investor-gov-margin"]
 
 [applies_when]
 text = "An account or book can use margin, options or shorts to hold more exposure than its equity."
@@ -45,7 +45,7 @@ pattern = "Gross exposure: {gross_exposure_multiple}x equity; beta-adjusted net:
 
 [question]
 pattern = "What gross and net exposure should this account be allowed to carry, and should orders that would exceed them be blocked?"
-why_it_matters = "Leverage turns an ordinary market fall into a margin call and forced selling at the worst prices."
+why_it_matters = "Leverage turns an ordinary market fall into a margin call and forced selling at bad prices."
 
 [resolving_evidence]
 text = "Configured gross and net exposure limits enforced before orders, with current exposure inside them."

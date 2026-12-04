@@ -1,10 +1,10 @@
 [[source]]
-key = "owasp-llm-top10-2025"
+key = "owasp-llm-top10-2026"
 kind = "guide"
-year = 2024
-title = "OWASP Top 10 for LLM Applications 2025"
-venue = "OWASP Foundation, GenAI Security Project"
-url = "https://genai.owasp.org/llm-top-10/"
+year = 2026
+title = "OWASP GenAI LLM Top 10 2026"
+venue = "OWASP GenAI Security Project, August 2026 (replaces the 2025 list)"
+url = "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/"
 
 [[source]]
 key = "nist-ai-600-1"
@@ -122,7 +122,200 @@ venue = "Transactions of the Association for Computational Linguistics 12: 157-1
 [[source]]
 key = "anthropic-models-overview"
 kind = "docs"
-year = 2025
-title = "Model IDs and versions"
+year = 2026
+title = "Model IDs and versioning"
 venue = "Claude Platform documentation"
 url = "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+
+[[source]]
+key = "magar-schwartz-2022"
+kind = "paper"
+authors = ["Inbal Magar", "Roy Schwartz"]
+year = 2022
+title = "Data contamination: From memorization to exploitation"
+venue = "Proceedings of the 60th Annual Meeting of the ACL (Volume 2: Short Papers): 157-165"
+url = "https://doi.org/10.18653/v1/2022.acl-short.18"
+
+[[source]]
+key = "wang-et-al-2024-fair-evaluators"
+kind = "paper"
+authors = ["Peiyi Wang", "Lei Li", "Liang Chen", "Zefan Cai", "Dawei Zhu", "Binghuai Lin", "Yunbo Cao", "Lingpeng Kong", "Qi Liu", "Tianyu Liu", "Zhifang Sui"]
+year = 2024
+title = "Large language models are not fair evaluators"
+venue = "Proceedings of the 62nd Annual Meeting of the ACL (Volume 1: Long Papers): 9440-9450"
+url = "https://doi.org/10.18653/v1/2024.acl-long.511"
+
+[[source]]
+key = "panickssery-bowman-feng-2024"
+kind = "paper"
+authors = ["Arjun Panickssery", "Samuel R. Bowman", "Shi Feng"]
+year = 2024
+title = "LLM evaluators recognize and favor their own generations"
+venue = "Advances in Neural Information Processing Systems 37: 68772-68802"
+url = "https://papers.nips.cc/paper_files/paper/2024/hash/7f1f0218e45f5414c79c0679633e47bc-Abstract-Conference.html"
+
+[[source]]
+key = "eu-ai-act-article-9"
+kind = "regulator"
+year = 2024
+title = "Regulation (EU) 2024/1689 (Artificial Intelligence Act), Article 9: Risk management system"
+venue = "Official Journal of the European Union, OJ L 2024/1689"
+url = "https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-9"
+
+[[source]]
+key = "gao-schulman-hilton-2023"
+kind = "paper"
+authors = ["Leo Gao", "John Schulman", "Jacob Hilton"]
+year = 2023
+title = "Scaling laws for reward model overoptimization"
+venue = "Proceedings of the 40th International Conference on Machine Learning, PMLR 202: 10835-10866"
+url = "https://proceedings.mlr.press/v202/gao23h.html"
+
+[[source]]
+key = "alemohammad-et-al-2024"
+kind = "paper"
+authors = ["Sina Alemohammad", "Josue Casco-Rodriguez", "Lorenzo Luzi", "Ahmed Imtiaz Humayun", "Hossein Babaei", "Daniel LeJeune", "Ali Siahkoohi", "Richard Baraniuk"]
+year = 2024
+title = "Self-consuming generative models go MAD"
+venue = "International Conference on Learning Representations (ICLR) 2024"
+url = "https://proceedings.iclr.cc/paper_files/paper/2024/hash/ebc042e767de551803ccfcc45e2454f5-Abstract-Conference.html"
+
+[[source]]
+key = "gerstgrasser-et-al-2024"
+kind = "paper"
+authors = ["Matthias Gerstgrasser", "Rylan Schaeffer", "Apratim Dey", "Rafael Rafailov", "Henry Sleight", "John Hughes", "Tomasz Korbak", "Rajashree Agrawal", "Dhruv Pai", "Andrey Gromov", "Daniel A. Roberts", "Diyi Yang", "David L. Donoho", "Sanmi Koyejo"]
+year = 2024
+title = "Is model collapse inevitable? Breaking the curse of recursion by accumulating real and synthetic data"
+venue = "arXiv:2404.01413"
+url = "https://arxiv.org/abs/2404.01413"
+
+[[source]]
+key = "liu-et-al-2024-prompt-injection"
+kind = "paper"
+authors = ["Yupei Liu", "Yuqi Jia", "Runpeng Geng", "Jinyuan Jia", "Neil Zhenqiang Gong"]
+year = 2024
+title = "Formalizing and benchmarking prompt injection attacks and defenses"
+venue = "33rd USENIX Security Symposium: 1831-1847"
+url = "https://www.usenix.org/conference/usenixsecurity24/presentation/liu-yupei"
+
+[[source]]
+key = "ncsc-2025-prompt-injection"
+kind = "regulator"
+year = 2025
+title = "Prompt injection is not SQL injection (it may be worse)"
+venue = "UK National Cyber Security Centre blog, 8 December 2025"
+url = "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection"
+
+[[source]]
+key = "openai-agents-running-agents"
+kind = "docs"
+year = 2026
+title = "Running agents (OpenAI Agents SDK)"
+venue = "OpenAI Agents SDK documentation"
+url = "https://openai.github.io/openai-agents-python/running_agents"
+
+[[source]]
+key = "huang-et-al-2025-hallucination-survey"
+kind = "paper"
+authors = ["Lei Huang", "Weijiang Yu", "Weitao Ma", "Weihong Zhong", "Zhangyin Feng", "Haotian Wang", "Qianglong Chen", "Weihua Peng", "Xiaocheng Feng", "Bing Qin", "Ting Liu"]
+year = 2025
+title = "A survey on hallucination in large language models: Principles, taxonomy, challenges, and open questions"
+venue = "ACM Transactions on Information Systems 43(2): 1-55"
+url = "https://doi.org/10.1145/3703155"
+
+[[source]]
+key = "gao-et-al-2023-citations"
+kind = "paper"
+authors = ["Tianyu Gao", "Howard Yen", "Jiatong Yu", "Danqi Chen"]
+year = 2023
+title = "Enabling large language models to generate text with citations"
+venue = "Proceedings of EMNLP 2023: 6465-6488"
+url = "https://aclanthology.org/2023.emnlp-main.398/"
+
+[[source]]
+key = "hsieh-et-al-2024-found-in-middle"
+kind = "paper"
+authors = ["Cheng-Yu Hsieh", "Yung-Sung Chuang", "Chun-Liang Li", "Zifeng Wang", "Long Le", "Abhishek Kumar", "James Glass", "Alexander Ratner", "Chen-Yu Lee", "Ranjay Krishna", "Tomas Pfister"]
+year = 2024
+title = "Found in the middle: Calibrating positional attention bias improves long context utilization"
+venue = "Findings of the ACL 2024: 14982-14995"
+url = "https://doi.org/10.18653/v1/2024.findings-acl.890"
+
+[[source]]
+key = "pedro-et-al-2025-prompt-to-sql"
+kind = "paper"
+authors = ["Rodrigo Resendes Pedro", "Miguel E. Coimbra", "Daniel Castro", "Paulo Carreira", "Nuno Santos"]
+year = 2025
+title = "Prompt-to-SQL injections in LLM-integrated web applications: Risks and defenses"
+venue = "International Conference on Software Engineering (ICSE 2025), Research Track"
+url = "https://conf.researchr.org/details/icse-2025/icse-2025-research-track/31/Prompt-to-SQL-Injections-in-LLM-Integrated-Web-Applications-Risks-and-Defenses"
+
+[[source]]
+key = "aiyappa-et-al-2023"
+kind = "paper"
+authors = ["Rachith Aiyappa", "Jisun An", "Haewoon Kwak", "Yong-yeol Ahn"]
+year = 2023
+title = "Can we trust the evaluation on ChatGPT?"
+venue = "Proceedings of the 3rd Workshop on Trustworthy Natural Language Processing (TrustNLP 2023): 47-54"
+url = "https://doi.org/10.18653/v1/2023.trustnlp-1.5"
+
+[[source]]
+key = "google-gemini-models"
+kind = "docs"
+year = 2026
+title = "Gemini models: model version name patterns"
+venue = "Google AI for Developers documentation"
+url = "https://ai.google.dev/gemini-api/docs/models"
+
+[[source]]
+key = "manakul-liusie-gales-2023"
+kind = "paper"
+authors = ["Potsawee Manakul", "Adian Liusie", "Mark Gales"]
+year = 2023
+title = "SelfCheckGPT: Zero-resource black-box hallucination detection for generative large language models"
+venue = "Proceedings of EMNLP 2023: 9004-9017"
+url = "https://doi.org/10.18653/v1/2023.emnlp-main.557"
+
+[[source]]
+key = "groot-valdenegro-toro-2024"
+kind = "paper"
+authors = ["Tobias Groot", "Matias Valdenegro-Toro"]
+year = 2024
+title = "Overconfidence is key: Verbalized uncertainty evaluation in large language and vision-language models"
+venue = "Proceedings of the 4th Workshop on Trustworthy Natural Language Processing (TrustNLP 2024): 145-171"
+url = "https://doi.org/10.18653/v1/2024.trustnlp-1.13"
+
+[[source]]
+key = "anthropic-structured-outputs"
+kind = "docs"
+year = 2026
+title = "Structured outputs"
+venue = "Claude Platform documentation"
+url = "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+
+[[source]]
+key = "dhingra-et-al-2022"
+kind = "paper"
+authors = ["Bhuwan Dhingra", "Jeremy R. Cole", "Julian Martin Eisenschlos", "Daniel Gillick", "Jacob Eisenstein", "William W. Cohen"]
+year = 2022
+title = "Time-aware language models as temporal knowledge bases"
+venue = "Transactions of the Association for Computational Linguistics 10: 257-273"
+url = "https://doi.org/10.1162/tacl_a_00459"
+
+[[source]]
+key = "sharma-et-al-2023"
+kind = "paper"
+authors = ["Mrinank Sharma", "Meg Tong", "Tomasz Korbak", "David Duvenaud", "Amanda Askell", "Samuel R. Bowman", "Newton Cheng", "Esin Durmus", "Zac Hatfield-Dodds", "Scott R. Johnston", "Shauna Kravec", "Timothy Maxwell", "Sam McCandlish", "Kamal Ndousse", "Oliver Rausch", "Nicholas Schiefer", "Da Yan", "Miranda Zhang", "Ethan Perez"]
+year = 2023
+title = "Towards Understanding Sycophancy in Language Models"
+venue = "arXiv:2310.13548"
+url = "https://arxiv.org/abs/2310.13548"
+
+[[source]]
+key = "wei-et-al-2023-sycophancy"
+kind = "paper"
+authors = ["Jerry Wei", "Da Huang", "Yifeng Lu", "Denny Zhou", "Quoc V. Le"]
+year = 2023
+title = "Simple synthetic data reduces sycophancy in large language models"
+venue = "arXiv:2308.03958"
+url = "https://arxiv.org/abs/2308.03958"

@@ -1,10 +1,10 @@
 id = "FIN-FI-012"
 title = "A bond fund treated as a bond that returns par at maturity"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["duration_convexity_and_options"]
-sources = ["fabozzi-2021", "tuckman-serrat-2022"]
+sources = ["leibowitz-bova-kogelman-2014", "fidelity-bond-funds", "cfa-interest-rate-risk-2026"]
 
 [applies_when]
 text = "A plan holds a bond fund or ETF and expects losses from higher rates to be recovered."
@@ -33,14 +33,14 @@ calcs = ["constant_duration_fund", "bond_risk"]
 [trigger]
 expr = "instrument_type == 'fund' and assumes_pull_to_par"
 text = "A fund with no maturity date is expected to return to par like a bond held to maturity."
-basis = "Design choice: no number; any bond fund assumed to pull to par is enough to ask, because a fund has no maturity date."
+basis = "Design choice: no number; any bond fund assumed to pull to par is enough to ask, because most bond funds have no maturity date."
 
 [finding]
 pattern = "Instrument: {instrument_type}. Plan assumes a return to par on a date: {assumes_pull_to_par}."
 
 [question]
 pattern = "Should the plan use the fund's duration and current yield to estimate recovery time instead?"
-why_it_matters = "A bond fund keeps rolling into new bonds, so it never matures; it recovers a rate loss through higher reinvestment yield over roughly its duration, not on a fixed date."
+why_it_matters = "Most bond funds keep rolling into new bonds, so they never mature; such a fund recovers a rate loss through higher reinvestment yield over roughly its duration, not on a fixed date."
 
 [resolving_evidence]
 text = "A recovery estimate from the fund's duration and yield, or a switch to individual bonds or a target-maturity fund if the date matters."

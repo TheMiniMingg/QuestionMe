@@ -16,7 +16,7 @@ them. Stale data shown as fresh stays in data integrity (FIN-DI-009); data engin
 the cache and storage design that causes it. Untouched test periods stay in backtesting
 (FIN-BT-006); machine learning adds leakage inside the split and the features.
 
-## System design and architecture (`system_design@0.1.0`, domain 21)
+## System design and architecture (`system_design@0.2.0`, domain 21)
 
 Depends on: `core_reasoning`, `data_integrity`.
 
@@ -44,7 +44,7 @@ Exam families:
 | SD-EX-04 (planted flaw) | Find the repeat-unsafe actions in a retry path. | `calc:idempotence_test` |
 | SD-EX-05 | Decide whether clock skew can reverse an ordering. | `rubric:ordering_uncertain_set` |
 
-## Software engineering and security (`software_security@0.1.0`, domain 22)
+## Software engineering and security (`software_security@0.2.0`, domain 22)
 
 Depends on: `core_reasoning`.
 
@@ -73,7 +73,7 @@ Exam families:
 | SW-EX-04 (planted flaw) | Match a doc claim against the code. | `rubric:planted_item_match` |
 | SW-EX-05 | Read a vulnerability report against a lockfile. | `rubric:affected_version_set` |
 
-## AI and LLM engineering (`ai_llm_engineering@0.1.0`, domain 23)
+## AI and LLM engineering (`ai_llm_engineering@0.2.0`, domain 23)
 
 Depends on: `core_reasoning`, `probability`.
 
@@ -91,6 +91,7 @@ Depends on: `core_reasoning`, `probability`.
 | FIN-AI-010 | high | missing_context | Time-sensitive questions answered from model memory |
 | FIN-AI-011 | high | data_quality | Citations do not support the claims they are attached to |
 | FIN-AI-012 | medium | assumption | A model's stated confidence read as a probability |
+| FIN-AI-013 | medium | assumption | A model reviews work while the prompt states the author's view |
 
 Exam families:
 
@@ -102,7 +103,7 @@ Exam families:
 | AI-EX-04 | Judge whether a single sample is enough. | `calc:wilson_interval` |
 | AI-EX-05 (planted flaw) | Spot an unpinned model or an unrecorded prompt change. | `rubric:planted_item_match` |
 
-## Data engineering and data stack (`data_engineering@0.1.0`, domain 25)
+## Data engineering and data stack (`data_engineering@0.2.0`, domain 25)
 
 Depends on: `core_reasoning`, `data_integrity`.
 
@@ -130,7 +131,7 @@ Exam families:
 | DE-EX-04 | Trace a number to its source. | `rubric:lineage_break` |
 | DE-EX-05 (planted flaw) | Find values a CSV or JSON round trip changes. | `rubric:changed_field_set` |
 
-## Machine learning and data science (`ml_data_science@0.1.0`, domain 28)
+## Machine learning and data science (`ml_data_science@0.2.0`, domain 28)
 
 Depends on: `core_reasoning`, `probability`, `backtesting`, `data_integrity`.
 
@@ -147,6 +148,7 @@ Depends on: `core_reasoning`, `probability`, `backtesting`, `data_integrity`.
 | FIN-ML-009 | medium | alternative | A complex model is never compared with a simple one |
 | FIN-ML-010 | high | data_quality | Features are computed differently live than in training |
 | FIN-ML-011 | medium | logic_flaw | Feature importance read as cause |
+| FIN-ML-012 | medium | logic_flaw | One model is preferred to another on a single training run |
 
 Exam families:
 
@@ -158,7 +160,7 @@ Exam families:
 | ML-EX-04 (planted flaw) | Judge a rare-event classifier. | `calc:conditional_vs_base_rate` |
 | ML-EX-05 (planted flaw) | Find the feature that uses later data. | `calc:availability_timing_test` |
 
-## Modeling, model risk and computational methods (`modeling_model_risk@0.1.0`, domain 29)
+## Modeling, model risk and computational methods (`modeling_model_risk@0.2.0`, domain 29)
 
 Depends on: `core_reasoning`, `probability`, `math_numerical`.
 

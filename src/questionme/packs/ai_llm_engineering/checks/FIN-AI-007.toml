@@ -1,10 +1,10 @@
 id = "FIN-AI-007"
 title = "One sample of a varying output treated as the answer"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["versions_and_variability"]
-sources = ["wang-et-al-2023-self-consistency"]
+sources = ["wang-et-al-2023-self-consistency", "manakul-liusie-gales-2023"]
 
 [applies_when]
 text = "A decision rests on a single sampled model answer."
@@ -33,7 +33,7 @@ calcs = ["wilson_interval"]
 [trigger]
 expr = "single_sample_decisions > 0 and measured_disagreement_rate > 0.05"
 text = "Re-running the same input changes the decision more than 5% of the time."
-basis = "Design choice: a decision that flips on more than 1 in 20 re-runs of the same input is too unstable to rest on one sample."
+basis = "Design choice: a decision that flips on more than 1 in 20 re-runs (a rate above 0.05) of the same input is too unstable to rest on one sample."
 
 [finding]
 pattern = "Decisions from one sample: {single_sample_decisions}. Decisions that change on a re-run: {measured_disagreement_rate} of inputs."

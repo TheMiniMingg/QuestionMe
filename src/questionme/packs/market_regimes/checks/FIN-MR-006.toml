@@ -1,6 +1,6 @@
 id = "FIN-MR-006"
 title = "A relationship relied on across a structural break"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "assumption"
 knowledge = ["regime_models_and_breaks"]
@@ -11,10 +11,22 @@ text = "A model uses an estimated relationship (a beta, hedge ratio, spread or r
 target_tags = ["model", "statistics", "hedge", "regime"]
 
 [[context_needed]]
+fact = "break_date_fixed"
+type = "bool"
+source = "tool"
+description = "True when the break date was set in advance from a known event (a rule change, a crisis); false when it was found by searching the data for the best-fitting date."
+
+[[context_needed]]
 fact = "break_p_value"
 type = "float"
 source = "tool"
-description = "p-value of a structural-break test at the most plausible break date (with critical values that allow for the date having been searched for, when it was)."
+description = "p-value of the Chow F test at a break date fixed in advance (chow_test's break_p_value). It is too small when the date was searched for."
+
+[[context_needed]]
+fact = "sup_f_p_value"
+type = "float"
+source = "tool"
+description = "p-value of the sup-F statistic over all candidate break dates, simulated under no break (chow_test's sup_f_p_value); the valid test when the date was searched for."
 
 [[context_needed]]
 fact = "break_handled"
@@ -25,22 +37,22 @@ description = "Whether the model uses only post-break data, allows the coefficie
 [investigate]
 steps = [
   "Identify candidate break dates (rule changes, crises, regime shifts) or search over dates.",
-  "Run a Chow test at a known date, or a sup-F test with Andrews critical values over searched dates.",
+  "Run a Chow test at a date fixed in advance, or a sup-F test over searched dates (the Chow p-value at a searched date is too small, because the date was chosen to fit).",
   "Compare coefficients before and after.",
 ]
 calcs = ["structural_break_test"]
 
 [trigger]
-expr = "break_p_value < 0.05 and not break_handled"
+expr = "not break_handled and ((break_date_fixed and break_p_value < 0.05) or (not break_date_fixed and sup_f_p_value < 0.05))"
 text = "The relationship differs significantly before and after a break, and the model pools the two periods."
-basis = "Design choice: the conventional 5% significance level for the break test."
+basis = "A Chow test is valid only at a date chosen in advance; a searched date needs the sup-F test's own distribution [@chow-1960] [@andrews-1993]. Design choice: the conventional 5% (0.05) significance level for whichever test applies."
 
 [finding]
-pattern = "Break test p-value: {break_p_value}. Break handled in the model: {break_handled}."
+pattern = "Break date fixed in advance: {break_date_fixed}. Chow p-value at that date: {break_p_value}. Searched-date (sup-F) p-value: {sup_f_p_value}. Break handled in the model: {break_handled}."
 
 [question]
 pattern = "Which period's relationship do you expect to hold from here, and why?"
-why_it_matters = "Pooling data across a break gives coefficients that describe neither period; a hedge ratio or beta can be badly wrong for today."
+why_it_matters = "Pooling data across a break gives coefficients that may describe neither period well; a hedge ratio or beta can be badly wrong for today."
 
 [resolving_evidence]
 text = "Coefficients estimated on each side of the break, with the choice of period justified."
@@ -50,20 +62,40 @@ fact = "break_p_value"
 change = "absolute"
 threshold = 0.04
 
+[[reopen]]
+fact = "sup_f_p_value"
+change = "absolute"
+threshold = 0.04
+
 [[fixtures]]
 name = "hedge ratio changed after a rule change"
 expect = "triggered"
-facts = { break_p_value = 0.001, break_handled = false }
+facts = { break_date_fixed = true, break_p_value = 0.001, break_handled = false }
 
 [[fixtures]]
 name = "no evidence of a break"
 expect = "clear"
-facts = { break_p_value = 0.4, break_handled = false }
+facts = { break_date_fixed = true, break_p_value = 0.4, break_handled = false }
+
+[[fixtures]]
+name = "searched date: Chow looks significant but sup-F does not"
+expect = "clear"
+facts = { break_date_fixed = false, break_p_value = 0.01, sup_f_p_value = 0.3, break_handled = false }
+
+[[fixtures]]
+name = "searched date with a real break"
+expect = "triggered"
+facts = { break_date_fixed = false, break_p_value = 0.0001, sup_f_p_value = 0.01, break_handled = false }
+
+[[fixtures]]
+name = "searched date, sup-F not run"
+expect = "insufficient_context"
+facts = { break_date_fixed = false, break_p_value = 0.01, break_handled = false }
 
 [[fixtures]]
 name = "post-break data only"
 expect = "clear"
-facts = { break_p_value = 0.001, break_handled = true }
+facts = { break_date_fixed = true, break_p_value = 0.001, break_handled = true }
 
 [[fixtures]]
 name = "test not run"

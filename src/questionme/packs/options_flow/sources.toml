@@ -101,3 +101,142 @@ authors = ["Guido Baltussen", "Zhi Da", "Sten Lammers", "Martin Martens"]
 year = 2021
 title = "Hedging demand and market intraday momentum"
 venue = "Journal of Financial Economics 142(1): 377-403"
+
+[[source]]
+key = "shum-hejazi-haryanto-rodier-2016"
+kind = "paper"
+authors = ["Pauline Shum", "Walid Hejazi", "Edgar Haryanto", "Arthur Rodier"]
+year = 2016
+title = "Intraday share price volatility and leveraged ETF rebalancing"
+venue = "Review of Finance 20(6): 2379-2409"
+url = "https://econpapers.repec.org/RePEc:oup:revfin:v:20:y:2016:i:6:p:2379-2409"
+
+[[source]]
+key = "jurkatis-2020"
+kind = "paper"
+authors = ["Simon Jurkatis"]
+year = 2020
+title = "Inferring trade directions in fast markets"
+venue = "Bank of England Staff Working Paper No. 896"
+url = "https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2020/inferring-trade-directions-in-fast-markets.pdf"
+
+[[source]]
+key = "chordia-subrahmanyam-tong-2014"
+kind = "paper"
+authors = ["Tarun Chordia", "Avanidhar Subrahmanyam", "Qing Tong"]
+year = 2014
+title = "Have capital market anomalies attenuated in the recent era of high liquidity and trading activity?"
+venue = "Journal of Accounting and Economics 58(1): 41-58"
+url = "https://econpapers.repec.org/RePEc:eee:jaecon:v:58:y:2014:i:1:p:41-58"
+
+[[source]]
+key = "occ-understanding-greeks-2023"
+kind = "guide"
+year = 2023
+title = "Understanding the Greeks (investor-education slides)"
+venue = "The Options Clearing Corporation / Options Industry Council, hosted by Fidelity"
+url = "https://fidelity.com/bin-public/060_www_fidelity_com/documents/learning-center/understanding-greeks-OIC-slides.pdf"
+
+[[source]]
+key = "cme-options-delta"
+kind = "guide"
+year = 2026
+title = "Options Delta - The Greeks"
+venue = "CME Group education course"
+url = "https://www.cmegroup.com/education/courses/option-greeks/options-delta-the-greeks.html"
+
+[[source]]
+key = "oic-general-faq"
+kind = "guide"
+year = 2026
+title = "FAQ: General information (open interest reporting)"
+venue = "Options Industry Council"
+url = "https://prd-web.optionseducation.org/referencelibrary/faq/general-information"
+
+[[source]]
+key = "oic-open-interest-2025"
+kind = "guide"
+year = 2025
+title = "Open Interest: Why It Matters"
+venue = "Options Industry Council"
+url = "https://www.optionseducation.org/news/open-interest-why-it-matters"
+
+[[source]]
+key = "fu-li-musto-pearson-2025"
+kind = "paper"
+authors = ["Lei Fu", "Su Li", "David K. Musto", "Neil D. Pearson"]
+year = 2025
+title = "Hope at a reasonable price: Customer use of limit orders in the 0DTE market"
+venue = "SEC Division of Economic and Risk Analysis working paper (March 2025)"
+url = "https://www.sec.gov/files/dera-hope-reasonable-prc-2503.pdf"
+
+[[source]]
+key = "hendershott-khan-riordan-2023"
+kind = "paper"
+authors = ["Terrence Hendershott", "Saad Ali Khan", "Ryan Riordan"]
+year = 2023
+title = "Option auctions"
+venue = "Working paper, ASSA 2023 annual meeting"
+url = "https://www.aeaweb.org/conference/2023/program/paper/dkNeRhZB"
+
+[[source]]
+key = "constantinides-lian-2021"
+kind = "paper"
+authors = ["George M. Constantinides", "Lei Lian"]
+year = 2021
+title = "The supply and demand of S&P 500 put options"
+venue = "Critical Finance Review 10(1): 1-20"
+url = "https://ideas.repec.org/a/now/jnlcfr/104.00000064.html"
+
+[[source]]
+key = "christoffersen-et-al-2018"
+kind = "paper"
+authors = ["Peter Christoffersen", "Ruslan Goyenko", "Kris Jacobs", "Mehdi Karoui"]
+year = 2018
+title = "Illiquidity premia in the equity options market"
+venue = "Review of Financial Studies 31(3): 811-851"
+url = "https://econpapers.repec.org/RePEc:oup:rfinst:v:31:y:2018:i:3:p:811-851"
+
+[[source]]
+key = "blau-nguyen-whitby-2014"
+kind = "paper"
+authors = ["Benjamin M. Blau", "Nga Nguyen", "Ryan J. Whitby"]
+year = 2014
+title = "The information content of option ratios"
+venue = "Journal of Banking & Finance 43: 179-187"
+url = "https://epublications.marquette.edu/fin_fac/92"
+
+[[source]]
+key = "cboe-open-close-data"
+kind = "exchange"
+year = 2026
+title = "Open-Close Volume Summary"
+venue = "Cboe DataShop"
+url = "https://datashop.cboe.com/volume-summary-data"
+
+[[source]]
+key = "hu-2014"
+kind = "paper"
+authors = ["Jianfeng Hu"]
+year = 2014
+title = "Does option trading convey stock price information?"
+venue = "Journal of Financial Economics 111(3): 625-645"
+url = "https://ink.library.smu.edu.sg/lkcsb_research/3607"
+
+[[source]]
+key = "cboe-zero-dte-record-2025"
+kind = "exchange"
+authors = ["Mandy Xu"]
+year = 2025
+title = "SPX 0DTE Options Jump to Record 62% Share in August"
+venue = "Cboe Insights, 2 September 2025"
+url = "https://www.cboe.com/insights/posts/spx-0-dte-options-jump-to-record-62-share-in-august"
+
+[[source]]
+key = "ecb-fsr-2023-zero-dte"
+kind = "regulator"
+authors = ["Andrzej Sowiński"]
+year = 2023
+title = "The risks from hidden leverage in short-term equity options"
+venue = "ECB Financial Stability Review, November 2023, Box 2"
+url = "https://www.ecb.europa.eu/press/financial-stability-publications/fsr/focus/2023/html/ecb.fsrbox202311_02~0cf2c71d00.en.html"

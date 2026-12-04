@@ -1,10 +1,10 @@
 id = "FIN-PR-002"
 title = "Total time decay of the book is not tracked"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["tail_risk_and_decay"]
-sources = ["hull-2021"]
+sources = ["hull-2021", "oic-theta", "schwab-theta-decay-2026"]
 
 [applies_when]
 text = "A book holds long options or other positions that lose value with time."
@@ -33,14 +33,14 @@ calcs = ["book_exposure", "theta_projection"]
 [trigger]
 expr = "book_decay_share_per_day > 0.002 and not decay_limit_defined"
 text = "The book pays more than 0.2% of equity a day in time decay and nothing tracks the total."
-basis = "Design choice: time decay over 0.2% of equity a day, about half of equity a year over 252 trading days, with no limit tracking it."
+basis = "Design choice: time decay over 0.2% (0.002) of equity a day, about half of equity a year over 252 trading days, with no limit tracking it."
 
 [finding]
 pattern = "Book time decay: {book_decay_share_per_day} of equity per day; total decay limit or report: {decay_limit_defined}."
 
 [question]
 pattern = "What total daily decay are you willing to pay for the book's option exposure, and should new long-premium positions be refused once it is reached?"
-why_it_matters = "Decay of 0.2% a day is about 40% of equity a year if nothing moves; each position looks cheap while the total is not."
+why_it_matters = "Decay of 0.2% a day adds up to about half of equity over 252 trading days (about 40% if charged on a shrinking balance) if nothing moves; each position looks cheap while the total is not."
 
 [resolving_evidence]
 text = "A tracked book-level decay figure with a limit, or a reduction of long-premium exposure below it."

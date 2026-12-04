@@ -1,10 +1,10 @@
 id = "FIN-ML-006"
 title = "Accuracy reported on a rare-event problem"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["evaluation_and_calibration"]
-sources = ["saito-rehmsmeier-2015"]
+sources = ["saito-rehmsmeier-2015", "sklearn-precision-recall"]
 
 [applies_when]
 text = "A classifier predicts an event that is rare in the data (big moves, defaults, breakouts)."
@@ -33,7 +33,7 @@ calcs = ["conditional_vs_base_rate"]
 [trigger]
 expr = "positive_rate < 0.1 and headline_metric in ['accuracy', 'roc_auc']"
 text = "The event is rare and the headline metric hides how the model does on it."
-basis = "Design choice: a positive rate under 10% is where accuracy and ROC AUC start to hide performance on the rare class."
+basis = "Design choice: a positive rate under 10% (0.1) is where accuracy and ROC AUC start to hide performance on the rare class."
 
 [finding]
 pattern = "Event rate: {positive_rate}. Headline metric: {headline_metric}; precision, recall and the majority-class baseline are listed beside it."

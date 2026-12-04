@@ -1,6 +1,6 @@
 id = "FIN-EE-001"
 title = "An event inside the holding period that the plan never mentions"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "missing_context"
 knowledge = ["earnings_moves_and_options", "index_lockup_and_supply", "dividends_and_expiry"]
@@ -40,7 +40,7 @@ pattern = "Scheduled events before exit: {events_before_exit}; not mentioned in 
 
 [question]
 pattern = "Is holding through these events part of the plan, and if so what should the position do around each one?"
-why_it_matters = "An unplanned event can move the price several times its normal daily range, or reprice the options, in one session."
+why_it_matters = "An unplanned event can move the price far more than on a normal day, or reprice the options, in one session."
 
 [resolving_evidence]
 text = "Each event named in the plan with an action (hold, cut, hedge), or the position closed before it."

@@ -21,6 +21,7 @@ authors = ["Terrance Odean"]
 year = 1998
 title = "Are investors reluctant to realize their losses?"
 venue = "Journal of Finance 53(5): 1775-1798"
+url = "https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html"
 
 [[source]]
 key = "thaler-johnson-1990"
@@ -125,3 +126,173 @@ authors = ["Josef Lakonishok", "Andrei Shleifer", "Robert W. Vishny"]
 year = 1992
 title = "The impact of institutional trading on stock prices"
 venue = "Journal of Financial Economics 32(1): 23-43"
+
+[[source]]
+key = "abdellaoui-bleichrodt-paraschiv-2007"
+kind = "paper"
+authors = ["Mohammed Abdellaoui", "Han Bleichrodt", "Corina Paraschiv"]
+year = 2007
+title = "Loss aversion under prospect theory: A parameter-free measurement"
+venue = "Management Science 53(10): 1659-1674"
+url = "https://doi.org/10.1287/mnsc.1070.0711"
+
+[[source]]
+key = "liu-tsai-wang-zhu-2010"
+kind = "paper"
+authors = ["Yu-Jane Liu", "Chih-Ling Tsai", "Ming-Chun Wang", "Ning Zhu"]
+year = 2010
+title = "Prior consequences and subsequent risk taking: New field evidence from the Taiwan Futures Exchange"
+venue = "Management Science 56(4): 606-620"
+url = "https://doi.org/10.1287/mnsc.1090.1131"
+
+[[source]]
+key = "coval-shumway-2005"
+kind = "paper"
+authors = ["Joshua D. Coval", "Tyler Shumway"]
+year = 2005
+title = "Do behavioral biases affect prices?"
+venue = "Journal of Finance 60(1): 1-34"
+url = "https://doi.org/10.1111/j.1540-6261.2005.00723.x"
+
+[[source]]
+key = "bhattacharya-holden-jacobsen-2012"
+kind = "paper"
+authors = ["Utpal Bhattacharya", "Craig W. Holden", "Stacey Jacobsen"]
+year = 2012
+title = "Penny wise, dollar foolish: Buy-sell imbalances on and around round numbers"
+venue = "Management Science 58(2): 413-431"
+url = "https://doi.org/10.1287/mnsc.1110.1364"
+
+[[source]]
+key = "hirshleifer-2015"
+kind = "paper"
+authors = ["David Hirshleifer"]
+year = 2015
+title = "Behavioral finance"
+venue = "Annual Review of Financial Economics 7: 133-159"
+url = "https://doi.org/10.1146/annurev-financial-092214-043752"
+
+[[source]]
+key = "banerjee-1992"
+kind = "paper"
+authors = ["Abhijit V. Banerjee"]
+year = 1992
+title = "A simple model of herd behavior"
+venue = "Quarterly Journal of Economics 107(3): 797-817"
+url = "https://ideas.repec.org/a/oup/qjecon/v107y1992i3p797-817..html"
+
+[[source]]
+key = "graham-1999"
+kind = "paper"
+authors = ["John R. Graham"]
+year = 1999
+title = "Herding among investment newsletters: Theory and evidence"
+venue = "Journal of Finance 54(1): 237-268"
+url = "https://doi.org/10.1111/0022-1082.00103"
+
+[[source]]
+key = "wermers-1999"
+kind = "paper"
+authors = ["Russ Wermers"]
+year = 1999
+title = "Mutual fund herding and the impact on stock prices"
+venue = "Journal of Finance 54(2): 581-622"
+url = "https://doi.org/10.1111/0022-1082.00118"
+
+[[source]]
+key = "schwert-2003"
+kind = "book"
+authors = ["G. William Schwert"]
+year = 2003
+title = "Anomalies and market efficiency"
+venue = "Handbook of the Economics of Finance, vol. 1B, ch. 15: 939-974 (Elsevier); NBER Working Paper 9277"
+url = "https://www.nber.org/papers/w9277"
+
+[[source]]
+key = "carlin-lobo-viswanathan-2007"
+kind = "paper"
+authors = ["Bruce Ian Carlin", "Miguel Sousa Lobo", "S. Viswanathan"]
+year = 2007
+title = "Episodic liquidity crises: Cooperative and predatory trading"
+venue = "Journal of Finance 62(5): 2235-2274"
+url = "https://doi.org/10.1111/j.1540-6261.2007.01274.x"
+
+[[source]]
+key = "mitchell-pedersen-pulvino-2007"
+kind = "paper"
+authors = ["Mark Mitchell", "Lasse Heje Pedersen", "Todd Pulvino"]
+year = 2007
+title = "Slow moving capital"
+venue = "American Economic Review 97(2): 215-220"
+url = "https://www.nber.org/papers/w12877"
+
+[[source]]
+key = "gromb-vayanos-2010"
+kind = "paper"
+authors = ["Denis Gromb", "Dimitri Vayanos"]
+year = 2010
+title = "Limits of arbitrage"
+venue = "Annual Review of Financial Economics 2: 251-275"
+url = "https://ideas.repec.org/a/anr/refeco/v2y2010p251-275.html"
+
+[[source]]
+key = "tirole-1982"
+kind = "paper"
+authors = ["Jean Tirole"]
+year = 1982
+title = "On the possibility of speculation under rational expectations"
+venue = "Econometrica 50(5)"
+url = "https://www.econometricsociety.org/publications/econometrica/1982/09/01/possibility-speculation-under-rational-expectations"
+
+[[source]]
+key = "harbaugh-krause-vesterlund-2010"
+kind = "paper"
+authors = ["William T. Harbaugh", "Kate Krause", "Lise Vesterlund"]
+year = 2010
+title = "The fourfold pattern of risk attitudes in choice and pricing tasks"
+venue = "Economic Journal 120(545): 595-611"
+url = "https://ideas.repec.org/a/ecj/econjl/v120y2010i545p595-611.html"
+
+[[source]]
+key = "bis-2017-sterling-flash-event"
+kind = "regulator"
+year = 2017
+title = "The sterling 'flash event' of 7 October 2016"
+venue = "BIS Markets Committee report (13 January 2017)"
+url = "https://www.bis.org/publications/sterling-flash-event-7-october-2016.pdf"
+
+[[source]]
+key = "thaler-1988-winners-curse"
+kind = "paper"
+authors = ["Richard H. Thaler"]
+year = 1988
+title = "Anomalies: The Winner's Curse"
+venue = "Journal of Economic Perspectives 2(1): 191-202"
+url = "https://kylewoodward.com/blog-data/pdfs/references/thaler-journal-of-economic-perspectives-1988A.pdf"
+
+[[source]]
+key = "kagel-levin-1986"
+kind = "paper"
+authors = ["John Kagel", "Dan Levin"]
+year = 1986
+title = "The Winner's Curse and Public Information in Common Value Auctions"
+venue = "American Economic Review 76(5): 894-920"
+url = "https://econpapers.repec.org/RePEc:aea:aecrev:v:76:y:1986:i:5:p:894-920"
+
+[[source]]
+key = "beatty-ritter-1986"
+kind = "paper"
+authors = ["Randolph P. Beatty", "Jay R. Ritter"]
+year = 1986
+title = "Investment Banking, Reputation, and the Underpricing of Initial Public Offerings"
+venue = "Journal of Financial Economics 15: 213-232"
+url = "https://deepblue.lib.umich.edu/bitstream/handle/2027.42/26376/0000463.pdf"
+
+[[source]]
+key = "koh-walter-1989"
+kind = "paper"
+authors = ["Francis Koh", "Terry Walter"]
+year = 1989
+title = "A Direct Test of Rock's Model of the Pricing of Unseasoned Issues"
+venue = "Journal of Financial Economics 23(2): 251-272"
+url = "https://ink.library.smu.edu.sg/lkcsb_research/617"

@@ -1,10 +1,10 @@
 id = "FIN-SW-004"
 title = "A dependency has a known vulnerability"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["dependencies_and_supply_chain"]
-sources = ["owasp-top10-2021", "osv-schema", "nist-sp-800-218"]
+sources = ["owasp-top10-2025", "osv-schema", "nist-sp-800-218"]
 
 [applies_when]
 text = "The target installs third-party packages."
@@ -39,7 +39,7 @@ pattern = "Dependencies scanned: {dependencies_scanned}. With a known vulnerabil
 
 [question]
 pattern = "Can each of these be upgraded now, or is something holding it back that you know about?"
-why_it_matters = "Known vulnerabilities are what automated attacks look for first."
+why_it_matters = "Known vulnerabilities are public, so anyone can check your dependencies for them."
 
 [resolving_evidence]
 text = "A clean scan of the resolved versions, run in CI on every change and on a schedule."

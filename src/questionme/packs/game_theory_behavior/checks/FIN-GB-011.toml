@@ -1,6 +1,6 @@
 id = "FIN-GB-011"
 title = "Long-shot payoffs bought at a losing price"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["gains_losses_and_reference_points"]
@@ -33,14 +33,14 @@ calcs = ["prospect_value", "risk_neutral_probability"]
 [trigger]
 expr = "payoff_probability < 0.1 and expected_value_per_dollar < 0"
 text = "A long-shot trade with negative expected value."
-basis = "Design choice: a payoff probability under 10% marks a long shot, and any negative expected value is enough."
+basis = "Design choice: a payoff probability under 10% (0.1) marks a long shot, and any negative expected value is enough."
 
 [finding]
 pattern = "Payoff probability: {payoff_probability}; expected value per dollar: {expected_value_per_dollar}."
 
 [question]
 pattern = "On these odds the trade loses money on average; what makes the long shot worth its price here?"
-why_it_matters = "People overweight small probabilities of big wins, so long shots tend to be overpriced."
+why_it_matters = "People overweight small probabilities of big wins, so long shots can be overpriced."
 
 [resolving_evidence]
 text = "An estimate showing positive expected value, or the trade sized as a deliberate cost (for example, a hedge)."

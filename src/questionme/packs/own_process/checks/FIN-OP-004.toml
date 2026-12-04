@@ -1,6 +1,6 @@
 id = "FIN-OP-004"
 title = "Calls judged by outcome instead of reasoning"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["outcomes_vs_decisions"]
@@ -11,10 +11,10 @@ text = "Past calls are reviewed or graded (postmortems, journal reviews, scoreca
 target_tags = ["process", "journal", "review"]
 
 [[context_needed]]
-fact = "reviews_total"
+fact = "reviews_disagreeing"
 type = "int"
 source = "tool"
-description = "Graded reviews of past calls with the call's expected value written down beforehand."
+description = "Graded reviews of calls whose outcome and written expected value disagree (a good call that lost or a bad one that won)."
 
 [[context_needed]]
 fact = "reviews_following_outcome_share"
@@ -31,12 +31,12 @@ steps = [
 calcs = ["decision_quality"]
 
 [trigger]
-expr = "reviews_total >= 5 and reviews_following_outcome_share > 0.6"
+expr = "reviews_disagreeing >= 5 and reviews_following_outcome_share > 0.6"
 text = "When result and reasoning disagree, reviews mostly grade the result."
-basis = "Design choice: at least five reviews, with over 60% grading the outcome when outcome and reasoning disagree."
+basis = "Design choice: at least 5 reviews where outcome and reasoning disagree, with over 60% (0.6) of them grading the outcome; fewer than five such cases is too few to call a habit."
 
 [finding]
-pattern = "Reviews: {reviews_total}; where outcome and process disagree, {reviews_following_outcome_share} of grades follow the outcome."
+pattern = "Reviews where outcome and process disagree: {reviews_disagreeing}; share of those graded by the outcome: {reviews_following_outcome_share}."
 
 [question]
 pattern = "Should reviews grade each call on the information and odds at the time, separately from how it turned out?"
@@ -53,19 +53,19 @@ threshold = 0.15
 [[fixtures]]
 name = "grades track outcomes"
 expect = "triggered"
-facts = { reviews_total = 20, reviews_following_outcome_share = 0.9 }
+facts = { reviews_disagreeing = 8, reviews_following_outcome_share = 0.9 }
 
 [[fixtures]]
 name = "grades track process"
 expect = "clear"
-facts = { reviews_total = 20, reviews_following_outcome_share = 0.3 }
+facts = { reviews_disagreeing = 8, reviews_following_outcome_share = 0.3 }
 
 [[fixtures]]
-name = "too few reviews"
+name = "too few disagreeing reviews"
 expect = "clear"
-facts = { reviews_total = 3, reviews_following_outcome_share = 1.0 }
+facts = { reviews_disagreeing = 3, reviews_following_outcome_share = 1.0 }
 
 [[fixtures]]
 name = "no disagreeing cases measured"
 expect = "insufficient_context"
-facts = { reviews_total = 12 }
+facts = { reviews_disagreeing = 6 }

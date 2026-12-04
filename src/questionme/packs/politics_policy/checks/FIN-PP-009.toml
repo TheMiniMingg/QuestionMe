@@ -1,10 +1,10 @@
 id = "FIN-PP-009"
 title = "Option volatility through a political event not measured"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["policy_uncertainty_and_pricing"]
-sources = ["kelly-pastor-veronesi-2016", "pastor-veronesi-2013"]
+sources = ["kelly-pastor-veronesi-2016", "pastor-veronesi-2013", "goodell-vahamaa-2013"]
 
 [applies_when]
 text = "An option position whose life spans a political event such as an election, a summit or a major ruling."
@@ -40,7 +40,7 @@ pattern = "Political event before expiry: {event_in_option_life}. Event premium 
 
 [question]
 pattern = "Is the position paying (or collecting) the event premium on purpose, and does it still work after the volatility drops back?"
-why_it_matters = "Options spanning political events are priced higher; buying them pays for the event, and implied volatility usually falls once the result is known."
+why_it_matters = "Options spanning political events are priced higher; buying them pays for the event, and implied volatility can fall once the result is known."
 
 [resolving_evidence]
 text = "The implied event move and the position's value after the event at ordinary-day volatility."

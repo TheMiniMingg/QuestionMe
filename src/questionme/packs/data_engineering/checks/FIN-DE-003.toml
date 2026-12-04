@@ -1,10 +1,10 @@
 id = "FIN-DE-003"
 title = "A cache can serve data after its source changed"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["transport_and_caching"]
-sources = ["kleppmann-2017", "beyer-et-al-2016-sre"]
+sources = ["rfc-9111", "azure-cache-aside"]
 
 [applies_when]
 text = "The system caches fetched or computed data (files, memory, CDN, database tables)."

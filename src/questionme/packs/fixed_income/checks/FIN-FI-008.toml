@@ -1,10 +1,10 @@
 id = "FIN-FI-008"
 title = "Pledged insider shares that a price fall could force onto the market"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["capital_structure"]
-sources = ["sec-2006-executive-compensation-disclosure", "dou-masulis-zein-2019"]
+sources = ["sec-2006-executive-compensation-disclosure", "dou-masulis-zein-2019", "anderson-puleo-2020"]
 
 [applies_when]
 text = "A long position in a company whose directors, executives or controlling holders have pledged shares as loan collateral."
@@ -39,7 +39,7 @@ calcs = ["pledged_share_risk"]
 [trigger]
 expr = "not pledging_considered and pledged_share_of_float > 0.02 and days_of_volume_to_sell > 5"
 text = "Insiders have pledged a meaningful share of the float, selling it would take days, and the analysis does not mention it."
-basis = "Design choice: pledges over 2% of the float that would take more than five days of volume to sell are large enough for a forced sale to move the price."
+basis = "Design choice: pledges over 2% (0.02) of the float that would take more than 5 days of volume to sell are large enough for a forced sale to move the price."
 
 [finding]
 pattern = "Pledged shares as a share of float: {pledged_share_of_float}. Days of volume to sell them: {days_of_volume_to_sell}. Pledging addressed: {pledging_considered}."

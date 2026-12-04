@@ -1,10 +1,10 @@
 id = "FIN-MO-010"
 title = "Model outputs shown without their uncertainty or limits"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["assumptions_and_sensitivity"]
-sources = ["saltelli-et-al-2020", "box-1976"]
+sources = ["saltelli-et-al-2020", "box-1976", "nist-tn-1297", "aqua-book-2025", "sr-26-2"]
 
 [applies_when]
 text = "Model outputs are shown to a person who acts on them (probabilities, fair values, expected moves, targets)."

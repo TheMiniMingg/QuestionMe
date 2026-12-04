@@ -1,10 +1,10 @@
 id = "FIN-MR-011"
 title = "Stop orders assumed to fill at the stop price"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["liquidity_and_crashes"]
-sources = ["sec-cftc-2010-flash-crash", "joint-staff-2015-treasury"]
+sources = ["sec-cftc-2010-flash-crash", "joint-staff-2015-treasury", "investor-gov-stop-orders"]
 
 [applies_when]
 text = "A plan or backtest limits losses with stop orders."
@@ -39,7 +39,7 @@ calcs = ["stop_gap_scan"]
 [trigger]
 expr = "uses_stop_orders and not gap_fills_modelled and worst_gap_through_stop > 0.02"
 text = "Stops are assumed to fill at the stop, and history shows prices gapping more than 2% through it."
-basis = "Design choice: past gaps of more than 2% through the stop level."
+basis = "Design choice: past gaps of more than 2% (0.02) through the stop level."
 
 [finding]
 pattern = "Uses stop orders: {uses_stop_orders}. Gap fills modelled: {gap_fills_modelled}. Worst historical fill beyond the stop: {worst_gap_through_stop}."

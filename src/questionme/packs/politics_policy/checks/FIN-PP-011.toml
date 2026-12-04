@@ -1,6 +1,6 @@
 id = "FIN-PP-011"
 title = "A policy headline acted on before the primary source confirms it"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["rules_process_and_timing"]
@@ -39,7 +39,7 @@ pattern = "Acts on policy headlines: {acts_on_headlines}. Confirms against the p
 
 [question]
 pattern = "How much loss would a false or premature policy headline cause before it is corrected?"
-why_it_matters = "Policy headlines are often premature, misquoted or reversed within minutes; the primary source is what binds."
+why_it_matters = "Policy headlines can be premature, misquoted or reversed quickly; the primary source is what binds."
 
 [resolving_evidence]
 text = "A confirmation step against the primary source, or a size limit for acting before confirmation."

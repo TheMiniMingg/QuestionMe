@@ -1,10 +1,10 @@
 id = "FIN-MA-013"
 title = "A rate change expected to work within weeks"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["policy_and_liquidity"]
-sources = ["friedman-1961", "havranek-rusnak-2013"]
+sources = ["friedman-1961", "havranek-rusnak-2013", "batini-nelson-2001"]
 
 [applies_when]
 text = "A position expects a policy change to show up in inflation, growth or earnings within its horizon."
@@ -32,14 +32,14 @@ steps = [
 [trigger]
 expr = "assumed_effect_lag_months < 6 and position_horizon_months < 12"
 text = "The thesis expects the economy to respond within six months and the position ends within a year."
-basis = "Design choice: six months, well short of the 29-month average lag to the trough in prices found in [@havranek-rusnak-2013], so a position ending within a year can expire before the effect arrives."
+basis = "Design choice: an assumed lag under 6 months, well short of the 29-month average lag to the trough in prices found in [@havranek-rusnak-2013], so a position ending within 12 months can expire before the effect arrives."
 
 [finding]
 pattern = "Assumed lag before the policy works: {assumed_effect_lag_months} months. Position horizon: {position_horizon_months} months."
 
 [question]
 pattern = "What happens to the position if the effect arrives a year or more later, as it usually has?"
-why_it_matters = "Policy acts with long and variable lags; across studies the peak effect on prices arrives after about one to three years."
+why_it_matters = "Policy acts with long and variable lags; across studies the peak effect on prices arrives after about two years on average, and two to four years in developed economies."
 
 [resolving_evidence]
 text = "A horizon matched to realistic policy lags, or a thesis that relies on the market's reaction rather than the economy's."

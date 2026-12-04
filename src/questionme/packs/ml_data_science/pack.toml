@@ -1,6 +1,6 @@
 id = "ml_data_science"
 name = "Machine learning and data science"
-version = "0.1.0"
+version = "0.2.0"
 domain = 28
 wave = 2
 check_prefix = "FIN-ML"

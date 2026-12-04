@@ -1,10 +1,10 @@
 id = "FIN-FI-006"
 title = "Interest cost not reset to today's rates on maturing debt"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["capital_structure", "rates_and_curves"]
-sources = ["he-xiong-2012", "fabozzi-2021"]
+sources = ["he-xiong-2012", "kadyrzhanova-perez-orive-singer-2024"]
 
 [applies_when]
 text = "Earnings, cash flow or valuation projections for a company with debt maturing within three years."

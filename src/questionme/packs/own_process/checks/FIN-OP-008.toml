@@ -1,10 +1,10 @@
 id = "FIN-OP-008"
 title = "Confidence raised on a short streak"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["small_samples_and_streaks"]
-sources = ["tversky-kahneman-1974", "wilson-1927"]
+sources = ["tversky-kahneman-1974", "wilson-1927", "nist-proportion-intervals"]
 
 [applies_when]
 text = "Size, leverage or trust in a strategy or in one's own calls was increased after a run of results."

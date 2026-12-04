@@ -1,10 +1,10 @@
 id = "FIN-AI-008"
 title = "Structured model output is used without validation"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["outputs_and_hallucination"]
-sources = ["owasp-llm-top10-2025"]
+sources = ["owasp-llm-top10-2026", "anthropic-structured-outputs"]
 
 [applies_when]
 text = "Code parses model output as JSON, a table, code, a query or an order."

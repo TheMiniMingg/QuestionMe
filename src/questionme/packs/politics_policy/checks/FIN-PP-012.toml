@@ -1,10 +1,10 @@
 id = "FIN-PP-012"
 title = "A temporary measure modelled as permanent"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["trade_and_industrial_policy", "rules_process_and_timing"]
-sources = ["federal-register-rulemaking-guide", "ustr-section-301"]
+sources = ["federal-register-rulemaking-guide", "ustr-section-301", "whitehouse-section-122-surcharge-2026"]
 
 [applies_when]
 text = "A valuation or forecast includes a tax credit, subsidy, tariff, exemption or other measure with an end date or a review."
