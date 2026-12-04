@@ -284,8 +284,14 @@ claude mcp add --scope user questionme -- /absolute/path/to/questionme mcp
 | `question_decision` | Records a decision you are about to make and queues a quick review of it |
 | `list_questions` | Questions, most severe first, plus the review's status, findings and coverage |
 | `get_review` | One review in full |
+| `show_question` | One question with its picture (PNG) and text version |
 | `respond` | Records a **proposal** (Claude cannot tap for you); where the app can show a form, it asks you to confirm in one click, which makes it your own response |
 | `cancel_review` | Stops a queued or running review |
+
+Every question these tools return carries `where` (each place it points at: kind, label,
+link, local `path:line`, lines, revision, why it is listed and an `editor_url`) and, when
+a pack check raised it, `check` (id and title). See
+[question-formats.md](question-formats.md#where-a-question-points).
 
 **Answering from Claude.** Tell Claude your answer ("thumbs up on the second one"). Claude
 can only propose it, so the server asks you directly: the app shows a small form with the

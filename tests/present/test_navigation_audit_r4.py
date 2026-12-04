@@ -141,3 +141,32 @@ def test_cannot_show_says_every_reason(tmp_path: Path) -> None:
     page = WebApp().where_page(q.id, "0")
     assert page is not None
     assert "it has moved, or it is not text" in page
+
+
+def test_digest_picture_link_survives_brackets_in_the_data_folder(tmp_path: Path) -> None:
+    """Round 5: the picture link in the digest is in <> like the "Where to look" links, and a
+    data folder such as "~/QuestionMe (work)" still gives one working link."""
+    import re
+
+    from present_fakes import requests, sources
+    from questionme.present import PresentationOut, build_presentation
+    from questionme.schedule.delivery import question_block
+
+    base = tmp_path / "QuestionMe (work)"
+    base.mkdir()
+    data, refs = sources()
+    chart = build_presentation(
+        PresentationOut(format="chart", title="Closes", request=requests(refs)["chart"]), data
+    )
+    with Store.open() as store:
+        t = store.targets.add(Target.create(TargetKind.ENGINE, "/tmp/e", "E", declared_intent="x"))
+        e = store.evidence.add(evidence(t))
+        h = store.hypotheses.add(hypothesis(t))
+        q = question(t, [e.id], h.id)
+        q = store.questions.add(
+            Question.model_validate(q.model_copy(update={"presentation": chart}).model_dump())
+        )
+        block = question_block(store, q, 1, base=base)
+    link = re.search(r"\[open the page\]\(<(file://[^>]+)>\)", block)
+    assert link is not None, block
+    assert "(work)" in link.group(1) or "%28work%29" in link.group(1)

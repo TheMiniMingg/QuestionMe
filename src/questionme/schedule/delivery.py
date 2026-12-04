@@ -319,7 +319,8 @@ def visual_lines(q: Question, base: Path | None = None, places: Sequence[Place] 
             "   - "
             + tr(
                 "Picture: [open the page]({url}) or {command}",
-                url=written.html_url,
+                # In <>, so a ")" or space in the data folder's path cannot end the link.
+                url=f"<{written.html_url}>",
                 command=show,
             )
         )

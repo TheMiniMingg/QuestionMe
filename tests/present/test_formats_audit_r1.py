@@ -85,7 +85,7 @@ def test_the_digest_shows_each_questions_format_with_its_text_and_a_link(
     assert "Shown as a code excerpt: Fake title" in body
     assert ">> 4 |     if earn.date <= today + 1:" in body  # the text version, marked line
     assert "Marked: the spot" in body
-    page = re.search(r"\[open the page\]\((file://[^)]+)\)", body)
+    page = re.search(r"\[open the page\]\(<(file://[^>]+)>\)", body)
     assert page is not None
     path = Path(page.group(1).removeprefix("file://"))
     assert path.parent == isolated_data_dir / "visuals"

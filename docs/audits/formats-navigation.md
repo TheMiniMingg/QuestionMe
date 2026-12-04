@@ -115,3 +115,40 @@ Regression tests: `tests/present/test_navigation_audit_r3.py`.
 | 5 | Low | Two tests held a raw right-to-left override character (U+202E) in their source. | Written as an escape (`‮`). |
 
 Regression tests: `tests/present/test_navigation_audit_r4.py`.
+
+## Round 5: final sweep
+
+A fresh demo on the code of rounds 1 to 4 (every format, a code excerpt placed by its
+quoted line, a plain question pointing at two lines, a check id), read on every surface:
+the web page and context pages (English and Chinese, light and dark, desktop and phone),
+`questionme questions`, `questionme show` (text, JSON, picture and saved page),
+`questionme show --review`, `questionme digest --now`, and the MCP views.
+
+### Checked and working
+
+- Every format draws and describes itself on every surface; the code picture's caption
+  names the lines code placed (`src/engine/signal.py, lines 10 to 18`), with line 14 marked.
+- "Where to look" is the same on every surface, in the same order: marked lines, the
+  lines a question points at, the data shown, the evidence, what was reviewed. Each local
+  file has its path with the line and an editor link; each page has its link.
+- The context page shows the revision the review read, never an edited working copy, and
+  reads nothing outside the settings.
+- Saved pages link files directly; the served page never does (browsers refuse it).
+- No page runs a script; every model-written or fetched string is escaped or cleaned.
+
+### Fixed
+
+| # | Severity | Problem | Fix |
+|---|---|---|---|
+| 1 | Low | The web page guide and the MCP tool table did not mention "Where to look", the context page, the editor setting, `show_question`, `where` or `check`. | `docs/web.md` and `docs/review.md` describe them. |
+| 2 | Low | The digest's picture link was the only link not in `<>`. Not broken (file links already encode brackets and spaces), but the one link in a different form. | Same form as the others. |
+
+## Summary
+
+| Round | Found | Pull request |
+|---|---|---|
+| 1. Every format on every surface | 8 (2 High) | #82 |
+| 2. Going to what a question is about | 8 (2 High) | #88 |
+| 3. Pointing at the exact line | 4 (2 High) | #96 |
+| 4. Chinese and edge cases | 5 | #96 |
+| 5. Final sweep | 2 | #96 |
