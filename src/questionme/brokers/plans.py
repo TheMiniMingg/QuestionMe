@@ -59,9 +59,9 @@ from datetime import datetime
 from decimal import Decimal
 from importlib import metadata
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, Self
 
-from pydantic import AwareDatetime, Field, ValidationError
+from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from questionme.brokers.parsing import parse_datetime, parse_day, stock, to_decimal
 from questionme.brokers.schema import AssetClass, Instrument, OptionRight, Side
@@ -84,6 +84,30 @@ def exposure(instrument: Instrument, side: Side) -> Direction:
     if instrument.is_option and instrument.right is OptionRight.PUT:
         return "bearish" if long else "bullish"
     return "bullish" if long else "bearish"
+
+
+def combined_bet(legs: Sequence[tuple[Instrument, Side]]) -> Direction | None:
+    """Which way legs traded together bet, or ``None`` when that needs more than the legs.
+
+    One leg bets its own way. A vertical (two options of one right and expiry, one bought
+    and one sold) bets the way of its lower-strike call or higher-strike put, the leg nearer
+    the money, whose value moves more: a bull call spread is bullish although its short call
+    alone is bearish. Anything else (a straddle, a condor, stock with options) is ``None``.
+    """
+    if len(legs) == 1:
+        return exposure(*legs[0])
+    if len(legs) != 2:
+        return None
+    (a, side_a), (b, side_b) = legs
+    if not (a.is_option and b.is_option) or side_a is side_b:
+        return None
+    if a.right is not b.right or a.expiry != b.expiry or a.strike is None or b.strike is None:
+        return None
+    if a.strike == b.strike:
+        return None
+    lower_first = a.strike < b.strike
+    nearer = (a, side_a) if lower_first == (a.right is OptionRight.CALL) else (b, side_b)
+    return exposure(*nearer)
 
 
 class PlanLeg(QMModel):
@@ -123,8 +147,17 @@ class Plan(QMModel):
     def bets(self) -> Direction | None:
         if self.direction is not None:
             return self.direction
-        leg = self.single
-        return exposure(leg.instrument, leg.side) if leg else None
+        return combined_bet([(leg.instrument, leg.side) for leg in self.legs])
+
+    @model_validator(mode="after")
+    def _range_in_order(self) -> Self:
+        if (
+            self.price_low is not None
+            and self.price_high is not None
+            and self.price_low > self.price_high
+        ):
+            raise ValueError("price_low is above price_high")
+        return self
 
 
 class Signal(QMModel):
@@ -150,10 +183,16 @@ class PlanBundle:
     signals: list[Signal] = field(default_factory=list)
     notes: list[JournalNote] = field(default_factory=list)
     provides: set[str] = field(default_factory=set)
-    """Kinds the configured sources can give (``plans``, ``signals``, ``journal``): a check
-    for a missing journal note runs only when some source keeps a journal."""
+    """Kinds the configured sources gave (``plans``, ``signals``, ``journal``): a check for a
+    missing journal note runs only when some source keeps a journal."""
     sources: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    read: set[str] | None = None
+    """Set by a source's ``load`` when it read less than it ``provides`` (one of its reads
+    failed): only these kinds count as given. ``None``: everything it provides."""
+    complete: bool = True
+    """False when a configured source failed or read less than it provides. Then nothing is
+    said to be missing (no plan, no journal note): it may be in what could not be read."""
 
     def merge(self, other: PlanBundle) -> None:
         self.plans += other.plans
@@ -162,14 +201,15 @@ class PlanBundle:
         self.provides |= other.provides
         self.sources += other.sources
         self.warnings += other.warnings
+        self.complete = self.complete and other.complete
 
 
 class PlanSource(Protocol):
     """A source of plans, signals and journal notes.
 
-    ``provides`` is what the source can give. One ``load`` may narrow it by setting the
-    returned bundle's ``provides`` (to what it actually read, when one of its reads failed),
-    so that a journal that could not be read does not look like a journal with no note.
+    ``provides`` is what the source can give. When one of its reads fails, ``load`` sets the
+    returned bundle's ``read`` to what it did read (or raises when it read nothing), so that
+    a journal that could not be read does not look like a journal with no note.
     """
 
     name: str
@@ -400,8 +440,10 @@ async def load_all(sources: Iterable[PlanSource], since: datetime, until: dateti
             got = await source.load(since, until)
         except Exception as exc:
             bundle.warnings.append(f"plan source {source.name} could not be read: {str(exc)[:200]}")
+            bundle.complete = False
             continue
         declared = set(source.provides)
-        got.provides = (got.provides & declared) or declared if got.provides else declared
+        got.provides = declared if got.read is None else got.read & declared
+        got.complete = got.complete and got.provides == declared
         bundle.merge(got)
     return bundle

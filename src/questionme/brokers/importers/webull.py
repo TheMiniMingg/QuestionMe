@@ -28,7 +28,7 @@ from questionme.brokers.parsing import (
     stock,
     to_decimal,
 )
-from questionme.brokers.schema import Side
+from questionme.brokers.schema import Effect, Side
 
 _REQUIRED = ("Symbol", "Side", "Status")
 _OPTIONAL = (
@@ -67,6 +67,7 @@ class WebullCsv(Importer):
 
     def parse(self, data: bytes, *, name: str | None, options: ImportOptions) -> ImportResult:
         out = FillBuilder(self, name=name, data=data, options=options)
+        orders_seen: dict[tuple[object, ...], int] = {}
         for row in read_rows(decode(data), _REQUIRED):
             status = (row.get("Status") or "").lower()
             if status not in _FILLED:
@@ -92,6 +93,20 @@ class WebullCsv(Importer):
                 if qty is None or when is None:
                     raise ParseError("no filled quantity or fill time")
                 executed_at, time_known = parse_datetime(when, options.tz)
+                order_id = row.get("Order ID", "Order No", "OrderId")
+                # One row per order, which a later export repeats with more filled: keyed by
+                # the order (its id, or when and how it was placed), a re-import replaces
+                # the row instead of adding the order again.
+                placed = row.get("Placed Time")
+                if order_id:
+                    ref = f"order:{order_id}"
+                elif placed:
+                    order_key = (placed, instrument.key, side_text, row.get("Total Qty"))
+                    seen = orders_seen.get(order_key, 0)
+                    orders_seen[order_key] = seen + 1
+                    ref = "placed:" + "|".join(str(k) for k in order_key) + f"|{seen}"
+                else:
+                    ref = None
                 out.add(
                     row=row.number,
                     instrument=instrument,
@@ -100,7 +115,9 @@ class WebullCsv(Importer):
                     price=price,
                     executed_at=executed_at,
                     time_known=time_known,
-                    order_id=row.get("Order ID", "Order No", "OrderId"),
+                    effect=Effect.OPEN if side_text.startswith("short") else Effect.UNKNOWN,
+                    order_id=order_id,
+                    broker_ref=ref,
                 )
             except (ParseError, ValueError) as exc:
                 out.skip(row.number, str(exc))

@@ -123,7 +123,15 @@ class ReadOnlyHttp:
         headers: Mapping[str, str] | None = None,
         timeout: float = 30.0,
         transport: httpx.BaseTransport | None = None,
+        secrets: tuple[str, ...] = (),
     ) -> None:
+        """``secrets``: values that travel in the URL (IBKR's Flex token goes in the query
+        string). httpx logs every request URL; these are replaced with ``***`` in its log
+        lines, as the free-data keys are."""
+        from questionme.connectors.free_data._http import register_secret
+
+        for secret in secrets:
+            register_secret(secret)
         parts = httpx.URL(base_url)
         if parts.scheme != "https":
             raise ReadOnlyViolation("broker APIs are read over https only")

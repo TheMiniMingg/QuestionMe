@@ -106,11 +106,38 @@ class TradeStore:
         skipped: int = 0,
         ignored: int = 0,
     ) -> tuple[int, int]:
-        """Store fills for ``source``. Returns (added, already stored)."""
+        """Store fills for ``source``. Returns (added or changed, already stored).
+
+        A fill keyed by its order (a broker that reports one row per order) that comes back
+        with a different quantity, price or time (it filled more since the last read)
+        replaces the stored one."""
         added = already = 0
         now = utcnow().isoformat()
         with closing(self._connect()) as conn, conn:
             for fill in fills:
+                if fill.broker_ref and fill.broker_ref.startswith(("order:", "placed:")):
+                    row = conn.execute("SELECT body FROM fills WHERE id = ?", (fill.id,)).fetchone()
+                    if row is not None:
+                        old = Fill.model_validate_json(row[0])
+                        if (old.quantity, old.price, old.executed_at) == (
+                            fill.quantity,
+                            fill.price,
+                            fill.executed_at,
+                        ):
+                            already += 1
+                        else:
+                            conn.execute(
+                                "UPDATE fills SET executed_at = ?, imported_at = ?, body = ? "
+                                "WHERE id = ?",
+                                (
+                                    fill.executed_at.isoformat(),
+                                    now,
+                                    fill.model_dump_json(),
+                                    fill.id,
+                                ),
+                            )
+                            added += 1
+                        continue
                 cur = conn.execute(
                     "INSERT OR IGNORE INTO fills (id, source, broker, account, symbol, "
                     "executed_at, imported_at, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

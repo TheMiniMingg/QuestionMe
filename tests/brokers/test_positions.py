@@ -85,3 +85,42 @@ def test_position_ids_are_stable() -> None:
     b.add(put(), Side.BUY, 1, 1.5, et(1))
     fills = b.fills
     assert build_positions(fills)[0].id == build_positions(list(reversed(fills)))[0].id
+
+
+def test_a_sale_of_shares_held_from_before_the_data_is_not_a_short() -> None:
+    b = Fills()
+    b.add(shares(), Side.SELL, 30, 12.5, et(3, 10, 0))  # bought before the first import
+    (pos,) = build_positions(b.fills)
+    assert pos.opened_before_data
+    assert pos.side is Side.BUY
+    assert pos.entries == []
+
+
+def test_a_short_sale_the_export_marks_still_opens_a_short() -> None:
+    b = Fills()
+    b.add(shares(), Side.SELL, 30, 12.5, et(3, 10, 0), effect=Effect.OPEN)
+    b.add(shares(), Side.BUY, 30, 12.0, et(4, 10, 0))
+    (pos,) = build_positions(b.fills)
+    assert (pos.side, pos.opened_before_data, pos.closed_at) == (Side.SELL, False, et(4, 10, 0))
+
+
+def test_shares_from_an_assignment_count_like_a_buy() -> None:
+    b = Fills()
+    b.add(shares(), Side.BUY, 100, 12.0, et(1, 10, 0))
+    b.add(shares(), Side.BUY, 100, 11.0, et(3, 16, 0), event=FillEvent.ASSIGNMENT)
+    (pos,) = build_positions(b.fills)
+    assert pos.open_quantity == 200  # the assigned shares add to the holding
+    assert pos.closed_at is None
+
+
+def test_timed_and_date_only_fills_at_the_same_moment_sort_without_error() -> None:
+    from datetime import datetime
+
+    from questionme.schedule.calendar import MARKET_TZ
+
+    midnight = datetime(2026, 12, 2, tzinfo=MARKET_TZ)
+    b = Fills()
+    b.add(put(), Side.BUY, 1, 1.5, midnight)
+    b.add(put(), Side.SELL, 1, 1.7, midnight, time_known=False)
+    (pos,) = build_positions(b.fills)
+    assert pos.open_quantity == 0

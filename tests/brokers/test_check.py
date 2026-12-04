@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+from decimal import Decimal
 
 import pytest
 
-from broker_fakes import FIXTURES, Fills, et, put, shares
+from broker_fakes import FIXTURES, Fills, call, et, put, shares
 from questionme.brokers.check import find_issues, latest_signal, match_plan, record
 from questionme.brokers.importers import import_file
 from questionme.brokers.plans import (
@@ -245,7 +246,7 @@ def test_a_source_that_could_not_read_its_journal_narrows_what_it_provides() -> 
         provides = frozenset({"plans", "signals", "journal"})
 
         async def load(self, since: datetime, until: datetime) -> PlanBundle:
-            return PlanBundle(plans=[_fake_put_plan()], provides={"plans"}, sources=["partial"])
+            return PlanBundle(plans=[_fake_put_plan()], read={"plans"}, sources=["partial"])
 
     class Whole:
         name = "whole"
@@ -256,7 +257,165 @@ def test_a_source_that_could_not_read_its_journal_narrows_what_it_provides() -> 
 
     bundle = asyncio.run(load_all([Partial(), Whole()], NOW, NOW))
     assert bundle.provides == {"plans", "signals"}
+    assert bundle.complete is False
     b = Fills()
     b.add(shares(), Side.BUY, 10, 12.0, et(1, 10, 0))
     issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
-    assert [i.check for i in issues] == ["no_plan"]  # and no journal question
+    # The plan or note may be in what could not be read: nothing is said to be missing.
+    assert issues == []
+
+
+def test_a_source_that_fails_makes_nothing_look_missing() -> None:
+    import asyncio
+    from datetime import datetime
+
+    from questionme.brokers.plans import load_all
+
+    class Down:
+        name = "down"
+        provides = frozenset({"plans"})
+
+        async def load(self, since: datetime, until: datetime) -> PlanBundle:
+            raise RuntimeError("fake outage")
+
+    class Up:
+        name = "up"
+        provides = frozenset({"plans", "journal"})
+
+        async def load(self, since: datetime, until: datetime) -> PlanBundle:
+            return PlanBundle(sources=["up"])
+
+    bundle = asyncio.run(load_all([Down(), Up()], NOW, NOW))
+    assert bundle.complete is False
+    assert any("fake outage" in w for w in bundle.warnings)
+    b = Fills()
+    b.add(shares(), Side.BUY, 10, 12.0, et(1, 10, 0))
+    assert find_issues(b.fills, bundle, CheckSettings(), now=NOW)[0] == []
+
+
+def test_an_old_holding_sold_now_is_not_questioned_as_a_short() -> None:
+    b = Fills()
+    b.add(shares(), Side.SELL, 30, 12.5, et(3, 10, 0))  # bought before the first import
+    bull = Signal(symbol="ZZTP", direction="bullish", at=et(2, 10, 0), source="s")
+    bundle = PlanBundle(signals=[bull], provides={"plans", "signals", "journal"})
+    assert find_issues(b.fills, bundle, CheckSettings(), now=NOW)[0] == []
+
+
+def test_the_short_leg_of_a_planned_bull_spread_is_not_against_a_bullish_signal() -> None:
+    b = Fills()
+    b.add(call(40), Side.BUY, 1, 2.50, et(1, 9, 45))
+    b.add(call(45), Side.SELL, 1, 0.90, et(1, 9, 45))
+    spread = plan_from_dict(
+        {
+            "id": "spread",
+            "legs": [
+                {"symbol": "FAKE", "right": "call", "strike": 40, "expiry": "2027-01-15",
+                 "side": "buy"},
+                {"symbol": "FAKE", "right": "call", "strike": 45, "expiry": "2027-01-15",
+                 "side": "sell"},
+            ],
+            "created_at": "2026-12-01T09:00:00-05:00",
+        },
+        source="myplans",
+        tz=None,
+        locator=None,
+    )  # fmt: skip
+    assert spread.bets() == "bullish"
+    bull = Signal(symbol="FAKE", direction="bullish", at=et(1, 9, 0), source="s")
+    bundle = PlanBundle(plans=[spread], signals=[bull], provides={"plans", "signals"})
+    issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert "against_signal" not in [i.check for i in issues]
+
+
+def test_legs_of_one_order_are_judged_together_without_a_plan() -> None:
+    from questionme.brokers.schema import Effect
+
+    b = Fills()
+    b._out.add(
+        row=None,
+        instrument=call(40),
+        side=Side.BUY,
+        quantity=Decimal(1),
+        price=None,
+        executed_at=et(1, 9, 45),
+        effect=Effect.UNKNOWN,
+        order_id="ORD1",
+    )
+    b._out.add(
+        row=None,
+        instrument=call(45),
+        side=Side.SELL,
+        quantity=Decimal(1),
+        price=None,
+        executed_at=et(1, 9, 45),
+        effect=Effect.UNKNOWN,
+        order_id="ORD1",
+    )
+    bull = Signal(symbol="FAKE", direction="bullish", at=et(1, 9, 0), source="s")
+    issues, _, _ = find_issues(b.fills, PlanBundle(signals=[bull]), CheckSettings(), now=NOW)
+    assert issues == []
+
+
+def test_a_covered_call_is_not_a_bearish_bet() -> None:
+    b = Fills()
+    b.add(shares("FAKE"), Side.BUY, 100, 40.0, et(1, 9, 30))
+    b.add(call(45), Side.SELL, 1, 0.90, et(1, 9, 45))
+    bull = Signal(symbol="FAKE", direction="bullish", at=et(1, 9, 0), source="s")
+    issues, _, _ = find_issues(b.fills, PlanBundle(signals=[bull]), CheckSettings(), now=NOW)
+    assert issues == []
+
+
+def test_a_cancelled_exit_plan_is_not_an_exit_to_miss() -> None:
+    b = Fills()
+    b.add(put(), Side.BUY, 1, 1.60, et(1, 9, 45))
+    exit_plan = _fake_put_plan(
+        id="x", action="close", side="sell", status="cancelled",
+        created_at="2026-12-02T09:00:00-05:00", valid_until="2026-12-02T16:00:00-05:00",
+    )  # fmt: skip
+    bundle = PlanBundle(plans=[_fake_put_plan(), exit_plan], provides={"plans"})
+    issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert "exit_not_done" not in [i.check for i in issues]
+
+
+def test_a_plan_with_its_range_upside_down_is_skipped_not_fatal(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    path = tmp_path / "plans.toml"
+    path.write_text(
+        '[[plan]]\nsymbol = "FAKE"\nright = "put"\nstrike = 35\nexpiry = "2027-01-15"\n'
+        'side = "buy"\nprice_low = 2.0\nprice_high = 1.0\n'
+        'created_at = "2026-12-01T09:00:00-05:00"\n'
+    )
+    bundle = read_plans_file(path, source="p")
+    assert bundle.plans == []
+    assert any("price_low is above price_high" in w for w in bundle.warnings)
+
+
+def test_shares_opened_by_an_assignment_are_not_questioned_as_a_trade() -> None:
+    from questionme.brokers.schema import FillEvent
+
+    b = Fills()
+    b.add(shares(), Side.BUY, 100, 11.0, et(3, 16, 0), event=FillEvent.ASSIGNMENT)
+    bundle = PlanBundle(provides={"plans", "signals", "journal"})
+    issues, _, checked = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert (issues, checked) == ([], 0)
+
+
+def test_the_most_severe_after_priorities_is_asked_first() -> None:
+    from questionme.config.priorities import Priority
+
+    issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    journal_first = Priority(
+        name="Notes", keywords=["journal note"], min_severity=Severity.CRITICAL
+    )
+    with Store.open() as store:
+        report = record(
+            store,
+            issues,
+            calcs,
+            requested_by=Actor.user("t"),
+            priorities=[journal_first],
+            max_questions=1,
+            now=NOW,
+        )
+        (q,) = report.asked
+        assert q.fingerprint == "chk:trades.no_journal_note"
+        assert q.severity is Severity.CRITICAL

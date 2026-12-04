@@ -1,8 +1,8 @@
 """Trade reading settings: off unless the user turns it on, source by source.
 
 Nothing in :mod:`questionme.brokers` reads a trade, a file or a broker account until the
-user has run ``questionme trades enable`` (or answered yes in ``questionme setup``) and
-agreed to the consent text shown for that source. :meth:`TradeSettings.active_sources` is
+user has run ``questionme trades enable`` and agreed to the consent text shown for that
+source. :meth:`TradeSettings.active_sources` is
 the only way code gets sources to read, and it returns nothing while trade reading is off.
 
 Settings hold names of secrets (an environment variable or keychain item), never secrets.
@@ -24,7 +24,10 @@ SourceKind = Literal["file", "webull_mcp", "alpaca_api", "ibkr_flex"]
 SOURCE_KINDS: tuple[str, ...] = ("file", "webull_mcp", "alpaca_api", "ibkr_flex")
 
 _NAME = r"^[a-z0-9][a-z0-9_-]{0,39}$"
-_SECRET_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,99}$")
+#: Named like an environment variable (WEBULL_APP_KEY), which no broker key looks like (they
+#: have no underscore, or mix cases), so a key pasted where its name goes is refused rather
+#: than saved in settings.json.
+_SECRET_NAME = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 
 
 #: Secret names used when ``enable`` is not given any: the brokers' own environment
@@ -101,8 +104,11 @@ class TradeSourceConfig(QMModel):
     @field_validator("key_secret", "secret_secret")
     @classmethod
     def _secret_name(cls, value: str | None) -> str | None:
-        if value is not None and not _SECRET_NAME.match(value):
-            raise ValueError("a secret is named (an environment variable or keychain item)")
+        if value is not None and (len(value) > 100 or not _SECRET_NAME.match(value)):
+            raise ValueError(
+                "give the name of the secret (an environment variable or keychain item, such as "
+                "WEBULL_APP_KEY), not the key itself"
+            )
         return value
 
     @model_validator(mode="after")

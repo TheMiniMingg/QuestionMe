@@ -428,3 +428,59 @@ def test_fake_option_symbols_pass() -> None:
 def test_broker_export_columns_are_recognised(ticker_col: str, price_col: str) -> None:
     csv_text = f"{ticker_col},{price_col}\n{'NV' + 'DA'},3.40\n"
     assert any("real market data" in r for r in check("exports/orders.csv", csv_text))
+
+
+# A made-up ticker the guard treats as real (not FAKE/DEMO/TEST/ZZ), in one-trade exports.
+MADE_UP = "QM" + "XY"
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        (
+            "schwab.csv",
+            '"Transactions  for account XXXX-1234 as of 12/04/2026"\n'
+            '"Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"\n'
+            f'"12/01/2026","Buy","{MADE_UP}","X CORP","10","$12.00","","-$120.00"\n',
+        ),
+        (
+            "fidelity.csv",
+            "Run Date,Account,Action,Symbol,Security Description,Quantity,Price ($)\n"
+            f"12/01/2026,Brokerage,YOU BOUGHT,{MADE_UP},X CORP,10,12.00\n",
+        ),
+        (
+            "etrade.csv",
+            "TransactionDate,TransactionType,SecurityType,Symbol,Quantity,Amount,Price\n"
+            f"12/01/26,Bought,EQ,{MADE_UP},10,-120,12\n",
+        ),
+        (
+            "ibkr.csv",
+            "Statement,Header,Field Name,Field Value\n"
+            "Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,"
+            "Quantity,T. Price\n"
+            f'Trades,Data,Order,Stocks,USD,{MADE_UP},"2026-12-01, 09:45:03",10,12\n',
+        ),
+        (
+            "tasty.csv",
+            "Date,Type,Action,Symbol,Root Symbol,Underlying Symbol,Expiration Date,Strike Price\n"
+            f"2026-12-01,Trade,BUY_TO_OPEN,{MADE_UP},{MADE_UP},{MADE_UP},,\n",
+        ),
+        (
+            "webull.csv",
+            "Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price\n"
+            f"X Corp,{MADE_UP},Buy,Filled,10,10,@12.00,12.00\n",
+        ),
+        (
+            "robinhood.csv",
+            "Activity Date,Process Date,Settle Date,Instrument,Description,Trans Code\n"
+            f"12/1/2026,12/1/2026,12/2/2026,{MADE_UP},X Corp,Buy\n",
+        ),
+    ],
+)
+def test_short_broker_exports_are_blocked_by_their_headers(name: str, content: str) -> None:
+    assert check(f"exports/{name}", content), f"{name} was let through"
+
+
+def test_a_header_after_a_banner_and_negative_prices_count() -> None:
+    csv_text = f"My export\n\nSymbol,T. Price\n{MADE_UP},-12.00\n"
+    assert any("real market data" in r for r in check("exports/fills.csv", csv_text))

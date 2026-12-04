@@ -65,7 +65,9 @@ class IbkrFlexAdapter:
                 "IBKR pointed to a host outside interactivebrokers.com; not followed"
             )
         base = f"https://{parsed.host}"
-        with ReadOnlyHttp(base, _PATHS, transport=self._transport, timeout=60) as http:
+        with ReadOnlyHttp(
+            base, _PATHS, transport=self._transport, timeout=60, secrets=(self._token,)
+        ) as http:
             try:
                 resp = http.get(parsed.path, params={"t": self._token, "q": ref, "v": "3"})
             except httpx.HTTPError as exc:
@@ -75,6 +77,13 @@ class IbkrFlexAdapter:
         if resp.status_code != 200:
             raise AdapterError(f"IBKR's Flex Web Service answered HTTP {resp.status_code}")
         return resp.text
+
+    def _hide(self, message: str | None) -> str:
+        """IBKR's error text, without the token (an error can quote the request)."""
+        text = " ".join((message or "").split())
+        if self._token:
+            text = text.replace(self._token, "***")
+        return text[:200]
 
     @staticmethod
     def _status(text: str) -> ET.Element | None:
@@ -92,7 +101,7 @@ class IbkrFlexAdapter:
             raise AdapterError("IBKR's SendRequest answer was not a Flex response")
         if (first.findtext("Status") or "").strip() != "Success":
             code = (first.findtext("ErrorCode") or "").strip()
-            message = " ".join((first.findtext("ErrorMessage") or "").split())[:200]
+            message = self._hide(first.findtext("ErrorMessage"))
             raise AdapterError(f"IBKR refused the Flex request ({code}: {message})")
         ref = (first.findtext("ReferenceCode") or "").strip()
         url = (first.findtext("Url") or "").strip()
@@ -106,7 +115,7 @@ class IbkrFlexAdapter:
                 return text.encode("utf-8")
             code = (status.findtext("ErrorCode") or "").strip()
             if code not in IN_PROGRESS:
-                message = " ".join((status.findtext("ErrorMessage") or "").split())[:200]
+                message = self._hide(status.findtext("ErrorMessage"))
                 raise AdapterError(f"IBKR could not produce the statement ({code}: {message})")
             self._sleep(delay)
             delay = min(delay * 2, 30.0)

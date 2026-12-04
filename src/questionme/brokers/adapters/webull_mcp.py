@@ -1,8 +1,8 @@
 """Webull order history through Webull's official MCP server (``webull-openapi-mcp``).
 
-The server is started on this computer (``uvx webull-openapi-mcp serve``) with the user's
-Webull OpenAPI key and secret, read from the keychain or environment and passed only to that
-process. Only the read tools in
+The server is started on this computer (``uvx webull-openapi-mcp@<pinned version> serve``)
+with the user's Webull OpenAPI key and secret, read from the keychain or environment and
+passed only to that process. Only the read tools in
 :data:`~questionme.brokers.readonly.WEBULL_READ_TOOLS` are called; order tools sit in the
 same toolset as order history, so the allowlist (checked here and in the MCP connector) is
 what keeps the session read-only. As a second guard the server is started with a symbol
@@ -40,7 +40,10 @@ from questionme.connectors.mcp_client import McpConnector, McpServerConfig, mcp_
 
 SERVER_NAME = "webull-trades"
 DEFAULT_COMMAND = "uvx"
-DEFAULT_ARGS = ("webull-openapi-mcp", "serve")
+#: Pinned: the server holds the user's Webull key, which can trade, so a new release is not
+#: run until it has been checked (its read tools, its order limits and its text format).
+WEBULL_MCP_VERSION = "1.2.9"
+DEFAULT_ARGS = (f"webull-openapi-mcp@{WEBULL_MCP_VERSION}", "serve")
 #: A symbol no exchange lists: with it as the server's whitelist, the server refuses orders.
 NO_ORDER_WHITELIST = "QUESTIONME-READ-ONLY"
 #: The server's own order limits, all zero: any order it were asked for would be refused.
@@ -227,6 +230,9 @@ def add_orders(
             effect = _INTENTS.get((order.get("position intent") or "").upper(), Effect.UNKNOWN)
             legs = order.get("legs") or []
             order_id = order.get("order id") or order.get("client order id")
+            # Keyed by the order, so a partly filled order read again once it has filled
+            # more replaces the earlier read instead of being added a second time.
+            ref = f"order:{order_id}" if order_id else None
             if len(legs) <= 1:
                 leg = legs[0] if legs else {}
                 instrument = (
@@ -239,10 +245,13 @@ def add_orders(
                 )
                 if instrument is None:
                     raise ParseError(f"cannot read the symbol {(order.get('symbol') or '')[:30]!r}")
+                side_text = (leg.get("side") or order.get("side") or "").upper()
+                if effect is Effect.UNKNOWN and side_text.startswith("SHORT"):
+                    effect = Effect.OPEN
                 out.add(
                     row=n,
                     instrument=instrument,
-                    side=_side(leg.get("side") or order.get("side")),
+                    side=_side(side_text),
                     quantity=filled,
                     price=price,
                     executed_at=when,
@@ -250,6 +259,7 @@ def add_orders(
                     effect=effect,
                     account=account,
                     order_id=order_id,
+                    broker_ref=ref,
                 )
                 continue
             for leg in legs:
@@ -257,20 +267,25 @@ def add_orders(
                 if instrument is None:
                     raise ParseError("cannot read a leg of a multi-leg order")
                 ratio = to_decimal(leg.get("quantity")) or Decimal(1)
+                leg_filled = to_decimal(leg.get("filled quantity"))
+                leg_price = to_decimal(leg.get("filled price"))
                 out.add(
                     row=n,
                     instrument=instrument,
                     side=_side(leg.get("side")),
-                    quantity=filled * ratio,
-                    price=None,
+                    quantity=leg_filled if leg_filled and leg_filled > 0 else filled * ratio,
+                    price=leg_price,
                     executed_at=when,
                     time_known=known,
                     effect=Effect.UNKNOWN,  # the order's intent is not each leg's
                     account=account,
                     order_id=order_id,
-                    warnings=[
+                    broker_ref=f"{ref}:leg:{instrument.key}:{leg.get('side')}" if ref else None,
+                    warnings=[]
+                    if leg_price is not None
+                    else [
                         f"one leg of a {len(legs)}-leg order filled at a net "
-                        f"{price if price is not None else 'unknown'} per spread; Webull gives "
+                        f"{price if price is not None else 'unknown'} per spread; Webull gave "
                         "no per-leg price"
                     ],
                 )

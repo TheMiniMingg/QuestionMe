@@ -75,7 +75,8 @@ replaces them with a name you choose.
 Keys are read from the environment or the keychain, by name. The defaults are the brokers'
 own variable names (`WEBULL_APP_KEY` and `WEBULL_APP_SECRET`, `APCA_API_KEY_ID` and
 `APCA_API_SECRET_KEY`, `IBKR_FLEX_TOKEN`); `enable` asks for a missing one and stores it in
-the keychain, or name your own with `--key-secret` and `--secret-secret`.
+the keychain, or name your own with `--key-secret` and `--secret-secret` (names like
+`MY_WEBULL_KEY`; a key pasted there is refused, so it never lands in settings.json).
 
 **Webull.** Create an OpenAPI app key in Webull (Webull's OpenAPI pages describe how), then:
 
@@ -87,7 +88,9 @@ questionme trades sync
 
 The sign-in token lasts 15 days and renews when used; it is kept in QuestionMe's data folder
 (`trades/webull-token/`), which `forget` deletes. The server runs through `uvx`, so
-[uv](https://docs.astral.sh/uv/) must be installed.
+[uv](https://docs.astral.sh/uv/) must be installed. QuestionMe runs one checked version of
+it (1.2.9), not whatever is newest: the server holds your Webull key, which can trade, so a
+new release is run only after its read tools, order limits and answers have been checked.
 
 **Alpaca.** `questionme trades enable alpaca --kind alpaca_api` (add `--live` for the live
 account).
@@ -179,14 +182,29 @@ symbol before it, and the nearest journal note. Then:
 Each question names one trade, gives the numbers, shows the fill and the plan side by side,
 and says what the difference could cost. Every number comes from the tested calculation
 `trades.compare_to_plan`, cited in the evidence; no model is involved. A question is asked
-once per position and check, and at most 5 new ones per run (most severe first; the rest
-wait for the next run). Positions are worked out from the running quantity of each contract,
-so exports that never say "open" or "close" (Webull) work too. A position opened before the
-imported history begins only has its exit checked.
+once per position and check, and at most 5 new ones per run (most severe first, after your
+priorities raise them; the rest wait for the next run). When a plan source could not be read
+in full, nothing is said to be missing (no plan, no journal note) in that run.
 
-Tolerances and windows live under `[trades.checks]` in the settings (`price_tolerance_pct`,
-`size_tolerance_pct`, `late_grace_minutes`, `match_before_hours`, `match_after_days`,
-`signal_hours`, `journal_hours`, `lookback_days`, `max_questions`).
+Positions are worked out from the running quantity of each contract across everything
+imported, so exports that never say "open" or "close" (Webull) work too:
+
+- A fill that closes something with nothing open (bought or sold before the imported history
+  begins) starts a position whose exit alone is checked. A sale of shares with nothing held
+  counts as that too, unless the export marks it as a short sale (they do).
+- An option sold with nothing open opens a short position, since selling options to open is
+  common. With an export that does not say open or close (Webull's CSV), a contract bought
+  before your first import and sold after it reads as a new short: import from before you
+  opened the options you hold, or use Webull's MCP server, which says.
+- Shares delivered by an assignment or exercise count like a buy or sale of shares; a
+  position they open is not questioned as a trade decision.
+- One leg of a spread is judged with its other legs: the short call of a bull call spread is
+  not a bearish bet, and a call sold against shares held (a covered call) is not checked
+  against your signals.
+
+Tolerances and windows live in `settings.json` under `"trades": {"checks": {...}}`
+(`price_tolerance_pct`, `size_tolerance_pct`, `late_grace_minutes`, `match_before_hours`,
+`match_after_days`, `signal_hours`, `journal_hours`, `lookback_days`, `max_questions`).
 
 ## Scheduled
 

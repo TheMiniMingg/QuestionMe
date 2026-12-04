@@ -43,9 +43,26 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from questionme.brokers.plans import JournalNote, Plan, PlanBundle, Signal, exposure
+from questionme.brokers.plans import (
+    Direction,
+    JournalNote,
+    Plan,
+    PlanBundle,
+    Signal,
+    combined_bet,
+    exposure,
+)
 from questionme.brokers.positions import Position, build_positions
-from questionme.brokers.schema import Fill, FillEvent, Instrument, Side, money, plain
+from questionme.brokers.schema import (
+    AssetClass,
+    Fill,
+    FillEvent,
+    Instrument,
+    OptionRight,
+    Side,
+    money,
+    plain,
+)
 from questionme.brokers.settings import CheckSettings
 from questionme.config.priorities import Priority, floor, touched
 from questionme.present.build import PresentationOut, build_presentation
@@ -231,8 +248,27 @@ def nearest_note(
     return min(found, key=lambda n: abs((n.at - opened).total_seconds())) if found else None
 
 
-def _conflicts(position: Position, signal: Signal) -> bool:
-    bet = exposure(position.instrument, position.side)
+def position_bet(
+    position: Position, plan: Plan | None, together: Sequence[Fill] = ()
+) -> Direction | None:
+    """Which way the position bets, or ``None`` when its own leg does not say.
+
+    One leg of a spread does not bet alone: a bull call spread's short call is part of a
+    bullish trade. So a position that is a leg of its multi-leg plan bets the plan's way; one
+    opened in the same order as other contracts bets the way of the order's legs. ``None``
+    (not known) when the legs do not settle it. (A call sold against shares held, a covered
+    call, caps a gain rather than betting on a fall; the caller leaves that out.)
+    """
+    inst, side = position.instrument, position.side
+    if plan is not None and plan.single is None and _leg_matches(plan, inst, side):
+        return plan.bets()
+    if together:
+        legs = {(f.instrument.key, f.side): (f.instrument, f.side) for f in together}
+        return combined_bet(list(legs.values()))
+    return exposure(inst, side)
+
+
+def _conflicts(bet: Direction | None, signal: Signal) -> bool:
     if signal.direction == "avoid":
         return True
     return (bet == "bullish" and signal.direction == "bearish") or (
@@ -365,6 +401,8 @@ def entry_issues(
     signal: Signal | None,
     note: JournalNote | None,
     bundle: PlanBundle,
+    together: Sequence[Fill] = (),
+    covered: bool = False,
 ) -> list[Issue]:
     issues: list[Issue] = []
     inst = position.instrument
@@ -556,7 +594,8 @@ def entry_issues(
                     finding=f"You {what} on {when}, before {plan_from} became valid at "
                     f"{_when(start)}.",
                     question=f"You {what} on {when}, before {plan_from} became valid at "
-                    f"{_when(start)}: what made you act before the plan's start?",
+                    f"{_when(start)}: what made this trade worth entering before the plan's "
+                    "start?",
                     why="A plan that is not yet valid may still be waiting on a check or an "
                     "event, so entering early can take on risk the plan was waiting to rule out.",
                     resolve="Say what you knew that made the early entry safe, or tighten the "
@@ -588,7 +627,7 @@ def entry_issues(
                     **common,
                 )
             )
-    elif "plans" in bundle.provides:
+    elif "plans" in bundle.provides and bundle.complete:
         issues.append(
             Issue(
                 check="no_plan",
@@ -609,8 +648,8 @@ def entry_issues(
                 **common,
             )
         )
-    if signal is not None and _conflicts(position, signal):
-        bet = exposure(inst, position.side)
+    bet = None if covered else position_bet(position, plan, together)
+    if signal is not None and bet is not None and _conflicts(bet, signal):
         issues.append(
             Issue(
                 check="against_signal",
@@ -634,7 +673,7 @@ def entry_issues(
                 **common,
             )
         )
-    if note is None and plan is None and "journal" in bundle.provides:
+    if note is None and plan is None and "journal" in bundle.provides and bundle.complete:
         issues.append(
             Issue(
                 check="no_journal_note",
@@ -758,6 +797,7 @@ def match_exit_plan(position: Position, plans: Sequence[Plan]) -> Plan | None:
         p
         for p in plans
         if p.action == "close"
+        and p.status == "active"
         and _leg_matches(p, position.instrument, closing)
         and (_plan_time(p) or p.valid_until or position.opened_at) >= position.opened_at
         and (
@@ -817,26 +857,77 @@ def find_issues(
         or (p.closed_at is not None and p.closed_at >= since)
         or p.closed_at is None
     ]
+    orders: dict[tuple[str, str | None, str], list[Fill]] = {}
+    for f in fills:
+        if f.order_id and f.event is FillEvent.TRADE:
+            orders.setdefault((f.broker, f.account, f.order_id), []).append(f)
     issues: list[Issue] = []
     calcs: dict[tuple[str, str], Any] = {}
     checked = 0
     for pos in positions:
-        if not pos.opened_before_data and pos.opened_at >= since:
-            checked += 1
-            plan = match_plan(pos, bundle.plans, checks)
-            signal = latest_signal(pos, bundle.signals, checks)
-            note = nearest_note(pos, bundle.notes, checks)
-            result = _calc(entry_inputs(pos, plan, signal, note, checks))
-            calcs[(pos.id, "entry")] = result
-            issues += entry_issues(
-                pos, result.outputs, plan=plan, signal=signal, note=note, bundle=bundle
-            )
-        exit_plan = match_exit_plan(pos, bundle.plans)
-        if exit_plan is not None and not (pos.closed_at is None and exit_plan.valid_until is None):
-            result = _calc(exit_inputs(pos, exit_plan, checks, now))
-            calcs[(pos.id, "exit")] = result
-            issues += exit_issues(pos, exit_plan, result.outputs, now=now)
+        try:
+            if (
+                not pos.opened_before_data
+                and pos.opened_at >= since
+                and pos.entries
+                and pos.entries[0].event is FillEvent.TRADE  # not shares from an assignment
+            ):
+                checked += 1
+                plan = match_plan(pos, bundle.plans, checks)
+                signal = latest_signal(pos, bundle.signals, checks)
+                note = nearest_note(pos, bundle.notes, checks)
+                result = _calc(entry_inputs(pos, plan, signal, note, checks))
+                calcs[(pos.id, "entry")] = result
+                issues += entry_issues(
+                    pos,
+                    result.outputs,
+                    plan=plan,
+                    signal=signal,
+                    note=note,
+                    bundle=bundle,
+                    together=_order_legs(pos, orders),
+                    covered=_covered_call(pos, fills),
+                )
+            exit_plan = match_exit_plan(pos, bundle.plans)
+            if exit_plan is not None and not (
+                pos.closed_at is None and exit_plan.valid_until is None
+            ):
+                result = _calc(exit_inputs(pos, exit_plan, checks, now))
+                calcs[(pos.id, "exit")] = result
+                issues += exit_issues(pos, exit_plan, result.outputs, now=now)
+        except Exception:
+            log.exception("trade check skipped the %s", pos.describe())
     return issues, calcs, checked
+
+
+def _order_legs(
+    position: Position, orders: dict[tuple[str, str | None, str], list[Fill]]
+) -> list[Fill]:
+    """The fills of the multi-leg order that opened this position (empty for one leg)."""
+    first = position.entries[0]
+    if not first.order_id:
+        return []
+    legs = orders.get((first.broker, first.account, first.order_id), [])
+    return legs if len({f.instrument.key for f in legs}) > 1 else []
+
+
+def _covered_call(position: Position, fills: Sequence[Fill]) -> bool:
+    """A call sold while the account held at least the shares it could deliver."""
+    inst = position.instrument
+    if not (inst.is_option and inst.right is OptionRight.CALL and position.side is Side.SELL):
+        return False
+    first = position.entries[0]
+    held = Decimal(0)
+    for f in fills:
+        if (
+            f.broker == first.broker
+            and f.account == first.account
+            and f.instrument.asset_class is AssetClass.STOCK
+            and f.instrument.symbol == inst.symbol
+            and f.executed_at <= first.executed_at
+        ):
+            held += f.quantity if f.side is Side.BUY else -f.quantity
+    return held >= position.quantity * inst.multiplier
 
 
 def _source_label(position: Position) -> str:
@@ -929,7 +1020,18 @@ def record(
     """Store a review, evidence, finding and question for each new issue (most severe first)."""
     now = now or utcnow()
     report = CheckReport(issues=list(issues))
-    ordered = sorted(issues, key=lambda i: (SEVERITY_RANK[i.severity], i.position.opened_at))
+
+    def shown(issue: Issue) -> Severity:
+        hits = touched(
+            priorities,
+            domains=issue.domains,
+            categories=issue.categories,
+            texts=[issue.question, issue.why],
+        )
+        return floor(issue.severity, hits)
+
+    # Most severe first as the user will see it (after their priorities raise it).
+    ordered = sorted(issues, key=lambda i: (SEVERITY_RANK[shown(i)], i.position.opened_at))
     by_position: dict[str, list[Issue]] = {}
     for issue in ordered:
         target = _target(store, issue.position)

@@ -252,7 +252,11 @@ def test_ibkr_flex_waits_for_the_statement_and_reads_it() -> None:
     assert all(r.method == "GET" and r.headers["User-Agent"] for r in seen)
 
 
-def test_ibkr_flex_errors_never_show_the_token() -> None:
+def test_ibkr_flex_errors_and_logs_never_show_the_token(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
     answer = _flex("Fail", ErrorCode="1012", ErrorMessage=f"Token {TOKEN} has expired.")
     adapter = IbkrFlexAdapter(
         token=TOKEN,
@@ -260,9 +264,14 @@ def test_ibkr_flex_errors_never_show_the_token() -> None:
         options=ImportOptions(),
         transport=httpx.MockTransport(lambda r: httpx.Response(200, text=answer)),
     )
+    caplog.set_level(logging.INFO)
     with pytest.raises(AdapterError) as info:
         asyncio.run(adapter.fetch(SINCE, UNTIL))
     assert "1012" in str(info.value)
+    assert TOKEN not in str(info.value)
+    requests = [r.getMessage() for r in caplog.records if r.name == "httpx"]
+    assert requests, "httpx logs each request URL; the test must see that line"
+    assert not [m for m in requests if TOKEN in m]
 
 
 def test_ibkr_flex_refuses_a_statement_url_outside_ibkr() -> None:
@@ -359,12 +368,12 @@ def test_webull_server_is_started_with_no_order_limits_and_keys_by_name(tmp_path
     assert cfg.env["WEBULL_MAX_ORDER_QUANTITY"] == "0"
     assert cfg.env["WEBULL_TOKEN_DIR"] == str(tmp_path)
     assert cfg.cwd == tmp_path  # no .env file from another folder is read
-    assert cfg.args == ["webull-openapi-mcp", "serve"]
+    assert cfg.args == ["webull-openapi-mcp@1.2.9", "serve"]  # a checked version, pinned
 
 
 def test_webull_signin_runs_auth_with_the_same_limits(tmp_path) -> None:  # type: ignore[no-untyped-def]
     argv, env = signin_command(key="k" * 10, secret="s" * 10, region="us", token_dir=tmp_path)
-    assert argv == ["uvx", "webull-openapi-mcp", "auth"]
+    assert argv == ["uvx", "webull-openapi-mcp@1.2.9", "auth"]
     assert NO_ORDER_LIMITS.items() <= env.items()
     pinned, _ = signin_command(
         key="k",
@@ -423,3 +432,41 @@ def test_since_until_bound_the_flex_fills() -> None:
     result = asyncio.run(adapter.fetch(et(2, 0, 0), et(2, 0, 0) + timedelta(days=1)))
     assert [f.instrument.key for f in result.fills] == ["ZZTP"]
     assert isinstance(result.fills[0].executed_at, datetime)
+
+
+def test_a_partly_filled_webull_order_read_again_is_replaced_not_added() -> None:
+    from questionme.brokers.adapters.webull_mcp import WebullMcpAdapter, add_orders
+    from questionme.brokers.importers.base import FillBuilder
+    from questionme.brokers.store import TradeStore
+
+    def read(filled: int) -> list:  # type: ignore[type-arg]
+        order = {
+            "order id": "FAKEORD9",
+            "symbol": "ZZTP",
+            "side": "BUY",
+            "status": "FILLED" if filled == 100 else "PARTIALLY_FILLED",
+            "filled quantity": str(filled),
+            "filled price": "12.00",
+            "filled time": "2026-12-01T09:45:03.000-05:00",
+        }
+        out = FillBuilder(
+            WebullMcpAdapter.importer, name="webull", data=b"fake", options=ImportOptions()
+        )
+        add_orders(out, [order], ImportOptions(), "fake")
+        return out.done().fills
+
+    store = TradeStore.open()
+    assert store.add("webull", read(40), importer="webull_mcp") == (1, 0)
+    assert store.add("webull", read(100), importer="webull_mcp") == (1, 0)  # changed
+    assert store.add("webull", read(100), importer="webull_mcp") == (0, 1)
+    (fill,) = store.fills()
+    assert fill.quantity == 100
+
+
+def test_a_key_pasted_where_its_name_goes_is_refused() -> None:
+    from pydantic import ValidationError
+
+    pasted = "PK" + "Q" * 18  # shaped like an Alpaca key id, built at run time
+    with pytest.raises(ValidationError, match="not the key itself"):
+        _source("alpaca_api", key_secret=pasted, secret_secret="A_SECRET")
+    assert _source("alpaca_api", key_secret="MY_ALPACA_KEY", secret_secret="A_SECRET")

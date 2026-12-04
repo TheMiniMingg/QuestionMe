@@ -4,11 +4,16 @@ Exports rarely say whether a fill opened or closed something (Webull never does)
 grouping works it out from the running quantity of each contract in each account: a fill
 that moves the quantity away from zero adds to the position, one that moves it toward zero
 reduces it, and one that crosses zero closes the position and opens a new one the other way.
-An expiration, assignment or exercise closes whatever is left. When the export has no time
-of day, fills on the same day are ordered opens first, then buys before sells.
+An expiration, assignment or exercise removes an option's contracts, whichever way; the
+shares it delivers or takes count like a buy or a sale. When the export has no time of day,
+fills on the same day are ordered opens first, then buys before sells.
 
 A position whose first fill closes something (bought or sold before the imported history
-begins) is marked ``opened_before_data`` and only its exit is checked.
+begins) is marked ``opened_before_data`` and only its exit is checked. That includes a sale
+of shares with nothing held when the export does not say whether it was a short sale: a
+sale of shares bought before the history begins is far more common than an unmarked short
+sale (exports mark short sales as such). An option sold with nothing held opens a short
+position, since selling options to open is common; exports that say open or close settle it.
 """
 
 from __future__ import annotations
@@ -91,12 +96,11 @@ class Position:
         return f"{verb} {self.instrument.describe()}"
 
 
-def _order_key(fill: Fill) -> tuple[object, ...]:
+def _order_key(fill: Fill) -> tuple[datetime, int, int, int, str]:
     effect_rank = {Effect.OPEN: 0, Effect.UNKNOWN: 1, Effect.CLOSE: 2}[fill.effect]
     event_rank = 0 if fill.event is FillEvent.TRADE else 1
-    side_rank = 0 if fill.side is Side.BUY else 1
-    if fill.time_known:
-        return (fill.executed_at, event_rank, effect_rank, fill.id)
+    # Buys before sells matters only when the export gives no time of day.
+    side_rank = 0 if fill.time_known or fill.side is Side.BUY else 1
     return (fill.executed_at, event_rank, effect_rank, side_rank, fill.id)
 
 
@@ -112,7 +116,7 @@ def build_positions(fills: Iterable[Fill]) -> list[Position]:
         net = Decimal(0)  # positive long, negative short
         for f in group:
             signed = f.quantity if f.side is Side.BUY else -f.quantity
-            if f.event is not FillEvent.TRADE:
+            if f.event is not FillEvent.TRADE and f.instrument.is_option:
                 # Expiration, assignment, exercise: removes the contracts, whichever way.
                 if current is None or net == 0:
                     pos = Position(
@@ -133,7 +137,13 @@ def build_positions(fills: Iterable[Fill]) -> list[Position]:
                     current = None
                 continue
             if net == 0:
-                if f.effect is Effect.CLOSE:
+                unmarked_share_sale = (
+                    f.side is Side.SELL
+                    and f.effect is Effect.UNKNOWN
+                    and f.event is FillEvent.TRADE
+                    and not f.instrument.is_option
+                )
+                if f.effect is Effect.CLOSE or unmarked_share_sale:
                     pos = Position(
                         broker,
                         account,

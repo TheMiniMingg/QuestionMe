@@ -103,15 +103,36 @@ MAGIC = tuple(
 
 # Broker statements: a person's trades, positions and account numbers.
 BROKER_STATEMENT_SUFFIXES = frozenset({".ofx", ".qfx", ".qbo", ".qif"})
+
+
+def _header(*columns: str) -> bytes:
+    """A CSV header line that starts with ``columns`` (each may be quoted)."""
+    return rb"^\s*" + rb",".join(rb'"?' + re.escape(c.encode()) + rb'"?' for c in columns) + rb","
+
+
 BROKER_STATEMENT_CONTENT = tuple(
-    (re.compile(pattern, re.IGNORECASE), what)
+    (re.compile(pattern, re.IGNORECASE | re.MULTILINE), what)
     for pattern, what in (
-        (rb"^\s*OFXHEADER\s*:", "an OFX/QFX broker statement"),
+        (rb"\A\s*OFXHEADER\s*:", "an OFX/QFX broker statement"),
         (rb"<\?OFX\b|<OFX>", "an OFX/QFX broker statement"),
         (rb"<FlexQueryResponse\b|<FlexStatements?\b", "an Interactive Brokers Flex statement"),
-        (rb"^!(?:Type|Account|Option):", "a QIF statement"),
+        (rb"\A!(?:Type|Account|Option):", "a QIF statement"),
+        # Broker CSV exports, by their own headers, whatever tickers they hold: a short
+        # export (one or two trades) has too few rows for the ticker-and-price test below.
+        (rb'^"?(?:Statement|Trades),Header,', "an Interactive Brokers activity statement"),
+        (rb'^"?Transactions\s+for\s+account\b', "a Charles Schwab transactions export"),
+        (_header("Date", "Action", "Symbol", "Description", "Quantity", "Price", "Fees & Comm"),
+         "a Charles Schwab transactions export"),
+        (_header("Run Date", "Account", "Action"), "a Fidelity history export"),
+        (_header("Run Date", "Action", "Symbol"), "a Fidelity history export"),
+        (_header("Name", "Symbol", "Side", "Status", "Filled"), "a Webull orders export"),
+        (_header("Activity Date", "Process Date", "Settle Date"), "a Robinhood activity export"),
+        (_header("TransactionDate", "TransactionType", "SecurityType"),
+         "an E*TRADE transactions export"),
+        (rb'Root Symbol"?,"?Underlying Symbol"?,"?Expiration Date"?,',
+         "a tastytrade history export"),
     )
-)
+)  # fmt: skip
 # How far into a file the statement markers are looked for, and in which kinds of file
 # (data files saved under another name; source code and docs that mention the format pass).
 STATEMENT_SNIFF_BYTES = 4096
@@ -171,7 +192,8 @@ NOT_TICKERS = frozenset(
 )  # fmt: skip
 PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*\.\d{1,6}$")
 # In a column already labelled as a price, whole numbers count too.
-LABELLED_PRICE = re.compile(r"^\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?$")
+# Negative and bracketed amounts too (sales and credits in broker exports).
+LABELLED_PRICE = re.compile(r"^\(?-?\$?\d{1,7}(?:,\d{3})*(?:\.\d{1,6})?\)?$")
 TICKER_COLUMNS = frozenset(
     {
         "symbol", "ticker", "underlying", "root", "sym", "instrument", "security", "stock",
@@ -185,8 +207,10 @@ PRICE_COLUMNS = frozenset(
         "average_price", "cost_basis", "entry", "entry_price", "exit",
         "exit_price", "adj_close", "vwap", "limit", "limit_price", "stop",
         "stop_price", "target", "target_price", "spot", "underlying_price",
-        # Broker exports: IBKR Flex (TradePrice), Webull (Avg Price), tastytrade
-        # (Average Price), Fidelity (Price ($)), Alpaca (price) and others.
+        # Broker exports: IBKR Flex (TradePrice) and activity statements (T. Price,
+        # C. Price), Webull (Avg Price), tastytrade (Average Price), Fidelity (Price ($)),
+        # Alpaca (price) and others.
+        "t_price", "c_price",
         "tradeprice", "trade_price", "exec_price", "execution_price", "executed_price",
         "fill_px", "avg_fill_price", "filled_price", "price_usd", "price_per_share",
         "unit_price", "avg_cost", "average_cost", "cost_price", "closeprice", "close_price",
@@ -194,6 +218,8 @@ PRICE_COLUMNS = frozenset(
 )  # fmt: skip
 # Unlabelled rows (no recognised header) need this many ticker+price rows.
 UNLABELLED_ROW_THRESHOLD = 3
+# How many leading rows may be the header (a banner or section rows can come first).
+HEADER_SEARCH_ROWS = 50
 
 
 @dataclass(frozen=True)
@@ -257,11 +283,15 @@ def _csv_market_rows(text: str, delimiter: str) -> str | None:
         return None
     if not rows:
         return None
-    header = [_norm_key(cell) for cell in rows[0]]
-    ticker_cols = [i for i, name in enumerate(header) if name in TICKER_COLUMNS]
-    price_cols = [i for i, name in enumerate(header) if name in PRICE_COLUMNS]
-    if ticker_cols and price_cols:
-        for row_number, row in enumerate(rows[1:], start=2):
+    # The header need not be the first row: exports start with a banner (Schwab) or carry
+    # one header per section (IBKR activity statements).
+    for h in range(min(HEADER_SEARCH_ROWS, len(rows))):
+        header = [_norm_key(cell) for cell in rows[h]]
+        ticker_cols = [i for i, name in enumerate(header) if name in TICKER_COLUMNS]
+        price_cols = [i for i, name in enumerate(header) if name in PRICE_COLUMNS]
+        if not (ticker_cols and price_cols):
+            continue
+        for row_number, row in enumerate(rows[h + 1 :], start=h + 2):
             has_ticker = any(i < len(row) and is_real_looking_ticker(row[i]) for i in ticker_cols)
             has_price = any(i < len(row) and is_price(row[i], labelled=True) for i in price_cols)
             if has_ticker and has_price:

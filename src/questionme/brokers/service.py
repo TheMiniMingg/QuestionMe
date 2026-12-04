@@ -329,8 +329,9 @@ async def check(
     now = now or utcnow()
     run = CheckRun()
     names = [s.name for s in trade.active_sources()]
-    since = now - timedelta(days=trade.checks.lookback_days + 60)  # older opens close in-window
-    fills = TradeStore.open(base).fills(since=since, sources=names)
+    # Every stored fill: a position is worked out from its first fill, so a holding bought
+    # long ago and sold now is a sale of that holding, not a new short position.
+    fills = TradeStore.open(base).fills(sources=names)
     run.fills = len(fills)
     sources, problems = build_sources(
         trade.active_plans(), PlanContext(fetch=fetch), factories=plan_factories
