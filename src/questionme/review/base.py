@@ -68,6 +68,58 @@ class AnsweredBefore(QMModel):
     """What it rested on changed since it was answered."""
 
 
+class ValuedQuestion(QMModel):
+    """A question about this target that the user's own taps say was worth asking."""
+
+    text: str
+    why_it_matters: str = ""
+    because: list[str] = Field(default_factory=list)
+    """``marked !``, ``changed my decision`` or ``found something that needed work``."""
+
+
+class ValuedShape(QMModel):
+    """What the questions the user valued (on any target) have in common, as counts only:
+    no wording, so nothing read for another target reaches this review's prompts."""
+
+    count: int = 0
+    kinds: dict[str, int] = Field(default_factory=dict)
+    formats: dict[str, int] = Field(default_factory=dict)
+    """Presentation formats (``table``, ``chart``...); plain-text ones count as ``text``."""
+    with_figures: int = 0
+    categories: dict[str, int] = Field(default_factory=dict)
+
+
+class DismissNote(QMModel):
+    """Why the user dismissed a question, in their own words."""
+
+    reason: str
+    question: str | None = None
+    """The dismissed question's text, when it was about this target."""
+
+
+class WritingNotes(QMModel):
+    """How this user wants questions written, from their answers, taps and settings
+    (``memory.writing``). Shown to the steps that write questions: ask, sharpen, clarify."""
+
+    guidance: list[str] = Field(default_factory=list)
+    """``question_style`` from settings.json, in the user's words."""
+    your_answers: list[str] = Field(default_factory=list)
+    """The user's answers and notes about this target (claims they confirmed), newest first."""
+    valued_here: list[ValuedQuestion] = Field(default_factory=list)
+    valued_shape: ValuedShape = Field(default_factory=ValuedShape)
+    dismissed_because: list[DismissNote] = Field(default_factory=list)
+
+    @property
+    def empty(self) -> bool:
+        return not (
+            self.guidance
+            or self.your_answers
+            or self.valued_here
+            or self.valued_shape.count
+            or self.dismissed_because
+        )
+
+
 class ReviewContext(QMModel):
     """Everything the loop knows so far. The driver rebuilds it after every step."""
 
@@ -86,6 +138,8 @@ class ReviewContext(QMModel):
     answered_before: list[AnsweredBefore] = Field(default_factory=list)
     """Questions the user answered in earlier reviews of this target (set by memory), so
     open reasoning does not raise the same concern again in new words."""
+    writing: WritingNotes = Field(default_factory=WritingNotes)
+    """How this user wants questions written (set by memory and settings)."""
 
     @property
     def iteration_number(self) -> int:

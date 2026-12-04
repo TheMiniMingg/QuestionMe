@@ -36,6 +36,10 @@ INTENT_KINDS = frozenset(
 )
 MAP_KINDS = frozenset({ClaimKind.OBSERVED_BEHAVIOUR, ClaimKind.FACT, ClaimKind.DOCUMENTED_INTENT})
 
+#: The gate's reason when nothing says what the target is for. A clarifying question asked
+#: for it lists this under what was checked, so the user's answer is kept as declared intent.
+NO_INTENT = "no declared, documented or inferable intent"
+
 
 class GateAssessment(QMModel):
     state: GateState
@@ -77,7 +81,7 @@ def assess(ctx: ReviewContext) -> GateAssessment:
         missing.append("what the target is and where QuestionMe can read it")
         return GateAssessment(state=GateState.UNKNOWN, reasons=reasons, missing=missing)
     if not intents:
-        reasons.append("no declared, documented or inferable intent")
+        reasons.append(NO_INTENT)
         missing.append("what the target is for and which decision it feeds")
         return GateAssessment(state=GateState.UNKNOWN, reasons=reasons, missing=missing)
 
