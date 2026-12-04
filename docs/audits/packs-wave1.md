@@ -249,3 +249,91 @@ and subtracts the cost itself, consistent with "before trading costs".
 | math_numerical | 50 | 50 | 51 | 13 |
 
 Pack versions: probability 0.5.0, the other six 0.4.0.
+
+## Pass 4: consistency with the calculations and the other packs
+
+### Facts traced to the calculations that fill them
+
+The review loop fills a check's fact from any calculation result whose output field has the
+same name, and that value wins over the model's reading. Every wave 1 fact was traced to
+the calculations its check names, and each match was read against the calculation's code
+for units and definitions.
+
+* **FIN-EX-004** asked for `spread_vs_midday`, which no calculation outputs, so it could
+  be filled only by the model writing its own code. The intraday spread profile already
+  outputs `opening_vs_rest_ratio` (the first 15 minutes against the rest of the session);
+  the check now reads that (0.2.0).
+* **FIN-PS-009** told the model to use absolute values for the largest observation's
+  share, but the contribution breakdown that fills the fact divides the largest value by
+  the plain total. The description now states the calculation's definition (0.1.1).
+* **FIN-DI-001**'s age is measured from the freshness calculation's `now` (found while
+  auditing pass 3; fixed in PR 69).
+* **FIN-DV-002** and **FIN-DV-013** now say how the calculation measures them: the nearest
+  short strike in one-standard-deviation moves to the expiry close, and strike distance
+  from the forward rather than spot (0.1.1 each).
+* Units agree everywhere else: spreads are fractions of mid in both the calculations and
+  the thresholds (0.2, 0.05); Expected Shortfall over VaR is computed at 99%, the level
+  FIN-PS-020's basis uses; stress days are the market's worst 5%, as FIN-PS-022 says;
+  recent volatility uses 20 periods (FIN-PS-014); weights are resampled 200 times
+  (FIN-MN-003); solvers start from 10 points (FIN-MN-004); Greeks are bumped by 1e-2 to
+  1e-4 (FIN-MN-007); a losing streak is extended by two losses (FIN-PS-025).
+* New test `tests/packs/test_wave1_calc_facts.py` lists the 104 facts in 60 checks that
+  calculations fill, and fails if a name changes on either side or a new calculation-filled
+  fact appears without being listed.
+
+### Overlaps with wave 2 and 3 checks
+
+* **FIN-DI-012** (added in pass 2) duplicated `data_engineering`'s FIN-DE-006: both fire on
+  late records counted in the wrong window and ask nearly the same question. FIN-DI-012 is
+  removed; the knowledge bullet on event time against processing time stays.
+* **FIN-BT-010** and `market_regimes`' FIN-MR-010 had the same trigger (short a tail, no
+  stress period in the history) and both asked whether the loss could be survived.
+  FIN-BT-010 is now about what its title says: it fires only when the returns are credited
+  as skill or edge, and asks whether, with the stress loss counted as the price of the
+  return, it should be judged against a plain way of selling the same risk (0.2.0).
+  Sizing stays with FIN-MR-010.
+* Read and kept, because each needs different evidence and asks a different question:
+  FIN-DI-004 (time zones and calendar in the code) with FIN-IO-002 (runs observed on
+  closed days) and FIN-EX-006 (early closes); FIN-DI-006 (duplicates in the store) with
+  FIN-IO-004 (a job run twice); FIN-EX-005 (halts) with FIN-MR-011 (stops assumed to fill at
+  the stop); FIN-PS-006 (forecasts never scored) with FIN-ML-007 (scores measured as
+  miscalibrated); FIN-PS-024 (growth and loss-limit risk at the planned size) with
+  FIN-OM-007 (a stake above Kelly).
+
+### Earlier fixes rechecked
+
+* The wave 1 provenance tests pass: every claim has two independent sources, every check
+  has a basis, and every trigger number appears in its basis. Every source in each pack is
+  cited at least once, and every citation resolves to the pack or one it depends on.
+* Overnight trading was re-read two days before launch. The SEC's approval of LULD Plan
+  Amendment 27 (Release 34-106042, August 5, 2026) sets the overnight bands as the
+  execution notes state (9:00 p.m. to 4:00 a.m. Sunday to Thursday nights; 20% beyond the
+  lower and higher of the official close and an evening last sale; $1.00 and $3.00
+  minimum widths; scaled by leverage; no pause, trades and quotes outside the band
+  blocked; a halted stock does not reopen overnight), and law-firm and industry notes
+  from November 2026 confirm the December 6, 2026 start. The evening reference sale moved
+  from 7:45 to 7:30 p.m. in October; the note says "an evening last sale" and stays right
+  either way.
+* Two trade-date conventions apply after 8:00 p.m.: exchanges date trades from 9:00 p.m.
+  to midnight as the next day, and trade reporting facilities roll at 8:00 p.m. The note's
+  "generally carries the next calendar day's trade date" covers both.
+* The options disclosure document was listed as the 2022 edition. OCC's page says the
+  current edition took effect on June 3, 2024 (the June 2024 ODD, with a one-page
+  supplement for holders of the March 2023 edition), so the source now names that
+  edition. The bullets that cite it make claims every edition has carried.
+* Two exercise notes gained a second readable source. The OIC exercise FAQ says the
+  chance of call assignment rises as an ex-dividend date nears, so it now sits beside
+  Hull and Merton on the early-exercise note. The pin-risk note now also cites FINRA's
+  5:30 p.m. exercise cut-off, the rule that lets holders decide after the close.
+
+### After four passes
+
+| Pack | Version | Claims | Claims with 2+ independent sources (before the audits) | Sources (before → now) | Checks (before → now) | Exam families |
+| --- | --- | --- | --- | --- | --- | --- |
+| core_reasoning | 0.4.0 | 26 | 26 (2 of 15) | 8 → 37 | 6 → 7 | 4 |
+| probability | 0.6.0 | 90 | 90 (22 of 89) | 68 → 110 | 25 | 19 |
+| derivatives | 0.5.0 | 47 | 47 (20 of 41) | 27 → 50 | 14 → 15 | 8 |
+| backtesting | 0.5.0 | 31 | 31 (9 of 27) | 22 → 43 | 10 → 13 | 5 |
+| data_integrity | 0.5.0 | 19 | 19 (4 of 17) | 14 → 30 | 11 | 5 |
+| execution | 0.5.0 | 31 | 31 (7 of 26) | 19 → 51 | 12 → 14 | 5 |
+| math_numerical | 0.4.0 | 50 | 50 (18 of 46) | 32 → 51 | 13 | 13 |

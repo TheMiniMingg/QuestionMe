@@ -1,6 +1,6 @@
 id = "FIN-DV-002"
 title = "Short option near the strike into expiry (pin risk)"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "edge_case"
 knowledge = ["exercise_and_expiry"]
@@ -20,7 +20,7 @@ description = "Whether a short option is still open on its expiration day."
 fact = "distance_in_expected_moves"
 type = "float"
 source = "tool"
-description = "Distance from the underlying to the short strike, divided by the expected move to the close (from implied volatility, in the sandbox)."
+description = "Distance from the underlying to the nearest short strike, divided by the one-standard-deviation move to the expiry close from implied volatility (the expected-move calculation given only the short strikes and the time to that close)."
 
 [[context_needed]]
 fact = "expiry_plan_stated"

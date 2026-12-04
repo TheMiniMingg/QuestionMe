@@ -1,6 +1,6 @@
 id = "FIN-DV-013"
 title = "One volatility used for every strike"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "assumption"
 knowledge = ["pricing_models"]
@@ -20,7 +20,7 @@ description = "Whether one volatility (at-the-money or historical) is used for a
 fact = "max_strike_offset_pct"
 type = "float"
 source = "tool"
-description = "Largest distance of a priced strike from spot, as a fraction of spot."
+description = "Largest distance of a priced strike from the forward, as a fraction of the forward (|K/F - 1|, close to the distance from spot for near expiries)."
 
 [[context_needed]]
 fact = "skew_iv_gap"
