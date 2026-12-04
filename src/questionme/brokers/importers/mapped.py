@@ -66,6 +66,7 @@ from questionme.brokers.parsing import (
     zone,
 )
 from questionme.brokers.schema import AssetClass, Effect, FillEvent, Instrument, OptionRight, Side
+from questionme.i18n import N_
 
 COLUMNS = (
     "date",
@@ -222,12 +223,12 @@ class MappingSpec:
 class MappedCsv(Importer):
     name = "mapped_csv"
     broker = "other"
-    title = "Any broker's CSV, with a mapping file (--mapping)"
-    how_to_export = (
+    title = N_("Any broker's CSV, with a mapping file (--mapping)")
+    how_to_export = N_(
         "Export your broker's trade history as CSV, then write a mapping file naming its "
         "columns (`questionme trades mapping` prints a template)."
     )
-    verified = "Reads only the columns your mapping names."
+    verified = N_("Reads only the columns your mapping names.")
 
     def sniff(self, sample: Sample) -> int:
         return 0  # used only when asked for, with a mapping

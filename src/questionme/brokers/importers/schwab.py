@@ -35,6 +35,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import Effect, FillEvent, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("Date", "Action", "Symbol", "Quantity", "Price")
 _OPTIONAL = ("Description", "Fees & Comm", "Amount")
@@ -115,12 +116,12 @@ def _add(out: FillBuilder, row: Row, options: ImportOptions) -> None:
 class SchwabCsv(Importer):
     name = "schwab_csv"
     broker = "schwab"
-    title = "Charles Schwab transaction history (CSV)"
-    how_to_export = (
+    title = N_("Charles Schwab transaction history (CSV)")
+    how_to_export = N_(
         "schwab.com > Accounts > History > Transactions: pick the account and dates, "
         "then Export > CSV. Exports stop at 1,500 rows, so split long ranges by quarter."
     )
-    verified = (
+    verified = N_(
         "Column layout from public descriptions of Schwab's export (banner line, Transactions "
         "Total footer, 'as of' dates); check your first import with --dry-run."
     )
@@ -147,9 +148,9 @@ class SchwabCsv(Importer):
 class SchwabJson(Importer):
     name = "schwab_json"
     broker = "schwab"
-    title = "Charles Schwab transaction history (JSON)"
-    how_to_export = "As for the CSV, choosing JSON in the Export dialog."
-    verified = "The JSON export carries the same fields as the CSV, in BrokerageTransactions."
+    title = N_("Charles Schwab transaction history (JSON)")
+    how_to_export = N_("As for the CSV, choosing JSON in the Export dialog.")
+    verified = N_("The JSON export carries the same fields as the CSV, in BrokerageTransactions.")
     suffixes = (".json",)
 
     def sniff(self, sample: Sample) -> int:

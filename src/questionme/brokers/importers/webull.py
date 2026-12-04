@@ -29,6 +29,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import Effect, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("Symbol", "Side", "Status")
 _OPTIONAL = (
@@ -47,12 +48,12 @@ _FILLED = {"filled", "partially filled", "partial filled", "partially_filled", "
 class WebullCsv(Importer):
     name = "webull_csv"
     broker = "webull"
-    title = "Webull order history (CSV)"
-    how_to_export = (
+    title = N_("Webull order history (CSV)")
+    how_to_export = N_(
         "Desktop: Account > Orders > Order History > Export. Mobile: Account > History > "
         "filter Fully Filled > download (Webull emails the CSVs; use the Orders Records file)."
     )
-    verified = (
+    verified = N_(
         "Column names from Webull exports as third-party journal importers describe them "
         "(no official specification); check your first import with --dry-run."
     )

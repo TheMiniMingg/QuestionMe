@@ -2665,4 +2665,131 @@ MESSAGES: dict[str, str] = {
     ),
     "plan source {name}: {error}": "计划来源 {name}：{error}",
     "plan source {name} could not be read: {error}": "无法读取计划来源 {name}：{error}",
+    "Webull order history (CSV)": "Webull 订单历史（CSV）",
+    "Desktop: Account > Orders > Order History > Export. Mobile: Account > History > filter "
+    "Fully Filled > download (Webull emails the CSVs; use the Orders Records file).": (
+        "桌面版：Account > Orders > Order History > Export。手机版：Account > History > 筛选 Full"
+        "y Filled > 下载（Webull 会把 CSV 发到你的邮箱；用 Orders Records 文件）。"
+    ),
+    "Column names from Webull exports as third-party journal importers describe them (no "
+    "official specification); check your first import with --dry-run.": (
+        "列名依据第三方交易日志导入工具对 Webull 导出文件的描述（没有官方规范）；第一次导入请先用"
+        " --dry-run 核对。"
+    ),
+    "Interactive Brokers Activity Flex Query (XML)": "Interactive Brokers 活动 Flex Query（XML）",
+    "Client Portal > Performance & Reports > Flex Queries: an Activity Flex Query with the "
+    "Trades section at Execution level, format XML. Run it and save the file.": (
+        "Client Portal > Performance & Reports > Flex Queries：创建一个 Activity Flex Query，Trad"
+        "es 部分选 Execution 级别，格式选 XML。运行后保存文件。"
+    ),
+    "Flex Web Service and Flex Query documentation (interactivebrokers.com).": (
+        "Flex Web Service 和 Flex Query 文档（interactivebrokers.com）。"
+    ),
+    "Interactive Brokers Activity Flex Query (CSV)": "Interactive Brokers 活动 Flex Query（CSV）",
+    "As for the XML Flex Query, with the format set to CSV (include column headers).": (
+        "与 XML 版 Flex Query 相同，只是格式设为 CSV（包含列标题）。"
+    ),
+    "Interactive Brokers Activity Statement (CSV)": "Interactive Brokers 活动报表（CSV）",
+    "Client Portal > Performance & Reports > Statements > Activity > Download CSV.": (
+        "在 Client Portal > Performance & Reports > Statements > Activity 中选择 Download CSV。"
+    ),
+    "The Activity Statement's section layout (Trades,Header / Trades,Data rows).": (
+        "活动报表的分段格式（Trades,Header / Trades,Data 行）。"
+    ),
+    "Charles Schwab transaction history (CSV)": "Charles Schwab 交易历史（CSV）",
+    "schwab.com > Accounts > History > Transactions: pick the account and dates, then Export > "
+    "CSV. Exports stop at 1,500 rows, so split long ranges by quarter.": (
+        "在 schwab.com > Accounts > History > Transactions 中选择账户和日期，然后 Export > CSV。"
+        "每次导出最多 1,500 行，时间段较长时请按季度拆分。"
+    ),
+    "Column layout from public descriptions of Schwab's export (banner line, Transactions Total "
+    "footer, 'as of' dates); check your first import with --dry-run.": (
+        "列布局依据公开资料对 Schwab 导出文件的描述（标题行、Transactions Total 汇总行、'as of' "
+        "日期）；第一次导入请先用 --dry-run 核对。"
+    ),
+    "Charles Schwab transaction history (JSON)": "Charles Schwab 交易历史（JSON）",
+    "As for the CSV, choosing JSON in the Export dialog.": (
+        "与 CSV 相同，只是在 Export 对话框中选择 JSON。"
+    ),
+    "The JSON export carries the same fields as the CSV, in BrokerageTransactions.": (
+        "JSON 导出文件与 CSV 字段相同，位于 BrokerageTransactions 中。"
+    ),
+    "Fidelity account history (CSV)": "Fidelity 账户历史（CSV）",
+    "fidelity.com > Accounts & Trade > Activity & Orders > History: pick the range, then "
+    "Download (Accounts_History.csv).": (
+        "在 fidelity.com > Accounts & Trade > Activity & Orders > History 中选择时间段，然后 Down"
+        "load（Accounts_History.csv）。"
+    ),
+    "Column and action names from public descriptions of Fidelity's export (no official "
+    "specification); check your first import with --dry-run.": (
+        "列名和操作名依据公开资料对 Fidelity 导出文件的描述（没有官方规范）；第一次导入请先用 --d"
+        "ry-run 核对。"
+    ),
+    "Robinhood account activity report (CSV)": "Robinhood 账户活动报告（CSV）",
+    "App: Account > Menu > Reports and statements > Reports > Generate new report, then download "
+    "the CSV when it is ready.": (
+        "App：Account > Menu > Reports and statements > Reports > Generate new report，报告生成后"
+        "下载 CSV。"
+    ),
+    "Column names and trans codes from public descriptions of the report (Robinhood publishes no "
+    "column list); check your first import with --dry-run.": (
+        "列名和交易代码依据公开资料对该报告的描述（Robinhood 没有公布列清单）；第一次导入请先用 -"
+        "-dry-run 核对。"
+    ),
+    "E*TRADE transaction history (CSV)": "E*TRADE 交易历史（CSV）",
+    "etrade.com > Accounts > Transactions: pick the range, then Download (CSV).": (
+        "在 etrade.com > Accounts > Transactions 中选择时间段，然后 Download（CSV）。"
+    ),
+    "Column names from public descriptions of E*TRADE's download (no official specification); "
+    "check your first import with --dry-run.": (
+        "列名依据公开资料对 E*TRADE 下载文件的描述（没有官方规范）；第一次导入请先用 --dry-run 核"
+        "对。"
+    ),
+    "tastytrade transaction history (CSV)": "tastytrade 交易历史（CSV）",
+    "tastytrade app: History > Transactions, pick the range, then the CSV button.": (
+        "在 tastytrade App 中进入 History > Transactions，选择时间段，然后点 CSV 按钮。"
+    ),
+    "Column names and BUY_TO_OPEN-style actions from public descriptions of the export; check "
+    "your first import with --dry-run.": (
+        "列名和 BUY_TO_OPEN 这类操作名依据公开资料对导出文件的描述；第一次导入请先用 --dry-run 核"
+        "对。"
+    ),
+    "Alpaca trade activities (JSON)": "Alpaca 交易活动（JSON）",
+    "Use the read-only Alpaca source (questionme trades enable --kind alpaca_api), or save the "
+    "answer of GET /v2/account/activities/FILL as a .json file.": (
+        "使用只读的 Alpaca 来源（questionme trades enable --kind alpaca_api），或者把 GET /v2/acc"
+        "ount/activities/FILL 的返回结果保存为 .json 文件。"
+    ),
+    "Alpaca's Account Activities API reference (docs.alpaca.markets).": (
+        "Alpaca 的 Account Activities API 参考文档（docs.alpaca.markets）。"
+    ),
+    "OFX / QFX / QBO investment statement (most US brokers)": (
+        "OFX / QFX / QBO 投资对账单（大多数美国券商）"
+    ),
+    "Look for 'Download for Quicken', 'Export to Quicken' or 'OFX' on your broker's history page "
+    "and save the .ofx or .qfx file.": (
+        "在券商的历史记录页面找 'Download for Quicken'、'Export to Quicken' 或 'OFX'，保存 .ofx "
+        "或 .qfx 文件。"
+    ),
+    "The OFX 2.x specification's investment transaction and security list elements.": (
+        "OFX 2.x 规范中的投资交易和证券列表元素。"
+    ),
+    "Any broker's CSV, with a mapping file (--mapping)": (
+        "任何券商的 CSV，配合映射文件（--mapping）"
+    ),
+    "Export your broker's trade history as CSV, then write a mapping file naming its columns "
+    "(`questionme trades mapping` prints a template).": (
+        "把券商的交易历史导出为 CSV，然后写一个映射文件，列出它的列名（"
+        "`questionme trades mapping` 会打印模板）。"
+    ),
+    "Reads only the columns your mapping names.": "只读取映射文件中列出的列。",
+    "option|expired {quantity} {instrument}": "{quantity} 张 {instrument} 到期",
+    "option|assigned {quantity} {instrument}": "{quantity} 张 {instrument} 被指派",
+    "option|exercised {quantity} {instrument}": "{quantity} 张 {instrument} 行权",
+    "option|bought {quantity} {instrument}": "买入 {quantity} 张 {instrument}",
+    "option|sold {quantity} {instrument}": "卖出 {quantity} 张 {instrument}",
+    "option|bought {quantity} {instrument} at {price}": (
+        "以 {price} 买入 {quantity} 张 {instrument}"
+    ),
+    "option|sold {quantity} {instrument} at {price}": "以 {price} 卖出 {quantity} 张 {instrument}",
 }

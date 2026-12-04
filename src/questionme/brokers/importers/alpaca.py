@@ -31,6 +31,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import Effect, FillEvent, Side
+from questionme.i18n import N_
 
 _EVENTS = {
     "OPEXP": FillEvent.EXPIRATION,
@@ -91,12 +92,12 @@ def add_activities(out: FillBuilder, items: Iterable[Any], options: ImportOption
 class AlpacaJson(Importer):
     name = "alpaca_json"
     broker = "alpaca"
-    title = "Alpaca trade activities (JSON)"
-    how_to_export = (
-        "Use the read-only Alpaca source (questionme trades enable --kind alpaca), or save the "
+    title = N_("Alpaca trade activities (JSON)")
+    how_to_export = N_(
+        "Use the read-only Alpaca source (questionme trades enable --kind alpaca_api), or save the "
         "answer of GET /v2/account/activities/FILL as a .json file."
     )
-    verified = "Alpaca's Account Activities API reference (docs.alpaca.markets)."
+    verified = N_("Alpaca's Account Activities API reference (docs.alpaca.markets).")
     suffixes = (".json",)
 
     def sniff(self, sample: Sample) -> int:

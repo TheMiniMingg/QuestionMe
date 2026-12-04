@@ -58,10 +58,10 @@ def formats_cmd() -> None:
     from questionme.brokers.importers import IMPORTERS
 
     for imp in IMPORTERS:
-        typer.echo(f"{imp.name:20} {imp.title}")
-        typer.echo(f"{'':20} " + labelled(tr("How"), imp.how_to_export))
+        typer.echo(f"{imp.name:20} {tr(imp.title)}")
+        typer.echo(f"{'':20} " + labelled(tr("How"), tr(imp.how_to_export)))
         if imp.verified:
-            typer.echo(f"{'':20} " + labelled(tr("Checked against"), imp.verified))
+            typer.echo(f"{'':20} " + labelled(tr("Checked against"), tr(imp.verified)))
     typer.echo(
         "\n"
         + tr(

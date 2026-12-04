@@ -34,6 +34,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import AssetClass, Effect, FillEvent, Instrument, OptionRight, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("Date", "Type", "Action", "Symbol", "Instrument Type", "Quantity")
 _OPTIONAL = (
@@ -151,9 +152,11 @@ def _add(out: FillBuilder, row: Row, options: ImportOptions) -> None:
 class TastytradeCsv(Importer):
     name = "tastytrade_csv"
     broker = "tastytrade"
-    title = "tastytrade transaction history (CSV)"
-    how_to_export = "tastytrade app: History > Transactions, pick the range, then the CSV button."
-    verified = (
+    title = N_("tastytrade transaction history (CSV)")
+    how_to_export = N_(
+        "tastytrade app: History > Transactions, pick the range, then the CSV button."
+    )
+    verified = N_(
         "Column names and BUY_TO_OPEN-style actions from public descriptions of the export; "
         "check your first import with --dry-run."
     )

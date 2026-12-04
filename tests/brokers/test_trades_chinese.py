@@ -252,6 +252,15 @@ def test_trade_commands_and_doctor_follow_the_display_language(
     folder = tmp_path / "exports"
     folder.mkdir()
     shutil.copy(FIXTURES / "webull_orders.csv", folder / "webull_orders.csv")
+    formats = runner.invoke(app, ["trades", "formats"])
+    assert "Webull 订单历史（CSV）" in formats.output
+    assert "获取方式：" in formats.output
+    dry = runner.invoke(
+        app, ["trades", "import", str(FIXTURES / "webull_orders.csv"), "--dry-run", "--show", "3"]
+    )
+    assert "以 $1.62 买入 2 张 FAKE 2027-01-15 $35.00 看跌期权" in dry.output
+    assert "以 $11.98 买入 30 ZZTP 股票" in dry.output
+    assert "试运行：没有保存任何内容。" in dry.output
     off = runner.invoke(app, ["trades", "check"])
     assert off.exit_code == 2
     assert "读取交易已关闭" in off.output
