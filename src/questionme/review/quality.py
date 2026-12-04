@@ -305,6 +305,10 @@ class QualityGates:
                 continue
             # numbers ------------------------------------------------------------------
             allowed = context_numbers | _figure_numbers(q)
+            if hyp is not None and hyp.provenance is not None and hyp.provenance.check_id:
+                # A pack check's statement is its trigger text (reviewed pack content), and
+                # the grounding gate puts it in the premise: its thresholds are not made up.
+                allowed |= _allowed_numbers([hyp.statement])
             for ev in ctx.evidence:
                 if ev.id in q.evidence_ids:
                     allowed |= _allowed_numbers(s.excerpt or "" for s in ev.sources)

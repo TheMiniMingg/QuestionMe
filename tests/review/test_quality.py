@@ -313,3 +313,46 @@ def test_pack_question_with_unmeasured_tool_facts_is_a_labelled_hypothetical() -
     assert kept[0].hypothetical_premise is None  # verified evidence, no pack facts missing
     gaps = screen(ctx, [cand], tool_fact_gaps=lambda _h: ["terminal_share"]).accepted
     assert gaps[0].hypothetical_premise == f"If this holds: {h.statement}"
+
+
+def test_a_pack_threshold_in_the_labelled_premise_does_not_drop_the_question() -> None:
+    """The grounding gate writes the check's trigger into the premise; a threshold there
+    (over 30%) is pack content, not a number a model made up."""
+    ctx, h = make_ctx()
+    h = h.model_copy(
+        update={
+            "statement": "FIN-FA-004: A charge excluded as one-time makes up over 30% of the "
+            "adjustments.",
+            "provenance": QuestionProvenance(
+                provider="questionme", model="pack-check", check_id="FIN-FA-004"
+            ),
+        }
+    )
+    from questionme.schemas import Evidence, EvidenceStatus
+
+    ctx.hypotheses = [h]
+    failed = Evidence(
+        id=Evidence.make_id(),
+        target_id=ctx.target.id,
+        summary="Calculation failed",
+        status=EvidenceStatus.INSUFFICIENT,
+    )
+    ctx.evidence = [failed]
+
+    def cand(hyp: Hypothesis) -> Question:
+        return q(
+            ctx,
+            hyp,
+            "Should recurring charges count as normal costs?",
+            evidence_ids=[failed.id],
+            hypothetical_premise=None,
+        )
+
+    first = cand(h)
+    result = screen(ctx, [first])
+    assert [x.id for x in result.accepted] == [first.id]
+    assert "30%" in (result.accepted[0].hypothetical_premise or "")
+    # A model-written hypothesis gets no such allowance.
+    model_h = h.model_copy(update={"provenance": QuestionProvenance(provider="x", model="m")})
+    ctx.hypotheses = [model_h]
+    assert not screen(ctx, [cand(model_h)]).accepted
