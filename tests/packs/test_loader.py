@@ -308,3 +308,43 @@ def test_citation_may_carry_a_locator(tmp_path: Path) -> None:
     assert load_pack(root).ref == "core_reasoning@0.1.0"
     doc.write_text(doc.read_text() + "- Unknown, located. [@not-a-source, sec. 2]\n")
     assert any("unknown source [@not-a-source]" in p for p in problems(root))
+
+
+def test_independent_sources_merge_shared_authors() -> None:
+    from questionme.packs.loader import Source, independent_sources
+
+    sources = {
+        "a1": Source("a1", "A", 2001, "paper", ("Ann Lee", "Bo Chan")),
+        "a2": Source("a2", "B", 2005, "paper", ("bo  chan",)),
+        "a3": Source("a3", "C", 2007, "paper", ("Cy Dee", "Ann Lee")),
+        "accent": Source("accent", "D", 2018, "book", ("Marcos López de Prado",)),
+        "plain": Source("plain", "E", 2014, "paper", ("Marcos Lopez de Prado", "Dee Fox")),
+        "rule": Source("rule", "Rule", 2020, "regulator"),
+        "guide": Source("guide", "Guide", 2021, "regulator"),
+    }
+    assert independent_sources(["a1", "a2"], sources) == 1
+    # Chained co-authorship: a2 and a3 share no author but both share one with a1.
+    assert independent_sources(["a2", "a3", "a1"], sources) == 1
+    assert independent_sources(["a1", "accent"], sources) == 2
+    assert independent_sources(["accent", "plain"], sources) == 1
+    assert independent_sources(["rule", "guide"], sources) == 2
+    assert independent_sources(["rule", "rule", "missing"], sources) == 1
+
+
+def test_under_corroborated_lists_single_source_claims(tmp_path: Path) -> None:
+    from questionme.packs.loader import under_corroborated
+
+    root = copy_core(tmp_path)
+    doc = root / "knowledge" / "edge_cases.md"
+    doc.write_text(
+        doc.read_text()
+        + "- A single-source claim. [@heuer-1999-psychology]\n"
+        + "- A corroborated claim. [@heuer-1999-psychology]\n"
+        + "  [@nickerson-1998-confirmation, p. 177]\n"
+    )
+    pack = load_pack(root)
+    claims = {c.text: c.keys for n in pack.knowledge_notes for c in n.claims}
+    assert claims["- A single-source claim. [@heuer-1999-psychology]"] == ("heuer-1999-psychology",)
+    gaps = [text for _pid, _path, text in under_corroborated([pack])]
+    assert "- A single-source claim. [@heuer-1999-psychology]" in gaps
+    assert not any(t.startswith("- A corroborated claim.") for t in gaps)
