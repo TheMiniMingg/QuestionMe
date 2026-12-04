@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "credentials_reviewed > 0 and credentials_broader_than_used > 0"
 text = "Some credentials grant more than the code uses."
+basis = "Design choice: one case is enough to ask, because a single over-broad credential widens what a leak or bug can do."
 
 [finding]
 pattern = "Credentials reviewed: {credentials_reviewed}. Broader than their use: {credentials_broader_than_used}, each with the unused scopes."

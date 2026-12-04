@@ -42,6 +42,8 @@ DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
 #: OpenAI reasoning model names: o1, o3, o4-mini..., gpt-5*, gpt-6*.
 _REASONING_MODEL = re.compile(r"^(o\d|gpt-[5-9])", re.IGNORECASE)
+#: Google's Gemini models (``gemini-3.8-flash``; ``models/gemini-...`` loses its prefix first).
+_GEMINI_MODEL = re.compile(r"^gemini-", re.IGNORECASE)
 
 
 class OpenAIProvider:
@@ -123,6 +125,14 @@ class OpenAIProvider:
         try:
             completion = await self._client.chat.completions.create(**kwargs)
         except openai.APIStatusError as exc:
+            if _responses_only(exc):
+                raise ModelError(
+                    f"{request.model!r} is served only through OpenAI's Responses API, and "
+                    "QuestionMe uses Chat Completions. Pick a model that offers Chat "
+                    "Completions (OpenAI's pro models do not), for example with "
+                    "`questionme setup --model gpt-6.2-sol`.",
+                    status_code=exc.status_code,
+                ) from None
             raise ModelError(
                 f"{self.name} returned HTTP {exc.status_code} for model {request.model!r}: "
                 f"{_error_type(exc)}",
@@ -218,19 +228,52 @@ class OpenAICompatibleProvider(OpenAIProvider):
         return response
 
     def _takes_temperature(self, model: str) -> bool:
-        return True  # local servers name models freely; they take it
+        """Local servers name models freely and take it. Not sent to Gemini, whose docs warn
+        that a temperature below its default of 1.0 can make Gemini 3 loop or reason worse,
+        nor to OpenAI's reasoning models served through a gateway (``openai/gpt-6.2-sol``
+        on OpenRouter, an Azure deployment), which refuse it."""
+        name = model.rsplit("/", 1)[-1]
+        return not (_GEMINI_MODEL.match(name) or _REASONING_MODEL.match(name))
 
 
 def _usage(raw: Any) -> Usage:
     if raw is None:
         # Some local servers omit usage; record zero tokens rather than inventing numbers.
         return Usage(input_tokens=0, output_tokens=0)
-    prompt = int(getattr(raw, "prompt_tokens", 0) or 0)
-    output = int(getattr(raw, "completion_tokens", 0) or 0)
+    prompt = _count(raw, "prompt_tokens")
+    output = _count(raw, "completion_tokens")
+    # OpenAI counts reasoning tokens inside ``completion_tokens``. Gemini's and xAI's
+    # OpenAI-style APIs leave them out (they appear only in ``total_tokens``) but bill them
+    # as output, so whatever the total holds beyond the prompt is counted as output.
+    total = _count(raw, "total_tokens") or None
+    if total is not None and total > prompt + output:
+        output = total - prompt
+    elif total is None:
+        reasoning = _count(getattr(raw, "completion_tokens_details", None), "reasoning_tokens")
+        if reasoning > output:  # more reasoning than all output: it was left out of it
+            output += reasoning
     details = getattr(raw, "prompt_tokens_details", None)
-    cached = int(getattr(details, "cached_tokens", 0) or 0) if details is not None else 0
-    cached = min(cached, prompt)
+    cached = min(_count(details, "cached_tokens"), prompt)
     return Usage(input_tokens=prompt - cached, output_tokens=output, cached_input_tokens=cached)
+
+
+def _count(obj: Any, name: str) -> int:
+    """A non-negative token count from a usage object (some servers write ``18.0``), 0 when
+    it is missing or malformed."""
+    value = getattr(obj, name, None) if obj is not None else None
+    if isinstance(value, bool) or not isinstance(value, int | float) or not value > 0:
+        return 0
+    return int(value)
+
+
+def _responses_only(exc: openai.APIStatusError) -> bool:
+    """OpenAI's refusal of a model that Chat Completions does not serve ("This model is only
+    supported in v1/responses and not in v1/chat/completions."). Only this fixed phrase is
+    read from the body, which is never shown (it can echo request content)."""
+    body = exc.body
+    err = body.get("error", body) if isinstance(body, dict) else None
+    message = err.get("message") if isinstance(err, dict) else None
+    return exc.status_code in (400, 404) and isinstance(message, str) and "v1/responses" in message
 
 
 def _error_type(exc: openai.APIStatusError) -> str:

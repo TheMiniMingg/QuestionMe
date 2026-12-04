@@ -246,3 +246,110 @@ def test_private_packs_load_beside_builtin_ones(tmp_path: Path) -> None:
         f.unlink()
     packs = load_packs([*builtin_pack_dirs(), private])
     assert "private_pack" in {p.id for p in packs}
+
+
+def _set_basis(root: Path, basis: str) -> Path:
+    f = root / "checks" / "FIN-CR-002.toml"
+    f.write_text(
+        f.read_text().replace(
+            'text = "Some boundary or invalid-input cases have no test or recorded run."',
+            'text = "Some boundary or invalid-input cases have no test or recorded run."\n'
+            f"basis = {basis!r}",
+        )
+    )
+    return f
+
+
+def test_trigger_basis_citing_a_source_loads(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Any untested boundary counts [@myers-2011-testing, ch. 4].")
+    check = load_pack(root).check("FIN-CR-002")
+    assert check.basis_citations == {"myers-2011-testing"}
+
+
+def test_trigger_basis_as_design_choice_loads(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Design choice: one untested boundary is enough to ask.")
+    check = load_pack(root).check("FIN-CR-002")
+    assert check.trigger_basis.startswith("Design choice:")
+    assert check.basis_citations == frozenset()
+
+
+def test_trigger_basis_needs_a_source_or_a_design_choice(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "Seems about right.")
+    assert any("trigger.basis must cite" in p for p in problems(root))
+
+
+def test_trigger_basis_with_unknown_source_is_rejected(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    _set_basis(root, "From [@nowhere-2020].")
+    assert any("trigger.basis cites unknown source [@nowhere-2020]" in p for p in problems(root))
+
+
+def test_source_cited_only_by_a_trigger_basis_counts_as_cited(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    src = root / "sources.toml"
+    src.write_text(
+        src.read_text()
+        + (
+            '\n[[source]]\nkey = "basis-only"\nkind = "guide"\nyear = 2020\n'
+            'title = "Threshold source"\nurl = "https://example.org/"\n'
+        )
+    )
+    _set_basis(root, "Threshold from [@basis-only].")
+    assert load_pack(root).check("FIN-CR-002").basis_citations == {"basis-only"}
+
+
+def test_citation_may_carry_a_locator(tmp_path: Path) -> None:
+    root = copy_core(tmp_path)
+    doc = root / "knowledge" / "edge_cases.md"
+    doc.write_text(doc.read_text() + "- A located claim. [@myers-2011-testing, ch. 4, p. 85]\n")
+    assert load_pack(root).ref == "core_reasoning@0.1.0"
+    doc.write_text(doc.read_text() + "- Unknown, located. [@not-a-source, sec. 2]\n")
+    assert any("unknown source [@not-a-source]" in p for p in problems(root))
+
+
+def test_independent_sources_merge_shared_authors() -> None:
+    from questionme.packs.loader import Source, independent_sources
+
+    sources = {
+        "a1": Source("a1", "A", 2001, "paper", ("Ann Lee", "Bo Chan")),
+        "a2": Source("a2", "B", 2005, "paper", ("bo  chan",)),
+        "a3": Source("a3", "C", 2007, "paper", ("Cy Dee", "Ann Lee")),
+        "accent": Source("accent", "D", 2018, "book", ("Marcos López de Prado",)),
+        "plain": Source("plain", "E", 2014, "paper", ("Marcos Lopez de Prado", "Dee Fox")),
+        "rule": Source("rule", "Rule", 2020, "regulator"),
+        "guide": Source("guide", "Guide", 2021, "regulator"),
+    }
+    assert independent_sources(["a1", "a2"], sources) == 1
+    # Chained co-authorship: a2 and a3 share no author but both share one with a1.
+    assert independent_sources(["a2", "a3", "a1"], sources) == 1
+    assert independent_sources(["a1", "accent"], sources) == 2
+    assert independent_sources(["accent", "plain"], sources) == 1
+    initials = {
+        "e82": Source("e82", "ARCH", 1982, "paper", ("Robert F. Engle",)),
+        "e01": Source("e01", "GARCH 101", 2001, "paper", ("Robert Engle",)),
+    }
+    assert independent_sources(["e82", "e01"], initials) == 1
+    assert independent_sources(["rule", "guide"], sources) == 2
+    assert independent_sources(["rule", "rule", "missing"], sources) == 1
+
+
+def test_under_corroborated_lists_single_source_claims(tmp_path: Path) -> None:
+    from questionme.packs.loader import under_corroborated
+
+    root = copy_core(tmp_path)
+    doc = root / "knowledge" / "edge_cases.md"
+    doc.write_text(
+        doc.read_text()
+        + "- A single-source claim. [@heuer-1999-psychology]\n"
+        + "- A corroborated claim. [@heuer-1999-psychology]\n"
+        + "  [@nickerson-1998-confirmation, p. 177]\n"
+    )
+    pack = load_pack(root)
+    claims = {c.text: c.keys for n in pack.knowledge_notes for c in n.claims}
+    assert claims["- A single-source claim. [@heuer-1999-psychology]"] == ("heuer-1999-psychology",)
+    gaps = [text for _pid, _path, text in under_corroborated([pack])]
+    assert "- A single-source claim. [@heuer-1999-psychology]" in gaps
+    assert not any(t.startswith("- A corroborated claim.") for t in gaps)

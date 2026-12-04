@@ -33,6 +33,7 @@ calcs = ["monte_carlo_error"]
 [trigger]
 expr = "chain_links > links_passing_uncertainty"
 text = "Somewhere in the chain, uncertainty is dropped and a point value passed on."
+basis = "Design choice: every link in a model chain should pass its uncertainty on."
 
 [finding]
 pattern = "Model-to-model links: {chain_links}. Passing on uncertainty: {links_passing_uncertainty}; the propagated spread of the final output is reported."

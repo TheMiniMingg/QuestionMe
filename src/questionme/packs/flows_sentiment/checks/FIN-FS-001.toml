@@ -1,6 +1,6 @@
 id = "FIN-FS-001"
 title = "Volatility-targeting funds would sell into a volatility jump"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
@@ -11,16 +11,16 @@ text = "A long position in an index or large stock while realised volatility is 
 target_tags = ["position", "risk", "flow"]
 
 [[context_needed]]
-fact = "realised_vol_ratio"
+fact = "recent_to_longrun_vol"
 type = "float"
 source = "tool"
-description = "Recent realised volatility over the level a month earlier."
+description = "Recent realised volatility over its long-run level (the level vol-targeting funds were sized on)."
 
 [[context_needed]]
-fact = "forced_selling_days_of_volume"
+fact = "days_of_volume"
 type = "float"
 source = "tool"
-description = "Estimated volatility-target selling in days of the asset's volume."
+description = "Estimated volatility-target selling in days of the asset's average volume."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["vol_target_flow", "realised_volatility"]
 
 [trigger]
-expr = "realised_vol_ratio > 1.5 and forced_selling_days_of_volume > 0.25"
+expr = "recent_to_longrun_vol > 1.5 and days_of_volume > 0.25"
 text = "Realised volatility up by half or more and the implied forced selling exceeds a quarter of a day's volume."
 
 [finding]
-pattern = "Realised volatility ratio: {realised_vol_ratio}. Estimated forced selling in days of volume: {forced_selling_days_of_volume}."
+pattern = "Realised volatility ratio: {recent_to_longrun_vol}. Estimated forced selling in days of volume: {days_of_volume}."
 
 [question]
 pattern = "Is the position sized and timed for forced selling by volatility-targeting funds if volatility keeps rising?"
@@ -44,31 +44,31 @@ why_it_matters = "These funds sell because volatility rose, not because value ch
 text = "A position size or hedge that survives the flow, or evidence the funds are already at low exposure."
 
 [[reopen]]
-fact = "realised_vol_ratio"
+fact = "recent_to_longrun_vol"
 change = "relative"
 threshold = 0.2
 
 [[reopen]]
-fact = "forced_selling_days_of_volume"
+fact = "days_of_volume"
 change = "relative"
 threshold = 0.3
 
 [[fixtures]]
 name = "vol doubled"
 expect = "triggered"
-facts = { realised_vol_ratio = 2.0, forced_selling_days_of_volume = 0.6 }
+facts = { recent_to_longrun_vol = 2.0, days_of_volume = 0.6 }
 
 [[fixtures]]
 name = "calm"
 expect = "clear"
-facts = { realised_vol_ratio = 1.1, forced_selling_days_of_volume = 0.6 }
+facts = { recent_to_longrun_vol = 1.1, days_of_volume = 0.6 }
 
 [[fixtures]]
 name = "small flow"
 expect = "clear"
-facts = { realised_vol_ratio = 2.0, forced_selling_days_of_volume = 0.05 }
+facts = { recent_to_longrun_vol = 2.0, days_of_volume = 0.05 }
 
 [[fixtures]]
 name = "flow not estimated"
 expect = "insufficient_context"
-facts = { realised_vol_ratio = 2.0 }
+facts = { recent_to_longrun_vol = 2.0 }

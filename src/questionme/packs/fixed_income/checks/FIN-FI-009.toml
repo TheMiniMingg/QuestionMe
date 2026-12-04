@@ -5,17 +5,17 @@ severity = "high"
 kind = "logic_flaw"
 hypothesis_kind = "contradiction"
 knowledge = ["capital_structure", "credit_spreads_and_default"]
-sources = ["merton-1974", "myers-1977", "modigliani-miller-1958"]
+sources = ["merton-1974", "myers-1977", "modigliani-miller-1958", "altman-jha-2003"]
 
 [applies_when]
 text = "A long equity or call position in a company that has traded bonds or loans."
 target_tags = ["equity", "credit", "valuation", "capital_structure"]
 
 [[context_needed]]
-fact = "bond_price_pct_par"
+fact = "bond_spread_bp"
 type = "float"
 source = "tool"
-description = "Price of the company's senior unsecured bonds, in percent of par (the lowest if there are several)."
+description = "Spread of the company's senior unsecured bonds over Treasuries of the same maturity, in basis points (the widest if there are several): yield to maturity, or yield to worst for a callable bond, minus the Treasury yield."
 
 [[context_needed]]
 fact = "distance_to_default"
@@ -31,18 +31,20 @@ description = "Whether the equity analysis mentions the bond prices or the credi
 
 [investigate]
 steps = [
-  "Find the company's traded bonds or loans and their latest traded prices.",
+  "Find the company's traded bonds or loans, their latest traded prices and yields.",
+  "Compute each bond's spread over the Treasury of the same maturity (yield to worst for callable bonds).",
   "Compute distance to default from equity value, volatility and debt.",
   "Check whether the equity case reconciles with the credit market's view.",
 ]
 calcs = ["merton_distance_to_default", "bond_risk"]
 
 [trigger]
-expr = "not credit_view_considered and (bond_price_pct_par < 80 or distance_to_default < 1.5)"
-text = "Bonds trade at distressed prices or the structural model puts default close, and the equity case does not address it."
+expr = "not credit_view_considered and (bond_spread_bp >= 1000 or distance_to_default < 1.5)"
+text = "Bonds trade at a distressed spread (1,000bp or more over Treasuries) or the structural model puts default close, and the equity case does not address it."
+basis = "Distressed means a spread of 1,000bp or more over Treasuries [@altman-jha-2003]. Price is not used: a bond whose coupon was set when rates were lower trades well below par with no credit stress at all. A distance to default under 1.5 standard deviations is a design choice."
 
 [finding]
-pattern = "Lowest senior bond price: {bond_price_pct_par}% of par. Distance to default: {distance_to_default}. Credit view addressed: {credit_view_considered}."
+pattern = "Widest senior bond spread: {bond_spread_bp}bp. Distance to default: {distance_to_default}. Credit view addressed: {credit_view_considered}."
 
 [question]
 pattern = "Why would the shares be right where the bond market is pricing a real chance of default?"
@@ -52,31 +54,36 @@ why_it_matters = "Equity is the residual claim; when bonds price in default, mos
 text = "An equity case that states the credit market's view and explains the disagreement, or a position sized for a near-total loss."
 
 [[reopen]]
-fact = "bond_price_pct_par"
+fact = "bond_spread_bp"
 change = "absolute"
-threshold = 10
+threshold = 150
 
 [[fixtures]]
-name = "bonds at 62 cents"
+name = "bonds at 1,450bp"
 expect = "triggered"
-facts = { bond_price_pct_par = 62.0, distance_to_default = 2.4, credit_view_considered = false }
+facts = { bond_spread_bp = 1450.0, distance_to_default = 2.4, credit_view_considered = false }
 
 [[fixtures]]
-name = "bonds near par but model close to default"
+name = "tight spread but model close to default"
 expect = "triggered"
-facts = { bond_price_pct_par = 96.0, distance_to_default = 1.1, credit_view_considered = false }
+facts = { bond_spread_bp = 180.0, distance_to_default = 1.1, credit_view_considered = false }
+
+[[fixtures]]
+name = "low-coupon bond at 78 with a 120bp spread: rates, not distress"
+expect = "clear"
+facts = { bond_spread_bp = 120.0, distance_to_default = 4.0, credit_view_considered = false }
 
 [[fixtures]]
 name = "healthy credit"
 expect = "clear"
-facts = { bond_price_pct_par = 99.0, distance_to_default = 5.2, credit_view_considered = false }
+facts = { bond_spread_bp = 90.0, distance_to_default = 5.2, credit_view_considered = false }
 
 [[fixtures]]
 name = "credit view already reconciled"
 expect = "clear"
-facts = { bond_price_pct_par = 62.0, distance_to_default = 1.1, credit_view_considered = true }
+facts = { bond_spread_bp = 1450.0, distance_to_default = 1.1, credit_view_considered = true }
 
 [[fixtures]]
-name = "bonds near par, model not run"
+name = "spread tight, model not run"
 expect = "insufficient_context"
-facts = { bond_price_pct_par = 96.0, credit_view_considered = false }
+facts = { bond_spread_bp = 180.0, credit_view_considered = false }

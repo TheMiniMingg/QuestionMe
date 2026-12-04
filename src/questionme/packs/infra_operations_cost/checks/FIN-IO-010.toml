@@ -1,6 +1,6 @@
 id = "FIN-IO-010"
 title = "Keys and certificates that expire without renewal"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["cost_and_expiry"]
@@ -11,16 +11,16 @@ text = "A system that relies on API keys, tokens, certificates or domains."
 target_tags = ["system", "pipeline", "data"]
 
 [[context_needed]]
-fact = "expired_items"
+fact = "expired"
 type = "int"
 source = "tool"
 description = "Credentials, certificates or domains already expired."
 
 [[context_needed]]
-fact = "expiring_within_30_days"
+fact = "expiring_soon"
 type = "int"
 source = "tool"
-description = "Items expiring in the next 30 days."
+description = "Items expiring in the next 30 days (the calculation's default warn_days)."
 
 [[context_needed]]
 fact = "renewal_automated"
@@ -36,11 +36,11 @@ steps = [
 calcs = ["expiry_scan"]
 
 [trigger]
-expr = "expired_items > 0 or (expiring_within_30_days > 0 and not renewal_automated)"
+expr = "expired > 0 or (expiring_soon > 0 and not renewal_automated)"
 text = "Something has expired, or will within 30 days with no automatic renewal."
 
 [finding]
-pattern = "Expired: {expired_items}. Expiring within 30 days: {expiring_within_30_days}. Automatic renewal: {renewal_automated}."
+pattern = "Expired: {expired}. Expiring within 30 days: {expiring_soon}. Automatic renewal: {renewal_automated}."
 
 [question]
 pattern = "Which part of the system stops when this expires, and who renews it?"
@@ -50,29 +50,29 @@ why_it_matters = "An expired token fails every call at once, often over a weeken
 text = "Renewed and automated, with an alert ahead of each expiry."
 
 [[reopen]]
-fact = "expiring_within_30_days"
+fact = "expiring_soon"
 change = "absolute"
 threshold = 1
 
 [[reopen]]
-fact = "expired_items"
+fact = "expired"
 change = "absolute"
 threshold = 1
 
 [[fixtures]]
 name = "token expired"
 expect = "triggered"
-facts = { expired_items = 1, expiring_within_30_days = 0, renewal_automated = true }
+facts = { expired = 1, expiring_soon = 0, renewal_automated = true }
 
 [[fixtures]]
 name = "manual renewal due"
 expect = "triggered"
-facts = { expired_items = 0, expiring_within_30_days = 2, renewal_automated = false }
+facts = { expired = 0, expiring_soon = 2, renewal_automated = false }
 
 [[fixtures]]
 name = "automated"
 expect = "clear"
-facts = { expired_items = 0, expiring_within_30_days = 2, renewal_automated = true }
+facts = { expired = 0, expiring_soon = 2, renewal_automated = true }
 
 [[fixtures]]
 name = "dates unknown"

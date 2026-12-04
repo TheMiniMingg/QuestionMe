@@ -17,31 +17,32 @@ source = "tool"
 description = "Decision points that use a model's stated confidence."
 
 [[context_needed]]
-fact = "scored_outcomes"
+fact = "n"
 type = "int"
 source = "tool"
-description = "Outcomes available to compare stated confidence with."
+description = "Outcomes available to compare stated confidence with (the calibration table's n)."
 
 [[context_needed]]
-fact = "calibration_error"
+fact = "expected_calibration_error"
 type = "float"
 source = "tool"
-description = "Expected calibration error of stated confidence against those outcomes."
+description = "Expected calibration error of stated confidence against those outcomes (calibration_table's expected_calibration_error)."
 
 [investigate]
 steps = [
   "Find where stated confidence is used.",
   "Collect outcomes for past stated confidences.",
-  "Compute a calibration table and its expected calibration error.",
+  "Compute a calibration table with 10 equal-width bins and its expected calibration error.",
 ]
 calcs = ["calibration_table", "brier_score"]
 
 [trigger]
-expr = "stated_confidences_used > 0 and (scored_outcomes < 50 or calibration_error > 0.1)"
-text = "Stated confidence is used without enough outcomes, or is poorly calibrated."
+expr = "stated_confidences_used > 0 and (n < 50 or (expected_calibration_error > 0.1 and expected_calibration_error * expected_calibration_error * n > 3.6))"
+text = "Stated confidence is used without enough outcomes, or is off from observed rates by more than 10 points and by more than sampling noise explains."
+basis = "Design choice: 50 scored outcomes before stated confidence is trusted at all, and an expected calibration error above 0.1 that is also above sampling noise. With 10 equal-width bins a perfectly calibrated model's error is about 0.4 times the square root of 10/n on average; in simulations with the calibration_table calculation (400 runs at each n from 30 to 1,000), its 95th percentile stayed below 0.6 times that square root, which is the second condition (error squared times n above 3.6)."
 
 [finding]
-pattern = "Decision points using stated confidence: {stated_confidences_used}. Outcomes scored: {scored_outcomes}. Calibration error: {calibration_error}."
+pattern = "Decision points using stated confidence: {stated_confidences_used}. Outcomes scored: {n}. Calibration error: {expected_calibration_error}."
 
 [question]
 pattern = "Until it is calibrated, should stated confidence only rank items rather than size them?"
@@ -51,31 +52,36 @@ why_it_matters = "Confidence a model states in words is usually overconfident; r
 text = "At least 50 scored outcomes and a calibration error under 0.1, or a fitted mapping from stated to observed rates."
 
 [[reopen]]
-fact = "calibration_error"
+fact = "expected_calibration_error"
 change = "absolute"
 threshold = 0.05
 
 [[reopen]]
-fact = "scored_outcomes"
+fact = "n"
 change = "absolute"
 threshold = 25
 
 [[fixtures]]
 name = "too few outcomes"
 expect = "triggered"
-facts = { stated_confidences_used = 1, scored_outcomes = 12 }
+facts = { stated_confidences_used = 1, n = 12 }
 
 [[fixtures]]
 name = "overconfident"
 expect = "triggered"
-facts = { stated_confidences_used = 1, scored_outcomes = 200, calibration_error = 0.18 }
+facts = { stated_confidences_used = 1, n = 200, expected_calibration_error = 0.18 }
 
 [[fixtures]]
 name = "calibrated"
 expect = "clear"
-facts = { stated_confidences_used = 1, scored_outcomes = 200, calibration_error = 0.04 }
+facts = { stated_confidences_used = 1, n = 200, expected_calibration_error = 0.04 }
+
+[[fixtures]]
+name = "an error this size is noise on 60 outcomes"
+expect = "clear"
+facts = { stated_confidences_used = 1, n = 60, expected_calibration_error = 0.15 }
 
 [[fixtures]]
 name = "error not computed"
 expect = "insufficient_context"
-facts = { stated_confidences_used = 1, scored_outcomes = 200 }
+facts = { stated_confidences_used = 1, n = 200 }

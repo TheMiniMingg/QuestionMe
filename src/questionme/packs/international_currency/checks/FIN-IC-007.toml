@@ -1,6 +1,6 @@
 id = "FIN-IC-007"
 title = "Signals from a receipt that trades while its home market is shut"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["cross_listings"]
@@ -17,10 +17,10 @@ source = "tool"
 description = "Whether the process compares or mixes prices from the two markets."
 
 [[context_needed]]
-fact = "share_of_session_home_closed"
+fact = "share_of_home_session_with_foreign_closed"
 type = "float"
 source = "tool"
-description = "Share of the US session in which the home market is closed."
+description = "Share of the US session (the calculation's home session) in which the company's home market (its foreign session) is closed."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["session_overlap"]
 
 [trigger]
-expr = "uses_cross_market_prices and share_of_session_home_closed > 0.5"
+expr = "uses_cross_market_prices and share_of_home_session_with_foreign_closed > 0.5"
 text = "The process mixes prices across markets that overlap for less than half the session."
 
 [finding]
-pattern = "Mixes prices across markets: {uses_cross_market_prices}. Share of the session with the home market closed: {share_of_session_home_closed}."
+pattern = "Mixes prices across markets: {uses_cross_market_prices}. Share of the US session with the company's home market closed: {share_of_home_session_with_foreign_closed}."
 
 [question]
 pattern = "Are the prices you compare taken at the same moment, or is one of them hours stale?"
@@ -44,7 +44,7 @@ why_it_matters = "Prices set hours apart differ because news arrived in between,
 text = "Prices aligned to the same time (overlap window or fair-value adjusted)."
 
 [[reopen]]
-fact = "share_of_session_home_closed"
+fact = "share_of_home_session_with_foreign_closed"
 change = "absolute"
 threshold = 0.1
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "Asian stock, US close"
 expect = "triggered"
-facts = { uses_cross_market_prices = true, share_of_session_home_closed = 1.0 }
+facts = { uses_cross_market_prices = true, share_of_home_session_with_foreign_closed = 1.0 }
 
 [[fixtures]]
 name = "European overlap"
 expect = "clear"
-facts = { uses_cross_market_prices = true, share_of_session_home_closed = 0.3 }
+facts = { uses_cross_market_prices = true, share_of_home_session_with_foreign_closed = 0.3 }
 
 [[fixtures]]
 name = "single market"
 expect = "clear"
-facts = { uses_cross_market_prices = false, share_of_session_home_closed = 1.0 }
+facts = { uses_cross_market_prices = false, share_of_home_session_with_foreign_closed = 1.0 }
 
 [[fixtures]]
 name = "sessions not computed"

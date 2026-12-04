@@ -39,6 +39,7 @@ calcs = ["spread_implied_default"]
 [trigger]
 expr = "pd_from_spread and presented_as_forecast and implied_to_historical_ratio > 1.5"
 text = "A spread-implied default probability is used as a real-world forecast while it sits well above historical default rates."
+basis = "Design choice: a spread-implied default probability more than 1.5 times the historical rate is where the risk premium clearly dominates the default forecast."
 
 [finding]
 pattern = "Default probability from the spread: {pd_from_spread}. Used as a forecast: {presented_as_forecast}. Implied over historical default rate: {implied_to_historical_ratio}x."

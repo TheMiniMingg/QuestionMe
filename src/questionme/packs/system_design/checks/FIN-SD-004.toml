@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "reinforcing_loops > loops_with_limit"
 text = "A self-reinforcing loop has no deliberate limit."
+basis = "Design choice: every reinforcing loop needs a deliberate limit."
 
 [finding]
 pattern = "Reinforcing loops: {reinforcing_loops}. Loops with a deliberate cap, damping or delay: {loops_with_limit}."

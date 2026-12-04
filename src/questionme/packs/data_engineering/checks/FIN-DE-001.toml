@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "schema_changes_reviewed > 0 and changes_without_consumer_check > 0"
 text = "Some schema changes reached consumers that were never checked."
+basis = "Design choice: one case is enough to ask, because a single unchecked schema change can break or silently change a consumer."
 
 [finding]
 pattern = "Schema changes reviewed: {schema_changes_reviewed}. Without a compatibility check or consumer update: {changes_without_consumer_check}, each with the affected readers."

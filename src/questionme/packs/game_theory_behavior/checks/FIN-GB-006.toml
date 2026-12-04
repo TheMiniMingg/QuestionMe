@@ -26,13 +26,14 @@ description = "Mean risk per trade in drawdown divided by mean risk at the peak.
 steps = [
   "Replay equity trade by trade.",
   "Split trades by whether the account was below its peak when they were opened.",
-  "Compare average risk per trade.",
+  "Express each trade's risk as a share of equity before it, so a fixed-fraction rule's smaller dollar risk in a drawdown does not hide a larger fraction, and compare the averages.",
 ]
 calcs = ["risk_after_outcomes"]
 
 [trigger]
 expr = "trades_in_drawdown >= 10 and risk_ratio_in_drawdown > 1.2"
 text = "Average risk per trade is more than 20% higher in drawdowns than at the peak."
+basis = "Design choice: at least ten trades in drawdown, and 20% more risk per trade than at the peak."
 
 [finding]
 pattern = "Risk in drawdown vs at the peak: {risk_ratio_in_drawdown}x over {trades_in_drawdown} trades."

@@ -525,6 +525,11 @@ def setup(
             check_failed = True
         else:
             typer.echo(f"Test call worked: {call.cost_line}")
+            note = answered_as_note(
+                new.model_for("setup:check").model, call.response.model, setup_hint=True
+            )
+            if note:
+                typer.echo(note)
 
     new = _connect_mingstreet(
         new,
@@ -544,6 +549,26 @@ def setup(
     )
     if check_failed:
         raise typer.Exit(1)
+
+
+def answered_as_note(configured: str, answered: str, *, setup_hint: bool = False) -> str | None:
+    """A note when a server answers under another name than the model in settings (not a
+    dated version of it), else ``None``. Exam passes are stored for the name that answered,
+    and reviews look for passes by the name in settings, so domains would stay off."""
+    from questionme.review.loop import is_version_of
+
+    if is_version_of(answered, configured):
+        return None
+    fix = (
+        f"Run setup again with --model {answered} (and its --price-in and --price-out)"
+        if setup_hint
+        else f"Run `questionme setup --model {answered}` (with its --price-in and --price-out)"
+    )
+    return (
+        f"  Note: the server answered as {answered!r}, not {configured!r}. Exam passes are kept "
+        f"for the model that answered, and reviews look for passes by the name in your "
+        f"settings, so they would not count. {fix} so the two match."
+    )
 
 
 def _price_known(settings: Any, provider: ProviderKind, model: str, base_url: str | None) -> bool:

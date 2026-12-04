@@ -39,6 +39,7 @@ calcs = ["maturity_wall"]
 [trigger]
 expr = "not refinancing_modelled and coupon_gap_bp > 100 and coverage_after_refinancing < 3"
 text = "Maturing debt will refinance well above its current coupon, the projection keeps the old coupon, and coverage after the reset is thin."
+basis = "Design choice: a coupon reset of more than 100bp, leaving interest cover under 3x after it, is where keeping the old coupon flatters the projection enough to matter."
 
 [finding]
 pattern = "Refinancing at market yields modelled: {refinancing_modelled}. Market yield minus maturing coupon: {coupon_gap_bp}bp. Interest coverage after refinancing: {coverage_after_refinancing}x."

@@ -33,6 +33,7 @@ calcs = ["markov_switching_filter", "regime_split"]
 [trigger]
 expr = "not current_regime_in_sample or regimes_in_sample < 2"
 text = "Today's regime never appears in the fitting window, or the window covers a single regime."
+basis = "Design choice: at least two regimes in the fitting window, with today's among them."
 
 [finding]
 pattern = "Regimes in the fitting window: {regimes_in_sample}. Today's regime seen in fitting: {current_regime_in_sample}."

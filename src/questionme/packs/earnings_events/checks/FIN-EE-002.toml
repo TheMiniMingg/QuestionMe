@@ -26,6 +26,7 @@ calcs = ["event_overlap"]
 [trigger]
 expr = "unconfirmed_events_relied_on > 0"
 text = "The timing depends on at least one event date that is only an estimate."
+basis = "Design choice: one case is enough to ask, because estimated event dates move, and a single one relied on can shift the whole plan."
 
 [finding]
 pattern = "Event dates inside holding periods that are estimates: {unconfirmed_events_relied_on}."

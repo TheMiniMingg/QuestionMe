@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "time_sensitive_queries > 0 and queries_without_dated_source > 0"
 text = "The model answers questions about changing facts from its training data."
+basis = "Design choice: one case is enough to ask, because the model's training data has a cut-off, so any undated answer about changing facts can be stale."
 
 [finding]
 pattern = "Time-sensitive prompts: {time_sensitive_queries}. Without a dated source: {queries_without_dated_source}."

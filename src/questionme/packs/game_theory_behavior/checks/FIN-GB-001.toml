@@ -33,6 +33,7 @@ calcs = ["markouts", "random_entry_baseline"]
 [trigger]
 expr = "edge_claimed and not counterparty_reason_stated"
 text = "An edge is claimed with no reason the other side is trading."
+basis = "Design choice: one case is enough to ask, because an edge with no reason for the other side to trade is the classic no-trade warning [@milgrom-stokey-1982]."
 
 [finding]
 pattern = "Edge claimed: {edge_claimed}; reason the other side trades: {counterparty_reason_stated}."

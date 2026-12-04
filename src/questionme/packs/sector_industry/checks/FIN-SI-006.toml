@@ -1,6 +1,6 @@
 id = "FIN-SI-006"
 title = "A peer group that does not share the business mix"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["peers_and_industry_returns"]
@@ -11,16 +11,16 @@ text = "A valuation or performance comparison against a peer group."
 target_tags = ["valuation", "research"]
 
 [[context_needed]]
-fact = "mean_peer_overlap"
+fact = "mean_overlap"
 type = "float"
 source = "tool"
 description = "Average share of the company's revenue mix each peer shares."
 
 [[context_needed]]
-fact = "peers_below_half"
+fact = "peers_below_threshold"
 type = "int"
 source = "tool"
-description = "Peers sharing less than half of the mix."
+description = "Peers sharing less than half of the mix (the calculation's default threshold 0.5)."
 
 [investigate]
 steps = [
@@ -30,11 +30,11 @@ steps = [
 calcs = ["segment_overlap"]
 
 [trigger]
-expr = "mean_peer_overlap < 0.5 or peers_below_half >= 2"
+expr = "mean_overlap < 0.5 or peers_below_threshold >= 2"
 text = "Peers share less than half the mix on average, or two or more share less than half."
 
 [finding]
-pattern = "Average revenue-mix overlap with peers: {mean_peer_overlap}. Peers sharing less than half: {peers_below_half}."
+pattern = "Average revenue-mix overlap with peers: {mean_overlap}. Peers sharing less than half: {peers_below_threshold}."
 
 [question]
 pattern = "Would the comparison change with peers whose businesses actually match this one?"
@@ -44,31 +44,31 @@ why_it_matters = "Peers in a different business mix trade on different growth an
 text = "Peers chosen by overlapping products or segments, or a sum-of-the-parts comparison."
 
 [[reopen]]
-fact = "mean_peer_overlap"
+fact = "mean_overlap"
 change = "absolute"
 threshold = 0.1
 
 [[reopen]]
-fact = "peers_below_half"
+fact = "peers_below_threshold"
 change = "absolute"
 threshold = 1
 
 [[fixtures]]
 name = "loose peers"
 expect = "triggered"
-facts = { mean_peer_overlap = 0.35, peers_below_half = 3 }
+facts = { mean_overlap = 0.35, peers_below_threshold = 3 }
 
 [[fixtures]]
 name = "two poor fits"
 expect = "triggered"
-facts = { mean_peer_overlap = 0.6, peers_below_half = 2 }
+facts = { mean_overlap = 0.6, peers_below_threshold = 2 }
 
 [[fixtures]]
 name = "close peers"
 expect = "clear"
-facts = { mean_peer_overlap = 0.75, peers_below_half = 0 }
+facts = { mean_overlap = 0.75, peers_below_threshold = 0 }
 
 [[fixtures]]
 name = "mix not pulled"
 expect = "insufficient_context"
-facts = { peers_below_half = 1 }
+facts = { peers_below_threshold = 1 }

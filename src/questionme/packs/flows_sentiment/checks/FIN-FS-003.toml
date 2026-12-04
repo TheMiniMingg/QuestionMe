@@ -1,6 +1,6 @@
 id = "FIN-FS-003"
 title = "Period-end rebalancing flow runs against the position"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["systematic_flows"]
@@ -23,10 +23,10 @@ source = "tool"
 description = "Whether fixed-weight funds would trade against the position."
 
 [[context_needed]]
-fact = "rebalance_flow_days_of_volume"
+fact = "days_of_volume"
 type = "float"
 source = "tool"
-description = "Estimated rebalancing flow in days of volume."
+description = "Estimated rebalancing flow in days of the asset's average volume."
 
 [investigate]
 steps = [
@@ -36,11 +36,11 @@ steps = [
 calcs = ["rebalance_flow"]
 
 [trigger]
-expr = "days_to_period_end <= 5 and rebalance_flow_against_position and rebalance_flow_days_of_volume > 0.1"
+expr = "days_to_period_end <= 5 and rebalance_flow_against_position and days_of_volume > 0.1"
 text = "Within five days of period end, fixed-weight funds must trade against the position, sized over a tenth of a day's volume."
 
 [finding]
-pattern = "Days to period end: {days_to_period_end}. Flow against the position: {rebalance_flow_against_position}. Flow in days of volume: {rebalance_flow_days_of_volume}."
+pattern = "Days to period end: {days_to_period_end}. Flow against the position: {rebalance_flow_against_position}. Flow in days of volume: {days_of_volume}."
 
 [question]
 pattern = "Have you allowed for rebalancing selling (or buying) into the period end when timing entries, exits or stops?"
@@ -50,7 +50,7 @@ why_it_matters = "Fixed-weight funds trade on the calendar whatever the news, so
 text = "Entries or stops timed around the window, or a flow estimate small against volume."
 
 [[reopen]]
-fact = "rebalance_flow_days_of_volume"
+fact = "days_of_volume"
 change = "relative"
 threshold = 0.3
 
@@ -66,17 +66,17 @@ threshold = 3
 [[fixtures]]
 name = "quarter end after a rally"
 expect = "triggered"
-facts = { days_to_period_end = 3, rebalance_flow_against_position = true, rebalance_flow_days_of_volume = 0.3 }
+facts = { days_to_period_end = 3, rebalance_flow_against_position = true, days_of_volume = 0.3 }
 
 [[fixtures]]
 name = "flow helps"
 expect = "clear"
-facts = { days_to_period_end = 3, rebalance_flow_against_position = false, rebalance_flow_days_of_volume = 0.3 }
+facts = { days_to_period_end = 3, rebalance_flow_against_position = false, days_of_volume = 0.3 }
 
 [[fixtures]]
 name = "mid-month"
 expect = "clear"
-facts = { days_to_period_end = 12, rebalance_flow_against_position = true, rebalance_flow_days_of_volume = 0.3 }
+facts = { days_to_period_end = 12, rebalance_flow_against_position = true, days_of_volume = 0.3 }
 
 [[fixtures]]
 name = "flow size unknown"

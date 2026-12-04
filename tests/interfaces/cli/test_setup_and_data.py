@@ -54,6 +54,17 @@ def test_setup_with_the_mock_provider_runs_a_costed_test_call(
         assert store.cost_records.count() == 1
 
 
+def test_setup_check_says_when_the_server_answers_under_another_name(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    # The mock answers "router-auto" as "mock-router-auto", as OpenRouter or a local server
+    # can. Exam passes would be stored for that name, so setup says how to make them match.
+    result = invoke("setup", "--yes", "--provider", "mock", "--model", "router-auto", "--check")
+    assert result.exit_code == 0, result.output
+    assert "answered as 'mock-router-auto', not 'router-auto'" in result.output
+    assert "--model mock-router-auto" in result.output
+
+
 def test_setup_stores_a_piped_key_in_the_keychain_never_in_settings(
     keyring: MemoryKeyring, isolated_data_dir: Path
 ) -> None:

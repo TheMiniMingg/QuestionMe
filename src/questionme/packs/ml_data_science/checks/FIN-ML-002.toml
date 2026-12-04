@@ -33,6 +33,7 @@ calcs = ["cross_validation", "purged_split_check"]
 [trigger]
 expr = "time_series_models > 0 and models_scored_with_shuffled_cv > 0"
 text = "A time-series model is scored with shuffled folds."
+basis = "Design choice: one case is enough to ask, because shuffled folds on a single time-series model leak the future into training."
 
 [finding]
 pattern = "Time-series models: {time_series_models}. Scored with shuffled k-fold: {models_scored_with_shuffled_cv}; time-ordered scores are listed beside them."

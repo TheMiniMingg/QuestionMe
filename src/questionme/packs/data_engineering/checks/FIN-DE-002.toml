@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "numbers_sampled > 0 and numbers_without_lineage > 0"
 text = "Some numbers cannot be traced to where they came from."
+basis = "Design choice: one case is enough to ask, because a number without lineage cannot be checked or corrected at its source."
 
 [finding]
 pattern = "Numbers sampled: {numbers_sampled}. Without traceable lineage: {numbers_without_lineage}, each with where the trail breaks."

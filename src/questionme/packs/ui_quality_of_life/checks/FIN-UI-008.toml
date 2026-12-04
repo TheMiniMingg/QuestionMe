@@ -1,6 +1,6 @@
 id = "FIN-UI-008"
 title = "Rounded shares that do not add to 100"
-version = "0.1.0"
+version = "0.2.0"
 severity = "low"
 kind = "data_quality"
 knowledge = ["honest_numbers"]
@@ -11,7 +11,7 @@ text = "Allocation, exposure or mix shown as rounded percentages."
 target_tags = ["dashboard", "report", "portfolio"]
 
 [[context_needed]]
-fact = "rounded_total_off_by"
+fact = "off_by"
 type = "float"
 source = "tool"
 description = "Sum of the shares as displayed minus 100."
@@ -24,11 +24,11 @@ steps = [
 calcs = ["rounded_shares"]
 
 [trigger]
-expr = "abs(rounded_total_off_by) > 0"
+expr = "abs(off_by) > 0"
 text = "The displayed shares do not add to 100."
 
 [finding]
-pattern = "Displayed total off by: {rounded_total_off_by} points."
+pattern = "Displayed total off by: {off_by} points."
 
 [question]
 pattern = "Will a reader see the missing or extra point as an unexplained position or cash balance?"
@@ -38,19 +38,19 @@ why_it_matters = "Totals that miss 100 make readers hunt for an error that is on
 text = "Shares rounded so the total holds, or a note that rounding causes the gap."
 
 [[reopen]]
-fact = "rounded_total_off_by"
+fact = "off_by"
 change = "absolute"
 threshold = 0.5
 
 [[fixtures]]
 name = "adds to 99"
 expect = "triggered"
-facts = { rounded_total_off_by = -1.0 }
+facts = { off_by = -1.0 }
 
 [[fixtures]]
 name = "adds to 100"
 expect = "clear"
-facts = { rounded_total_off_by = 0.0 }
+facts = { off_by = 0.0 }
 
 [[fixtures]]
 name = "shares not read"

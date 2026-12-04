@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "rule_stage in ['announced', 'proposed', 'enjoined', 'withdrawn'] and treated_as_in_force"
 text = "A measure that is not binding is treated as if it were."
+basis = "Design choice: no number; any measure that is not yet binding treated as in force."
 
 [finding]
 pattern = "Stage of the measure: {rule_stage}. Treated as in force: {treated_as_in_force}."

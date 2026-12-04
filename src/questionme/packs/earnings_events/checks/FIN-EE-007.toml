@@ -32,6 +32,7 @@ calcs = ["dividend_schedule", "binomial_american"]
 [trigger]
 expr = "dividend_before_exit and not dividend_in_model"
 text = "An ex-dividend date falls inside the position and the dividend is not in its targets or pricing."
+basis = "Design choice: one case is enough to ask, because any dividend inside the position changes early-exercise risk and the price targets."
 
 [finding]
 pattern = "Ex-dividend date before exit: {dividend_before_exit}; dividend in targets and pricing: {dividend_in_model}."

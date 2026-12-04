@@ -39,6 +39,7 @@ calcs = ["override_analysis", "conditional_vs_base_rate"]
 [trigger]
 expr = "overrides_total >= 5 and (override_rate_ratio > 1.5 or overrides_only_after_losses)"
 text = "Rules are overridden at least 1.5 times as often after a loss as after a win, or only after losses."
+basis = "Design choice: at least five overrides, 1.5 times as frequent after losses as after wins, or only after losses."
 
 [finding]
 pattern = "Overrides: {overrides_total}; override rate after losses vs after wins: {override_rate_ratio}x; overrides only after losses: {overrides_only_after_losses}."

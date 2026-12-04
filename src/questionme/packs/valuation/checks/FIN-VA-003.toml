@@ -1,6 +1,6 @@
 id = "FIN-VA-003"
 title = "A value that swings with interest rates, with no word on rates"
-version = "0.1.1"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["discounted_cash_flow"]
@@ -11,10 +11,10 @@ text = "A position rests on a DCF value for a long-duration business."
 target_tags = ["valuation", "position", "risk"]
 
 [[context_needed]]
-fact = "change_for_one_point_rise"
+fact = "change_rate_up"
 type = "float"
 source = "tool"
-description = "Relative change in value if the discount rate rises one point."
+description = "Relative change in value if the discount rate rises one point (the calculation's default rate_bump 0.01)."
 
 [[context_needed]]
 fact = "thesis_mentions_rates"
@@ -30,11 +30,11 @@ steps = [
 calcs = ["dcf_sensitivity"]
 
 [trigger]
-expr = "change_for_one_point_rise < -0.15 and not thesis_mentions_rates"
+expr = "change_rate_up < -0.15 and not thesis_mentions_rates"
 text = "A one-point rise in the discount rate cuts the value by more than 15% and the thesis is silent on rates."
 
 [finding]
-pattern = "Value change for a one-point rise in the discount rate: {change_for_one_point_rise}. Thesis mentions rates: {thesis_mentions_rates}."
+pattern = "Value change for a one-point rise in the discount rate: {change_rate_up}. Thesis mentions rates: {thesis_mentions_rates}."
 
 [question]
 pattern = "Should the thesis say how it holds up if long-term rates or the equity risk premium rise, given how much the value depends on the discount rate?"
@@ -44,7 +44,7 @@ why_it_matters = "Long-duration stocks behave like long bonds; a thesis about th
 text = "A value range across discount rates, or a hedge or size that allows for the rate exposure."
 
 [[reopen]]
-fact = "change_for_one_point_rise"
+fact = "change_rate_up"
 change = "absolute"
 threshold = 0.05
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "value falls a quarter"
 expect = "triggered"
-facts = { change_for_one_point_rise = -0.25, thesis_mentions_rates = false }
+facts = { change_rate_up = -0.25, thesis_mentions_rates = false }
 
 [[fixtures]]
 name = "thesis covers rates"
 expect = "clear"
-facts = { change_for_one_point_rise = -0.25, thesis_mentions_rates = true }
+facts = { change_rate_up = -0.25, thesis_mentions_rates = true }
 
 [[fixtures]]
 name = "short duration"
 expect = "clear"
-facts = { change_for_one_point_rise = -0.06, thesis_mentions_rates = false }
+facts = { change_rate_up = -0.06, thesis_mentions_rates = false }
 
 [[fixtures]]
 name = "not repriced"

@@ -33,6 +33,7 @@ calcs = ["risk_contribution", "covariance_shrinkage"]
 [trigger]
 expr = "max_risk_share > 0.4 and max_risk_share > 2 * capital_share_of_max_risk"
 text = "One position carries over 40% of the risk and more than twice its share of capital."
+basis = "Design choice: one position carrying over 40% of the risk and more than twice its share of capital."
 
 [finding]
 pattern = "Largest risk contribution: {max_risk_share} of portfolio volatility from a position with {capital_share_of_max_risk} of capital."

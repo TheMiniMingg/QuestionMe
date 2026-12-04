@@ -1,6 +1,6 @@
 id = "FIN-IC-004"
 title = "Earnings that swing with exchange rates, unmentioned"
-version = "0.1.1"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["currency_returns_and_hedging"]
@@ -11,10 +11,10 @@ text = "A company with revenue or costs in several currencies."
 target_tags = ["research", "stock", "risk"]
 
 [[context_needed]]
-fact = "income_change_for_10pct_move"
+fact = "operating_income_change"
 type = "float"
 source = "tool"
-description = "Relative change in operating income if the reporting currency strengthens 10%."
+description = "Relative change in operating income if the reporting currency strengthens 10% (reporting_currency_move = 0.1)."
 
 [[context_needed]]
 fact = "thesis_mentions_currency"
@@ -30,11 +30,11 @@ steps = [
 calcs = ["currency_exposure"]
 
 [trigger]
-expr = "abs(income_change_for_10pct_move) > 0.1 and not thesis_mentions_currency"
+expr = "abs(operating_income_change) > 0.1 and not thesis_mentions_currency"
 text = "A 10% currency move changes operating income by over 10% and the thesis is silent on currency."
 
 [finding]
-pattern = "Operating income change for a 10% stronger reporting currency: {income_change_for_10pct_move}. Thesis mentions currency: {thesis_mentions_currency}."
+pattern = "Operating income change for a 10% stronger reporting currency: {operating_income_change}. Thesis mentions currency: {thesis_mentions_currency}."
 
 [question]
 pattern = "Should the thesis and the position allow for this currency effect on operating income, or is the exposure meant to be carried?"
@@ -44,7 +44,7 @@ why_it_matters = "When revenue and costs sit in different currencies, translatio
 text = "A currency sensitivity in the forecast, or the company's hedges sized against the exposure."
 
 [[reopen]]
-fact = "income_change_for_10pct_move"
+fact = "operating_income_change"
 change = "absolute"
 threshold = 0.05
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "costs at home, sales abroad"
 expect = "triggered"
-facts = { income_change_for_10pct_move = -0.25, thesis_mentions_currency = false }
+facts = { operating_income_change = -0.25, thesis_mentions_currency = false }
 
 [[fixtures]]
 name = "covered"
 expect = "clear"
-facts = { income_change_for_10pct_move = -0.25, thesis_mentions_currency = true }
+facts = { operating_income_change = -0.25, thesis_mentions_currency = true }
 
 [[fixtures]]
 name = "natural hedge"
 expect = "clear"
-facts = { income_change_for_10pct_move = -0.03, thesis_mentions_currency = false }
+facts = { operating_income_change = -0.03, thesis_mentions_currency = false }
 
 [[fixtures]]
 name = "not split"

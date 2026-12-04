@@ -33,6 +33,7 @@ calcs = ["freshness_history", "carried_value_scan"]
 [trigger]
 expr = "caches_reviewed > 0 and caches_without_invalidation > 0"
 text = "A cache can keep serving old data with no sign of its age."
+basis = "Design choice: one case is enough to ask, because a single cache with no invalidation or age marker can serve old data indefinitely."
 
 [finding]
 pattern = "Caches reviewed: {caches_reviewed}. Without invalidation or age on hits: {caches_without_invalidation}, each with its longest observed staleness."

@@ -1,6 +1,6 @@
 id = "FIN-FA-003"
 title = "Adjusted earnings far above reported earnings"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["adjusted_earnings"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Whether the thesis or screen uses adjusted rather than reported earnings."
 
 [[context_needed]]
-fact = "adjusted_gap_share"
+fact = "gap_share_total"
 type = "float"
 source = "tool"
 description = "(adjusted - reported) / |adjusted| summed over the window."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["adjusted_vs_reported"]
 
 [trigger]
-expr = "uses_adjusted_figures and adjusted_gap_share > 0.25"
+expr = "uses_adjusted_figures and gap_share_total > 0.25"
 text = "Adjustments make up more than a quarter of the adjusted earnings the thesis uses."
 
 [finding]
-pattern = "Thesis uses adjusted figures: {uses_adjusted_figures}. Share of adjusted earnings made by adjustments: {adjusted_gap_share}."
+pattern = "Thesis uses adjusted figures: {uses_adjusted_figures}. Share of adjusted earnings made by adjustments: {gap_share_total}."
 
 [question]
 pattern = "Which of the adjustments do you accept as truly non-recurring, and what does the case look like on reported earnings?"
@@ -44,7 +44,7 @@ why_it_matters = "Adjustments chosen by management tend to remove costs; a valua
 text = "The valuation shown on reported earnings, or each large adjustment justified as non-recurring."
 
 [[reopen]]
-fact = "adjusted_gap_share"
+fact = "gap_share_total"
 change = "absolute"
 threshold = 0.05
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "adjustments are 40% of the figure"
 expect = "triggered"
-facts = { uses_adjusted_figures = true, adjusted_gap_share = 0.4 }
+facts = { uses_adjusted_figures = true, gap_share_total = 0.4 }
 
 [[fixtures]]
 name = "small gap"
 expect = "clear"
-facts = { uses_adjusted_figures = true, adjusted_gap_share = 0.08 }
+facts = { uses_adjusted_figures = true, gap_share_total = 0.08 }
 
 [[fixtures]]
 name = "reported earnings used"
 expect = "clear"
-facts = { uses_adjusted_figures = false, adjusted_gap_share = 0.4 }
+facts = { uses_adjusted_figures = false, gap_share_total = 0.4 }
 
 [[fixtures]]
 name = "no reconciliation read yet"

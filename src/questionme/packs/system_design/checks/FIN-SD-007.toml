@@ -38,6 +38,7 @@ steps = [
 [trigger]
 expr = "external_calls > 0 and calls_without_timeout + retry_loops_without_backoff > 0"
 text = "Some external calls can hang forever or retry without limit."
+basis = "Design choice: one case is enough to ask, because a single call without a timeout, or a retry loop without backoff, can hang or flood."
 
 [finding]
 pattern = "External call sites: {external_calls}. Without a timeout: {calls_without_timeout}. Retry loops without limit or backoff: {retry_loops_without_backoff}."

@@ -1,6 +1,6 @@
 id = "FIN-TX-007"
 title = "A day-trading plan that trips the pattern day trader rule"
-version = "0.1.1"
+version = "0.2.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["margin_and_accounts"]
@@ -11,7 +11,7 @@ text = "A strategy or journal that opens and closes positions the same day in a 
 target_tags = ["strategy", "trade", "execution"]
 
 [[context_needed]]
-fact = "max_day_trades_in_five_days"
+fact = "max_in_five_days"
 type = "int"
 source = "tool"
 description = "Most day trades in any five business days, from the trade log or the planned rate."
@@ -31,21 +31,21 @@ steps = [
 calcs = ["pattern_day_trader"]
 
 [trigger]
-expr = "max_day_trades_in_five_days >= 4 and account_equity < 25000"
+expr = "max_in_five_days >= 4 and account_equity < 25000"
 text = "Four or more day trades in five business days with equity under 25,000."
 
 [finding]
-pattern = "Most day trades in five days: {max_day_trades_in_five_days}. Equity: {account_equity}."
+pattern = "Most day trades in five days: {max_in_five_days}. Equity: {account_equity}."
 
 [question]
-pattern = "If this broker still applies the pattern day trader rule, which FINRA has replaced with intraday margin standards during a phase-in, what happens to the strategy if the account is restricted from day trading for ninety days?"
-why_it_matters = "The flag freezes day trading until equity is restored, which can strand open trades. FINRA replaced the rule from 2026-06-04, and brokers may keep it until 2027-10-20."
+pattern = "If this broker still applies the pattern day trader rule, which FINRA has replaced with intraday margin standards during a phase-in, what happens to the strategy once the account is flagged and cannot day trade until equity is back above the minimum?"
+why_it_matters = "A flagged account under the minimum cannot day trade until equity is restored, and an unmet day-trading margin call limits it to cash-available trading for 90 days, which can strand a strategy built on same-day exits. FINRA replaced the rule from 2026-06-04, and brokers may keep it until 2027-10-20."
 
 [resolving_evidence]
 text = "Equity above the minimum, a cash account with settled funds, or a slower trade rate."
 
 [[reopen]]
-fact = "max_day_trades_in_five_days"
+fact = "max_in_five_days"
 change = "absolute"
 threshold = 1
 
@@ -57,17 +57,17 @@ threshold = 0.1
 [[fixtures]]
 name = "five trades, small account"
 expect = "triggered"
-facts = { max_day_trades_in_five_days = 5, account_equity = 12000.0 }
+facts = { max_in_five_days = 5, account_equity = 12000.0 }
 
 [[fixtures]]
 name = "well funded"
 expect = "clear"
-facts = { max_day_trades_in_five_days = 5, account_equity = 40000.0 }
+facts = { max_in_five_days = 5, account_equity = 40000.0 }
 
 [[fixtures]]
 name = "three trades"
 expect = "clear"
-facts = { max_day_trades_in_five_days = 3, account_equity = 12000.0 }
+facts = { max_in_five_days = 3, account_equity = 12000.0 }
 
 [[fixtures]]
 name = "log not read"

@@ -33,6 +33,7 @@ calcs = ["stress_replay", "empirical_tail_frequency"]
 [trigger]
 expr = "short_volatility_exposure and not history_includes_vol_spike"
 text = "A short-volatility position is sized from a history that never saw a volatility spike."
+basis = "Design choice: no number; any short-volatility position sized from a history with no volatility spike is enough to ask."
 
 [finding]
 pattern = "Short volatility: {short_volatility_exposure}. Sizing history includes a volatility spike: {history_includes_vol_spike}."

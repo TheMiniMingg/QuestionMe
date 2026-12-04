@@ -33,6 +33,7 @@ calcs = ["taylor_rule"]
 [trigger]
 expr = "not input_uncertainty_shown and prescription_range_bp > 50"
 text = "Plausible inputs move the prescription by more than 50bp and the analysis gives a single number."
+basis = "Design choice: 50bp, two standard 25bp policy steps."
 
 [finding]
 pattern = "Range of prescriptions across plausible inputs: {prescription_range_bp}bp. Input uncertainty shown: {input_uncertainty_shown}."

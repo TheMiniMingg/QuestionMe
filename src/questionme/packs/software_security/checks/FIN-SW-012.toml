@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "critical_functions > critical_functions_with_known_answer_tests"
 text = "Some functions that drive decisions are never checked against a known answer."
+basis = "Design choice: every function that drives decisions needs a known-answer test."
 
 [finding]
 pattern = "Critical functions: {critical_functions}. With a known-answer test: {critical_functions_with_known_answer_tests}."

@@ -33,6 +33,7 @@ calcs = ["duplicate_scan", "table_recompute"]
 [trigger]
 expr = "joins_reviewed > 0 and joins_changing_row_counts > 0"
 text = "Some joins change row counts unexpectedly."
+basis = "Design choice: one case is enough to ask, because a single join that changes row counts unexpectedly duplicates or drops records."
 
 [finding]
 pattern = "Joins reviewed: {joins_reviewed}. Changing row counts unexpectedly: {joins_changing_row_counts}, each with the duplicated or missing keys."

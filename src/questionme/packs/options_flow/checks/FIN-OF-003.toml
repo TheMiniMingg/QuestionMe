@@ -33,6 +33,7 @@ calcs = ["trade_side_classification", "payoff_decomposition"]
 [trigger]
 expr = "flow_read_directional and matching_leg_prints > 0"
 text = "The cited print has matching prints in other series that make it look like part of a package."
+basis = "Design choice: one case is enough to ask, because a single matching leg print may make the trade a package rather than a directional bet."
 
 [finding]
 pattern = "Prints matching the cited trade in time and size: {matching_leg_prints}."

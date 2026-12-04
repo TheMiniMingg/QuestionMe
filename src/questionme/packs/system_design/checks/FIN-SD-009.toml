@@ -38,6 +38,7 @@ steps = [
 [trigger]
 expr = "cross_source_orderings > 0 and max_clock_skew_seconds >= smallest_ordering_gap_seconds"
 text = "The clocks can disagree by more than the gap the logic depends on."
+basis = "Design choice: no margin; clock skew at or above the smallest gap the logic relies on means events can be ordered wrongly."
 
 [finding]
 pattern = "Cross-source orderings: {cross_source_orderings}. Clock skew up to {max_clock_skew_seconds}s against a smallest relied-on gap of {smallest_ordering_gap_seconds}s."

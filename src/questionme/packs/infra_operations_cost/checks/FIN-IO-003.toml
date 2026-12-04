@@ -1,6 +1,6 @@
 id = "FIN-IO-003"
 title = "Missed runs nobody hears about"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "missing_context"
 knowledge = ["schedules_and_calendars"]
@@ -11,7 +11,7 @@ text = "A recurring job whose output others rely on."
 target_tags = ["scheduler", "pipeline", "system"]
 
 [[context_needed]]
-fact = "missed_runs_30d"
+fact = "missed_runs"
 type = "int"
 source = "tool"
 description = "Runs missing from the last 30 days of run history."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["missed_runs"]
 
 [trigger]
-expr = "missed_runs_30d > 0 and not alerts_on_missed_run"
+expr = "missed_runs > 0 and not alerts_on_missed_run"
 text = "Runs went missing and no alert fires for a run that never starts."
 
 [finding]
-pattern = "Missed runs in 30 days: {missed_runs_30d}. Alert on a missed run: {alerts_on_missed_run}."
+pattern = "Missed runs in 30 days: {missed_runs}. Alert on a missed run: {alerts_on_missed_run}."
 
 [question]
 pattern = "If tonight's run does not happen, who finds out, and when?"
@@ -44,7 +44,7 @@ why_it_matters = "Failure alerts only fire for runs that start; a run that never
 text = "A heartbeat check that alerts when the expected run is late."
 
 [[reopen]]
-fact = "missed_runs_30d"
+fact = "missed_runs"
 change = "absolute"
 threshold = 1
 
@@ -55,17 +55,17 @@ change = "any"
 [[fixtures]]
 name = "silent gaps"
 expect = "triggered"
-facts = { missed_runs_30d = 3, alerts_on_missed_run = false }
+facts = { missed_runs = 3, alerts_on_missed_run = false }
 
 [[fixtures]]
 name = "heartbeat"
 expect = "clear"
-facts = { missed_runs_30d = 3, alerts_on_missed_run = true }
+facts = { missed_runs = 3, alerts_on_missed_run = true }
 
 [[fixtures]]
 name = "no gaps"
 expect = "clear"
-facts = { missed_runs_30d = 0, alerts_on_missed_run = false }
+facts = { missed_runs = 0, alerts_on_missed_run = false }
 
 [[fixtures]]
 name = "history not read"

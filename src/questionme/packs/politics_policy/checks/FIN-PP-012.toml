@@ -33,6 +33,7 @@ calcs = ["policy_exposure_scenario"]
 [trigger]
 expr = "sunset_within_horizon and model_assumes_permanent"
 text = "The measure ends or is reviewed inside the forecast, but the model keeps it throughout."
+basis = "Design choice: no number; any measure that ends or is reviewed inside the forecast but is kept throughout."
 
 [finding]
 pattern = "Ends or is reviewed within the horizon: {sunset_within_horizon}. Model keeps it throughout: {model_assumes_permanent}."

@@ -33,6 +33,7 @@ calcs = ["regime_split"]
 [trigger]
 expr = "not regime_split_shown and top_regime_pnl_share > 0.7"
 text = "More than 70% of the profit comes from one regime and the record does not show it."
+basis = "Design choice: more than 70% of the profit from one regime."
 
 [finding]
 pattern = "Share of profit from the best regime: {top_regime_pnl_share}. Split by regime shown: {regime_split_shown}."

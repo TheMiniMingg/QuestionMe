@@ -33,6 +33,7 @@ calcs = ["extrapolation_scan"]
 [trigger]
 expr = "uses_reviewed > 0 and uses_outside_scope > 0"
 text = "The model is used beyond the data it was built and checked on."
+basis = "Design choice: one case is enough to ask, because a single use beyond the data the model was built on is untested."
 
 [finding]
 pattern = "Uses reviewed: {uses_reviewed}. Outside the fitted or validated range: {uses_outside_scope}, each with the input that is out of range."

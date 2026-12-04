@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "runs_reviewed > 0 and flaky_tests_unresolved > 0"
 text = "Some tests flip on the same code and are being worked around."
+basis = "Design choice: one case is enough to ask, because a single flaky test that is worked around trains people to ignore failures."
 
 [finding]
 pattern = "CI runs read: {runs_reviewed}. Flaky tests retried, skipped or quarantined without a fix: {flaky_tests_unresolved}, each with its likely cause."

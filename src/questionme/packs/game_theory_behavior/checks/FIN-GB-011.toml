@@ -14,7 +14,7 @@ target_tags = ["options", "trade", "behavior", "sizing"]
 fact = "payoff_probability"
 type = "float"
 source = "tool"
-description = "Estimated probability the trade pays off."
+description = "Real-world probability that the trade pays off, estimated from history or a forecast. Not the option-implied (risk-neutral) probability: at a fair price an option's expected value under that measure is about zero by construction, so it cannot show whether the long shot is overpriced."
 
 [[context_needed]]
 fact = "expected_value_per_dollar"
@@ -24,8 +24,8 @@ description = "Expected profit per dollar risked, from the estimated outcome dis
 
 [investigate]
 steps = [
-  "Estimate the payoff probability and size from history or option prices.",
-  "Compute expected value per dollar.",
+  "Estimate the real-world payoff probability and size from history (how often such moves have happened), and compare it with the option-implied probability.",
+  "Compute expected value per dollar at the real-world probability, after spread and fees.",
   "Compare with how the decision weighed the long shot.",
 ]
 calcs = ["prospect_value", "risk_neutral_probability"]
@@ -33,6 +33,7 @@ calcs = ["prospect_value", "risk_neutral_probability"]
 [trigger]
 expr = "payoff_probability < 0.1 and expected_value_per_dollar < 0"
 text = "A long-shot trade with negative expected value."
+basis = "Design choice: a payoff probability under 10% marks a long shot, and any negative expected value is enough."
 
 [finding]
 pattern = "Payoff probability: {payoff_probability}; expected value per dollar: {expected_value_per_dollar}."

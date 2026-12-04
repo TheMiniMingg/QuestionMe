@@ -1,6 +1,6 @@
 id = "FIN-TX-005"
 title = "Sixty/forty tax assumed for a contract that does not get it"
-version = "0.1.1"
+version = "0.2.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["holding_periods"]
@@ -23,7 +23,7 @@ source = "tool"
 description = "Whether the contract is on a single stock, an ETF or a narrow-based index."
 
 [[context_needed]]
-fact = "tax_difference"
+fact = "difference"
 type = "float"
 source = "tool"
 description = "Tax as short-term minus tax as a 60/40 contract on the expected gain."
@@ -36,11 +36,11 @@ steps = [
 calcs = ["section_1256_tax"]
 
 [trigger]
-expr = "assumes_1256 and underlying_is_single_stock_or_narrow_index and tax_difference > 0"
+expr = "assumes_1256 and underlying_is_single_stock_or_narrow_index and difference > 0"
 text = "The estimate uses 60/40 treatment for a contract on a stock, an ETF or a narrow index."
 
 [finding]
-pattern = "60/40 assumed: {assumes_1256}. Narrow underlying: {underlying_is_single_stock_or_narrow_index}. Tax understated by: {tax_difference}."
+pattern = "60/40 assumed: {assumes_1256}. Narrow underlying: {underlying_is_single_stock_or_narrow_index}. Tax understated by: {difference}."
 
 [question]
 pattern = "Does this contract really get the futures tax treatment the estimate assumes, and does the trade still work at the short-term rate?"
@@ -50,7 +50,7 @@ why_it_matters = "Options on single stocks and ETFs are taxed on the holding per
 text = "The contract's treatment confirmed, or the estimate restated at short-term rates."
 
 [[reopen]]
-fact = "tax_difference"
+fact = "difference"
 change = "relative"
 threshold = 0.25
 
@@ -61,19 +61,19 @@ change = "any"
 [[fixtures]]
 name = "ETF options at 60/40"
 expect = "triggered"
-facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = true, tax_difference = 2000.0 }
+facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = true, difference = 2000.0 }
 
 [[fixtures]]
 name = "broad index options"
 expect = "clear"
-facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = false, tax_difference = 2000.0 }
+facts = { assumes_1256 = true, underlying_is_single_stock_or_narrow_index = false, difference = 2000.0 }
 
 [[fixtures]]
 name = "not assumed"
 expect = "clear"
-facts = { assumes_1256 = false, underlying_is_single_stock_or_narrow_index = true, tax_difference = 2000.0 }
+facts = { assumes_1256 = false, underlying_is_single_stock_or_narrow_index = true, difference = 2000.0 }
 
 [[fixtures]]
 name = "underlying not classified"
 expect = "insufficient_context"
-facts = { assumes_1256 = true, tax_difference = 2000.0 }
+facts = { assumes_1256 = true, difference = 2000.0 }

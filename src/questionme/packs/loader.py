@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 import re
 import tomllib
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib import resources
@@ -46,7 +47,10 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 SOURCE_KEY = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
-CITATION = re.compile(r"\[@([a-z0-9][a-z0-9-]*)\]")
+#: ``[@key]``, or ``[@key, locator]`` to point at a chapter, section, table or page.
+CITATION = re.compile(r"\[@([a-z0-9][a-z0-9-]*)(?:,[^\]\n]+)?\]")
+#: How a trigger's ``basis`` marks a threshold that no source gives (a judgement call).
+DESIGN_CHOICE = "Design choice:"
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 SEVERITIES = ("critical", "high", "medium", "low")
@@ -189,6 +193,14 @@ class Check:
     knowledge: tuple[str, ...]
     sources: tuple[str, ...]
     fixtures: tuple[Fixture, ...]
+    trigger_basis: str = ""
+    """Where the trigger's thresholds come from: cites [@key] sources, or starts with
+    "Design choice:" and gives the reasoning. Empty when the check does not say yet."""
+
+    @property
+    def basis_citations(self) -> frozenset[str]:
+        """Source keys the trigger's basis cites."""
+        return frozenset(CITATION.findall(self.trigger_basis))
 
     @property
     def categories(self) -> list[QuestionCategory]:
@@ -274,6 +286,14 @@ class ExamSpec:
 
 
 @dataclass(frozen=True)
+class Claim:
+    """One knowledge bullet (with its wrapped lines) and the source keys it cites."""
+
+    text: str
+    keys: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class KnowledgeNote:
     """One knowledge file: ``knowledge/<name>.md``."""
 
@@ -281,6 +301,7 @@ class KnowledgeNote:
     title: str
     text: str
     citations: frozenset[str]
+    claims: tuple[Claim, ...] = ()
 
     def record(self) -> KnowledgeRecord:
         return KnowledgeRecord(
@@ -414,6 +435,7 @@ def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeNote]:
         if not title:
             problems.append(f"knowledge/{f.name}: first line must be '# Title'")
         cites: set[str] = set()
+        claims: list[Claim] = []
         # Every bullet is a claim and must carry its own citation, possibly
         # on a wrapped continuation line. Prose outside bullets may cite too.
         for bullet in _bullets(lines[1:]):
@@ -421,10 +443,11 @@ def _load_knowledge(folder: Path, problems: list[str]) -> list[KnowledgeNote]:
             if not found:
                 problems.append(f"knowledge/{f.name}: uncited claim: {bullet[:80]!r}")
             cites.update(found)
+            claims.append(Claim(bullet, tuple(dict.fromkeys(found))))
         for line in lines[1:]:
             if not BULLET.match(line.strip()) and not line.startswith("  "):
                 cites.update(CITATION.findall(line))
-        docs.append(KnowledgeNote(f.stem, title, text, frozenset(cites)))
+        docs.append(KnowledgeNote(f.stem, title, text, frozenset(cites), tuple(claims)))
     return docs
 
 
@@ -515,6 +538,14 @@ def _load_check(
     tr = raw.get("trigger", {})
     expr_src = _str(tr, "expr", f"{where} trigger", problems)
     trigger_text = _str(tr, "text", f"{where} trigger", problems)
+    basis = ""
+    if "basis" in tr:
+        basis = _str(tr, "basis", f"{where} trigger", problems)
+        if basis and not CITATION.search(basis) and not basis.startswith(DESIGN_CHOICE):
+            problems.append(
+                f"{where}: trigger.basis must cite a [@source] for its thresholds or start"
+                f" with {DESIGN_CHOICE!r}"
+            )
     expr: Expression | None = None
     if expr_src:
         try:
@@ -634,6 +665,7 @@ def _load_check(
         knowledge=kn,
         sources=srcs,
         fixtures=tuple(fixtures),
+        trigger_basis=basis,
     )
 
 
@@ -728,6 +760,8 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
         for key in c.sources:
             if key not in all_sources:
                 problems.append(f"checks/{cf.name}: cites unknown source {key!r}")
+        for key in sorted(c.basis_citations - all_sources.keys()):
+            problems.append(f"checks/{cf.name}: trigger.basis cites unknown source [@{key}]")
         checks.append(c)
     exam = _load_exam(root / "exam" / "spec.toml", problems)
 
@@ -735,7 +769,7 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
     for d in docs:
         cited |= d.citations
     for c in checks:
-        cited |= set(c.sources)
+        cited |= set(c.sources) | c.basis_citations
     for key in sorted(sources.keys() - cited):
         problems.append(f"sources.toml: source {key!r} is never cited")
 
@@ -756,6 +790,64 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
         check_list=tuple(checks),
         exam_spec=exam,
     )
+
+
+CORROBORATION_MINIMUM = 2
+"""Independent sources each knowledge claim should cite, so a claim rests on agreement."""
+
+
+def _author_key(name: str) -> str:
+    """An author name folded so spelling variants match.
+
+    Accents, case, dots and middle initials are ignored, so "Robert F. Engle",
+    "Robert Engle" and "robert engle" are one author.
+    """
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    parts = ascii_name.lower().replace(".", " ").split()
+    words = [w for w in parts if len(w) > 1]
+    return " ".join(words or parts)
+
+
+def independent_sources(keys: Iterable[str], sources: Mapping[str, Source]) -> int:
+    """How many independent sources ``keys`` name.
+
+    Sources that share an author count once, including through a chain (A shares an
+    author with B, B with C): one research group's papers do not corroborate each other.
+    Sources without authors, such as a rule and a regulator's guidance on it, count
+    separately. Unknown keys are ignored.
+    """
+    groups: list[set[str]] = []
+    for key in dict.fromkeys(keys):
+        src = sources.get(key)
+        if src is None:
+            continue
+        names = {_author_key(a) for a in src.authors} or {f"key:{key}"}
+        for g in [g for g in groups if g & names]:
+            groups.remove(g)
+            names |= g
+        groups.append(names)
+    return len(groups)
+
+
+def under_corroborated(
+    packs: Iterable[Pack], minimum: int = CORROBORATION_MINIMUM
+) -> list[tuple[str, str, str]]:
+    """Knowledge claims citing fewer than ``minimum`` independent sources.
+
+    Returns ``(pack_id, "knowledge/<name>.md", claim text)``. Sources of every given
+    pack are pooled, so a claim may cite a pack it depends on; pass the dependencies too.
+    """
+    packs = list(packs)
+    pooled: dict[str, Source] = {}
+    for p in packs:
+        pooled.update(p.sources)
+    out: list[tuple[str, str, str]] = []
+    for p in packs:
+        for note in p.knowledge_notes:
+            for claim in note.claims:
+                if independent_sources(claim.keys, pooled) < minimum:
+                    out.append((p.id, f"knowledge/{note.name}.md", claim.text))
+    return out
 
 
 def builtin_pack_dirs() -> list[Path]:

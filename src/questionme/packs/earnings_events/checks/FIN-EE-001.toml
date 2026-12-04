@@ -33,6 +33,7 @@ calcs = ["event_overlap"]
 [trigger]
 expr = "events_before_exit > 0 and unacknowledged_events > 0"
 text = "At least one scheduled event falls inside a holding period and the plan does not mention it."
+basis = "Design choice: one case is enough to ask, because a single scheduled event inside the holding period can decide the trade."
 
 [finding]
 pattern = "Scheduled events before exit: {events_before_exit}; not mentioned in the plan: {unacknowledged_events}."

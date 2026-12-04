@@ -33,6 +33,7 @@ calcs = ["random_entry_baseline", "wilson_interval", "multiple_testing_correctio
 [trigger]
 expr = "flow_signal_used and tested_events < 30"
 text = "The flow signal has fewer than 30 past alerts with recorded outcomes."
+basis = "Design choice: 30 past alerts with outcomes as the smallest sample for a rough hit rate (a 95% interval of about 17 points either side at 50%)."
 
 [finding]
 pattern = "Past alerts with outcomes: {tested_events}."

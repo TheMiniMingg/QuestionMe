@@ -38,6 +38,7 @@ calcs = ["book_exposure"]
 [trigger]
 expr = "not exposure_limits_defined and (gross_exposure_multiple > 1.5 or abs(beta_adjusted_net_share) > 1)"
 text = "No exposure limits exist while gross exposure is over 1.5x equity or net market exposure is over 100%."
+basis = "Design choice: gross exposure above 1.5 times equity, or beta-adjusted net exposure above 100%, with no limits defined."
 
 [finding]
 pattern = "Gross exposure: {gross_exposure_multiple}x equity; beta-adjusted net: {beta_adjusted_net_share} of equity; exposure limits defined: {exposure_limits_defined}."

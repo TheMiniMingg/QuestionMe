@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "assumed_effect_lag_months < 6 and position_horizon_months < 12"
 text = "The thesis expects the economy to respond within six months and the position ends within a year."
+basis = "Design choice: six months, well short of the 29-month average lag to the trough in prices found in [@havranek-rusnak-2013], so a position ending within a year can expire before the effect arrives."
 
 [finding]
 pattern = "Assumed lag before the policy works: {assumed_effect_lag_months} months. Position horizon: {position_horizon_months} months."

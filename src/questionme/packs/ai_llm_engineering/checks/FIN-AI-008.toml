@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "structured_output_sites > 0 and sites_without_schema_validation > 0"
 text = "Some parsed model output is used without being validated."
+basis = "Design choice: one case is enough to ask, because a single malformed reply can pass through unvalidated parsing silently."
 
 [finding]
 pattern = "Structured output sites: {structured_output_sites}. Without validation: {sites_without_schema_validation}."

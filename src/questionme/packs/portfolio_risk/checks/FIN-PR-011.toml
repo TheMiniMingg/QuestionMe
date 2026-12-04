@@ -26,6 +26,7 @@ calcs = ["book_exposure", "realised_cost"]
 [trigger]
 expr = "opposite_bet_underlyings > 0"
 text = "Engines hold opposite positions in the same underlying."
+basis = "Design choice: one case is enough to ask, because opposite bets in one underlying pay costs on both sides for little net exposure."
 
 [finding]
 pattern = "Underlyings held long by one engine and short by another: {opposite_bet_underlyings}."

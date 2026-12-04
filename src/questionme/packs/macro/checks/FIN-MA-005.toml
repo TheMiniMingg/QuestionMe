@@ -39,6 +39,7 @@ calcs = ["signal_lead_times"]
 [trigger]
 expr = "curve_signal_used and not lead_range_considered and position_horizon_months < 24"
 text = "A curve signal drives a position that expires before the signal's historical lead times have played out."
+basis = "Inversions have come about a year or two before recessions [@bauer-mertens-2018-recessions], so a position shorter than 24 months can expire before the signal plays out. The 24-month cut-off is the upper end of that range."
 
 [finding]
 pattern = "Recession signal used: {curve_signal_used}. Lead-time spread allowed for: {lead_range_considered}. Position horizon: {position_horizon_months} months."

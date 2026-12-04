@@ -32,6 +32,7 @@ calcs = ["anchor_scan"]
 [trigger]
 expr = "share_at_round_numbers > 0.2 and share_at_round_numbers > 2 * expected_share_by_chance"
 text = "Stops sit on round numbers at more than twice the rate chance would give."
+basis = "Design choice: more than a fifth of stops on round numbers, and over twice the rate chance would give."
 
 [finding]
 pattern = "Share of stops at round numbers: {share_at_round_numbers}; expected by chance: {expected_share_by_chance}."

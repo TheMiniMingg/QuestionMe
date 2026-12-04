@@ -1,6 +1,6 @@
 id = "FIN-FS-006"
 title = "Positioning data older than it looks, or used before it was published"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["positioning_data"]
@@ -17,7 +17,7 @@ source = "tool"
 description = "Reports a decision or backtest used before their publication date."
 
 [[context_needed]]
-fact = "stale_reports"
+fact = "stale"
 type = "int"
 source = "tool"
 description = "Reports older than their usable age at the time of the decision."
@@ -30,11 +30,11 @@ steps = [
 calcs = ["report_lag", "availability_timing_test"]
 
 [trigger]
-expr = "used_before_published > 0 or stale_reports > 0"
+expr = "used_before_published > 0 or stale > 0"
 text = "A report is used before it was published, or after it has gone stale."
 
 [finding]
-pattern = "Reports used before publication: {used_before_published}. Stale reports: {stale_reports}."
+pattern = "Reports used before publication: {used_before_published}. Stale reports: {stale}."
 
 [question]
 pattern = "Does the signal still work when each report is used only from its publication date and dropped once it is stale?"
@@ -49,24 +49,24 @@ change = "absolute"
 threshold = 1
 
 [[reopen]]
-fact = "stale_reports"
+fact = "stale"
 change = "absolute"
 threshold = 1
 
 [[fixtures]]
 name = "look-ahead"
 expect = "triggered"
-facts = { used_before_published = 3, stale_reports = 0 }
+facts = { used_before_published = 3, stale = 0 }
 
 [[fixtures]]
 name = "stale"
 expect = "triggered"
-facts = { used_before_published = 0, stale_reports = 2 }
+facts = { used_before_published = 0, stale = 2 }
 
 [[fixtures]]
 name = "clean"
 expect = "clear"
-facts = { used_before_published = 0, stale_reports = 0 }
+facts = { used_before_published = 0, stale = 0 }
 
 [[fixtures]]
 name = "dates not read"

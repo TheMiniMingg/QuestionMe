@@ -278,9 +278,14 @@ Things worth knowing:
 - **Each model takes the exams.** A model may ask questions only in the topics whose exam it
   has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
   rather than asking wrong questions.
-- **Mixing providers.** You can use a different model for each step, for example a cheaper
-  one for the exams (`step_models` in [docs/models-and-data.md](docs/models-and-data.md)).
-  Only one OpenAI-compatible server can be set up at a time.
+- **One model per review.** A review, and the exams that switch its topics on, all use one
+  model: a pass counts only for the model that took the exam. `step_models["review"]` in
+  [docs/models-and-data.md](docs/models-and-data.md) picks a review model other than your
+  default. Only one OpenAI-compatible server can be set up at a time.
+- **Check the name the server answers with.** Setup's test call shows the exact model that
+  answered. If a service answers under another name than the one you set (a router such as
+  OpenRouter can), setup says so: run it again with that name, or exam passes will not
+  count for your reviews.
 - **Tested so far against simulated servers.** Like the rest of QuestionMe (see Status),
   these providers are tested against simulated servers. First runs against real
   services are still to come.

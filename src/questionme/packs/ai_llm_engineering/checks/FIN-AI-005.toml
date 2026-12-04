@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "self_tuning_loops > loops_judged_on_held_out_data"
 text = "A loop judges its own improvements on the data it tuned on."
+basis = "Design choice: one case is enough to ask, because every self-tuning loop needs held-out data to judge its changes."
 
 [finding]
 pattern = "Self-tuning loops: {self_tuning_loops}. Judged on held-out data: {loops_judged_on_held_out_data}."

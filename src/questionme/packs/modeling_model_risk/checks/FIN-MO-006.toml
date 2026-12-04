@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "overrides > overrides_scored"
 text = "Some overrides are not recorded with what the model said, so nobody knows who was right."
+basis = "Design choice: every override needs the model's answer recorded beside it."
 
 [finding]
 pattern = "Overrides found: {overrides}. Recorded and scored against the outcome: {overrides_scored}."

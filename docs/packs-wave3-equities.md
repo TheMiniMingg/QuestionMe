@@ -4,11 +4,11 @@ Five packs cover how company accounts, valuations, mechanical flows, industry st
 
 | Pack | Domain | Prefix | Checks | Exam families | Depends on |
 |---|---|---|---|---|---|
-| `fundamentals@0.1.0` | 12 | FIN-FA | 10 | 5 | core_reasoning, probability, data_integrity |
-| `valuation@0.1.0` | 13 | FIN-VA | 10 | 5 | core_reasoning, probability, math_numerical, fundamentals |
-| `flows_sentiment@0.1.0` | 14 | FIN-FS | 9 | 6 | core_reasoning, probability, backtesting, execution, earnings_events |
-| `sector_industry@0.1.0` | 16 | FIN-SI | 9 | 5 | core_reasoning, probability, backtesting, fundamentals |
-| `international_currency@0.1.0` | 18 | FIN-IC | 9 | 5 | core_reasoning, probability, data_integrity, execution, fundamentals |
+| `fundamentals@0.2.0` | 12 | FIN-FA | 10 | 5 | core_reasoning, probability, data_integrity |
+| `valuation@0.2.0` | 13 | FIN-VA | 10 | 5 | core_reasoning, probability, math_numerical, fundamentals |
+| `flows_sentiment@0.2.0` | 14 | FIN-FS | 9 | 6 | core_reasoning, probability, backtesting, execution, earnings_events |
+| `sector_industry@0.2.0` | 16 | FIN-SI | 9 | 5 | core_reasoning, probability, backtesting, fundamentals |
+| `international_currency@0.2.0` | 18 | FIN-IC | 9 | 5 | core_reasoning, probability, data_integrity, execution, fundamentals |
 
 ## New calculations
 
@@ -51,7 +51,7 @@ capabilities that name them:
 | `dividend_withholding` | `fx.dividend_withholding` | Dividend yield after foreign withholding tax and depositary fees. |
 | `session_overlap` | `fx.session_overlap` | How long two markets are open at the same time on a date, in UTC, with daylight saving and holidays: a receipt that trades while its home market is shut trades on stale prices. |
 
-## Fundamentals and accounting (`fundamentals@0.1.0`, domain 12)
+## Fundamentals and accounting (`fundamentals@0.2.0`, domain 12)
 
 How reported numbers mislead: stock-based pay treated as free, buybacks that only absorb dilution, adjusted earnings far above reported ones, 'one-time' charges that recur, profit running ahead of cash, receivables or inventory outgrowing sales, growth bought through acquisitions or lent by currency, manipulation red flags left unscreened, a cash runway shorter than the plan, and adjusted-metric definitions that change between periods.
 
@@ -76,7 +76,7 @@ How reported numbers mislead: stock-based pay treated as free, buybacks that onl
 | FA-EX-04 | yes | Spot receivables outgrowing sales. | `calc:working_capital_trends` |
 | FA-EX-05 |  | Screen two years of statements for manipulation. | `calc:beneish_m_score` |
 
-## Valuation (`valuation@0.1.0`, domain 13)
+## Valuation (`valuation@0.2.0`, domain 13)
 
 How a valuation hides its weak points: a terminal value doing most of the work, terminal growth near or above the discount rate, a value that swings with interest rates, cash flows and discount rates on different bases, claims left out between enterprise and equity value, per-share value on basic shares, a price that implies growth the company has never had, peers compared on raw multiples, a discount rate on book weights or a noisy beta, and a single target with no scenarios.
 
@@ -101,7 +101,7 @@ How a valuation hides its weak points: a terminal value doing most of the work, 
 | VA-EX-04 | yes | Fix an equity bridge that leaves out claims and dilution. | `calc:ev_bridge` |
 | VA-EX-05 |  | Compare peers on what their fundamentals justify. | `calc:justified_multiple` |
 
-## Flows, sentiment and positioning (`flows_sentiment@0.1.0`, domain 14)
+## Flows, sentiment and positioning (`flows_sentiment@0.2.0`, domain 14)
 
 How mechanical flows and stale positioning data catch a trade out: volatility-target funds selling into a volatility jump, trend followers near a signal flip, month- and quarter-end rebalancing against the position, buyback support assumed during a blackout or from an authorisation that is not being spent, leveraged ETF rebalancing at the close, positioning reports older than they look or used before they were published, sentiment extremes used as signals without a tested base rate, and forced flows read as news.
 
@@ -126,7 +126,7 @@ How mechanical flows and stale positioning data catch a trade out: volatility-ta
 | FS-EX-05 |  | Size leveraged ETF rebalancing at the close. | `calc:leveraged_etf_rebalance_flow` |
 | FS-EX-06 | yes | Date positioning reports in a backtest. | `calc:report_lag` |
 
-## Sector and industry dynamics (`sector_industry@0.1.0`, domain 16)
+## Sector and industry dynamics (`sector_industry@0.2.0`, domain 16)
 
 How a company's industry position hides risk: revenue concentrated in a few customers, a single-source supplier, earnings forecast without operating leverage, peak-cycle margins treated as normal, input costs that are neither hedged nor passed on, 'peers' that do not share the business mix, a company-specific thesis on a stock that moves with its sector, stock building up in the channel, and the loss of a large customer modelled as a revenue hit only.
 
@@ -150,7 +150,7 @@ How a company's industry position hides risk: revenue concentrated in a few cust
 | SI-EX-04 | yes | Spot a valuation on peak-cycle margins. | `calc:margin_cycle` |
 | SI-EX-05 |  | Pick the peer whose business actually matches. | `calc:segment_overlap` |
 
-## International and currency (`international_currency@0.1.0`, domain 18)
+## International and currency (`international_currency@0.2.0`, domain 18)
 
 How foreign holdings and currency hide risk: returns judged in the local currency, hedges assumed free, depositary receipts priced away from their shares, earnings that swing with exchange rates, holders who own a contract rather than the business, control without a matching economic stake, receipts trading while the home market is shut, pegged currencies treated as fixed while forwards price a break, and dividend yields quoted before withholding tax.
 

@@ -32,6 +32,7 @@ calcs = ["cost_drag", "realised_cost"]
 [trigger]
 expr = "turnover_change_ratio > 1.5 and cost_share_of_gross > 0.3"
 text = "Trading rose by half or more while costs take over 30% of gross profit."
+basis = "Design choice: turnover up by half while costs take over 30% of gross profit."
 
 [finding]
 pattern = "Recent turnover is {turnover_change_ratio} times earlier turnover; costs take {cost_share_of_gross} of gross profit."

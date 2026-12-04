@@ -1,6 +1,6 @@
 id = "FIN-FS-007"
 title = "A sentiment extreme used as a signal without a tested base rate"
-version = "0.1.0"
+version = "0.2.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["positioning_data"]
@@ -17,13 +17,13 @@ source = "tool"
 description = "Whether the decision rests on a sentiment extreme."
 
 [[context_needed]]
-fact = "past_extremes_tested"
+fact = "n_condition"
 type = "int"
 source = "tool"
-description = "Past extremes of the same measure in the test."
+description = "Past extremes of the same measure in the test (observations where the condition held)."
 
 [[context_needed]]
-fact = "hit_rate_lower_bound"
+fact = "lower"
 type = "float"
 source = "tool"
 description = "Lower 95% bound of the hit rate after past extremes."
@@ -36,11 +36,11 @@ steps = [
 calcs = ["conditional_vs_base_rate", "wilson_interval"]
 
 [trigger]
-expr = "uses_sentiment_signal and (past_extremes_tested < 20 or hit_rate_lower_bound < 0.5)"
+expr = "uses_sentiment_signal and (n_condition < 20 or lower < 0.5)"
 text = "Fewer than 20 past extremes, or a hit rate whose lower bound is below a coin flip."
 
 [finding]
-pattern = "Past extremes tested: {past_extremes_tested}. Hit rate lower bound: {hit_rate_lower_bound}."
+pattern = "Past extremes tested: {n_condition}. Hit rate lower bound: {lower}."
 
 [question]
 pattern = "What makes you expect this extreme to resolve like the few past ones, rather than run further?"
@@ -50,12 +50,12 @@ why_it_matters = "Extremes are rare, so their record is short and noisy, and sen
 text = "A tested record with enough extremes and an interval clear of the base rate, or a smaller position."
 
 [[reopen]]
-fact = "past_extremes_tested"
+fact = "n_condition"
 change = "absolute"
 threshold = 5
 
 [[reopen]]
-fact = "hit_rate_lower_bound"
+fact = "lower"
 change = "absolute"
 threshold = 0.05
 
@@ -66,24 +66,24 @@ change = "any"
 [[fixtures]]
 name = "eight past extremes"
 expect = "triggered"
-facts = { uses_sentiment_signal = true, past_extremes_tested = 8, hit_rate_lower_bound = 0.55 }
+facts = { uses_sentiment_signal = true, n_condition = 8, lower = 0.55 }
 
 [[fixtures]]
 name = "weak record"
 expect = "triggered"
-facts = { uses_sentiment_signal = true, past_extremes_tested = 40, hit_rate_lower_bound = 0.42 }
+facts = { uses_sentiment_signal = true, n_condition = 40, lower = 0.42 }
 
 [[fixtures]]
 name = "solid record"
 expect = "clear"
-facts = { uses_sentiment_signal = true, past_extremes_tested = 60, hit_rate_lower_bound = 0.56 }
+facts = { uses_sentiment_signal = true, n_condition = 60, lower = 0.56 }
 
 [[fixtures]]
 name = "no sentiment signal"
 expect = "clear"
-facts = { uses_sentiment_signal = false, past_extremes_tested = 3, hit_rate_lower_bound = 0.2 }
+facts = { uses_sentiment_signal = false, n_condition = 3, lower = 0.2 }
 
 [[fixtures]]
 name = "record not tested"
 expect = "insufficient_context"
-facts = { uses_sentiment_signal = true, past_extremes_tested = 40 }
+facts = { uses_sentiment_signal = true, n_condition = 40 }

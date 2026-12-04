@@ -38,6 +38,7 @@ steps = [
 [trigger]
 expr = "model_references > 0 and unpinned_model_references + unversioned_prompt_changes > 0"
 text = "Outputs can change because the model or prompt changed, with no record of which."
+basis = "Design choice: one case is enough to ask, because with any unpinned model or unversioned prompt, past outputs cannot be reproduced or compared."
 
 [finding]
 pattern = "Model references: {model_references}. Using a moving alias: {unpinned_model_references}. Prompt changes not recorded on outputs: {unversioned_prompt_changes}."

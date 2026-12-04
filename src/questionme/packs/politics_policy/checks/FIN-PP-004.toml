@@ -39,6 +39,7 @@ calcs = ["event_study"]
 [trigger]
 expr = "entry_after_announcement and pre_announcement_move_share > 0.5 and post_entry_abnormal_return < 0.005"
 text = "Most of the move came before the news was official, and similar past announcements show no drift after this entry time."
+basis = "Design choice: more than half the move before the announcement, and under 0.5% abnormal return after the entry time."
 
 [finding]
 pattern = "Entered after the announcement: {entry_after_announcement}. Share of the move before the announcement: {pre_announcement_move_share}. Typical abnormal return after this entry time: {post_entry_abnormal_return}."

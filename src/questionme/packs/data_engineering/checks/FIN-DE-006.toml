@@ -33,6 +33,7 @@ calcs = ["table_recompute"]
 [trigger]
 expr = "windowed_jobs > 0 and late_records_lost > 0"
 text = "Records arriving late are lost or counted in the wrong window."
+basis = "Design choice: one case is enough to ask, because any lost or misplaced late record changes the window's totals."
 
 [finding]
 pattern = "Windowed jobs: {windowed_jobs}. Late records dropped or misassigned in the replay: {late_records_lost}."

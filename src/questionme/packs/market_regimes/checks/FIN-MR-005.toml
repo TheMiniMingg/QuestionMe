@@ -17,25 +17,26 @@ source = "tool"
 description = "Whether size is updated as volatility changes."
 
 [[context_needed]]
-fact = "vol_ratio_now_to_calibration"
+fact = "recent_to_longrun_vol"
 type = "float"
 source = "tool"
-description = "Current volatility forecast divided by the volatility used when the size was set."
+description = "Recent realised volatility divided by the volatility used when the size was set (realised_volatility with that figure as vol_in_use)."
 
 [investigate]
 steps = [
   "Find the volatility used when the size was set.",
-  "Forecast current volatility with realised volatility and a GARCH model.",
-  "Compute the ratio and the risk the position now carries.",
+  "Compute recent realised volatility with the sizing volatility passed as vol_in_use, so the ratio comes out directly, and check it against a GARCH forecast.",
+  "State the risk the position now carries at that ratio.",
 ]
 calcs = ["realised_volatility", "garch_forecast"]
 
 [trigger]
-expr = "not sizing_vol_adjusted and (vol_ratio_now_to_calibration > 1.5 or vol_ratio_now_to_calibration < 0.67)"
+expr = "not sizing_vol_adjusted and (recent_to_longrun_vol > 1.5 or recent_to_longrun_vol < 0.67)"
 text = "Volatility has moved by half or more since the size was set and the size has not changed."
+basis = "Design choice: volatility up by half (1.5 times) or down by a third (0.67, the reciprocal) changes the position's risk by the same factor."
 
 [finding]
-pattern = "Size updated for volatility: {sizing_vol_adjusted}. Current volatility over the volatility used for sizing: {vol_ratio_now_to_calibration}."
+pattern = "Size updated for volatility: {sizing_vol_adjusted}. Current volatility over the volatility used for sizing: {recent_to_longrun_vol}."
 
 [question]
 pattern = "Is the position meant to carry this much more (or less) risk than when it was sized?"
@@ -45,29 +46,29 @@ why_it_matters = "Volatility clusters and shifts between calm and turbulent stat
 text = "Size set from a current volatility forecast, or the change in risk accepted explicitly."
 
 [[reopen]]
-fact = "vol_ratio_now_to_calibration"
+fact = "recent_to_longrun_vol"
 change = "relative"
 threshold = 0.3
 
 [[fixtures]]
 name = "volatility doubled"
 expect = "triggered"
-facts = { sizing_vol_adjusted = false, vol_ratio_now_to_calibration = 2.1 }
+facts = { sizing_vol_adjusted = false, recent_to_longrun_vol = 2.1 }
 
 [[fixtures]]
 name = "volatility halved"
 expect = "triggered"
-facts = { sizing_vol_adjusted = false, vol_ratio_now_to_calibration = 0.45 }
+facts = { sizing_vol_adjusted = false, recent_to_longrun_vol = 0.45 }
 
 [[fixtures]]
 name = "volatility steady"
 expect = "clear"
-facts = { sizing_vol_adjusted = false, vol_ratio_now_to_calibration = 1.1 }
+facts = { sizing_vol_adjusted = false, recent_to_longrun_vol = 1.1 }
 
 [[fixtures]]
 name = "volatility-targeted sizing"
 expect = "clear"
-facts = { sizing_vol_adjusted = true, vol_ratio_now_to_calibration = 2.1 }
+facts = { sizing_vol_adjusted = true, recent_to_longrun_vol = 2.1 }
 
 [[fixtures]]
 name = "forecast not run"

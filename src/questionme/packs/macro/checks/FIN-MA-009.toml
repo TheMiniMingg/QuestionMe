@@ -23,10 +23,10 @@ source = "tool"
 description = "Whether the analysis treats the growth as growth in volume or purchasing power."
 
 [[context_needed]]
-fact = "inflation_over_period"
+fact = "inflation"
 type = "float"
 source = "tool"
-description = "Inflation over the same period, as a fraction, from the relevant price index."
+description = "Inflation over the same period as the growth, as a fraction, from the matching price index (the Fisher conversion's inflation)."
 
 [investigate]
 steps = [
@@ -37,11 +37,12 @@ steps = [
 calcs = ["real_nominal_conversion"]
 
 [trigger]
-expr = "series_basis == 'nominal' and read_as_real and inflation_over_period > 0.01"
+expr = "series_basis == 'nominal' and read_as_real and inflation > 0.01"
 text = "Nominal growth is read as real while inflation over the period exceeds 1%."
+basis = "Design choice: inflation over 1% for the period is enough to change a real-growth reading."
 
 [finding]
-pattern = "Series basis: {series_basis}. Read as real growth: {read_as_real}. Inflation over the period: {inflation_over_period}."
+pattern = "Series basis: {series_basis}. Read as real growth: {read_as_real}. Inflation over the period: {inflation}."
 
 [question]
 pattern = "Does the conclusion hold for growth after inflation?"
@@ -51,24 +52,24 @@ why_it_matters = "With inflation running, nominal growth can be strong while rea
 text = "The growth restated in real terms with the right price index."
 
 [[reopen]]
-fact = "inflation_over_period"
+fact = "inflation"
 change = "absolute"
 threshold = 0.01
 
 [[fixtures]]
 name = "7% nominal retail sales during 6% inflation"
 expect = "triggered"
-facts = { series_basis = "nominal", read_as_real = true, inflation_over_period = 0.06 }
+facts = { series_basis = "nominal", read_as_real = true, inflation = 0.06 }
 
 [[fixtures]]
 name = "already real"
 expect = "clear"
-facts = { series_basis = "real", read_as_real = true, inflation_over_period = 0.06 }
+facts = { series_basis = "real", read_as_real = true, inflation = 0.06 }
 
 [[fixtures]]
 name = "low inflation"
 expect = "clear"
-facts = { series_basis = "nominal", read_as_real = true, inflation_over_period = 0.004 }
+facts = { series_basis = "nominal", read_as_real = true, inflation = 0.004 }
 
 [[fixtures]]
 name = "price index not pulled"

@@ -39,6 +39,7 @@ calcs = ["rolling_correlation", "stress_correlation"]
 [trigger]
 expr = "relies_on_negative_stock_bond_correlation and not positive_correlation_tested and max_rolling_correlation > 0.2"
 text = "The hedge relies on a negative correlation that history shows has turned positive, and that case is not tested."
+basis = "Design choice: a rolling stock-bond correlation that has been above 0.2 shows the negative correlation is not permanent."
 
 [finding]
 pattern = "Relies on bonds offsetting stocks: {relies_on_negative_stock_bond_correlation}. Highest rolling one-year correlation in history: {max_rolling_correlation}. Joint-loss scenario tested: {positive_correlation_tested}."

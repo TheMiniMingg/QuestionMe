@@ -20,7 +20,7 @@ description = "What backs the link from outcome to price: 'none', 'anecdote', 's
 fact = "n_historical_episodes"
 type = "int"
 source = "tool"
-description = "Number of past comparable episodes the link rests on."
+description = "Number of past comparable episodes a study of the link rests on."
 
 [investigate]
 steps = [
@@ -31,8 +31,9 @@ steps = [
 calcs = ["event_study", "conditional_vs_base_rate"]
 
 [trigger]
-expr = "mapping_evidence in ['none', 'anecdote'] or n_historical_episodes < 5"
-text = "The link from outcome to price rests on a story or on fewer than five episodes."
+expr = "mapping_evidence in ['none', 'anecdote'] or (mapping_evidence == 'study' and n_historical_episodes < 5)"
+text = "The link from outcome to price rests on a story, or on a study of fewer than five episodes."
+basis = "Design choice: a story or anecdote is never enough, and a study needs at least five episodes. Market evidence (the asset moving as the outcome's odds move) is exempt from the count, because a single event gives many observations as the odds change."
 
 [finding]
 pattern = "Evidence for the link: {mapping_evidence}. Comparable episodes: {n_historical_episodes}."
@@ -63,6 +64,11 @@ facts = { mapping_evidence = "study", n_historical_episodes = 3 }
 name = "market evidence over many events"
 expect = "clear"
 facts = { mapping_evidence = "market", n_historical_episodes = 40 }
+
+[[fixtures]]
+name = "market evidence from one election night"
+expect = "clear"
+facts = { mapping_evidence = "market", n_historical_episodes = 1 }
 
 [[fixtures]]
 name = "study, episodes not counted"
