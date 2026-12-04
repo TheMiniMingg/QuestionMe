@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values", "versions_time_and_identity"]
-sources = ["polyzotis-et-al-2019", "kleppmann-2017", "crsp-data-descriptions"]
+sources = ["breck-et-al-2019", "kleppmann-2017", "crsp-data-descriptions"]
 
 [applies_when]
 text = "Price, position or option data span splits, special dividends, mergers, spin-offs or ticker changes."
@@ -33,7 +33,7 @@ calcs = ["jump_detection"]
 [trigger]
 expr = "corporate_actions_in_window > corporate_actions_handled"
 text = "Some corporate actions in the window are not reflected in the data or code."
-basis = "Corporate actions change prices and identifiers; unadjusted series and stale symbols break joins [@crsp-data-descriptions] [@polyzotis-et-al-2019]. Any unhandled action in the window asks."
+basis = "Corporate actions change prices and identifiers; unadjusted series and stale symbols break joins [@crsp-data-descriptions] [@breck-et-al-2019]. Any unhandled action in the window asks."
 
 [finding]
 pattern = "{corporate_actions_handled} of {corporate_actions_in_window} corporate actions in the window are reflected; the unhandled ones and the jumps they cause are in the evidence."

@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values"]
-sources = ["nasa-mco-1999", "polyzotis-et-al-2019", "jpl-1999-mco-cause", "schelter-et-al-2018"]
+sources = ["nasa-mco-1999", "breck-et-al-2019", "jpl-1999-mco-cause", "schelter-et-al-2018"]
 
 [applies_when]
 text = "Values pass between components or providers that may use different units (percent or fraction, cents or dollars, per share or per contract, daily or annualised)."

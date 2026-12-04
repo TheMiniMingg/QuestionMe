@@ -24,12 +24,13 @@ title = "The ML test score: A rubric for ML production readiness and technical d
 venue = "2017 IEEE International Conference on Big Data: 1123-1132"
 
 [[source]]
-key = "polyzotis-et-al-2019"
+key = "breck-et-al-2019"
 kind = "paper"
-authors = ["Neoklis Polyzotis", "Martin Zinkevich", "Sudip Roy", "Eric Breck", "Steven Whang"]
+authors = ["Eric Breck", "Neoklis Polyzotis", "Sudip Roy", "Steven Euijong Whang", "Martin Zinkevich"]
 year = 2019
 title = "Data validation for machine learning"
-venue = "Proceedings of Machine Learning and Systems (MLSys) 1"
+venue = "Proceedings of the 2nd SysML Conference (MLSys 1), Palo Alto"
+url = "https://mlsys.org/Conferences/2019/doc/2019/167.pdf"
 
 [[source]]
 key = "wang-strong-1996"

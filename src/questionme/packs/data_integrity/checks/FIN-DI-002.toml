@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "data_quality"
 knowledge = ["missing_and_invalid_values"]
-sources = ["pandas-series-sum", "polyzotis-et-al-2019", "numpy-nansum"]
+sources = ["pandas-series-sum", "breck-et-al-2019", "numpy-nansum"]
 
 [applies_when]
 text = "Code aggregates, scores or ranks inputs where some values can be missing."

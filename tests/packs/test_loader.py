@@ -249,14 +249,18 @@ def test_private_packs_load_beside_builtin_ones(tmp_path: Path) -> None:
 
 
 def _set_basis(root: Path, basis: str) -> Path:
+    """Replace FIN-CR-002's trigger basis (or add one) with `basis`."""
     f = root / "checks" / "FIN-CR-002.toml"
+    lines = [ln for ln in f.read_text().splitlines() if not ln.startswith("basis = ")]
+    text = "\n".join(lines) + "\n"
     f.write_text(
-        f.read_text().replace(
+        text.replace(
             'text = "Some boundary or invalid-input cases have no test or recorded run."',
             'text = "Some boundary or invalid-input cases have no test or recorded run."\n'
             f"basis = {basis!r}",
         )
     )
+    assert f.read_text().count("basis = ") == 1
     return f
 
 
@@ -305,7 +309,7 @@ def test_citation_may_carry_a_locator(tmp_path: Path) -> None:
     root = copy_core(tmp_path)
     doc = root / "knowledge" / "edge_cases.md"
     doc.write_text(doc.read_text() + "- A located claim. [@myers-2011-testing, ch. 4, p. 85]\n")
-    assert load_pack(root).ref == "core_reasoning@0.1.0"
+    assert load_pack(root).ref == load_pack(CORE).ref
     doc.write_text(doc.read_text() + "- Unknown, located. [@not-a-source, sec. 2]\n")
     assert any("unknown source [@not-a-source]" in p for p in problems(root))
 

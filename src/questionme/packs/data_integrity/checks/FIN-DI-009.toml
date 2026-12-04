@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["monitoring_and_freshness"]
-sources = ["wang-strong-1996", "polyzotis-et-al-2019", "batini-et-al-2009"]
+sources = ["wang-strong-1996", "breck-et-al-2019", "batini-et-al-2009"]
 
 [applies_when]
 text = "A display, report or downstream job shows values that may be carried forward from an earlier fetch or a cache."
