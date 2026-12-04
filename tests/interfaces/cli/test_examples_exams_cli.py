@@ -212,3 +212,26 @@ def test_exams_run_says_when_the_answers_could_not_be_read(monkeypatch) -> None:
     assert "2 answer(s) could not be read" in ran.output
     assert "2 of 2 answers could not be read" in ran.output
     assert "JSON" in ran.output
+
+
+def test_only_one_exam_run_at_a_time() -> None:
+    # Setup, the Mac app and a terminal can each start the exams; a second run while one
+    # works would take every exam twice and pay twice.
+    from questionme.config.paths import data_dir
+    from questionme.exams.running import exams_lock, exams_running
+
+    use_mock_model()
+    base = data_dir()
+    assert not exams_running(base)
+    with exams_lock(base) as free:
+        assert free
+        assert exams_running(base)
+        ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+        assert ran.exit_code == 0, ran.output
+        assert "already running" in ran.output
+        assert "questions, one model call each" not in ran.output
+    assert not exams_running(base)
+    assert "not taken" in invoke("exams").output  # the refused run took nothing
+    ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+    assert ran.exit_code == 0, ran.output
+    assert "already running" not in ran.output

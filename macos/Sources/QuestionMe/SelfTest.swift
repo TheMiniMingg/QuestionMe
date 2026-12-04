@@ -9,6 +9,7 @@ import QuestionMeCore
 /// scratch folder: it changes settings there.
 enum SelfTest {
     static func run() -> Int32 {
+        setvbuf(stdout, nil, _IOLBF, 0)  // each line as it happens, so CI logs show timing
         final class Box: @unchecked Sendable { var code: Int32 = 1 }
         let box = Box()
         let done = DispatchSemaphore(value: 0)
@@ -166,15 +167,18 @@ enum SelfTest {
         var seen = ""
         var link: URL?
         let reader = pipe.fileHandleForReading
-        let deadline = Date().addingTimeInterval(30)
-        while link == nil && Date() < deadline {
+        let started = Date()
+        // Generous: the first start on a new Mac also has macOS check every new library.
+        // The app shows "Opening your questions" meanwhile, and starts the page early.
+        while link == nil && Date().timeIntervalSince(started) < 180 {
             let chunk = reader.availableData
             if chunk.isEmpty { break }
             seen += String(decoding: chunk, as: UTF8.self)
             link = WebPageLink.find(in: seen)
         }
         guard let link else { throw Failure(description: "no login link in:\n\(seen)") }
-        try check(true, "the page printed its login link")
+        let seconds = String(format: "%.1f", Date().timeIntervalSince(started))
+        try check(true, "the page printed its login link after \(seconds) s")
         let session = URLSession(configuration: .ephemeral)
         let (data, response) = try await session.data(from: link)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

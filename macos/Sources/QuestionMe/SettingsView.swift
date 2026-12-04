@@ -394,7 +394,7 @@ struct BackgroundTab: View {
                     Spacer()
                     if (model.details?.exams?.questionsToTake ?? 0) > 0 {
                         Button(tr("Take them now")) { confirmExams = true }
-                            .disabled(model.examsStarted)
+                            .disabled(model.examsRunning)
                     }
                 }
                 Text(tr("Before a review covers a topic, your model passes a short exam on it, once per model. Until then, reviews skip that topic."))
@@ -447,7 +447,7 @@ struct BackgroundTab: View {
 
     private var examsText: String {
         guard let exams = model.details?.exams else { return tr("Checking…") }
-        if model.examsStarted { return tr("Running in the background.") }
+        if model.examsRunning { return tr("Running in the background.") }
         if exams.questionsToTake == 0 { return tr("Every topic's exam is passed.") }
         if let cost = exams.estimatedUsd {
             return tr("{count} questions still to take, about ${cost}.", ["count": String(exams.questionsToTake), "cost": cost])
@@ -479,7 +479,10 @@ struct HealthTab: View {
                 Button(tr("Check again")) { Task { await model.runDoctor() } }
                     .disabled(model.busy != nil)
             }
-            LogBox(lines: (model.doctorOutput ?? "").components(separatedBy: "\n"), height: 420)
+            LogBox(lines: (model.doctorOutput ?? "").components(separatedBy: "\n"), height: 390)
+            Text(tr("Each fix is written as a command for Terminal. Most have a button in these settings instead: the model and key under Model, the limits under Costs, background work, Claude and the exams under Background."))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         .task {

@@ -694,6 +694,9 @@ MESSAGES: dict[str, str] = {
     "Saved.": "已保存。",
     # -- Setup ---------------------------------------------------------------------------
     "Give both --price-in and --price-out.": "请同时提供 --price-in 和 --price-out。",
+    "The exams are already running. `questionme exams` shows each result as it finishes.": (
+        "能力测验已经在运行。`questionme exams` 会在每项测验完成时显示结果。"
+    ),
     "{flag} must be a dollar amount such as 2.50": "{flag} 必须是美元金额，例如 2.50",
     "{flag} cannot be negative": "{flag} 不能是负数",
     "input price": "输入价格",

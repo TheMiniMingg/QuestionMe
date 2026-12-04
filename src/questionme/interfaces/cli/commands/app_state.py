@@ -41,7 +41,9 @@ def register(app: typer.Typer) -> None:
 def app_state(
     full: Annotated[
         bool,
-        typer.Option("--full", help="Also the model key, scheduler, Claude, exams and Mingstreet."),
+        typer.Option(
+            "--full", help="Also the model key, scheduler, Claude, exams and connections."
+        ),
     ] = False,
     online: Annotated[
         bool, typer.Option("--online", help="Also ask GitHub for the newest release.")
@@ -75,7 +77,7 @@ def _print_error(version: str, message: str) -> None:
 
 
 def app_sign_in() -> None:
-    """Sign in to Mingstreet in the browser (the Mac app's Sign in button)."""
+    """Sign in, in the browser, to the service an add-on connected (for the Mac app)."""
     import asyncio
     import webbrowser
 
@@ -135,7 +137,10 @@ def collect(base: Path, settings: Any, *, full: bool = False, online: bool = Fal
         if model is None
         else {"provider": model.provider.value, "model": model.model},
     }
+    from questionme.exams.running import exams_running
+
     state.update(_store_facts(base, settings))
+    state["exams_running"] = exams_running(base)
     if full:
         state.update(_full(base, settings))
     if online:

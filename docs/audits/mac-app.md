@@ -32,3 +32,14 @@ QuestionMe through the bundled install.sh, set it up in Chinese with the test mo
 then stopped where it should: setup's health check still listed Mingstreet for everyone.
 That was #114's fix (Mingstreet only for its owner), merged the same evening; this branch
 was rebased on it and `app-state` now reads `mingstreet.offered()` directly.
+
+## Round 2
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | The app's Chinese said 提供商 for provider and 读入/写出 for input and output tokens; the command line (and the doctor output shown in the app) says 服务商 and 输入/输出. | Medium | Same words as the command line; the string test now fails on 提供商, on 读入/写出 in price text, and on any "review" without 评审. |
+| 2 | A few Chinese lines read stiffly ("这份应用不完整", "{version} 版已发布", "在后台工作"); the README's Chinese install repeated one sentence. | Low | Reworded; the scheduler line names 调度程序 so it matches doctor. |
+| 3 | Nothing stopped two exam runs at once. Reopening the app re-enabled "Take them now" while a run from setup, Terminal or the app before was still going: every exam taken and paid twice. | High | `questionme exams run` holds a lock in the data folder and says when a run is already going; `app-state` reports `exams_running`, and the app shows it and disables the button. |
+| 4 | CI: the self-test's questions page took more than 30 s to print its link on a new Mac runner (first start of every library, with no compiled bytecode), and the app's own window would wait as long. | Medium | install.sh installs with `--compile-bytecode` (Terminal installs too); the app starts the page as soon as QuestionMe answers, so the first start happens during setup; the self-test waits up to 180 s and logs how long it took. |
+| 5 | The Health tab shows doctor's fixes as Terminal commands with no hint that the app has buttons for them. | Low | A line under it says which tab does each. |
+| 6 | `app-state --full`'s help and `app-sign-in`'s help named Mingstreet, reachable with `--help`. | Low | Worded without it. |

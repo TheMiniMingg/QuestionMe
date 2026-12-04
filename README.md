@@ -584,7 +584,7 @@ QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你
 curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh -s -- --language zh-CN
 ```
 
-它会装好所需的一切，然后一步步带你完成设置。末尾的 `--language zh-CN` 让设置从第一句起就用中文显示；如果电脑的系统语言是中文，不加它，设置也会先问你要不要用中文。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。以后想更新，再运行同一行即可，你的问题、回答和设置都会保留。
+它会装好所需的一切，然后一步步带你完成设置。末尾的 `--language zh-CN` 让设置从第一句起就用中文显示；如果电脑的系统语言是中文，不加它，设置也会先问你要不要用中文。以后想更新，再运行同一行即可，你的问题、回答和设置都会保留。
 
 **Windows：** 先安装 WSL（在 PowerShell 中运行 `wsl --install`，按提示重启，再打开 Ubuntu），然后在 Ubuntu 窗口里粘贴同一行。
 

@@ -1,7 +1,7 @@
 // The app's words in Simplified Chinese, keyed by the English text in `tr("...")`.
 // House terms (docs/display-and-language.md): review 评审, exam 能力测验, spend limit
-// 花费上限, scheduler / background work 后台任务, keychain 钥匙串, digest 晨报; 问题 means a
-// question only. Commands, model names and product names stay in English.
+// 花费上限, background work 后台任务 (the scheduler is 调度程序, as in doctor), keychain 钥匙串,
+// digest 晨报, provider 服务商, input/output tokens 输入/输出; 问题 means a question only. Commands, model names and product names stay in English.
 // tests/macos/test_app_strings.py checks this list against the app.
 
 let ZH: [String: String] = [
@@ -43,7 +43,7 @@ let ZH: [String: String] = [
     "Costs": "花费",
     "Could not reach GitHub to check. Try again later.": "无法连接 GitHub 进行检查。请稍后再试。",
     "Details": "详细信息",
-    "Dollars per million tokens read (in) and written (out), from the service's pricing page.": "每百万 token 的美元价格：读入（in）和写出（out），见该服务的价格页面。",
+    "Dollars per million tokens read (in) and written (out), from the service's pricing page.": "每百万 token 的美元价格：输入（in）和输出（out），见该服务的价格页面。",
     "Download": "下载",
     "Each model call, at its worst case": "每次模型调用（按最坏情况计）",
     "Each month, everything together": "每月（全部合计）",
@@ -80,7 +80,7 @@ let ZH: [String: String] = [
     "Limits": "上限",
     "Limits are dollar amounts, such as 2.50.": "上限是美元金额，例如 2.50。",
     "Model": "模型",
-    "Model provider": "模型提供商",
+    "Model provider": "模型服务商",
     "Model, key, language, spend limits and more": "模型、密钥、语言、花费上限等",
     "No limit": "不设上限",
     "No questions waiting": "没有待处理的问题",
@@ -102,12 +102,12 @@ let ZH: [String: String] = [
     "Pause": "暂停",
     "Paused until you resume": "已暂停，直到你恢复",
     "Paused until {time}": "已暂停，直到 {time}",
-    "Price in": "读入价格",
-    "Price out": "写出价格",
+    "Price in": "输入价格",
+    "Price out": "输出价格",
     "Prices are dollars per million tokens, such as 0.30.": "价格是每百万 token 的美元数，例如 0.30。",
     "QuestionMe Settings": "QuestionMe 设置",
     "QuestionMe asks the questions you haven't thought of: the edge cases, hidden assumptions and failure modes in your code, data and decisions.": "QuestionMe 会问出你没想到的问题：你的代码、数据和决策里的边界情况、隐藏假设和失效方式。",
-    "QuestionMe calls the model with your key and pays the provider per call. A stronger model asks better questions; Settings shows what you spend.": "QuestionMe 用你的密钥调用模型，按次向提供商付费。更强的模型问得更好；花了多少可以在“设置”里看到。",
+    "QuestionMe calls the model with your key and pays the provider per call. A stronger model asks better questions; Settings shows what you spend.": "QuestionMe 用你的密钥调用模型，按次向服务商付费。更强的模型问得更好；花了多少可以在“设置”里看到。",
     "QuestionMe checks these before every model call and stops before going over. A review that reaches its limit still writes its questions.": "QuestionMe 在每次调用模型前检查这些上限，不会超出。达到上限的评审仍会写出它的问题。",
     "QuestionMe checks these limits before every model call and stops before going over. You can change them any time in Settings.": "QuestionMe 在每次调用模型前检查这些上限，不会超出。随时可以在“设置”里修改。",
     "QuestionMe could not be installed. Check your internet connection, then try again.": "无法安装 QuestionMe。请检查网络连接，然后再试一次。",
@@ -167,11 +167,11 @@ let ZH: [String: String] = [
     "The key goes into your Mac's keychain, never into a file.": "密钥存入你 Mac 的钥匙串，从不写入文件。",
     "The limit per review must be a dollar amount, such as 2.": "每次评审的上限必须是美元金额，例如 2。",
     "The monthly limit must be a dollar amount, such as 50.": "每月上限必须是美元金额，例如 50。",
-    "The provider did not accept the key. Paste it again, with no spaces.": "提供商没有接受这个密钥。请重新粘贴，不要带空格。",
+    "The provider did not accept the key. Paste it again, with no spaces.": "服务商没有接受这个密钥。请重新粘贴，不要带空格。",
     "The questions page did not start.": "问题页面没有启动。",
     "The same checks as questionme doctor, with a fix for each problem.": "与 questionme doctor 相同的检查，每个故障都附有修复方法。",
     "This app": "本应用",
-    "This copy of the app is incomplete. Download it again from the QuestionMe releases page.": "这份应用不完整。请从 QuestionMe 的发布页面重新下载。",
+    "This copy of the app is incomplete. Download it again from the QuestionMe releases page.": "这个应用副本不完整。请从 QuestionMe 的发布页面重新下载。",
     "This month": "本月",
     "This takes a minute or two the first time: it downloads QuestionMe and the Python it runs on. Nothing needs your password.": "第一次需要一两分钟：会下载 QuestionMe 和它运行所需的 Python。不需要输入密码。",
     "To update, open the new download and drag QuestionMe into Applications again. The app then updates the rest by itself.": "更新方法：打开新下载的文件，再把 QuestionMe 拖进“应用程序”文件夹。其余部分应用会自动更新。",
@@ -186,15 +186,15 @@ let ZH: [String: String] = [
     "Uninstall…": "卸载…",
     "Until I resume": "直到我恢复",
     "Updates": "更新",
-    "Version {version} is out.": "{version} 版已发布。",
-    "Watches, the morning digest and scheduled reviews run from it.": "关注、晨报和定时评审都靠它运行。",
+    "Version {version} is out.": "新版本 {version} 已发布。",
+    "Watches, the morning digest and scheduled reviews run from it.": "关注、晨报和定时评审都靠它（调度程序）运行。",
     "What QuestionMe costs": "QuestionMe 的花费",
     "What a review and a month usually cost": "一次评审和一个月通常花多少",
     "What may it do on its own?": "它可以自己做哪些事？",
     "Which AI model should ask the questions?": "由哪个 AI 模型来提问？",
     "While paused, nothing runs on a schedule, so nothing is spent in the background. Reviews you start still run.": "暂停期间，不会按计划运行任何任务，后台不产生花费。你自己发起的评审仍会运行。",
     "Without its prices, QuestionMe counts every call at the highest rate, and most review steps would go over the per-call limit. Find them on the service's pricing page.": "没有价格时，QuestionMe 会按最高费率计算每次调用，大多数评审步骤都会超过每次调用的上限。价格见该服务的价格页面。",
-    "Work in the background": "在后台工作",
+    "Work in the background": "在后台运行",
     "You have the newest version.": "你用的已经是最新版本。",
     "Your data": "你的数据",
     "Your data folder and the keys in your keychain stay, so you can come back. The docs say how to delete them too.": "你的数据文件夹和钥匙串里的密钥会保留，方便以后回来。如何一并删除，请看文档。",
@@ -218,4 +218,5 @@ let ZH: [String: String] = [
     "Sign in": "登录",
     "Sign in to Mingstreet": "登录 Mingstreet",
     "Your browser opens to sign in; come back here when it says you are signed in.": "浏览器会打开登录页面；看到已登录的提示后，再回到这里。",
+    "Each fix is written as a command for Terminal. Most have a button in these settings instead: the model and key under Model, the limits under Costs, background work, Claude and the exams under Background.": "每条修复方法都写成终端命令。其中大多数在这些设置里也有对应按钮：模型和密钥在“模型”，上限在“花费”，后台任务、Claude 和能力测验在“后台”。",
 ]

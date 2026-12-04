@@ -94,6 +94,7 @@ def test_full_report_lists_providers_but_never_a_key(monkeypatch: pytest.MonkeyP
     assert data["mingstreet"] == {"offered": False, "connected": False, "signed_in": None}
     assert data["step_models"] == []
     assert set(data["exams"]) == {"questions_to_take", "packs_to_take", "estimated_usd"}
+    assert data["exams_running"] is False
 
 
 def test_exam_estimate_uses_the_models_price() -> None:
@@ -209,3 +210,13 @@ def test_sign_in_opens_the_browser_then_checks_the_connection(
     assert out.exit_code == 0, out.output
     assert calls == ["sign_in", "check"]
     assert "Mingstreet: connected (data 2 hours old)." in out.output
+
+
+def test_running_exams_show_in_the_report() -> None:
+    from questionme.config.paths import data_dir
+    from questionme.exams.running import exams_lock
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    with exams_lock(data_dir()):
+        assert state()["exams_running"] is True  # the short report the menu bar reads
+    assert state()["exams_running"] is False

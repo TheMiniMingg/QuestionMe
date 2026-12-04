@@ -213,7 +213,7 @@ struct StatusStrip: View {
                 Label(pause, systemImage: "pause.circle").foregroundStyle(.orange)
             }
             Spacer()
-            if model.examsStarted {
+            if model.examsRunning {
                 Label(tr("Exams running in the background"), systemImage: "graduationcap")
                     .foregroundStyle(.secondary)
             }

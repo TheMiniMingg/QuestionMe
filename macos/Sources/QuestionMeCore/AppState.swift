@@ -19,6 +19,8 @@ public struct AppState: Decodable, Equatable, Sendable {
     public var waiting: Waiting?
     public var pause: PauseState?
     public var spend: Spend?
+    /// An exam run holds its lock now (started by the app, setup or a terminal).
+    public var examsRunning: Bool?
     // --full
     public var stepModels: [StepModel]?
     public var providers: [Provider]?

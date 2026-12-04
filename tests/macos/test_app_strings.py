@@ -72,6 +72,15 @@ def test_chinese_uses_the_house_terms() -> None:
             assert "能力测验" in chinese or "测验" in chinese, (english, chinese)
         if "spend limit" in english.lower():
             assert "花费上限" in chinese, (english, chinese)
+        # The same words as the command line's own Chinese (src/questionme/i18n/zh_cn.py).
+        assert "提供商" not in chinese, ("provider is 服务商", english, chinese)
+        if "provider" in english.lower():
+            assert "服务商" in chinese, (english, chinese)
+        if "token" in english.lower() or "price" in english.lower():
+            for odd in ("读入", "写出"):
+                assert odd not in chinese, ("tokens are 输入 / 输出", english, chinese)
+        if "review" in english.lower() and "preview" not in english.lower():
+            assert "评审" in chinese, (english, chinese)
 
 
 NAMES = re.compile(r"questionme [a-z-]+|QuestionMe|Claude Code|Anthropic|OpenAI")

@@ -118,6 +118,9 @@ final class AppModel: ObservableObject {
         }
         phase = report.isConfigured ? .ready : .setup
         startTimer()
+        // Start the questions page now: its first start on a new Mac can take a while, and
+        // during setup that happens while you type.
+        if let command { page.start(command: command, environment: runner.environment) }
     }
 
 
@@ -304,6 +307,10 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Shown everywhere
+
+    /// Exams are running: started from this app, or found running (setup, a terminal, or
+    /// this app before it was reopened).
+    var examsRunning: Bool { examsStarted || state?.examsRunning == true }
 
     var waitingLine: String {
         let n = state?.openQuestions ?? 0
