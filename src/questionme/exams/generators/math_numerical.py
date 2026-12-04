@@ -765,7 +765,7 @@ def density_check(ctx: GenContext) -> ItemDraft:
         answers=[
             number(
                 "density_integral",
-                out["density_integral"],
+                out["interior_mass"],
                 rel_tol=0.01,
                 abs_tol=0.002,
                 describe="probability mass between the outer slope midpoints",

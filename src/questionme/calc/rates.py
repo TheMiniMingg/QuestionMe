@@ -95,7 +95,11 @@ class BondInput(CalcInput):
     years_to_maturity: float = Field(gt=0, le=100)
     frequency: int = Field(default=2, ge=1, le=12, description="Coupons per year")
     yield_to_maturity: float | None = Field(default=None, ge=-0.5, le=5)
-    price: float | None = Field(default=None, gt=0, description="Clean price, to solve for yield")
+    price: float | None = Field(
+        default=None,
+        gt=0,
+        description="Clean (quoted) price, to solve for yield; accrued interest is added first",
+    )
     shocks_bp: list[float] = Field(
         default_factory=lambda: [-200.0, -100.0, 100.0, 200.0],
         max_length=50,
@@ -118,6 +122,12 @@ class ShockRow(CalcRecord):
 
 class BondOutput(CalcOutput):
     price: float
+    """Full (dirty) price: the cash flows discounted at the yield. Durations use it."""
+    clean_price: float
+    """Full price minus accrued interest: the quoted price."""
+    accrued_interest: float
+    """Coupon earned since the last coupon date, when maturity is not a whole number of
+    coupon periods away (straight-line, no day count)."""
     yield_to_maturity: float
     macaulay_duration: float
     modified_duration: float
@@ -151,19 +161,26 @@ def _bond_price(cfs: list[tuple[float, float]], y: float, f: int) -> float:
 def bond_analytics(inputs: BondInput) -> BondOutput:
     """Bond price or yield, duration, convexity and DV01 (compounding at the coupon frequency).
 
-    Uses a simple cash-flow schedule from today (no accrued interest or day counts).
+    Uses a simple cash-flow schedule from today, with straight-line accrued interest and no
+    day counts. A given price is the clean (quoted) price; accrued interest is added before
+    solving for the yield, since the cash flows price the full amount a buyer pays.
     """
     from scipy.optimize import brentq
 
     i = inputs
     cfs = _bond_cfs(i)
     f = i.frequency
+    # Share of the current coupon period already elapsed: the first coupon is cfs[0][0]
+    # years away, a whole period is 1 / f.
+    elapsed = max(0.0, 1.0 - cfs[0][0] * f)
+    accrued = i.face * i.coupon_rate / f * elapsed
     if i.yield_to_maturity is None and i.price is None:
         raise CalcError("give yield_to_maturity or price")
     if i.yield_to_maturity is not None:
         y = i.yield_to_maturity
     else:
-        y = float(brentq(lambda yy: _bond_price(cfs, yy, f) - i.price, -0.99 * f, 5.0))  # type: ignore[arg-type,operator]
+        full = i.price + accrued  # type: ignore[operator]
+        y = float(brentq(lambda yy: _bond_price(cfs, yy, f) - full, -0.99 * f, 5.0))  # type: ignore[arg-type]
     p = _bond_price(cfs, y, f)
     mac = sum(t * cf / (1 + y / f) ** (f * t) for t, cf in cfs) / p
     mod = mac / (1 + y / f)
@@ -194,6 +211,8 @@ def bond_analytics(inputs: BondInput) -> BondOutput:
         shocks=rows,
         approximation_error_share=big.first_order_error_share if big else None,
         price=p,
+        clean_price=p - accrued,
+        accrued_interest=accrued,
         yield_to_maturity=y,
         macaulay_duration=mac,
         modified_duration=mod,

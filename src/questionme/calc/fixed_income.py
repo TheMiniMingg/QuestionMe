@@ -1,8 +1,8 @@
 """Curve risk, callable bonds, carry, bond funds, credit and capital structure.
 
 Calculations behind the fixed income pack (domain 15). Rates use continuously compounded
-zero rates unless a field says otherwise; cash-flow schedules start today with no accrued
-interest or day counts (the same simplification as ``rates.bond_analytics``).
+zero rates unless a field says otherwise; cash-flow schedules start today with no day
+counts, and every price here is a full price (it includes accrued interest).
 
 References: Tuckman and Serrat, *Fixed Income Securities* (key rates, carry and roll-down);
 Ho (1992) for key rate durations; Ho and Lee (1986) and Hull, *Options, Futures, and Other

@@ -53,6 +53,32 @@ def test_black_scholes_greeks_match_finite_differences(kind: str) -> None:
     assert g.rho == pytest.approx((price(rate=0.03 + h) - price(rate=0.03 - h)) / (2 * h), rel=1e-4)
 
 
+@pytest.mark.parametrize("kind", ["call", "put"])
+@pytest.mark.parametrize(("rate", "q"), [(0.0, 0.0), (0.04, 0.04), (0.03, 0.05)])
+def test_black_scholes_rho_when_carry_is_zero_or_negative(kind: str, rate: float, q: float) -> None:
+    # Focused audit: rho used the futures formula (-t x price) whenever r == q, which gave a
+    # call the wrong sign. Rho is d price / d r with the dividend yield held fixed.
+    base = {"spot": 100, "strike": 100, "time_to_expiry": 0.5, "vol": 0.25,
+            "dividend_yield": q, "option_type": kind}  # fmt: skip
+    g = run("options.black_scholes", **base, rate=rate)
+    h = 1e-4
+    up = run("options.black_scholes", **base, rate=rate + h).price
+    dn = run("options.black_scholes", **base, rate=rate - h).price
+    assert g.rho == pytest.approx((up - dn) / (2 * h), rel=1e-5)
+    assert (g.rho > 0) == (kind == "call")
+
+
+@pytest.mark.parametrize("kind", ["call", "put"])
+def test_black76_rho_is_minus_t_times_price(kind: str) -> None:
+    base = {"forward": 100, "strike": 95, "time_to_expiry": 0.5, "vol": 0.25, "option_type": kind}
+    g = run("options.black76", **base, rate=0.04)
+    h = 1e-4
+    up = run("options.black76", **base, rate=0.04 + h).price
+    dn = run("options.black76", **base, rate=0.04 - h).price
+    assert g.rho == pytest.approx((up - dn) / (2 * h), rel=1e-5)
+    assert g.rho == pytest.approx(-0.5 * g.price, rel=1e-12)
+
+
 def test_put_call_parity_with_dividend_yield() -> None:
     base = {"spot": 100, "strike": 110, "time_to_expiry": 1.0, "rate": 0.05, "vol": 0.25,
             "dividend_yield": 0.02}  # fmt: skip
@@ -144,6 +170,34 @@ def test_implied_density_recovers_lognormal() -> None:
             k * sd * math.sqrt(2 * math.pi)
         )
         assert p.density == pytest.approx(true, abs=2e-5)
+
+
+def test_implied_density_mass_counts_the_tails() -> None:
+    # Focused audit: density_integral was the mass between the outer strikes only, so the
+    # FIN-MN-013 check (|integral - 1| > 0.01) fired on every clean chain that does not span
+    # the whole distribution. The tails are priced by the outer slopes and count.
+    s, t, r, v = 100.0, 0.25, 0.03, 0.3
+    strikes = [80.0 + 2.5 * k for k in range(17)]  # 80 to 120: about +/-1.5 sd
+    calls = [
+        run("options.black_scholes", spot=s, strike=k, time_to_expiry=t, rate=r, vol=v,
+            option_type="call").price
+        for k in strikes
+    ]  # fmt: skip
+    out = run("options.implied_density", strikes=strikes, call_prices=calls, time_to_expiry=t,
+              rate=r)  # fmt: skip
+    assert out.interior_mass < 0.9
+    assert out.prob_below_range > 0.02
+    assert out.prob_above_range > 0.02
+    assert out.density_integral == pytest.approx(1.0, abs=1e-9)
+    assert any("outside the quoted strikes" in w for w in out.warnings)
+    # A first slope steeper than -e^(-rT) breaks the vertical-spread bound: the lower tail
+    # comes out negative and the mass of the implied distribution is no longer 1.
+    bad = [calls[0] + 1.0, *calls[1:]]
+    out = run("options.implied_density", strikes=strikes, call_prices=bad, time_to_expiry=t,
+              rate=r)  # fmt: skip
+    assert out.prob_below_range < 0
+    assert out.density_integral > 1.01
+    assert out.total_probability == pytest.approx(1.0, abs=1e-9)
 
 
 def test_no_arbitrage_flags_planted_butterfly() -> None:
@@ -511,3 +565,21 @@ def test_drawdown_refuses_levels_sent_as_returns() -> None:
     assert as_equity.model_dump()["max_drawdown"] == pytest.approx(1 - 0.9 / 1.05)
     as_returns = dd({"values": [0.02, -0.05, 0.08]})
     assert as_returns.model_dump()["max_drawdown"] == pytest.approx(0.05)
+
+
+def test_bond_yield_from_a_clean_price_between_coupons() -> None:
+    # Focused audit: a price given between coupon dates was solved as if it were the full
+    # price, so a quoted (clean) price gave the wrong yield. At 2.25 years the next
+    # semi-annual coupon is 0.25 years away, so half the period has passed: accrued is half
+    # of the 3.00 coupon, 1.5 per 100.
+    full = run("rates.bond_analytics", coupon_rate=0.06, years_to_maturity=2.25,
+               yield_to_maturity=0.05)  # fmt: skip
+    assert full.accrued_interest == pytest.approx(1.5)
+    assert full.clean_price == pytest.approx(full.price - 1.5)
+    back = run("rates.bond_analytics", coupon_rate=0.06, years_to_maturity=2.25,
+               price=full.clean_price)  # fmt: skip
+    assert back.yield_to_maturity == pytest.approx(0.05, abs=1e-10)
+    # On a coupon date there is nothing accrued and clean equals full.
+    on = run("rates.bond_analytics", coupon_rate=0.06, years_to_maturity=2, price=101.0)
+    assert on.accrued_interest == 0.0
+    assert on.price == pytest.approx(101.0)
