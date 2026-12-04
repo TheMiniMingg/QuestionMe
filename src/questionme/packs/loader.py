@@ -46,7 +46,10 @@ SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 PACK_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 SOURCE_KEY = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
-CITATION = re.compile(r"\[@([a-z0-9][a-z0-9-]*)\]")
+#: ``[@key]``, or ``[@key, locator]`` to point at a chapter, section, table or page.
+CITATION = re.compile(r"\[@([a-z0-9][a-z0-9-]*)(?:,[^\]\n]+)?\]")
+#: How a trigger's ``basis`` marks a threshold that no source gives (a judgement call).
+DESIGN_CHOICE = "Design choice:"
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 SEVERITIES = ("critical", "high", "medium", "low")
@@ -189,6 +192,14 @@ class Check:
     knowledge: tuple[str, ...]
     sources: tuple[str, ...]
     fixtures: tuple[Fixture, ...]
+    trigger_basis: str = ""
+    """Where the trigger's thresholds come from: cites [@key] sources, or starts with
+    "Design choice:" and gives the reasoning. Empty when the check does not say yet."""
+
+    @property
+    def basis_citations(self) -> frozenset[str]:
+        """Source keys the trigger's basis cites."""
+        return frozenset(CITATION.findall(self.trigger_basis))
 
     @property
     def categories(self) -> list[QuestionCategory]:
@@ -515,6 +526,14 @@ def _load_check(
     tr = raw.get("trigger", {})
     expr_src = _str(tr, "expr", f"{where} trigger", problems)
     trigger_text = _str(tr, "text", f"{where} trigger", problems)
+    basis = ""
+    if "basis" in tr:
+        basis = _str(tr, "basis", f"{where} trigger", problems)
+        if basis and not CITATION.search(basis) and not basis.startswith(DESIGN_CHOICE):
+            problems.append(
+                f"{where}: trigger.basis must cite a [@source] for its thresholds or start"
+                f" with {DESIGN_CHOICE!r}"
+            )
     expr: Expression | None = None
     if expr_src:
         try:
@@ -634,6 +653,7 @@ def _load_check(
         knowledge=kn,
         sources=srcs,
         fixtures=tuple(fixtures),
+        trigger_basis=basis,
     )
 
 
@@ -728,6 +748,8 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
         for key in c.sources:
             if key not in all_sources:
                 problems.append(f"checks/{cf.name}: cites unknown source {key!r}")
+        for key in sorted(c.basis_citations - all_sources.keys()):
+            problems.append(f"checks/{cf.name}: trigger.basis cites unknown source [@{key}]")
         checks.append(c)
     exam = _load_exam(root / "exam" / "spec.toml", problems)
 
@@ -735,7 +757,7 @@ def load_pack(path: Path | str, known_sources: Mapping[str, Source] | None = Non
     for d in docs:
         cited |= d.citations
     for c in checks:
-        cited |= set(c.sources)
+        cited |= set(c.sources) | c.basis_citations
     for key in sorted(sources.keys() - cited):
         problems.append(f"sources.toml: source {key!r} is never cited")
 
