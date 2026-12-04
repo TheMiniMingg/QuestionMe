@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["linear_algebra"]
-sources = ["higham-2002-nearest-correlation", "golub-van-loan-2013"]
+sources = ["higham-2002-nearest-correlation", "golub-van-loan-2013", "rebonato-jaeckel-2000"]
 
 [applies_when]
 text = "A covariance or correlation matrix feeds risk, an optimiser or a simulation, especially one assembled pairwise, from mixed windows, or edited by hand."
@@ -33,6 +33,7 @@ calcs = ["eigen_decomposition", "nearest_correlation"]
 [trigger]
 expr = "min_eigenvalue < -1e-08 and not repaired"
 text = "The matrix has a negative eigenvalue and is used without repair."
+basis = "A covariance or correlation matrix must be positive semi-definite, and invalid ones can be repaired [@golub-van-loan-2013] [@higham-2002-nearest-correlation] [@rebonato-jaeckel-2000]. Design choice: eigenvalues below -1e-08 count as negative, so floating-point round-off does not trigger."
 
 [finding]
 pattern = "The matrix has a negative eigenvalue ({min_eigenvalue}) and is used without repair, so some portfolio has negative variance under it."

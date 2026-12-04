@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["distributions_and_calibration", "samples_and_dependence"]
-sources = ["kelly-1956", "thorp-2006"]
+sources = ["kelly-1956", "thorp-2006", "maclean-ziemba-blazenko-1992"]
 
 [applies_when]
 text = "Position size is derived from an estimated edge or win probability (Kelly-style sizing, confidence-weighted sizing)."
@@ -33,6 +33,7 @@ calcs = ["edge_interval", "kelly_fraction"]
 [trigger]
 expr = "sized_from_point_estimate and edge_lower_bound <= 0"
 text = "Size comes from the point estimate while the edge could plausibly be zero or negative."
+basis = "Kelly sizing from an overestimated edge overbets, and practitioners scale down for estimation error [@thorp-2006] [@maclean-ziemba-blazenko-1992]; an edge interval whose lower bound is at or below 0 means a zero edge is plausible."
 
 [finding]
 pattern = "Size comes from the point estimate of edge, while the edge's 95% interval reaches {edge_lower_bound}."

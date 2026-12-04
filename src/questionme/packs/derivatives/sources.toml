@@ -213,3 +213,83 @@ authors = ["Steven L. Heston"]
 year = 1993
 title = "A closed-form solution for options with stochastic volatility with applications to bond and currency options"
 venue = "Review of Financial Studies 6(2): 327-343"
+
+[[source]]
+key = "jackwerth-2000"
+kind = "paper"
+authors = ["Jens Carsten Jackwerth"]
+year = 2000
+title = "Recovering risk aversion from option prices and realized returns"
+venue = "Review of Financial Studies 13(2): 433-451"
+
+[[source]]
+key = "natenberg-2015"
+kind = "book"
+authors = ["Sheldon Natenberg"]
+year = 2015
+title = "Option Volatility and Pricing: Advanced Trading Strategies and Techniques (2nd edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "occ-rules"
+kind = "exchange"
+year = 2026
+title = "OCC By-Laws and Rules (Rule 805: expiration date exercise procedure, exercise by exception)"
+venue = "The Options Clearing Corporation"
+url = "https://www.theocc.com/company-information/documents-and-archives/by-laws-and-rules"
+
+[[source]]
+key = "boyle-vorst-1992"
+kind = "paper"
+authors = ["Phelim P. Boyle", "Ton Vorst"]
+year = 1992
+title = "Option replication in discrete time with transaction costs"
+venue = "Journal of Finance 47(1): 271-293"
+
+[[source]]
+key = "ederington-1979"
+kind = "paper"
+authors = ["Louis H. Ederington"]
+year = 1979
+title = "The hedging performance of the new futures markets"
+venue = "Journal of Finance 34(1): 157-170"
+
+[[source]]
+key = "oldfield-rogalski-1980"
+kind = "paper"
+authors = ["George S. Oldfield", "Richard J. Rogalski"]
+year = 1980
+title = "A theory of common stock returns over trading and non-trading periods"
+venue = "Journal of Finance 35(3): 729-751"
+
+[[source]]
+key = "corrado-miller-1996"
+kind = "paper"
+authors = ["Charles J. Corrado", "Thomas W. Miller"]
+year = 1996
+title = "A note on a simple, accurate formula to compute implied standard deviations"
+venue = "Journal of Banking and Finance 20(3): 595-603"
+
+[[source]]
+key = "cont-tankov-2004"
+kind = "book"
+authors = ["Rama Cont", "Peter Tankov"]
+year = 2004
+title = "Financial Modelling with Jump Processes"
+venue = "Chapman and Hall/CRC"
+
+[[source]]
+key = "gatheral-2006"
+kind = "book"
+authors = ["Jim Gatheral"]
+year = 2006
+title = "The Volatility Surface: A Practitioner's Guide"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "finra-rn-10-36"
+kind = "regulator"
+year = 2010
+title = "Regulatory Notice 10-36: Exercise cut-off time for expiring options on days with a modified close"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/10-36"

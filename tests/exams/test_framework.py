@@ -252,7 +252,7 @@ def test_run_against_the_mock_provider(tmp_path: Path) -> None:
     assert run.result.passed
     assert run.result.items_correct == 6
     assert run.result.model == "mock-1.0.0"
-    assert run.result.pack_ref == "core_reasoning@0.1.0"
+    assert run.result.pack_ref == load_pack(CORE).ref
     assert len(run.result.cost_record_ids) == 6
 
     blank = asyncio.run(run_exam(exam, MockProvider(), "mock", seed=7))

@@ -39,6 +39,7 @@ calcs = ["implied_event_move", "ex_event_iv", "scenario_grid"]
 [trigger]
 expr = "long_premium and event_before_expiry and not post_event_iv_modelled"
 text = "The position pays for event volatility, and its P/L estimate assumes implied volatility stays where it is."
+basis = "Implied volatility rises into scheduled earnings and falls after them [@patell-wolfson-1979] [@dubinsky-et-al-2019]."
 
 [finding]
 pattern = "This position is long premium through a scheduled event, and its expected P/L keeps today's implied volatility; the move needed to break even after the volatility drop is in the evidence."

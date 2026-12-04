@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "data_quality"
 knowledge = ["monitoring_and_freshness"]
-sources = ["wang-strong-1996", "polyzotis-et-al-2019"]
+sources = ["wang-strong-1996", "polyzotis-et-al-2019", "batini-et-al-2009"]
 
 [applies_when]
 text = "A display, report or downstream job shows values that may be carried forward from an earlier fetch or a cache."
@@ -32,6 +32,7 @@ calcs = ["carried_value_scan"]
 [trigger]
 expr = "carried_value_share > 0 and not as_of_per_value"
 text = "Some values are carried forward and the display shows only the latest fetch time."
+basis = "Timeliness is part of data quality and values need their own as-of time [@wang-strong-1996] [@batini-et-al-2009]; any carried value shown without one misleads."
 
 [finding]
 pattern = "{carried_value_share} of displayed values are carried from earlier runs while the page shows only the latest fetch time; each stale value and its real as-of time are in the evidence."

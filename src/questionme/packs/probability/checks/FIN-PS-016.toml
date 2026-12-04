@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["inference_and_regression"]
-sources = ["peduzzi-et-al-1996", "harrell-2015"]
+sources = ["peduzzi-et-al-1996", "harrell-2015", "vittinghoff-mcculloch-2007"]
 
 [applies_when]
 text = "A logistic regression or similar classifier predicts a rare outcome (a gap, a big move, a fill, a default) from several predictors."
@@ -39,6 +39,7 @@ calcs = ["logistic_fit", "cross_validation"]
 [trigger]
 expr = "events / predictors < 10 and not validated_out_of_sample"
 text = "Fewer than ten events per fitted parameter, and accuracy measured only on the fitting data."
+basis = "Peduzzi et al. found logistic estimates unreliable below about 10 events per predictor [@peduzzi-et-al-1996] [@harrell-2015]; later simulations find 5 to 9 often adequate [@vittinghoff-mcculloch-2007]. Design choice: keep 10 but clear the check when the model is validated out of sample."
 
 [finding]
 pattern = "The model fits {predictors} parameters on {events} events, under ten events per parameter, and its accuracy is reported only on the fitting data."

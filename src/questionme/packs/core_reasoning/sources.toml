@@ -61,3 +61,86 @@ authors = ["Philip E. Tetlock", "Dan Gardner"]
 year = 2015
 title = "Superforecasting: The Art and Science of Prediction"
 venue = "Crown"
+
+[[source]]
+key = "cia-2009-tradecraft-primer"
+kind = "guide"
+year = 2009
+title = "A Tradecraft Primer: Structured Analytic Techniques for Improving Intelligence Analysis"
+venue = "US Government, Center for the Study of Intelligence (public domain)"
+url = "https://www.cia.gov/resources/csi/books-monographs/a-tradecraft-primer"
+
+[[source]]
+key = "lord-lepper-preston-1984"
+kind = "paper"
+authors = ["Charles G. Lord", "Mark R. Lepper", "Elizabeth Preston"]
+year = 1984
+title = "Considering the opposite: A corrective strategy for social judgment"
+venue = "Journal of Personality and Social Psychology 47(6): 1231-1243"
+
+[[source]]
+key = "enke-2020-wysiati"
+kind = "paper"
+authors = ["Benjamin Enke"]
+year = 2020
+title = "What you see is all there is"
+venue = "Quarterly Journal of Economics 135(3): 1363-1398"
+
+[[source]]
+key = "flyvbjerg-2006-reference-class"
+kind = "paper"
+authors = ["Bent Flyvbjerg"]
+year = 2006
+title = "From Nobel Prize to project management: Getting risks right"
+venue = "Project Management Journal 37(3): 5-15"
+url = "https://arxiv.org/abs/1302.3642"
+
+[[source]]
+key = "buehler-griffin-ross-1994"
+kind = "paper"
+authors = ["Roger Buehler", "Dale Griffin", "Michael Ross"]
+year = 1994
+title = "Exploring the planning fallacy: Why people underestimate their task completion times"
+venue = "Journal of Personality and Social Psychology 67(3): 366-381"
+
+[[source]]
+key = "mitchell-russo-pennington-1989"
+kind = "paper"
+authors = ["Deborah J. Mitchell", "J. Edward Russo", "Nancy Pennington"]
+year = 1989
+title = "Back to the future: Temporal perspective in the explanation of events"
+venue = "Journal of Behavioral Decision Making 2(1): 25-38"
+
+[[source]]
+key = "iso-29119-4-2021"
+kind = "guide"
+year = 2021
+title = "ISO/IEC/IEEE 29119-4:2021 Software and systems engineering, Software testing, Part 4: Test techniques"
+venue = "ISO, IEC and IEEE"
+url = "https://www.iso.org/standard/79430.html"
+
+[[source]]
+key = "thornton-sep-popper"
+kind = "guide"
+authors = ["Stephen Thornton"]
+year = 2023
+title = "Karl Popper"
+venue = "Stanford Encyclopedia of Philosophy"
+url = "https://plato.stanford.edu/entries/popper/"
+
+[[source]]
+key = "kent-1964-estimative"
+kind = "paper"
+authors = ["Sherman Kent"]
+year = 1964
+title = "Words of estimative probability"
+venue = "Studies in Intelligence 8(4): 49-65"
+url = "https://www.cia.gov/resources/csi/studies-in-intelligence/archives/vol-8-no-4/words-of-estimative-probability"
+
+[[source]]
+key = "silver-2012-signal"
+kind = "book"
+authors = ["Nate Silver"]
+year = 2012
+title = "The Signal and the Noise: Why So Many Predictions Fail but Some Don't"
+venue = "Penguin Press"

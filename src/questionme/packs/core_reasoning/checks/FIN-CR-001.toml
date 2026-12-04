@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["assumptions"]
-sources = ["heuer-1999-psychology", "kahneman-2011-thinking"]
+sources = ["heuer-1999-psychology", "kahneman-2011-thinking", "cia-2009-tradecraft-primer"]
 
 [applies_when]
 text = "The target reaches a conclusion or decision that depends on one or more assumptions (a trade thesis, an engine rule, a research claim, a plan)."
@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "key_assumptions > key_assumptions_sourced"
 text = "At least one assumption that would flip the conclusion has no source, test or measurement behind it."
+basis = "Unsourced linchpin assumptions are the first thing a key-assumptions check examines [@heuer-1999-psychology] [@cia-2009-tradecraft-primer]. Design choice: one unsourced key assumption is enough to ask, because a linchpin carries the conclusion by definition."
 
 [finding]
 pattern = "{key_assumptions_sourced} of {key_assumptions} assumptions that would flip the conclusion are backed by a source, test or measurement; the tools could not verify the rest (listed in the evidence)."

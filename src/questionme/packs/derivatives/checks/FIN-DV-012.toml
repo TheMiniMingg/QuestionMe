@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "assumption"
 knowledge = ["hedging_and_replication"]
-sources = ["hull-2021"]
+sources = ["hull-2021", "ederington-1979"]
 
 [applies_when]
 text = "A position is hedged with another instrument (index or sector fund, futures, a related stock) rather than the underlying itself."
@@ -38,6 +38,7 @@ calcs = ["correlation", "min_variance_hedge_ratio"]
 [trigger]
 expr = "proxy_hedge and (return_correlation < 0.8 or not hedge_ratio_from_data)"
 text = "A proxy hedge with weak correlation, or sized one-for-one without estimating the ratio."
+basis = "A cross hedge leaves basis risk and the minimum-variance ratio comes from the data [@hull-2021] [@ederington-1979]. Design choice: a return correlation below 0.8 means the hedge removes under 64% of variance (0.8 squared), worth asking about."
 
 [finding]
 pattern = "The hedge uses another instrument with return correlation {return_correlation} to the exposure; the minimum-variance ratio and the variance it removes are in the evidence."

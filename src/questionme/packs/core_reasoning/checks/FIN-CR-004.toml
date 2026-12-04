@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "alternative"
 knowledge = ["assumptions"]
-sources = ["kahneman-lovallo-1993-timid", "heuer-1999-psychology"]
+sources = ["kahneman-lovallo-1993-timid", "heuer-1999-psychology", "flyvbjerg-2006-reference-class"]
 
 [applies_when]
 text = "The target is a decision to act (enter a trade, ship a rule change, adopt a model) rather than a description."
@@ -31,6 +31,7 @@ steps = [
 [trigger]
 expr = "alternatives_considered == 0 or not reference_class_checked"
 text = "The decision was not compared with any alternative, or with how similar past cases turned out."
+basis = "Inside-view plans without a reference class are systematically optimistic [@kahneman-lovallo-1993-timid] [@flyvbjerg-2006-reference-class], and analysis should weigh competing options [@heuer-1999-psychology]."
 
 [finding]
 pattern = "The decision is compared with {alternatives_considered} alternatives. Outside-view base rate checked: {reference_class_checked}."

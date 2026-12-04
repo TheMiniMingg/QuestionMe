@@ -148,3 +148,123 @@ year = 2026
 title = "NYSE holidays and trading hours"
 venue = "New York Stock Exchange"
 url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "kissell-2013"
+kind = "book"
+authors = ["Robert Kissell"]
+year = 2013
+title = "The Science of Algorithmic Trading and Portfolio Management"
+venue = "Academic Press"
+
+[[source]]
+key = "cartea-jaimungal-penalva-2015"
+kind = "book"
+authors = ["Alvaro Cartea", "Sebastian Jaimungal", "Jose Penalva"]
+year = 2015
+title = "Algorithmic and High-Frequency Trading"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "chan-chung-johnson-1995"
+kind = "paper"
+authors = ["Kalok Chan", "Y. Peter Chung", "Herb Johnson"]
+year = 1995
+title = "The intraday behavior of bid-ask spreads for NYSE stocks and CBOE options"
+venue = "Journal of Financial and Quantitative Analysis 30(3): 329-346"
+
+[[source]]
+key = "nyse-mwcb-faq"
+kind = "exchange"
+year = 2026
+title = "Market-Wide Circuit Breakers FAQ (NYSE Rule 7.12)"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/publicdocs/nyse/NYSE_MWCB_FAQ.pdf"
+
+[[source]]
+key = "luld-plan"
+kind = "regulator"
+year = 2026
+title = "Plan to Address Extraordinary Market Volatility (Limit Up-Limit Down Plan)"
+venue = "National market system plan approved by the SEC"
+url = "https://luldplan.com/"
+
+[[source]]
+key = "cboe-hours-holidays"
+kind = "exchange"
+year = 2026
+title = "U.S. options hours and holidays, including early-close sessions"
+venue = "Cboe Global Markets"
+url = "https://www.cboe.com/about/hours/"
+
+[[source]]
+key = "nasdaq-holidays"
+kind = "exchange"
+year = 2026
+title = "Nasdaq Stock Market holiday schedule and early closes"
+venue = "Nasdaq"
+url = "https://www.nasdaqtrader.com/Trader.aspx?id=Calendar"
+
+[[source]]
+key = "hagstromer-norden-2013"
+kind = "paper"
+authors = ["Björn Hagströmer", "Lars Nordén"]
+year = 2013
+title = "The diversity of high-frequency traders"
+venue = "Journal of Financial Markets 16(4): 741-770"
+
+[[source]]
+key = "hirschey-2021"
+kind = "paper"
+authors = ["Nicholas Hirschey"]
+year = 2021
+title = "Do high-frequency traders anticipate buying and selling pressure?"
+venue = "Management Science 67(6): 3321-3345"
+
+[[source]]
+key = "foucault-kozhan-tham-2017"
+kind = "paper"
+authors = ["Thierry Foucault", "Roman Kozhan", "Wing Wah Tham"]
+year = 2017
+title = "Toxic arbitrage"
+venue = "Review of Financial Studies 30(4): 1053-1094"
+
+[[source]]
+key = "copeland-galai-1983"
+kind = "paper"
+authors = ["Thomas E. Copeland", "Dan Galai"]
+year = 1983
+title = "Information effects on the bid-ask spread"
+venue = "Journal of Finance 38(5): 1457-1469"
+
+[[source]]
+key = "sec-2021-staff-report-early-2021"
+kind = "regulator"
+year = 2021
+title = "Staff Report on Equity and Options Market Structure Conditions in Early 2021"
+venue = "US Securities and Exchange Commission"
+url = "https://www.sec.gov/files/staff-report-equity-options-market-struction-conditions-early-2021.pdf"
+
+[[source]]
+key = "finra-rn-21-23"
+kind = "regulator"
+year = 2021
+title = "Regulatory Notice 21-23: Best execution guidance for options, fixed income and payment for order flow"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/21-23"
+
+[[source]]
+key = "angel-harris-spatt-2015"
+kind = "paper"
+authors = ["James J. Angel", "Lawrence E. Harris", "Chester S. Spatt"]
+year = 2015
+title = "Equity trading in the 21st century: An update"
+venue = "Quarterly Journal of Finance 5(1): 1550002"
+
+[[source]]
+key = "nyse-auctions"
+kind = "exchange"
+year = 2026
+title = "NYSE opening and closing auctions"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/trade/auctions"

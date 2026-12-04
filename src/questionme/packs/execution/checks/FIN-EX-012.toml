@@ -32,6 +32,7 @@ calcs = ["fill_rule_sensitivity"]
 [trigger]
 expr = "fills_on_touch and not queue_or_trade_through_modelled"
 text = "Resting orders fill whenever the price touches them, as if first in the queue."
+basis = "Resting orders fill only after the queue ahead of them, and fills on a touch are biased toward adverse moves [@harris-2003] [@hasbrouck-2007] [@budish-cramton-shim-2015]."
 
 [finding]
 pattern = "The simulator fills resting orders on touch with no queue; results with fills only on trade-through are in the evidence."

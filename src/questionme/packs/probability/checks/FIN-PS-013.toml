@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["time_series"]
-sources = ["engle-granger-1987", "gatev-goetzmann-rouwenhorst-2006"]
+sources = ["engle-granger-1987", "gatev-goetzmann-rouwenhorst-2006", "do-faff-2010"]
 
 [applies_when]
 text = "A pairs, spread or mean-reversion trade relies on a spread returning to its average."
@@ -39,6 +39,7 @@ calcs = ["engle_granger_test", "half_life"]
 [trigger]
 expr = "coint_pvalue_recent > 0.10 or half_life_days > max_holding_days"
 text = "The spread no longer tests as mean-reverting on recent data, or it reverts more slowly than the rule holds positions."
+basis = "Cointegration can break and pairs profits decline over time [@gatev-goetzmann-rouwenhorst-2006] [@do-faff-2010] [@engle-granger-1987]. Design choice: recent cointegration p-value above 0.10, or a half-life longer than the maximum holding period."
 
 [finding]
 pattern = "Recent-window cointegration p-value: {coint_pvalue_recent}. Half-life of reversion (trading days): {half_life_days}; holding limit (trading days): {max_holding_days}."

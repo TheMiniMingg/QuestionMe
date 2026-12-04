@@ -26,7 +26,7 @@ def problems(path: Path) -> list[str]:
 
 def test_copy_of_valid_pack_loads(tmp_path: Path) -> None:
     pack = load_pack(copy_core(tmp_path))
-    assert pack.ref == "core_reasoning@0.1.0"
+    assert pack.ref == load_pack(CORE).ref
     assert pack.check("FIN-CR-001").pack_id == "core_reasoning"
 
 

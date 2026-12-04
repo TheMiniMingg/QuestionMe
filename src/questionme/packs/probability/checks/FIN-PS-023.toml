@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["tail_risk"]
-sources = ["embrechts-kluppelberg-mikosch-1997", "mcneil-frey-embrechts-2015"]
+sources = ["embrechts-kluppelberg-mikosch-1997", "mcneil-frey-embrechts-2015", "coles-2001"]
 
 [applies_when]
 text = "A 99% or higher loss quantile, a worst case or a tail probability is estimated from historical data."
@@ -33,6 +33,7 @@ calcs = ["evt_pot_fit", "block_bootstrap"]
 [trigger]
 expr = "tail_observations < 10 or tail_estimate_ci_ratio > 1.5"
 text = "The tail figure rests on fewer than ten extremes, or its interval is very wide."
+basis = "Tail estimates rest on few observations and need wide intervals [@embrechts-kluppelberg-mikosch-1997] [@coles-2001]. Design choice: fewer than 10 tail observations, or a 90% bootstrap interval whose upper end is more than 1.5 times the estimate."
 
 [finding]
 pattern = "Observations beyond the tail estimate: {tail_observations}. Upper end of its bootstrap interval over the point estimate: {tail_estimate_ci_ratio}."

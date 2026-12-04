@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "assumption"
 knowledge = ["factors_and_premia"]
-sources = ["jensen-1968", "fama-french-1993", "carhart-1997", "fama-french-2015", "french-data-library"]
+sources = ["jensen-1968", "fama-french-1993", "carhart-1997", "fama-french-2015", "french-data-library", "hou-xue-zhang-2015", "harvey-liu-zhu-2016"]
 
 [applies_when]
 text = "A stock strategy's excess return is presented as skill or alpha."
@@ -33,6 +33,7 @@ calcs = ["factor_regression"]
 [trigger]
 expr = "not factor_regression_run or alpha_t_stat < 2.0"
 text = "Alpha was never tested against known factors, or the intercept is not significant once they are included."
+basis = "Alpha is the intercept after known factors [@jensen-1968] [@carhart-1997] [@fama-french-2015] [@hou-xue-zhang-2015]. A t-statistic of 2.0 is the conventional 5% level; Harvey, Liu and Zhu argue new factors need about 3.0 [@harvey-liu-zhu-2016], so this check is deliberately lenient."
 
 [finding]
 pattern = "After regressing on public factor returns, the intercept's t-statistic is {alpha_t_stat}; the loadings are in the evidence."

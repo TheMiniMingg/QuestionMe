@@ -39,6 +39,7 @@ calcs = ["monte_carlo_error"]
 [trigger]
 expr = "2 * mc_standard_error > abs(mc_estimate - decision_threshold)"
 text = "The decision threshold lies inside the estimate's 95% noise band."
+basis = "A Monte Carlo estimate has a CLT standard error, and about 2 standard errors is a 95% interval [@glasserman-2003] [@boyle-1977]; when that interval reaches the decision threshold the noise can flip the decision."
 
 [finding]
 pattern = "The simulated value {mc_estimate} has a standard error of {mc_standard_error}, so the threshold {decision_threshold} lies inside its 95% band."

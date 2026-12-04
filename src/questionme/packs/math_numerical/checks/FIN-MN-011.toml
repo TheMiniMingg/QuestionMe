@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["rates_and_time_value"]
-sources = ["hull-2021", "isda-2006-definitions"]
+sources = ["hull-2021", "isda-2006-definitions", "luenberger-2014"]
 
 [applies_when]
 text = "An interest rate, dividend yield or discount rate is fed into a pricing, discounting or carry calculation."
@@ -39,6 +39,7 @@ calcs = ["rate_conversion"]
 [trigger]
 expr = "quoted_convention != formula_convention and abs(value_gap_bps) > 1"
 text = "The rate's convention differs between source and formula, and the difference moves the value."
+basis = "The same rate means different values under different compounding and day-count conventions [@hull-2021] [@isda-2006-definitions] [@luenberger-2014]. Design choice: a value gap above 1 basis point."
 
 [finding]
 pattern = "The rate is quoted as {quoted_convention} but used as {formula_convention}; converting it correctly changes the value by {value_gap_bps} basis points."

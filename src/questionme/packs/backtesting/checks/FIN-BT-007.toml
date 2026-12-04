@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["universe_and_survivorship"]
-sources = ["lopez-de-prado-2018"]
+sources = ["lopez-de-prado-2018", "crsp-data-descriptions"]
 
 [applies_when]
 text = "A backtest filters or sizes by price level (minimum price, price bands, strike selection by price) over a period with splits or dividends."
@@ -33,6 +33,7 @@ calcs = ["unadjusted_filter_rerun"]
 [trigger]
 expr = "uses_price_level_rules and prices_back_adjusted"
 text = "Price-level rules run on prices adjusted for corporate actions that had not happened yet."
+basis = "Back-adjusted prices embed later corporate actions, so price-level rules on them use future information [@crsp-data-descriptions] [@lopez-de-prado-2018]."
 
 [finding]
 pattern = "Price-level rules run on back-adjusted prices; the names and dates that change on unadjusted prices are in the evidence."

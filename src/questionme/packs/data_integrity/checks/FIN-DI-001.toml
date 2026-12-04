@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "critical"
 kind = "data_quality"
 knowledge = ["monitoring_and_freshness"]
-sources = ["beyer-et-al-2016-sre", "polyzotis-et-al-2019", "sec-edgar-access"]
+sources = ["beyer-et-al-2016-sre", "polyzotis-et-al-2019", "sec-edgar-access", "limoncelli-et-al-2014", "wang-strong-1996"]
 
 [applies_when]
 text = "A system depends on a data feed, scraper, API or scheduled job whose output drives decisions or displays."
@@ -39,6 +39,7 @@ calcs = ["freshness_history"]
 [trigger]
 expr = "not freshness_check_exists or data_age_minutes > freshness_limit_minutes"
 text = "No freshness check exists, or the data is already older than its limit."
+basis = "Monitoring should alert on symptoms such as stale output [@beyer-et-al-2016-sre] [@limoncelli-et-al-2014], and timeliness is a core quality dimension [@wang-strong-1996]. The freshness limit is set per feed."
 
 [finding]
 pattern = "Freshness check exists: {freshness_check_exists}. The newest record is {data_age_minutes} minutes old against a {freshness_limit_minutes}-minute limit; past silent gaps are listed in the evidence."

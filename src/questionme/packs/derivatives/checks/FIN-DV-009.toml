@@ -39,6 +39,7 @@ calcs = ["assignment_scenario"]
 [trigger]
 expr = "multi_leg and short_leg_itm and not assignment_case_modelled"
 text = "A short leg is in the money and the risk view assumes the spread stays intact."
+basis = "Each short leg can be assigned separately, on any business day, leaving the spread broken [@occ-odd] [@hull-2021, Mechanics of options markets chapter]."
 
 [finding]
 pattern = "A short leg of this spread is in the money; the position after single-leg assignment (stock, remaining options and margin) is in the evidence."

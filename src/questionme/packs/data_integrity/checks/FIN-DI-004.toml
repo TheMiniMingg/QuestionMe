@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["versions_time_and_identity"]
-sources = ["python-zoneinfo", "nyse-hours-calendars"]
+sources = ["python-zoneinfo", "nyse-hours-calendars", "iana-tz"]
 
 [applies_when]
 text = "Code stores timestamps, joins data by time, or schedules work around market sessions."
@@ -32,6 +32,7 @@ calcs = ["calendar_replay"]
 [trigger]
 expr = "not timestamps_tz_aware or not uses_exchange_calendar"
 text = "Timestamps are naive or offset-based, or session logic ignores holidays and early closes."
+basis = "Naive timestamps are ambiguous across daylight saving, and exchanges have holidays and early closes [@python-zoneinfo] [@iana-tz] [@nyse-hours-calendars]."
 
 [finding]
 pattern = "Time-zone-aware timestamps: {timestamps_tz_aware}. Exchange calendar used: {uses_exchange_calendar}. Replays across a daylight-saving change, a holiday and an early close are in the evidence."

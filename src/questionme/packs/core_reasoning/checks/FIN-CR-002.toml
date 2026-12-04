@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["edge_cases"]
-sources = ["myers-2011-testing"]
+sources = ["myers-2011-testing", "iso-29119-4-2021"]
 
 [applies_when]
 text = "The target is code or a rule that takes numeric, date or list inputs with limits (zero, empty, at the strike, at the close, crossing zero)."
@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "boundary_cases_identified > boundary_cases_tested"
 text = "Some boundary or invalid-input cases have no test or recorded run."
+basis = "Faults cluster at boundaries and in invalid input classes [@myers-2011-testing] [@iso-29119-4-2021]. Design choice: any identified boundary case left untested is enough to ask."
 
 [finding]
 pattern = "{boundary_cases_tested} of {boundary_cases_identified} boundary cases are covered by a test or recorded run; sandbox results for the others are in the evidence."

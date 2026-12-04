@@ -4,7 +4,7 @@ version = "0.1.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["distributions_and_calibration"]
-sources = ["brier-1950"]
+sources = ["brier-1950", "murphy-1973"]
 
 [applies_when]
 text = "The target issues probabilities (probability of profit, odds, confidence scores) and some of those calls have resolved."
@@ -32,6 +32,7 @@ calcs = ["brier_score", "calibration_table"]
 [trigger]
 expr = "resolved_forecasts >= 20 and not calibration_checked"
 text = "Enough forecasts have resolved to check calibration, and nobody has."
+basis = "Probabilities have to be scored against outcomes to show calibration [@brier-1950] [@murphy-1973]. Design choice: 20 resolved forecasts is the minimum before the absence of a calibration check is worth asking about."
 
 [finding]
 pattern = "{resolved_forecasts} probability calls have resolved and were never scored; a Brier score and calibration table are in the evidence."
