@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any
 
 from questionme.calc import registry
@@ -77,7 +78,8 @@ def test_planning_shows_a_shortlist_of_schemas_and_names_the_rest() -> None:
     assert "backtest.cost_sensitivity" in shown  # named by the pack check
     assert len(shown) <= 1 + 12
     assert "options.black_scholes" not in shown
-    assert "- options.black_scholes:" in prompt  # still listed, by name and summary
+    # Still listed: unrelated ones by name only, grouped by module (understanding audit r2).
+    assert re.search(r"^- options: .*\bblack_scholes\b", prompt, re.MULTILINE)
 
 
 def test_a_calculation_tried_once_shows_its_schema_the_next_time() -> None:
@@ -99,7 +101,10 @@ def test_the_self_answer_check_lists_tools_without_schemas() -> None:
     (prompt,) = rec.prompts["self_answer"]
     assert len(prompt) < PROMPT_CEILING
     assert "input_schema" not in prompt
-    assert "- backtest.cost_sensitivity:" in prompt
+    # Listed: by name and summary when it relates to the question, else by name in its module.
+    assert "- backtest.cost_sensitivity:" in prompt or re.search(
+        r"^- backtest: .*\bcost_sensitivity\b", prompt, re.MULTILINE
+    )
 
 
 def test_the_full_catalog_is_still_available() -> None:

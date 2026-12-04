@@ -46,3 +46,27 @@ Left for later rounds: what the hypothesis step is shown of the packs (the first
 by load order, never the knowledge docs), the claim map in the investigate prompt, domain
 names that are near misses, connector freshness, exams and the self-answer gate, and a
 re-run of the eval cases end to end.
+
+## Round 2: what each step is shown about the target and the topic
+
+Baseline: round 1 (PR #90). Read every prompt of the MS-EVAL-010 replay for what the model
+was shown about the target's design and the topic, rather than the data.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | **The packs' knowledge never reached a review.** The 122 cited knowledge notes (about 215,000 characters) were used only to build exams. The steps that judge and ask about a concern never saw what the packs know about its topic, so, for example, a question about a put's chance of profit could not draw on the note that risk-neutral probabilities price claims but do not forecast real-world odds. | Judging and asking are shown up to 3 cited bullets on the concern's topic: a pack check's own notes, or, for the model's own concerns, its domains' notes sharing enough rare words with it (shown once per prompt; marked as general knowledge whose numbers may not be copied). |
+| 2 | High | **A domain name written a little differently was dropped silently.** "probability" or "execution" matched no domain, so every check of that domain was never offered and the domain could not be inspected. | Exact names, known short names ("options", "execution", "risk") and words that fit exactly one domain are accepted; ambiguous names are dropped and logged. |
+| 3 | Medium | **The known failure modes were the first 40 checks in load order.** With all packs on, core reasoning, derivatives, portfolio risk and own process filled the list; regimes, models and execution never appeared. | Each switched-on domain takes turns, most severe first; checks already proposed or judged not to apply are left out; the list says how many more there are. |
+| 4 | Medium | **Planning and judging never saw the map of the target.** The framer's claims (what the target does and where it says so) reached only select-checks and hypothesize, so the planner re-read sources to find where a behaviour lives, and the evaluator judged evidence without the design it belongs to. | Up to 8 claims that share the most words with the concern, each with its source, in investigate and evaluate. |
+| 5 | Medium | **Every planning call listed all 147 calculations with summaries** (about 27,000 characters, most unrelated), on top of 12 schemas: 29 investigate calls carried 1.3 million of the replay's 1.9 million prompt characters. The self-answer check did the same. | Schemas for 12 close matches (plus named and tried ones), summaries for the next 24, the rest by name grouped by module. A planning call's tool list went from about 39,000 to 19,000 characters. |
+| 6 | Low | **Checks already picked were offered again.** A check the model picked but the per-iteration cap cut was put back to select-checks next iteration: one more call (11,000 characters in the replay), and a second answer could drop it. | Picked checks wait for a place without asking again. |
+
+Own audit of the fix: the first version of finding 1 matched notes by any two shared
+words, and for the replay's engine-specific concerns it picked notes on sunk costs,
+Goodhart's law and regression to the mean. Notes now need at least three shared words
+whose rarity across all notes adds up (a fixed threshold set from the replay: notes on the
+concern's own topic scored 18 to 26, loose matches 9 to 13), so a concern with no topical
+note gets none. The common-word list used to match concerns to calculations, claims and
+notes grew from 23 to about 80 words.
+
+`PROMPT_VERSION` is `w6.6`. Tests: `tests/review/test_understanding_audit_r2.py`.

@@ -162,15 +162,27 @@ def build_engine(
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
     investigator = ToolInvestigator(client, toolbox, guidance=index.guidance)
     model_eval = ModelEvaluator(
-        client, investigator_notes=investigator.notes, language=config.question_language
+        client,
+        investigator_notes=investigator.notes,
+        language=config.question_language,
+        background=index.background if len(index) else None,
     )
     generators: list[HypothesisGenerator] = []
-    if len(index):
-        generators.append(PackCheckGenerator(index, client=client))
+    pack_checks = PackCheckGenerator(index, client=client) if len(index) else None
+    if pack_checks is not None:
+        generators.append(pack_checks)
     generators.append(
         ModelHypothesisGenerator(
             client,
-            knowledge=index.knowledge_digest if len(index) else None,
+            # Known failure modes, leaving out the checks already proposed and the ones the
+            # model judged not to apply to this target.
+            knowledge=(
+                lambda domains, proposed: index.knowledge_digest(
+                    domains, skip={*proposed, *pack_checks.declined}
+                )
+            )
+            if pack_checks is not None
+            else None,
             priorities=config.priorities,
         )
     )
@@ -200,6 +212,7 @@ def build_engine(
             priorities=config.priorities,
             check_categories=pack_eval.check_categories,
             language=config.question_language,
+            background=index.background if len(index) else None,
         ),
         meter=meter,
         toolbox=toolbox,
