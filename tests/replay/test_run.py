@@ -364,3 +364,21 @@ def test_user_judgements_override_automatic_matching() -> None:
 def test_defaults_still_cover_every_purpose() -> None:
     assert set(handlers([])) <= set(DEFAULTS)
     assert Actor.user().kind.value == "user"
+
+
+def test_a_replay_uses_the_users_priorities() -> None:
+    from questionme.config.priorities import Priority
+    from questionme.schemas import Severity
+
+    provider = ScriptedProvider(handlers([]))
+    trades = Priority(
+        name="Trade decisions", keywords=["put", "engine"], min_severity=Severity.CRITICAL
+    )
+    run = asyncio.run(
+        run_replay(case_input(), setup_for(provider, [FakeStreet()], priorities=[trades]))
+    )
+    assert run.status == ReviewStatus.DONE.value, run.error
+    [q] = run.questions
+    assert q.severity == Severity.CRITICAL.value
+    assert q.priorities == ["Trade decisions"]
+    assert all("Trade decisions (at least critical)" in p for p in provider.prompts("ask"))

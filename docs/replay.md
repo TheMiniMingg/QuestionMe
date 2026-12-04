@@ -81,6 +81,9 @@ it can rightly name forward dates such as an expiry. Write it as it stood at the
   as now and that later data is unavailable.
 - **No model-written code unless you ask.** Model-written calculations are offered only when
   `ReplaySetup.sandbox` is set; such code could read the real clock.
+- **Your priorities apply.** Pass `ReplaySetup.priorities` (your `settings.priorities`) and
+  the replayed review is told your priorities and raises the severity of questions that
+  touch them, as your real reviews do. Each `ReplayQuestion` lists the priorities it touches.
 
 Two things a replay cannot close off, so reports should be read with them in mind:
 
