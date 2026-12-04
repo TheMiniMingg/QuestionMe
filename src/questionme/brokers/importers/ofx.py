@@ -34,6 +34,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import AssetClass, Effect, FillEvent, Instrument, OptionRight, Side
+from questionme.i18n import N_
 
 _TOKEN = re.compile(r"<(/?)([A-Za-z0-9.]+)>([^<]*)")
 
@@ -197,12 +198,12 @@ _OTHER_TRANSACTIONS = (
 class OfxStatement(Importer):
     name = "ofx"
     broker = "ofx"
-    title = "OFX / QFX / QBO investment statement (most US brokers)"
-    how_to_export = (
+    title = N_("OFX / QFX / QBO investment statement (most US brokers)")
+    how_to_export = N_(
         "Look for 'Download for Quicken', 'Export to Quicken' or 'OFX' on your broker's "
         "history page and save the .ofx or .qfx file."
     )
-    verified = "The OFX 2.x specification's investment transaction and security list elements."
+    verified = N_("The OFX 2.x specification's investment transaction and security list elements.")
     suffixes = (".ofx", ".qfx", ".qbo")
 
     def sniff(self, sample: Sample) -> int:

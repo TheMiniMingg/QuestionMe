@@ -34,6 +34,7 @@ from questionme.brokers.parsing import (
     underlying_in_parens,
 )
 from questionme.brokers.schema import Effect, FillEvent, Instrument, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("Run Date", "Action", "Symbol", "Quantity")
 _OPTIONAL = (
@@ -143,12 +144,12 @@ def _add(out: FillBuilder, row: Row, options: ImportOptions) -> None:
 class FidelityCsv(Importer):
     name = "fidelity_csv"
     broker = "fidelity"
-    title = "Fidelity account history (CSV)"
-    how_to_export = (
+    title = N_("Fidelity account history (CSV)")
+    how_to_export = N_(
         "fidelity.com > Accounts & Trade > Activity & Orders > History: pick the range, then "
         "Download (Accounts_History.csv)."
     )
-    verified = (
+    verified = N_(
         "Column and action names from public descriptions of Fidelity's export (no official "
         "specification); check your first import with --dry-run."
     )

@@ -88,6 +88,7 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 "src/questionme/i18n/**" = ["RUF001", "RUF002", "RUF003"]
 "tests/i18n/**" = ["RUF001", "RUF002", "RUF003"]
 "tests/review/test_chinese_questions.py" = ["RUF001", "RUF002", "RUF003"]
+"tests/brokers/test_trades_chinese.py" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pyright]
 include = ["src", "tests"]

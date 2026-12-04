@@ -28,6 +28,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import Effect, FillEvent, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("TransactionDate", "TransactionType", "Symbol", "Quantity", "Price")
 _OPTIONAL = ("SecurityType", "Amount", "Commission", "Description")
@@ -85,9 +86,9 @@ def _add(out: FillBuilder, row: Row, options: ImportOptions) -> None:
 class EtradeCsv(Importer):
     name = "etrade_csv"
     broker = "etrade"
-    title = "E*TRADE transaction history (CSV)"
-    how_to_export = "etrade.com > Accounts > Transactions: pick the range, then Download (CSV)."
-    verified = (
+    title = N_("E*TRADE transaction history (CSV)")
+    how_to_export = N_("etrade.com > Accounts > Transactions: pick the range, then Download (CSV).")
+    verified = N_(
         "Column names from public descriptions of E*TRADE's download (no official "
         "specification); check your first import with --dry-run."
     )

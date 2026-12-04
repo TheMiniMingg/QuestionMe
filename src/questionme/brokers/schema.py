@@ -19,6 +19,7 @@ from typing import Any, Literal, Self
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
+from questionme.i18n import N_, tr, trc
 from questionme.schemas import QMModel
 
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9.\-/^=]{0,19}$")
@@ -166,6 +167,24 @@ class Instrument(QMModel):
             return f"{self.symbol} shares"
         return f"{self.symbol} ({self.asset_class.value})"
 
+    def shown(self) -> str:
+        """:meth:`describe` in the current language (``describe`` stays English for data)."""
+        if self.is_option:
+            assert self.right
+            assert self.strike
+            assert self.expiry
+            values = {
+                "symbol": self.symbol,
+                "expiry": self.expiry.isoformat(),
+                "strike": money(self.strike),
+            }
+            if self.right is OptionRight.CALL:
+                return tr("{symbol} {expiry} {strike} call", **values)
+            return tr("{symbol} {expiry} {strike} put", **values)
+        if self.asset_class is AssetClass.STOCK:
+            return tr("{symbol} shares", symbol=self.symbol)
+        return f"{self.symbol} ({self.asset_class.value})"
+
 
 class FillSource(QMModel):
     kind: Literal["file", "api", "mcp"]
@@ -223,6 +242,29 @@ class Fill(QMModel):
             else ""
         )
         return f"{verb} {plain(self.quantity)} {self.instrument.describe()}{price}"
+
+    def shown(self) -> str:
+        """:meth:`describe` in the current language (Chinese counts option contracts in 张)."""
+        values = {"quantity": plain(self.quantity), "instrument": self.instrument.shown()}
+        buy = self.side is Side.BUY
+        if self.event is FillEvent.EXPIRATION:
+            text = N_("expired {quantity} {instrument}")
+        elif self.event is FillEvent.ASSIGNMENT:
+            text = N_("assigned {quantity} {instrument}")
+        elif self.event is FillEvent.EXERCISE:
+            text = N_("exercised {quantity} {instrument}")
+        elif self.price is None:
+            text = (
+                N_("bought {quantity} {instrument}") if buy else N_("sold {quantity} {instrument}")
+            )
+        else:
+            values["price"] = money(self.price)
+            text = (
+                N_("bought {quantity} {instrument} at {price}")
+                if buy
+                else N_("sold {quantity} {instrument} at {price}")
+            )
+        return trc("option", text, **values) if self.instrument.is_option else tr(text, **values)
 
 
 def mask_account(value: str | None) -> str | None:

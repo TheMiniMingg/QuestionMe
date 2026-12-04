@@ -235,6 +235,11 @@ Tolerances and windows live in `settings.json` under `"trades": {"checks": {...}
 (`price_tolerance_pct`, `size_tolerance_pct`, `late_grace_minutes`, `match_before_hours`,
 `match_after_days`, `signal_hours`, `journal_hours`, `lookback_days`, `max_questions`).
 
+Questions are written in your `question-language` and the `questionme trades` commands and
+the doctor line follow your interface language (`questionme settings set language zh-CN`;
+[docs/display-and-language.md](display-and-language.md)). Times read `ET` or 美东时间, and
+every figure is the same in both languages.
+
 ## Scheduled
 
 The `trade_check` job runs at 12:45 and 16:45 ET on trading days: it syncs the sources you

@@ -28,6 +28,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import Effect, FillEvent, Side
+from questionme.i18n import N_
 
 _REQUIRED = ("Activity Date", "Instrument", "Trans Code", "Quantity", "Price")
 _OPTIONAL = ("Process Date", "Settle Date", "Description", "Amount")
@@ -81,12 +82,12 @@ def _add(out: FillBuilder, row: Row, options: ImportOptions) -> None:
 class RobinhoodCsv(Importer):
     name = "robinhood_csv"
     broker = "robinhood"
-    title = "Robinhood account activity report (CSV)"
-    how_to_export = (
+    title = N_("Robinhood account activity report (CSV)")
+    how_to_export = N_(
         "App: Account > Menu > Reports and statements > Reports > Generate new report, "
         "then download the CSV when it is ready."
     )
-    verified = (
+    verified = N_(
         "Column names and trans codes from public descriptions of the report (Robinhood "
         "publishes no column list); check your first import with --dry-run."
     )

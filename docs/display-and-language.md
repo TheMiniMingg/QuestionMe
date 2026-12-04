@@ -73,6 +73,10 @@ once.
   as they were written. English prompts are unchanged, so choosing English changes nothing.
   The text version of a chart, table or diagram is written in the question's language too.
   Findings from a topic pack's own checks quote the pack's wording, which is English.
+  The trade check ([docs/brokers.md](brokers.md)) uses no model: its questions are written
+  from fixed sentences in the `question-language`, with the same figures in both languages.
+  What your broker export or plan file says (a block reason, a skipped row) is quoted as
+  written.
 - QuestionMe's own checks on a question work on Chinese text too: numbers written in
   Chinese (百分之三十, 两倍, 五万美元) still have to come from evidence or a calculation,
   duplicates are recognised, vague groups ("多个模型", "一些交易") are sent back to be named,

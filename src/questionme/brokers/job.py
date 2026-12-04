@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from questionme.i18n import N_, labelled, list_sep, tr
 from questionme.schedule.cadence import daily
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import Job, JobContext, JobResult
@@ -31,20 +32,25 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
     settings = load_settings(ctx.base)
     trade = settings.trade_settings()
     if not trade.active_sources():
-        why = "trade reading is off" if not trade.enabled else "no trade source is on"
+        why = tr("trade reading is off") if not trade.enabled else tr("no trade source is on")
         return JobResult(status=JobRunStatus.SKIPPED, summary=why)
     runs = await service.sync(base=ctx.base, now=ctx.now, trade=trade)
     added = sum(r.added for r in runs)
     failed = {r.source for r in runs if r.error}
     for r in runs:
         if r.error:
-            ctx.notice(f"Could not read trades from {r.source}: {r.error}")
+            ctx.notice(
+                tr("Could not read trades from {source}: {error}", source=r.source, error=r.error)
+            )
         for w in r.warnings[:3]:
-            ctx.note(f"{r.source}: {w}")
+            ctx.note(labelled(r.source, w))
     if not trade.active_plans():
         return JobResult(
             status=JobRunStatus.SKIPPED,
-            summary=f"{added} new fill(s) read; no plan source is on, so nothing was compared",
+            summary=tr(
+                "{count} new fill(s) read; no plan source is on, so nothing was compared",
+                count=added,
+            ),
         )
     result = await service.check(
         ctx.store,
@@ -61,15 +67,20 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
     if report.asked:
         ctx.deliver_when_done(
             report.review_ids,
-            title="Trades that differ from their plans",
+            title=tr("Trades that differ from their plans"),
             max_questions=3,
             due_in=timedelta(minutes=5),
             details={"trade_check": True},
         )
-    summary = (
-        f"{added} new fill(s); {report.positions} position(s) checked against "
-        f"{', '.join(result.plan_sources) or 'no plans'}: {len(report.asked)} question(s) asked, "
-        f"{report.already_asked} already asked, {report.held} held for a later run"
+    summary = tr(
+        "{added} new fill(s); {positions} position(s) checked against {plans}: {asked} "
+        "question(s) asked, {already} already asked, {held} held for a later run",
+        added=added,
+        positions=report.positions,
+        plans=list_sep().join(result.plan_sources) or tr("no plans"),
+        asked=len(report.asked),
+        already=report.already_asked,
+        held=report.held,
     )
     return JobResult(
         summary=summary,
@@ -79,8 +90,10 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
 
 TRADE_CHECK = Job(
     name=JOB_NAME,
-    description="Read new trades from the broker sources you turned on and ask about trades "
-    "that differ from their plans. Skipped until you turn trade reading on.",
+    description=N_(
+        "Read new trades from the broker sources you turned on and ask about trades that differ "
+        "from their plans. Skipped until you turn trade reading on."
+    ),
     cadence=daily(*TIMES, tz=MARKET_TZ),
     run=run_trade_check,
     catch_up=timedelta(hours=6),

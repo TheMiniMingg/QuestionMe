@@ -46,6 +46,7 @@ from questionme.brokers.parsing import (
     to_decimal,
 )
 from questionme.brokers.schema import AssetClass, Effect, FillEvent, Instrument, OptionRight, Side
+from questionme.i18n import N_
 
 _ASSET = {
     "STK": AssetClass.STOCK,
@@ -213,12 +214,12 @@ def _add_row(
 class IbkrFlexXml(Importer):
     name = "ibkr_flex_xml"
     broker = "ibkr"
-    title = "Interactive Brokers Activity Flex Query (XML)"
-    how_to_export = (
+    title = N_("Interactive Brokers Activity Flex Query (XML)")
+    how_to_export = N_(
         "Client Portal > Performance & Reports > Flex Queries: an Activity Flex Query with the "
         "Trades section at Execution level, format XML. Run it and save the file."
     )
-    verified = "Flex Web Service and Flex Query documentation (interactivebrokers.com)."
+    verified = N_("Flex Web Service and Flex Query documentation (interactivebrokers.com).")
     suffixes = (".xml",)
 
     def sniff(self, sample: Sample) -> int:
@@ -271,11 +272,11 @@ _FLEX_CSV_OPTIONAL = (
 class IbkrFlexCsv(Importer):
     name = "ibkr_flex_csv"
     broker = "ibkr"
-    title = "Interactive Brokers Activity Flex Query (CSV)"
-    how_to_export = (
+    title = N_("Interactive Brokers Activity Flex Query (CSV)")
+    how_to_export = N_(
         "As for the XML Flex Query, with the format set to CSV (include column headers)."
     )
-    verified = "Flex Web Service and Flex Query documentation (interactivebrokers.com)."
+    verified = N_("Flex Web Service and Flex Query documentation (interactivebrokers.com).")
 
     def sniff(self, sample: Sample) -> int:
         score = header_score(sample, _FLEX_CSV_REQUIRED, _FLEX_CSV_OPTIONAL)
@@ -300,9 +301,11 @@ class IbkrFlexCsv(Importer):
 class IbkrStatementCsv(Importer):
     name = "ibkr_statement_csv"
     broker = "ibkr"
-    title = "Interactive Brokers Activity Statement (CSV)"
-    how_to_export = "Client Portal > Performance & Reports > Statements > Activity > Download CSV."
-    verified = "The Activity Statement's section layout (Trades,Header / Trades,Data rows)."
+    title = N_("Interactive Brokers Activity Statement (CSV)")
+    how_to_export = N_(
+        "Client Portal > Performance & Reports > Statements > Activity > Download CSV."
+    )
+    verified = N_("The Activity Statement's section layout (Trades,Header / Trades,Data rows).")
 
     def sniff(self, sample: Sample) -> int:
         return (

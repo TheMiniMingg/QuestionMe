@@ -2009,4 +2009,787 @@ MESSAGES: dict[str, str] = {
     "{name} takes a whole number": "{name} 需要一个整数",
     "{name} takes 0 to 500": "{name} 的取值范围是 0 到 500",
     "{name} takes a dollar amount such as 2.50": "{name} 需要一个美元金额，例如 2.50",
+    # Reading your broker trades (`questionme trades`), the trade check and its questions
+    "QuestionMe can see what was filled and what was planned, but not why the trade was made "
+    "this way; only you know that.": (
+        "QuestionMe 能看到成交了什么、计划了什么，但看不到这笔交易为什么这样做；只有你知道。"
+    ),
+    "The imported fills behind this question were deleted with `questionme trades forget`.": (
+        "这个问题所依据的导入成交记录已用 `questionme trades forget` 删除。"
+    ),
+    "Calculation trades.compare_to_plan for this position; its inputs and outputs were deleted "
+    "with `questionme trades forget`.": (
+        "这个持仓的 trades.compare_to_plan 计算；其输入和输出已用 `questionme trades forget` 删除。"
+    ),
+    "{moment} ET": "{moment} 美东时间",
+    "{count} minutes after": "晚 {count} 分钟",
+    "{count} hours after": "晚 {count} 小时",
+    "{count} day after": "晚 {count} 天",
+    "{count} days after": "晚 {count} 天",
+    "on a day after": "晚（在截止日之后）",
+    "{count} contract is still open": "仍有 {count} 张合约未平仓",
+    "{count} contracts are still open": "仍有 {count} 张合约未平仓",
+    "{count} share is still open": "仍有 {count} 股未平仓",
+    "{count} shares are still open": "仍有 {count} 股未平仓",
+    "{count} contract": "{count} 张合约",
+    "{count} contracts": "{count} 张合约",
+    "{count} share": "{count} 股",
+    "{count} shares": "{count} 股",
+    "{count} contract of the {contract}": "{count} 张 {contract}",
+    "{count} contracts of the {contract}": "{count} 张 {contract}",
+    "{count} {symbol} shares": "{count} 股 {symbol}",
+    "{items} and {last}": "{items} 和 {last}",
+    "Imported fills for this position: {fills}": "这个持仓导入的成交记录：{fills}",
+    "bought": "买入",
+    "sold": "卖出",
+    "added to the {contract} to hold {units}": "加仓 {contract}，使持仓达到 {units}",
+    "added {sized}": "加仓 {sized}",
+    "{what} in a multi-leg order": "{what}（多腿订单的一部分）",
+    "the {source} plan": "{source} 计划",
+    "the {source} exit plan": "{source} 平仓计划",
+    "The {source} exit plan": "{source} 平仓计划",
+    "{contract} with the plan's other legs": "{contract} 及计划中的其他腿",
+    "entry": "建仓",
+    "exit": "平仓",
+    "size after an addition": "加仓后的规模",
+    "addition": "加仓",
+    "{position} opened {when}": "{position}，开仓于 {when}",
+    "{file} row {row}": "{file} 第 {row} 行",
+    "and {count} more": "另有 {count} 条",
+    "open plan from {source}: {legs}": "来自 {source} 的建仓计划：{legs}",
+    "close plan from {source}: {legs}": "来自 {source} 的平仓计划：{legs}",
+    "quantity {quantity}": "数量 {quantity}",
+    "price {low} to {high}": "价格 {low} 至 {high}",
+    "maximum cost {cost}": "最高成本 {cost}",
+    "made {when}": "制定于 {when}",
+    "valid until {when}": "有效期至 {when}",
+    "status blocked": "状态：已阻止",
+    "status cancelled": "状态：已取消",
+    "the {strike} strike": "行权价 {strike}",
+    "the {expiry} expiry": "到期日 {expiry}",
+    "a call": "看涨期权",
+    "a put": "看跌期权",
+    "shares": "股票",
+    "a purchase": "买入",
+    "a sale": "卖出",
+    "bullish": "看涨",
+    "bearish": "看跌",
+    "neutral": "中性",
+    "reached its expiry": "到期",
+    "expired": "到期",
+    "was assigned": "被指派",
+    "was exercised": "行权",
+    "ended": "结束",
+    "The position differs from {plan}, which named {listed}.": (
+        "这个持仓与 {plan}不同，计划写的是{listed}。"
+    ),
+    "On {when} you {what}, but {plan} named {listed}.": (
+        "{when}，你{what}，但 {plan}写的是{listed}。"
+    ),
+    "On {when} you {what}, but {plan} named {listed}: was the change deliberate, and does the "
+    "plan's reasoning still hold for the contract you hold?": (
+        "{when}，你{what}，但 {plan}写的是{listed}：这个改动是有意的吗？计划的理由对你实际持有的"
+        "合约还成立吗？"
+    ),
+    "A different strike, expiry or side changes the break-even, the odds and the time the trade "
+    "has to work, so the plan's thesis and sizing may no longer describe the position you "
+    "actually hold.": (
+        "不同的行权价、到期日或方向，会改变盈亏平衡点、胜率和交易起作用所需的时间，所以计划的论点"
+        "和仓位规模可能已经不再适用于你实际持有的持仓。"
+    ),
+    "Say whether the change was deliberate and why; if it was a slip, decide whether to fix the "
+    "position or update the plan.": (
+        "说明这个改动是否有意以及原因；如果是失误，决定是调整持仓还是更新计划。"
+    ),
+    "Strike filled": "成交行权价",
+    "Strike planned": "计划行权价",
+    "Expiry difference (days)": "到期日相差（天）",
+    "The position's size differs from {plan}'s by more than the tolerance.": (
+        "持仓规模与 {plan}相差超过容差。"
+    ),
+    "On {when} you {what}; {plan} sized it at {planned} ({pct}% more).": (
+        "{when}，你{what}；{plan}定的规模是 {planned}（你多了 {pct}%）。"
+    ),
+    "You {what} on {when} where {plan} sized it at {planned} ({pct}% more): what led to the "
+    "larger size?": (
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（你多了 {pct}%）：是什么让你用了更大的规"
+        "模？"
+    ),
+    "Size sets how much the trade can lose; a larger position than planned puts more of the "
+    "budget at risk than the plan accepted.": (
+        "规模决定了这笔交易可能亏多少；持仓比计划大，意味着承受风险的预算超过了计划所接受的。"
+    ),
+    "On {when} you {what}; {plan} sized it at {planned} ({pct}% fewer).": (
+        "{when}，你{what}；{plan}定的规模是 {planned}（你少了 {pct}%）。"
+    ),
+    "You {what} on {when} where {plan} sized it at {planned} ({pct}% fewer): what led to the "
+    "smaller size?": (
+        "{when}，你{what}，而 {plan}定的规模是 {planned}（你少了 {pct}%）：是什么让你用了更小的规"
+        "模？"
+    ),
+    "A smaller position than planned limits what the trade can earn, so its result will not show "
+    "whether the plan works at the size it was meant for.": (
+        "持仓比计划小，限制了这笔交易能赚多少，所以它的结果无法说明计划在原定规模下是否有效。"
+    ),
+    " It cost {cost}.": "成本为 {cost}。",
+    "Say why the size changed, and whether the plan's sizing rule should change or the position "
+    "should be resized.": ("说明规模为什么变了，以及应该修改计划的仓位规则，还是调整持仓规模。"),
+    "Planned quantity": "计划数量",
+    "Difference (%)": "相差（%）",
+    "The position cost more than {plan}'s maximum.": "持仓成本超过了 {plan}的上限。",
+    "The {contract} opened on {when} cost {cost}, {excess} over the {maximum} maximum of {plan}.": (
+        "{when} 开仓的 {contract} 成本为 {cost}，比 {plan}的上限 {maximum} 多 {excess}。"
+    ),
+    "The {contract} you opened on {when} cost {cost}, {excess} over the {maximum} maximum of "
+    "{plan}: was going over the budget a decision?": (
+        "你在 {when} 开仓的 {contract} 成本为 {cost}，比 {plan}的上限 {maximum} 多 {excess}：超出"
+        "预算是有意的决定吗？"
+    ),
+    "The maximum cost is the most the plan was willing to lose on this trade, so going over it "
+    "means a full loss would cost more than your budget allowed.": (
+        "最高成本是计划愿意在这笔交易上亏掉的最大金额，超过它意味着一旦全亏，损失会超过预算允许的"
+        "范围。"
+    ),
+    "Say whether the extra cost was intended; if not, decide whether to trim the position back "
+    "to the plan's budget.": ("说明额外的成本是否有意；如果不是，决定是否把持仓减回计划的预算。"),
+    "Position cost": "持仓成本",
+    "Plan's maximum cost": "计划的最高成本",
+    "Over by": "超出金额",
+    "The fill price is outside {plan}'s price range by more than the tolerance.": (
+        "成交价格超出 {plan}的价格区间，且超过了容差。"
+    ),
+    "You {what} on {when} at {price}, {beyond} a share ({pct}%) above the top of {plan}'s range "
+    "({edge}).": (
+        "{when}，你以 {price} {what}，每股比 {plan}价格区间的上限（{edge}）高 {beyond}（{pct}%）。"
+    ),
+    "You {what} on {when} at {price}, {pct}% above the top of {plan}'s range at {edge}: what "
+    "made it worth paying that price instead of waiting?": (
+        "{when}，你以 {price} {what}，比 {plan}价格区间的上限 {edge} 高 {pct}%：是什么让你觉得值"
+        "得付这个价，而不是等待？"
+    ),
+    "Paying more than the plan allowed gave up {given_up} on this trade and lowers its expected "
+    "return; if it happens often, real results will trail the plan's record.": (
+        "付出比计划允许的更高的价格，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这"
+        "样，实际结果会落后于计划的历史记录。"
+    ),
+    "You {what} on {when} at {price}, {beyond} a share ({pct}%) below the bottom of {plan}'s "
+    "range ({edge}).": (
+        "{when}，你以 {price} {what}，每股比 {plan}价格区间的下限（{edge}）低 {beyond}（{pct}%）。"
+    ),
+    "You {what} on {when} at {price}, {pct}% below the bottom of {plan}'s range at {edge}: what "
+    "made it worth accepting that price instead of waiting?": (
+        "{when}，你以 {price} {what}，比 {plan}价格区间的下限 {edge} 低 {pct}%：是什么让你觉得值"
+        "得接受这个价，而不是等待？"
+    ),
+    "Selling for less than the plan allowed gave up {given_up} on this trade and lowers its "
+    "expected return; if it happens often, real results will trail the plan's record.": (
+        "以低于计划允许的价格卖出，让这笔交易少了 {given_up}，也降低了它的预期收益；如果经常这样"
+        "，实际结果会落后于计划的历史记录。"
+    ),
+    "Say why the price was accepted, and whether the plan's range is too tight or the order "
+    "should have waited.": ("说明为什么接受了这个价格，以及是计划的区间太窄，还是订单本应等待。"),
+    "Fill price": "成交价格",
+    "Beyond the plan's range (per share)": "超出计划区间（每股）",
+    "Given up against the plan": "相对计划少得的金额",
+    "The position was opened after {plan}'s deadline.": "持仓在 {plan}的截止时间之后才开仓。",
+    "You {what} on {when}, {late} {plan}'s deadline of {deadline}.": (
+        "{when}，你{what}，比 {plan}的截止时间 {deadline} {late}。"
+    ),
+    "You {what} on {when}, {late} {plan}'s deadline of {deadline}: had the setup the plan was "
+    "based on changed by then?": (
+        "{when}，你{what}，比 {plan}的截止时间 {deadline} {late}：到那时，计划所依据的情况是否已"
+        "经变了？"
+    ),
+    "A plan's deadline marks when its prices and odds stop applying, so a late entry may rest on "
+    "stale signals with a worse risk to reward than planned.": (
+        "计划的截止时间标志着它的价格和胜率不再适用，所以晚建仓可能依据的是过时的信号，风险回报也"
+        "比计划差。"
+    ),
+    "Say why the entry came late and whether the plan still held at that time; if not, decide "
+    "whether to keep the position.": (
+        "说明为什么建仓晚了，以及当时计划是否仍然成立；如果不成立，决定是否保留这个持仓。"
+    ),
+    "Minutes after the deadline": "晚于截止时间的分钟数",
+    "Days after the deadline": "晚于截止时间的天数",
+    "The position was opened before {plan} was valid.": "持仓在 {plan}生效之前就开仓了。",
+    "You {what} on {when}, before {plan} became valid at {start}.": (
+        "{when}，你{what}，早于 {plan}在 {start} 生效的时间。"
+    ),
+    "You {what} on {when}, before {plan} became valid at {start}: what made this trade worth "
+    "entering before the plan's start?": (
+        "{when}，你{what}，早于 {plan}在 {start} 生效的时间：是什么让这笔交易值得在计划开始之前就"
+        "进场？"
+    ),
+    "A plan that is not yet valid may still be waiting on a check or an event, so entering early "
+    "can take on risk the plan was waiting to rule out.": (
+        "尚未生效的计划可能还在等一项检查或一个事件，所以提前进场可能承担计划正等着排除的风险。"
+    ),
+    "Say what you knew that made the early entry safe, or tighten the rule.": (
+        "说明你知道什么让提前进场是安全的，或者收紧这条规则。"
+    ),
+    "Hours before the plan was valid": "早于计划生效的小时数",
+    "The position was opened although {plan} was blocked.": (
+        "尽管 {plan}已被阻止，仍然开了这个持仓。"
+    ),
+    "The position was opened although {plan} was cancelled.": (
+        "尽管 {plan}已被取消，仍然开了这个持仓。"
+    ),
+    "You {what} on {when} although {plan} was marked blocked{because}.": (
+        "{when}，你{what}，尽管 {plan}已标记为阻止{because}。"
+    ),
+    "You {what} on {when} although {plan} was marked cancelled{because}.": (
+        "{when}，你{what}，尽管 {plan}已标记为取消{because}。"
+    ),
+    "You {what} on {when} although {plan} was marked blocked{because}: what told you the reason "
+    "for the block no longer applied?": (
+        "{when}，你{what}，尽管 {plan}已标记为阻止{because}：是什么让你认为阻止的理由已经不再适用？"
+    ),
+    "You {what} on {when} although {plan} was marked cancelled{because}: what told you the "
+    "reason for the block no longer applied?": (
+        "{when}，你{what}，尽管 {plan}已标记为取消{because}：是什么让你认为取消的理由已经不再适用？"
+    ),
+    "A blocked plan means its own checks said not to trade it, so this position may carry the "
+    "very risk the block was there to avoid.": (
+        "计划被阻止，说明它自己的检查认为不该交易，所以这个持仓可能恰恰带着阻止本想避开的风险。"
+    ),
+    "A cancelled plan means its own checks said not to trade it, so this position may carry the "
+    "very risk the block was there to avoid.": (
+        "计划被取消，说明它自己的检查认为不该交易，所以这个持仓可能恰恰带着取消本想避开的风险。"
+    ),
+    "Say why you traded it anyway; if the block was wrong, fix what set it.": (
+        "说明你为什么仍然交易了；如果阻止是错的，修正设置它的地方。"
+    ),
+    "The position matches no plan, pick or instruction from any plan source.": (
+        "这个持仓与任何计划来源中的计划、选股或指令都不匹配。"
+    ),
+    "You {what} on {when}, and no plan source has a plan for {symbol} around then.": (
+        "{when}，你{what}，而那段时间前后，没有任何计划来源有 {symbol} 的计划。"
+    ),
+    "You {what} on {when} with no plan for {symbol} in any plan source: what was the reason for "
+    "this trade, and should it be written down as a plan?": (
+        "{when}，你{what}，但任何计划来源中都没有 {symbol} 的计划：做这笔交易的理由是什么？要不要"
+        "把它写成一个计划？"
+    ),
+    "A trade without a plan has no target, exit or size rule to hold it to, so its result cannot "
+    "be judged and the same impulse may repeat unnoticed.": (
+        "没有计划的交易，没有目标、平仓或规模规则来约束，所以它的结果无法评判，同样的冲动也可能在"
+        "不知不觉中重复。"
+    ),
+    "Say why you took the trade; add it as a plan (with an exit) if you mean to keep it.": (
+        "说明你为什么做这笔交易；如果打算继续持有，把它加为一个计划（包括平仓）。"
+    ),
+    "You {what} on {when}, a {bet} bet, {hours} hours after a {direction} signal on {symbol} "
+    "from {source}.": (
+        "{when}，你{what}，这是{bet}押注，而在 {hours} 小时前，{source} 刚对 {symbol} 发出"
+        "{direction}信号。"
+    ),
+    "You {what} on {when}, a {bet} bet, {hours} hours after a {direction} signal on {symbol} "
+    "from {source}: what did you see that outweighed the signal?": (
+        "{when}，你{what}，这是{bet}押注，而在 {hours} 小时前，{source} 刚对 {symbol} 发出"
+        "{direction}信号：你看到了什么，让你认为它比这个信号更重要？"
+    ),
+    "You {what} on {when}, a {bet} bet, on a day when the latest signal ({signal_day}) was a "
+    "{direction} signal on {symbol} from {source}.": (
+        "{when}，你{what}，这是{bet}押注，而当天最新的信号（{signal_day}）是 {source} 对 {symbol}"
+        " 发出的{direction}信号。"
+    ),
+    "You {what} on {when}, a {bet} bet, on a day when the latest signal ({signal_day}) was a "
+    "{direction} signal on {symbol} from {source}: what did you see that outweighed the signal?": (
+        "{when}，你{what}，这是{bet}押注，而当天最新的信号（{signal_day}）是 {source} 对 {symbol}"
+        " 发出的{direction}信号：你看到了什么，让你认为它比这个信号更重要？"
+    ),
+    "The position bets {bet} against the latest {direction} signal on {symbol}.": (
+        "这个持仓押注{bet}，与 {symbol} 最新的{direction}信号相反。"
+    ),
+    "Trading against your own signal means either the signal is wrong and should be fixed, or "
+    "this position bets on something the signal says will not happen; either way money is at "
+    "risk on one of them.": (
+        "与自己的信号反向交易，意味着要么信号错了、应该修正，要么这个持仓押注的正是信号认为不会发"
+        "生的事；无论哪种，都有一方让钱承担了风险。"
+    ),
+    "Say why you went against the signal; if the signal was wrong, note what it missed.": (
+        "说明你为什么与信号反向操作；如果信号错了，记下它漏掉了什么。"
+    ),
+    "Hours after the signal": "信号后的小时数",
+    "Filled quantity": "成交数量",
+    "There is no journal note on {symbol} around the entry.": (
+        "建仓前后没有关于 {symbol} 的日志记录。"
+    ),
+    "No journal note mentions {symbol} near {when}, when you {what}.": (
+        "{when} 前后没有日志记录提到 {symbol}，而你在那时{what}。"
+    ),
+    "No journal note mentions {symbol} around {when}, when you {what}: what was the reasoning, "
+    "so it can be checked against the result later?": (
+        "{when} 前后没有日志记录提到 {symbol}，而你在那时{what}：当时的理由是什么？写下来，以后可"
+        "以和结果对照。"
+    ),
+    "Without a note written at the time, the reasoning behind this trade cannot be compared with "
+    "its outcome later, which hides whether the edge is real.": (
+        "没有当时写下的记录，这笔交易背后的理由以后就无法与结果对照，也就看不出优势是否真实存在。"
+    ),
+    "Write a short note on why you took the trade and what would prove it wrong.": (
+        "写一条简短记录：你为什么做这笔交易，什么情况能证明它是错的。"
+    ),
+    "{Plan}'s deadline passed and the position is still open.": (
+        "{Plan}的截止时间已过，持仓仍未平。"
+    ),
+    "{Plan} said to close the {contract} by {deadline}; {still_open}, {late} it.": (
+        "{Plan}要求在 {deadline} 前平掉 {contract}；{still_open}，已比截止时间{late}。"
+    ),
+    "{Plan} said to close the {contract} by {deadline}, and {still_open} {late} it: is holding "
+    "it a decision, or was the exit missed?": (
+        "{Plan}要求在 {deadline} 前平掉 {contract}，而{still_open}，已比截止时间{late}：继续持有"
+        "是有意的决定，还是错过了平仓？"
+    ),
+    "An exit plan exists to cap a loss or take a gain at a set time, so holding past it leaves "
+    "the position exposed to the moves the plan meant to step away from.": (
+        "平仓计划是为了在设定的时间止损或止盈，超过时间继续持有，会让持仓暴露在计划本想避开的波动"
+        "中。"
+    ),
+    "Close the position, or say why holding it is better than the plan's exit.": (
+        "平掉这个持仓，或者说明为什么继续持有比计划的平仓更好。"
+    ),
+    "Still open": "仍未平仓",
+    "Minutes past the deadline": "超过截止时间的分钟数",
+    "{Plan}'s deadline passed and the position was held until it {how}.": (
+        "{Plan}的截止时间已过，持仓一直持有，直至{how}。"
+    ),
+    "{Plan} said to close the {contract} by {deadline}; it was held until it {how} on {ended}, "
+    "{late} the deadline.": (
+        "{Plan}要求在 {deadline} 前平掉 {contract}；它一直持有，直至 {ended} {how}，比截止时间"
+        "{late}。"
+    ),
+    "{Plan} said to close the {contract} by {deadline}, but it was held until it {how} on "
+    "{ended}: was holding it a decision, or was the exit missed?": (
+        "{Plan}要求在 {deadline} 前平掉 {contract}，但它一直持有，直至 {ended} {how}：继续持有是"
+        "有意的决定，还是错过了平仓？"
+    ),
+    "An exit plan that closes before expiry steps away from the last days, when an option's "
+    "value can swing to nothing or into an assignment; holding through them took on the risk the "
+    "plan meant to avoid.": (
+        "在到期前平仓的计划，是为了避开最后几天：这时期权的价值可能跌到零，也可能被指派；持有到最"
+        "后，承担了计划本想避开的风险。"
+    ),
+    "Say whether holding to the end was a decision; if the exit was missed, note what would have "
+    "caught it.": ("说明持有到最后是否是有意的决定；如果错过了平仓，记下怎样本可以发现它。"),
+    "Held at the end": "最后仍持有",
+    "Days past the deadline": "超过截止时间的天数",
+    "The exit price is outside {plan}'s range by more than the tolerance.": (
+        "平仓价格超出 {plan}的价格区间，且超过了容差。"
+    ),
+    "The {contract} was closed at {price}, {pct}% above {plan}'s {edge}.": (
+        "{contract} 以 {price} 平仓，比 {plan}的 {edge} 高 {pct}%。"
+    ),
+    "You closed the {contract} at {price}, {pct}% above {plan}'s {edge}: what made that exit "
+    "price acceptable?": (
+        "你以 {price} 平掉了 {contract}，比 {plan}的 {edge} 高 {pct}%：是什么让你接受了这个平仓价"
+        "格？"
+    ),
+    "The {contract} was closed at {price}, {pct}% below {plan}'s {edge}.": (
+        "{contract} 以 {price} 平仓，比 {plan}的 {edge} 低 {pct}%。"
+    ),
+    "You closed the {contract} at {price}, {pct}% below {plan}'s {edge}: what made that exit "
+    "price acceptable?": (
+        "你以 {price} 平掉了 {contract}，比 {plan}的 {edge} 低 {pct}%：是什么让你接受了这个平仓价"
+        "格？"
+    ),
+    "Exiting outside the planned range gave up {given_up} against the plan, and repeated exits "
+    "like this make the plan's record look better than real trading.": (
+        "在计划区间之外平仓，比计划少了 {given_up}；反复这样平仓，会让计划的历史记录看起来比实际"
+        "交易更好。"
+    ),
+    "Say why the exit price was accepted, and whether the exit rule needs changing.": (
+        "说明为什么接受了这个平仓价格，以及平仓规则是否需要修改。"
+    ),
+    "Exit price": "平仓价格",
+    "{direction} signal on {symbol} from {source} at {when}": (
+        "{source} 于 {when} 对 {symbol} 发出的{direction}信号"
+    ),
+    "Trade check: the {position} opened {when} against its plan, signals and journal (no model).": (
+        "交易检查：将 {when} 开仓的{position}与其计划、信号和日志对照（不使用模型）。"
+    ),
+    "Read the imported fills for this position ({sources})": (
+        "读取了这个持仓导入的成交记录（{sources}）"
+    ),
+    "Compared the position with its plan using the tested calculation trades.compare_to_plan": (
+        "用经过测试的计算 trades.compare_to_plan 将持仓与计划对照"
+    ),
+    "Matched it to the {source} plan made around the trade": (
+        "将它与交易前后制定的 {source} 计划匹配"
+    ),
+    "Looked for a plan for {symbol} in every plan source": (
+        "在每个计划来源中查找了 {symbol} 的计划"
+    ),
+    "Read the latest signal on {symbol} before the trade": "读取了交易前 {symbol} 的最新信号",
+    "Looked for a journal note on {symbol} around the entry": (
+        "查找了建仓前后关于 {symbol} 的日志记录"
+    ),
+    "Calculation trades.compare_to_plan (in-process tested function) for the {label} of this "
+    "position. Inputs {inputs}; outputs {outputs}.": (
+        "这个持仓{label}部分的 trades.compare_to_plan 计算（进程内经过测试的函数）。输入 {inputs}"
+        "；输出 {outputs}。"
+    ),
+    "imported fills (deleted)": "导入的成交记录（已删除）",
+    "imported fills": "导入的成交记录",
+    "Plan and fill side by side": "计划与成交对照",
+    "Planned": "计划",
+    "Filled": "成交",
+    "{added} new fill(s); {positions} position(s) checked against {plans}: {asked} question(s) "
+    "asked, {already} already asked, {held} held for a later run": (
+        "新成交 {added} 笔；对照 {plans} 检查了 {positions} 个持仓：提出 {asked} 个问题，"
+        "{already} 个之前已问过，{held} 个留到之后的运行"
+    ),
+    "Read new trades from the broker sources you turned on and ask about trades that differ from "
+    "their plans. Skipped until you turn trade reading on.": (
+        "从你开启的券商来源读取新交易，并就与计划不符的交易提问。在你开启读取交易之前会跳过。"
+    ),
+    "trade reading is off": "读取交易已关闭",
+    "no trade source is on": "没有开启任何交易来源",
+    "Could not read trades from {source}: {error}": "无法从 {source} 读取交易：{error}",
+    "{count} new fill(s) read; no plan source is on, so nothing was compared": (
+        "读取了 {count} 笔新成交；没有开启任何计划来源，所以没有做对照"
+    ),
+    "Trades that differ from their plans": "与计划不符的交易",
+    "no plans": "无计划",
+    "long {instrument}": "多头 {instrument}",
+    "short {instrument}": "空头 {instrument}",
+    "{symbol} {expiry} {strike} call": "{symbol} {expiry} {strike} 看涨期权",
+    "{symbol} {expiry} {strike} put": "{symbol} {expiry} {strike} 看跌期权",
+    "{symbol} shares": "{symbol} 股票",
+    "bought {quantity} {instrument}": "买入 {quantity} {instrument}",
+    "sold {quantity} {instrument}": "卖出 {quantity} {instrument}",
+    "bought {quantity} {instrument} at {price}": "以 {price} 买入 {quantity} {instrument}",
+    "sold {quantity} {instrument} at {price}": "以 {price} 卖出 {quantity} {instrument}",
+    "expired {quantity} {instrument}": "{quantity} {instrument} 到期",
+    "assigned {quantity} {instrument}": "{quantity} {instrument} 被指派",
+    "exercised {quantity} {instrument}": "{quantity} {instrument} 行权",
+    "{source}: not checked this run (its trades could not be read)": (
+        "{source}：本次未检查（无法读取它的交易）"
+    ),
+    "Trade reading is off. Turn it on for a source with `questionme trades enable` (nothing is "
+    "read until you agree to what it reads).": (
+        "读取交易已关闭。用 `questionme trades enable` 为某个来源开启（在你同意它读取的内容之前，"
+        "不会读取任何东西）。"
+    ),
+    "There is no trade source named {name}. Add it with `questionme trades enable`.": (
+        "没有名为 {name} 的交易来源。用 `questionme trades enable` 添加。"
+    ),
+    "The trade source {name} is turned off.": "交易来源 {name} 已关闭。",
+    "Not turned on: reading trades needs your agreement.": "未开启：读取交易需要你的同意。",
+    "{source} reads from {kind}; use `questionme trades sync`": (
+        "{source} 从 {kind} 读取；请用 `questionme trades sync`"
+    ),
+    "nothing to read at {path}": "{path} 没有可读取的内容",
+    "{count} fill(s) read by more than one source were counted once": (
+        "有 {count} 笔成交被多个来源读取，只计了一次"
+    ),
+    "There is no trade source named {name}.": "没有名为 {name} 的交易来源。",
+    "{file} is over {size} MB; skipped": "{file} 超过 {size} MB，已跳过",
+    "QuestionMe keeps the trades it reads in its own data folder on this computer (never in a "
+    "repository), uses them only to compare your trades with your plans, and never places, "
+    "changes or cancels an order. Turn it off with `questionme trades disable`; delete what it "
+    "read with `questionme trades forget`.": (
+        "QuestionMe 会把读取的交易保存在这台电脑上它自己的数据文件夹里（绝不放进代码仓库），只用"
+        "来对照你的交易和计划，绝不会下单、改单或撤单。用 `questionme trades disable` 关闭；用 "
+        "`questionme trades forget` 删除已读取的内容。"
+    ),
+    "Webull app key": "Webull 应用密钥（app key）",
+    "Webull app secret": "Webull 应用密钥口令（app secret）",
+    "Alpaca API key id": "Alpaca API 密钥 ID",
+    "Alpaca API secret key": "Alpaca API 私钥",
+    "IBKR Flex Web Service token": "IBKR Flex Web Service 令牌",
+    "Allow QuestionMe to read the broker exports at {path} (trades, prices, sizes, times and a "
+    "masked account number)?": (
+        "允许 QuestionMe 读取 {path} 中的券商导出文件（交易、价格、数量、时间和打码后的账号）吗？"
+    ),
+    "Allow QuestionMe to read the broker exports you import (trades, prices, sizes, times and a "
+    "masked account number)?": (
+        "允许 QuestionMe 读取你导入的券商导出文件（交易、价格、数量、时间和打码后的账号）吗？"
+    ),
+    "Allow QuestionMe to read your Webull order history, open orders, positions and balances, "
+    "through Webull's official MCP server, using only its read tools?": (
+        "允许 QuestionMe 通过 Webull 官方 MCP 服务器、只用其读取工具，读取你的 Webull 订单历史、"
+        "未成交订单、持仓和余额吗？"
+    ),
+    "Allow QuestionMe to read your Alpaca fills and option expirations, assignments and "
+    "exercises (GET /v2/account/activities), with read-only requests?": (
+        "允许 QuestionMe 用只读请求（GET /v2/account/activities）读取你的 Alpaca 成交记录，以及期"
+        "权到期、指派和行权记录吗？"
+    ),
+    "Allow QuestionMe to read the Interactive Brokers Flex Query you name, through IBKR's "
+    "read-only Flex Web Service?": (
+        "允许 QuestionMe 通过 IBKR 只读的 Flex Web Service，读取你指定的 Interactive Brokers Flex"
+        " Query 吗？"
+    ),
+    "open": "开仓",
+    "close": "平仓",
+    "How": "获取方式",
+    "Checked against": "核对依据",
+    "API sources (`questionme trades enable --kind ...`): {kinds}.": (
+        "API 来源（`questionme trades enable --kind ...`）：{kinds}。"
+    ),
+    "--kind must be one of {kinds}": "--kind 必须是以下之一：{kinds}",
+    "{path} does not exist": "{path} 不存在",
+    "Not turned on: {reason}": "未开启：{reason}",
+    "Turn it on?": "要开启吗？",
+    "Not turned on. Nothing was read.": "未开启。没有读取任何内容。",
+    "Trade reading is on for {name} ({kind}).": "已为 {name}（{kind}）开启读取交易。",
+    "Read it now with `questionme trades sync`, then `questionme trades check`.": (
+        "现在用 `questionme trades sync` 读取，然后运行 `questionme trades check`。"
+    ),
+    "Next, sign in once with `questionme trades webull-signin {name}` and approve it in the "
+    "Webull app; then `questionme trades sync`.": (
+        "下一步，用 `questionme trades webull-signin {name}` 登录一次，并在 Webull App 中批准；然"
+        "后运行 `questionme trades sync`。"
+    ),
+    "found ({name}).": "已找到（{name}）。",
+    "not set. Set the environment variable {name}, or run `questionme trades enable` again in a "
+    "terminal to store it in the keychain.": (
+        "未设置。请设置环境变量 {name}，或在终端中再次运行 `questionme trades enable`，把它存入钥"
+        "匙串。"
+    ),
+    "{label} (stored in the keychain as {name})": "{label}（以 {name} 存入钥匙串）",
+    "not stored; set {name} before `questionme trades sync`.": (
+        "未保存；请在运行 `questionme trades sync` 之前设置 {name}。"
+    ),
+    "stored in the keychain.": "已存入钥匙串。",
+    "Removed the source {name}.": "已移除来源 {name}。",
+    "Turned off {name}.": "已关闭 {name}。",
+    "Trade reading is off; nothing is read.": "读取交易已关闭；不会读取任何内容。",
+    "Delete what was read with `questionme trades forget`.": (
+        "用 `questionme trades forget` 删除已读取的内容。"
+    ),
+    "Delete the trades read from {source}?": "删除从 {source} 读取的交易吗？",
+    "Delete every trade QuestionMe has read?": "删除 QuestionMe 读取过的所有交易吗？",
+    "Deleted {count} stored fill(s).": "已删除 {count} 笔保存的成交。",
+    "Still turned on: {names}, so the next sync reads them again. Turn them off with `questionme "
+    "trades disable`.": (
+        "仍在开启：{names}，下次同步会再次读取。用 `questionme trades disable` 关闭。"
+    ),
+    "{name} is not a webull_mcp source.": "{name} 不是 webull_mcp 来源。",
+    "The Webull app key or secret is not set (secrets {key} and {secret}): `questionme keys set` "
+    "or an environment variable.": (
+        "Webull 应用密钥或口令未设置（密钥名 {key} 和 {secret}）：用 `questionme keys set` 或环境"
+        "变量设置。"
+    ),
+    "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it waits up "
+    "to {minutes} minutes). The token is kept in QuestionMe's data folder.": (
+        "正在启动 Webull 登录。提示时，请在 Webull App 中批准请求（最多等待 {minutes} 分钟）。令"
+        "牌保存在 QuestionMe 的数据文件夹中。"
+    ),
+    "Could not start {program}: {error}. Install uv (it provides uvx).": (
+        "无法启动 {program}：{error}。请安装 uv（它提供 uvx）。"
+    ),
+    "Signed in. Read your trades with `questionme trades sync --source {name}`.": (
+        "已登录。用 `questionme trades sync --source {name}` 读取你的交易。"
+    ),
+    "Trade reading": "读取交易",
+    "{name} ({kind}): {state}, {stored} fill(s) stored, agreed {day}": (
+        "{name}（{kind}）：{state}，已保存 {stored} 笔成交，同意于 {day}"
+    ),
+    "plans: {name} ({kind}): {state}": "计划：{name}（{kind}）：{state}",
+    "Stored: {count} fill(s), {first} to {last}": "已保存：{count} 笔成交，{first} 至 {last}",
+    "Stored: {count} fill(s)": "已保存：{count} 笔成交",
+    "Format: {importer}. {fills} fill(s), {ignored} row(s) that are not trades, {skipped} row(s) "
+    "skipped.": ("格式：{importer}。{fills} 笔成交，{ignored} 行不是交易，跳过 {skipped} 行。"),
+    "From {first} to {last}.": "从 {first} 到 {last}。",
+    "skipped row {row}: {reason}": "跳过第 {row} 行：{reason}",
+    "and {count} more skipped rows": "另有 {count} 行被跳过",
+    "note": "注意",
+    "Stored {added} new fill(s); {already} were already stored.": (
+        "保存了 {added} 笔新成交；{already} 笔之前已保存。"
+    ),
+    "Dry run: nothing was stored.": "试运行：没有保存任何内容。",
+    "Name the source to store it under (--source), or use --dry-run.": (
+        "请指定保存到哪个来源（--source），或使用 --dry-run。"
+    ),
+    "No source is turned on.": "没有开启任何来源。",
+    "{source}: could not read: {error}": "{source}：无法读取：{error}",
+    "{source}: {added} new fill(s), {already} already stored, {files} file(s) read": (
+        "{source}：{added} 笔新成交，{already} 笔已保存，读取了 {files} 个文件"
+    ),
+    "{source}: {added} new fill(s), {already} already stored": (
+        "{source}：{added} 笔新成交，{already} 笔已保存"
+    ),
+    "{count} fill(s).": "{count} 笔成交。",
+    "Checked {positions} position(s) from {fills} stored fill(s) against {sources}.": (
+        "根据 {fills} 笔已保存的成交，对照 {sources} 检查了 {positions} 个持仓。"
+    ),
+    "Checked {positions} position(s) from {fills} stored fill(s) against no plan sources.": (
+        "根据 {fills} 笔已保存的成交检查了 {positions} 个持仓，没有可对照的计划来源。"
+    ),
+    "No new questions. ({count} asked before.)": "没有新问题。（{count} 个之前已问过。）",
+    "{count} more difference(s) will be asked in a later run.": (
+        "另有 {count} 处差异会在之后的运行中提问。"
+    ),
+    "Answer them with `questionme open` or `questionme respond`.": (
+        "用 `questionme open` 或 `questionme respond` 回答。"
+    ),
+    "{path} is not a file.": "{path} 不是文件。",
+    "Not added: {reason}": "未添加：{reason}",
+    "Plan source {name} ({kind}) added.": "已添加计划来源 {name}（{kind}）。",
+    "Trade reading is off, so it is not read until you run `questionme trades enable`.": (
+        "读取交易已关闭，在你运行 `questionme trades enable` 之前不会读取它。"
+    ),
+    "Removed {name}.": "已移除 {name}。",
+    "{plans} plan(s), {signals} signal(s), {notes} note(s).": (
+        "{plans} 个计划，{signals} 个信号，{notes} 条记录。"
+    ),
+    "off: no trades are read": "关闭：不读取任何交易",
+    "off: no trades are read; {count} trade(s) read earlier are still stored": (
+        "关闭：不读取任何交易；之前读取的 {count} 笔交易仍有保存"
+    ),
+    "on, but every source is turned off": "已开启，但所有来源都已关闭",
+    "on for {names}; plan source {missing} is not installed in QuestionMe's environment, so its "
+    "plans are not compared (updating QuestionMe removes added packages)": (
+        "已为 {names} 开启；计划来源 {missing} 未安装在 QuestionMe 的环境中，所以不会对照它的计划"
+        "（更新 QuestionMe 会移除额外安装的包）"
+    ),
+    "install the package that provides it (docs/brokers.md, Plan sources)": (
+        "安装提供它的包（见 docs/brokers.md 的 Plan sources 一节）"
+    ),
+    "on for {names}; plan sources: {plans}. Read-only; turn off with `questionme trades disable`": (
+        "已为 {names} 开启；计划来源：{plans}。只读；用 `questionme trades disable` 关闭"
+    ),
+    "{path} is not a file": "{path} 不是文件",
+    "{file} is over {size} MB": "{file} 超过 {size} MB",
+    "{file} could not be read: {error}": "无法读取 {file}：{error}",
+    "{file} must hold [[plan]], [[signal]] and [[note]] tables": (
+        "{file} 必须包含 [[plan]]、[[signal]] 和 [[note]] 表"
+    ),
+    "{file}: plan {number} skipped: {error}": "{file}：跳过第 {number} 个计划：{error}",
+    "{file}: signal {number} skipped: {error}": "{file}：跳过第 {number} 个信号：{error}",
+    "{file}: note {number} skipped: {error}": "{file}：跳过第 {number} 条记录：{error}",
+    "plan source {name}: no installed plan source is called {kind}": (
+        "计划来源 {name}：没有已安装的计划来源叫 {kind}"
+    ),
+    "plan source {name}: {error}": "计划来源 {name}：{error}",
+    "plan source {name} could not be read: {error}": "无法读取计划来源 {name}：{error}",
+    "Webull order history (CSV)": "Webull 订单历史（CSV）",
+    "Desktop: Account > Orders > Order History > Export. Mobile: Account > History > filter "
+    "Fully Filled > download (Webull emails the CSVs; use the Orders Records file).": (
+        "桌面版：Account > Orders > Order History > Export。手机版：Account > History > 筛选 Full"
+        "y Filled > 下载（Webull 会把 CSV 发到你的邮箱；用 Orders Records 文件）。"
+    ),
+    "Column names from Webull exports as third-party journal importers describe them (no "
+    "official specification); check your first import with --dry-run.": (
+        "列名依据第三方交易日志导入工具对 Webull 导出文件的描述（没有官方规范）；第一次导入请先用"
+        " --dry-run 核对。"
+    ),
+    "Interactive Brokers Activity Flex Query (XML)": "Interactive Brokers 活动 Flex Query（XML）",
+    "Client Portal > Performance & Reports > Flex Queries: an Activity Flex Query with the "
+    "Trades section at Execution level, format XML. Run it and save the file.": (
+        "Client Portal > Performance & Reports > Flex Queries：创建一个 Activity Flex Query，Trad"
+        "es 部分选 Execution 级别，格式选 XML。运行后保存文件。"
+    ),
+    "Flex Web Service and Flex Query documentation (interactivebrokers.com).": (
+        "Flex Web Service 和 Flex Query 文档（interactivebrokers.com）。"
+    ),
+    "Interactive Brokers Activity Flex Query (CSV)": "Interactive Brokers 活动 Flex Query（CSV）",
+    "As for the XML Flex Query, with the format set to CSV (include column headers).": (
+        "与 XML 版 Flex Query 相同，只是格式设为 CSV（包含列标题）。"
+    ),
+    "Interactive Brokers Activity Statement (CSV)": "Interactive Brokers 活动报表（CSV）",
+    "Client Portal > Performance & Reports > Statements > Activity > Download CSV.": (
+        "在 Client Portal > Performance & Reports > Statements > Activity 中选择 Download CSV。"
+    ),
+    "The Activity Statement's section layout (Trades,Header / Trades,Data rows).": (
+        "活动报表的分段格式（Trades,Header / Trades,Data 行）。"
+    ),
+    "Charles Schwab transaction history (CSV)": "Charles Schwab 交易历史（CSV）",
+    "schwab.com > Accounts > History > Transactions: pick the account and dates, then Export > "
+    "CSV. Exports stop at 1,500 rows, so split long ranges by quarter.": (
+        "在 schwab.com > Accounts > History > Transactions 中选择账户和日期，然后 Export > CSV。"
+        "每次导出最多 1,500 行，时间段较长时请按季度拆分。"
+    ),
+    "Column layout from public descriptions of Schwab's export (banner line, Transactions Total "
+    "footer, 'as of' dates); check your first import with --dry-run.": (
+        "列布局依据公开资料对 Schwab 导出文件的描述（标题行、Transactions Total 汇总行、'as of' "
+        "日期）；第一次导入请先用 --dry-run 核对。"
+    ),
+    "Charles Schwab transaction history (JSON)": "Charles Schwab 交易历史（JSON）",
+    "As for the CSV, choosing JSON in the Export dialog.": (
+        "与 CSV 相同，只是在 Export 对话框中选择 JSON。"
+    ),
+    "The JSON export carries the same fields as the CSV, in BrokerageTransactions.": (
+        "JSON 导出文件与 CSV 字段相同，位于 BrokerageTransactions 中。"
+    ),
+    "Fidelity account history (CSV)": "Fidelity 账户历史（CSV）",
+    "fidelity.com > Accounts & Trade > Activity & Orders > History: pick the range, then "
+    "Download (Accounts_History.csv).": (
+        "在 fidelity.com > Accounts & Trade > Activity & Orders > History 中选择时间段，然后 Down"
+        "load（Accounts_History.csv）。"
+    ),
+    "Column and action names from public descriptions of Fidelity's export (no official "
+    "specification); check your first import with --dry-run.": (
+        "列名和操作名依据公开资料对 Fidelity 导出文件的描述（没有官方规范）；第一次导入请先用 --d"
+        "ry-run 核对。"
+    ),
+    "Robinhood account activity report (CSV)": "Robinhood 账户活动报告（CSV）",
+    "App: Account > Menu > Reports and statements > Reports > Generate new report, then download "
+    "the CSV when it is ready.": (
+        "App：Account > Menu > Reports and statements > Reports > Generate new report，报告生成后"
+        "下载 CSV。"
+    ),
+    "Column names and trans codes from public descriptions of the report (Robinhood publishes no "
+    "column list); check your first import with --dry-run.": (
+        "列名和交易代码依据公开资料对该报告的描述（Robinhood 没有公布列清单）；第一次导入请先用 -"
+        "-dry-run 核对。"
+    ),
+    "E*TRADE transaction history (CSV)": "E*TRADE 交易历史（CSV）",
+    "etrade.com > Accounts > Transactions: pick the range, then Download (CSV).": (
+        "在 etrade.com > Accounts > Transactions 中选择时间段，然后 Download（CSV）。"
+    ),
+    "Column names from public descriptions of E*TRADE's download (no official specification); "
+    "check your first import with --dry-run.": (
+        "列名依据公开资料对 E*TRADE 下载文件的描述（没有官方规范）；第一次导入请先用 --dry-run 核"
+        "对。"
+    ),
+    "tastytrade transaction history (CSV)": "tastytrade 交易历史（CSV）",
+    "tastytrade app: History > Transactions, pick the range, then the CSV button.": (
+        "在 tastytrade App 中进入 History > Transactions，选择时间段，然后点 CSV 按钮。"
+    ),
+    "Column names and BUY_TO_OPEN-style actions from public descriptions of the export; check "
+    "your first import with --dry-run.": (
+        "列名和 BUY_TO_OPEN 这类操作名依据公开资料对导出文件的描述；第一次导入请先用 --dry-run 核"
+        "对。"
+    ),
+    "Alpaca trade activities (JSON)": "Alpaca 交易活动（JSON）",
+    "Use the read-only Alpaca source (questionme trades enable --kind alpaca_api), or save the "
+    "answer of GET /v2/account/activities/FILL as a .json file.": (
+        "使用只读的 Alpaca 来源（questionme trades enable --kind alpaca_api），或者把 GET /v2/acc"
+        "ount/activities/FILL 的返回结果保存为 .json 文件。"
+    ),
+    "Alpaca's Account Activities API reference (docs.alpaca.markets).": (
+        "Alpaca 的 Account Activities API 参考文档（docs.alpaca.markets）。"
+    ),
+    "OFX / QFX / QBO investment statement (most US brokers)": (
+        "OFX / QFX / QBO 投资对账单（大多数美国券商）"
+    ),
+    "Look for 'Download for Quicken', 'Export to Quicken' or 'OFX' on your broker's history page "
+    "and save the .ofx or .qfx file.": (
+        "在券商的历史记录页面找 'Download for Quicken'、'Export to Quicken' 或 'OFX'，保存 .ofx "
+        "或 .qfx 文件。"
+    ),
+    "The OFX 2.x specification's investment transaction and security list elements.": (
+        "OFX 2.x 规范中的投资交易和证券列表元素。"
+    ),
+    "Any broker's CSV, with a mapping file (--mapping)": (
+        "任何券商的 CSV，配合映射文件（--mapping）"
+    ),
+    "Export your broker's trade history as CSV, then write a mapping file naming its columns "
+    "(`questionme trades mapping` prints a template).": (
+        "把券商的交易历史导出为 CSV，然后写一个映射文件，列出它的列名（"
+        "`questionme trades mapping` 会打印模板）。"
+    ),
+    "Reads only the columns your mapping names.": "只读取映射文件中列出的列。",
+    "option|expired {quantity} {instrument}": "{quantity} 张 {instrument} 到期",
+    "option|assigned {quantity} {instrument}": "{quantity} 张 {instrument} 被指派",
+    "option|exercised {quantity} {instrument}": "{quantity} 张 {instrument} 行权",
+    "option|bought {quantity} {instrument}": "买入 {quantity} 张 {instrument}",
+    "option|sold {quantity} {instrument}": "卖出 {quantity} 张 {instrument}",
+    "option|bought {quantity} {instrument} at {price}": (
+        "以 {price} 买入 {quantity} 张 {instrument}"
+    ),
+    "option|sold {quantity} {instrument} at {price}": "以 {price} 卖出 {quantity} 张 {instrument}",
 }

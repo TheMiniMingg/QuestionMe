@@ -28,6 +28,7 @@ from questionme.brokers.schema import Fill
 from questionme.brokers.settings import TradeSettings, TradeSourceConfig, consent_text
 from questionme.brokers.store import TradeStore, trades_dir
 from questionme.config.settings import Settings, load_settings, save_settings
+from questionme.i18n import tr, use_language
 from questionme.schemas import utcnow
 
 #: How far back the first read of an API source goes (``first_sync_days`` on the source
@@ -49,18 +50,23 @@ class TradesDisabledError(RuntimeError):
 def require_enabled(trade: TradeSettings, source: str | None = None) -> TradeSourceConfig | None:
     if not trade.enabled:
         raise TradesDisabledError(
-            "Trade reading is off. Turn it on for a source with `questionme trades enable` "
-            "(nothing is read until you agree to what it reads)."
+            tr(
+                "Trade reading is off. Turn it on for a source with `questionme trades enable` "
+                "(nothing is read until you agree to what it reads)."
+            )
         )
     if source is None:
         return None
     cfg = trade.source(source)
     if cfg is None:
         raise TradesDisabledError(
-            f"There is no trade source named {source!r}. Add it with `questionme trades enable`."
+            tr(
+                "There is no trade source named {name}. Add it with `questionme trades enable`.",
+                name=repr(source),
+            )
         )
     if not cfg.enabled:
-        raise TradesDisabledError(f"The trade source {source!r} is turned off.")
+        raise TradesDisabledError(tr("The trade source {name} is turned off.", name=repr(source)))
     return cfg
 
 
@@ -90,7 +96,7 @@ def enable_source(
     """Turn trade reading on for ``source``. ``agreed`` must be the user's answer to
     :func:`consent_text` for this source; without it nothing changes."""
     if not agreed:
-        raise TradesDisabledError("Not turned on: reading trades needs your agreement.")
+        raise TradesDisabledError(tr("Not turned on: reading trades needs your agreement."))
     trade = load_trade_settings(base)
     updated = trade.with_source(source, now=utcnow())
     save_trade_settings(updated, base)
@@ -105,7 +111,7 @@ def disable(name: str | None = None, *, base: Path | None = None) -> TradeSettin
         updated = trade.model_copy(update={"enabled": False, "last_changed": utcnow()})
     else:
         if trade.source(name) is None:
-            raise TradesDisabledError(f"There is no trade source named {name!r}.")
+            raise TradesDisabledError(tr("There is no trade source named {name}.", name=repr(name)))
         sources = [
             s.model_copy(update={"enabled": False}) if s.name == name else s for s in trade.sources
         ]
@@ -186,7 +192,13 @@ def import_into(
     cfg = require_enabled(trade, source)
     assert cfg is not None
     if cfg.kind != "file":
-        raise TradesDisabledError(f"{source} reads from {cfg.kind}; use `questionme trades sync`")
+        raise TradesDisabledError(
+            tr(
+                "{source} reads from {kind}; use `questionme trades sync`",
+                source=source,
+                kind=cfg.kind,
+            )
+        )
     result = import_file(path, broker=broker or cfg.importer, options=_options(cfg))
     if dry_run:
         return result, 0, 0
@@ -216,13 +228,13 @@ def _sync_files(cfg: TradeSourceConfig, store: TradeStore, run: SourceRun) -> No
     assert cfg.path is not None
     files = _export_files(cfg.path)
     if not files:
-        run.warnings.append(f"nothing to read at {cfg.path}")
+        run.warnings.append(tr("nothing to read at {path}", path=cfg.path))
         return
     options = _options(cfg)
     for f in files:
         data = f.read_bytes() if f.stat().st_size <= 50 * 1024 * 1024 else None
         if data is None:
-            run.warnings.append(f"{f.name} is over 50 MB; skipped")
+            run.warnings.append(tr("{file} is over {size} MB; skipped", file=f.name, size=50))
             continue
         if store.seen_file(cfg.name, sha256(data)):
             continue
@@ -349,7 +361,8 @@ async def check(
     run = CheckRun()
     names = [s.name for s in trade.active_sources() if s.name not in skip_sources]
     run.warnings += [
-        f"{n}: not checked this run (its trades could not be read)" for n in sorted(skip_sources)
+        tr("{source}: not checked this run (its trades could not be read)", source=n)
+        for n in sorted(skip_sources)
     ]
     # Every stored fill: a position is worked out from its first fill, so a holding bought
     # long ago and sold now is a sale of that holding, not a new short position.
@@ -358,7 +371,9 @@ async def check(
         [_from_source(f, name) for name in names for f in trades.fills(sources=[name])], names
     )
     if twice:
-        run.warnings.append(f"{twice} fill(s) read by more than one source were counted once")
+        run.warnings.append(
+            tr("{count} fill(s) read by more than one source were counted once", count=twice)
+        )
     run.fills = len(fills)
     sources, problems = build_sources(
         trade.active_plans(), PlanContext(fetch=fetch), factories=plan_factories
@@ -369,16 +384,18 @@ async def check(
         bundle.complete = False
     run.warnings += bundle.warnings
     run.plan_sources = bundle.sources
-    issues, calcs, positions = find_issues(fills, bundle, trade.checks, now=now)
-    report = record(
-        store,
-        issues,
-        calcs,
-        requested_by=requested_by or Actor.system(),
-        priorities=settings.priorities,
-        max_questions=trade.checks.max_questions,
-        now=now,
-    )
+    # Questions are written in the question language (``display.question_language``).
+    with use_language(settings.display.questions_in()):
+        issues, calcs, positions = find_issues(fills, bundle, trade.checks, now=now)
+        report = record(
+            store,
+            issues,
+            calcs,
+            requested_by=requested_by or Actor.system(),
+            priorities=settings.priorities,
+            max_questions=trade.checks.max_questions,
+            now=now,
+        )
     report.positions = positions
     run.report = report
     return run
