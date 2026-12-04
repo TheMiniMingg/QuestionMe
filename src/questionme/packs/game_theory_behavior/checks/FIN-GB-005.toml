@@ -33,6 +33,7 @@ calcs = ["correlation", "effective_sample_size"]
 [trigger]
 expr = "confirmations_cited > independent_confirmations"
 text = "Some cited confirmations share inputs or copy each other."
+basis = "Design choice: one case is enough to ask, because a single confirmation that shares inputs with another adds no independent evidence."
 
 [finding]
 pattern = "Confirmations cited: {confirmations_cited}; independent: {independent_confirmations}."

@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "acts_on_headlines and not primary_source_check"
 text = "The process acts on policy headlines without checking the primary source."
+basis = "Design choice: no number; any process acting on headlines without checking the primary source."
 
 [finding]
 pattern = "Acts on policy headlines: {acts_on_headlines}. Confirms against the primary source: {primary_source_check}."

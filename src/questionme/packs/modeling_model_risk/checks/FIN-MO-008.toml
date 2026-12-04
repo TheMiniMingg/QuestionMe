@@ -33,6 +33,7 @@ calcs = ["window_sensitivity", "results_by_version"]
 [trigger]
 expr = "refits_compared > 0 and unstable_parameters > 0"
 text = "Some parameters jump between fits by more than their own estimation error."
+basis = "Design choice: a parameter that moves between fits by more than its own estimation error."
 
 [finding]
 pattern = "Fits compared: {refits_compared}. Parameters moving more than twice their standard error, or failing a stability test: {unstable_parameters}."

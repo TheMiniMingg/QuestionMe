@@ -33,6 +33,7 @@ calcs = ["stress_replay", "scenario_grid", "var_es"]
 [trigger]
 expr = "short_premium_share_of_risk > 0.3 and stress_loss_in_months_of_profit > 12"
 text = "Short premium is a large share of risk and one crash would erase more than a year of average profit."
+basis = "Design choice: short premium over 30% of risk, and a stress loss over 12 months of average profit."
 
 [finding]
 pattern = "Short premium share of risk: {short_premium_share_of_risk}; replayed crash loss: {stress_loss_in_months_of_profit} months of average profit."

@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "multi_step_publishes > 0 and publishes_not_atomic > 0"
 text = "A reader can see some parts updated and others not."
+basis = "Design choice: one case is enough to ask, because a single non-atomic publish lets readers see a mixed state."
 
 [finding]
 pattern = "Outputs written in several steps: {multi_step_publishes}. Without an atomic switch: {publishes_not_atomic}."

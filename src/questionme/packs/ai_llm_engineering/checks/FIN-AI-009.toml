@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "model_loops > 0 and loops_without_cap > 0"
 text = "A repeated model call can run without limit."
+basis = "Design choice: one case is enough to ask, because a single uncapped loop can run up cost or actions without limit."
 
 [finding]
 pattern = "Repeated model call sites: {model_loops}. Without an iteration, token or spend cap: {loops_without_cap}."

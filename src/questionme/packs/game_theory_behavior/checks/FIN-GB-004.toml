@@ -32,6 +32,7 @@ calcs = ["anchor_scan"]
 [trigger]
 expr = "levels_total >= 10 and share_at_entry > 0.2"
 text = "More than a fifth of exit levels sit on the entry price."
+basis = "Design choice: at least ten exit levels with over a fifth of them on the entry price is too many to be chance placement."
 
 [finding]
 pattern = "Share of exit levels at the entry price: {share_at_entry} of {levels_total}."

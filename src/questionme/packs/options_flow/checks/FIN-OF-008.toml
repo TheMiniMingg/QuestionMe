@@ -33,6 +33,7 @@ calcs = ["summary_statistics"]
 [trigger]
 expr = "put_call_ratio_used and includes_index_options"
 text = "The ratio pools index hedging with single-stock trading."
+basis = "Design choice: no number; any ratio that pools index and single-stock options."
 
 [finding]
 pattern = "Put/call ratio used: {put_call_ratio_used}; pools index options: {includes_index_options}."

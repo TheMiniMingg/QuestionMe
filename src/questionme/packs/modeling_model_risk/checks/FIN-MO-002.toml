@@ -33,6 +33,7 @@ calcs = ["calibration_table", "var_backtest"]
 [trigger]
 expr = "models_in_use > models_with_outcomes_analysis"
 text = "Some models in use are never compared with what actually happened."
+basis = "Design choice: every model in use needs its outputs compared with what happened."
 
 [finding]
 pattern = "Models in use: {models_in_use}. With scheduled outcomes analysis: {models_with_outcomes_analysis}."

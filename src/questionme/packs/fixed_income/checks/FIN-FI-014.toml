@@ -33,6 +33,7 @@ calcs = ["spread_rating_gap"]
 [trigger]
 expr = "rating_only and implied_rating_gap_notches >= 3"
 text = "The rule uses the agency rating alone while the market prices the issuer three or more notches lower."
+basis = "Design choice: three notches, about a full rating category, is wide enough that market pricing and the rating clearly disagree."
 
 [finding]
 pattern = "Rating used without a market signal: {rating_only}. Market-implied rating is {implied_rating_gap_notches} notches below the agency rating."

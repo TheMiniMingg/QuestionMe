@@ -39,6 +39,7 @@ calcs = ["maturity_wall"]
 [trigger]
 expr = "debt_due_24m > liquidity_sources_24m and not refinancing_considered"
 text = "More debt comes due within two years than the company can pay from its own resources, and the analysis does not say how it will be refinanced."
+basis = "Design choice: no margin; debt due within 24 months above liquid resources is where refinancing becomes necessary rather than optional."
 
 [finding]
 pattern = "Debt due in 24 months: {debt_due_24m}. Cash, committed lines and expected free cash flow: {liquidity_sources_24m}. Refinancing addressed: {refinancing_considered}."

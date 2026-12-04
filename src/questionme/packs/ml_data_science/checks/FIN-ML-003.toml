@@ -39,6 +39,7 @@ calcs = ["availability_timing_test"]
 [trigger]
 expr = "features_reviewed > 0 and (features_using_later_data > 0 or preprocessing_fitted_on_all_data)"
 text = "A feature, or the preprocessing, uses information the model would not have had."
+basis = "Design choice: one case is enough to ask, because a single leaking feature, or preprocessing fitted on all data, inflates the score."
 
 [finding]
 pattern = "Features traced: {features_reviewed}. Using later data: {features_using_later_data}. Preprocessing fitted on all data: {preprocessing_fitted_on_all_data}."

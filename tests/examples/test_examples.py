@@ -142,9 +142,9 @@ def test_trade_journal_planted_issues() -> None:
     assert table["n"] == len(journal)
     assert triggered(
         "FIN-OP-011",
-        calls_scored=len(journal),
+        n=table["n"],
         mean_stated_probability=sum(stated) / len(stated),
-        hit_rate=sum(won) / len(won),
+        base_rate=sum(won) / len(won),
     )
 
     no_plan = sum(1 for r in journal if not r["exit_plan"].strip())

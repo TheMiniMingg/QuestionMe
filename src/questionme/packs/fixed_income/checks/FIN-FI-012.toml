@@ -33,6 +33,7 @@ calcs = ["constant_duration_fund", "bond_risk"]
 [trigger]
 expr = "instrument_type == 'fund' and assumes_pull_to_par"
 text = "A fund with no maturity date is expected to return to par like a bond held to maturity."
+basis = "Design choice: no number; any bond fund assumed to pull to par is enough to ask, because a fund has no maturity date."
 
 [finding]
 pattern = "Instrument: {instrument_type}. Plan assumes a return to par on a date: {assumes_pull_to_par}."

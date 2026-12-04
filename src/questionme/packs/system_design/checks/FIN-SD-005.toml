@@ -33,6 +33,7 @@ calcs = ["table_recompute", "unit_range_scan"]
 [trigger]
 expr = "interfaces_reviewed > 0 and silent_transformations > 0"
 text = "A stage changes data in a way the next stage does not expect."
+basis = "Design choice: one case is enough to ask, because a single silent transformation can corrupt everything downstream."
 
 [finding]
 pattern = "Interfaces reviewed: {interfaces_reviewed}. Silent changes found: {silent_transformations}, each with the producer change and the consumer assumption it breaks."

@@ -33,6 +33,7 @@ calcs = ["idempotence_test", "table_recompute"]
 [trigger]
 expr = "reruns_tested > 0 and reruns_with_different_output > 0"
 text = "The same date and code give a different result on a re-run."
+basis = "Design choice: one case is enough to ask, because a re-run that differs on the same date and code means the published result cannot be reproduced."
 
 [finding]
 pattern = "Past dates re-run: {reruns_tested}. Different from the original: {reruns_with_different_output}, each with the cause found."

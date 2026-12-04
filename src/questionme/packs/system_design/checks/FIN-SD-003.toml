@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "decision_types > decision_types_with_outcome_feedback"
 text = "Some kinds of decision are made with no measured feedback from their outcomes."
+basis = "Design choice: every kind of decision needs measured feedback from its outcomes."
 
 [finding]
 pattern = "Repeated decision types: {decision_types}. Types whose outcomes are measured against expectations: {decision_types_with_outcome_feedback}."

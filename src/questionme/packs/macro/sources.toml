@@ -154,6 +154,15 @@ title = "Economic forecasts with the yield curve"
 venue = "FRBSF Economic Letter 2018-07, Federal Reserve Bank of San Francisco"
 
 [[source]]
+key = "bauer-mertens-2018-recessions"
+kind = "paper"
+authors = ["Michael D. Bauer", "Thomas M. Mertens"]
+year = 2018
+title = "Information in the yield curve about future recessions"
+venue = "FRBSF Economic Letter 2018-20, Federal Reserve Bank of San Francisco"
+url = "https://www.frbsf.org/research-and-insights/publications/economic-letter/2018/08/information-in-yield-curve-about-future-recessions/"
+
+[[source]]
 key = "nber-business-cycle-dating"
 kind = "guide"
 year = 2024

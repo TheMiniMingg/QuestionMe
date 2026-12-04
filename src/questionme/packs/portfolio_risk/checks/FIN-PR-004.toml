@@ -39,6 +39,7 @@ calcs = ["payoff_decomposition", "scenario_grid", "kelly_fraction"]
 [trigger]
 expr = "positions_checked > 0 and (positions_without_max_loss > 0 or largest_position_loss_share > 0.05)"
 text = "Some position has no defined maximum loss, or one position can lose more than 5% of equity."
+basis = "Design choice: one position able to lose more than 5% of equity, or any position with no defined maximum loss."
 
 [finding]
 pattern = "Of {positions_checked} positions, {positions_without_max_loss} have no defined maximum loss; the largest plausible single-position loss is {largest_position_loss_share} of equity."

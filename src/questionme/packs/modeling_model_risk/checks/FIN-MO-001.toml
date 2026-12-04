@@ -33,6 +33,7 @@ calcs = ["scenario_grid", "prior_sensitivity"]
 [trigger]
 expr = "assumptions_tested > 0 and assumptions_that_flip_decision > 0"
 text = "Within a plausible range of one assumption, the decision reverses."
+basis = "Design choice: one case is enough to ask, because a single assumption that flips the decision within its plausible range decides the outcome."
 
 [finding]
 pattern = "Assumptions tested: {assumptions_tested}. Assumptions that alone reverse the decision within a plausible range: {assumptions_that_flip_decision}, each with the value where it flips."

@@ -33,6 +33,7 @@ calcs = ["policy_exposure_scenario"]
 [trigger]
 expr = "key_counterparty_in_scope and not counterparty_exposure_measured"
 text = "A major supplier or customer is in the policy's scope and the knock-on effect is not measured."
+basis = "Design choice: no number; any key counterparty in the policy's scope."
 
 [finding]
 pattern = "Key supplier or customer in the policy's scope: {key_counterparty_in_scope}. Knock-on effect measured: {counterparty_exposure_measured}."

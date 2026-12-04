@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "scheduled_policy_events_in_horizon > 0 and not events_considered"
 text = "A relevant political or policy date falls inside the position's life and the plan does not mention it."
+basis = "Design choice: one case is enough to ask, because a single policy date inside the position's life can move it."
 
 [finding]
 pattern = "Relevant policy dates before the position closes: {scheduled_policy_events_in_horizon}. Dates addressed in the plan: {events_considered}."

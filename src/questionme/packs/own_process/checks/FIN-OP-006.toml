@@ -32,6 +32,7 @@ calcs = ["availability_timing_test"]
 [trigger]
 expr = "entries_checked > 0 and entries_edited_after_outcome > 0"
 text = "Some journal entries were written or changed after their outcome was known."
+basis = "Design choice: one case is enough to ask, because a single entry written or changed after its outcome contaminates the record."
 
 [finding]
 pattern = "Entries checked: {entries_checked}; created or edited after the outcome: {entries_edited_after_outcome}."

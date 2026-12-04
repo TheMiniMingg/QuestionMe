@@ -33,6 +33,7 @@ calcs = ["dealer_gamma_exposure"]
 [trigger]
 expr = "gamma_sign_used and not positioning_evidence"
 text = "The decision depends on the gamma sign, and nothing beyond open interest supports which side dealers hold."
+basis = "Design choice: no number; any decision on the gamma sign without positioning evidence beyond open interest."
 
 [finding]
 pattern = "Gamma sign used in the decision: {gamma_sign_used}; positioning data supporting the dealer side: {positioning_evidence}."

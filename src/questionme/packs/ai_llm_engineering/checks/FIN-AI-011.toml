@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "citations_checked > 0 and unsupported_citations > 0"
 text = "Some citations do not back the claim they are attached to."
+basis = "Design choice: one case is enough to ask, because a single unsupported citation lends false authority to its claim."
 
 [finding]
 pattern = "Citations checked: {citations_checked}. Unsupported or missing sources: {unsupported_citations}, each with the claim."

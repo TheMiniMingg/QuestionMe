@@ -17,10 +17,10 @@ source = "tool"
 description = "Scores feed an expected value, a size or a displayed probability."
 
 [[context_needed]]
-fact = "calibration_error"
+fact = "expected_calibration_error"
 type = "float"
 source = "tool"
-description = "Expected calibration error on held-out data."
+description = "Expected calibration error on held-out data (calibration_table's expected_calibration_error)."
 
 [investigate]
 steps = [
@@ -31,11 +31,12 @@ steps = [
 calcs = ["calibration_table", "brier_score"]
 
 [trigger]
-expr = "scores_used_as_probabilities and calibration_error > 0.05"
+expr = "scores_used_as_probabilities and expected_calibration_error > 0.05"
 text = "Scores read as probabilities are off from observed rates."
+basis = "Design choice: an expected calibration error above 0.05 (5 points)."
 
 [finding]
-pattern = "Scores used as probabilities: {scores_used_as_probabilities}. Calibration error on held-out data: {calibration_error}."
+pattern = "Scores used as probabilities: {scores_used_as_probabilities}. Calibration error on held-out data: {expected_calibration_error}."
 
 [question]
 pattern = "Until a calibration map is fitted, should these scores only rank, rather than size or show odds?"
@@ -45,24 +46,24 @@ why_it_matters = "Uncalibrated scores overstate or understate edge, and every ex
 text = "Calibration error under 0.05 on held-out data, or a fitted calibration map applied before use."
 
 [[reopen]]
-fact = "calibration_error"
+fact = "expected_calibration_error"
 change = "absolute"
 threshold = 0.03
 
 [[fixtures]]
 name = "boosted trees, raw scores"
 expect = "triggered"
-facts = { scores_used_as_probabilities = true, calibration_error = 0.11 }
+facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.11 }
 
 [[fixtures]]
 name = "calibrated"
 expect = "clear"
-facts = { scores_used_as_probabilities = true, calibration_error = 0.02 }
+facts = { scores_used_as_probabilities = true, expected_calibration_error = 0.02 }
 
 [[fixtures]]
 name = "ranking only"
 expect = "clear"
-facts = { scores_used_as_probabilities = false, calibration_error = 0.11 }
+facts = { scores_used_as_probabilities = false, expected_calibration_error = 0.11 }
 
 [[fixtures]]
 name = "not computed"

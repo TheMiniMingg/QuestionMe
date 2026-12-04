@@ -33,6 +33,7 @@ calcs = ["table_recompute"]
 [trigger]
 expr = "features_compared > 0 and features_mismatched > 0"
 text = "Some features differ between the training code and the live code."
+basis = "Design choice: one case is enough to ask, because a single mismatched feature makes live predictions differ from the tested ones."
 
 [finding]
 pattern = "Features compared: {features_compared}. Mismatched between training and live: {features_mismatched}, each with an example row."

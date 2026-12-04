@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "documented_claims_checked > 0 and claims_contradicted > 0"
 text = "The documentation says one thing and the code does another."
+basis = "Design choice: one case is enough to ask, because a single documented claim the code contradicts misleads everyone who relies on it."
 
 [finding]
 pattern = "Claims checked: {documented_claims_checked}. Contradicted by the code: {claims_contradicted}, each with the doc line, the code line and which changed last."

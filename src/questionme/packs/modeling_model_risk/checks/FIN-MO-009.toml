@@ -33,6 +33,7 @@ calcs = ["idempotence_test", "monte_carlo_error"]
 [trigger]
 expr = "reruns > 0 and reruns_outside_tolerance > 0"
 text = "Identical inputs give different outputs beyond rounding."
+basis = "Design choice: any difference beyond rounding tolerance on identical inputs."
 
 [finding]
 pattern = "Re-runs: {reruns}. Outside tolerance: {reruns_outside_tolerance}, each with its cause."

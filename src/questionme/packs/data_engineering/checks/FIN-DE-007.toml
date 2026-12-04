@@ -33,6 +33,7 @@ calcs = ["missing_rate", "unit_range_scan"]
 [trigger]
 expr = "pipeline_stages > stages_with_input_checks"
 text = "Some stages accept whatever they are given."
+basis = "Design choice: one case is enough to ask, because a single stage that accepts anything lets bad input reach every stage after it."
 
 [finding]
 pattern = "Stages: {pipeline_stages}. With input checks: {stages_with_input_checks}."

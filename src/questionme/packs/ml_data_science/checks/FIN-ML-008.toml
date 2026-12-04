@@ -33,6 +33,7 @@ calcs = ["probability_of_backtest_overfitting"]
 [trigger]
 expr = "configurations_tried > 1 and reported_on_selection_data"
 text = "The reported score is the winning score on the data used to choose the winner."
+basis = "Design choice: any score reported on the data used to choose among more than one configuration."
 
 [finding]
 pattern = "Configurations tried: {configurations_tried}. Reported score measured on the selection data: {reported_on_selection_data}; the untouched-data score is listed beside it."

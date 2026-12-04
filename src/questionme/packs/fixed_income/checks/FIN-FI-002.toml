@@ -39,6 +39,7 @@ calcs = ["callable_bond_analytics", "bond_risk"]
 [trigger]
 expr = "has_embedded_option and duration_measure in ['modified', 'macaulay'] and effective_convexity < 0"
 text = "The bond has an embedded option that makes it negatively convex, but its risk is measured with fixed-cash-flow duration."
+basis = "Design choice: any negative effective convexity, because then duration from fixed cash flows misstates the price response."
 
 [finding]
 pattern = "Embedded option: {has_embedded_option}. Duration used: {duration_measure}. Effective convexity: {effective_convexity}."

@@ -33,6 +33,7 @@ calcs = ["key_rate_durations", "curve_shift_scenarios"]
 [trigger]
 expr = "not nonparallel_scenarios_tested and worst_twist_loss_share > 0.5"
 text = "Only parallel shifts are tested and a curve twist loses more than half the gross parallel loss."
+basis = "Design choice: a curve twist that loses more than half of what a parallel shift loses is large enough that parallel-only testing misses material risk."
 
 [finding]
 pattern = "Non-parallel scenarios tested: {nonparallel_scenarios_tested}. Worst twist loss as a share of the gross 100bp parallel loss: {worst_twist_loss_share}."

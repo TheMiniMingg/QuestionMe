@@ -33,6 +33,7 @@ calcs = ["window_sensitivity", "random_entry_baseline"]
 [trigger]
 expr = "signal_is_published and not tested_after_publication"
 text = "A public pattern is traded without a test on data from after it was published."
+basis = "Design choice: no number; any published signal traded without a post-publication test is enough to ask."
 
 [finding]
 pattern = "Published: {signal_is_published}; tested after publication: {tested_after_publication}."

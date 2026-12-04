@@ -33,6 +33,7 @@ calcs = ["stressed_liquidation_horizon", "spread_stats"]
 [trigger]
 expr = "exit_liquidity_assumption == 'normal' and days_to_exit_stressed > 1"
 text = "The plan assumes normal liquidity, but in stress the exit would take more than a day."
+basis = "Design choice: more than one day to exit at stressed volume."
 
 [finding]
 pattern = "Exit liquidity assumed: {exit_liquidity_assumption}. Days to exit at stressed volume: {days_to_exit_stressed}."

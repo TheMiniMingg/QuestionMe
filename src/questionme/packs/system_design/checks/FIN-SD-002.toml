@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "engines_reviewed >= 2 and undeclared_shared_dependencies > 0"
 text = "Two or more engines share something undeclared, so a change to one silently changes the other."
+basis = "Design choice: one case is enough to ask, because a single undeclared shared dependency couples two engines silently."
 
 [finding]
 pattern = "Engines compared: {engines_reviewed}. Undeclared shared dependencies: {undeclared_shared_dependencies}, each listed with the engines that use it."

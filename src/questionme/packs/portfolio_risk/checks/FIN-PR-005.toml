@@ -17,10 +17,10 @@ source = "tool"
 description = "The configured drawdown limit, as a positive decimal (0.15 = 15% below the peak)."
 
 [[context_needed]]
-fact = "replayed_max_drawdown"
+fact = "max_drawdown"
 type = "float"
 source = "tool"
-description = "Largest peak-to-trough fall in the strategy's history or backtest at its current sizing (positive decimal)."
+description = "Largest peak-to-trough fall in the strategy's history or backtest replayed at its current sizing, as a positive decimal (drawdown's max_drawdown)."
 
 [investigate]
 steps = [
@@ -31,11 +31,12 @@ steps = [
 calcs = ["drawdown", "ruin_probability"]
 
 [trigger]
-expr = "replayed_max_drawdown > drawdown_limit"
+expr = "max_drawdown > drawdown_limit"
 text = "At today's sizing the strategy's own history falls further than its drawdown limit."
+basis = "Design choice: no extra margin; the threshold is the strategy's own drawdown limit."
 
 [finding]
-pattern = "Drawdown limit: {drawdown_limit}; replayed maximum drawdown at current sizing: {replayed_max_drawdown}."
+pattern = "Drawdown limit: {drawdown_limit}; replayed maximum drawdown at current sizing: {max_drawdown}."
 
 [question]
 pattern = "Should the limit be raised to what the strategy normally does, or the sizing cut so that history stays inside it, and what should happen when the limit is hit?"
@@ -45,7 +46,7 @@ why_it_matters = "A limit tighter than normal drawdowns will stop the strategy a
 text = "A limit and sizing pair where the replayed drawdown stays inside the limit, with the action at the limit written down."
 
 [[reopen]]
-fact = "replayed_max_drawdown"
+fact = "max_drawdown"
 change = "absolute"
 threshold = 0.03
 
@@ -57,12 +58,12 @@ threshold = 0.01
 [[fixtures]]
 name = "history fell 28% against a 15% limit"
 expect = "triggered"
-facts = { drawdown_limit = 0.15, replayed_max_drawdown = 0.28 }
+facts = { drawdown_limit = 0.15, max_drawdown = 0.28 }
 
 [[fixtures]]
 name = "history inside the limit"
 expect = "clear"
-facts = { drawdown_limit = 0.25, replayed_max_drawdown = 0.18 }
+facts = { drawdown_limit = 0.25, max_drawdown = 0.18 }
 
 [[fixtures]]
 name = "not replayed"

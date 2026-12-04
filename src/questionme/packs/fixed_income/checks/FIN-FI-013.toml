@@ -33,6 +33,7 @@ calcs = ["summary_statistics", "empirical_tail_frequency"]
 [trigger]
 expr = "exit_at_nav_assumed and worst_discount_to_nav > 0.02"
 text = "The plan exits at NAV, but the fund has traded more than 2% below NAV before."
+basis = "Design choice: a past discount to NAV of more than 2% is large enough that an exit at NAV cannot be assumed."
 
 [finding]
 pattern = "Exit valued at NAV: {exit_at_nav_assumed}. Worst historical discount to NAV: {worst_discount_to_nav}."

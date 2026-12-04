@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "merges_reviewed > 0 and merges_without_passing_checks > 0"
 text = "Code has reached the main branch without passing checks."
+basis = "Design choice: one case is enough to ask, because a single merge without passing checks puts untested code on the main branch."
 
 [finding]
 pattern = "Merges reviewed: {merges_reviewed}. Without passing checks: {merges_without_passing_checks}."

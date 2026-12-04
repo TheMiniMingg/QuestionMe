@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "error_handlers_reviewed > 0 and handlers_that_swallow > 0"
 text = "Some failures are caught and hidden, so the output looks normal."
+basis = "Design choice: one case is enough to ask, because a single swallowed error makes a failed run look normal."
 
 [finding]
 pattern = "Handlers reviewed: {error_handlers_reviewed}. Handlers that swallow the error: {handlers_that_swallow}, each with what the output looks like after."

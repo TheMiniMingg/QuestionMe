@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "mutants_run > 0 and mutants_survived > 0"
 text = "Changes to critical code go unnoticed by the tests."
+basis = "Design choice: one case is enough to ask, because a single surviving mutant in critical code shows a change the tests would miss."
 
 [finding]
 pattern = "Mutants run: {mutants_run}. Survived: {mutants_survived}, each with the changed line."

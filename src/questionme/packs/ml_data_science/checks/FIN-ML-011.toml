@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "importance_claims > claims_tested_by_ablation"
 text = "Importance scores are used as explanations without a test."
+basis = "Design choice: every importance claim used as an explanation needs an ablation test."
 
 [finding]
 pattern = "Claims from feature importance: {importance_claims}. Tested by ablation or an independent check: {claims_tested_by_ablation}."

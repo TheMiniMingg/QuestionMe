@@ -38,7 +38,8 @@ calcs = ["futures_implied_path"]
 
 [trigger]
 expr = "depends_on_policy_path and not market_pricing_compared and abs(view_vs_market_bp) < 15"
-text = "The view differs from what the market already prices by less than a quarter of a typical move, and the comparison is not made."
+text = "The view differs from what the market already prices by less than 15bp, well under one standard 25bp policy step, and the comparison is not made."
+basis = "Design choice: 15bp, well under one standard 25bp policy step, is close enough to market pricing that the market may already price the view."
 
 [finding]
 pattern = "Payoff depends on the policy path: {depends_on_policy_path}. Compared with market pricing: {market_pricing_compared}. View minus market-implied rate: {view_vs_market_bp}bp."

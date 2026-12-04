@@ -32,6 +32,7 @@ steps = [
 [trigger]
 expr = "tests_reviewed > 0 and tests_without_meaningful_assertion > 0"
 text = "Some tests would pass even if the result were wrong."
+basis = "Design choice: one case is enough to ask, because a single test that passes on a wrong result gives false confidence."
 
 [finding]
 pattern = "Tests reviewed: {tests_reviewed}. Tests that cannot fail on a wrong result: {tests_without_meaningful_assertion}, each listed with the code it claims to cover."

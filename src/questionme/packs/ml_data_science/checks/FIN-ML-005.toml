@@ -39,6 +39,7 @@ calcs = ["random_entry_baseline"]
 [trigger]
 expr = "training_rows > 0 and rows_from_own_picks > 0 and exploration_rows == 0"
 text = "Every observed outcome comes from the model's own choices."
+basis = "Design choice: no exploration rows at all, so every observed outcome comes from the model's own picks."
 
 [finding]
 pattern = "Training rows: {training_rows}. From the model's own picks: {rows_from_own_picks}. From random or independent selection: {exploration_rows}."
