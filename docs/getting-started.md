@@ -89,7 +89,8 @@ The review reads the folder, checks everything it can with its own calculations,
 prints two lists: **findings** it settled itself (nothing for you to answer) and
 **questions** only you can answer, most severe first, each saying what was already checked
 and why the tools could not settle it. The coverage line at the end lists domains that
-were not inspected because their exam has not been passed.
+were not inspected because their exam has not been passed, or not finished because the
+review's budget ran out first.
 
 ## 5. Compare with the answer key
 

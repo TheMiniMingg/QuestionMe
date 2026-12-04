@@ -130,5 +130,6 @@ def coverage_line(cov: Coverage) -> str:
 
     return (
         f"Questioned or found: {names(cov.questioned)}. Checked, nothing material: "
-        f"{names(cov.checked_clear)}. Not inspected: {names(cov.not_inspected)}."
+        f"{names(cov.checked_clear)}. Not inspected or not finished: "
+        f"{names(cov.not_inspected)}."
     )

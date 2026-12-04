@@ -56,6 +56,18 @@ from questionme.schemas import (
 )
 
 
+class AnsweredBefore(QMModel):
+    """A question about this target that the user already answered in an earlier review."""
+
+    text: str
+    status: str
+    """``addressed_no_action`` (thumbs up), ``addressed_needs_work`` or ``dismissed``."""
+    reason: str | None = None
+    """Why the user dismissed it, when they said."""
+    changed: bool = False
+    """What it rested on changed since it was answered."""
+
+
 class ReviewContext(QMModel):
     """Everything the loop knows so far. The driver rebuilds it after every step."""
 
@@ -71,6 +83,9 @@ class ReviewContext(QMModel):
     """Matched domains whose exam the current model has passed."""
     skipped_domains: list[Domain] = Field(default_factory=list)
     """Relevant domains skipped (exam not passed); reported in the coverage line."""
+    answered_before: list[AnsweredBefore] = Field(default_factory=list)
+    """Questions the user answered in earlier reviews of this target (set by memory), so
+    open reasoning does not raise the same concern again in new words."""
 
     @property
     def iteration_number(self) -> int:

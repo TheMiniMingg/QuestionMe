@@ -36,7 +36,7 @@ def test_review_prints_findings_questions_and_coverage(factory) -> None:
     assert "Findings (1)" in result.output
     assert "Questions (3)" in result.output
     assert "Questioned or found:" in result.output
-    assert "Not inspected:" in result.output
+    assert "Not inspected or not finished:" in result.output
 
 
 def test_review_json_then_questions_and_user_respond(factory) -> None:

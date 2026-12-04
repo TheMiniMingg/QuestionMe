@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
@@ -36,6 +37,7 @@ from questionme.review.tools import ToolBox, item_text
 from questionme.review.untrusted import clean, quote, quote_json
 from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
+    SEVERITY_RANK,
     CheckedItem,
     Claim,
     ClaimKind,
@@ -459,6 +461,13 @@ class HypothesesOut(StepOutput):
     hypotheses: list[HypothesisOut] = Field(default_factory=list)
 
 
+_ANSWERED_AS = {
+    "addressed_no_action": "addressed, no action needed",
+    "addressed_needs_work": "addressed, needs work (a follow-up tracks it)",
+    "dismissed": "dismissed as a bad question",
+}
+
+
 class ModelHypothesisGenerator:
     """Open reasoning: blind spots, hidden assumptions, contradictions, failure modes, unknowns."""
 
@@ -498,6 +507,21 @@ class ModelHypothesisGenerator:
                 + quote_json(
                     [hypothesis_view(h) for h in ctx.hypotheses], source="earlier hypotheses"
                 ),
+                "Concerns the user already answered in earlier reviews of this target:\n"
+                + quote_json(
+                    [
+                        {
+                            "question": a.text,
+                            "user_marked": _ANSWERED_AS.get(a.status, a.status),
+                            **({"dismissed_because": a.reason} if a.reason else {}),
+                            **({"changed_since": True} if a.changed else {}),
+                        }
+                        for a in ctx.answered_before
+                    ],
+                    source="earlier questions and the user's taps",
+                )
+                if ctx.answered_before
+                else "",
                 "Findings so far:\n"
                 + quote_json([f.summary for f in ctx.findings], source="earlier findings")
                 if ctx.findings
@@ -719,6 +743,67 @@ class FigureOut(StepOutput):
 
 
 _CATEGORY = {c.value: c for c in QuestionCategory}
+#: Spellings a model uses for a category, beyond its exact value.
+_CATEGORY_ALIASES = {
+    "data": QuestionCategory.DATA_INTEGRITY,
+    "data_quality": QuestionCategory.DATA_INTEGRITY,
+    "data_issue": QuestionCategory.DATA_INTEGRITY,
+    "logic": QuestionCategory.LOGIC_FLAW,
+    "logic_error": QuestionCategory.LOGIC_FLAW,
+    "contradiction": QuestionCategory.LOGIC_FLAW,
+    "edge": QuestionCategory.EDGE_CASE,
+    "hidden_assumption": QuestionCategory.ASSUMPTION,
+    "context": QuestionCategory.MISSING_CONTEXT,
+    "intent": QuestionCategory.MISSING_CONTEXT,
+    "unknown": QuestionCategory.MISSING_CONTEXT,
+    "opportunity": QuestionCategory.ALTERNATIVE,
+}
+#: A question's label when neither its check nor the model gave one.
+_KIND_CATEGORY = {
+    HypothesisKind.HIDDEN_ASSUMPTION: QuestionCategory.ASSUMPTION,
+    HypothesisKind.CONTRADICTION: QuestionCategory.LOGIC_FLAW,
+    HypothesisKind.UNKNOWN: QuestionCategory.MISSING_CONTEXT,
+    HypothesisKind.FAILURE_MODE: QuestionCategory.RISK,
+    HypothesisKind.BLIND_SPOT: QuestionCategory.RISK,
+}
+
+
+def parse_categories(values: Sequence[str]) -> list[QuestionCategory]:
+    """Categories a model wrote, as labels: case, spaces, hyphens and plurals forgiven."""
+    out: list[QuestionCategory] = []
+    for v in values:
+        key = "_".join(re.findall(r"[a-z]+", str(v).lower()))
+        found = _CATEGORY.get(key) or _CATEGORY_ALIASES.get(key)
+        if found is None and key.endswith("s"):
+            found = _CATEGORY.get(key[:-1]) or _CATEGORY_ALIASES.get(key[:-1])
+        if found is not None and found not in out:
+            out.append(found)
+    return out
+
+
+def question_categories(
+    h: Hypothesis, written: Sequence[str], from_check: Sequence[QuestionCategory], kind: str
+) -> list[QuestionCategory]:
+    """A question's labels: its pack check's (reviewed content) first, then the model's,
+    and one from the hypothesis's kind when neither gave any."""
+    out = list(dict.fromkeys([*from_check, *parse_categories(written)]))
+    if not out:
+        out = [
+            QuestionCategory.ALTERNATIVE
+            if kind == "constructive"
+            else _KIND_CATEGORY.get(h.kind, QuestionCategory.RISK)
+        ]
+    return out[:3]
+
+
+def question_severity(h: Hypothesis, written: str | None) -> Severity:
+    """The hypothesis's severity unless the model gave another. A pack check's severity is
+    reviewed content, so a question from one is never shown below it."""
+    severity = _SEVERITY[written] if written else h.stake_severity
+    from_check = h.provenance is not None and bool(h.provenance.check_id)
+    if from_check and SEVERITY_RANK[severity] > SEVERITY_RANK[h.stake_severity]:
+        return h.stake_severity
+    return severity
 
 
 class QuestionOut(StepOutput):
@@ -728,7 +813,8 @@ class QuestionOut(StepOutput):
     why_it_matters: str
     what_would_resolve: str
     categories: list[str] = Field(default_factory=list)
-    severity: SeverityName = "medium"
+    severity: SeverityName | None = None
+    """Left out: the hypothesis's severity."""
     hypothetical_premise: str | None = None
     figures: list[FigureOut] = Field(default_factory=list)
     answerable: bool = True
@@ -788,10 +874,12 @@ class ModelAsker:
         *,
         question_hint: Callable[[Hypothesis], str | None] | None = None,
         priorities: Sequence[Priority] = (),
+        check_categories: Callable[[Hypothesis], list[QuestionCategory]] | None = None,
     ) -> None:
         self.client = client
         self.toolbox = toolbox
         self.question_hint = question_hint
+        self.check_categories = check_categories
         self.priorities = list(priorities)
         self.unanswerable: dict[str, str] = {}
         self.presentations_dropped: dict[str, str] = {}
@@ -917,9 +1005,14 @@ class ModelAsker:
                     text=clean(q.text, 1000),
                     why_it_matters=clean(q.why_it_matters, 2000) or h.stake,
                     what_would_resolve=clean(q.what_would_resolve, 2000) or "An answer from you.",
-                    categories=[_CATEGORY[c] for c in q.categories if c in _CATEGORY],
+                    categories=question_categories(
+                        h,
+                        q.categories,
+                        self.check_categories(h) if self.check_categories else [],
+                        q.kind,
+                    ),
                     domains=h.domains,
-                    severity=_SEVERITY[q.severity],
+                    severity=question_severity(h, q.severity),
                     hypothetical_premise=clean(q.hypothetical_premise, 2000)
                     if q.hypothetical_premise
                     else None,

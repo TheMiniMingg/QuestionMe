@@ -13,7 +13,16 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    not guess: it asks **one clarifying question** and stops with `needs_context`.
 2. **Hypothesize.** Generators propose blind spots, hidden assumptions, contradictions,
    failure modes and unknowns, each with its stake: pack checks for the matched domains
-   (`review/packs.py`) and open reasoning by the model (`review/steps.py`).
+   (`review/packs.py`) and open reasoning by the model (`review/steps.py`). Open reasoning
+   sees the pack checks proposed in the same iteration, so it does not raise their concerns
+   again in its own words, and it keeps 3 of an iteration's 8 places for its own,
+   target-specific hypotheses (pack checks cut by the cap come back next iteration). It is
+   also asked to raise an *unknown* when a consequential choice (an architecture change, a
+   threshold, a sizing or exit rule, a data source) has no stated reason: what it was meant
+   to achieve is worth asking even when nothing looks broken. It is shown the questions you
+   already answered about this target (thumbs up, thumbs down, Dismiss with its reason) and
+   told not to raise them again in new words unless what they rest on changed. Checks the
+   model said do not apply are not offered to it again.
 3. **Investigate.** Open hypotheses are investigated **most consequential first** with the
    toolbox (`review/tools.py`): connectors and tested calculations, every call metered and
    logged. Evidence summaries are written by code, and each successful call carries a
@@ -39,7 +48,14 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    **priority**, materiality, **specificity**, grounding, untrusted text, numbers, novelty
    and **self-answerable**. A
-   question its own tools could answer goes **back to investigation** instead of to you.
+   question its own tools could answer goes **back to investigation** instead of to you;
+   after that second look only the questions sent back are written again, and the others
+   are kept as they were. Each question carries one to three labels (edge case, logic flaw,
+   assumption, data integrity, timing, risk, execution, process, missing context,
+   alternative): a pack check's own label first, then the model's, and one from the
+   hypothesis's kind when neither gave any. Its severity is the hypothesis's unless the
+   evidence makes it differ, and a pack check's question is never shown below the check's
+   severity.
    The attention budget (`review/attention.py`) then keeps quick reviews to 3-5 questions
    and standard ones to 5-8; a critical, evidence-backed risk always surfaces, and one slot
    is kept for a constructive question.
@@ -59,9 +75,13 @@ it matters" what the problem could cause. Code then checks every question:
 
 A question with either problem goes back to the model once (the `sharpen` step), along with
 the evidence it cites. The rewrite is kept only if it is more specific than the original, and
-it then passes every later gate, numbers included. If no better wording comes back, the
+it then passes every later gate, numbers included. A rewrite that a later gate would drop
+(a number no calculation produced, copied fetched text) is refused and the original kept,
+so sharpening never costs a question. If no better wording comes back, the
 question is kept as written and the problem is noted in the review's transparency log. A
-review rewrites at most 6 questions, and none once its budget is spent.
+review rewrites at most 6 questions, and none once its budget is spent. A question may name
+a count or value in its text when it is exactly an output of a tested calculation the
+question cites ("the 9 grade models behind 47 trades"); any other number needs a figure.
 
 ## Your priorities
 
@@ -109,7 +129,10 @@ proposes hypotheses and writes questions, and code enforces them:
 With no priorities set, severity is whatever the review judged.
 
 Every review ends with a coverage line: domains questioned, checked with nothing material,
-and not inspected (for example because the model has not passed that domain's exam).
+and not inspected or not finished. A domain is not inspected when the model has not passed
+its exam, and not finished when the review stopped (budget or iteration cap) with one of its
+material hypotheses still open or a pack check that applies to it never proposed, so it
+never reads "checked, nothing material" on a partial look.
 
 ## Rules the code enforces
 
@@ -117,7 +140,7 @@ and not inspected (for example because the model has not passed that domain's ex
 | --- | --- |
 | Never ask what the tools can answer | self-answerable gate; pack facts marked `source = "tool"` send the review back to investigation |
 | Settled only by tools | `ReviewLoop._apply_verdict` requires cited evidence with a verification |
-| Code computes every number | questions with numbers not from a figure, the user's own words or a cited source are dropped; figures are filled from calculation outputs by code |
+| Code computes every number | questions with numbers not from a figure, the user's own words, a cited source or an output of a tested calculation the question cites are dropped; figures are filled from calculation outputs by code; model-written code's numbers appear only as labelled figures |
 | Untrusted text is data | fetched text is wrapped in `<untrusted_data>` blocks; questions with instruction-like or long copied text are dropped |
 | Read-only | the toolbox refuses connectors with write-like methods |
 | Only exam-passed domains | `ExamPolicy` switches on domains with a passed exam for the model |
