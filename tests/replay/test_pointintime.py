@@ -386,7 +386,8 @@ def test_wrapper_refuses_the_next_new_york_day_at_an_evening_moment() -> None:
     ny = PointInTimeConnector(OneRead(), EVENING, [rule], day_tz=zone(NEW_YORK))
     with pytest.raises(NotAsOfError):
         fetch(ny, "mcp:street/rows")
-    assert ny.refusals and "2026-11-25" not in ny.refusals[0].reason
+    assert ny.refusals
+    assert "2026-11-25" not in ny.refusals[0].reason
 
 
 def test_case_context_uses_the_case_day_zone() -> None:
@@ -405,7 +406,7 @@ def test_case_context_uses_the_case_day_zone() -> None:
         ],
     )
     assert [f.fact for f in case.visible_context()] == ["known that day"]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="time zone"):
         ReplayInput(
             case_id="c", title="t", as_of=EVENING, target_name="x", decision="d", day_tz="Mars"
         )

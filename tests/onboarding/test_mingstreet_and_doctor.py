@@ -201,3 +201,23 @@ def test_doctor_reports_mingstreet_sign_in_state(tmp_path: Path, monkeypatch) ->
     monkeypatch.setattr(mingstreet, "signed_in", lambda cfg: True)
     out = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
     assert out["Mingstreet"].state == "ok"
+
+
+def test_doctor_names_a_scheduler_installed_long_ago_that_never_ran(tmp_path: Path) -> None:
+    import os
+
+    from questionme.schedule import install as inst
+
+    settings = WithConnectors(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"))
+    inst.systemd_dir(tmp_path).mkdir(parents=True, exist_ok=True)
+    for name, text in inst.systemd_units().items():
+        (inst.systemd_dir(tmp_path) / name).write_text(text)
+    fresh = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert "has not run yet" in fresh["Scheduler"].detail
+    timer = inst.systemd_dir(tmp_path) / f"{inst.UNIT}.timer"
+    old = (utcnow() - timedelta(hours=2)).timestamp()
+    os.utime(timer, (old, old))
+    stale = _by_name(doctor.run_checks(_ctx(tmp_path, settings)))
+    assert stale["Scheduler"].state == "warn"
+    assert "never run" in stale["Scheduler"].detail
+    assert stale["Scheduler"].fix == "questionme schedule install"
