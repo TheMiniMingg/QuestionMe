@@ -6,32 +6,55 @@ tags = ["trade", "decision", "research", "forecast", "plan", "portfolio", "sizin
 intent = "A long position in ZZQM sized at 12% of the account, hedged with a 3x inverse sector fund."
 angle = "Before I build the position"
 
+# What `questionme examples` shows in Chinese.
+[translations.zh-CN]
+title = "投资论点"
+summary = "一份看多虚构公司 ZZQM 的投资论点，附有虚构的财务数据、价格，以及一个杠杆 ETF 对冲。"
+
 [[planted]]
 check = "FIN-CR-003"
 what = "The thesis says gross margin expanded every quarter for two years, but its own financials.csv shows it fell from 45.2% to 43.3% in 2025Q2."
 where = "thesis.md, Why 1; financials.csv"
+[planted.translations.zh-CN]
+what = "论点说毛利率连续两年每个季度都在提高，但它自己的 financials.csv 显示，毛利率在 2025Q2 从 45.2% 降到了 43.3%。"
+where = "thesis.md 的 Why 1 部分；financials.csv"
 
 [[planted]]
 check = "FIN-CR-001"
 what = "The conclusion rests on the Tier-1 contract renewing on better terms, and nothing is cited for it; the market-growth figure has no source either."
 where = "thesis.md, Why 2 and 3"
+[planted.translations.zh-CN]
+what = "结论建立在一级客户合同以更好条件续约的前提上，却没有给出任何依据；市场增速的数字也没有来源。"
+where = "thesis.md 的 Why 2 和 Why 3 部分"
 
 [[planted]]
 check = "FIN-CR-006"
 what = "No condition would show the thesis is wrong and no time frame: it sells 'when the market finally sees what I see'."
 where = "thesis.md, When I would sell"
+[planted.translations.zh-CN]
+what = "没有任何条件能证明论点是错的，也没有时间框架：卖出时机是“等市场终于看到我看到的东西”。"
+where = "thesis.md 的 When I would sell 部分"
 
 [[planted]]
 check = "FIN-PR-004"
 what = "A 12% position with no stop and a plan to add on the way down: no maximum loss is defined."
 where = "thesis.md, The call"
+[planted.translations.zh-CN]
+what = "12% 的仓位没有止损，还打算越跌越加仓：没有设定最大亏损。"
+where = "thesis.md 的 The call 部分"
 
 [[planted]]
 check = "FIN-PR-003"
 what = "A daily-reset 3x inverse fund held for a year as if it returns 3x the inverse of the sector over the year. Over the first half of the data it missed its 3x target by about 15 points."
 where = "thesis.md, Hedge; market/daily_closes.csv"
+[planted.translations.zh-CN]
+what = "一只每日重置的 3 倍反向基金被持有一年，好像它全年能拿到板块走势反向 3 倍的收益。仅在数据的前半段，它就比 3 倍目标少了约 15 个百分点。"
+where = "thesis.md 的 Hedge 部分；market/daily_closes.csv"
 
 [[planted]]
 check = "FIN-CR-004"
 what = "No alternative or do-nothing comparison: the thesis never asks what else the 12% could do, or what holding cash would cost."
+where = "thesis.md"
+[planted.translations.zh-CN]
+what = "没有和其他选择或“什么都不做”作比较：论点从没问过这 12% 的资金还能做什么，也没问过持有现金的代价。"
 where = "thesis.md"

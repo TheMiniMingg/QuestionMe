@@ -279,3 +279,30 @@ def test_short_table_cells_stay_on_one_line_and_long_ones_wrap() -> None:
     assert wrap("2026-11-05", "mark") == ' class="mark"'
     assert wrap("a sentence long enough to need more than one line") == ' class="w"'
     assert ".qm-table th, .qm-table td { white-space: nowrap; }" in STYLE
+
+
+def test_where_to_look_roles_take_the_languages_brackets() -> None:
+    """The page's "where to look" list read "fakestreet: engine() (评审对象)": half-width
+    brackets around Chinese. The terminal already used full-width ones."""
+    from questionme.present.html import where_fragment
+    from questionme.present.where import WHY_TARGET, place_for
+
+    place = place_for("fred:DGS10", why=WHY_TARGET)
+    assert place is not None
+    with use_language("zh-CN"):
+        assert "（评审对象）</span>" in where_fragment([place])
+    assert "(what was reviewed)</span>" in where_fragment([place])
+
+
+def test_the_monthly_report_names_eastern_time_before_the_time() -> None:
+    from datetime import time
+    from zoneinfo import ZoneInfo
+
+    from questionme.schedule.cadence import Monthly
+
+    monthly = Monthly(day=1, at=time(18, 0), tz=ZoneInfo("America/New_York"))
+    with use_language("zh-CN"):
+        assert monthly.describe() == "每月 1 日美东时间 18:00"
+        # Another zone keeps the space Chinese puts before Latin letters.
+        london = Monthly(day=1, at=time(18, 0), tz=ZoneInfo("Europe/London"))
+        assert london.describe() == "每月 1 日 Europe/London 18:00"

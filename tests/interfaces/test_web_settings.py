@@ -177,7 +177,7 @@ def test_settings_form_refuses_an_unsafe_font_name(server) -> None:
 def test_a_missing_page_keeps_the_way_back_in_the_saved_language(server) -> None:
     client, app = _login(server)
     client.request("POST", "/prefs", {"csrf": app.csrf, "language": "zh-CN", "back": "/"})
-    for path in ("/questions/qst_x", "/reviews/rev_nope"):
+    for path in ("/questions/qst_x", "/reviews/rev_nope", "/where/qst_nope/0"):
         status, _, page = client.request("GET", path)
         assert status == 404
         assert '<html lang="zh-CN"' in page

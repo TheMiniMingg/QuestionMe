@@ -82,8 +82,10 @@ def show(
         if as_json:
             typer.echo(json.dumps({"question_id": q.id, "presentation": None, "where": where}))
         else:
+            typer.echo(clean(q.text))
+            typer.echo("")
             typer.echo(tr("This question is plain text; it has no picture."))
-            print_where(where)
+            print_where(where, indent="")
         return
     try:
         written = files.write_visuals(q, base, places)

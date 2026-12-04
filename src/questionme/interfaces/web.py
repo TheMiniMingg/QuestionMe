@@ -1034,7 +1034,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 _, _, qid, index = path.split("/")
                 page = app.where_page(qid, index)
                 if page is None:
-                    self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
+                    self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
                 else:
                     self._send(HTTPStatus.OK, page)
             elif path.startswith("/reviews/"):
