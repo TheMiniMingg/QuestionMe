@@ -28,8 +28,12 @@ def ephemeral_install(executable: str | None = None) -> bool:
     return any(marker in path for marker in _EPHEMERAL_MARKERS)
 
 
+INSTALL_COMMAND = (
+    "curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh"
+)
+"""The one-line installer (install.sh at the repository root); see docs/install.md."""
+
 LASTING_INSTALL_HINT = (
-    "Install it to a lasting place first, for example "
-    "`uv tool install git+https://github.com/TheMiniMingg/QuestionMe` "
+    f"Install it to a lasting place first, for example with `{INSTALL_COMMAND}` "
     "(or `uv sync` in a clone, then `uv run questionme setup`)."
 )

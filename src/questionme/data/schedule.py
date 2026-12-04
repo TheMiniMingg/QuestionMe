@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from questionme.config.paths import DATA_DIR_ENV, data_dir
+from questionme.onboarding.install import LASTING_INSTALL_HINT
 
 LABEL = "io.questionme.backup"
 SYSTEMD_UNIT = "questionme-backup"
@@ -52,8 +53,8 @@ def questionme_command() -> tuple[list[str], list[str]]:
         resolved = str(Path(exe).resolve())
         if "/.cache/uv/" in resolved or "/uv/archive-" in resolved:
             warnings.append(
-                "questionme is running from a temporary uvx environment; install it with "
-                "`uv tool install questionme` so the scheduled job keeps working."
+                "questionme is running from a temporary uvx environment, so a scheduled job "
+                f"would stop working. {LASTING_INSTALL_HINT}"
             )
         return [resolved], warnings
     return [sys.executable, "-m", "questionme.interfaces.cli.app"], warnings

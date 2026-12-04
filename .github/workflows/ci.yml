@@ -68,3 +68,30 @@ jobs:
           export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"
           uv run questionme --version
           uv run questionme info
+
+  install-script:
+    name: install script (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      QUESTIONME_NO_SETUP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint the script
+        if: runner.os == 'Linux'
+        run: shellcheck install.sh
+      # No setup-uv here on purpose: the script installs uv itself, as on a new computer.
+      - name: Install the latest release, the way the README says
+        run: sh install.sh </dev/null
+      - name: Install this commit over it (also checks that a second run updates)
+        run: QUESTIONME_SOURCE="$GITHUB_WORKSPACE" sh install.sh </dev/null
+      - name: The installed command runs
+        run: |
+          export QUESTIONME_DATA_DIR="$RUNNER_TEMP/qm-data"
+          "$HOME/.local/bin/questionme" --version
+          "$HOME/.local/bin/questionme" info

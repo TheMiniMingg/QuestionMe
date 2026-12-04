@@ -1,0 +1,169 @@
+# Installing QuestionMe
+
+QuestionMe runs on macOS and Linux. On Windows it runs inside WSL (see below).
+
+## The one-line install
+
+Open a terminal and paste:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
+```
+
+What it does, in order:
+
+1. Installs [uv](https://docs.astral.sh/uv/), the Python tool manager QuestionMe installs
+   with, if you don't already have it. uv downloads Python 3.12 for QuestionMe if your
+   computer doesn't have it, without touching your system Python.
+2. Installs the `questionme` command from the latest release into its own environment
+   (`~/.local/bin/questionme`). It needs no `sudo` and no git.
+3. Runs `questionme setup`, which asks for your model key and sets up everything else.
+   See [Set up](../README.md#set-up).
+
+You need a key for one of the [supported model providers](../README.md#supported-model-providers),
+or a model running on your own computer (Ollama, LM Studio). Nothing else needs an account:
+the data sources work without sign-ups.
+
+When it finishes, open a new terminal so `questionme` is on your PATH, and run
+`questionme doctor` to check everything.
+
+### Options
+
+Anything after `sh -s --` is passed to `questionme setup`:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh -s -- --provider openai
+```
+
+Set these before `sh` to change what it does:
+
+| Setting | What it does |
+| --- | --- |
+| `QUESTIONME_VERSION=v0.1.2` | installs that release tag (or a branch or commit) instead of the latest release |
+| `QUESTIONME_NO_SETUP=1` | installs only; run `questionme setup` yourself later |
+| `QUESTIONME_SOURCE=<path or URL>` | installs from a local clone or another source archive |
+
+For example: `curl -LsSf .../install.sh | QUESTIONME_VERSION=v0.1.2 sh`.
+
+### Read it before you run it
+
+Piping a script into `sh` runs it without showing it to you. To read it first:
+
+```sh
+curl -LsSfO https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh
+less install.sh
+sh install.sh
+```
+
+It is short: it checks your system, installs uv from astral.sh if needed, then runs
+`uv tool install` and `questionme setup`.
+
+## Other ways to install
+
+Each of these installs the same thing. Run `questionme setup` afterwards.
+
+**If you already use uv:**
+
+```sh
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2
+```
+
+**With pipx** (needs Python 3.12 or newer on your computer):
+
+```sh
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2
+```
+
+**With pip, in a virtual environment of its own:**
+
+```sh
+python3.12 -m venv ~/.venvs/questionme
+~/.venvs/questionme/bin/pip install git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2
+~/.venvs/questionme/bin/questionme setup
+```
+
+The `git+https` forms need git. Replace `v0.1.2` with the
+[latest release](https://github.com/TheMiniMingg/QuestionMe/releases/latest).
+
+Don't run QuestionMe with `uvx` or `pipx run`. Those make a temporary environment that can
+be deleted at any time, and the scheduler and Claude need a lasting install to point at.
+Setup notices this and says so.
+
+## Windows (WSL)
+
+QuestionMe's background scheduler and calculation sandbox use macOS and Linux features, so
+on Windows it runs inside WSL, the Linux that ships with Windows:
+
+1. In PowerShell, run `wsl --install`, then restart when it asks.
+2. Open **Ubuntu** from the Start menu and create your Linux user.
+3. In that Ubuntu window, run the one-line install above.
+
+Things to know about WSL (not yet tested there, so tell us what you find):
+
+- The scheduler uses systemd, which Ubuntu from `wsl --install` has on by default. If
+  `questionme doctor` says the scheduler is not running, add `[boot]` and `systemd=true` to
+  `/etc/wsl.conf`, then run `wsl --shutdown` in PowerShell and open Ubuntu again.
+- Use QuestionMe from Claude Code inside WSL, from the CLI, or from the local page
+  (`questionme open`). Setup connects the Claude desktop app only when the app runs on the
+  same system, so the Windows desktop app is not connected automatically.
+- WSL usually has no system keychain. See "No keychain on Linux" below.
+
+## Updating
+
+Run the one-line install again. It replaces the installed version with the latest release,
+and setup skips everything that is already done. With uv directly, run the same
+`uv tool install` command with the new tag. Your questions, answers and settings stay in
+your data folder and are not touched.
+
+## Uninstalling
+
+```sh
+questionme schedule uninstall          # stop the background jobs
+claude mcp remove --scope user questionme  # if setup added it to Claude Code
+uv tool uninstall questionme           # or: pipx uninstall questionme
+```
+
+Setup also adds a `questionme` entry under `mcpServers` in the Claude desktop app's
+`claude_desktop_config.json`; remove that entry if you added QuestionMe there. Your data
+folder (`questionme info` shows where) and the keychain entries under the service name
+`questionme` are kept until you delete them.
+
+## Troubleshooting
+
+**`questionme: command not found`.** Open a new terminal. The installer adds
+`~/.local/bin` to your PATH through your shell's startup file, which only new terminals
+read. `~/.local/bin/questionme` works straight away.
+
+**No keychain on Linux.** QuestionMe keeps keys in the system keychain, which on Linux
+means a Secret Service such as GNOME Keyring or KWallet. Servers and WSL often have none,
+and setup then says the key was not stored. Set the key in an environment variable instead,
+for example `QUESTIONME_ANTHROPIC_API_KEY` (or `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`QUESTIONME_OPENAI_COMPATIBLE_API_KEY`). Your shell's startup file covers the CLI. For the
+background scheduler, also put it in `~/.config/environment.d/questionme.conf` as
+`QUESTIONME_ANTHROPIC_API_KEY=...`, make that file readable only by you
+(`chmod 600`), and log out and back in. See [models-and-data.md](models-and-data.md).
+
+**Behind a company proxy.** uv uses the usual `HTTPS_PROXY` setting. If your proxy
+replaces certificates, set `UV_SYSTEM_CERTS=1` (`UV_NATIVE_TLS=1` on older uv) so uv
+trusts your system's certificates.
+
+**Something else.** `questionme doctor` names one fix per problem, and
+`questionme bundle` packages a redacted report you can attach to an issue.
+
+## For maintainers: publishing to PyPI
+
+Once QuestionMe is on PyPI, people can install it with `uv tool install questionme` or
+`pipx install questionme`, and the installer can use it. The
+[release workflow](../.github/workflows/release.yml) builds the package, checks that the
+version matches the tag, installs the built wheel to make sure it runs, and uploads it to
+PyPI with trusted publishing (no API token is stored anywhere). One-time setup:
+
+1. Sign in to [pypi.org](https://pypi.org) and open
+   [Publishing](https://pypi.org/manage/account/publishing/).
+2. Add a pending publisher: project name `questionme`, owner `TheMiniMingg`, repository
+   `QuestionMe`, workflow `release.yml`, environment `pypi`.
+3. On GitHub, open Actions, choose **release**, click **Run workflow** and enter the tag
+   to publish, for example `v0.1.2`.
+
+After that, publishing a GitHub release runs it automatically. Bump `version` in
+`pyproject.toml` before tagging: PyPI refuses a version it already has.

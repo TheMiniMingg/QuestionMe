@@ -15,16 +15,33 @@ first real-model exam results are still to come.
 
 ## Install
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+On macOS or Linux, paste this into a terminal:
 
 ```sh
-uv tool install git+https://github.com/TheMiniMingg/QuestionMe   # installs `questionme`
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
 ```
 
-To pin a release, add its tag, for example
-`git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2`. Use `v0.1.2` or later with Claude:
-earlier versions send review steps a schema the Anthropic API refuses (see
-[sweep 4](docs/audits/sweep-4.md)).
+That one line installs everything and then runs `questionme setup`. It installs
+[uv](https://docs.astral.sh/uv/) if you don't have it, and uv fetches Python 3.12 if you
+don't have that either. It needs no `sudo` and no git. All you need ready is a key for one
+of the [supported model providers](#supported-model-providers), or a model running on your
+own computer. Run the same line again to update.
+
+**Windows:** install WSL first (run `wsl --install` in PowerShell, restart, open Ubuntu),
+then paste the same line into the Ubuntu window.
+
+**Other ways:** if you already use uv, pipx or pip, any of these works, followed by
+`questionme setup`:
+
+```sh
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@v0.1.2
+```
+
+Use `v0.1.2` or later with Claude: earlier versions send review steps a schema the
+Anthropic API refuses (see [sweep 4](docs/audits/sweep-4.md)).
+[docs/install.md](docs/install.md) has the details: installer options, reading the script
+before running it, pip, WSL notes, updating, uninstalling and troubleshooting.
 
 For development, clone it instead:
 
@@ -41,7 +58,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright
 questionme setup
 ```
 
-That is the only setup command. It asks only for what it cannot find out itself, usually
+The one-line install runs this for you. It is the only setup command. It asks only for what it cannot find out itself, usually
 just your model key, and then:
 
 - stores the key in the system keychain (never a file), with spend caps;
