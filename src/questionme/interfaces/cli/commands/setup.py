@@ -240,7 +240,8 @@ def setup(
     price_in_d = _money(price_in, "--price-in")
     price_out_d = _money(price_out, "--price-out")
     if (price_in_d is None) != (price_out_d is None):
-        raise typer.BadParameter("give both --price-in and --price-out")
+        typer.echo("Give both --price-in and --price-out.", err=True)
+        raise typer.Exit(2)
     monthly_cap_d = _money(monthly_cap, "--monthly-cap")
 
     try:

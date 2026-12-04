@@ -369,7 +369,7 @@ def test_setup_for_a_hosted_compatible_api_warns_without_a_price_and_saves_one(
 
     out = invoke(*common, "--price-in", "0.6")
     assert out.exit_code == 2
-    assert "both --price-in and --price-out" in out.output
+    assert "Give both --price-in and --price-out." in out.output
 
 
 def test_interactive_setup_asks_for_a_missing_price(
