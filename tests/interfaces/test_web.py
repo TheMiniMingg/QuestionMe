@@ -228,3 +228,38 @@ def test_a_page_started_by_open_stops_when_idle() -> None:
         assert done.wait(5)
     finally:
         server.server_close()
+
+
+def test_open_prints_the_link_when_there_is_no_browser(monkeypatch) -> None:
+    # On a machine with no browser (a server, an SSH session) `questionme open` used to
+    # say "Opening..." and nothing else: the page ran for 30 minutes with no way to it.
+    import subprocess
+    import webbrowser
+
+    from typer.testing import CliRunner
+
+    from questionme.interfaces import web as web_mod
+    from questionme.interfaces.cli.app import build_app
+
+    def no_browser(*args: object, **kwargs: object) -> object:
+        raise webbrowser.Error("could not locate runnable browser")
+
+    url = "http://127.0.0.1:9/login?t=FAKE-TOKEN"
+    monkeypatch.setattr(webbrowser, "get", no_browser)
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: False)
+    started: list[object] = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append(a))
+    calls = iter([None, None, url])
+    monkeypatch.setattr(web_mod, "running_url", lambda *a, **k: next(calls, url))
+
+    result = CliRunner().invoke(build_app(plugins=False), ["open"])
+    assert result.exit_code == 0, result.output
+    assert started  # the page was started in the background
+    assert url in result.output
+    assert "No browser" in result.output
+
+    # A page already running, and still no browser: the link again, not "Opened".
+    monkeypatch.setattr(web_mod, "running_url", lambda *a, **k: url)
+    result = CliRunner().invoke(build_app(plugins=False), ["open"])
+    assert url in result.output
+    assert "Opened" not in result.output
