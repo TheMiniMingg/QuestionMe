@@ -347,6 +347,7 @@ def _reviews(ctx: Context) -> Check:
 
 
 def _exams(ctx: Context) -> Check | None:
+    from questionme.exams.published import exam_rows
     from questionme.exams.standing import builtin_exams, on_for_all
     from questionme.review.loop import is_version_of
     from questionme.store import Store
@@ -364,11 +365,11 @@ def _exams(ctx: Context) -> Check | None:
         mine = [
             r
             for provider, model in models
-            for r in store.exam_results.find(provider=provider)
+            for r in exam_rows(store, provider, None)  # your own runs: what "took" means
             if is_version_of(r.model, model)
         ]
         exams = builtin_exams()
-        passed = on_for_all(store, models, exams)
+        passed = on_for_all(store, models, exams, settings)
     if not passed and mine:
         count = len({r.domain for r in mine})
         return Check(

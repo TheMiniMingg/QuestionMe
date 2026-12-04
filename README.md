@@ -310,7 +310,11 @@ Things worth knowing:
   rather than asking wrong questions. All its full runs of an exam are scored together,
   and when an update changes a topic's exam only that topic is taken again. Exams count
   toward your monthly spend cap, and `exams run` shows the month's spend before it starts
-  and each exam's cost.
+  and each exam's cost. When QuestionMe ships signed exam results for your exact model and
+  server, they count as if you took them and setup skips those exams; every answer in them
+  can be re-graded with `questionme exams verify`
+  ([docs/exams.md](docs/exams.md#published-exam-results)). The first published results are
+  still to come.
 - **Local models need a big enough context.** Ollama gives models only 4k tokens of
   context on computers with less than 24 GiB of GPU memory, too little for a review; start
   it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).
@@ -619,7 +623,7 @@ questionme respond 1 up                      # 一键回答：up、down、good �
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
 
-评审只会在模型已通过能力测验的领域里提问。设置时可以选择在后台开始能力测验，`questionme exams` 可以查看进度；第一次评审之前，最好等测验完成。
+评审只会在模型已通过能力测验的领域里提问。设置时可以选择在后台开始能力测验，`questionme exams` 可以查看进度；第一次评审之前，最好等测验完成。如果 QuestionMe 随附了针对你所用模型和服务器的签名测验结果，它们会像你自己参加的测验一样计入，设置时就不用再测；其中每个答案都可以用 `questionme exams verify` 重新评分（首批已发布结果尚未推出）。
 
 ### 用在你自己的项目上
 

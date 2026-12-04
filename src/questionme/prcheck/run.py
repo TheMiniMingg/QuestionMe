@@ -214,6 +214,17 @@ def load_exam_results(config: PRCheckConfig) -> list[ExamResult]:
     return results
 
 
+def check_published_exams(config: PRCheckConfig) -> list[ExamResult]:
+    """The exam runs published with QuestionMe that count for the check's model and server
+    (none when ``review.published_exams`` is off)."""
+    from questionme.exams.published import endpoint_for, load_published
+
+    if not config.review.published_exams:
+        return []
+    kind = config.model.provider.value
+    return list(load_published().runs_for(kind, endpoint_for(kind, config.model.base_url)))
+
+
 def check_settings(config: PRCheckConfig) -> Settings:
     """Settings for the check's model layer: the provider, its price when the config gives
     one, and ``max_cost_usd`` as the review's cap. No monthly or per-call cap: the check
@@ -361,6 +372,7 @@ def run_pr_check(
                     packs=loaded,
                     calc=_calc_registry(),
                     require_exams=config.review.require_exams,
+                    published_exams=check_published_exams(config),
                 ),
             )
             done = asyncio.run(ReviewLoop(store, engine).run(review.id))

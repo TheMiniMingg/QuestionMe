@@ -437,13 +437,20 @@ def exam_gate(
     models: Sequence[tuple[str, str]] = (),
     now: datetime | None = None,
     exams: Mapping[Domain, Any] | None = None,
+    settings: Any = None,
 ) -> tuple[list[str], list[Domain]]:
     """(exam result ids that switch the proposal's domains on, domains not switched on).
 
     A domain counts when its exam standing passes (every full run on the current exam
     pooled, :mod:`questionme.exams.standing`) with its newest counted run within
     :data:`EXAM_FRESHNESS`, for ``provider``/``model`` and each of ``models`` (every model
-    reviews use). ``exams`` defaults to the installed packs' exams."""
+    reviews use). ``exams`` defaults to the installed packs' exams. Published runs that
+    count under ``settings`` are pooled in (:mod:`questionme.exams.published`), under the
+    same freshness rule: an old published run does not stand in for a recent one, so
+    ``questionme exams run <pack>`` (which takes a named exam even when its topic is on)
+    unblocks a proposal. The ids returned may name published runs, which live in the files
+    shipped with that QuestionMe rather than in the store."""
+    from questionme.exams.published import exam_rows
     from questionme.exams.standing import builtin_exams, standing
 
     now = now or utcnow()
@@ -452,7 +459,7 @@ def exam_gate(
     wanted: list[tuple[str, str]] = list(dict.fromkeys([*first, *models]))
     if not wanted:
         raise ValueError("exam_gate needs a model")
-    rows = {pv: list(store.exam_results.find(provider=pv)) for pv in {pv for pv, _ in wanted}}
+    rows = {pv: exam_rows(store, pv, settings) for pv in {pv for pv, _ in wanted}}
 
     def fresh(d: Domain) -> list[str] | None:
         ids: list[str] = []
@@ -515,13 +522,14 @@ def apply_approved(
     store: Store, *, provider: str | None = None, model: str | None = None, base: Path | None = None
 ) -> list[ChangeProposal]:
     """Apply every approved (or blocked) proposal whose exams have passed, on every model
-    reviews use (``provider``/``model`` replaces them)."""
+    reviews use (``provider``/``model`` replaces them, and counts only stored runs)."""
+    settings: Any = None
     if provider is not None and model is not None:
         models = [(provider, model)]
     else:
         from questionme.config.settings import load_settings
 
-        settings = load_settings()
+        settings = load_settings(base)
         if settings.default_model is None:
             raise LearningError(
                 tr("no model is configured, so exams cannot gate a change; run `questionme setup`")
@@ -537,14 +545,16 @@ def apply_approved(
     for p in store.proposals.find(
         status=[ProposalStatus.APPROVED.value, ProposalStatus.BLOCKED.value], order_by="created_at"
     ):
-        exam_ids, missing = exam_gate(store, p, models=models, exams=exams)
+        exam_ids, missing = exam_gate(store, p, models=models, exams=exams, settings=settings)
         now = utcnow()
         if missing:
             note = tr(
-                "waiting for passing exams on {domains} for {model}: run `questionme exams run` "
-                "for those domains",
-                domains=list_sep().join(d.value for d in missing),  # ids: what exams take
+                "waiting for passing exams on {domains} for {model} taken in the last 30 days: "
+                "run `questionme exams run {packs}`",
+                domains=list_sep().join(d.value for d in missing),
                 model=list_sep().join(m for _, m in models),
+                # Pack ids, which `exams run` takes, even for a topic already on.
+                packs=" ".join(exams[d].pack_id if d in exams else d.value for d in missing),
             )
             out.append(
                 store.proposals.update(

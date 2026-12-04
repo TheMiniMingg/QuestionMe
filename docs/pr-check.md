@@ -67,6 +67,7 @@ depth = "quick"                 # 3 to 5 questions
 max_questions = 5               # at most 10
 max_cost_usd = "1.00"           # hard cap per pull request, enforced in code
 exam_results = "exam-results.json"
+published_exams = true          # also count runs published with QuestionMe (docs/exams.md)
 
 [packs]
 builtin = true                  # the packs shipped with QuestionMe

@@ -56,7 +56,7 @@ from questionme.review.steps import (
 )
 from questionme.review.tools import ToolBox
 from questionme.sandbox.base import CalcRegistry, SandboxRunner
-from questionme.schemas import Review, ReviewScope
+from questionme.schemas import ExamResult, Review, ReviewScope
 from questionme.store import Store
 
 log = logging.getLogger(__name__)
@@ -80,6 +80,9 @@ class EngineConfig:
     """Offer model-written calculations when ``sandbox`` runs them under OS isolation."""
     require_exams: bool = True
     """Only switch on domains whose exam the model has passed (Roadmap v3 competence gate)."""
+    published_exams: Sequence[ExamResult] = ()
+    """Exam runs published with QuestionMe that count for this setup, pooled with the stored
+    ones (:func:`questionme.exams.published.published_for_review`)."""
     settings: LoopSettings = field(default_factory=LoopSettings)
     log_dir: Path | None = None
     gateway: Gateway | None = None
@@ -274,6 +277,7 @@ def _exam_policy(store: Store, config: EngineConfig) -> ExamPolicy:
         also=also,
         required=config.require_exams,
         packs=config.packs if config.exam_packs is None else config.exam_packs,
+        published=config.published_exams,
     )
 
 
@@ -393,6 +397,7 @@ def settings_engine_config(
     limits and cost records are the user's). ``connectors`` replaces every configured
     source (a replay serves saved copies instead)."""
     from questionme.connectors.registry import build_registry
+    from questionme.exams.published import published_for_review
     from questionme.models.registry import build_client
 
     choice = settings.model_for("review")
@@ -428,6 +433,7 @@ def settings_engine_config(
         question_language=settings.display.questions_in(),
         question_style=settings.question_style,
         scope_defaults=settings.review.scope(),
+        published_exams=published_for_review(settings),
     )
 
 

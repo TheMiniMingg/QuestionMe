@@ -138,6 +138,8 @@ def test_an_approved_change_waits_for_exams_then_applies_and_can_be_reverted() -
         (blocked,) = apply_approved(store, provider="mock", model=EXACT_MODEL)
         assert blocked.status is ProposalStatus.BLOCKED
         assert "quant_backtesting" in (blocked.note or "")
+        # The command it names takes that exam even if the topic is on (a pack id).
+        assert "`questionme exams run backtesting`" in (blocked.note or "")
         assert load_overrides().checks == {}
 
         pass_exams(store, Domain.QUANT_BACKTESTING)

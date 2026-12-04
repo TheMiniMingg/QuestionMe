@@ -223,6 +223,10 @@ class ReviewDefaults(QMModel):
     """Topics no review questions (``questionme review --skip-domain`` adds to these)."""
     skip_paths: list[str] = Field(default_factory=list, max_length=50)
     """File patterns no review reads, such as ``node_modules/*`` or ``*.ipynb``."""
+    published_exams: bool = True
+    """Count the exam runs published with QuestionMe (signed, on the same exam, model and
+    server; :mod:`questionme.exams.published`) as if you had taken them, so a popular model
+    needs no exams of your own. Off: only your own runs switch topics on."""
 
     @field_validator("skip_paths")
     @classmethod

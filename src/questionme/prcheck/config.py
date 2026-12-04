@@ -86,6 +86,9 @@ class ReviewSection(QMModel):
     """Only switch on domains whose exam the model passed (the competence gate)."""
     exam_results: str | None = None
     """JSON file of passed exam results, from ``questionme pr-check export-exams``."""
+    published_exams: bool = True
+    """Also count the exam runs published with QuestionMe for this provider, model and
+    server (:mod:`questionme.exams.published`)."""
 
 
 class PacksSection(QMModel):

@@ -290,7 +290,7 @@ def build_preview(
     merged = scope.merged(settings.review.scope())
     models = [(c.provider.value, c.model) for c in settings.review_models()]
     exams = builtin_exams()
-    passed = on_for_all(store, models, exams) if models else set()
+    passed = on_for_all(store, models, exams, settings) if models else set()
     in_scope = [d for d in exams if d not in merged.skip_domains]
     if merged.domains:
         in_scope = [d for d in in_scope if d in merged.domains]

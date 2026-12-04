@@ -9,6 +9,7 @@ in ``settings.json`` under ``display``; the review ones are under ``review``::
     questionme settings set font-size 17
     questionme settings reset font-size      # one back to its default (or all, with no name)
     questionme settings set preview off      # start reviews without the preview
+    questionme settings set published-exams off  # count only exams you took yourself
     questionme settings set skip-files "node_modules/*, *.ipynb"
 """
 
@@ -61,8 +62,16 @@ REVIEW_CHOICES: dict[str, str] = {
     "preview": "on, off",
     "skip-domains": N_("topics, comma-separated (a slug, number or pack id), or none"),
     "skip-files": N_("file patterns, comma-separated (such as node_modules/*), or none"),
+    "published-exams": "on, off",
 }
-REVIEW_FIELDS = {"preview": "preview", "skip-domains": "skip_domains", "skip-files": "skip_paths"}
+REVIEW_FIELDS = {
+    "preview": "preview",
+    "skip-domains": "skip_domains",
+    "skip-files": "skip_paths",
+    "published-exams": "published_exams",
+}
+#: Review settings that are switches.
+REVIEW_SWITCHES = ("preview", "published-exams")
 
 
 def _review_shown(review: Any, key: str) -> str:
@@ -84,7 +93,7 @@ def _parse_review(key: str, value: str) -> object:
     from questionme.review.scope import ScopeError, resolve_domains
 
     text = value.strip()
-    if key == "preview":
+    if key in REVIEW_SWITCHES:
         word = text.lower()
         if word in ("on", "true", "yes", "1"):
             return True

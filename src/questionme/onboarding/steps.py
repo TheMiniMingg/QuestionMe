@@ -174,11 +174,22 @@ def exams_to_take(settings: Any, base: Path | None = None) -> dict[str, int]:
     todo: dict[str, int] = {}
     with Store.open(base) as store:
         for choice in choices:
-            on = on_for(store, choice.provider.value, choice.model, exams)
+            on = on_for(store, choice.provider.value, choice.model, exams, settings)
             for p in packs:
                 if p.domain not in on:
                     todo[p.id] = todo.get(p.id, 0) + exams[p.domain].items_per_run
     return {p.id: todo[p.id] for p in packs if p.id in todo}
+
+
+def published_spare(settings: Any, base: Path | None = None) -> bool:
+    """Whether runs published with QuestionMe leave the models reviews use no exams to take,
+    where they would otherwise still have some."""
+    if settings.default_model is None or not settings.review.published_exams:
+        return False
+    own_only = settings.model_copy(
+        update={"review": settings.review.model_copy(update={"published_exams": False})}
+    )
+    return not exams_to_take(settings, base) and bool(exams_to_take(own_only, base))
 
 
 def start_exams_in_background(base: Path | None = None) -> StepResult:

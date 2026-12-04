@@ -246,7 +246,9 @@ def export_exams(
         for r in rows
         if r.full_length and (r.domain not in exams or r.exam_version == exams[r.domain].version)
     ]
-    results = [r.model_dump(mode="json") for r in keep]
+    # The gate needs neither the answers nor the server, and a PR check on an older
+    # QuestionMe refuses fields it does not know.
+    results = [r.model_dump(mode="json", exclude={"answers", "endpoint"}) for r in keep]
     out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     on = sorted(d.value for d, s in standings(keep, model, exams).items() if s.passed)
     typer.echo(

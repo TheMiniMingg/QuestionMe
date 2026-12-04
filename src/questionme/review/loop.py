@@ -172,6 +172,10 @@ class ExamPolicy:
 
     ``also`` names the other (provider, model) pairs a review sends steps to
     (``review:<step>`` in ``step_models``): a topic is on only when each has passed too.
+
+    ``published`` holds the runs published with QuestionMe that count for this setup
+    (:func:`questionme.exams.published.published_for_review`); they are pooled with the
+    stored ones.
     """
 
     def __init__(
@@ -183,6 +187,7 @@ class ExamPolicy:
         also: Sequence[tuple[str, str]] = (),
         required: bool = True,
         packs: Sequence[Any] = (),
+        published: Sequence[Any] = (),
     ) -> None:
         self.store = store
         self.provider = provider
@@ -190,17 +195,23 @@ class ExamPolicy:
         self.models: list[tuple[str, str]] = list(dict.fromkeys([(provider, model), *also]))
         self.required = required
         self._packs = list(packs)
+        self._published = list(published)
         self._exams: dict[Domain, Any] | None = None
 
     def standing(
         self, domain: Domain, provider: str | None = None, model: str | None = None
     ) -> Standing:
         """``domain``'s standing for one of the review's models (default: the first)."""
+        from questionme.exams.published import merged
         from questionme.exams.standing import current_exams, standing
 
         if self._exams is None:
             self._exams = current_exams(self._packs)
-        rows = self.store.exam_results.find(provider=provider or self.provider, domain=domain)
+        pv = provider or self.provider
+        rows = merged(
+            self.store.exam_results.find(provider=pv, domain=domain),
+            [r for r in self._published if r.provider == pv and r.domain == domain],
+        )
         return standing(rows, domain, model or self.model, exam=self._exams.get(domain))
 
     def passed(self, domain: Domain) -> bool:
