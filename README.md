@@ -281,7 +281,11 @@ Things worth knowing:
   JSON mode and puts the format in the prompt instead.
 - **Each model takes the exams.** A model may ask questions only in the topics whose exam it
   has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
-  rather than asking wrong questions.
+  rather than asking wrong questions. Exams count toward your monthly spend cap, and
+  `exams run` shows the month's spend before it starts and each exam's cost.
+- **Local models need a big enough context.** Ollama gives models only 4k tokens of
+  context on computers with less than 24 GiB of GPU memory, too little for a review; start
+  it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).
 - **One model per review.** A review, and the exams that switch its topics on, all use one
   model: a pass counts only for the model that took the exam. `step_models["review"]` in
   [docs/models-and-data.md](docs/models-and-data.md) picks a review model other than your

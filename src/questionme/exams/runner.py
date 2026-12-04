@@ -98,7 +98,8 @@ async def run_exam(
 
     ``items`` replaces generation, for held-out items loaded from the private repo; the
     result is then marked ``held_out``. A run whose calls reported more than one model
-    version is refused, because a pass must belong to one exact version.
+    version is refused, because a pass must belong to one exact version. A generated run
+    shorter than the exam's ``items_per_run`` is recorded but cannot pass.
     """
     held_out = items is not None
     if items is not None:
@@ -149,8 +150,12 @@ async def run_exam(
         items_total=total,
         items_correct=correct,
         pass_threshold=exam.pass_threshold,
-        passed=correct / total >= exam.pass_threshold,
+        # A shorter run (``--items 2``) is a try-out: one or two lucky answers must not
+        # switch a domain on for good, so only a full-length run, or the private held-out
+        # set, can pass.
+        passed=(held_out or total >= exam.items_per_run) and correct / total >= exam.pass_threshold,
         held_out=held_out,
+        items_required=exam.items_per_run,
         cost_record_ids=[c.id for c in costs],
     )
     return ExamRun(result=result, items=batch, grades=grades, cost_records=costs)

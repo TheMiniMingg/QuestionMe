@@ -271,6 +271,32 @@ def test_run_against_the_mock_provider(tmp_path: Path) -> None:
     assert held.result.items_total == 2
 
 
+def test_a_shorter_run_is_a_try_out_and_cannot_pass(tmp_path: Path) -> None:
+    """Focused model audit, pass 2: ``exams run --items 1`` with one right answer used to
+    switch the domain on for good, on one or two lucky answers."""
+    exam = build_exam(make_pack(tmp_path), InProcessRunner())
+    assert exam is not None
+    assert exam.items_per_run == 6
+    keys = iter([oracle(i.expected) for i in exam.generate(7, 2)])
+    short = asyncio.run(
+        run_exam(exam, MockProvider(responder=lambda _r: next(keys)), "mock", seed=7, n=2)
+    )
+    assert short.result.items_correct == 2 == short.result.items_total
+    assert not short.result.passed
+    # A held-out set from the private repo is as long as it is, and can pass.
+    held_keys = iter([oracle(i.expected) for i in short.items])
+    held = asyncio.run(
+        run_exam(
+            exam,
+            MockProvider(responder=lambda _r: next(held_keys)),
+            "mock",
+            seed=7,
+            items=short.items,
+        )
+    )
+    assert held.result.passed
+
+
 def test_parse_answer() -> None:
     assert parse_answer('```json\n{"a": 1}\n```') == {"a": 1}
     assert parse_answer('Sure: {"a": [1, 2]} done') == {"a": [1, 2]}
