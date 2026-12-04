@@ -24,7 +24,7 @@ answer_check = "calc:release_surprise"
 id = "MA-EX-03"
 judgement = "Project bank reserves from the Treasury's cash plans and the Fed's balance sheet."
 setup = "Generated Fed assets, Treasury General Account, reverse repo balances and planned changes."
-randomized = ["balances", "Treasury cash target", "runoff", "reverse repo change"]
+randomized = ["balances", "Treasury cash target", "planned balance-sheet change (runoff or bill purchases)", "reverse repo change"]
 correct_answer = "Reserves now and at the horizon, and the change as a share of current reserves."
 answer_check = "calc:net_liquidity"
 

@@ -130,3 +130,90 @@ year = 2016
 title = "Addressing cascading failures (chapter 22 of Site Reliability Engineering, eds. Beyer, Jones, Petoff and Murphy)"
 venue = "O'Reilly Media"
 url = "https://sre.google/sre-book/addressing-cascading-failures/"
+
+[[source]]
+key = "maccormack-rusnak-baldwin-2006"
+kind = "paper"
+authors = ["Alan MacCormack", "John Rusnak", "Carliss Y. Baldwin"]
+year = 2006
+title = "Exploring the structure of complex software designs: An empirical study of open source and proprietary code"
+venue = "Management Science 52(7): 1015-1030"
+url = "https://www.hbs.edu/ris/Publication%20Files/05-016.pdf"
+
+[[source]]
+key = "amershi-et-al-2019"
+kind = "paper"
+authors = ["Saleema Amershi", "Andrew Begel", "Christian Bird", "Robert DeLine", "Harald Gall", "Ece Kamar", "Nachiappan Nagappan", "Besmira Nushi", "Thomas Zimmermann"]
+year = 2019
+title = "Software engineering for machine learning: A case study"
+venue = "ICSE 2019, Software Engineering in Practice"
+url = "https://www.microsoft.com/research/publication/software-engineering-for-machine-learning-a-case-study/"
+
+[[source]]
+key = "maccormack-baldwin-rusnak-2012"
+kind = "paper"
+authors = ["Alan MacCormack", "Carliss Y. Baldwin", "John Rusnak"]
+year = 2012
+title = "Exploring the duality between product and organizational architectures: A test of the \"mirroring\" hypothesis"
+venue = "Research Policy 41(8): 1309-1324"
+url = "https://ideas.repec.org/a/eee/respol/v41y2012i8p1309-1324.html"
+
+[[source]]
+key = "postgresql-transactions-docs"
+kind = "docs"
+year = 2025
+title = "Transactions (tutorial, section 3.4)"
+venue = "PostgreSQL 18 Documentation"
+url = "https://postgresql.org/docs/18/tutorial-transactions.html"
+
+[[source]]
+key = "posix-rename"
+kind = "docs"
+year = 2024
+title = "rename"
+venue = "The Open Group Base Specifications Issue 8 (IEEE Std 1003.1-2024)"
+url = "https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html"
+
+[[source]]
+key = "jalaparti-et-al-2013"
+kind = "paper"
+authors = ["Virajith Jalaparti", "Peter Bodik", "Srikanth Kandula", "Ishai Menache", "Mikhail Rybalkin", "Chenyu Yan"]
+year = 2013
+title = "Speeding up distributed request-response workflows"
+venue = "Proceedings of ACM SIGCOMM 2013"
+url = "https://microsoft.com/en-us/research/wp-content/uploads/2016/02/kwiken_sigcomm13.pdf"
+
+[[source]]
+key = "astrom-murray-2021"
+kind = "book"
+authors = ["Karl J. Åström", "Richard M. Murray"]
+year = 2021
+title = "Feedback Systems: An Introduction for Scientists and Engineers (2nd edition)"
+venue = "Princeton University Press; chapter summaries on the authors' Caltech wiki"
+url = "https://www.cds.caltech.edu/~murray/amwiki/Frequency_Domain_Analysis.html"
+
+[[source]]
+key = "rasmussen-1997"
+kind = "paper"
+authors = ["Jens Rasmussen"]
+year = 1997
+title = "Risk management in a dynamic society: A modelling problem"
+venue = "Safety Science 27(2-3): 183-213"
+url = "https://backend.orbit.dtu.dk/ws/files/158016663/SAFESCI.pdf"
+
+[[source]]
+key = "ensign-et-al-2018"
+kind = "paper"
+authors = ["Danielle Ensign", "Sorelle A. Friedler", "Scott Neville", "Carlos Scheidegger", "Suresh Venkatasubramanian"]
+year = 2018
+title = "Runaway feedback loops in predictive policing"
+venue = "Proceedings of the 1st Conference on Fairness, Accountability and Transparency, PMLR 81: 160-171"
+url = "https://proceedings.mlr.press/v81/ensign18a.html"
+
+[[source]]
+key = "perdomo-et-al-2020"
+kind = "paper"
+authors = ["Juan C. Perdomo", "Tijana Zrnic", "Celestine Mendler-Dunner", "Moritz Hardt"]
+year = 2020
+title = "Performative prediction"
+venue = "Proceedings of the 37th International Conference on Machine Learning (ICML 2020), PMLR 119: 7599-7609"

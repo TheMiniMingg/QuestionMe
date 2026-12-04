@@ -1,10 +1,10 @@
 id = "FIN-SD-008"
 title = "Readers can see a half-written update"
-version = "0.1.0"
+version = "0.1.1"
 severity = "high"
 kind = "data_quality"
 knowledge = ["distributed_state"]
-sources = ["kleppmann-2017"]
+sources = ["kleppmann-2017", "postgresql-transactions-docs", "posix-rename"]
 
 [applies_when]
 text = "An output (a dataset, page, file set or table) is rebuilt in several steps while others may read it."

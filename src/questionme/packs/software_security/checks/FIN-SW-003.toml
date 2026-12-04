@@ -1,10 +1,10 @@
 id = "FIN-SW-003"
 title = "Flaky tests are retried or skipped instead of fixed"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["testing_that_tests"]
-sources = ["luo-et-al-2014-flaky"]
+sources = ["luo-et-al-2014-flaky", "micco-2016"]
 
 [applies_when]
 text = "CI history exists for the target's tests."

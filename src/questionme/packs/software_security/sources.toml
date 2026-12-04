@@ -55,14 +55,6 @@ title = "SoK: Taxonomy of attacks on open-source software supply chains"
 venue = "2023 IEEE Symposium on Security and Privacy (SP): 1509-1526"
 
 [[source]]
-key = "aghajani-et-al-2019"
-kind = "paper"
-authors = ["Emad Aghajani", "Csaba Nagy", "Olga Lucero Vega-Marquez", "Mario Linares-Vasquez", "Laura Moreno", "Gabriele Bavota", "Michele Lanza"]
-year = 2019
-title = "Software documentation issues unveiled"
-venue = "Proceedings of the 41st International Conference on Software Engineering (ICSE 2019): 1199-1210"
-
-[[source]]
 key = "owasp-top10-2025"
 kind = "guide"
 year = 2025
@@ -125,3 +117,130 @@ year = 2026
 title = "Removing sensitive data from a repository"
 venue = "GitHub Docs"
 url = "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+
+[[source]]
+key = "github-advisory-database"
+kind = "docs"
+year = 2026
+title = "About the GitHub Advisory Database"
+venue = "GitHub Docs"
+url = "https://docs.github.com/en/code-security/concepts/vulnerability-reporting-and-management/about-the-github-advisory-database"
+
+[[source]]
+key = "pip-audit"
+kind = "docs"
+year = 2026
+title = "pip-audit (version 2.10.1)"
+venue = "Python Packaging Authority, PyPI project page"
+url = "https://pypi.org/project/pip-audit"
+
+[[source]]
+key = "npm-threats-and-mitigations"
+kind = "docs"
+year = 2026
+title = "Threats and mitigations"
+venue = "npm Docs"
+url = "https://docs.npmjs.com/threats-and-mitigations"
+
+[[source]]
+key = "ossf-scorecard-checks"
+kind = "docs"
+year = 2026
+title = "Check documentation: Pinned-Dependencies"
+venue = "OpenSSF Scorecard"
+url = "https://github.com/ossf/scorecard/blob/main/docs/checks.md"
+
+[[source]]
+key = "zahan-et-al-2022"
+kind = "paper"
+authors = ["Nusrat Zahan", "Thomas Zimmermann", "Patrice Godefroid", "Brendan Murphy", "Chandra Maddila", "Laurie Williams"]
+year = 2022
+title = "What are weak links in the npm supply chain?"
+venue = "ICSE Software Engineering in Practice 2022 (arXiv 2112.10165)"
+url = "https://arxiv.org/abs/2112.10165"
+
+[[source]]
+key = "github-open-source-survey-2017"
+kind = "guide"
+year = 2017
+title = "Open Source Survey 2017"
+venue = "GitHub"
+url = "https://opensourcesurvey.org/2017/"
+
+[[source]]
+key = "tan-et-al-2012-tcomment"
+kind = "paper"
+authors = ["Shin Hwei Tan", "Darko Marinov", "Lin Tan", "Gary T. Leavens"]
+year = 2012
+title = "@tComment: Testing Javadoc comments to detect comment-code inconsistencies"
+venue = "IEEE Fifth International Conference on Software Testing, Verification and Validation (ICST 2012)"
+url = "https://www.cs.purdue.edu/homes/lintan/publications/@tComment-icst12.pdf"
+
+[[source]]
+key = "python-doctest-docs"
+kind = "docs"
+year = 2026
+title = "doctest: Test interactive Python examples"
+venue = "Python documentation"
+url = "https://docs.python.org/3/library/doctest.html"
+
+[[source]]
+key = "cwe-502"
+kind = "docs"
+year = 2026
+title = "CWE-502: Deserialization of Untrusted Data"
+venue = "MITRE Common Weakness Enumeration"
+url = "https://cwe.mitre.org/data/definitions/502.html"
+
+[[source]]
+key = "gopinath-jensen-groce-2014"
+kind = "paper"
+authors = ["Rahul Gopinath", "Carlos Jensen", "Alex Groce"]
+year = 2014
+title = "Code coverage for suite evaluation by developers"
+venue = "Proceedings of the 36th International Conference on Software Engineering (ICSE 2014): 72-82"
+url = "https://www.cefns.nau.edu/~adg326/icse14.pdf"
+
+[[source]]
+key = "kochhar-thung-lo-2015"
+kind = "paper"
+authors = ["Pavneet Singh Kochhar", "Ferdian Thung", "David Lo"]
+year = 2015
+title = "Code coverage and test suite effectiveness: Empirical study with real bugs in large systems"
+venue = "IEEE SANER 2015: 560-564"
+url = "https://ink.library.smu.edu.sg/sis_research/2974"
+
+[[source]]
+key = "pitest-basic-concepts"
+kind = "docs"
+year = 2026
+title = "Basic concepts"
+venue = "PIT mutation testing"
+url = "https://pitest.org/quickstart/basic_concepts"
+
+[[source]]
+key = "zhang-mesbah-2015"
+kind = "paper"
+authors = ["Yucheng Zhang", "Ali Mesbah"]
+year = 2015
+title = "Assertions are strongly correlated with test suite effectiveness"
+venue = "Proceedings of ESEC/FSE 2015"
+url = "https://people.ece.ubc.ca/amesbah/resources/papers/fse15.pdf"
+
+[[source]]
+key = "micco-2016"
+kind = "guide"
+authors = ["John Micco"]
+year = 2016
+title = "Flaky tests at Google and how we mitigate them"
+venue = "Google Testing Blog, 27 May 2016"
+url = "https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html"
+
+[[source]]
+key = "parry-et-al-2022"
+kind = "paper"
+authors = ["Owain Parry", "Gregory M. Kapfhammer", "Michael Hilton", "Phil McMinn"]
+year = 2022
+title = "A survey of flaky tests"
+venue = "ACM Transactions on Software Engineering and Methodology 31(1): article 17"
+url = "https://eprints.whiterose.ac.uk/id/eprint/230095/1/parry2021.pdf"

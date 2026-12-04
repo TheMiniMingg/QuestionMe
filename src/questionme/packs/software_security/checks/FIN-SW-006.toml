@@ -1,10 +1,10 @@
 id = "FIN-SW-006"
 title = "Docs disagree with the code"
-version = "0.1.0"
+version = "0.1.1"
 severity = "medium"
 kind = "data_quality"
 knowledge = ["documentation"]
-sources = ["aghajani-et-al-2019"]
+sources = ["github-open-source-survey-2017", "tan-et-al-2012-tcomment"]
 
 [applies_when]
 text = "The target has documentation, comments or descriptions that state behaviour (defaults, units, schedules, thresholds, method)."
