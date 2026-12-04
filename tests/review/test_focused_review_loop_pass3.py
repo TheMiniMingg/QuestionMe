@@ -101,7 +101,10 @@ def test_the_self_answer_check_lists_tools_without_schemas() -> None:
     (prompt,) = rec.prompts["self_answer"]
     assert len(prompt) < PROMPT_CEILING
     assert "input_schema" not in prompt
-    assert "- backtest.cost_sensitivity:" in prompt
+    # Listed: by name and summary when it relates to the question, else by name in its module.
+    assert "- backtest.cost_sensitivity:" in prompt or re.search(
+        r"^- backtest: .*\bcost_sensitivity\b", prompt, re.MULTILINE
+    )
 
 
 def test_the_full_catalog_is_still_available() -> None:

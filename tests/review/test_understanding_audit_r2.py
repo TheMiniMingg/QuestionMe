@@ -250,6 +250,25 @@ def test_a_concern_with_nothing_in_the_notes_gets_no_background() -> None:
     assert _index().background(odd) == []
 
 
+def test_a_loose_match_is_not_shown_as_background() -> None:
+    # Shares only common words ("size", "rule", "trade") with notes on other topics; the
+    # first version showed notes on regression to the mean and error guessing here.
+    vague = _hyp(
+        "The entry reason says 'half size', but the size block shows a conviction "
+        "multiplier on a one-contract flat size; the half-size rule may do nothing.",
+        "Risk per trade could be double what the rule intends.",
+        [Domain.CORE_REASONING, Domain.PORTFOLIO_RISK],
+    )
+    assert _index().background(vague) == []
+    fills = _hyp(
+        "The backtest fills option trades at the mid price, but live orders cross the "
+        "bid-ask spread.",
+        "Backtest returns overstate live returns by the spread paid on each fill.",
+        [Domain.QUANT_BACKTESTING, Domain.MICROSTRUCTURE_EXECUTION],
+    )
+    assert any("spread" in b for b in _index().background(fills))
+
+
 class _Rec(Recorder):
     def __call__(self, request: Any) -> dict[str, Any]:
         self.prompts.setdefault(request.purpose, []).append(request.messages[-1].content)

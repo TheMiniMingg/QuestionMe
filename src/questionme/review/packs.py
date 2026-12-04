@@ -22,6 +22,8 @@ optional richer fields of W7's loader (``context_needed[].source``, ``trigger_te
 from __future__ import annotations
 
 import json
+import math
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -143,11 +145,20 @@ def _missing_value(v: object) -> bool:
     return v is None or (isinstance(v, float) and v != v)
 
 
+#: How rare the words a concern shares with a pack note must be, in all (the sum of their
+#: inverse document frequencies across the notes), for the note to be shown as background.
+#: On the eval replay, notes on the concern's own topic scored 18 to 26 and loose matches
+#: (shared words such as "trade", "rule", "expected") 9 to 13.
+BACKGROUND_MIN_RARITY = 17.0
+
+
 class PackIndex:
     """Loaded packs and their checks, looked up by domain and check id."""
 
     def __init__(self, packs: Sequence[Pack]) -> None:
         self.packs = list(packs)
+        self._bullets: list[tuple[str, str, str]] | None = None
+        self._rarity: dict[str, float] = {}
         self._checks: dict[str, tuple[Pack, object]] = {}
         for pack in self.packs:
             for check in pack.checks():
@@ -196,38 +207,53 @@ class PackIndex:
             lines.append(f"({total - len(picked)} more, less severe, not listed.)")
         return "\n".join(lines) or "(no pack checks for these domains)"
 
+    def _notes(self) -> tuple[list[tuple[str, str, str]], dict[str, float]]:
+        """Every knowledge bullet as (pack id, note name, text), and each word's rarity
+        across them (inverse document frequency), built once."""
+        if self._bullets is None:
+            bullets: list[tuple[str, str, str]] = []
+            seen: Counter[str] = Counter()
+            for pack in self.packs:
+                for note in getattr(pack, "knowledge_notes", ()):
+                    for claim in getattr(note, "claims", ()):
+                        text = " ".join(str(claim.text).lstrip("- ").split())
+                        bullets.append((pack.id, str(note.name), text))
+                        seen.update(content_words(text))
+            n = max(len(bullets), 1)
+            self._bullets = bullets
+            self._rarity = {w: math.log(n / (1 + c)) for w, c in seen.items()}
+        return self._bullets, self._rarity
+
     def background(self, h: Hypothesis, *, n: int = 3, limit: int = 1200) -> list[str]:
         """Up to ``n`` bullets of the packs' cited knowledge that bear on ``h``, so the steps
-        that judge and ask about it understand the topic, not only the target. A pack
-        check's own knowledge notes come first; for the model's own hypotheses, the notes of
-        its domains, and only bullets that share at least two words with it."""
+        that judge and ask about it understand the topic, not only the target.
+
+        A pack check gets the closest bullets of the notes it names. The model's own concern
+        gets bullets of its domains' notes only when they share enough rare words with it
+        (``BACKGROUND_MIN_RARITY``, at least three words): a loose match (a note on sunk
+        costs for a concern about a trade's size) misleads more than it helps."""
+        bullets, rarity = self._notes()
         found = self.check(h.provenance.check_id if h.provenance else None)
         if found is not None:
             pack, check = found
             refs = set(map(str, _get(check, "knowledge", ()) or _get(check, "knowledge_refs", ())))
-            own = list(getattr(pack, "knowledge_notes", ()))
-            notes = [note for note in own if note.name in refs] or own
+            pool = [b for b in bullets if b[0] == pack.id and (not refs or b[1] in refs)]
             text = " ".join(
                 str(_get(check, k, "") or "") for k in ("title", "trigger_text", "why_it_matters")
             )
-            least = 1
+            least, least_words = 0.0, 1
         else:
-            notes = [
-                note
-                for pack in self.packs
-                if pack_domain(pack) in h.domains
-                for note in getattr(pack, "knowledge_notes", ())
-            ]
+            packs = {p.id for p in self.packs if pack_domain(p) in h.domains}
+            pool = [b for b in bullets if b[0] in packs]
             text = f"{h.statement} {h.stake}"
-            least = 2
+            least, least_words = BACKGROUND_MIN_RARITY, 3
         words = content_words(text)
-        scored: list[tuple[int, int, str]] = []
-        for note in notes:
-            for claim in getattr(note, "claims", ()):
-                bullet = " ".join(str(claim.text).lstrip("- ").split())
-                score = len(words & content_words(bullet))
-                if score >= least:
-                    scored.append((-score, len(scored), bullet))
+        scored: list[tuple[float, int, str]] = []
+        for i, (_pack, _note, bullet) in enumerate(pool):
+            shared = words & content_words(bullet)
+            score = sum(rarity.get(w, 0.0) for w in shared)
+            if len(shared) >= least_words and score >= least:
+                scored.append((-score, i, bullet))
         out: list[str] = []
         size = 0
         for _score, _i, bullet in sorted(scored)[:n]:

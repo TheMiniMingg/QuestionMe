@@ -107,8 +107,9 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   claims of the target's map that share the most words with it (up to 8, each with the
   source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
   knowledge on its topic: a pack check's own notes, or for the model's own concern the
-  notes of its domains that share at least two words with it. They are marked as general
-  knowledge, not evidence about the target, and their numbers may not be copied.
+  notes of its domains that share enough rare words with it (a loose match on words such
+  as "trade" or "rule" shows nothing). They are marked as general knowledge, not evidence
+  about the target, and their numbers may not be copied.
 - **Known failure modes from every domain.** Open reasoning is shown up to 40 pack checks
   as known failure modes, taken in turn from each switched-on domain, most severe first,
   leaving out the ones already proposed or judged not to apply. A domain name the model
