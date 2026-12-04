@@ -10,6 +10,10 @@
   saying which are still running.
 * A critical, evidence-backed question from any review is pushed at once, even in quiet
   hours, and never twice.
+* A high or critical, evidence-backed **data problem** (data and systems integrity, or a
+  data-integrity question) is pushed as soon as a review finds it rather than left for the
+  digest: bad data feeds every decision made on it. Outside quiet hours only; one found in
+  quiet hours goes out at the first tick after them. Never twice.
 * Notices (a failed or missed run) go into the next digest; urgent ones also to the desktop.
 
 Question text is written by a model from fetched sources: it is shown as quoted data.
@@ -38,7 +42,9 @@ from questionme.schemas import (
     Delivery,
     DeliveryKind,
     DeliveryStatus,
+    Domain,
     Question,
+    QuestionCategory,
     QuestionStatus,
     Review,
     ReviewStatus,
@@ -55,6 +61,8 @@ FINISHED_REVIEW = frozenset({ReviewStatus.DONE, ReviewStatus.FAILED, ReviewStatu
 PUSHED_LOOKBACK = timedelta(days=60)
 #: The most questions one critical push carries (``Delivery.max_questions`` allows 30).
 MAX_PUSHED = 30
+#: How old a data problem may be and still be pushed (one found in quiet hours waits).
+DATA_PUSH_WINDOW = timedelta(hours=24)
 
 
 class NotifyError(RuntimeError):
@@ -567,6 +575,88 @@ def push_critical(
         notifier,
         message=_short(fresh[0].text, 220),
         body=body + "\n",
+        subtitle=_short(target.name, 100) if target else None,
+        question_ids=[q.id for q in fresh],
+        base=base,
+    )
+
+
+def is_data_problem(q: Question) -> bool:
+    """About the data or the systems that produce it."""
+    return (
+        Domain.DATA_SYSTEMS_INTEGRITY in q.domains
+        or QuestionCategory.DATA_INTEGRITY in q.categories
+    )
+
+
+def _backed(store: Store, q: Question) -> bool:
+    """Its premise is established: not hypothetical, and a tool verified evidence it cites."""
+    if q.is_hypothetical:
+        return False
+    for eid in q.evidence_ids:
+        ev = store.evidence.get(eid)
+        if ev is not None and ev.verification is not None:
+            return True
+    return False
+
+
+def push_data_problems(
+    store: Store,
+    notifier: Notifier,
+    settings: ScheduleSettings,
+    *,
+    now: datetime | None = None,
+    base: Path | None = None,
+) -> Delivery | None:
+    """Push high or critical, evidence-backed data problems found in the last day that have
+    not been put in front of the user yet. Run after :func:`push_critical`, which takes the
+    critical ones at once, even in quiet hours."""
+    if not settings.notifications.data_problems_at_once:
+        return None
+    now = now or utcnow()
+    if in_quiet_hours(settings.notifications, now):
+        return None  # held, not dropped: the window reaches back past the quiet hours
+    already = pushed_question_ids(store, now=now)
+    fresh: list[Question] = []
+    for severity in (Severity.CRITICAL, Severity.HIGH):
+        for q in store.questions.find(status=QuestionStatus.OPEN.value, severity=severity.value):
+            touched = max([q.created_at, *(r.at for r in q.reopens)])
+            if touched < now - DATA_PUSH_WINDOW or q.id in already:
+                continue
+            if is_data_problem(q) and _backed(store, q):
+                fresh.append(q)
+    # A check the user switched off in the learning report stays off here too.
+    fresh, _held = apply_overrides(fresh, load_overrides(base))
+    if not fresh:
+        return None
+    fresh.sort(key=rank_key)
+    more = len(fresh) - MAX_PUSHED
+    fresh = fresh[:MAX_PUSHED]
+    delivery = store.deliveries.add(
+        Delivery(
+            id=Delivery.make_id(),
+            kind=DeliveryKind.NOTIFICATION,
+            title="QuestionMe: data problem" + (f"s ({len(fresh)})" if len(fresh) > 1 else ""),
+            max_questions=len(fresh),
+            details={"data_problem": True},
+        )
+    )
+    lines = [
+        f"# {delivery.title}",
+        "",
+        "Bad data feeds every decision made on it, so these are sent as soon as they are found.",
+        "",
+        *(question_block(store, q, i) for i, q in enumerate(fresh, 1)),
+    ]
+    if more > 0:
+        lines += ["", f"{more} more data problem(s): `questionme questions`."]
+    target = store.targets.get(fresh[0].target_id)
+    return send_now(
+        store,
+        delivery,
+        notifier,
+        message=_short(fresh[0].text, 220),
+        body="\n".join(lines) + "\n",
         subtitle=_short(target.name, 100) if target else None,
         question_ids=[q.id for q in fresh],
         base=base,

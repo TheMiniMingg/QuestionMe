@@ -39,6 +39,7 @@ from questionme.schedule.delivery import (
     default_notifier,
     flush_pending,
     push_critical,
+    push_data_problems,
     queue_notice,
 )
 from questionme.schedule.health import SCHEDULER_STATE, local
@@ -604,6 +605,9 @@ async def tick_async(
         pushed = push_critical(store, rt.notifier, settings, since=since, now=now, base=base)
         if pushed is not None:
             report.sent.append(pushed.id)
+        data_pushed = push_data_problems(store, rt.notifier, settings, now=now, base=base)
+        if data_pushed is not None:
+            report.sent.append(data_pushed.id)
         report.started_reviews = pump_reviews(
             store, launcher or spawn_worker, max_running=settings.max_running_reviews
         )

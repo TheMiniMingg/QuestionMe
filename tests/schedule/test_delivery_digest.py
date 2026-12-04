@@ -417,3 +417,109 @@ def test_learning_weights_rank_within_a_digest_group_never_across_groups() -> No
         boosted = Overrides(checks={"FIN-BT-001": CheckOverride(weight=3.0)})
         shown, _ = select(store, [health, pos], limit=5, overrides=boosted)
         assert [q.id for q in shown] == [pos.id, health.id]
+
+
+# -- data problems go out as soon as they are found ---------------------------------------
+
+
+def _as_data_problem(store: Store, q, *, how: str = "domain"):  # type: ignore[no-untyped-def]
+    from questionme.schemas import Domain, QuestionCategory
+
+    update = (
+        {"domains": [Domain.DATA_SYSTEMS_INTEGRITY]}
+        if how == "domain"
+        else {"categories": [QuestionCategory.DATA_INTEGRITY]}
+    )
+    return store.questions.update(store.questions.require(q.id).model_copy(update=update))
+
+
+def test_backed_data_problems_are_pushed_at_once_and_once_only() -> None:
+    from questionme.schedule.delivery import push_data_problems
+
+    notifier = NullNotifier()
+    with Store.open() as store:
+        t = target()
+        _, (high, medium, crit_cat) = finished_review(
+            store, t, severities=[Severity.HIGH, Severity.MEDIUM, Severity.CRITICAL]
+        )
+        _, (hypo,) = finished_review(store, t, severities=[Severity.HIGH], backed=False)
+        _, (not_data,) = finished_review(store, t, severities=[Severity.HIGH])
+        high = _as_data_problem(store, high)
+        medium = _as_data_problem(store, medium)
+        crit_cat = _as_data_problem(store, crit_cat, how="category")
+        hypo = _as_data_problem(store, hypo)
+
+        d = push_data_problems(store, notifier, NO_QUIET)
+        assert d is not None
+        assert d.status is DeliveryStatus.SENT
+        assert d.question_ids == [crit_cat.id, high.id]  # critical first
+        assert medium.id not in d.question_ids  # only high or critical
+        assert hypo.id not in d.question_ids  # premise not established
+        assert not_data.id not in d.question_ids
+        assert d.title == "QuestionMe: data problems (2)"
+        assert "Bad data feeds every decision" in (d.body or "")
+        assert len(notifier.sent) == 1
+
+        assert push_data_problems(store, notifier, NO_QUIET) is None  # never twice
+        assert len(notifier.sent) == 1
+
+
+def test_a_data_problem_already_pushed_as_critical_is_not_sent_again() -> None:
+    from questionme.schedule.delivery import push_data_problems
+
+    notifier = NullNotifier()
+    start = utcnow() - timedelta(minutes=1)
+    with Store.open() as store:
+        _, (crit,) = finished_review(store, target(), severities=[Severity.CRITICAL])
+        _as_data_problem(store, crit)
+        assert push_critical(store, notifier, NO_QUIET, since=start) is not None
+        assert push_data_problems(store, notifier, NO_QUIET) is None
+        assert len(notifier.sent) == 1
+
+
+def test_data_problems_wait_out_quiet_hours_and_can_be_switched_off() -> None:
+    from questionme.schedule.delivery import push_data_problems
+
+    notifier = NullNotifier()
+    quiet = ScheduleSettings(
+        notifications=NotificationSettings(quiet_start="00:00", quiet_end="23:59")
+    )
+    off = ScheduleSettings(
+        notifications=NotificationSettings(
+            quiet_start=None, quiet_end=None, data_problems_at_once=False
+        )
+    )
+    with Store.open() as store:
+        _, (high,) = finished_review(store, target(), severities=[Severity.HIGH])
+        _as_data_problem(store, high)
+        assert push_data_problems(store, notifier, quiet) is None  # held in quiet hours
+        assert push_data_problems(store, notifier, off) is None  # switched off
+        d = push_data_problems(store, notifier, NO_QUIET)  # after quiet hours: sent
+        assert d is not None
+        assert d.question_ids == [high.id]
+
+
+def test_an_old_data_problem_is_left_for_the_digest() -> None:
+    from questionme.schedule.delivery import DATA_PUSH_WINDOW, push_data_problems
+
+    notifier = NullNotifier()
+    with Store.open() as store:
+        _, (high,) = finished_review(store, target(), severities=[Severity.HIGH])
+        _as_data_problem(store, high)
+        later = utcnow() + DATA_PUSH_WINDOW + timedelta(minutes=5)
+        assert push_data_problems(store, notifier, NO_QUIET, now=later) is None
+
+
+def test_a_data_problem_from_a_check_the_user_switched_off_is_not_pushed() -> None:
+    from questionme.schedule.delivery import push_data_problems
+    from questionme.schedule.overrides import CheckOverride, Overrides, save_overrides
+
+    notifier = NullNotifier()
+    with Store.open() as store:
+        _, (high,) = finished_review(store, target(), severities=[Severity.HIGH])
+        high = _as_data_problem(store, high)
+        provenance = high.provenance.model_copy(update={"check_id": "DATA-INT-002"})
+        store.questions.update(high.model_copy(update={"provenance": provenance}))
+        save_overrides(Overrides(checks={"DATA-INT-002": CheckOverride(disabled=True)}))
+        assert push_data_problems(store, notifier, NO_QUIET) is None
+        assert notifier.sent == []
