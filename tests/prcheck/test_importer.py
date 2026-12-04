@@ -199,6 +199,20 @@ def test_cli_run_and_import_from_file(tmp_path: Path) -> None:
         assert _questions(store)
 
 
+def test_cli_bad_paths_and_repo_names_are_usage_errors(tmp_path: Path) -> None:
+    # These used to end in a FileNotFoundError or ValueError traceback.
+    missing = str(tmp_path / "missing.md")
+    for args in (
+        ["pr-check", "import", "--repo", REPO, "--pr", "1", "--file", missing],
+        ["pr-check", "import", "--repo", "not-a-repo"],
+        ["pr-check", "run", "--diff", missing],
+        ["pr-check", "run", "--diff", str(DIFF), "--body-file", missing],
+    ):
+        res = CliRunner().invoke(app, args)
+        assert res.exit_code == 2, (args, res.output)
+        assert not isinstance(res.exception, (OSError, ValueError)), args
+
+
 def test_cli_action_dry_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ev = tmp_path / "event.json"
     ev.write_text(json.dumps(event("private")))

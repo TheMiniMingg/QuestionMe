@@ -45,12 +45,18 @@ def _config(path: Path | None) -> PRCheckConfig:
 
 
 def run(
-    diff: Annotated[Path, typer.Option(help="A unified diff (git diff base...head).")],
+    diff: Annotated[
+        Path,
+        typer.Option(help="A unified diff (git diff base...head).", exists=True, dir_okay=False),
+    ],
     repo: Annotated[str, typer.Option(help="owner/name, for labels only.")] = "local/repo",
     pr: Annotated[int, typer.Option(help="Pull request number, for labels only.")] = 1,
     title: Annotated[str, typer.Option(help="Pull request title.")] = "",
     body_file: Annotated[
-        Path | None, typer.Option(help="File holding the pull request description.")
+        Path | None,
+        typer.Option(
+            help="File holding the pull request description.", exists=True, dir_okay=False
+        ),
     ] = None,
     config: Annotated[Path | None, typer.Option(help="questionme-pr-check.toml")] = None,
     out: Annotated[Path | None, typer.Option(help="Write the comment here.")] = None,
@@ -143,7 +149,11 @@ def import_(
     ] = None,
     file: Annotated[
         Path | None,
-        typer.Option(help="Import from a saved comment body instead of GitHub (needs --pr)."),
+        typer.Option(
+            help="Import from a saved comment body instead of GitHub (needs --pr).",
+            exists=True,
+            dir_okay=False,
+        ),
     ] = None,
 ) -> None:
     """Bring the PR check's questions into your local memory (idempotent)."""
@@ -156,6 +166,9 @@ def import_(
     )
     from questionme.store import Store
 
+    owner, _, name = repo.partition("/")
+    if not owner or not name or "/" in name:
+        raise typer.BadParameter(f"--repo must look like owner/name, not {repo!r}")
     authors = tuple(author) if author else DEFAULT_AUTHORS
     with Store.open() as store:
         if file is not None:
