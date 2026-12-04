@@ -263,3 +263,22 @@ def test_open_prints_the_link_when_there_is_no_browser(monkeypatch) -> None:
     result = CliRunner().invoke(build_app(plugins=False), ["open"])
     assert url in result.output
     assert "Opened" not in result.output
+
+
+def test_web_on_a_taken_port_is_a_message_not_a_traceback() -> None:
+    import socket
+
+    from typer.testing import CliRunner
+
+    from questionme.interfaces.cli.app import build_app
+
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        result = CliRunner().invoke(
+            build_app(plugins=False), ["web", "--no-open", "--port", str(port)]
+        )
+    assert result.exit_code == 2, result.output
+    assert f"Cannot listen on port {port}" in result.output
+    assert not isinstance(result.exception, OSError)

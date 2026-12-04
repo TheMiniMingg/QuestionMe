@@ -41,7 +41,16 @@ def web(
 
     from questionme.interfaces.web import clear_state, make_server, serve_until_idle, write_state
 
-    server, app, url = make_server("127.0.0.1", port)
+    try:
+        server, app, url = make_server("127.0.0.1", port)
+    except OSError as exc:  # the port is taken (often by another `questionme web`)
+        typer.echo(
+            f"Cannot listen on port {port} ({exc.strerror or type(exc).__name__}). "
+            "Pick another with --port, leave --port out for a free one, or reuse a running "
+            "page with `questionme open`.",
+            err=True,
+        )
+        raise typer.Exit(code=2) from exc
     typer.echo("QuestionMe web page, on this computer only. Open this link (it holds your")
     typer.echo(f"session, so do not share it):\n\n  {url}\n\nPress Ctrl+C to stop.")
     # If this fails, `questionme open` starts another page instead of reusing this one.
