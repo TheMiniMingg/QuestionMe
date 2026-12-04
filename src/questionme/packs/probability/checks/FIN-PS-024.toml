@@ -1,6 +1,6 @@
 id = "FIN-PS-024"
 title = "A positive-expectancy bet that still shrinks capital"
-version = "0.1.0"
+version = "0.2.0"
 severity = "high"
 kind = "logic_flaw"
 knowledge = ["decision_math"]
@@ -23,6 +23,12 @@ source = "tool"
 description = "Expected log growth of capital per bet at the planned size."
 
 [[context_needed]]
+fact = "wipes_out_capital"
+type = "bool"
+source = "tool"
+description = "Whether some outcome loses all the capital at the planned size (log growth is then minus infinity)."
+
+[[context_needed]]
 fact = "prob_breach_loss_limit"
 type = "float"
 source = "tool"
@@ -37,11 +43,11 @@ steps = [
 calcs = ["kelly_fraction", "log_growth", "ruin_probability"]
 
 [trigger]
-expr = "expected_value > 0 and (expected_log_growth < 0 or prob_breach_loss_limit > 0.05)"
+expr = "expected_value > 0 and (wipes_out_capital or expected_log_growth < 0 or prob_breach_loss_limit > 0.05)"
 text = "The average bet wins, but at this size capital shrinks on a typical path or the loss limit is often breached."
 
 [finding]
-pattern = "Expected value per bet at this size: {expected_value}. Expected log growth per bet: {expected_log_growth}. Chance of breaching the loss limit within a year: {prob_breach_loss_limit}."
+pattern = "Expected value per bet at this size: {expected_value}. Expected log growth per bet: {expected_log_growth}. An outcome wipes out capital: {wipes_out_capital}. Chance of breaching the loss limit within a year: {prob_breach_loss_limit}."
 
 [question]
 pattern = "Is this growth and loss-limit risk an acceptable price for the edge, or should the size come down?"
@@ -73,12 +79,17 @@ facts = { expected_value = 0.02, expected_log_growth = 0.005, prob_breach_loss_l
 [[fixtures]]
 name = "sized for growth"
 expect = "clear"
-facts = { expected_value = 0.02, expected_log_growth = 0.008, prob_breach_loss_limit = 0.01 }
+facts = { expected_value = 0.02, wipes_out_capital = false, expected_log_growth = 0.008, prob_breach_loss_limit = 0.01 }
 
 [[fixtures]]
 name = "negative growth, ruin not simulated"
 expect = "triggered"
 facts = { expected_value = 0.02, expected_log_growth = -0.01 }
+
+[[fixtures]]
+name = "an outcome wipes out capital (no finite log growth)"
+expect = "triggered"
+facts = { expected_value = 0.02, wipes_out_capital = true, prob_breach_loss_limit = 0.01 }
 
 [[fixtures]]
 name = "growth not computed"

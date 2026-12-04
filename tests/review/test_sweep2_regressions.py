@@ -169,3 +169,19 @@ def test_running_costs_check_clears_when_the_budget_holds() -> None:
         outcomes[budget] = asyncio.run(evaluator.evaluate(ctx, h, [ev])).status
     assert outcomes[500.0] is HypothesisStatus.REFUTED  # never over in the year projected
     assert outcomes[105.0] is HypothesisStatus.SUPPORTED  # over in month 6
+
+
+def test_a_bet_sized_to_wipe_out_capital_triggers_the_growth_check() -> None:
+    """optimize.log_growth gives no log growth when an outcome wipes out capital (minus
+    infinity), so FIN-PS-024 read its worst case as unknown instead of firing."""
+    toolbox = ToolBox([], calc=registry(plugins=False))
+    evaluator = PackEvaluator(PackIndex([_pack("probability")]), toolbox=toolbox)
+    ctx = _ctx()
+    inputs = {
+        "outcomes": [{"ret": 1.0, "probability": 0.6}, {"ret": -1.0, "probability": 0.4}],
+        "fraction": 1.0,
+    }
+    outcome = asyncio.run(toolbox.calc("optimize.log_growth", inputs))
+    ev = toolbox.evidence_for(outcome, target_id=ctx.target.id, purpose="x", snapshot_id=None)
+    verdict = asyncio.run(evaluator.evaluate(ctx, _hypothesis(ctx, "FIN-PS-024"), [ev]))
+    assert verdict.status is HypothesisStatus.SUPPORTED

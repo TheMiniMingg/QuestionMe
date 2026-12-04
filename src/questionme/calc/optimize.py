@@ -530,6 +530,9 @@ class LogGrowthOutput(CalcOutput):
     """Expected return on capital per bet at the planned size."""
     expected_log_growth: float | None
     """E[log(1 + f r)] per bet; None when an outcome wipes out capital at this size."""
+    wipes_out_capital: bool
+    """True when an outcome loses all the capital at this size (log growth is minus
+    infinity, so ``expected_log_growth`` is None)."""
     growth_optimal_fraction: float
     growth_at_optimal: float
     max_safe_fraction: float | None
@@ -588,6 +591,7 @@ def log_growth(inputs: LogGrowthInput) -> LogGrowthOutput:
     return LogGrowthOutput(
         expected_value=ev,
         expected_log_growth=growth,
+        wipes_out_capital=growth is None,
         growth_optimal_fraction=fopt,
         growth_at_optimal=gopt,
         max_safe_fraction=cap,
