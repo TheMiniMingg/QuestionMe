@@ -82,6 +82,14 @@ question. When a check triggers, the tools' result is reported as the
 finding shown as evidence (listed first under what was checked).
 `Check.missing_facts(facts, "tool" | "user")` gives each list.
 
+A `tool` fact is established in one of two ways: a tested calculation's output with the
+same name, or a value the model read from the evidence and quoted, where every number must
+appear in the quote and the quote in the evidence. A count (`int`) may instead list the
+things it counts: each must appear in the evidence, and the value is how many distinct
+ones were listed, so a count need not be written out in the source. A count of zero, like
+a yes or no, rests on a quote of what was looked at. A model-read fact that fails these
+checks is left unknown, never guessed.
+
 Findings and questions use `{fact}` placeholders. A check can fire on one side
 of an `or` while a fact on the other side is still unmeasured; that
 placeholder renders as "not measured". Write findings as short labelled

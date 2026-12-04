@@ -242,7 +242,9 @@ def engine_with(**kw: object) -> ReviewEngine:
 
 
 def test_settled_hypotheses_become_findings_never_questions() -> None:
-    gen = StubGenerator([lambda t: [hyp(t, "A is wrong"), hyp(t, "B is wrong")]])
+    # A is low stake: once supported it is a finding only (a medium-or-more problem would
+    # also get its judgement question, see the next test).
+    gen = StubGenerator([lambda t: [hyp(t, "A is wrong", Severity.LOW), hyp(t, "B is wrong")]])
     inv = StubInvestigator(
         {
             "A is wrong": lambda t: [verified_evidence(t, "tool shows A")],
@@ -282,6 +284,51 @@ def test_settled_hypotheses_become_findings_never_questions() -> None:
         assert [q.hypothesis_id for q in questions] == [hyps["B is wrong"].id]
         assert settled
         assert all(q.hypothesis_id not in settled for q in questions)
+
+
+def test_a_supported_problem_gets_its_judgement_question_not_whether_it_is_true() -> None:
+    """A problem the tools established is a finding; at medium stake or more, the judgement
+    it leaves (intended or not, what changes) is still asked. An unknown is not a problem,
+    and a low-stake problem stays a finding only."""
+
+    def unknown(t: Target) -> Hypothesis:
+        h = hyp(t, "C is unknown")
+        return h.model_copy(update={"kind": HypothesisKind.UNKNOWN})
+
+    gen = StubGenerator(
+        [lambda t: [hyp(t, "A is wrong"), hyp(t, "B is minor", Severity.LOW), unknown(t)]]
+    )
+    inv = StubInvestigator(
+        {
+            "A is wrong": lambda t: [verified_evidence(t, "tool shows A")],
+            "B is minor": lambda t: [verified_evidence(t, "tool shows B")],
+            "C is unknown": lambda t: [verified_evidence(t, "tool shows C")],
+        }
+    )
+    ev = StubEvaluator(lambda h, evs: (HypothesisStatus.SUPPORTED, [e.id for e in evs]))
+
+    def ask_the_others_too(ctx: ReviewContext) -> list[Question]:
+        # The asker is handed A only; these try to ask the minor one and the unknown anyway.
+        others = [h for h in ctx.hypotheses if h.statement != "A is wrong"]
+        return [question_for(ctx, h, f"Is {h.statement} intended?") for h in others]
+
+    with Store.open() as store:
+        review = run(
+            store,
+            engine_with(
+                generators=[gen],
+                investigator=inv,
+                evaluator=ev,
+                asker=StubAsker(ask_the_others_too),
+            ),
+        )
+        assert review.status is ReviewStatus.DONE
+        hyps = {h.statement: h for h in store.hypotheses.find(review_id=review.id)}
+        assert {h.status for h in hyps.values()} == {HypothesisStatus.SUPPORTED}
+        findings = [store.findings.require(i) for i in review.finding_ids]
+        assert {f.hypothesis_id for f in findings} == {h.id for h in hyps.values()}
+        questions = [store.questions.require(i) for i in review.question_ids]
+        assert [q.hypothesis_id for q in questions] == [hyps["A is wrong"].id]
 
 
 def test_most_consequential_first_and_budget_stop_leaves_rest_open() -> None:
@@ -628,8 +675,9 @@ def test_confirmed_problem_is_never_listed_as_checked_clear() -> None:
                 evaluator=evaluator,
             ),
         )
-        assert review.question_ids == []
+        # A finding, and (high stake) the judgement it leaves for the user as a question.
         assert len(review.finding_ids) == 1
+        assert len(review.question_ids) == 1
         assert review.coverage is not None
         assert Domain.DERIVATIVES in review.coverage.questioned
         assert Domain.DERIVATIVES not in review.coverage.checked_clear

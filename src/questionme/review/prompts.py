@@ -61,6 +61,16 @@ tools include "code" and no tested function fits, you may set tool "code" with P
 needs in "inputs"; keep it short and prefer tested functions. Use only locators and
 functions that appear in the material. Plan at most the calls given in the
 limit, most informative first. If no tool could help, return no calls and say why.
+A large item is shown cut down, with its deeper parts folded into notes of their keys. To
+see the part a hypothesis needs, fetch it with "focus": paths into the item from its
+outline, such as "data.results.matches[0].value.pop" (dots for keys, [n] for a list item,
+[*] for every item); the evidence then keeps those parts in full.
+Take a calculation's data inputs from what was read instead of typing them, and never type
+a value you have not seen in the evidence or a series by hand: give the input as a
+reference to what was read, {{"from": <locator, tool: ref or evidence id>,
+"path": <path into it>, "as": "values" | "returns" | "log_returns" | "diff"}}, and code
+reads the values from the tools' answer. Fetch the data first if nothing read so far
+holds it.
 
 {UNTRUSTED_RULES}"""
 
@@ -93,10 +103,11 @@ rules, engines, files, fields, dates and sources. Never point at a group ("sever
 "some trades", "at least four") when the evidence lists its members: name them, or, when
 there are many, show them as a table. In why_it_matters, say concretely what it could
 cause if it is true: which decisions, positions, data or money it would affect, and how.
-A triggered pack check is different: its tools established the problem (the finding).
-Do not ask whether it is true;
-ask the judgement it leaves for the user (intended or not, acceptable or not, what changes),
-following the check's suggested pattern. For an unknown about intent, name the choice and
+A problem its tools established (a triggered pack check, or a hypothesis the evidence
+supported) is different: the finding says what was established. Do not ask whether it is
+true; show it with its numbers and ask the judgement it leaves for the user (intended or
+not, acceptable or not, what changes), following a check's suggested pattern when there
+is one. For an unknown about intent, name the choice and
 ask what it was meant to achieve. Do not ask what was
 already checked; build on it. Do not compute or invent numbers. A number may appear in the
 text only exactly as an output of a tested calculation in the question's evidence shows it
@@ -152,7 +163,10 @@ EXTRACT_FACTS = f"""{ROLE}
 
 Step: extract facts. From the evidence, read the values of the named facts that a check
 needs. For each value give the evidence id and an exact quote from that evidence that shows
-it. Leave a fact out if the evidence does not show it; never estimate.
+it. For a count (a whole number of things: assumptions, variants, positions, mismatches),
+quote each thing you counted in "items", one exact quote per thing; code counts the quotes,
+so do not count anything you cannot quote. A count of zero needs a quote of what you looked
+at. Leave a fact out if the evidence does not show it; never estimate.
 
 {UNTRUSTED_RULES}"""
 

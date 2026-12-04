@@ -15,8 +15,10 @@ Components never touch a connector or the sandbox directly; they go through a
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
 import logging
+import re
 import time
 from collections.abc import Collection, Iterable, Sequence
 from enum import StrEnum
@@ -78,6 +80,11 @@ class ToolCall(QMModel):
     inputs: dict[str, JSONValue] | None = None
     code: str | None = None
     """The source of a model-written calculation, kept for the transparency log."""
+    input_refs: list[str] = Field(default_factory=list)
+    """Inputs read by code from data this review fetched or computed (where each came
+    from); ``inputs`` keeps the references as the model wrote them."""
+    focus: list[str] = Field(default_factory=list)
+    """For a fetch: the parts of the item the investigation asked to keep."""
     ok: bool = False
     error: str | None = None
     started_at: AwareDatetime = Field(default_factory=utcnow)
@@ -245,9 +252,14 @@ class ToolBox:
         self.calls.append(call)
         return result
 
-    async def fetch(self, locator: str) -> ToolOutcome:
+    async def fetch(self, locator: str, *, focus: Sequence[str] = ()) -> ToolOutcome:
+        """Read one item. ``focus``: paths into it (``data.results.rows[0]``) whose parts the
+        evidence keeps, instead of the start of the item, when the item is too large to
+        show whole."""
         self._charge()
-        call = ToolCall(kind=ToolKind.FETCH, locator=locator)
+        call = ToolCall(
+            kind=ToolKind.FETCH, locator=locator, focus=[str(p)[:300] for p in focus][:6]
+        )
         started = time.monotonic()
         connector = self.connector_for(locator)
         result = ToolOutcome(call=call)
@@ -278,13 +290,90 @@ class ToolBox:
         self.calls.append(call)
         return result
 
-    async def calc(self, function: str, inputs: dict[str, JSONValue]) -> ToolOutcome:
-        """Run a tested calculation (in the sandbox when one is configured)."""
+    # -- data the review read, as calculation inputs ------------------------------------
+
+    def ref_for(self, name: str, evidence: Sequence[Evidence] = ()) -> str:
+        """The ``tool:``/``calc:`` ref for ``name``: a ref itself, an evidence id that cites
+        one, or a locator this review fetched (its latest successful read)."""
+        name = name.strip()
+        if name in self.fetched or name in self.calc_results:
+            return name
+        if name.startswith("evd_"):
+            for ev in evidence:
+                if ev.id == name and ev.verification is not None:
+                    return ev.verification.check_ref
+            raise InputRefError(f"evidence {name} cites no read or calculation of this review")
+        for call in reversed(self.calls):
+            if call.ok and call.kind is ToolKind.FETCH and call.locator == name:
+                return call.ref
+        raise InputRefError(
+            f"{name!r} is not something this review read or computed; fetch it first, then "
+            "name its locator, its tool: ref or the evidence id"
+        )
+
+    def resolve_inputs(
+        self, inputs: dict[str, JSONValue], evidence: Sequence[Evidence] = ()
+    ) -> tuple[dict[str, JSONValue], list[str]]:
+        """``inputs`` with every data reference replaced by the values it names.
+
+        A reference is an object ``{"from": <locator, tool:/calc: ref or evidence id>,
+        "path": <path into it>, "as": "values"|"returns"|"log_returns"|"diff"}``. Code reads
+        the values from the full item or result (never from an excerpt or a model's copy),
+        so a calculation on the target's own data rests on what the tools returned. Returns
+        the resolved inputs and a note per reference for the evidence summary.
+        """
+        from questionme.present.data import PresentationError, select
+
+        notes: list[str] = []
+
+        def resolve(value: JSONValue, where: str) -> JSONValue:
+            if isinstance(value, dict) and "from" in value and "path" in value:
+                extra = set(value) - {"from", "path", "as"}
+                if extra:
+                    raise InputRefError(f"{where}: unknown keys {sorted(extra)} in a reference")
+                ref = self.ref_for(str(value["from"]), evidence)
+                how = str(value.get("as") or "values")
+                if how not in INPUT_TRANSFORMS:
+                    raise InputRefError(f'{where}: "as" must be one of {INPUT_TRANSFORMS}')
+                if ref in self.calc_results:
+                    calc = self.calc_results[ref]
+                    root: object = {"inputs": calc.inputs, "outputs": calc.outputs or {}}
+                else:
+                    root = focus_root(self.fetched[ref])
+                try:
+                    found = select(root, str(value["path"]))
+                except PresentationError as exc:
+                    raise InputRefError(f"{where}: {exc}") from exc
+                out = _transform(found, how)
+                size = f"{len(out)} values" if isinstance(out, list) else "1 value"
+                shown = "" if how == "values" else f" as {how}"
+                notes.append(f"{where} = {ref} {value['path']}{shown} ({size})")
+                return json.loads(json.dumps(out, default=str))
+            if isinstance(value, dict):
+                return {k: resolve(v, f"{where}.{k}" if where else k) for k, v in value.items()}
+            if isinstance(value, list):
+                return [resolve(v, f"{where}[{i}]") for i, v in enumerate(value)]
+            return value
+
+        resolved = resolve(inputs, "")
+        assert isinstance(resolved, dict)
+        return resolved, notes
+
+    async def calc(
+        self,
+        function: str,
+        inputs: dict[str, JSONValue],
+        *,
+        evidence: Sequence[Evidence] = (),
+    ) -> ToolOutcome:
+        """Run a tested calculation (in the sandbox when one is configured). Inputs may name
+        data the review read (see :meth:`resolve_inputs`)."""
         self._charge()
         call = ToolCall(kind=ToolKind.CALC, function=function, inputs=inputs)
         started = time.monotonic()
         result = ToolOutcome(call=call)
         try:
+            inputs, call.input_refs = self.resolve_inputs(inputs, evidence)
             calc = await self._run_calc(function, inputs)
             result.calc = calc
             call.ok = calc.ok
@@ -298,7 +387,13 @@ class ToolBox:
         self.calls.append(call)
         return result
 
-    async def calc_code(self, code: str, inputs: dict[str, JSONValue]) -> ToolOutcome:
+    async def calc_code(
+        self,
+        code: str,
+        inputs: dict[str, JSONValue],
+        *,
+        evidence: Sequence[Evidence] = (),
+    ) -> ToolOutcome:
         """Run a model-written calculation in the OS-isolated sandbox (never in-process)."""
         self._charge()
         name = model_code_mod.function_name(code)
@@ -318,6 +413,7 @@ class ToolBox:
             check = model_code_mod.check_code(code)
             if not check.ok:
                 raise ValueError(check.error)
+            inputs, call.input_refs = self.resolve_inputs(inputs, evidence)
             request = CalcRequest(
                 function=name, inputs=inputs, origin=CodeOrigin.MODEL_WRITTEN, code=code
             )
@@ -398,6 +494,11 @@ class ToolBox:
                     f"{what} ({how}) for: {purpose}. Inputs {_compact(calc.inputs)}; "
                     f"outputs {_compact(calc.outputs or {})}."
                 )
+                if call.input_refs:
+                    summary += " Inputs read by code from this review's data: " + "; ".join(
+                        call.input_refs
+                    )
+                    summary += "."
                 if written and call.code:
                     summary += f" Code: {_compact(call.code, 800)}"
                 verification = Verification(
@@ -425,10 +526,13 @@ class ToolBox:
                 item = outcome.item
                 text = item_text(item)
                 src = item.source
+                excerpt = (
+                    focus_view(item, call.focus) if call.focus else evidence_excerpt(item, text)
+                )
                 sources.append(
                     src.model_copy(
                         update={
-                            "excerpt": evidence_excerpt(item, text),
+                            "excerpt": excerpt,
                             "content_hash": src.content_hash
                             or (content_hash(text) if text else None),
                         }
@@ -439,6 +543,8 @@ class ToolBox:
                     f"{len(text)} characters"
                     f"{' (truncated by the connector)' if item.truncated else ''}."
                 )
+                if call.focus:
+                    summary += " Kept the parts at: " + ", ".join(call.focus) + "."
                 verification = Verification(
                     method=VerificationMethod.TOOL,
                     check_ref=call.ref,
@@ -504,7 +610,11 @@ def data_view(data: object, limit: int) -> str:
 
     When it does not fit, every long list keeps its first and last few items around a note
     of how many were left out (a series can run oldest-first or newest-first, so both ends
-    stay), and long strings are shortened, with fewer items kept until it fits.
+    stay), and long strings are shortened, with fewer items kept until it fits. When even
+    that is too long (a wide record: many fields, nested deep), the deepest objects and lists
+    are folded into a note of what they hold (``"{6 keys: v, fc, vol, ...}"``), level by
+    level, so every part of the record stays visible and can be read with a focused read,
+    instead of the record being cut off part-way with no sign of what followed.
     """
     text = _dump(data)
     if len(text) <= limit:
@@ -513,7 +623,224 @@ def data_view(data: object, limit: int) -> str:
         text = _dump(_trim(data, keep))
         if len(text) <= limit:
             return text
+    trimmed = _trim(data, 1)
+    for depth in range(_depth(trimmed) - 1, 0, -1):
+        folded = _folded_at(trimmed, depth)
+        text = _dump(_fold(trimmed, folded))
+        if len(text) <= limit:
+            return _dump(_fold(trimmed, _unfold(trimmed, folded, limit)))
+    if isinstance(trimmed, dict):
+        # Too many fields to list even folded: the first ones that fit, then the names of
+        # the rest, so a focused read can still name them.
+        fitted = _fit_keys(_fold(trimmed, _folded_at(trimmed, 1)), limit)
+        if fitted is not None:
+            return fitted
     return text[:limit]
+
+
+def _fit_keys(record: object, limit: int) -> str | None:
+    assert isinstance(record, dict)
+    keys = list(record)
+
+    def note(rest: list[str]) -> str:
+        names = ", ".join(str(k)[:40] for k in rest[:16])
+        return f"{len(rest)} more keys: {names}{', ...' if len(rest) > 16 else ''}"
+
+    kept: dict[str, object] = {}
+    for i, key in enumerate(keys):
+        trial = {**kept, key: record[key]}
+        rest = keys[i + 1 :]
+        if rest:
+            trial["..."] = note(rest)
+        if len(_dump(trial)) > limit:
+            break
+        kept[key] = record[key]
+    rest = keys[len(kept) :]
+    if rest:
+        kept["..."] = note(rest)
+    text = _dump(kept)
+    return text if len(text) <= limit else None
+
+
+Path = tuple[str | int, ...]
+
+
+def _depth(value: object) -> int:
+    if isinstance(value, dict):
+        return 1 + max((_depth(v) for v in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((_depth(v) for v in value), default=0)
+    return 0
+
+
+def _children(value: object) -> list[tuple[str | int, object]]:
+    if isinstance(value, dict):
+        return list(value.items())
+    if isinstance(value, list):
+        return list(enumerate(value))
+    return []
+
+
+def _folded_at(value: object, depth: int, at: Path = ()) -> set[Path]:
+    """Paths of the non-empty objects and lists found ``depth`` levels down."""
+    if not isinstance(value, dict | list) or not value:
+        return set()
+    if depth <= 0:
+        return {at}
+    out: set[Path] = set()
+    for key, child in _children(value):
+        out |= _folded_at(child, depth - 1, (*at, key))
+    return out
+
+
+_MORE = re.compile(r"\.\.\. (\d+) more \.\.\.")
+
+
+def _note(value: object) -> str:
+    if isinstance(value, dict):
+        keys = list(value)
+        more = f", ... {len(keys) - 16} more" if len(keys) > 16 else ""
+        return f"{{{len(keys)} keys: {', '.join(map(str, keys[:16]))}{more}}}"
+    assert isinstance(value, list)
+    # A list already shortened counts the items its "... N more ..." note stands for.
+    n = sum(
+        int(m.group(1)) if isinstance(v, str) and (m := _MORE.fullmatch(v)) else 1 for v in value
+    )
+    return f"[{n} items]"
+
+
+def _fold(value: object, folded: set[Path], at: Path = ()) -> object:
+    """``value`` with the objects and lists at ``folded`` replaced by a note of their keys
+    or length."""
+    if at in folded and isinstance(value, dict | list) and value:
+        return _note(value)
+    if isinstance(value, dict):
+        return {k: _fold(v, folded, (*at, k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fold(v, folded, (*at, i)) for i, v in enumerate(value)]
+    return value
+
+
+def _get(value: object, path: Path) -> object:
+    for key in path:
+        value = value[key]  # type: ignore[index]
+    return value
+
+
+def _unfold(value: object, folded: set[Path], limit: int) -> set[Path]:
+    """Open folded parts, smallest first, while the whole still fits in ``limit``: a short
+    part (exits, a tape state) is shown in full, a large one stays a note.
+
+    Compact JSON is the sum of its parts, so opening one part changes the length by that
+    part's own growth; nothing else is dumped again. The whole only grows, so a part too
+    big to open once never fits later."""
+    folded = set(folded)
+    size = len(_dump(_fold(value, folded)))
+    full: dict[Path, int] = {}
+    too_big: set[Path] = set()
+
+    def full_size(path: Path) -> int:
+        if path not in full:
+            full[path] = len(_dump(_get(value, path)))
+        return full[path]
+
+    while True:
+        for path in sorted(folded - too_big, key=lambda p: (full_size(p), repr(p))):
+            node = _get(value, path)
+            kids = {
+                (k,) for k, child in _children(node) if isinstance(child, dict | list) and child
+            }
+            grow = len(_dump(_fold(node, kids))) - len(_dump(_note(node)))
+            if size + grow <= limit:
+                folded = (folded - {path}) | {(*path, *k) for k in kids}
+                size += grow
+                break
+            too_big.add(path)
+        else:
+            return folded
+
+
+#: Characters a focused read keeps (the parts of an item an investigation asked for).
+FOCUS_CHARS = 3000
+
+
+def focus_root(item: FetchedItem) -> dict[str, object]:
+    """What paths into a fetched item start from: ``data.`` (structured) or ``text``."""
+    return {"data": item.data, "text": item.text}
+
+
+def focus_view(item: FetchedItem, paths: Sequence[str], limit: int = FOCUS_CHARS) -> str:
+    """The parts of ``item`` at ``paths`` as compact JSON, each under its path; a path that
+    is not in the item says so (the rest still shows)."""
+    from questionme.present.data import PresentationError, select
+
+    root = focus_root(item)
+    parts: dict[str, object] = {}
+    for path in paths[:6]:
+        try:
+            parts[path] = select(root, path)
+        except PresentationError as exc:
+            parts[path] = f"(not in the data: {exc})"
+    return data_view(parts, limit)
+
+
+def outline(value: object, limit: int = 1200) -> str:
+    """The keys of ``value`` as a compact tree, without values: as deep as fits in
+    ``limit``. A list shows its length and the outline of its first item. Used so a planner
+    can name a path into what was read (``data.results.matches[0].value.pop``)."""
+
+    def walk(v: object, depth: int) -> str:
+        if isinstance(v, dict):
+            if depth <= 0:
+                return "{...}" if v else "{}"
+            inner = ",".join(
+                f"{k}{walk(x, depth - 1)}" if isinstance(x, dict | list) else str(k)
+                for k, x in list(v.items())[:40]
+            )
+            more = f",...{len(v) - 40} more" if len(v) > 40 else ""
+            return "{" + inner + more + "}"
+        if isinstance(v, list):
+            if not v:
+                return "[0]"
+            first = v[0]
+            head = walk(first, depth - 1) if isinstance(first, dict | list) else ""
+            return f"[{len(v)}]{head}"
+        return ""
+
+    best = walk(value, 1)
+    for depth in range(2, 16):
+        text = walk(value, depth)
+        if len(text) > limit:
+            break
+        best = text
+    return best[:limit]
+
+
+class InputRefError(ValueError):
+    """A calculation input names data the review does not have."""
+
+
+#: Ways a referenced series can be turned into calculation inputs.
+INPUT_TRANSFORMS = ("values", "returns", "log_returns", "diff")
+
+
+def _transform(values: object, how: str) -> object:
+    import math
+
+    if how == "values":
+        return values
+    if not isinstance(values, list) or not all(
+        isinstance(v, int | float) and not isinstance(v, bool) for v in values
+    ):
+        raise InputRefError(f'"as": "{how}" needs a list of numbers')
+    nums = [float(v) for v in values]
+    if how == "diff":
+        return [b - a for a, b in itertools.pairwise(nums)]
+    if any(v <= 0 for v in nums):
+        raise InputRefError(f'"as": "{how}" needs positive values (prices)')
+    if how == "returns":
+        return [b / a - 1 for a, b in itertools.pairwise(nums)]
+    return [math.log(b / a) for a, b in itertools.pairwise(nums)]
 
 
 def _dump(value: object) -> str:
