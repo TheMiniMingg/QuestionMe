@@ -37,6 +37,7 @@ class Check:
 
 #: Check names, translated when shown (``Check.name`` stays English for scripts and tests).
 NAMES = (
+    N_("Version"),
     N_("Data folder"),
     N_("Model"),
     N_("Model key"),
@@ -69,6 +70,10 @@ class Context:
     claude_code: Callable[[], tuple[bool, list[str] | None]] | None = None
     claude_cli: Callable[[], str | None] | None = None
     """Finds the ``claude`` command (None when Claude Code is not installed)."""
+    installed_from: Callable[[], str | None] | None = None
+    """Where this copy was installed from (``v0.1.2``, ``main``...); see ``installed_from``."""
+    latest_release: Callable[[], str | None] | None = None
+    """The newest release's tag, read only with ``online``."""
     scheduler_loaded: Callable[[], bool | None] | None = None
     """Asks launchd or systemd whether the scheduler is loaded; None skips that question."""
 
@@ -77,6 +82,7 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
     ctx = ctx or Context()
     out: list[Check] = []
     for check in (
+        _version,
         _data_folder,
         _model,
         _model_key,
@@ -103,6 +109,27 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         if found is not None:
             out.append(found)
     return out
+
+
+def _version(ctx: Context) -> Check:
+    from questionme import __version__
+    from questionme.onboarding import install
+
+    source = (ctx.installed_from or install.installed_from)()
+    where = tr(" (installed from {source})", source=tr(source)) if source else ""
+    detail = f"{__version__}{where}"
+    if not ctx.online:
+        return Check("Version", "ok", detail)
+    newest = (ctx.latest_release or install.latest_release)()
+    mine, theirs = install.release_number(source), install.release_number(newest)
+    if mine is not None and theirs is not None and theirs > mine:
+        return Check(
+            "Version",
+            "warn",
+            tr("{version}; a newer release, {newest}, is out", version=detail, newest=newest),
+            tr("run the one-line install again: {command}", command=install.INSTALL_COMMAND),
+        )
+    return Check("Version", "ok", detail)
 
 
 def worst(checks: list[Check]) -> State:
@@ -856,8 +883,8 @@ def _trades(ctx: Context) -> Check:
                 "warn",
                 tr(
                     "on for {names}; plan source {missing} is not installed in QuestionMe's "
-                    "environment, so its plans are not compared (updating QuestionMe removes "
-                    "added packages)",
+                    "environment, so its plans are not compared (an update made without the "
+                    "one-line install removes added packages)",
                     names=names,
                     missing=list_sep().join(missing),
                 ),

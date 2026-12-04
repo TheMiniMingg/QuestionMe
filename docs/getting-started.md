@@ -38,7 +38,7 @@ Each step has a flag to skip it (`--no-mingstreet`, `--no-claude`, `--no-schedul
 
 ```sh
 questionme doctor            # what works, and the one command that fixes what does not
-questionme doctor --online   # also makes one read from Mingstreet
+questionme doctor --online   # also checks for a newer release and reads Mingstreet once
 ```
 
 To try the plumbing offline with no key at all, use `questionme setup --yes --provider

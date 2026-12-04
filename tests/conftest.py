@@ -64,7 +64,10 @@ def isolated_data_dir(
     monkeypatch.setattr("questionme.onboarding.claude.find_claude_cli", _no_claude)
     monkeypatch.setattr("questionme.schedule.install._run", _refused)
     monkeypatch.setattr("questionme.onboarding.steps._run", _refused)
+    monkeypatch.setattr("questionme.data.schedule._run", lambda argv: 1)  # the backup job
     monkeypatch.setattr("questionme.onboarding.steps.brew_can_install_notifier", lambda: False)
+    # `doctor --online` asks GitHub for the newest release; tests never do.
+    monkeypatch.setattr("questionme.onboarding.install.latest_release", lambda *a, **k: None)
     # English, whatever language the machine running the tests is set to.
     monkeypatch.delenv("QUESTIONME_LANG", raising=False)
     monkeypatch.setattr("questionme.i18n.system_language", lambda: None)

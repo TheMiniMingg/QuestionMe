@@ -64,3 +64,29 @@ INSTALL_COMMAND = (
     "curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh"
 )
 """The one-line installer (install.sh at the repository root); see docs/install.md."""
+
+LATEST_RELEASE_URL = "https://github.com/TheMiniMingg/QuestionMe/releases/latest"
+
+
+def latest_release(timeout_s: float = 5.0) -> str | None:
+    """The newest release's tag (``v0.2.0``), from where GitHub's ``releases/latest`` page
+    redirects; None when it cannot be read. Sends nothing but the request itself."""
+    import re
+
+    import httpx
+
+    try:
+        response = httpx.head(LATEST_RELEASE_URL, follow_redirects=False, timeout=timeout_s)
+    except httpx.HTTPError:
+        return None
+    found = re.search(r"/releases/tag/([A-Za-z0-9._-]+)$", response.headers.get("location", ""))
+    return found.group(1) if found else None
+
+
+def release_number(tag: str | None) -> tuple[int, ...] | None:
+    """``v0.1.2`` -> ``(0, 1, 2)``; None for anything that is not a release tag."""
+    import re
+
+    if tag is None or not re.fullmatch(r"v\d+(\.\d+)+", tag):
+        return None
+    return tuple(int(part) for part in tag.lstrip("v").split("."))

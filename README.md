@@ -197,7 +197,9 @@ pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@
 Use `v0.1.2` or later with Claude: earlier versions send review steps a schema the
 Anthropic API refuses (see [sweep 4](docs/audits/sweep-4.md)).
 [docs/install.md](docs/install.md) has the details: installer options, reading the script
-before running it, pip, WSL notes, updating, uninstalling and troubleshooting.
+before running it, pip, WSL notes, updating, uninstalling and troubleshooting. To remove
+it, `questionme uninstall` takes out the scheduler and the Claude entries and keeps your
+data, then `uv tool uninstall questionme` removes the command.
 
 For development, clone it instead:
 
@@ -232,7 +234,7 @@ with `--mingstreet-url`.
 
 ```sh
 questionme doctor             # checks everything and names one fix per problem
-questionme doctor --online    # also makes one read from Mingstreet
+questionme doctor --online    # also checks for a newer release and reads Mingstreet once
 questionme exams              # which topics are on, for which model
 questionme thresholds list    # the numbers checks fire on; `thresholds set` changes one
 questionme models             # which model each review step uses, and what each cost
@@ -396,7 +398,7 @@ Your responses tune what it asks next time. Details: [docs/review.md](docs/revie
 When a picture is clearer than words, a question can carry a chart, table, comparison,
 timeline, diagram, worked example or code excerpt, built from evidence data with the point
 in question marked. The model only names which data to use; every value is drawn from that
-data. Each question always has a text version too. `questionme show <id>` writes the picture
+data. Each question always has a text version too. `questionme show <number or id>` writes the picture
 and prints the text. See [docs/question-formats.md](docs/question-formats.md).
 
 ## Schedules and watched targets

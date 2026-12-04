@@ -98,11 +98,56 @@ main() {
     WHAT="QuestionMe $VERSION"
   fi
 
+  # --- add-ons -------------------------------------------------------------------------------
+  # Packages added to QuestionMe's environment from a folder (a private plan source, checks or
+  # jobs) are lost when the install below rebuilds it, so note them first and add them back.
+  # Each line is "e<TAB>path" (editable) or "-<TAB>path".
+  TOOL_PY="$("$UV" tool dir 2>/dev/null)/questionme/bin/python"
+  addons=""
+  if [ -x "$TOOL_PY" ]; then
+    addons=$("$TOOL_PY" -I -c '
+import json
+from importlib import metadata
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
+for d in metadata.distributions():
+    if (d.metadata["Name"] or "").lower() == "questionme":
+        continue
+    if not any(ep.group.startswith("questionme.") for ep in d.entry_points):
+        continue
+    info = json.loads(d.read_text("direct_url.json") or "{}")
+    url = urlparse(info.get("url", ""))
+    if url.scheme == "file" and not info.get("vcs_info"):
+        mark = "e" if info.get("dir_info", {}).get("editable") else "-"
+        print(mark + "\t" + url2pathname(unquote(url.path)))
+' 2>/dev/null || true)
+  fi
+
   say "installing $WHAT"
   # --force replaces an earlier install, so running this again updates QuestionMe, and
   # --refresh-package fetches the source again rather than reusing a cached build of it.
   "$UV" tool install --force --refresh-package questionme --python "$PYTHON_VERSION" \
     "questionme @ $SOURCE"
+
+  if [ -n "$addons" ]; then
+    tab=$(printf '\t')
+    printf '%s\n' "$addons" | while IFS="$tab" read -r mark path; do
+      [ -n "$path" ] || continue
+      if [ ! -e "$path" ]; then
+        say "not adding back $path: it is not there any more"
+        continue
+      fi
+      say "adding back $path"
+      # --no-deps: it was built for QuestionMe, which is already installed.
+      if [ "$mark" = "e" ]; then
+        "$UV" pip install --quiet --python "$TOOL_PY" --no-deps -e "$path" \
+          || say "could not add back $path; install it again yourself"
+      else
+        "$UV" pip install --quiet --python "$TOOL_PY" --no-deps "$path" \
+          || say "could not add back $path; install it again yourself"
+      fi
+    done
+  fi
 
   setup_status=0
   BIN_DIR=$("$UV" tool dir --bin)
