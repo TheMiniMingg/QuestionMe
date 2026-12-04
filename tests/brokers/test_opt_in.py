@@ -175,6 +175,18 @@ def test_doctor_shows_whether_trade_reading_is_on(tmp_path: Path) -> None:
     assert line().state == "warn"
 
 
+def test_doctor_names_a_plan_source_whose_package_is_not_installed(tmp_path: Path) -> None:
+    from questionme.brokers.settings import PlanSourceConfig
+
+    service.enable_source(_file_source(_exports(tmp_path)), agreed=True)
+    trade = service.load_trade_settings()
+    missing = PlanSourceConfig(name="research", kind="zz-not-installed")
+    service.save_trade_settings(trade.model_copy(update={"plans": [missing]}))
+    (check,) = [c for c in doctor.run_checks(doctor.Context()) if c.name == "Trade reading"]
+    assert check.state == "warn"
+    assert "research (zz-not-installed) is not installed" in check.detail
+
+
 # -- once it is on -----------------------------------------------------------------------
 
 

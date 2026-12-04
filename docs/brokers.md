@@ -138,6 +138,19 @@ range is the net per spread. `questionme trades plans validate FILE` says what i
 `questionme.plan_sources` entry-point group. The entry point is a callable
 `(config, context) -> PlanSource`, where a `PlanSource` has a `name`, the set of things it
 `provides` (`plans`, `signals`, `journal`) and `async load(since, until) -> PlanBundle`.
+When one of its reads fails, `load` sets the bundle's `provides` to what it did read, so a
+journal that could not be read is not taken as a journal with no note.
+
+The plugin's package must be installed where QuestionMe runs, which for the one-line install
+is uv's tool environment. Install it there without its dependencies (QuestionMe is already
+there), editable so that pulling the plugin's repository updates it:
+
+```bash
+uv pip install --python "$(uv tool dir)/questionme/bin/python" --no-deps -e /path/to/plugin
+```
+
+Updating QuestionMe rebuilds that environment and removes the plugin; `questionme doctor`
+then says the plan source is not installed. Run the same command again.
 `context.fetch` reads connector locators (an MCP tool, for example) read-only. A private
 package can add one for its own research tool's picks, signals and journal.
 
@@ -159,7 +172,7 @@ symbol before it, and the nearest journal note. Then:
 | `plan_blocked` | the plan was blocked or cancelled | high |
 | `against_signal` | the position bets against the latest signal (within 72 hours) | high |
 | `no_plan` | no plan for the symbol at all (only with a plan source) | medium |
-| `no_journal_note` | no note on the symbol within 48 hours (only with a journal source) | low |
+| `no_journal_note` | a trade that followed no plan has no note on the symbol within 48 hours (only with a journal source) | low |
 | `exit_not_done` | an exit plan's deadline passed and the position is still open | high |
 | `exit_price_off` | closed outside the exit plan's range by more than the tolerance | medium |
 

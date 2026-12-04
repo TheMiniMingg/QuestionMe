@@ -680,6 +680,24 @@ def _trades(ctx: Context) -> Check:
                      "questionme trades status")  # fmt: skip
     names = ", ".join(f"{s.name} ({s.kind})" for s in active)
     plans = ", ".join(p.name for p in trade.active_plans()) or "none"
+    if any(p.kind != "file" for p in trade.active_plans()):
+        from questionme.brokers.plans import plugin_factories
+
+        installed = plugin_factories()
+        missing = [
+            f"{p.name} ({p.kind})"
+            for p in trade.active_plans()
+            if p.kind != "file" and p.kind not in installed
+        ]
+        if missing:
+            return Check(
+                "Trade reading",
+                "warn",
+                f"on for {names}; plan source {', '.join(missing)} is not installed in "
+                "QuestionMe's environment, so its plans are not compared (updating QuestionMe "
+                "removes added packages)",
+                "install the package that provides it (docs/brokers.md, Plan sources)",
+            )
     return Check(
         "Trade reading",
         "ok",

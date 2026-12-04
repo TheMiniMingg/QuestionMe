@@ -165,6 +165,13 @@ class PlanBundle:
 
 
 class PlanSource(Protocol):
+    """A source of plans, signals and journal notes.
+
+    ``provides`` is what the source can give. One ``load`` may narrow it by setting the
+    returned bundle's ``provides`` (to what it actually read, when one of its reads failed),
+    so that a journal that could not be read does not look like a journal with no note.
+    """
+
     name: str
     provides: frozenset[str]
 
@@ -394,7 +401,7 @@ async def load_all(sources: Iterable[PlanSource], since: datetime, until: dateti
         except Exception as exc:
             bundle.warnings.append(f"plan source {source.name} could not be read: {str(exc)[:200]}")
             continue
-        bundle.provides |= set(source.provides)
-        got.provides |= set(source.provides)
+        declared = set(source.provides)
+        got.provides = (got.provides & declared) or declared if got.provides else declared
         bundle.merge(got)
     return bundle

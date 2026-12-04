@@ -130,6 +130,7 @@ class ComparePlanOutput(CalcOutput):
     max_cost_excess: float | None
     over_max_cost: bool
     minutes_after_deadline: float | None
+    hours_after_deadline: float | None
     days_after_deadline: int | None
     entered_late: bool
     hours_before_start: float | None
@@ -270,6 +271,7 @@ def compare_to_plan(inputs: ComparePlanInput) -> ComparePlanOutput:
         max_cost_excess=_round(excess, 2),
         over_max_cost=over_cost,
         minutes_after_deadline=_round(minutes_late, 1),
+        hours_after_deadline=_round(minutes_late / 60, 1) if minutes_late is not None else None,
         days_after_deadline=days_late,
         entered_late=late,
         hours_before_start=_round(hours_early, 1),

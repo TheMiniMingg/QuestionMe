@@ -192,3 +192,71 @@ def test_signals_after_the_trade_or_too_old_do_not_count() -> None:
     late = Signal(symbol="ZZTP", direction="bearish", at=et(3, 11, 0), source="s")
     old = Signal(symbol="ZZTP", direction="bearish", at=et(29, 10, 0, month=11), source="s")
     assert latest_signal(pos, [late, old], CheckSettings()) is None
+
+
+def _fake_put_plan(**extra: object) -> Plan:
+    return plan_from_dict(
+        {
+            "id": "p1",
+            "symbol": "FAKE",
+            "right": "put",
+            "strike": 35,
+            "expiry": "2027-01-15",
+            "side": "buy",
+            "created_at": "2026-12-01T09:00:00-05:00",
+            "valid_until": "2026-12-01T16:00:00-05:00",
+        }
+        | extra,
+        source="myplans",
+        tz=None,
+        locator=None,
+    )
+
+
+def test_a_trade_that_followed_a_plan_is_not_asked_for_a_journal_note() -> None:
+    b = Fills()
+    b.add(put(), Side.BUY, 1, 1.60, et(1, 9, 45))
+    bundle = PlanBundle(plans=[_fake_put_plan()], provides={"plans", "signals", "journal"})
+    issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert issues == []
+
+
+def test_a_blocked_plan_says_what_blocked_it() -> None:
+    b = Fills()
+    b.add(put(), Side.BUY, 1, 1.60, et(1, 9, 45))
+    plan = _fake_put_plan(status="blocked", blocked_by=["an Owner set this name to avoid"])
+    issues, calcs, _ = find_issues(b.fills, PlanBundle(plans=[plan]), CheckSettings(), now=NOW)
+    assert [i.check for i in issues] == ["plan_blocked"]
+    with Store.open() as store:
+        report = record(store, issues, calcs, requested_by=Actor.user("t"), now=NOW)
+        (q,) = report.asked
+        assert "marked blocked (an Owner set this name to avoid)" in q.text
+        assert not specificity_problems(q)
+
+
+def test_a_source_that_could_not_read_its_journal_narrows_what_it_provides() -> None:
+    import asyncio
+    from datetime import datetime
+
+    from questionme.brokers.plans import load_all
+
+    class Partial:
+        name = "partial"
+        provides = frozenset({"plans", "signals", "journal"})
+
+        async def load(self, since: datetime, until: datetime) -> PlanBundle:
+            return PlanBundle(plans=[_fake_put_plan()], provides={"plans"}, sources=["partial"])
+
+    class Whole:
+        name = "whole"
+        provides = frozenset({"signals"})
+
+        async def load(self, since: datetime, until: datetime) -> PlanBundle:
+            return PlanBundle(sources=["whole"])
+
+    bundle = asyncio.run(load_all([Partial(), Whole()], NOW, NOW))
+    assert bundle.provides == {"plans", "signals"}
+    b = Fills()
+    b.add(shares(), Side.BUY, 10, 12.0, et(1, 10, 0))
+    issues, _, _ = find_issues(b.fills, bundle, CheckSettings(), now=NOW)
+    assert [i.check for i in issues] == ["no_plan"]  # and no journal question

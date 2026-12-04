@@ -18,8 +18,9 @@ check                  raised when                                              
 ``plan_blocked``       the plan was blocked or cancelled                           high
 ``against_signal``     the position bets against the latest signal                 high
 ``no_plan``            no plan for the symbol at all (when a plan source is set)    medium
-``no_journal_note``    no journal note on the symbol around the entry (when a      low
-                       source keeps a journal)
+``no_journal_note``    no journal note on the symbol around an entry that followed  low
+                       no plan (when a source keeps a journal; a plan already
+                       says why the trade was made)
 ``exit_not_done``      an exit plan's deadline passed and the position is open     high
 ``exit_price_off``     closed outside the exit plan's range                        medium
 =====================  ==========================================================  ========
@@ -123,6 +124,26 @@ def _contract(instrument: Instrument) -> str:
 
 def _verb(side: Side) -> str:
     return "bought" if side is Side.BUY else "sold"
+
+
+def _after(out: dict[str, Any]) -> str:
+    """``40 minutes after`` or, from two hours, ``18 hours after`` (both calc outputs)."""
+    minutes = out.get("minutes_after_deadline")
+    if minutes is None:
+        return "on a day after"
+    if minutes >= 120 and out.get("hours_after_deadline") is not None:
+        return f"{_num(out['hours_after_deadline'])} hours after"
+    return f"{_num(minutes)} minutes after"
+
+
+def _still_open(quantity: float | Decimal, instrument: Instrument) -> str:
+    """``1 contract is still open`` or ``30 shares are still open``."""
+    one = Decimal(str(quantity)) == 1
+    if instrument.is_option:
+        unit = "contract is" if one else "contracts are"
+    else:
+        unit = "share is" if one else "shares are"
+    return f"{_num(quantity)} {unit} still open"
 
 
 def _sized(quantity: float | Decimal, instrument: Instrument) -> str:
@@ -496,11 +517,7 @@ def entry_issues(
         if out["entered_late"]:
             deadline = plan.valid_until
             assert deadline is not None
-            late = (
-                f"{_num(out['minutes_after_deadline'])} minutes after"
-                if out["minutes_after_deadline"] is not None
-                else "on a day after"
-            )
+            late = _after(out)
             issues.append(
                 Issue(
                     check="entered_late",
@@ -549,6 +566,7 @@ def entry_issues(
                 )
             )
         if plan.status in ("blocked", "cancelled"):
+            because = f" ({'; '.join(plan.blocked_by[:3])})" if plan.blocked_by else ""
             issues.append(
                 Issue(
                     check="plan_blocked",
@@ -557,9 +575,11 @@ def entry_issues(
                     categories=[QuestionCategory.PROCESS, QuestionCategory.RISK],
                     domains=[Domain.GAME_THEORY_BEHAVIOR],
                     statement=f"The position was opened although {plan_from} was {plan.status}.",
-                    finding=f"You {what} on {when} although {plan_from} was marked {plan.status}.",
-                    question=f"You {what} on {when} although {plan_from} was marked {plan.status}: "
-                    "what told you the reason for the block no longer applied?",
+                    finding=f"You {what} on {when} although {plan_from} was marked "
+                    f"{plan.status}{because}.",
+                    question=f"You {what} on {when} although {plan_from} was marked "
+                    f"{plan.status}{because}: what told you the reason for the block no longer "
+                    "applied?",
                     why=f"A {plan.status} plan means its own checks said not to trade it, so this "
                     "position may carry the very risk the block was there to avoid.",
                     resolve="Say why you traded it anyway; if the block was wrong, fix what set "
@@ -614,7 +634,7 @@ def entry_issues(
                 **common,
             )
         )
-    if note is None and "journal" in bundle.provides:
+    if note is None and plan is None and "journal" in bundle.provides:
         issues.append(
             Issue(
                 check="no_journal_note",
@@ -656,10 +676,11 @@ def exit_issues(
                 statement=f"{plan_from.capitalize()}'s deadline passed and the position is still "
                 "open.",
                 finding=f"{plan_from.capitalize()} said to close the {_contract(inst)} by "
-                f"{_when(deadline)}; {_num(out['fill_quantity'])} are still open.",
+                f"{_when(deadline)}; {_still_open(out['fill_quantity'], inst)}, "
+                f"{_after(out)} it.",
                 question=f"{plan_from.capitalize()} said to close the {_contract(inst)} by "
-                f"{_when(deadline)}, and {_num(out['fill_quantity'])} are still open: is holding "
-                "it a decision, or was the exit missed?",
+                f"{_when(deadline)}, and {_still_open(out['fill_quantity'], inst)} "
+                f"{_after(out)} it: is holding it a decision, or was the exit missed?",
                 why="An exit plan exists to cap a loss or take a gain at a set time, so holding "
                 "past it leaves the position exposed to the moves the plan meant to step away "
                 "from.",
