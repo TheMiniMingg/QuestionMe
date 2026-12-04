@@ -21,12 +21,17 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
    still open. The driver accepts *supported* or *refuted* only when the verdict cites
    evidence a tool produced; otherwise the hypothesis is investigated again or left
-   unresolved. Settled hypotheses become **findings** and are never asked.
+   unresolved. Settled hypotheses become **findings**, and whether a finding is true is never
+   asked. A triggered pack check is the one case that still gets a question: its tools
+   established the problem (the finding), and the judgement its check leaves for the user
+   (`[question]` in the pack file) is asked with the finding listed first under what was
+   checked. That question skips the self-answer gate, since no tool can make the judgement.
 5. **Stop.** When the budget (tool calls, seconds, dollars) is spent, when an iteration
    changes nothing material, or at an iteration cap. The reason is stored on the review.
    Investigation stops with a fifth of the seconds and dollars left, so the questions about
    what it could not settle can still be written.
-6. **Ask.** Only unresolved, consequential hypotheses become questions, and each candidate
+6. **Ask.** Only unresolved, consequential hypotheses and triggered pack checks become
+   questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    materiality, grounding, untrusted text, numbers, novelty and **self-answerable**. A
    question its own tools could answer goes **back to investigation** instead of to you.

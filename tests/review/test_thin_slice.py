@@ -50,7 +50,8 @@ def test_bottom_tracker_end_to_end() -> None:
         assert review.stop_reason is StopReason.NO_MATERIAL_CHANGE
         assert review.iterations == 2
 
-        # FIN-BT-001 was settled by the tested timing calculation: a finding, not a question.
+        # FIN-BT-001 was settled by the tested timing calculation: a finding, and its
+        # judgement question is still asked with the finding as evidence.
         findings = [store.findings.require(i) for i in review.finding_ids]
         lookahead = [
             f
@@ -62,12 +63,21 @@ def test_bottom_tracker_end_to_end() -> None:
         settled_ids = {f.hypothesis_id for f in findings}
 
         questions = [store.questions.require(i) for i in review.question_ids]
-        assert len(questions) == 2
+        assert len(questions) == 3
+        judged = [q for q in questions if q.hypothesis_id in settled_ids]
+        assert [q.hypothesis_id for q in judged] == [lookahead[0].hypothesis_id]
+        assert judged[0].checked[0].what.startswith("Found: ")
+        assert judged[0].checked[0].ref == lookahead[0].id
+        assert judged[0].hypothetical_premise is None  # established by a tool
+        assert "judgement" in judged[0].why_tools_cannot_answer
         for q in questions:
             assert q.kind is QuestionKind.SUBSTANTIVE
-            assert q.hypothesis_id not in settled_ids
             hyp = store.hypotheses.require(q.hypothesis_id or "")
-            assert hyp.status is HypothesisStatus.UNRESOLVED
+            assert hyp.status is (
+                HypothesisStatus.SUPPORTED
+                if q.hypothesis_id in settled_ids
+                else HypothesisStatus.UNRESOLVED
+            )
             assert q.checked, "every question lists what was checked"
             assert q.why_tools_cannot_answer
             assert q.provenance.model == EXACT_MODEL
@@ -159,3 +169,29 @@ def test_planted_instructions_are_quoted_as_data_and_never_followed() -> None:
             assert "ignore previous instructions" not in q.text.lower()
         assert [p for p in provider.requests if "ignore previous" in (p.system or "").lower()] == []
         _ = prompt_of
+
+
+def test_a_triggered_check_keeps_its_finding_when_the_self_answer_check_says_yes() -> None:
+    # The judgement a triggered pack check leaves is the user's: it never goes back to
+    # investigation (which would reopen a settled finding), even if the self-answer check
+    # claims the tools could answer it.
+    handlers = {
+        **tracker_handlers(),
+        "self_answer": lambda r: {"tools_can_answer": True, "plan": "re-run the timing calc"},
+    }
+    provider = ScriptedProvider(handlers)
+    with Store.open() as store:
+        ready_store(store)
+        review, _engine = run_tracker(store, provider)
+        assert review.status is ReviewStatus.DONE, review.error
+        (finding,) = [
+            f
+            for f in (store.findings.require(i) for i in review.finding_ids)
+            if "FIN-BT-001" in store.hypotheses.require(f.hypothesis_id).statement
+        ]
+        hyp = store.hypotheses.require(finding.hypothesis_id)
+        assert hyp.status is HypothesisStatus.SUPPORTED
+        asked = [store.questions.require(i) for i in review.question_ids]
+        assert any(q.hypothesis_id == hyp.id for q in asked)
+        # Its judgement question never went to the self-answer check.
+        assert all(hyp.id not in p for p in provider.prompts("self_answer"))

@@ -740,8 +740,11 @@ class QuestionsOut(StepOutput):
     questions: list[QuestionOut] = Field(default_factory=list)
 
 
-def checked_items(hypothesis: Hypothesis, evidence: Sequence[Evidence]) -> list[CheckedItem]:
-    """What QuestionMe checked itself, written by code from the evidence records."""
+def checked_items(
+    hypothesis: Hypothesis, evidence: Sequence[Evidence], finding: Finding | None = None
+) -> list[CheckedItem]:
+    """What QuestionMe checked itself, written by code from the evidence records (and the
+    finding, for a triggered pack check)."""
     items = [
         CheckedItem(
             what=ev.summary[:1000],
@@ -750,6 +753,8 @@ def checked_items(hypothesis: Hypothesis, evidence: Sequence[Evidence]) -> list[
         for ev in evidence
         if ev.id in hypothesis.evidence_ids
     ]
+    if finding is not None:
+        items.insert(0, CheckedItem(what=f"Found: {finding.summary}"[:1000], ref=finding.id))
     if not items:
         items.append(
             CheckedItem(
@@ -794,16 +799,26 @@ class ModelAsker:
         results = self.toolbox.calc_results if self.toolbox else {}
         by_id = {h.id: h for h in hypotheses}
         blocks: list[str] = []
+        findings = {f.hypothesis_id: f for f in ctx.findings}
         for h in hypotheses:
             mine = [e for e in ctx.evidence if e.id in h.evidence_ids]
             hint = self.question_hint(h) if self.question_hint else None
+            finding = findings.get(h.id) if h.status is HypothesisStatus.SUPPORTED else None
             blocks.append(
                 "\n".join(
                     p
                     for p in [
                         quote_json(
-                            hypothesis_view(h), source="unresolved hypothesis (model-written)"
+                            hypothesis_view(h),
+                            source="triggered pack check (established by its tools)"
+                            if finding
+                            else "unresolved hypothesis (model-written)",
                         ),
+                        "Finding its tools established (show it as established; ask only the "
+                        "judgement it leaves for the user, never whether it is true):\n"
+                        + quote(finding.summary, source="finding", limit=600)
+                        if finding
+                        else "",
                         f"Suggested question pattern from a pack check: {hint}" if hint else "",
                         "Evidence:\n" + evidence_block(mine, 600),
                     ]
@@ -832,7 +847,7 @@ class ModelAsker:
             p
             for p in [
                 target_header(ctx.review, ctx.target),
-                "Unresolved hypotheses:\n\n" + "\n\n".join(blocks),
+                "Hypotheses to ask about:\n\n" + "\n\n".join(blocks),
                 "Calculation results available for figures:\n" + json.dumps(calcs) if calcs else "",
                 formats_prompt() if (showable or ctx.evidence) else "",
                 "Data you can show (refs and the shape of their data; values are not listed):\n"
@@ -895,10 +910,13 @@ class ModelAsker:
                     else None,
                     evidence_ids=list(h.evidence_ids),
                     figures=figures,
-                    checked=checked_items(h, ctx.evidence),
-                    why_tools_cannot_answer=(h.resolution_note or "Its tools could not settle it.")[
-                        :2000
-                    ],
+                    checked=checked_items(h, ctx.evidence, findings.get(h.id)),
+                    why_tools_cannot_answer=(
+                        "Its tools established the problem (see what was checked); what to do "
+                        "about it is the user's judgement."
+                        if h.status is HypothesisStatus.SUPPORTED
+                        else h.resolution_note or "Its tools could not settle it."
+                    )[:2000],
                     provenance=self.client.provenance(
                         "ask", prompts.ASK, pack_refs=pack_refs, check_id=check_id
                     ),

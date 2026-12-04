@@ -34,7 +34,7 @@ def test_review_prints_findings_questions_and_coverage(factory) -> None:
     result = cli("review", TRACKER, "--kind", "engine", "--tag", "backtest", "--tag", "engine")
     assert result.exit_code == 0, result.output
     assert "Findings (1)" in result.output
-    assert "Questions (2)" in result.output
+    assert "Questions (3)" in result.output
     assert "Questioned or found:" in result.output
     assert "Not inspected:" in result.output
 

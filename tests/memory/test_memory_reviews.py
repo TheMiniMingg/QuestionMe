@@ -128,14 +128,14 @@ def test_a_resolved_question_never_repeats_for_the_same_version() -> None:
     with Store.open() as store:
         ready_store(store)
         first, _ = run(store)
-        assert len(first.question_ids) == 2
+        assert len(first.question_ids) == 3  # incl. the triggered check's judgement
         for qid in first.question_ids:
             service.respond(store, qid, ResponseKind.THUMBS_UP, responder=ME)
         second, _ = run(store)
         assert second.question_ids == []
         assert second.reopened_question_ids == []
         assert second.carried_question_ids == []
-        assert store.questions.count(target_id=first.target_id) == 2
+        assert store.questions.count(target_id=first.target_id) == 3
         for qid in first.question_ids:
             assert store.questions.require(qid).fingerprint
 
@@ -172,7 +172,7 @@ def test_a_restart_keeps_context_and_answers(isolated_data_dir) -> None:
         # the thumbs-down one is represented by its open follow-up.
         follow = store.questions.find(follow_up_of=first.question_ids[1])
         assert len(follow) == 1
-        assert set(second.carried_question_ids) == {qid, follow[0].id}
+        assert set(second.carried_question_ids) == {qid, follow[0].id, *first.question_ids[2:]}
         assert second.question_ids == []
 
 

@@ -91,6 +91,24 @@ class ReviewContext(QMModel):
     def unresolved_hypotheses(self) -> list[Hypothesis]:
         return by_stake(h for h in self.hypotheses if h.status is HypothesisStatus.UNRESOLVED)
 
+    def triggered_checks(self) -> list[Hypothesis]:
+        """Pack checks whose trigger its tools established. Each is recorded as a finding,
+        and the judgement its check leaves for the user is still asked, with the finding
+        shown as evidence."""
+        found = {f.hypothesis_id for f in self.findings}
+        return by_stake(
+            h
+            for h in self.hypotheses
+            if h.status is HypothesisStatus.SUPPORTED
+            and h.provenance is not None
+            and h.provenance.check_id
+            and h.id in found
+        )
+
+    def askable_hypotheses(self) -> list[Hypothesis]:
+        """What questions may be about: unresolved hypotheses and triggered pack checks."""
+        return by_stake([*self.unresolved_hypotheses(), *self.triggered_checks()])
+
 
 def by_stake(hypotheses: Iterable[Hypothesis]) -> list[Hypothesis]:
     """Sort hypotheses so the most consequential are investigated first (stable)."""

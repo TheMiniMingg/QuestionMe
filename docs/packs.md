@@ -47,7 +47,8 @@ itself (reading code, recomputing in the sandbox, querying free data). A
 judgement). While a `tool` fact is missing, the review keeps investigating; it
 never asks the user for it. Only a missing `user` fact may become a context
 question. When a check triggers, the tools' result is reported as the
-**finding** and only the judgement in **question** is put to the user.
+**finding**, and the judgement in **question** is put to the user with the
+finding shown as evidence (listed first under what was checked).
 `Check.missing_facts(facts, "tool" | "user")` gives each list.
 
 Findings and questions use `{fact}` placeholders. A check can fire on one side
