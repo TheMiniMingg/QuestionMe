@@ -1240,6 +1240,11 @@ class CostProjectionOutput(CalcOutput):
     final_month: float
     first_month_over_budget: int | None
     """1-based month; None if never over (or no budget)."""
+    month_over_budget_or_beyond: int | None
+    """``first_month_over_budget``, or ``months + 1`` when the budget holds over the whole
+    projection, so "never within the horizon" is a value a check can compare (None with
+    no budget)."""
+    months_projected: int
     largest_item_final: str
     largest_item_share_final: float
 
@@ -1262,6 +1267,14 @@ def cost_projection(inputs: CostProjectionInput) -> CostProjectionOutput:
         total=sum(totals),
         final_month=totals[-1],
         first_month_over_budget=over,
+        month_over_budget_or_beyond=(
+            None
+            if inputs.monthly_budget is None
+            else over
+            if over is not None
+            else inputs.months + 1
+        ),
+        months_projected=inputs.months,
         largest_item_final=top,
         largest_item_share_final=last[top] / totals[-1] if totals[-1] > 0 else 0.0,
     )

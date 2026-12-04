@@ -151,3 +151,21 @@ def test_a_failing_self_answer_check_does_not_fail_the_review() -> None:
     assert any(r.purpose == "self_answer" for r in provider.requests)
     assert done.status is ReviewStatus.DONE, done.error
     assert done.question_ids
+
+
+def test_running_costs_check_clears_when_the_budget_holds() -> None:
+    """ops.cost_projection says None when the budget is never passed, so FIN-IO-005 stayed
+    insufficient forever and a system well within budget got a question."""
+    toolbox = ToolBox([], calc=registry(plugins=False))
+    evaluator = PackEvaluator(PackIndex([_pack("infra_operations_cost")]), toolbox=toolbox)
+    ctx = _ctx()
+    items = [{"name": "compute", "monthly_cost": 100.0, "monthly_growth": 0.01}]
+    outcomes = {}
+    for budget in (500.0, 105.0):
+        inputs = {"items": items, "months": 12, "monthly_budget": budget}
+        outcome = asyncio.run(toolbox.calc("ops.cost_projection", inputs))
+        ev = toolbox.evidence_for(outcome, target_id=ctx.target.id, purpose="x", snapshot_id=None)
+        h = _hypothesis(ctx, "FIN-IO-005")
+        outcomes[budget] = asyncio.run(evaluator.evaluate(ctx, h, [ev])).status
+    assert outcomes[500.0] is HypothesisStatus.REFUTED  # never over in the year projected
+    assert outcomes[105.0] is HypothesisStatus.SUPPORTED  # over in month 6
