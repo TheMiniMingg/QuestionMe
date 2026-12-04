@@ -1,10 +1,10 @@
 id = "FIN-FA-007"
 title = "Growth bought through acquisitions or lent by currency"
-version = "0.1.0"
+version = "0.4.0"
 severity = "medium"
 kind = "missing_context"
 knowledge = ["growth_and_runway"]
-sources = ["goedhart-koller-2017"]
+sources = ["goedhart-koller-2017", "mauboussin-callahan-2025-allocation"]
 
 [applies_when]
 text = "A thesis cites revenue growth for a company that made acquisitions or earns abroad."
@@ -15,6 +15,18 @@ fact = "cites_reported_growth"
 type = "bool"
 source = "tool"
 description = "Whether the thesis quotes reported (not organic) revenue growth."
+
+[[context_needed]]
+fact = "reported_growth"
+type = "float"
+source = "tool"
+description = "Reported revenue growth for the latest year."
+
+[[context_needed]]
+fact = "organic_growth"
+type = "float"
+source = "tool"
+description = "Organic revenue growth for the latest year: without acquisitions, divestitures and currency translation."
 
 [[context_needed]]
 fact = "organic_share_of_growth"
@@ -30,12 +42,12 @@ steps = [
 calcs = ["organic_growth"]
 
 [trigger]
-expr = "cites_reported_growth and organic_share_of_growth < 0.6"
-text = "The thesis quotes reported growth and less than 60% of it is organic."
-basis = "Design choice: when less than 60% (0.6) of growth is organic, most of the headline comes from deals or currency. That acquired growth has earned lower returns than organic growth is from [@goedhart-koller-2017]."
+expr = "cites_reported_growth and reported_growth - organic_growth > 0.01 and (reported_growth <= 0 or organic_share_of_growth < 0.6)"
+text = "The thesis quotes reported growth, deals or currency add more than a point to it, and less than 60% of it is organic or it hides an organic fall."
+basis = "Design choice: when deals or currency add more than 1 point (0.01) to reported growth and organic growth is under 60% (0.6) of it, or reported growth is not positive (so deals or currency hide a deeper organic fall), the headline overstates what the business grew by itself. A currency headwind, which makes reported growth understate organic growth, does not trigger. That acquired growth has created less value than organic growth is from [@goedhart-koller-2017] and [@mauboussin-callahan-2025-allocation]."
 
 [finding]
-pattern = "Thesis quotes reported growth: {cites_reported_growth}. Organic share of reported growth: {organic_share_of_growth}."
+pattern = "Thesis quotes reported growth: {cites_reported_growth}. Reported growth: {reported_growth}. Organic growth: {organic_growth}. Organic share of reported growth: {organic_share_of_growth}."
 
 [question]
 pattern = "Does the case depend on growth the business produced itself, or on deals and currency that will not repeat?"
@@ -50,25 +62,45 @@ change = "absolute"
 threshold = 0.15
 
 [[reopen]]
+fact = "organic_growth"
+change = "absolute"
+threshold = 0.01
+
+[[reopen]]
 fact = "cites_reported_growth"
 change = "any"
 
 [[fixtures]]
 name = "mostly acquired"
 expect = "triggered"
-facts = { cites_reported_growth = true, organic_share_of_growth = 0.3 }
+facts = { cites_reported_growth = true, reported_growth = 0.1, organic_growth = 0.03, organic_share_of_growth = 0.3 }
 
 [[fixtures]]
 name = "mostly organic"
 expect = "clear"
-facts = { cites_reported_growth = true, organic_share_of_growth = 0.9 }
+facts = { cites_reported_growth = true, reported_growth = 0.1, organic_growth = 0.09, organic_share_of_growth = 0.9 }
 
 [[fixtures]]
 name = "thesis already uses organic growth"
 expect = "clear"
-facts = { cites_reported_growth = false, organic_share_of_growth = 0.3 }
+facts = { cites_reported_growth = false, reported_growth = 0.1, organic_growth = 0.03, organic_share_of_growth = 0.3 }
 
 [[fixtures]]
 name = "split not yet computed"
 expect = "insufficient_context"
 facts = { cites_reported_growth = true }
+
+[[fixtures]]
+name = "currency headwind hides organic growth"
+expect = "clear"
+facts = { cites_reported_growth = true, reported_growth = -0.02, organic_growth = 0.03, organic_share_of_growth = -1.5 }
+
+[[fixtures]]
+name = "deals hide an organic decline"
+expect = "triggered"
+facts = { cites_reported_growth = true, reported_growth = -0.02, organic_growth = -0.06, organic_share_of_growth = 3.0 }
+
+[[fixtures]]
+name = "deals add under a point"
+expect = "clear"
+facts = { cites_reported_growth = true, reported_growth = 0.025, organic_growth = 0.018, organic_share_of_growth = 0.72 }

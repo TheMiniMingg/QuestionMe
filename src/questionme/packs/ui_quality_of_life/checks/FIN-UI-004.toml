@@ -1,10 +1,10 @@
 id = "FIN-UI-004"
 title = "Up and down shown only by red and green"
-version = "0.2.0"
+version = "0.4.0"
 severity = "medium"
 kind = "edge_case"
 knowledge = ["access_and_speed"]
-sources = ["wcag-22", "webaim-contrast", "birch-2012", "medlineplus-cvd"]
+sources = ["wcag-22", "webaim-contrast", "birch-2012", "medlineplus-cvd", "w3c-g183"]
 
 [applies_when]
 text = "Gains, losses or status shown by colour."
@@ -30,9 +30,9 @@ steps = [
 calcs = ["contrast_ratio"]
 
 [trigger]
-expr = "status_by_colour_only and ratio < 2"
-text = "Status relies on two colours of nearly the same lightness and nothing else."
-basis = "Design choice: a lightness ratio under 2 between the two status colours leaves them hard to tell apart for someone with red-green colour deficiency. Colour not being the only cue is from [@wcag-22] and [@webaim-contrast]; prevalence from [@birch-2012] and [@medlineplus-cvd]."
+expr = "status_by_colour_only and ratio < 3"
+text = "Status relies on two colours less than 3:1 apart in lightness, and nothing else."
+basis = "A ratio under 3 between the two status colours leaves them hard to tell apart for someone with red-green colour deficiency: WCAG asks for 3:1 for the parts of a chart needed to understand it [@wcag-22] [@webaim-contrast], and uses 3:1 to tell link text from body text by lightness alone [@w3c-g183]. Colour not being the only cue is from [@wcag-22] and [@webaim-contrast]; prevalence from [@birch-2012] and [@medlineplus-cvd]."
 
 [finding]
 pattern = "Colour only: {status_by_colour_only}. Contrast between status colours: {ratio}."
@@ -62,6 +62,11 @@ facts = { status_by_colour_only = false, ratio = 1.1 }
 name = "light versus dark"
 expect = "clear"
 facts = { status_by_colour_only = true, ratio = 4.0 }
+
+[[fixtures]]
+name = "a lightness gap under 3:1"
+expect = "triggered"
+facts = { status_by_colour_only = true, ratio = 2.4 }
 
 [[fixtures]]
 name = "colours not read"

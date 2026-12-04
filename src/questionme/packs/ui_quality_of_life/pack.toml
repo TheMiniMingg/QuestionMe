@@ -1,6 +1,6 @@
 id = "ui_quality_of_life"
 name = "UI design and quality of life"
-version = "0.3.0"
+version = "0.4.0"
 domain = 26
 wave = 3
 check_prefix = "FIN-UI"

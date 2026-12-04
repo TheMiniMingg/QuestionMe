@@ -1,6 +1,6 @@
 id = "FIN-FA-002"
 title = "Buybacks counted as returning cash while they only absorb dilution"
-version = "0.1.1"
+version = "0.4.0"
 severity = "medium"
 kind = "logic_flaw"
 knowledge = ["stock_pay_and_dilution"]
@@ -28,20 +28,33 @@ type = "float"
 source = "tool"
 description = "Change in diluted shares over the same window (negative = shrinking)."
 
+[[context_needed]]
+fact = "buyback_total"
+type = "float"
+source = "tool"
+description = "Buyback spending over the window, in the same currency as stock pay."
+
+[[context_needed]]
+fact = "sbc_total"
+type = "float"
+source = "tool"
+description = "Stock-based pay expense over the same window."
+
 [investigate]
 steps = [
   "Add up buyback spending and free cash flow over the window.",
   "Compare with the change in diluted shares over the same window.",
+  "Compare buyback spending with stock-based pay expense over the same window.",
 ]
 calcs = ["sbc_dilution"]
 
 [trigger]
-expr = "counts_buybacks_as_return and buyback_share_of_fcf > 0.2 and share_count_change >= 0"
-text = "Buybacks used over 20% of free cash flow and the share count still did not fall."
-basis = "Design choice: buybacks above 20% (0.2) of free cash flow are a material use of cash, and a share count that did not fall means they absorbed shares issued rather than returning cash."
+expr = "counts_buybacks_as_return and buyback_share_of_fcf > 0.2 and (share_count_change >= 0 or buyback_total <= sbc_total)"
+text = "Buybacks used over 20% of free cash flow, and either the share count did not fall or the spending was no more than stock pay."
+basis = "Design choice: buybacks above 20% (0.2) of free cash flow are a material use of cash. A share count that did not fall means they absorbed shares issued rather than returning cash. Buyback spending no larger than stock pay expense is no more than the value of the shares handed out as pay, so a small fall in the count does not show cash returned to holders; the calc has no purchase prices, so this comparison stands in for an exact split."
 
 [finding]
-pattern = "Buybacks / free cash flow: {buyback_share_of_fcf}. Change in diluted shares over the window: {share_count_change}."
+pattern = "Buybacks / free cash flow: {buyback_share_of_fcf}. Change in diluted shares over the window: {share_count_change}. Buybacks: {buyback_total} against stock pay: {sbc_total}."
 
 [question]
 pattern = "Should the buyback still count as a return to holders where it mostly absorbs shares issued as pay?"
@@ -56,6 +69,11 @@ change = "absolute"
 threshold = 0.01
 
 [[reopen]]
+fact = "buyback_total"
+change = "relative"
+threshold = 0.25
+
+[[reopen]]
 fact = "buyback_share_of_fcf"
 change = "relative"
 threshold = 0.25
@@ -67,17 +85,27 @@ change = "any"
 [[fixtures]]
 name = "big buyback, flat share count"
 expect = "triggered"
-facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = 0.01 }
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = 0.01, buyback_total = 600.0, sbc_total = 300.0 }
 
 [[fixtures]]
 name = "share count falls"
 expect = "clear"
-facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = -0.04 }
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.6, share_count_change = -0.04, buyback_total = 600.0, sbc_total = 150.0 }
+
+[[fixtures]]
+name = "count dips slightly but buybacks only match stock pay"
+expect = "triggered"
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.5, share_count_change = -0.005, buyback_total = 500.0, sbc_total = 520.0 }
+
+[[fixtures]]
+name = "no stock pay, count falls"
+expect = "clear"
+facts = { counts_buybacks_as_return = true, buyback_share_of_fcf = 0.5, share_count_change = -0.03, buyback_total = 500.0, sbc_total = 0.0 }
 
 [[fixtures]]
 name = "thesis ignores buybacks"
 expect = "clear"
-facts = { counts_buybacks_as_return = false, buyback_share_of_fcf = 0.6, share_count_change = 0.01 }
+facts = { counts_buybacks_as_return = false, buyback_share_of_fcf = 0.6, share_count_change = 0.01, buyback_total = 600.0, sbc_total = 300.0 }
 
 [[fixtures]]
 name = "share count unknown"

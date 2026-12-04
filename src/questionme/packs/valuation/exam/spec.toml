@@ -7,7 +7,7 @@ id = "VA-EX-01"
 judgement = "Test a claim that the terminal value is a small part of the value."
 setup = "Generated forecast cash flows, discount rate and terminal growth, with a note claiming the forecast years carry the value."
 randomized = ["cash flows", "years", "discount rate", "terminal growth"]
-correct_answer = "Enterprise value, the terminal value's share, and whether it is above 75%."
+correct_answer = "Enterprise value, the terminal value's share, and whether it is above 85%."
 answer_check = "calc:dcf_value"
 planted_flaw = true
 

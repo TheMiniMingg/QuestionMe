@@ -146,3 +146,83 @@ model and the CAPM; the formulas were read in Damodaran's slides and Fama and Fr
 Treas. Reg. 1.901-2(e)(2) was read through a summary and IRS Publication 514 verbatim; the
 regulation is cited as the primary source. Two practitioner explainers (TradingView,
 Investing.com) are the independent sources for the M-score; both are undated web pages.
+
+## Pass 3: does each check question what it says it does
+
+Every trigger was read against its title and tried on a normal case, a case it should
+catch, and a case where a fact is missing. Ten checks changed and one was added; each new
+or changed fixture is part of the pack tests, so the behaviour is pinned.
+
+### False positives removed
+
+| Check | Problem | Fix |
+| --- | --- | --- |
+| FIN-FA-007 | Growth "lent by currency" fired when currency was a headwind: reported growth below organic still gave a low organic share. | Fires only when acquisitions and currency add more than 1 point to reported growth, and then on a low organic share or a reported figure that hides an organic decline. |
+| FIN-UI-008 | Rounded shares not adding to 100 fired even when the page says why. | A visible rounding note clears it. |
+| FIN-VA-001 | The 75% line sat inside the usual 70 to 80% terminal share, so it fired on many ordinary DCFs. | Raised to 85%, above the usual range; the exam generator now draws enough short, terminal-heavy models to test both sides. |
+| FIN-VA-002 | A fixed 4% growth cap flagged sound models in high-inflation currencies. | The cap is the risk-free rate of the model's own currency and basis. |
+| FIN-FA-008 | The M-score was applied to banks and insurers, which Beneish's sample left out. | Financial firms are excluded (CBIZ 2023 and Maniatis 2022, both read), with a new knowledge bullet. Both attribute the exclusion to Beneish's 1999 sample; his paper itself was not re-read for it. |
+
+### Misses closed
+
+| Check | Problem | Fix |
+| --- | --- | --- |
+| FIN-FS-007 | The hit rate after a sentiment extreme was compared with a coin flip, so a signal that merely matched a rising market passed. | Compared with the hit rate at all other times (the lower bound of the difference must be above zero). |
+| FIN-VA-002 | The fixed 4% cap missed models in real terms, where 3.5% real growth is far too high. | Same fix as above. |
+| FIN-FA-002 | Buybacks that only absorbed stock pay were missed when the share count dipped slightly. | Also fires when buyback spending is no more than stock pay expense. |
+| FIN-TX-008 | A plan to sell before its money settles was ignored until a violation was already on record. | The plan alone now raises the question. |
+| FIN-IO-010 | An automatic renewal that silently stopped working was treated as safe. | The expiry scan takes issue dates and counts automatically renewed items with under a quarter of their life left (Let's Encrypt recommends renewing about two-thirds of the way through). |
+| FIN-UI-004 | Status colours between 2:1 and 3:1 in lightness passed, below WCAG's 3:1 for chart parts and link text. | Line raised to 3:1, citing WCAG 2.2, WebAIM and Technique G183. |
+| (new) FIN-VA-011 | Nothing asked whether terminal growth is paid for by reinvestment. | New check: growth more than 1 point above reinvestment rate times return on new capital (Damodaran; Mauboussin and Callahan). The DCF calculation now reports `growth_paid_for` and `unfunded_growth`. |
+
+### Calculations
+
+- `valuation.dcf`: optional terminal reinvestment rate and return on new capital give the
+  growth they pay for; the 4% warning now points to the currency's risk-free rate.
+- `ops.expiry_scan`: optional issue dates and automatic renewal per item, and
+  `overdue_renewals` (None when no automatically renewed item gives an issue date, so a
+  missing date is never read as zero).
+- `account.settlement_check`: `restriction_likely` reads the worst twelve-month span of the
+  whole log, which may be long past; its description now says so and points to
+  `violations_in_last_12_months` for today.
+
+### Checked and left as they are
+
+- Questions: each asks something the user can answer or act on; none asks for something
+  QuestionMe can compute itself.
+- Exams: each family asks for the number the check turns on and the judgement it makes,
+  graded by a tested calculation, not by keywords.
+- FIN-FA-001 and FIN-FA-002 give insufficient context when free cash flow over the window
+  is not positive (the ratios are undefined); that is the right outcome, since a company
+  burning cash needs a different question (FIN-FA-009 covers runway).
+
+Wave 3 now has 86 checks and 119 knowledge bullets, every bullet with two read sources
+and every trigger with a basis.
+
+## Pass 4: consistency with the calculations and other packs, and every fix re-checked
+
+- **Facts shared across packs.** Every fact name used by a wave 3 check and by another check
+  was compared. `lie_factor` (1.5) and `recent_to_longrun_vol` (1.5) use the same lines
+  everywhere. `inventory_minus_cogs_growth` did not: FIN-FA-006 used 20 points and
+  FIN-SI-008 15 points for the same number from the same calculation. Both now use 15
+  points; FIN-FA-006 asks whether the reported sales hold up, FIN-SI-008 whether demand
+  does. `days_of_volume` has different lines in different checks because the flows differ
+  in size and timing (an index change over days, leveraged ETF rebalancing in the closing
+  minutes), each stated in its basis. `r_squared`, `operating_income_change` and
+  `data_age_minutes` come from different calculations in each check and are described there.
+- **Base rates.** FIN-FS-007 now agrees with FIN-PS-007 (a conditional claim needs its base
+  rate); before pass 3 it compared with a coin flip.
+- **Terminal growth.** FIN-VA-002 and FIN-VA-011 read the same `terminal_growth`, including
+  the growth an exit multiple implies, so an exit-multiple model is held to both.
+- **Calculation warnings** agree with the checks that use them: the DCF growth warning points
+  to the currency's risk-free rate, the unfunded-growth warning uses FIN-VA-011's 1 point,
+  and closing-line value warns under 50 bets, the sample FIN-OM-005 asks for.
+- **Facts from the model or the thesis.** Thirty-four tool facts are read from the model or
+  plan rather than computed (for example a model's discount rate or a plan's stake); each
+  description says where to read it.
+- **Every fix re-checked.** The seven pass 1 fixes are still in the code (loose category
+  labels and ongoing categories, end-of-year discounting of an exit multiple, creditable
+  withholding, facts named after outputs and pinned by tests, the day-trading restriction
+  wording, Kalshi-style fees, the ASC 280 line). Pass 2's rules hold: 119 of 119 bullets
+  have two read sources, 86 of 86 triggers have a basis, no source in a wave 3 pack goes
+  unused, and none is listed twice. Pass 3's changes each have fixtures that pin them.

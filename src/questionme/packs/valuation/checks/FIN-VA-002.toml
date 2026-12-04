@@ -1,6 +1,6 @@
 id = "FIN-VA-002"
 title = "Terminal growth near or above what the economy can sustain"
-version = "0.1.0"
+version = "0.4.0"
 severity = "critical"
 kind = "logic_flaw"
 knowledge = ["discounted_cash_flow"]
@@ -14,7 +14,7 @@ target_tags = ["valuation", "model"]
 fact = "terminal_growth"
 type = "float"
 source = "tool"
-description = "Perpetual growth rate in the model."
+description = "Perpetual growth rate in the model, or the rate an exit multiple implies (implied_terminal_growth from dcf_value)."
 
 [[context_needed]]
 fact = "discount_rate"
@@ -22,27 +22,34 @@ type = "float"
 source = "tool"
 description = "Discount rate applied to the terminal value."
 
+[[context_needed]]
+fact = "risk_free_rate"
+type = "float"
+source = "tool"
+description = "Long-term government bond yield in the model's currency, on the same basis as the model (an inflation-linked yield when the model is in real terms)."
+
 [investigate]
 steps = [
-  "Read the terminal growth and discount rate from the model.",
-  "Compare growth with long-run nominal growth and with the discount rate.",
+  "Read the terminal growth and discount rate from the model, and whether it is in nominal or real terms.",
+  "Read the long-term risk-free rate in the model's currency on the same basis.",
+  "Compare growth with that rate and with the discount rate.",
 ]
 calcs = ["dcf_value"]
 
 [trigger]
-expr = "terminal_growth > 0.04 or discount_rate - terminal_growth < 0.03"
-text = "Perpetual growth above 4%, or within 3 points of the discount rate."
-basis = "Design choice: 4% (0.04) is a conservative ceiling for long-run nominal growth, and a gap under 3 points (0.03) between the discount rate and growth makes the value very sensitive to either input. Capping stable growth at the economy's growth rate, proxied by the risk-free rate, is from [@damodaran-terminal-value]; a practitioner guide warns that growth well above inflation already overstates value [@mauboussin-callahan-2026-cap]."
+expr = "terminal_growth > risk_free_rate or discount_rate - terminal_growth < 0.03"
+text = "Perpetual growth above the risk-free rate of the model's currency, or within 3 points of the discount rate."
+basis = "Capping stable growth at the economy's long-run growth rate, with the risk-free rate as the proxy, is from [@damodaran-terminal-value]; a practitioner guide warns that growth well above inflation already overstates value [@mauboussin-callahan-2026-cap]. Taking the rate in the model's own currency and basis (nominal or real) keeps the cap right for high-inflation currencies and for models in real terms, where a fixed percentage would be too strict or too loose. Design choice: a gap under 3 points (0.03) between the discount rate and growth makes the value very sensitive to either input."
 
 [finding]
-pattern = "Terminal growth: {terminal_growth}. Discount rate: {discount_rate}."
+pattern = "Terminal growth: {terminal_growth}. Discount rate: {discount_rate}. Risk-free rate in the same currency and basis: {risk_free_rate}."
 
 [question]
 pattern = "Why should this company grow faster than the economy forever, or why is the gap between the discount rate and growth so thin?"
 why_it_matters = "The constant-growth value explodes as growth nears the discount rate; small changes then swing the whole valuation."
 
 [resolving_evidence]
-text = "Terminal growth at or below long-run nominal growth, or a value that holds with it."
+text = "Terminal growth at or below the risk-free rate of the model's currency, or a value that holds with it."
 
 [[reopen]]
 fact = "terminal_growth"
@@ -54,25 +61,45 @@ fact = "discount_rate"
 change = "absolute"
 threshold = 0.005
 
+[[reopen]]
+fact = "risk_free_rate"
+change = "absolute"
+threshold = 0.005
+
 [[fixtures]]
-name = "6% forever"
+name = "6% forever in dollars"
 expect = "triggered"
-facts = { terminal_growth = 0.06, discount_rate = 0.12 }
+facts = { terminal_growth = 0.06, discount_rate = 0.12, risk_free_rate = 0.045 }
 
 [[fixtures]]
 name = "thin spread"
 expect = "triggered"
-facts = { terminal_growth = 0.035, discount_rate = 0.06 }
+facts = { terminal_growth = 0.035, discount_rate = 0.06, risk_free_rate = 0.045 }
 
 [[fixtures]]
 name = "sane growth"
 expect = "clear"
-facts = { terminal_growth = 0.025, discount_rate = 0.09 }
+facts = { terminal_growth = 0.025, discount_rate = 0.09, risk_free_rate = 0.045 }
 
 [[fixtures]]
-name = "growth above 4% decides it alone"
+name = "high-inflation currency"
+expect = "clear"
+facts = { terminal_growth = 0.07, discount_rate = 0.16, risk_free_rate = 0.09 }
+
+[[fixtures]]
+name = "real-terms model"
 expect = "triggered"
-facts = { terminal_growth = 0.05 }
+facts = { terminal_growth = 0.035, discount_rate = 0.07, risk_free_rate = 0.015 }
+
+[[fixtures]]
+name = "thin spread decides it alone"
+expect = "triggered"
+facts = { terminal_growth = 0.035, discount_rate = 0.06 }
+
+[[fixtures]]
+name = "risk-free rate not read"
+expect = "insufficient_context"
+facts = { terminal_growth = 0.025, discount_rate = 0.09 }
 
 [[fixtures]]
 name = "rate unknown"

@@ -644,8 +644,9 @@ class SettlementOutput(CalcOutput):
     """Good-faith violations in the twelve months ending on ``as_of``: the count a broker's
     rolling limit looks at today."""
     restriction_likely: bool
-    """Three or more good-faith violations within twelve months usually bring a 90-day
-    settled-cash-only restriction."""
+    """Some twelve-month span of the log holds three or more good-faith violations, the count
+    that usually brings a 90-day settled-cash-only restriction. That span may be long past:
+    ``violations_in_last_12_months`` is the count that matters today."""
     rows: list[ViolationRow]
 
 
@@ -1492,12 +1493,19 @@ def run_durations(inputs: RunDurationsInput) -> RunDurationsOutput:
 class ExpiringItem(CalcInput):
     name: str = Field(min_length=1, max_length=120)
     expires: date
+    issued: date | None = None
+    """When it was issued or last renewed. With ``auto_renews`` it shows whether a renewal
+    that should already have happened did not."""
+    auto_renews: bool = False
 
 
 class ExpiryInput(CalcInput):
     items: list[ExpiringItem] = Field(min_length=1, max_length=5000)
     as_of: date
     warn_days: int = Field(default=30, ge=0, le=3650)
+    overdue_fraction: float = Field(default=0.25, gt=0, lt=1)
+    """An automatically renewed item with less than this share of its life left counts as
+    overdue: renewal is due about two-thirds of the way through, so it should have run."""
 
 
 class ExpiryRow(CalcRecord):
@@ -1512,21 +1520,45 @@ class ExpiryOutput(CalcOutput):
     """0 to warn_days days left."""
     soonest: str
     soonest_days_left: int
+    overdue_renewals: int | None
+    """Automatically renewed items, not yet expired, with less than ``overdue_fraction`` of
+    their life left: a renewal that should have happened and did not. None when no
+    automatically renewed item gives its issue date."""
 
 
 @calc("ops.expiry_scan")
 def expiry_scan(inputs: ExpiryInput) -> ExpiryOutput:
-    """Credentials, certificates, domains and contracts by days left before they expire."""
+    """Credentials, certificates, domains and contracts by days left before they expire, and
+    automatic renewals that are overdue."""
     rows = sorted(
         (ExpiryRow(name=i.name, days_left=(i.expires - inputs.as_of).days) for i in inputs.items),
         key=lambda r: r.days_left,
     )
+    auto = [i for i in inputs.items if i.auto_renews]
+    dated = [i for i in auto if i.issued is not None and i.expires > i.issued]
+    overdue: int | None = None
+    if dated or not auto:
+        overdue = sum(
+            1
+            for i in dated
+            if 0
+            <= (i.expires - inputs.as_of).days
+            < inputs.overdue_fraction * (i.expires - i.issued).days  # type: ignore[operator]
+        )
+    warnings = []
+    if auto and len(dated) < len(auto):
+        warnings.append(
+            f"{len(auto) - len(dated)} automatically renewed item(s) give no issue date, so "
+            "an overdue renewal cannot be seen for them."
+        )
     return ExpiryOutput(
         rows=rows,
         expired=sum(1 for r in rows if r.days_left < 0),
         expiring_soon=sum(1 for r in rows if 0 <= r.days_left <= inputs.warn_days),
         soonest=rows[0].name,
         soonest_days_left=rows[0].days_left,
+        overdue_renewals=overdue,
+        warnings=warnings,
     )
 
 

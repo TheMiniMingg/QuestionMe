@@ -111,7 +111,7 @@ CALC_FACTS = {
     "FIN-IO-007": ["worst_case_multiplier"],
     "FIN-IO-008": ["availability"],
     "FIN-IO-009": ["p95"],
-    "FIN-IO-010": ["expired", "expiring_soon"],
+    "FIN-IO-010": ["expired", "expiring_soon", "overdue_renewals"],
     "FIN-UI-001": ["lie_factor"],
     "FIN-UI-002": ["max_excess_decimals"],
     "FIN-UI-004": ["ratio"],
