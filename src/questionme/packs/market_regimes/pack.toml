@@ -1,6 +1,6 @@
 id = "market_regimes"
 name = "Market dynamics and regimes"
-version = "0.1.0"
+version = "0.2.0"
 domain = 27
 wave = 2
 check_prefix = "FIN-MR"

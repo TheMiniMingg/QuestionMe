@@ -1,6 +1,6 @@
 id = "ai_llm_engineering"
 name = "AI and LLM engineering"
-version = "0.1.0"
+version = "0.2.0"
 domain = 23
 wave = 2
 check_prefix = "FIN-AI"

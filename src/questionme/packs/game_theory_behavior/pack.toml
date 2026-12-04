@@ -1,6 +1,6 @@
 id = "game_theory_behavior"
 name = "Game theory and behavioral finance"
-version = "0.1.0"
+version = "0.2.0"
 domain = 11
 wave = 2
 check_prefix = "FIN-GB"

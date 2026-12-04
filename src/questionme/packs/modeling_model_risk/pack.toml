@@ -1,6 +1,6 @@
 id = "modeling_model_risk"
 name = "Modeling, model risk and computational methods"
-version = "0.1.0"
+version = "0.2.0"
 domain = 29
 wave = 2
 check_prefix = "FIN-MO"

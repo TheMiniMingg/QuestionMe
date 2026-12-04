@@ -1,6 +1,6 @@
 id = "politics_policy"
 name = "Politics, policy and regulation"
-version = "0.1.0"
+version = "0.2.0"
 domain = 10
 wave = 2
 check_prefix = "FIN-PP"
