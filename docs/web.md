@@ -23,6 +23,14 @@ addressed (needs work), good question, later, dismiss (with an optional reason),
 written answer. Where Claude proposed a response through the MCP server, you can accept it
 as your own. Responses from the page are your own taps.
 
+## Language and look
+
+Every page's header has a one-click language switch (**EN / 简体中文**), light, automatic
+and dark themes, **A− / A+** for text size and a **⚙ Settings** link. Settings has fonts,
+line spacing, card spacing, page width, high contrast and the language new questions are
+written in, with a live preview. The same settings work from the command line with
+`questionme settings`. See [display-and-language.md](display-and-language.md).
+
 ## Safety
 
 - It listens on `127.0.0.1` only and refuses to start on any other address.

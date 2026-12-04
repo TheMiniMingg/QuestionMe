@@ -22,6 +22,7 @@ from pathlib import Path
 from pydantic import Field, ValidationError
 
 from questionme.config.paths import data_dir, ensure_outside_git
+from questionme.i18n import N_
 from questionme.schemas import QMModel, Question, Severity
 
 OVERRIDES_PATH = Path("learning") / "overrides.json"
@@ -92,7 +93,7 @@ def load_overrides(base: Path | None = None) -> Overrides:
 
 def save_overrides(overrides: Overrides, base: Path | None = None) -> Path:
     path = overrides_path(base)
-    folder = ensure_outside_git(path.parent, "learning folder")
+    folder = ensure_outside_git(path.parent, N_("learning folder"))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".overrides-", suffix=".tmp", dir=folder)
     try:

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from questionme.config.paths import data_dir
+from questionme.i18n import N_, tr
 
 LABEL = "io.github.questionme.scheduler"
 UNIT = "questionme-scheduler"
@@ -33,16 +34,16 @@ Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 #: Lines that ``launchctl`` and ``systemctl`` print around the real error. The launchctl
 #: one is wrong advice here: the agent belongs to you, and as root it would not load.
 NOISE = ("Try re-running the command as root", "Created symlink", "Removed ")
-LAUNCHD_FIX = (
+LAUNCHD_FIX = N_(
     "Check that System Settings > General > Login Items & Extensions lets it run in the "
     "background (it may be listed as python3), then run `questionme schedule install`"
 )
-SYSTEMD_FIX = "Then run `questionme schedule install`"
-NO_SYSTEMD_FIX = (
+SYSTEMD_FIX = N_("Then run `questionme schedule install`")
+NO_SYSTEMD_FIX = N_(
     "This system has no systemd user services, so run `questionme schedule tick` every "
     "5 minutes another way (cron, for example)"
 )
-SYSTEMD_BUS_FIX = (
+SYSTEMD_BUS_FIX = N_(
     "It needs a systemd user session: log in normally (not over plain SSH), or run "
     "`loginctl enable-linger $USER`, then run `questionme schedule install`"
 )
@@ -55,7 +56,7 @@ def error_text(result: subprocess.CompletedProcess[str], limit: int = 300) -> st
         for line in (result.stderr or result.stdout or "").splitlines()
         if line.strip() and not line.strip().startswith(NOISE)
     ]
-    text = " ".join(lines).rstrip(".") or f"exit status {result.returncode}"
+    text = " ".join(lines).rstrip(".") or tr("exit status {code}", code=result.returncode)
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
@@ -171,7 +172,15 @@ def install(
             if attempt + 1 < BOOTSTRAP_TRIES:
                 sleep(1.0 + attempt)
         ok = result.returncode == 0
-        msg = "loaded" if ok else f"launchctl bootstrap failed: {error_text(result)}. {LAUNCHD_FIX}"
+        msg = (
+            N_("loaded")
+            if ok
+            else tr(
+                "launchctl bootstrap failed: {error}. {fix}",
+                error=error_text(result),
+                fix=tr(LAUNCHD_FIX),
+            )
+        )
         return InstallResult(path, ok, msg)
     if platform.startswith("linux"):
         folder = systemd_dir(home)
@@ -189,9 +198,15 @@ def install(
             if "bus" in error.lower()
             else SYSTEMD_FIX
         )
-        msg = "enabled" if ok else f"systemctl failed: {error}. {fix}"
+        msg = (
+            N_("enabled")
+            if ok
+            else tr("systemctl failed: {error}. {fix}", error=error, fix=tr(fix))
+        )
         return InstallResult(folder / f"{UNIT}.timer", ok, msg)
-    raise RuntimeError(f"scheduling is not supported on {platform} yet (macOS and Linux are)")
+    raise RuntimeError(
+        tr("scheduling is not supported on {platform} yet (macOS and Linux are)", platform=platform)
+    )
 
 
 def uninstall(

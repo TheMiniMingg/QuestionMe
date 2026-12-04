@@ -133,3 +133,28 @@ def test_an_app_without_forms_gets_a_proposal_and_how_to_accept_it() -> None:
         assert out["recorded_as"] == "proposal"
         assert "questionme open" in out["to_confirm"]
         assert store.questions.require(qid).status is QuestionStatus.OPEN
+
+
+def test_the_form_is_in_the_users_language_and_what_claude_reads_stays_english(
+    monkeypatch: Any,
+) -> None:
+    """The user reads the form, so it follows their language as set now; the tool result is
+    for Claude and stays English (``questionme mcp`` sets English for the server)."""
+    from questionme.i18n import EN, ENV_VAR, set_language, tr_in
+
+    set_language(EN)
+    monkeypatch.setenv(ENV_VAR, "zh-CN")
+    with Store.open() as store:
+        qid = _question(store)
+        out, shown = _call(
+            store,
+            {"question_id": qid, "response": "dismiss", "reason": "too vague"},
+            types.ElicitResult(action="accept", content={"confirm": True, "reason": "太笼统"}),
+        )
+    message = shown[0].message
+    assert tr_in("zh-CN", "QuestionMe: record this as your answer?") in message
+    assert tr_in("zh-CN", "Dismiss: a bad question") in message
+    schema = json.dumps(shown[0].requestedSchema, ensure_ascii=False)
+    assert tr_in("zh-CN", "Yes, dismiss it") in schema
+    assert tr_in("zh-CN", "Why (optional)") in schema
+    assert "own response" in out["recorded_as"]  # English for Claude

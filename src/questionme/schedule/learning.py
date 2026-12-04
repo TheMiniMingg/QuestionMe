@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from questionme.i18n import list_sep, term, tr
 from questionme.memory.measures import CHANGED_MY_DECISION, measures
 from questionme.schedule.overrides import (
     CheckOverride,
@@ -201,8 +202,13 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                     ProposalKind.DISABLE_CHECK,
                     check_id,
                     {"disabled": True},
-                    f"You dismissed {t.dismissed} of {t.answered} answered questions from "
-                    f"{check_id} as bad, and none named a problem.",
+                    tr(
+                        "You dismissed {dismissed} of {answered} answered questions from "
+                        "{check} as bad, and none named a problem.",
+                        dismissed=t.dismissed,
+                        answered=t.answered,
+                        check=check_id,
+                    ),
                     ev,
                     doms,
                 )
@@ -211,8 +217,13 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                 ProposalKind.CHECK_WEIGHT,
                 check_id,
                 {"weight": 0.5},
-                f"You dismissed {t.dismissed} of {t.answered} answered questions from "
-                f"{check_id}; rank its questions lower.",
+                tr(
+                    "You dismissed {dismissed} of {answered} answered questions from {check}; "
+                    "rank its questions lower.",
+                    dismissed=t.dismissed,
+                    answered=t.answered,
+                    check=check_id,
+                ),
                 ev,
                 doms,
             )
@@ -221,8 +232,13 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                 ProposalKind.CHECK_WEIGHT,
                 check_id,
                 {"weight": 1.5},
-                f"{t.good + t.caught} of {t.answered} answered questions from {check_id} were "
-                "marked useful or named a problem; rank its questions higher.",
+                tr(
+                    "{useful} of {answered} answered questions from {check} were marked useful "
+                    "or named a problem; rank its questions higher.",
+                    useful=t.good + t.caught,
+                    answered=t.answered,
+                    check=check_id,
+                ),
                 ev,
                 doms,
             )
@@ -235,8 +251,13 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                 ProposalKind.DOMAIN_WEIGHT,
                 domain.value,
                 {"weight": 0.7},
-                f"You dismissed {t.dismissed} of {t.answered} answered {domain.value} "
-                "questions; rank the domain lower.",
+                tr(
+                    "You dismissed {dismissed} of {answered} answered questions in {domain}; "
+                    "rank the domain lower.",
+                    dismissed=t.dismissed,
+                    answered=t.answered,
+                    domain=term(domain),
+                ),
                 ev,
                 [domain],
             )
@@ -245,8 +266,13 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                 ProposalKind.DOMAIN_WEIGHT,
                 domain.value,
                 {"weight": 1.3},
-                f"{t.good + t.caught} of {t.answered} answered {domain.value} questions were "
-                "marked useful or named a problem; rank the domain higher.",
+                tr(
+                    "{useful} of {answered} answered questions in {domain} were marked useful or "
+                    "named a problem; rank the domain higher.",
+                    useful=t.good + t.caught,
+                    answered=t.answered,
+                    domain=term(domain),
+                ),
                 ev,
                 [domain],
             )
@@ -261,8 +287,12 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                 ProposalKind.ENABLE_CHECK,
                 check_id,
                 {"disabled": False},
-                f"{check_id} is switched off, and you logged problems in "
-                f"{', '.join(d.value for d in hit)} that no question named.",
+                tr(
+                    "{check} is switched off, and you logged problems in {domains} that no "
+                    "question named.",
+                    check=check_id,
+                    domains=list_sep().join(term(d) for d in hit),
+                ),
                 {"missed_problems": {d.value: missed[d] for d in hit}},
                 hit,
             )
@@ -276,7 +306,7 @@ def propose(store: Store, month: str, *, min_questions: int = 5) -> list[ChangeP
                         update={
                             "status": ProposalStatus.SUPERSEDED,
                             "updated_at": utcnow(),
-                            "note": f"superseded by the {month} report",
+                            "note": tr("superseded by the {month} report", month=month),
                         }
                     )
                 )
@@ -299,42 +329,69 @@ def render_report(store: Store, month: str, proposals: list[ChangeProposal]) -> 
     start, end = month_bounds(month)
     m = measures(store, since=start)
     probs, qs = m["problems"], m["questions"]
+    na = tr("n/a")
     lines = [
-        f"# QuestionMe learning report, {month}",
+        "# " + tr("QuestionMe learning report, {month}", month=month),
         "",
-        "## How the questions did",
+        "## " + tr("How the questions did"),
         "",
-        f"- Questions asked: {qs['asked']}, answered: {qs['responded']}, marked useful or "
-        f"changed a decision: {qs['good_or_changed_decision']}.",
-        f"- Problems logged: {probs['logged']}; an earlier question named "
-        f"{probs['caught_before']}, none named {probs['missed']}, "
-        f"{probs['awaiting_your_link']} wait for your link.",
-        f"- Median lead time: {m['lead_time_days']['median'] or 'n/a'} days; median time to "
-        f"act: {m['time_to_act_minutes']['median'] or 'n/a'} minutes; questions per problem "
-        f"caught: {m['burden']['questions_per_problem_caught'] or 'n/a'}.",
+        "- "
+        + tr(
+            "Questions asked: {asked}, answered: {answered}, marked useful or changed a "
+            "decision: {useful}.",
+            asked=qs["asked"],
+            answered=qs["responded"],
+            useful=qs["good_or_changed_decision"],
+        ),
+        "- "
+        + tr(
+            "Problems logged: {logged}; an earlier question named {caught}, none named "
+            "{missed}, {waiting} wait for your link.",
+            logged=probs["logged"],
+            caught=probs["caught_before"],
+            missed=probs["missed"],
+            waiting=probs["awaiting_your_link"],
+        ),
+        "- "
+        + tr(
+            "Median lead time: {lead}; median time to act: {act}; questions per problem "
+            "caught: {burden}.",
+            lead=tr("{count} days", count=lead) if (lead := m["lead_time_days"]["median"]) else na,
+            act=(
+                tr("{count} minutes", count=act)
+                if (act := m["time_to_act_minutes"]["median"])
+                else na
+            ),
+            burden=m["burden"]["questions_per_problem_caught"] or na,
+        ),
         "",
-        "Counts, not rates, until there is enough history for rates to mean something.",
+        tr("Counts, not rates, until there is enough history for rates to mean something."),
         "",
-        f"## Proposed changes ({len(proposals)})",
+        "## " + tr("Proposed changes ({count})", count=len(proposals)),
         "",
     ]
     if not proposals:
-        lines.append("None this month: not enough answered questions to propose a change.")
+        lines.append(tr("None this month: not enough answered questions to propose a change."))
     for p in proposals:
         lines += [
-            f"- `{p.id}` {p.kind.value.replace('_', ' ')} **{p.subject}** "
-            f"{p.change}: {p.rationale}",
-            f"  - Approve: `questionme learning approve {p.id}` · reject: "
-            f"`questionme learning reject {p.id}`",
+            f"- `{p.id}` {term(p.kind)} **{p.subject}** {p.change}: {p.rationale}",
+            "  - "
+            + tr(
+                "Approve: `questionme learning approve {id}` · reject: "
+                "`questionme learning reject {id}`",
+                id=p.id,
+            ),
         ]
     if proposals:
         lines += [
             "",
-            "Approved changes apply once the exams for their domains have passed on your "
-            "model in the last 30 days (`questionme learning apply`).",
+            tr(
+                "Approved changes apply once the exams for their domains have passed on your "
+                "model in the last 30 days (`questionme learning apply`)."
+            ),
         ]
     if m["dismiss_reasons"]:
-        lines += ["", "## Your dismiss reasons (latest)", ""]
+        lines += ["", "## " + tr("Your dismiss reasons (latest)"), ""]
         lines += [f"- {r[:200]}" for r in m["dismiss_reasons"][-10:]]
     _ = end
     return "\n".join(lines) + "\n"
@@ -349,12 +406,14 @@ def decide(
     store: Store, proposal_id: str, *, user: Actor, approve: bool, note: str | None = None
 ) -> ChangeProposal:
     if not user.is_user:
-        raise LearningError("only the user approves or rejects a proposal")
+        raise LearningError(tr("only the user approves or rejects a proposal"))
     p = store.proposals.get(proposal_id)
     if p is None:
-        raise LearningError(f"no proposal {proposal_id}")
+        raise LearningError(tr("no proposal {id}", id=proposal_id))
     if p.status is not ProposalStatus.PROPOSED:
-        raise LearningError(f"{proposal_id} is {p.status.value}, not proposed")
+        raise LearningError(
+            tr("{id} is {status}, not proposed", id=proposal_id, status=term(p.status))
+        )
     now = utcnow()
     return store.proposals.update(
         p.model_copy(
@@ -452,7 +511,7 @@ def apply_approved(
         settings = load_settings()
         if settings.default_model is None:
             raise LearningError(
-                "no model is configured, so exams cannot gate a change; run `questionme setup`"
+                tr("no model is configured, so exams cannot gate a change; run `questionme setup`")
             )
         # Exams examine the review model (``step_models["review"]``, else the default).
         choice = settings.model_for("review")
@@ -469,10 +528,11 @@ def apply_approved(
         exam_ids, missing = exam_gate(store, p, provider=provider, model=model, exams=exams)
         now = utcnow()
         if missing:
-            note = (
-                "waiting for passing exams on "
-                + ", ".join(d.value for d in missing)
-                + f" for {model}: run `questionme exams run` for those domains"
+            note = tr(
+                "waiting for passing exams on {domains} for {model}: run `questionme exams run` "
+                "for those domains",
+                domains=list_sep().join(d.value for d in missing),  # ids: what exams take
+                model=model,
             )
             out.append(
                 store.proposals.update(
@@ -507,10 +567,10 @@ def revert(
 ) -> ChangeProposal:
     """Undo an applied change: the overrides are rebuilt from every other applied one."""
     if not user.is_user:
-        raise LearningError("only the user reverts a change")
+        raise LearningError(tr("only the user reverts a change"))
     p = store.proposals.get(proposal_id)
     if p is None or p.status is not ProposalStatus.APPLIED:
-        raise LearningError(f"{proposal_id} is not an applied proposal")
+        raise LearningError(tr("{id} is not an applied proposal", id=proposal_id))
     save_overrides(rebuild_overrides(store, without=p.id), base)
     return store.proposals.update(
         p.model_copy(

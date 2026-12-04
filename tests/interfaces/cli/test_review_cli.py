@@ -170,7 +170,7 @@ def test_accept_all_proposals_at_once(factory) -> None:
             )
     out = cli("respond", "--accept", "all")
     assert out.exit_code == 0, out.output
-    assert out.output.count("Accepted thumbs_up") == len(ids)
+    assert out.output.count("Accepted thumbs up") == len(ids)
     with Store.open() as store:
         assert not service.pending_proposals(store)
     assert "No proposed responses" in cli("respond", "--accept", "all").output

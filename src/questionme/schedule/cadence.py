@@ -13,9 +13,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from questionme.i18n import N_, list_sep, tr
 from questionme.schedule.calendar import MARKET_TZ, MarketCalendar
 
 _MAX_DAYS = 400
+_WEEKDAYS = (N_("Mon"), N_("Tue"), N_("Wed"), N_("Thu"), N_("Fri"), N_("Sat"), N_("Sun"))
 
 
 def _parse_time(value: str | time) -> time:
@@ -43,6 +45,11 @@ class Cadence:
         for slot in self.slots(end - lookback, end, calendar):
             found = slot
         return found
+
+
+def _zone_name(tz: ZoneInfo) -> str:
+    """``ET`` (美东时间) for New York, the market's own clock; any other zone by its name."""
+    return tr("ET") if tz.key == "America/New_York" else tz.key
 
 
 def _days(start: datetime, end: datetime, tz: ZoneInfo) -> Iterator[date]:
@@ -77,14 +84,13 @@ class Daily(Cadence):
                     yield slot
 
     def describe(self) -> str:
-        when = ", ".join(t.strftime("%H:%M") for t in sorted(self.times))
-        days = "trading days" if self.trading_days_only else "every day"
+        when = list_sep().join(t.strftime("%H:%M") for t in sorted(self.times))
+        days = tr("trading days") if self.trading_days_only else tr("every day")
         if self.weekdays is not None:
-            names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            days = "/".join(names[d] for d in sorted(self.weekdays))
+            days = "/".join(tr(_WEEKDAYS[d]) for d in sorted(self.weekdays))
             if self.trading_days_only:
-                days += " (trading days)"
-        return f"{when} {self.tz.key}, {days}"
+                days += tr(" (trading days only)")
+        return tr("{when} {zone}, {days}", when=when, zone=_zone_name(self.tz), days=days)
 
 
 @dataclass(frozen=True)
@@ -113,7 +119,12 @@ class Monthly(Cadence):
             year, month = nxt.year, nxt.month
 
     def describe(self) -> str:
-        return f"day {self.day} of each month at {self.at.strftime('%H:%M')} {self.tz.key}"
+        return tr(
+            "day {day} of each month at {time} {zone}",
+            day=self.day,
+            time=self.at.strftime("%H:%M"),
+            zone=_zone_name(self.tz),
+        )
 
 
 @dataclass(frozen=True)
@@ -146,8 +157,9 @@ class Every(Cadence):
             slot += step
 
     def describe(self) -> str:
-        hours = " during trading hours" if self.trading_hours_only else ""
-        return f"every {self.minutes} minutes{hours}"
+        if self.trading_hours_only:
+            return tr("every {minutes} minutes during trading hours", minutes=self.minutes)
+        return tr("every {minutes} minutes", minutes=self.minutes)
 
 
 @dataclass(frozen=True)

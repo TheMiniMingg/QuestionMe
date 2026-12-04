@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from questionme.i18n import N_
+
 #: Path pieces of environments uv builds for one run (``uvx``) and may delete later.
 _EPHEMERAL_MARKERS = ("/.cache/uv/", "/Caches/uv/", "/cache/uv/", "/archive-v", "/builds-v")
 
@@ -44,7 +46,7 @@ def installed_from(prefix: Path | None = None) -> str | None:
         if not isinstance(req, dict) or req.get("name") != "questionme":
             continue
         if req.get("directory") or req.get("path"):
-            return "a local folder"
+            return N_("a local folder")
         url = str(req.get("url") or req.get("git") or "")
         archive = re.search(r"/archive/(?:refs/(?:heads|tags)/)?(.+?)\.(?:tar\.gz|zip)$", url)
         if archive:
@@ -53,7 +55,7 @@ def installed_from(prefix: Path | None = None) -> str | None:
         if ref:
             return ref.group(1)
         if req.get("git"):
-            return "the default branch (main)"
+            return N_("the default branch (main)")
         return url or "PyPI"
     return None
 
@@ -62,8 +64,3 @@ INSTALL_COMMAND = (
     "curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh"
 )
 """The one-line installer (install.sh at the repository root); see docs/install.md."""
-
-LASTING_INSTALL_HINT = (
-    f"Install it to a lasting place first, for example with `{INSTALL_COMMAND}` "
-    "(or `uv sync` in a clone, then `uv run questionme setup`)."
-)

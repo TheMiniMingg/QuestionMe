@@ -22,6 +22,7 @@ from typing import cast
 import typer
 
 from questionme import __version__
+from questionme.i18n import tr
 from questionme.interfaces.cli import commands as _commands_pkg
 
 ENTRY_POINT_GROUP = "questionme.cli"
@@ -34,7 +35,9 @@ def _version_callback(value: bool) -> None:
         from questionme.onboarding.install import installed_from
 
         source = installed_from()
-        typer.echo(f"questionme {__version__}" + (f" (installed from {source})" if source else ""))
+        # the source is a branch, tag or commit, or one of the phrases installed_from marks
+        where = tr(" (installed from {source})", source=tr(source)) if source else ""
+        typer.echo(f"questionme {__version__}{where}")
         raise typer.Exit()
 
 
@@ -58,10 +61,20 @@ def plugin_registrars() -> list[tuple[str, Register]]:
         try:
             register = ep.load()
         except Exception as exc:  # a broken plugin must not break the CLI
-            typer.echo(f"warning: could not load CLI plugin {ep.name!r}: {exc}", err=True)
+            typer.echo(
+                tr(
+                    "warning: could not load CLI plugin {name}: {error}",
+                    name=repr(ep.name),
+                    error=exc,
+                ),
+                err=True,
+            )
             continue
         if not callable(register):
-            typer.echo(f"warning: CLI plugin {ep.name!r} is not callable; skipped", err=True)
+            typer.echo(
+                tr("warning: CLI plugin {name} is not callable; skipped", name=repr(ep.name)),
+                err=True,
+            )
             continue
         found.append((f"plugin:{ep.name}", cast(Register, register)))
     return found
@@ -88,6 +101,9 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
         ),
     ) -> None:
         """QuestionMe command line."""
+        from questionme.i18n import set_language
+
+        set_language(None)  # QUESTIONME_LANG, else the saved language, for this command
 
     for _name, register in builtin_registrars():
         register(app)
@@ -95,7 +111,14 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
         try:
             register(app)
         except Exception as exc:  # a broken plugin must not break the CLI
-            typer.echo(f"warning: could not register CLI commands from {name}: {exc}", err=True)
+            typer.echo(
+                tr(
+                    "warning: could not register CLI commands from {name}: {error}",
+                    name=name,
+                    error=exc,
+                ),
+                err=True,
+            )
     return app
 
 

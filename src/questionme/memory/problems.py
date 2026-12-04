@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
+from questionme.i18n import tr
 from questionme.memory.similarity import content_words, jaccard
 from questionme.schemas import (
     Actor,
@@ -62,15 +63,20 @@ def _check_question(
 ) -> Question:
     q = store.questions.get(question_id)
     if q is None:
-        raise ProblemError(f"no question {question_id}")
+        raise ProblemError(tr("no question {id}", id=question_id))
     if target_id and q.target_id != target_id:
         raise ProblemError(
-            f"{question_id} is about a different target than this problem, so it cannot "
-            "have named it"
+            tr(
+                "{id} is about a different target than this problem, so it cannot have named it",
+                id=question_id,
+            )
         )
     if q.created_at > occurred_at:
         raise ProblemError(
-            f"{question_id} was asked after the problem surfaced, so it did not name it first"
+            tr(
+                "{id} was asked after the problem surfaced, so it did not name it first",
+                id=question_id,
+            )
         )
     return q
 
@@ -93,13 +99,13 @@ def log_problem(
     """Record a problem. A link from anyone but the user is kept as a proposal."""
     occurred = occurred_at or utcnow()
     if occurred > utcnow():
-        raise ProblemError("a problem cannot surface in the future")
+        raise ProblemError(tr("a problem cannot surface in the future"))
     if target_id and store.targets.get(target_id) is None:
-        raise ProblemError(f"no target {target_id}")
+        raise ProblemError(tr("no target {ref}", ref=target_id))
     if decision_id and store.decisions.get(decision_id) is None:
-        raise ProblemError(f"no decision {decision_id}")
+        raise ProblemError(tr("no decision {id}", id=decision_id))
     if no_earlier_question and not reported_by.is_user:
-        raise ProblemError("only the user can say that no earlier question named a problem")
+        raise ProblemError(tr("only the user can say that no earlier question named a problem"))
     if earlier_question_id:
         q = _check_question(store, earlier_question_id, occurred, target_id)
         target_id = target_id or q.target_id
@@ -139,15 +145,15 @@ def link_problem(
     never overwrites a link the user made.
     """
     if (question_id is None) == (not none_named_it):
-        raise ProblemError("give the question that named it, or say none did")
+        raise ProblemError(tr("give the question that named it, or say none did"))
     if none_named_it and not by.is_user:
-        raise ProblemError("only the user can say that no earlier question named a problem")
+        raise ProblemError(tr("only the user can say that no earlier question named a problem"))
     for _ in range(5):
         problem = store.problems.get(problem_id)
         if problem is None:
-            raise ProblemError(f"no problem {problem_id}")
+            raise ProblemError(tr("no problem {id}", id=problem_id))
         if not by.is_user and problem.link_decided:
-            raise ProblemError("the user already decided this link; it can only change it")
+            raise ProblemError(tr("the user already decided this link; it can only change it"))
         if question_id is not None:
             _check_question(store, question_id, problem.occurred_at, problem.target_id)
         updated = problem.model_copy(
@@ -168,12 +174,12 @@ def link_problem(
 def accept_link(store: Store, problem_id: str, *, user: Actor) -> Problem:
     """The user accepts the link an assistant proposed."""
     if not user.is_user:
-        raise ProblemError("only the user can accept a proposed link")
+        raise ProblemError(tr("only the user can accept a proposed link"))
     problem = store.problems.get(problem_id)
     if problem is None:
-        raise ProblemError(f"no problem {problem_id}")
+        raise ProblemError(tr("no problem {id}", id=problem_id))
     if problem.earlier_question_id is None:
-        raise ProblemError(f"{problem_id} has no proposed link to accept")
+        raise ProblemError(tr("{id} has no proposed link to accept", id=problem_id))
     if problem.link_confirmed:
         return problem
     return link_problem(store, problem_id, by=user, question_id=problem.earlier_question_id)

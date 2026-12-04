@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from questionme.i18n import fmt_market_time, tr
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import state_get
 from questionme.schemas import (
@@ -33,16 +34,17 @@ TICK_LATE = timedelta(minutes=20)
 def _ago(delta: timedelta) -> str:
     minutes = int(delta.total_seconds() // 60)
     if minutes < 1:
-        return "just now"
+        return tr("just now")
     if minutes < 90:
-        return f"{minutes} min ago"
+        return tr("{minutes} min ago", minutes=minutes)
     hours = minutes // 60
     if hours < 48:
-        return f"{hours} h ago"
-    return f"{hours // 24} days ago"
+        return tr("{hours} h ago", hours=hours)
+    return tr("{days} days ago", days=hours // 24)
 
 
 def local(dt: datetime) -> str:
+    """A slot in market time, always in English: run labels and logs use it as a name."""
     return dt.astimezone(MARKET_TZ).strftime("%a %d %b %H:%M ET")
 
 
@@ -75,39 +77,75 @@ class Health:
     def line(self) -> str:
         parts: list[str] = []
         total = self.runs_ok + self.runs_skipped + len(self.missed) + len(self.failed)
-        parts.append(f"{self.runs_ok + self.runs_skipped} of {total} scheduled runs ok")
+        parts.append(
+            tr(
+                "{ok} of {total} scheduled runs ok",
+                ok=self.runs_ok + self.runs_skipped,
+                total=total,
+            )
+        )
         if self.missed:
-            parts.append(f"{len(self.missed)} missed")
+            parts.append(tr("{count} missed", count=len(self.missed)))
         if self.failed:
-            parts.append(f"{len(self.failed)} failed")
+            parts.append(tr("{count} failed", count=len(self.failed)))
         if self.reviews_failed:
-            parts.append(f"{self.reviews_failed} review(s) failed")
+            parts.append(tr("{count} review(s) failed", count=self.reviews_failed))
         if self.reviews_running or self.reviews_queued:
-            parts.append(f"{self.reviews_running} running, {self.reviews_queued} queued")
-        cap = f" of ${self.spend_cap:.2f}" if self.spend_cap is not None else ""
-        parts.append(f"spend this month ${self.spend_month:.2f}{cap}")
+            parts.append(
+                tr(
+                    "{running} running, {queued} queued",
+                    running=self.reviews_running,
+                    queued=self.reviews_queued,
+                )
+            )
+        spent = f"${self.spend_month:.2f}"
+        if self.spend_cap is not None:
+            parts.append(
+                tr(
+                    "spend this month {spent} of {cap}",
+                    spent=spent,
+                    cap=f"${self.spend_cap:.2f}",
+                )
+            )
+        else:
+            parts.append(tr("spend this month {spent}", spent=spent))
         as_of = self.sources.get("mingstreet_as_of")
         if as_of:
             with contextlib.suppress(ValueError):
-                parts.append(f"Mingstreet data as of {local(datetime.fromisoformat(as_of))}")
+                when = fmt_market_time(datetime.fromisoformat(as_of))
+                parts.append(tr("Mingstreet data as of {when}", when=when))
         problems = self.sources.get("mingstreet_problems")
         if problems:
-            parts.append(f"Mingstreet reports {problems} data problem(s)")
+            parts.append(tr("Mingstreet reports {count} data problem(s)", count=problems))
         if self.delivery_errors:
-            parts.append(f"{self.delivery_errors} desktop notification(s) failed")
+            parts.append(tr("{count} desktop notification(s) failed", count=self.delivery_errors))
         if self.last_tick is None:
-            parts.append("the scheduler has never run (`questionme schedule install`)")
+            parts.append(tr("the scheduler has never run (`questionme schedule install`)"))
         elif self.scheduler_late:
-            parts.append(f"the scheduler last ran {_ago(self.now - self.last_tick)}")
-        mark = "OK" if self.ok else "Attention"
-        return f"{mark}: " + " · ".join(parts) + "."
+            parts.append(tr("the scheduler last ran {ago}", ago=_ago(self.now - self.last_tick)))
+        mark = tr("OK") if self.ok else tr("Attention")
+        return tr("{mark}: {parts}.", mark=mark, parts=" · ".join(parts))
 
     def notices(self) -> list[str]:
         out = []
         for run in self.missed:
-            out.append(f"Missed: {run.job} for {local(run.slot)}. {run.summary or ''}".strip())
+            out.append(
+                tr(
+                    "Missed: {job} for {when}. {summary}",
+                    job=run.job,
+                    when=fmt_market_time(run.slot),
+                    summary=run.summary or "",
+                ).strip()
+            )
         for run in self.failed:
-            out.append(f"Failed: {run.job} for {local(run.slot)}: {run.error or 'no detail'}")
+            out.append(
+                tr(
+                    "Failed: {job} for {when}: {error}",
+                    job=run.job,
+                    when=fmt_market_time(run.slot),
+                    error=run.error or tr("no detail"),
+                )
+            )
         return out
 
 

@@ -77,7 +77,7 @@ def test_pages_show_the_current_status(isolated_data_dir: Path) -> None:
     addressed = q.model_copy(update={"status": QuestionStatus.ADDRESSED_NO_ACTION})
     again = files.write_visuals(addressed)
     assert again is not None
-    assert "status addressed_no_action" in again.html.read_text()
+    assert "status addressed no action" in again.html.read_text()
 
 
 def test_plain_text_questions_write_nothing() -> None:

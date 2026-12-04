@@ -15,6 +15,7 @@ from typing import Any
 
 from questionme.connectors.base import ConnectorError
 from questionme.connectors.mingstreet import TARGET_SCHEME
+from questionme.i18n import list_sep, tr
 from questionme.review.service import resolve_target
 from questionme.review.untrusted import clean
 from questionme.schedule.calendar import MARKET_TZ
@@ -47,16 +48,20 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
     run_label = slot.astimezone(MARKET_TZ).strftime("%H:%M ET")
     if built is None or built < slot - timedelta(minutes=1):
         if ctx.run.details.get("manual"):
-            raise JobError(f"the {run_label} Top Picks run has not been published yet")
+            raise JobError(tr("the {run} Top Picks run has not been published yet", run=run_label))
         if ctx.now - slot > timedelta(minutes=ctx.settings.top_picks.wait_minutes):
             raise JobError(
-                f"the {run_label} Top Picks run was not published within "
-                f"{ctx.settings.top_picks.wait_minutes} minutes (latest results built "
-                f"{built.isoformat() if built else 'at an unknown time'})"
+                tr(
+                    "the {run} Top Picks run was not published within {minutes} minutes "
+                    "(latest results built {built})",
+                    run=run_label,
+                    minutes=ctx.settings.top_picks.wait_minutes,
+                    built=built.isoformat() if built else tr("at an unknown time"),
+                )
             )
         return JobResult(
             status=JobRunStatus.WAITING,
-            summary=f"the {run_label} picks run has not been published yet",
+            summary=tr("the {run} Top Picks run has not been published yet", run=run_label),
         )
     record_source_health(ctx, mingstreet_as_of=built.isoformat())
     track, _ = await ctx.mingstreet("get_track_record", recent_closed=0)
@@ -74,7 +79,7 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
                 "key": key,
                 "symbol": sym,
                 "side": trade.get("side"),
-                "what": f"trade {clean(str(trade.get('id')), 40)} opened by this run",
+                "what": tr("trade {id} opened by this run", id=clean(str(trade.get("id")), 40)),
             }
     include_watch = ctx.settings.top_picks.include_watch
     for pick in picks.get("picks") or []:
@@ -93,11 +98,11 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
                 "key": key,
                 "symbol": sym,
                 "side": pick.get("side"),
-                "what": f"{clean(group, 20)} pick",
+                "what": tr("{group} pick", group=clean(group, 20)),
             }
     if not new:
         return JobResult(
-            status=JobRunStatus.SKIPPED, summary=f"no new picks in the {run_label} run"
+            status=JobRunStatus.SKIPPED, summary=tr("no new picks in the {run} run", run=run_label)
         )
     review_ids: list[str] = []
     for sym, info in new.items():
@@ -112,10 +117,12 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
             target,
             depth=ReviewDepth.QUICK,
             max_questions=ctx.settings.top_picks.max_questions,
-            angle=(
-                f"New Top Pick from the {run_label} run ({info['what']}), before it is placed. "
-                "Question its setup, events before expiry, overlap with the book, and the gap "
-                "between model prices and real fills."
+            angle=tr(
+                "New Top Pick from the {run} run ({what}), before it is placed. Question its "
+                "setup, events before expiry, overlap with the book, and the gap between model "
+                "prices and real fills.",
+                run=run_label,
+                what=info["what"],
             ),
         )
         if review is not None:
@@ -124,7 +131,7 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
             seen.extend([str(info["key"]), *(str(k) for k in info.get("also", []))])
     ctx.state_set("seen", seen[-MAX_SEEN:])
     if review_ids:
-        names = ", ".join(new)
+        names = list_sep().join(new)
         ctx.deliver_when_done(
             review_ids,
             kind=DeliveryKind.NOTIFICATION,
@@ -134,7 +141,12 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
             details={"symbols": list(new)},
         )
     return JobResult(
-        summary=f"{len(new)} new pick(s) in the {run_label} run: {', '.join(new)}; "
-        f"{len(review_ids)} review(s) queued",
+        summary=tr(
+            "{count} new pick(s) in the {run} run: {symbols}; {queued} review(s) queued",
+            count=len(new),
+            run=run_label,
+            symbols=list_sep().join(new),
+            queued=len(review_ids),
+        ),
         details={"symbols": list(new)},
     )

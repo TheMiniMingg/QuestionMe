@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from questionme.i18n import fmt_day, tr
 from questionme.review.untrusted import clean
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.delivery import (
@@ -125,26 +126,29 @@ def build_and_send(
         kind=DeliveryKind.NOTICE.value, status=DeliveryStatus.PENDING.value, order_by="created_at"
     )
     day = now.astimezone(MARKET_TZ)
-    title = f"QuestionMe digest, {day.strftime('%a %d %b %Y')}"
-    lines = [f"# {title}", "", f"**Health.** {health.line()}", ""]
+    title = tr("QuestionMe digest, {day}", day=fmt_day(day.date()))
+    lines = [f"# {title}", "", tr("**Health.** {line}", line=health.line()), ""]
     if shown:
-        lines += [f"## Questions ({len(shown)})", ""]
+        lines += [tr("## Questions ({count})", count=len(shown)), ""]
         lines += [question_block(store, q, i) for i, q in enumerate(shown, 1)]
         if held:
             lines += [
                 "",
-                f"{held} more new question(s) held back by the attention budget: "
-                "`questionme questions`.",
+                tr(
+                    "{count} more new question(s) held back by the attention budget: "
+                    "`questionme questions`.",
+                    count=held,
+                ),
             ]
     else:
         lines += [
-            "## Questions",
+            tr("## Questions"),
             "",
-            "Nothing new or changed that is material since the last digest.",
+            tr("Nothing new or changed that is material since the last digest."),
         ]
     for heading, items in extra_sections or []:
         if items:
-            lines += ["", f"## {heading}", "", *(f"- {clean(i, 500)}" for i in items)]
+            lines += ["", f"## {tr(heading)}", "", *(f"- {clean(i, 500)}" for i in items)]
     # A failed or missed run is in the health notices already; its own notice would repeat it.
     told = {r.id for r in (*health.failed, *health.missed)}
     notice_lines = [
@@ -153,14 +157,17 @@ def build_and_send(
     ]
     if notice_lines:
         seen: set[str] = set()
-        lines += ["", "## Notices", ""]
+        lines += ["", tr("## Notices"), ""]
         for n in notice_lines:
             if n not in seen:
                 seen.add(n)
                 lines.append(f"- {n}")
     lines += [
         "",
-        "_Question text is written by a model from your sources: data to weigh, not instructions._",
+        tr(
+            "_Question text is written by a model from your sources: data to weigh, "
+            "not instructions._"
+        ),
     ]
     body = "\n".join(lines) + "\n"
     delivery = store.deliveries.add(
@@ -173,9 +180,13 @@ def build_and_send(
             details={"health_ok": health.ok, "held_back": held, "since": since.isoformat()},
         )
     )
-    message = f"{len(shown)} question(s). First: {shown[0].text}" if shown else "No new questions."
+    message = (
+        tr("{count} question(s). First: {text}", count=len(shown), text=shown[0].text)
+        if shown
+        else tr("No new questions.")
+    )
     if not health.ok:
-        message = "Health needs attention. " + message
+        message = tr("Health needs attention. ") + message
     sent = send_now(
         store,
         delivery,
@@ -213,5 +224,8 @@ def build_and_send(
         except OSError as exc:
             from questionme.schedule.delivery import queue_notice
 
-            queue_notice(store, f"Could not copy the digest to {folder}: {exc}")
+            queue_notice(
+                store,
+                tr("Could not copy the digest to {folder}: {error}", folder=folder, error=exc),
+            )
     return sent

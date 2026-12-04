@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from questionme.i18n import tr
 from questionme.models.structured import decode_json_text
 from questionme.present.data import DataSources, PresentationError
 from questionme.present.formats import get_handler, handlers
@@ -76,7 +77,7 @@ def _build(out: PresentationOut, data: DataSources) -> Presentation:
     mark_note = clean(out.mark_note, 500).strip() or None
     description = handler.describe(resolved.spec)
     if mark_note:
-        description = f"{description}\nWhat the marker shows: {mark_note}"
+        description = f"{description}\n" + tr("What the marker shows: {note}", note=mark_note)
     sources = [data.source(ref) for ref in resolved.refs]
     evidence_ids = list(
         dict.fromkeys([*(s.evidence_id for s in sources if s.evidence_id), *resolved.evidence_ids])

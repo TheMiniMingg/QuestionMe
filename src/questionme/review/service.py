@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from questionme.connectors import to_locator
+from questionme.i18n import tr
 from questionme.review.loop import ReviewEngine
 from questionme.schemas import (
     Actor,
@@ -71,20 +72,26 @@ def get_engine_factory() -> EngineFactory:
     if spec:
         module_name, _, attr = spec.partition(":")
         if not module_name or not attr:
-            raise EngineUnavailableError(f"{ENGINE_FACTORY_ENV} must look like 'module:function'")
+            raise EngineUnavailableError(
+                tr("{env} must look like 'module:function'", env=ENGINE_FACTORY_ENV)
+            )
         try:
             factory = getattr(importlib.import_module(module_name), attr)
         except (ImportError, AttributeError) as exc:
-            raise EngineUnavailableError(f"could not load {spec}: {exc}") from exc
+            raise EngineUnavailableError(
+                tr("could not load {spec}: {error}", spec=spec, error=exc)
+            ) from exc
         if not callable(factory):
-            raise EngineUnavailableError(f"{spec} is not callable")
+            raise EngineUnavailableError(tr("{spec} is not callable", spec=spec))
         return cast(EngineFactory, factory)
     from questionme.config.settings import SettingsError, load_settings
 
     try:
         settings = load_settings()
     except SettingsError as exc:
-        raise EngineUnavailableError(f"Your settings could not be read: {exc}") from exc
+        raise EngineUnavailableError(
+            tr("Your settings could not be read: {error}", error=exc)
+        ) from exc
     try:
         settings.model_for("review")
         configured = True
@@ -95,9 +102,11 @@ def get_engine_factory() -> EngineFactory:
 
         return default_engine_factory
     raise EngineUnavailableError(
-        "No model provider is set up yet, so QuestionMe cannot run a review. Run "
-        "`questionme setup`, or set "
-        f"{ENGINE_FACTORY_ENV} to a factory (see docs/review.md)."
+        tr(
+            "No model provider is set up yet, so QuestionMe cannot run a review. Run "
+            "`questionme setup`, or set {env} to a factory (see docs/review.md).",
+            env=ENGINE_FACTORY_ENV,
+        )
     )
 
 
@@ -262,7 +271,7 @@ def cancel_review(store: Store, review_id: str) -> Review:
     for _ in range(5):
         review = store.reviews.get(review_id)
         if review is None:
-            raise NotFoundError(f"no review {review_id}")
+            raise NotFoundError(tr("no review {id}", id=review_id))
         if review.status not in (ReviewStatus.QUEUED, ReviewStatus.RUNNING):
             return review
         try:
@@ -356,7 +365,7 @@ def respond(
     for _ in range(5):
         question = store.questions.get(question_id)
         if question is None:
-            raise NotFoundError(f"no question {question_id}")
+            raise NotFoundError(tr("no question {id}", id=question_id))
         response = Response(
             id=Response.make_id(),
             question_id=question.id,
@@ -435,12 +444,12 @@ def withdraw_proposal(store: Store, proposal_id: str) -> bool:
 def accept_proposal(store: Store, proposal_id: str, *, user: Actor) -> RespondResult:
     """The user accepts an assistant's proposed response: it becomes the user's own."""
     if not user.is_user:
-        raise PermissionError("only the user can accept a proposal")
+        raise PermissionError(tr("only the user can accept a proposal"))
     proposal = store.responses.get(proposal_id)
     if proposal is None:
-        raise NotFoundError(f"no response {proposal_id}")
+        raise NotFoundError(tr("no response {id}", id=proposal_id))
     if not proposal.is_proposal:
-        raise ValueError(f"{proposal_id} is already the user's own response")
+        raise ValueError(tr("{id} is already the user's own response", id=proposal_id))
     return respond(
         store,
         proposal.question_id,

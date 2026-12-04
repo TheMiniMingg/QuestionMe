@@ -20,6 +20,7 @@ from pathlib import Path
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.connectors.base import FetchedItem
 from questionme.connectors.registry import ConnectorRegistry, FetchOutcome
+from questionme.i18n import N_
 from questionme.schemas import Snapshot, SnapshotItem, SourceRef, Target, utcnow
 from questionme.store import Store
 
@@ -38,7 +39,7 @@ class BlobStore:
 
     def __init__(self, root: Path | None = None) -> None:
         base = root if root is not None else data_dir() / BLOB_DIRNAME
-        self.root = ensure_outside_git(base, purpose="snapshot blob folder")
+        self.root = ensure_outside_git(base, purpose=N_("snapshot folder"))
 
     def _path(self, digest: str, locator: str) -> Path:
         match = _HASH.fullmatch(digest)

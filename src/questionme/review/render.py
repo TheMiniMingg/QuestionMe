@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from questionme.i18n import N_, tr
 from questionme.review.attention import coverage_line
 from questionme.review.untrusted import clean
 from questionme.schemas import Finding, Presentation, Question, Review
@@ -23,7 +24,7 @@ DATA_NOTICE = (
 )
 
 
-EXAMS_HINT = (
+EXAMS_HINT = N_(
     "This model may ask only about topics whose exam it has passed. `questionme exams` shows "
     "where each stands (setup may still be running them); `questionme exams run` takes them."
 )
@@ -108,9 +109,9 @@ def finding_view(f: Finding) -> dict[str, Any]:
     return {
         "id": f.id,
         "outcome": f.outcome.value,
-        "meaning": "problem confirmed"
+        "meaning": N_("problem confirmed")
         if f.outcome.value == "supported"
-        else "checked, not a problem",
+        else N_("checked, not a problem"),
         "severity": f.severity.value,
         "summary": clean(f.summary),
         "domains": [d.value for d in f.domains],
@@ -149,7 +150,7 @@ def review_view(store: Store, review: Review, *, include_questions: bool = True)
         view["error"] = clean(review.error, 1000)
     if review.status.value in ("queued", "running"):
         done = store.review_iterations.count(review_id=review.id)
-        view["progress"] = f"{done} iteration(s) finished; check again shortly"
+        view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
         if review.coverage.not_examined:

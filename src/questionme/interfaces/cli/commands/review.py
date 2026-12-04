@@ -12,6 +12,8 @@ from typing import Annotated, Any
 
 import typer
 
+from questionme.interfaces.cli.commands import json_in_english
+
 DEPTHS = ("quick", "standard", "deep")
 RESPONSE_WORDS = {
     "up": "thumbs_up",
@@ -48,32 +50,54 @@ def _print_json(payload: object) -> None:
 
 
 def _print_review(view: dict[str, Any]) -> None:
+    from questionme.i18n import labelled, term, tr
+
     target = view.get("target") or {}
-    typer.echo(f"Review {view['review_id']}: {view['status']} ({target.get('name')})")
+    typer.echo(
+        tr(
+            "Review {id}: {status} ({name})",
+            id=view["review_id"],
+            status=term(view["status"]),
+            name=target.get("name"),
+        )
+    )
     if view.get("error"):
-        typer.echo(f"  error: {view['error']}")
+        typer.echo("  " + tr("error: {error}", error=view["error"]))
     if view.get("progress"):
         typer.echo(f"  {view['progress']}")
     if view.get("stop_reason"):
         used = view.get("budget_used", {})
         typer.echo(
-            f"  stopped: {view['stop_reason']} after {view['iterations']} iteration(s); "
-            f"{used.get('tool_calls')} tool calls, ${used.get('cost_usd')}"
+            "  "
+            + tr(
+                "stopped: {reason} after {iterations} iteration(s); {calls} tool calls, ${cost}",
+                reason=term(view["stop_reason"]),
+                iterations=view["iterations"],
+                calls=used.get("tool_calls"),
+                cost=used.get("cost_usd"),
+            )
         )
     findings = view.get("findings") or []
     if findings:
-        typer.echo(f"\nFindings ({len(findings)}), settled by its own tools, nothing to answer:")
+        typer.echo(
+            "\n"
+            + tr(
+                "Findings ({count}), settled by its own tools, nothing to answer:",
+                count=len(findings),
+            )
+        )
         for f in findings:
-            typer.echo(f"  [{f['severity']}] {f['meaning']}: {f['summary']}")
+            meaning = tr(f["meaning"])
+            typer.echo(f"  [{term(f['severity'])}] " + labelled(meaning, f["summary"]))
     qs = view.get("questions") or []
     if qs:
-        typer.echo(f"\nQuestions ({len(qs)}):")
+        typer.echo("\n" + tr("Questions ({count}):", count=len(qs)))
         for q in qs:
             _print_question(q)
     if view.get("coverage"):
         typer.echo(f"\n{view['coverage']}")
     if view.get("exams"):
-        typer.echo(view["exams"])
+        typer.echo(tr(view["exams"]))
 
 
 #: Locator prefix -> the ``settings.connectors`` list that allows reading it.
@@ -112,10 +136,16 @@ def unreadable_note(locator: str) -> str | None:
         value = "/".join(locator.removeprefix("github:").split("@")[0].split("/")[:2])
     else:
         value = locator.split(":", 1)[1].split("@")[0]
-    return (
-        f"Note: QuestionMe is not allowed to read {locator}, so this review sees only what "
-        f'you typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, '
-        "then review again."
+    from questionme.i18n import tr
+
+    return tr(
+        "Note: QuestionMe is not allowed to read {locator}, so this review sees only what "
+        'you typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, '
+        "then review again.",
+        locator=locator,
+        value=value,
+        field=field,
+        where=where,
     )
 
 
@@ -150,6 +180,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
     import json
 
     from questionme.config.paths import data_dir
+    from questionme.i18n import tr
 
     ref = ref.strip()
     if store.questions.get(ref) is not None:
@@ -162,7 +193,7 @@ def resolve_question_ref(store: Any, ref: str) -> str:
         n = int(ref)
         if not isinstance(ids, list) or not 1 <= n <= len(ids):
             raise typer.BadParameter(
-                f"no question {n} in your last list; run `questionme questions` first"
+                tr("no question {n} in your last list; run `questionme questions` first", n=n)
             )
         return str(ids[n - 1])
     if len(ref) >= 6:
@@ -176,42 +207,56 @@ def resolve_question_ref(store: Any, ref: str) -> str:
         if len(matches) == 1:
             return str(matches[0])
         if len(matches) > 1:
-            raise typer.BadParameter(f"{ref!r} matches more than one question; type more of it")
+            raise typer.BadParameter(
+                tr("{ref} matches more than one question; type more of it", ref=repr(ref))
+            )
     return ref  # let the caller report "no question"
 
 
 def _print_question(q: dict[str, Any], number: int | None = None) -> None:
-    label = "hypothetical: " if q.get("hypothetical_premise") else ""
+    from questionme.i18n import item_sep, labelled, list_sep, term, tr
+
+    label = tr("hypothetical: ") if q.get("hypothetical_premise") else ""
     lead = f"{number}. " if number is not None else ""
-    typer.echo(f"\n  {lead}{q['id']}  [{q['severity']}] {label}{q['text']}")
+    typer.echo(f"\n  {lead}{q['id']}  [{term(q['severity'])}] {label}{q['text']}")
     if q.get("hypothetical_premise"):
-        typer.echo(f"    premise: {q['hypothetical_premise']}")
+        typer.echo("    " + tr("premise: {text}", text=q["hypothetical_premise"]))
     labels = [
-        *(c.replace("_", " ") for c in q.get("categories") or []),
-        *(d.replace("_", " ") for d in q.get("domains") or []),
+        *(term(c) for c in q.get("categories") or []),
+        *(term(d) for d in q.get("domains") or []),
     ]
-    parts = [f"labels: {', '.join(labels)}"] if labels else []
+    parts = [tr("labels: {labels}", labels=list_sep().join(labels))] if labels else []
     if q.get("target_name"):
-        parts.append(f"about {q['target_name']}")
+        parts.append(tr("about {name}", name=q["target_name"]))
     if parts:
         typer.echo("    " + " · ".join(parts))
     if q.get("your_priorities"):
-        typer.echo(f"    touches your priorities: {', '.join(q['your_priorities'])}")
-    typer.echo(f"    why it matters: {q['why_it_matters']}")
-    typer.echo(f"    what would resolve it: {q['what_would_resolve']}")
+        typer.echo(
+            "    "
+            + tr(
+                "touches your priorities: {priorities}",
+                priorities=list_sep().join(q["your_priorities"]),
+            )
+        )
+    typer.echo("    " + tr("why it matters: {text}", text=q["why_it_matters"]))
+    typer.echo("    " + tr("what would resolve it: {text}", text=q["what_would_resolve"]))
     for fig in q.get("figures") or []:
-        typer.echo(f"    {fig['label']}: {fig['value']} ({fig['calc_ref']})")
+        value = fig["value"] + tr(" ({detail})", detail=fig["calc_ref"])
+        typer.echo("    " + labelled(fig["label"], value))
     checked = q.get("checked") or []
     if checked:
-        typer.echo("    already checked: " + "; ".join(c["what"] for c in checked[:3]))
+        typer.echo(
+            "    "
+            + tr("already checked: {items}", items=item_sep().join(c["what"] for c in checked[:3]))
+        )
     if q.get("why_tools_cannot_answer"):
-        typer.echo(f"    why it asks you: {q['why_tools_cannot_answer']}")
+        typer.echo("    " + tr("why it asks you: {text}", text=q["why_tools_cannot_answer"]))
     shown = q.get("presentation")
     if shown:
-        typer.echo(f"    shown as a {shown['format'].replace('_', ' ')}:")
+        typer.echo("    " + tr("shown as a {format}:", format=term(shown["format"])))
         for line in shown["text"].splitlines()[1:]:
             typer.echo(f"      {line}")
-        typer.echo(f"    picture: questionme show {q['id']} --open")
+        typer.echo("    " + tr("picture: questionme show {id} --open", id=q["id"]))
 
 
 def review(
@@ -234,17 +279,19 @@ def review(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
     """Review a target: investigate first, then ask only what its tools could not answer."""
+    json_in_english(as_json)
+    from questionme.i18n import tr
     from questionme.review import service
     from questionme.review.render import review_view
     from questionme.schemas import ReviewDepth, TargetKind
     from questionme.store import Store
 
     if depth not in DEPTHS:
-        raise typer.BadParameter(f"depth must be one of {', '.join(DEPTHS)}")
+        raise typer.BadParameter(tr("depth must be one of {choices}", choices=", ".join(DEPTHS)))
     try:
         target_kind = TargetKind(kind) if kind else None
     except ValueError as exc:
-        raise typer.BadParameter(f"unknown kind {kind!r}") from exc
+        raise typer.BadParameter(tr("unknown kind {kind}", kind=repr(kind))) from exc
     try:
         factory = service.get_engine_factory()
     except service.EngineUnavailableError as exc:
@@ -268,7 +315,7 @@ def review(
         )
         if background:
             _spawn_worker(rev.id)
-            typer.echo(f"Queued review {rev.id}. Check it with: questionme reviews {rev.id}")
+            typer.echo(tr("Queued review {id}. Check it with: questionme reviews {id}", id=rev.id))
             return
         from questionme.jobs.runner import JobRunner
 
@@ -276,14 +323,14 @@ def review(
         interrupted = False
         try:
             runner.submit(rev.id)
-            typer.echo(f"Reviewing {t.name} (review {rev.id})...", err=True)
+            typer.echo(tr("Reviewing {name} (review {id})...", name=t.name, id=rev.id), err=True)
             runner.wait(rev.id)
         except KeyboardInterrupt:
             interrupted = True
             service.cancel_review(store, rev.id)
             runner.cancel(rev.id)
             runner.wait(rev.id, timeout=30)
-            typer.echo("Cancelled.", err=True)
+            typer.echo(tr("Cancelled."), err=True)
         finally:
             runner.shutdown(cancel=False)
         view = review_view(store, store.reviews.require(rev.id))
@@ -317,6 +364,8 @@ def reviews(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """List recent reviews, or show (or cancel) one."""
+    json_in_english(as_json)
+    from questionme.i18n import pad, term, tr
     from questionme.review import service
     from questionme.review.render import review_view
     from questionme.store import Store
@@ -330,7 +379,7 @@ def reviews(
                     raise typer.BadParameter(str(exc)) from exc
             rev = store.reviews.get(review_id)
             if rev is None:
-                raise typer.BadParameter(f"no review {review_id}")
+                raise typer.BadParameter(tr("no review {id}", id=review_id))
             view = review_view(store, rev)
             _print_json(view) if as_json else _print_review(view)
             return
@@ -342,11 +391,11 @@ def reviews(
         _print_json(rows)
         return
     if not rows:
-        typer.echo("No reviews yet. Start one with: questionme review <target>")
+        typer.echo(tr("No reviews yet. Start one with: questionme review <target>"))
     for v in rows:
         typer.echo(
-            f"{v['review_id']}  {v['status']:<9} {v['target'].get('name')}  "
-            f"{len(v.get('findings') or [])} findings"
+            f"{v['review_id']}  {pad(term(v['status']), 9)} {v['target'].get('name')}  "
+            + tr("{count} findings", count=len(v.get("findings") or []))
         )
 
 
@@ -357,6 +406,8 @@ def questions(
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Show questions waiting for you, most severe first."""
+    json_in_english(as_json)
+    from questionme.i18n import labelled, term, tr
     from questionme.review import service
     from questionme.review.render import question_view
     from questionme.review.untrusted import clean
@@ -366,7 +417,7 @@ def questions(
     try:
         wanted = None if status == "all" else QuestionStatus(status)
     except ValueError as exc:
-        raise typer.BadParameter(f"unknown status {status!r}") from exc
+        raise typer.BadParameter(tr("unknown status {status}", status=repr(status))) from exc
     with Store.open() as store:
         qs = service.list_questions(store, review_id=review_id, status=wanted, limit=limit)
         views = [question_view(q) for q in qs]
@@ -386,25 +437,41 @@ def questions(
         )
         return
     if not views:
-        typer.echo("No questions.")
+        typer.echo(tr("No questions."))
     for n, v in enumerate(views, 1):
         _print_question(v, n)
     _remember_list([v["id"] for v in views])
     if views:
         typer.echo(
-            "\nRespond by number: `questionme respond 1 up` (down, good, dismiss --reason ...), "
-            "or tap on the page: `questionme open`."
+            "\n"
+            + tr(
+                "Respond by number: `questionme respond 1 up` (down, good, dismiss --reason "
+                "...), or tap on the page: `questionme open`."
+            )
         )
     if proposals:
-        typer.echo(f"\n{len(proposals)} proposed response(s) from an assistant await you:")
+        typer.echo(
+            "\n"
+            + tr(
+                "{count} proposed response(s) from an assistant await you:",
+                count=len(proposals),
+            )
+        )
         for p in proposals:
             typer.echo(
-                f"  {p.id}: {p.kind.value} on {p.question_id}"
-                + (f" ({clean(p.note, 500)})" if p.note else "")
+                "  "
+                + labelled(
+                    p.id,
+                    tr("{response} on {question}", response=term(p.kind), question=p.question_id),
+                )
+                + (tr(" ({detail})", detail=clean(p.note, 500)) if p.note else "")
             )
         typer.echo(
-            "  Accept one with `questionme respond --accept <response id>`, "
-            "or all of them with `--accept all`."
+            "  "
+            + tr(
+                "Accept one with `questionme respond --accept <response id>`, "
+                "or all of them with `--accept all`."
+            )
         )
 
 
@@ -434,6 +501,7 @@ def respond(
     ] = None,
 ) -> None:
     """Respond to a question yourself (your taps are the only ones that count)."""
+    from questionme.i18n import term, tr
     from questionme.review import service
     from questionme.schemas import ResponseKind
     from questionme.store import Store
@@ -442,17 +510,21 @@ def respond(
         if accept == "all":
             pending = service.pending_proposals(store)
             if not pending:
-                typer.echo("No proposed responses are waiting.")
+                typer.echo(tr("No proposed responses are waiting."))
                 return
             for proposal in pending:
                 try:
                     done = service.accept_proposal(store, proposal.id, user=_user())
                 except (service.NotFoundError, ValueError) as exc:
-                    typer.echo(f"Skipped {proposal.id}: {exc}", err=True)
+                    typer.echo(tr("Skipped {id}: {error}", id=proposal.id, error=exc), err=True)
                     continue
                 typer.echo(
-                    f"Accepted {done.response.kind.value} on {done.question.id}; "
-                    f"it is now {done.question.status.value}."
+                    tr(
+                        "Accepted {response} on {question}; it is now {status}.",
+                        response=term(done.response.kind),
+                        question=done.question.id,
+                        status=term(done.question.status),
+                    )
                 )
             return
         if accept:
@@ -462,15 +534,15 @@ def respond(
                 raise typer.BadParameter(str(exc)) from exc
         else:
             if not question_id or not response:
-                raise typer.BadParameter("give a question id and a response, or --accept <id>")
+                raise typer.BadParameter(tr("give a question id and a response, or --accept <id>"))
             word = RESPONSE_WORDS.get(response.lower())
             if word is None:
-                raise typer.BadParameter(f"unknown response {response!r}")
+                raise typer.BadParameter(tr("unknown response {response}", response=repr(response)))
             kind = ResponseKind(word)
             if kind is ResponseKind.ANSWER and not note:
-                raise typer.BadParameter("an answer needs --note")
+                raise typer.BadParameter(tr("an answer needs --note"))
             if reason and kind is not ResponseKind.DISMISS:
-                raise typer.BadParameter("--reason goes with dismiss")
+                raise typer.BadParameter(tr("--reason goes with dismiss"))
             question_id = resolve_question_ref(store, question_id)
             try:
                 result = service.respond(
@@ -485,13 +557,22 @@ def respond(
             except service.NotFoundError as exc:
                 raise typer.BadParameter(str(exc)) from exc
     typer.echo(
-        f"Recorded {result.response.kind.value} on: {result.question.text[:120]}\n"
-        f"  ({result.question.id} is now {result.question.status.value})"
+        tr(
+            "Recorded {response} on: {text}",
+            response=term(result.response.kind),
+            text=result.question.text[:120],
+        )
+        + "\n  "
+        + tr(
+            "({id} is now {status})",
+            id=result.question.id,
+            status=term(result.question.status),
+        )
     )
     if result.follow_up is not None:
-        typer.echo(f"Follow-up {result.follow_up.id}: {result.follow_up.text}")
+        typer.echo(tr("Follow-up {id}: {text}", id=result.follow_up.id, text=result.follow_up.text))
     if result.claim_id:
-        typer.echo("Your note is kept as context for the next review of this target.")
+        typer.echo(tr("Your note is kept as context for the next review of this target."))
     for notice in result.notices:
         typer.echo(notice)
 

@@ -23,6 +23,31 @@ MARK = "#ec4647"
 MARK_FILL = "#fbebeb"
 NEUTRAL_FILL = "#f0efec"
 FONT = "DejaVu Sans"
+#: Chinese fonts to fall back on for labels DejaVu Sans has no glyphs for (macOS, Windows,
+#: Linux), used only when installed. Without one, Chinese labels would draw as empty boxes.
+CJK_FONTS = (
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Heiti SC",
+    "STHeiti",
+    "Songti SC",
+    "Arial Unicode MS",
+    "Microsoft YaHei",
+    "SimHei",
+    "Noto Sans CJK SC",
+    "Noto Sans SC",
+    "Source Han Sans SC",
+    "WenQuanYi Zen Hei",
+    "WenQuanYi Micro Hei",
+)
+
+
+def font_families() -> list[str]:
+    """``FONT`` and the installed Chinese fallbacks, for ``font.family``."""
+    from matplotlib import font_manager
+
+    installed = {f.name for f in font_manager.fontManager.ttflist}
+    return [FONT, *(name for name in CJK_FONTS if name in installed)]
 
 
 def base_axes(ax: Axes) -> None:

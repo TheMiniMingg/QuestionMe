@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import item_sep, tr
 from questionme.present import style
 from questionme.present.data import (
     DataSources,
@@ -169,9 +170,18 @@ class TableHandler(FormatHandler):
 
     def describe(self, spec: Any) -> str:
         s: TableSpec = spec
+        columns = ", ".join(s.columns)
         lines = [
-            f"Table of {s.total_rows} rows with columns {', '.join(s.columns)}"
-            + (f" ({len(s.rows)} shown)." if len(s.rows) < s.total_rows else ".")
+            tr(
+                "Table of {total} rows with columns {columns} ({shown} shown).",
+                total=s.total_rows,
+                columns=columns,
+                shown=len(s.rows),
+            )
+            if len(s.rows) < s.total_rows
+            else tr(
+                "Table of {total} rows with columns {columns}.", total=s.total_rows, columns=columns
+            )
         ]
         by_index = {r.index: r for r in s.rows}
         for h in s.highlights:
@@ -180,14 +190,18 @@ class TableHandler(FormatHandler):
                 continue
             if h.column is not None:
                 lines.append(
-                    f"Highlighted cell: row {h.row + 1}, {s.columns[h.column]} = "
-                    f"{_fmt(row.cells[h.column])}."
+                    tr(
+                        "Highlighted cell: row {row}, {column} = {value}.",
+                        row=h.row + 1,
+                        column=s.columns[h.column],
+                        value=_fmt(row.cells[h.column]),
+                    )
                 )
             else:
-                cells = "; ".join(
+                cells = item_sep().join(
                     f"{c} = {_fmt(v)}" for c, v in zip(s.columns, row.cells, strict=False)
                 )
-                lines.append(f"Highlighted row {h.row + 1}: {cells}.")
+                lines.append(tr("Highlighted row {row}: {cells}.", row=h.row + 1, cells=cells))
         return "\n".join(lines)
 
     def size(self, spec: Any) -> tuple[float, float]:

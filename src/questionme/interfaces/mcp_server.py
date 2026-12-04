@@ -45,6 +45,7 @@ from mcp.types import (
 )
 from pydantic import BaseModel, Field, create_model
 
+from questionme.i18n import EN, N_, set_language, tr, use_language
 from questionme.jobs.runner import JobRunner, recover_interrupted
 from questionme.review import service
 from questionme.review.render import DATA_NOTICE, question_view, review_view
@@ -156,34 +157,34 @@ def _on_accept(kind: ResponseKind) -> str:
     }[kind]
 
 
-#: How each response reads in the confirmation form the app shows the user.
+#: How each response reads in the confirmation form the app shows the user (the form is
+#: the one place the server speaks to the user directly, so it is in their language).
 TAP_LABELS: dict[ResponseKind, str] = {
-    ResponseKind.THUMBS_UP: "👍 Addressed, nothing to do",
-    ResponseKind.THUMBS_DOWN: "👎 Addressed, needs work",
-    ResponseKind.GOOD_QUESTION: "! Good question",
-    ResponseKind.DISMISS: "Dismiss: a bad question",
-    ResponseKind.DEFER: "Later",
-    ResponseKind.ANSWER: "Answer",
-    ResponseKind.REOPEN: "Open it again",
+    ResponseKind.THUMBS_UP: N_("👍 Addressed, nothing to do"),
+    ResponseKind.THUMBS_DOWN: N_("👎 Addressed, needs work"),
+    ResponseKind.GOOD_QUESTION: N_("! Good question"),
+    ResponseKind.DISMISS: N_("Dismiss: a bad question"),
+    ResponseKind.DEFER: N_("Later"),
+    ResponseKind.ANSWER: N_("Answer"),
+    ResponseKind.REOPEN: N_("Open it again"),
 }
 #: Tag on a response the user confirmed in the app's form (so it can be told apart later).
 CONFIRMED_IN_APP = "confirmed_in_app"
 
 
-class _Confirm(BaseModel):
-    confirm: bool = Field(default=True, description="Yes, record this as my answer")
-
-
 def _confirm_form(kind: ResponseKind, reason: str | None) -> type[BaseModel]:
     """The form the app shows. A dismissal lets the user edit the reason in place."""
     if kind is not ResponseKind.DISMISS:
-        return _Confirm
+        return create_model(
+            "Confirm",
+            confirm=(bool, Field(default=True, description=tr("Yes, record this as my answer"))),
+        )
     return create_model(
         "ConfirmDismiss",
-        confirm=(bool, Field(default=True, description="Yes, dismiss it")),
+        confirm=(bool, Field(default=True, description=tr("Yes, dismiss it"))),
         reason=(
             str,
-            Field(default=reason or "", max_length=2000, description="Why (optional)"),
+            Field(default=reason or "", max_length=2000, description=tr("Why (optional)")),
         ),
     )
 
@@ -561,16 +562,20 @@ def create_server(
     ) -> tuple[str | None, bool] | None:
         """Ask the user in the app. ``(reason, confirmed)``, or ``None`` if the app could not
         show the form (the response stays a proposal)."""
-        lines = [
-            "QuestionMe: record this as your answer?",
-            "",
-            f"Question: {_short_text(question.text)}",
-            f"Your answer: {TAP_LABELS[kind]}",
-        ]
-        if note:
-            lines.append(f"Note: {_short_text(note, 500)}")
+        # The user reads this form, so it is in their language, read now (it may have been
+        # switched since the server started); everything returned to Claude stays English.
+        with use_language(None):
+            lines = [
+                tr("QuestionMe: record this as your answer?"),
+                "",
+                tr("Question: {text}", text=_short_text(question.text)),
+                tr("Your answer: {label}", label=tr(TAP_LABELS[kind])),
+            ]
+            if note:
+                lines.append(tr("Your note: {text}", text=_short_text(note, 500)))
+            form = _confirm_form(kind, reason)
         try:
-            outcome = await ctx.elicit("\n".join(lines), _confirm_form(kind, reason))
+            outcome = await ctx.elicit("\n".join(lines), form)
         except Exception as exc:  # the app refused or timed out: keep the proposal
             log.info("confirmation form not shown: %s", type(exc).__name__)
             return None
@@ -712,6 +717,7 @@ def _find_target(store: Store, locator: str) -> str | None:
 def main() -> None:
     """Run the server on stdio (what Claude Code and Claude Desktop use)."""
     logging.basicConfig(level=logging.WARNING)
+    set_language(EN)  # what Claude reads stays English; it answers in the user's language
     create_server().run("stdio")
 
 

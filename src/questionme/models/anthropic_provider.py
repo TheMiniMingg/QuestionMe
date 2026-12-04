@@ -30,6 +30,7 @@ import anthropic
 import httpx2
 from pydantic import SecretStr
 
+from questionme.i18n import tr
 from questionme.models.base import ModelError, ModelRequest, ModelResponse, Pricing, Usage
 from questionme.models.errors import ModelTransportError
 from questionme.models.pricing import PriceTable
@@ -178,8 +179,10 @@ class AnthropicProvider:
             # The SDK raises TypeError when it finds no key and no signed-in profile.
             if "authentication" in str(exc).lower():
                 raise ModelError(
-                    "No Anthropic credentials. Run `questionme setup`, set "
-                    "ANTHROPIC_API_KEY, or sign in with `ant auth login`."
+                    tr(
+                        "No Anthropic credentials. Run `questionme setup`, set "
+                        "ANTHROPIC_API_KEY, or sign in with `ant auth login`."
+                    )
                 ) from None
             raise
 

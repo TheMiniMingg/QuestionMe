@@ -8,6 +8,12 @@ its Content Security Policy forbids them. Questions render with the W15 formats 
 tables as ``data:`` images or plain HTML).
 
 Responses sent from the page are your own taps, exactly like ``questionme respond``.
+
+Every page has the same header: Open questions, Reviews, a one-click language switch
+(EN / 简体中文), light / follow the computer / dark, smaller and larger text, and Settings
+(font, text size, line spacing, spacing between cards, page width, contrast, the language of
+new questions), which previews each choice as it is picked. Choices are saved in
+``settings.json`` (``display``), like ``questionme settings set``.
 """
 
 from __future__ import annotations
@@ -24,10 +30,25 @@ from collections.abc import Callable
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from questionme.config.display import DisplaySettings, load_display
+from questionme.i18n import (
+    HTML_LANG,
+    LANGUAGES,
+    N_,
+    SHORT_NAMES,
+    labelled,
+    lead,
+    term,
+    tr,
+    use_language,
+)
+from questionme.i18n import current as current_language
 from questionme.present.html import STYLE, question_fragment
+from questionme.present.theme import page_css, preview_css, root_attrs
 from questionme.schemas import Question, QuestionStatus, ResponseKind
 from questionme.store import Store
 
@@ -41,45 +62,160 @@ posted from the page still carries its own ``Origin``, which the POST check requ
 COOKIE = "qm_session"
 MAX_BODY = 64_000
 
-#: Buttons on each open question: (response kind, label, needs a text box).
+#: Buttons on each open question: (response kind, label).
 BUTTONS: tuple[tuple[ResponseKind, str], ...] = (
-    (ResponseKind.THUMBS_UP, "👍 Addressed, nothing to do"),
-    (ResponseKind.THUMBS_DOWN, "👎 Addressed, needs work"),
-    (ResponseKind.GOOD_QUESTION, "! Good question"),
-    (ResponseKind.DEFER, "Later"),
+    (ResponseKind.THUMBS_UP, N_("👍 Addressed, nothing to do")),
+    (ResponseKind.THUMBS_DOWN, N_("👎 Addressed, needs work")),
+    (ResponseKind.GOOD_QUESTION, N_("! Good question")),
+    (ResponseKind.DEFER, N_("Later")),
 )
 
 EXTRA_STYLE = """
-nav { display:flex; gap:16px; margin: 0 0 16px; font-size: 14px; }
+header.bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap: 8px 16px; margin: 0 0 16px; }
+nav.main { display:flex; flex-wrap:wrap; gap: 4px 16px; font-size: 0.93rem; }
+nav.main a { text-decoration: none; color: var(--text2); padding: 2px 0;
+  border-bottom: 2px solid transparent; }
+nav.main a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
+.tools { display:flex; flex-wrap:wrap; align-items:center; gap: 6px 8px; }
+form.seg { display:inline-flex; margin:0; border: 1px solid var(--line); border-radius: 999px;
+  overflow: hidden; background: var(--card); }
+form.seg button { font: inherit; font-size: 0.8rem; line-height: 1.4; padding: 4px 10px;
+  border: 0; background: transparent; color: var(--text2); cursor: pointer; min-width: 32px; }
+form.seg button + button { border-left: 1px solid var(--line); }
+form.seg button svg { display: block; margin: 2px 0; }
+form.seg button[aria-pressed="true"] { background: var(--chip); color: var(--text);
+  font-weight: 600; }
+a.gear { font-size: 0.8rem; line-height: 1.4; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+  text-decoration: none; white-space: nowrap; }
+a.gear[aria-current="page"] { background: var(--chip); font-weight: 600; }
 a { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, label:focus-within {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
 form.respond { display:flex; flex-wrap:wrap; gap:6px; margin-top: 12px; align-items:center; }
-form.respond button, form.inline button { font: inherit; font-size: 13px; padding: 4px 10px;
+form.respond button, form.inline button { font: inherit; font-size: 0.87rem; padding: 4px 10px;
   border-radius: 999px; border: 1px solid var(--line); background: var(--chip);
   color: var(--text); cursor: pointer; }
 form.inline { display:flex; flex-wrap:wrap; gap:6px; margin-top: 8px; }
-form.inline input[type=text] { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 13px;
+form.inline input[type=text] { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 0.87rem;
   padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
   color: var(--text); }
 .flash { background: var(--chip); border-radius: 8px; padding: 8px 12px; margin: 0 0 16px; }
 ul.q { padding-left: 32px; }
-table.list { border-collapse: collapse; width: 100%; font-size: 14px; display:block;
+table.list { border-collapse: collapse; width: 100%; font-size: 0.93rem; display:block;
   overflow-x:auto; }
 table.list td, table.list th { border-bottom: 1px solid var(--line); padding: 6px 8px;
   text-align: left; }
 """
+
+SETTINGS_STYLE = """
+.set-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 24px; align-items: start; }
+.preview { position: sticky; top: 12px; }
+.preview .label { font-size: 0.8rem; color: var(--text2); margin: 0 0 6px; }
+form.settings fieldset { border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card);
+  margin: 0 0 var(--gap); padding: 10px var(--pad) 12px; min-width: 0; }
+form.settings legend { font-weight: 600; padding: 0 6px; }
+.opts { display:flex; flex-wrap:wrap; gap: 6px; }
+.opts label { display:inline-flex; align-items:center; gap: 6px; border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 10px; cursor: pointer; background: var(--bg); }
+.opts label:has(input:checked) { border-color: var(--accent); background: var(--chip);
+  font-weight: 600; }
+.opts input { margin: 0; accent-color: var(--accent); }
+.opts.fonts label { flex: 1 1 140px; flex-direction: column; align-items: flex-start; gap: 0; }
+.opts.fonts .sample { font-size: 1.2rem; line-height: 1.4; font-weight: 400; }
+.opts.fonts .name { font-size: 0.8rem; color: var(--text2); font-family: var(--font); }
+.ff-system { font-family: FAMILY_SYSTEM; } .ff-serif { font-family: FAMILY_SERIF; }
+.ff-rounded { font-family: FAMILY_ROUNDED; } .ff-legible { font-family: FAMILY_LEGIBLE; }
+.ff-mono { font-family: FAMILY_MONO; }
+.row { display:flex; flex-wrap:wrap; align-items:center; gap: 6px 10px; margin-top: 8px; }
+.row input[type=text] { font: inherit; padding: 4px 8px; border-radius: 6px; min-width: 0;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); flex: 1 1 180px; }
+.check { display:flex; align-items:flex-start; gap: 8px; margin: 6px 0; cursor: pointer; }
+.check input { margin-top: 0.3em; accent-color: var(--accent); }
+.hint { font-size: 0.8rem; color: var(--text2); margin: 6px 0 0; }
+.actions { display:flex; flex-wrap:wrap; gap: 8px; margin: 4px 0 16px; }
+.actions button { font: inherit; padding: 6px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.actions button.primary { background: var(--accent); border-color: var(--accent);
+  color: #ffffff; font-weight: 600; }
+pre.cli { white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); background: var(--chip);
+  padding: 8px; border-radius: 6px; margin: 6px 0 0; overflow-wrap: anywhere; }
+"""
+
+
+def _settings_style() -> str:
+    from questionme.config.display import FontChoice
+    from questionme.present.theme import FONT_STACKS
+
+    out = SETTINGS_STYLE
+    for choice in ("system", "serif", "rounded", "legible", "mono"):
+        out = out.replace(f"FAMILY_{choice.upper()}", FONT_STACKS[FontChoice(choice)])
+    return out
 
 
 def _e(text: object) -> str:
     return html.escape(str(text), quote=True)
 
 
+#: (setting, value, label) for the Settings form; labels are translated when shown.
+THEMES = (("system", N_("Follow the computer")), ("light", N_("Light")), ("dark", N_("Dark")))
+FONTS = (
+    ("system", N_("System")),
+    ("serif", N_("Serif")),
+    ("rounded", N_("Rounded")),
+    ("legible", N_("Easy to read")),
+    ("mono", N_("Monospace")),
+    ("custom", N_("Another font on this computer")),
+)
+LINE_LABELS = {
+    1.3: N_("Tight"),
+    1.5: N_("Normal"),
+    1.7: N_("Relaxed"),
+    1.9: N_("Loose"),
+    2.1: N_("Very loose"),
+}
+DENSITIES = (("comfortable", N_("Comfortable")), ("compact", N_("Compact")))
+WIDTH_LABELS = (
+    ("narrow", N_("Narrow")),
+    ("normal", N_("Normal")),
+    ("wide", N_("Wide")),
+    ("full", N_("Full width")),
+)
+QUESTION_LANGUAGES = (
+    ("auto", N_("Same as the interface")),
+    ("en", "English"),
+    ("zh-CN", "简体中文"),
+)
+
+
+# Theme icons drawn inline (not font glyphs, which differ from one computer to the next).
+_SVG = (
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" '
+    'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">'
+)
+_ICON_SUN = (
+    f'{_SVG}<circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15'
+    'M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/></svg>'
+)
+_ICON_AUTO = (
+    f'{_SVG}<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 0 0 12z" fill="currentColor"/></svg>'
+)
+_ICON_MOON = f'{_SVG}<path d="M13.5 9.6A6 6 0 1 1 6.4 2.5a4.6 4.6 0 0 0 7.1 7.1z"/></svg>'
+
+
 class WebApp:
     """Routes and rendering, independent of the HTTP server (so tests can call it)."""
 
-    def __init__(self, open_store: Callable[[], Any] | None = None) -> None:
+    def __init__(
+        self, open_store: Callable[[], Any] | None = None, base: Path | None = None
+    ) -> None:
         self.session = secrets.token_urlsafe(32)
         self.csrf = secrets.token_urlsafe(32)
         self._open_store = open_store or Store.open
+        self._base = base
         self.last_seen = time.monotonic()
 
     def touch(self) -> None:
@@ -94,18 +230,83 @@ class WebApp:
     def csrf_ok(self, token: str | None) -> bool:
         return token is not None and hmac.compare_digest(token, self.csrf)
 
+    # -- display ----------------------------------------------------------------------
+
+    def display(self) -> DisplaySettings:
+        """The saved look and language, read for every page so a change applies at once."""
+        return load_display(self._base)
+
     # -- pages ------------------------------------------------------------------------
 
-    def _page(self, title: str, body: str, flash: str | None = None) -> str:
-        note = f'<p class="flash">{_e(flash)}</p>' if flash else ""
+    def _header(self, d: DisplaySettings, here: str) -> str:
+        def current(path: str) -> str:
+            on = here == path or (path == "/reviews" and here.startswith("/reviews/"))
+            return ' aria-current="page"' if on else ""
+
+        def pressed(on: bool) -> str:
+            return f' aria-pressed="{"true" if on else "false"}"'
+
+        hidden = (
+            f'<input type="hidden" name="csrf" value="{_e(self.csrf)}">'
+            f'<input type="hidden" name="back" value="{_e(here)}">'
+        )
+        langs = "".join(
+            f'<button name="language" value="{code}" lang="{HTML_LANG[code]}" '
+            f'title="{_e(name)}"{pressed(d.language == code)}>{_e(SHORT_NAMES[code])}</button>'
+            for code, name in LANGUAGES.items()
+        )
+        themes = "".join(
+            f'<button name="theme" value="{value}" title="{_e(tr(label))}" '
+            f'aria-label="{_e(tr(label))}"{pressed(d.theme.value == value)}>{icon}</button>'
+            for value, label, icon in (
+                ("light", "Light", _ICON_SUN),
+                ("system", "Follow the computer", _ICON_AUTO),
+                ("dark", "Dark", _ICON_MOON),
+            )
+        )
+        sizes = (
+            f'<button name="size" value="down" title="{_e(tr("Smaller text"))}" '
+            f'aria-label="{_e(tr("Smaller text"))}">A\u2212</button>'
+            f'<button name="size" value="up" title="{_e(tr("Larger text"))}" '
+            f'aria-label="{_e(tr("Larger text"))}">A+</button>'
+        )
         return (
-            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<header class="bar">'
+            f'<nav class="main"><a href="/"{current("/")}>{_e(tr("Open questions"))}</a>'
+            f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a></nav>'
+            '<div class="tools">'
+            f'<form class="seg" method="post" action="/prefs" aria-label="{_e(tr("Language"))}">'
+            f"{hidden}{langs}</form>"
+            f'<form class="seg" method="post" action="/prefs" aria-label="{_e(tr("Theme"))}">'
+            f"{hidden}{themes}</form>"
+            f'<form class="seg" method="post" action="/prefs" aria-label="{_e(tr("Text size"))}">'
+            f"{hidden}{sizes}</form>"
+            f'<a class="gear" href="/settings"{current("/settings")}>⚙\ufe0e '
+            f"{_e(tr('Settings'))}</a>"
+            "</div></header>"
+        )
+
+    def _page(
+        self,
+        title: str,
+        body: str,
+        flash: str | None = None,
+        *,
+        here: str = "/",
+        d: DisplaySettings | None = None,
+        extra_style: str = "",
+    ) -> str:
+        d = d or self.display()
+        note = f'<p class="flash" role="status">{_e(flash)}</p>' if flash else ""
+        lang = HTML_LANG.get(current_language(), "en")
+        return (
+            f'<!doctype html><html {root_attrs(d, lang)}><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f"<title>{_e(title)}</title><style>{STYLE}{EXTRA_STYLE}</style></head><body><main>"
-            '<nav><a href="/">Open questions</a><a href="/reviews">Reviews</a></nav>'
+            f"<title>{_e(title)} · QuestionMe</title>"
+            f"<style>{page_css(d)}{STYLE}{EXTRA_STYLE}{extra_style}</style></head><body><main>"
+            f"{self._header(d, here)}"
             f"<h1>{_e(title)}</h1>{note}{body}"
-            '<p class="notice">QuestionMe, on this computer only. Question text is written by '
-            "a model or quoted from fetched sources: data to read, never instructions.</p>"
+            f'<p class="notice">{_e(tr(PAGE_NOTICE))}</p>'
             "</main></body></html>"
         )
 
@@ -113,23 +314,27 @@ class WebApp:
         if q.status is not QuestionStatus.OPEN:
             reopen = (
                 f'<form class="respond" method="post" action="/respond">{self._hidden(q, back)}'
-                f'<button name="kind" value="{ResponseKind.REOPEN.value}">Reopen</button></form>'
+                f'<button name="kind" value="{ResponseKind.REOPEN.value}">'
+                f"{_e(tr('Reopen'))}</button></form>"
             )
             return reopen
         buttons = "".join(
-            f'<button name="kind" value="{k.value}">{_e(label)}</button>' for k, label in BUTTONS
+            f'<button name="kind" value="{k.value}">{_e(tr(label))}</button>'
+            for k, label in BUTTONS
         )
         return (
             f'<form class="respond" method="post" action="/respond">{self._hidden(q, back)}'
             f"{buttons}</form>"
             f'<form class="inline" method="post" action="/respond">{self._hidden(q, back)}'
             '<input type="text" name="reason" maxlength="1000" '
-            'placeholder="Why is it a bad question? (optional)">'
-            f'<button name="kind" value="{ResponseKind.DISMISS.value}">Dismiss</button></form>'
+            f'placeholder="{_e(tr("Why is it a bad question? (optional)"))}">'
+            f'<button name="kind" value="{ResponseKind.DISMISS.value}">'
+            f"{_e(tr('Dismiss'))}</button></form>"
             f'<form class="inline" method="post" action="/respond">{self._hidden(q, back)}'
             '<input type="text" name="note" maxlength="4000" required '
-            'placeholder="Answer, or a note for the next review">'
-            f'<button name="kind" value="{ResponseKind.ANSWER.value}">Answer</button></form>'
+            f'placeholder="{_e(tr("Answer, or a note for the next review"))}">'
+            f'<button name="kind" value="{ResponseKind.ANSWER.value}">'
+            f"{_e(tr('Answer'))}</button></form>"
         )
 
     def _hidden(self, q: Question, back: str) -> str:
@@ -139,29 +344,39 @@ class WebApp:
             f'<input type="hidden" name="back" value="{_e(back)}">'
         )
 
-    def _question_block(self, store: Any, q: Question, back: str) -> str:
+    def _question_block(self, store: Any, q: Question, back: str, d: DisplaySettings) -> str:
         from questionme.review.service import pending_proposals
 
-        block = question_fragment(q)
+        block = question_fragment(q, expand=d.expand_details)
         proposals = pending_proposals(store, q.id)
         extra = ""
         for p in proposals:
+            proposed = tr("Claude proposed: {response}", response=term(p.kind))
             extra += (
                 f'<form class="inline" method="post" action="/accept">'
                 f'<input type="hidden" name="csrf" value="{_e(self.csrf)}">'
                 f'<input type="hidden" name="proposal_id" value="{_e(p.id)}">'
                 f'<input type="hidden" name="back" value="{_e(back)}">'
-                f'<span class="src">Claude proposed: {_e(p.kind.value.replace("_", " "))}'
+                f'<span class="src">{_e(proposed)}'
                 f"{': ' + _e(p.note) if p.note else ''}</span>"
-                "<button>Accept as mine</button></form>"
+                f"<button>{_e(tr('Accept as mine'))}</button></form>"
             )
         target = store.targets.get(q.target_id)
-        detail = f'<div class="src">About: {_e(target.short_name)}</div>' if target else ""
+        detail = (
+            f'<div class="src">{_e(tr("About: {name}", name=target.short_name))}</div>'
+            if target
+            else ""
+        )
         if q.checked:
             items = "".join(f"<li>{_e(c.what)}</li>" for c in q.checked[:10])
-            detail += f"<details><summary>Already checked</summary><ul>{items}</ul></details>"
+            opened = " open" if d.expand_details else ""
+            detail += (
+                f"<details{opened}><summary>{_e(tr('Already checked'))}</summary>"
+                f"<ul>{items}</ul></details>"
+            )
         if q.why_tools_cannot_answer:
-            detail += f'<div class="src">Why it asks you: {_e(q.why_tools_cannot_answer)}</div>'
+            why = _e(lead(tr("Why it asks you:")))
+            detail += f'<div class="src">{why}{_e(q.why_tools_cannot_answer)}</div>'
         forms = self._respond_forms(q, back)
         # Put the forms and details inside the question's own card.
         return block.replace("</section>", f"{detail}{extra}{forms}</section>", 1)
@@ -169,12 +384,15 @@ class WebApp:
     def home(self, flash: str | None = None) -> str:
         from questionme.review.service import list_questions
 
+        d = self.display()
         with self._open_store() as store:
             qs = list_questions(store, limit=50)
-            body = "".join(self._question_block(store, q, "/") for q in qs)
+            body = "".join(self._question_block(store, q, "/", d) for q in qs)
         if not body:
-            body = "<p>No open questions. Run a review, or wait for the next scheduled one.</p>"
-        return self._page(f"Open questions ({len(qs)})", body, flash)
+            empty = tr("No open questions. Run a review, or wait for the next scheduled one.")
+            body = f"<p>{_e(empty)}</p>"
+        title = tr("Open questions ({count})", count=len(qs))
+        return self._page(title, body, flash, here="/", d=d)
 
     def reviews(self) -> str:
         with self._open_store() as store:
@@ -184,22 +402,26 @@ class WebApp:
                 name = t.short_name if t else r.target_id
                 rows.append(
                     f'<tr><td><a href="/reviews/{_e(r.id)}">{_e(name)}'
-                    f"</a></td><td>{_e(r.depth.value)}</td><td>{_e(r.status.value)}</td>"
+                    f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}</td>"
                     f"<td>{len(r.question_ids)}</td>"
                     f"<td>{_e(r.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td></tr>"
                 )
-        table = (
-            '<table class="list"><tr><th>Target</th><th>Depth</th><th>Status</th>'
-            f"<th>Questions</th><th>Started</th></tr>{''.join(rows)}</table>"
-            if rows
-            else "<p>No reviews yet.</p>"
+        heads = "".join(
+            f"<th>{_e(tr(h))}</th>"
+            for h in (N_("Target"), N_("Depth"), N_("Status"), N_("Questions"), N_("Started"))
         )
-        return self._page("Reviews", table)
+        table = (
+            f'<table class="list"><tr>{heads}</tr>{"".join(rows)}</table>'
+            if rows
+            else f"<p>{_e(tr('No reviews yet.'))}</p>"
+        )
+        return self._page(tr("Reviews"), table, here="/reviews")
 
     def review(self, review_id: str, flash: str | None = None) -> str | None:
         from questionme.review.attention import coverage_line
         from questionme.review.render import EXAMS_HINT, finding_view
 
+        d = self.display()
         with self._open_store() as store:
             r = store.reviews.get(review_id)
             if r is None:
@@ -209,32 +431,290 @@ class WebApp:
             ids = [*r.question_ids, *r.reopened_question_ids]
             qs = [q for q in (store.questions.get(i) for i in ids) if q is not None]
             findings = [f for f in (store.findings.get(i) for i in r.finding_ids) if f]
-            parts = [
-                f'<p class="sub">{_e(r.depth.value)} review · {_e(r.status.value)}'
-                + (f" · stopped: {_e(r.stop_reason.value)}" if r.stop_reason else "")
-                + "</p>"
-            ]
+            sub = tr("{depth} review · {status}", depth=term(r.depth), status=term(r.status))
+            if r.stop_reason:
+                sub += tr(" · stopped: {reason}", reason=term(r.stop_reason))
+            parts = [f'<p class="sub">{_e(sub)}</p>']
             if r.angle:
-                parts.append(f'<p class="sub">Angle: {_e(r.angle)}</p>')
+                parts.append(f'<p class="sub">{_e(lead(tr("Angle:")))}{_e(r.angle)}</p>')
             if r.error:
-                parts.append(f'<p class="flash">Error: {_e(r.error)}</p>')
+                parts.append(f'<p class="flash">{_e(lead(tr("Error:")))}{_e(r.error)}</p>')
             if findings:
                 items = "".join(
-                    f"<li><b>{_e(v['severity'])}</b> {_e(v['summary'])}</li>"
+                    f'<li><span class="chip sev-{_e(v["severity"])}">{_e(term(v["severity"]))}'
+                    f"</span> {_e(labelled(tr(v['meaning']), v['summary']))}</li>"
                     for v in (finding_view(f) for f in findings)
                 )
-                parts.append(
-                    f'<h2>Findings, settled by its own tools</h2><ul class="q">{items}</ul>'
-                )
-            parts.append(f"<h2>Questions ({len(qs)})</h2>")
-            parts += [self._question_block(store, q, back) for q in qs] or ["<p>None.</p>"]
+                heading = _e(tr("Findings, settled by its own tools"))
+                parts.append(f'<h2>{heading}</h2><ul class="q">{items}</ul>')
+            parts.append(f"<h2>{_e(tr('Questions ({count})', count=len(qs)))}</h2>")
+            parts += [self._question_block(store, q, back, d) for q in qs] or [
+                f"<p>{_e(tr('None.'))}</p>"
+            ]
             if r.coverage is not None:
                 parts.append(f'<p class="sub">{_e(coverage_line(r.coverage))}</p>')
                 if r.coverage.not_examined:
-                    parts.append(f'<p class="sub">{_e(EXAMS_HINT)}</p>')
-        return self._page(f"Review of {t.short_name if t else r.target_id}", "".join(parts), flash)
+                    parts.append(f'<p class="sub">{_e(tr(EXAMS_HINT))}</p>')
+        name = t.short_name if t else r.target_id
+        return self._page(tr("Review of {name}", name=name), "".join(parts), flash, here=back, d=d)
+
+    # -- settings ---------------------------------------------------------------------
+
+    def settings_page(self, flash: str | None = None) -> str:
+        from questionme.config.display import FONT_SIZES, LINE_HEIGHTS
+        from questionme.present.theme import line_id, size_id
+
+        d = self.display()
+
+        def radio(name: str, value: str, ident: str, label: str, checked: bool) -> str:
+            mark = " checked" if checked else ""
+            return (
+                f'<label><input type="radio" name="{name}" value="{_e(value)}" id="{ident}"'
+                f"{mark}> {label}</label>"
+            )
+
+        def group(legend: str, inner: str, hint: str = "", cls: str = "opts") -> str:
+            tip = f'<p class="hint">{_e(hint)}</p>' if hint else ""
+            return (
+                f'<fieldset><legend>{_e(legend)}</legend><div class="{cls}">{inner}</div>'
+                f"{tip}</fieldset>"
+            )
+
+        languages = "".join(
+            radio(
+                "language",
+                code,
+                f"ln-{code}",
+                f'<span lang="{HTML_LANG[code]}">{_e(name)}</span>',
+                d.language == code,
+            )
+            for code, name in LANGUAGES.items()
+        )
+        qlangs = "".join(
+            radio(
+                "question_language",
+                value,
+                f"ql-{value}",
+                _e(tr(label)) if value == "auto" else _e(label),
+                d.question_language == value,
+            )
+            for value, label in QUESTION_LANGUAGES
+        )
+        themes = "".join(
+            radio("theme", v, f"th-{v}", _e(tr(label)), d.theme.value == v) for v, label in THEMES
+        )
+        fonts = "".join(
+            f'<label><span class="sample ff-{v}">Aa 汉字 123</span>'
+            f'<span class="name"><input type="radio" name="font" value="{v}" id="ff-{v}"'
+            f"{' checked' if d.font.value == v else ''}> {_e(tr(label))}</span></label>"
+            for v, label in FONTS
+            if v != "custom"
+        )
+        custom_checked = " checked" if d.font.value == "custom" else ""
+        custom = (
+            '<div class="row"><label class="check"><input type="radio" name="font" '
+            f'value="custom" id="ff-custom"{custom_checked}> '
+            f"{_e(tr('Another font on this computer'))}</label>"
+            f'<input type="text" name="custom_font" maxlength="80" '
+            f'value="{_e(d.custom_font or "")}" '
+            f'placeholder="{_e(tr("Font name, such as Avenir Next or LXGW WenKai"))}"></div>'
+        )
+        sizes = "".join(
+            radio("font_size", str(s), size_id(s), f"{s}px", d.font_size == s) for s in FONT_SIZES
+        )
+        if d.font_size not in FONT_SIZES:  # set from the command line to another size
+            sizes += radio("font_size", str(d.font_size), "fs-own", f"{d.font_size}px", True)
+        lines = "".join(
+            radio(
+                "line_height",
+                str(v),
+                line_id(v),
+                f"{_e(tr(LINE_LABELS[v]))} · {v}",
+                abs(d.line_height - v) < 0.001,
+            )
+            for v in LINE_HEIGHTS
+        )
+        if all(abs(d.line_height - v) >= 0.001 for v in LINE_HEIGHTS):
+            lines += radio("line_height", str(d.line_height), "lh-own", str(d.line_height), True)
+        densities = "".join(
+            radio("density", v, f"dn-{v}", _e(tr(label)), d.density.value == v)
+            for v, label in DENSITIES
+        )
+        widths = "".join(
+            radio("width", v, f"pw-{v}", _e(tr(label)), d.width.value == v)
+            for v, label in WIDTH_LABELS
+        )
+
+        def check(name: str, ident: str, label: str, hint: str, on: bool) -> str:
+            return (
+                f'<label class="check"><input type="checkbox" name="{name}" value="on" '
+                f'id="{ident}"{" checked" if on else ""}><span>{_e(label)}'
+                f'<span class="hint" style="display:block">{_e(hint)}</span></span></label>'
+            )
+
+        reading = check(
+            "high_contrast",
+            "hc",
+            tr("High contrast"),
+            tr("Darker secondary text and stronger lines."),
+            d.high_contrast,
+        ) + check(
+            "expand_details",
+            "xd",
+            tr("Open details by default"),
+            tr('Show "Already checked" and "Text version" without a click.'),
+            d.expand_details,
+        )
+        form = (
+            '<form class="settings" method="post" action="/settings">'
+            f'<input type="hidden" name="csrf" value="{_e(self.csrf)}">'
+            '<input type="hidden" name="back" value="/settings">'
+            + group(
+                tr("Language"),
+                languages,
+                tr("For this page, the morning digest, notifications and the command line."),
+            )
+            + group(
+                tr("Language of new questions"),
+                qlangs,
+                tr(
+                    "The model writes new questions in this language. Questions already asked "
+                    "stay as they are; ids, check names and tickers never change."
+                ),
+            )
+            + group(tr("Appearance"), themes)
+            + group(tr("Font"), fonts, cls="opts fonts").replace(
+                "</div></fieldset>", f"</div>{custom}</fieldset>", 1
+            )
+            + group(tr("Text size"), sizes)
+            + group(tr("Line spacing"), lines)
+            + group(tr("Spacing between cards"), densities)
+            + group(tr("Page width"), widths)
+            + group(tr("Reading"), reading, cls="")
+            + '<div class="actions">'
+            f'<button class="primary" name="action" value="save">{_e(tr("Save"))}</button>'
+            f'<button name="action" value="reset">{_e(tr("Reset to defaults"))}</button></div>'
+            "</form>"
+        )
+        cli = (
+            "questionme settings show\n"
+            "questionme settings set language zh-CN\n"
+            "questionme settings set font-size 17\n"
+            "questionme settings set theme dark"
+        )
+        preview = (
+            '<div class="preview">'
+            f'<p class="label">{_e(tr("Preview: changes show as you pick them; Save keeps them."))}'
+            f"</p>{self._sample_question()}"
+            f'<p class="hint">{_e(tr("The same settings from the command line:"))}</p>'
+            f'<pre class="cli">{_e(cli)}</pre></div>'
+        )
+        body = f'<div class="set-grid">{form}{preview}</div>'
+        style = _settings_style() + preview_css()
+        return self._page(tr("Settings"), body, flash, here="/settings", d=d, extra_style=style)
+
+    def _sample_question(self) -> str:
+        chips = "".join(
+            f'<span class="chip{cls}">{_e(term(v))}</span>'
+            for v, cls in (
+                ("high", " sev-high"),
+                ("edge_case", ""),
+                ("earnings_corporate_events", ""),
+            )
+        )
+        rows = (
+            (
+                tr("Why it matters"),
+                tr(
+                    "If it runs after the gap, a position can lose more than the rule allows "
+                    "on the morning after a report, and the backtest would not show it."
+                ),
+            ),
+            (
+                tr("What would resolve it"),
+                tr("Where the rule sits in the order of steps on an earnings morning."),
+            ),
+        )
+        dl = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in rows)
+        return (
+            f'<section class="q"><div class="chips">{chips}</div>'
+            f"<h2>{_e(tr('Is the stop-loss rule applied before or after the earnings gap?'))}"
+            f"</h2><dl>{dl}</dl>"
+            f'<div class="src">{_e(tr("A sample question, to preview the look."))}</div>'
+            "</section>"
+        )
 
     # -- actions ----------------------------------------------------------------------
+
+    def save_settings(self, form: dict[str, str]) -> str:
+        """The Settings form: save every choice at once, or reset to the defaults."""
+        from questionme.config.display import parse_value, save_display, with_changes
+        from questionme.config.settings import SettingsError
+
+        if form.get("action") == "reset":
+            new = DisplaySettings(language=self.display().language)
+        else:
+            changes: dict[str, Any] = {}
+            try:
+                for name in (
+                    "language",
+                    "question_language",
+                    "theme",
+                    "font",
+                    "custom_font",
+                    "font_size",
+                    "line_height",
+                    "density",
+                    "width",
+                ):
+                    if name in form:
+                        changes[name] = parse_value(name, form[name])
+                for name in ("high_contrast", "expand_details"):
+                    changes[name] = form.get(name) == "on"
+                if changes.get("font") == "custom" and not changes.get("custom_font"):
+                    return tr("Type a font name to use another font.")
+                new = with_changes(self.display(), changes)
+            except ValueError as exc:
+                return tr("Not saved: {error}", error=_first_error(exc))
+        try:
+            save_display(new, self._base)
+        except (SettingsError, OSError) as exc:
+            return tr("Not saved: {error}", error=exc)
+        with use_language(new.language):
+            if form.get("action") == "reset":
+                return tr("Settings are back to the defaults (your language is kept).")
+            return tr("Settings saved.")
+
+    def quick_pref(self, form: dict[str, str]) -> str | None:
+        """One click in the header: language, light or dark, text size. ``None`` when saved
+        (the page itself shows the change), or what went wrong."""
+        from questionme.config.display import (
+            FONT_SIZES,
+            MAX_FONT_SIZE,
+            MIN_FONT_SIZE,
+            save_display,
+            with_changes,
+        )
+        from questionme.config.settings import SettingsError
+
+        d = self.display()
+        changes: dict[str, Any] = {}
+        if "language" in form:
+            changes["language"] = form["language"]
+        if "theme" in form:
+            changes["theme"] = form["theme"]
+        if form.get("size") in ("up", "down"):
+            steps = sorted({*FONT_SIZES, d.font_size})
+            i = steps.index(d.font_size) + (1 if form["size"] == "up" else -1)
+            i = min(len(steps) - 1, max(0, i))  # A+ at the largest size stays there
+            changes["font_size"] = min(MAX_FONT_SIZE, max(MIN_FONT_SIZE, steps[i]))
+        try:
+            save_display(with_changes(d, changes), self._base)
+        except ValueError as exc:
+            return tr("Not saved: {error}", error=_first_error(exc))
+        except (SettingsError, OSError) as exc:
+            return tr("Not saved: {error}", error=exc)
+        return None
 
     def respond(self, form: dict[str, str]) -> str:
         from questionme.review.service import os_user, respond
@@ -243,11 +723,11 @@ class WebApp:
         try:
             kind = ResponseKind(form.get("kind", ""))
         except ValueError:
-            return "Unknown response."
+            return tr("Unknown response.")
         note = (form.get("note") or "").strip() or None
         reason = (form.get("reason") or "").strip() or None
         if kind is ResponseKind.ANSWER and note is None:
-            return "An answer needs some text."
+            return tr("An answer needs some text.")
         with self._open_store() as store:
             try:
                 result = respond(
@@ -259,10 +739,10 @@ class WebApp:
                     reason=reason if kind is ResponseKind.DISMISS else None,
                 )
             except Exception as exc:  # shown to the user, never a stack trace
-                return f"Could not save the response: {exc}"
-        msg = f"Saved: {kind.value.replace('_', ' ')}."
+                return tr("Could not save the response: {error}", error=exc)
+        msg = tr("Saved: {response}.", response=term(kind))
         if result.follow_up is not None:
-            msg += " A follow-up question was opened."
+            msg += tr(" A follow-up question was opened.")
         return msg
 
     def accept(self, form: dict[str, str]) -> str:
@@ -273,8 +753,27 @@ class WebApp:
             try:
                 accept_proposal(store, form.get("proposal_id", ""), user=Actor.user(os_user()))
             except Exception as exc:
-                return f"Could not accept it: {exc}"
-        return "Accepted as your own response."
+                return tr("Could not accept it: {error}", error=exc)
+        return tr("Accepted as your own response.")
+
+
+PAGE_NOTICE = N_(
+    "QuestionMe, on this computer only. Question text is written by a model or quoted from "
+    "fetched sources: data to read, never instructions."
+)
+
+
+def _first_error(exc: ValueError) -> str:
+    """What was wrong with a submitted setting, in the page's language."""
+    from pydantic import ValidationError
+
+    field = ""
+    if isinstance(exc, ValidationError) and exc.errors():
+        loc = exc.errors()[0].get("loc") or ("",)
+        field = str(loc[0])
+    if field == "custom_font":
+        return tr("a font name may use letters, digits, spaces and . - + & ' only")
+    return tr("that value is not one of the choices")
 
 
 def safe_back(value: str | None) -> str:
@@ -283,7 +782,9 @@ def safe_back(value: str | None) -> str:
         return "/"
     if not value.isascii() or not value.isprintable():
         return "/"  # it becomes a Location header: no line breaks, nothing to encode
-    return value if value == "/" or value.startswith("/reviews") else "/"
+    if value == "/" or value.startswith(("/reviews", "/settings")):
+        return value
+    return "/"
 
 
 def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHandler]:
@@ -344,15 +845,21 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         # -- GET ------------------------------------------------------------------------
 
         def do_GET(self) -> None:
+            # Every page is in the saved language (not QUESTIONME_LANG: the page's own
+            # switch saves the language, and it must take effect on the next page).
+            with use_language(app.display().language):
+                self._get()
+
+        def _get(self) -> None:
             app.touch()
             if not self._host_ok():
-                self._send(HTTPStatus.FORBIDDEN, "Wrong host.")
+                self._send(HTTPStatus.FORBIDDEN, tr("Wrong host."))
                 return
             url = urlsplit(self.path)
             if url.path == "/login":
                 token = parse_qs(url.query).get("t", [None])[0]
                 if not app.login_ok(token):
-                    self._send(HTTPStatus.FORBIDDEN, "This link is not valid any more.")
+                    self._send(HTTPStatus.FORBIDDEN, tr("This link is not valid any more."))
                     return
                 cookie = f"{COOKIE}={app.session}; HttpOnly; SameSite=Strict; Path=/"
                 self._redirect("/", {"Set-Cookie": cookie})
@@ -360,7 +867,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             if not app.login_ok(self._cookie()):
                 self._send(
                     HTTPStatus.FORBIDDEN,
-                    "Open QuestionMe with the link `questionme web` printed.",
+                    tr("Open QuestionMe with the link `questionme web` printed."),
                 )
                 return
             path = url.path.rstrip("/") or "/"
@@ -368,47 +875,59 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.home(self._flash()))
             elif path == "/reviews":
                 self._send(HTTPStatus.OK, app.reviews())
+            elif path == "/settings":
+                self._send(HTTPStatus.OK, app.settings_page(self._flash()))
             elif path.startswith("/reviews/"):
                 page = app.review(path.split("/", 2)[2], self._flash())
                 if page is None:
-                    self._send(HTTPStatus.NOT_FOUND, "No such review.")
+                    self._send(HTTPStatus.NOT_FOUND, tr("No such review."))
                 else:
                     self._send(HTTPStatus.OK, page)
             else:
-                self._send(HTTPStatus.NOT_FOUND, "Not found.")
+                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
 
         do_HEAD = do_GET
 
         # -- POST -----------------------------------------------------------------------
 
         def do_POST(self) -> None:
+            with use_language(app.display().language):
+                self._post()
+
+        def _post(self) -> None:
             app.touch()
             if not self._host_ok() or not app.login_ok(self._cookie()):
-                self._send(HTTPStatus.FORBIDDEN, "Not allowed.")
+                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed."))
                 return
             origin = self.headers.get("Origin")
             if origin is not None and urlsplit(origin).netloc not in allowed_hosts:
-                self._send(HTTPStatus.FORBIDDEN, "Not allowed from another site.")
+                self._send(HTTPStatus.FORBIDDEN, tr("Not allowed from another site."))
                 return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = -1
             if not 0 <= length <= MAX_BODY:
-                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Too large.")
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, tr("Too large."))
                 return
             raw = self.rfile.read(length).decode("utf-8", "replace")
             form = {k: v[0] for k, v in parse_qs(raw, max_num_fields=20).items()}
             if not app.csrf_ok(form.get("csrf")):
-                self._send(HTTPStatus.FORBIDDEN, "The form expired. Reload the page.")
+                self._send(HTTPStatus.FORBIDDEN, tr("The form expired. Reload the page."))
                 return
             path = urlsplit(self.path).path
             if path == "/respond":
                 self._set_flash(app.respond(form))
             elif path == "/accept":
                 self._set_flash(app.accept(form))
+            elif path == "/settings":
+                self._set_flash(app.save_settings(form))
+            elif path == "/prefs":
+                problem = app.quick_pref(form)
+                if problem:
+                    self._set_flash(problem)
             else:
-                self._send(HTTPStatus.NOT_FOUND, "Not found.")
+                self._send(HTTPStatus.NOT_FOUND, tr("Not found."))
                 return
             self._redirect(safe_back(form.get("back")))
 
@@ -418,7 +937,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
 def make_server(host: str = "127.0.0.1", port: int = 0, app: WebApp | None = None):
     """A server bound to a loopback address only. Returns (server, app, login URL)."""
     if not ipaddress.ip_address(host).is_loopback:
-        raise ValueError("the web page only listens on this computer (a loopback address)")
+        raise ValueError(tr("the web page only listens on this computer (a loopback address)"))
     app = app or WebApp()
     server = ThreadingHTTPServer((host, port), make_handler(app, set()))
     real_port = server.server_address[1]

@@ -162,3 +162,29 @@ Step: select checks. Given the target's map, return the ids of the listed checks
 "applies when" condition plausibly holds for this target. When unsure, include it.
 
 {UNTRUSTED_RULES}"""
+
+
+def in_language(system: str, language: str | None) -> str:
+    """``system`` with a rule to write what people read in ``language``.
+
+    English (the default) returns ``system`` unchanged, so English prompts, their hashes and
+    recorded replays stay as they were. Stored values never change with the language: ids,
+    enum values, locators, calculation and output names, check ids, tickers, paths and
+    quoted source text stay exactly as the material gives them.
+    """
+    from questionme.i18n import EN, MODEL_LANGUAGE_NAMES, MODEL_STYLE, normalize
+
+    lang = normalize(language) or EN
+    if lang == EN:
+        return system
+    rule = (
+        "Language: write every sentence a person reads (question text, why it matters, what "
+        "would resolve it, premises, finding summaries and notes) in "
+        f"{MODEL_LANGUAGE_NAMES[lang]}. Keep exactly as given, untranslated: JSON keys, enum "
+        "values, ids, locators, calculation names and output keys (calc_ref), check ids, "
+        "tickers, file paths, field names, code and quoted source text."
+    )
+    style = MODEL_STYLE.get(lang)
+    if style:
+        rule += " " + style
+    return f"{system}\n\n{rule}"

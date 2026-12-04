@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from questionme.i18n import N_
 from questionme.schemas import Domain, ExamResult
 
 #: Changing how the fingerprint is made changes every fingerprint, so every exam is taken
@@ -219,27 +220,48 @@ class Standing:
 
     def line(self) -> str:
         """One line for ``questionme exams``."""
+        from questionme.i18n import tr
+
+        older = (
+            tr(
+                "; {runs} on an earlier exam version not counted",
+                runs=_runs(self.older),
+            )
+            if self.older
+            else ""
+        )
         if not self.runs:
             text = (
-                f"no full run yet ({_runs(self.tryouts, 'try-out')})"
+                tr("no full run yet ({runs})", runs=_runs(self.tryouts, "try-out"))
                 if self.tryouts
-                else "not taken"
+                else tr("not taken")
             )
-            if self.older:
-                text += f"; {_runs(self.older)} on an earlier exam version not counted"
-            return text
-        state = "passed" if self.passed else "not passed"
-        text = (
-            f"{state} ({self.correct}/{self.total} over {_runs(self.runs, 'full run')}, "
-            f"needs {self.threshold:.0%})"
+            return text + older
+        return (
+            tr(
+                "{state} ({correct}/{total} over {runs}, needs {threshold})",
+                state=tr("passed") if self.passed else tr("not passed"),
+                correct=self.correct,
+                total=self.total,
+                runs=_runs(self.runs, "full run"),
+                threshold=f"{self.threshold:.0%}",
+            )
+            + older
         )
-        if self.older:
-            text += f"; {_runs(self.older)} on an earlier exam version not counted"
-        return text
+
+
+#: ``(one, several)`` for each kind of run, as catalog keys.
+_RUN_WORDS = {
+    "run": (N_("{count} run"), N_("{count} runs")),
+    "try-out": (N_("{count} try-out"), N_("{count} try-outs")),
+    "full run": (N_("{count} full run"), N_("{count} full runs")),
+}
 
 
 def _runs(n: int, what: str = "run") -> str:
-    return f"{n} {what}{'' if n == 1 else 's'}"
+    from questionme.i18n import tr
+
+    return tr(_RUN_WORDS[what][n != 1], count=n)
 
 
 def standing(

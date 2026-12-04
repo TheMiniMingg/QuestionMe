@@ -84,6 +84,8 @@ class EngineConfig:
     """Carry memory across reviews (resume, stale propagation, dedup, reopen thresholds)."""
     priorities: Sequence[Priority] = ()
     """The user's priorities (``settings.priorities``): told to the model, enforced by code."""
+    question_language: str = "en"
+    """The language questions and findings are written in (``display.question_language``)."""
     question_style: Sequence[str] = ()
     """The user's own guidance on how questions are written (``settings.question_style``)."""
 
@@ -136,7 +138,9 @@ def build_engine(
     index = PackIndex(config.packs)
     pack_eval = PackEvaluator(index, toolbox=toolbox, client=client)
     investigator = ToolInvestigator(client, toolbox, guidance=index.guidance)
-    model_eval = ModelEvaluator(client, investigator_notes=investigator.notes)
+    model_eval = ModelEvaluator(
+        client, investigator_notes=investigator.notes, language=config.question_language
+    )
     generators: list[HypothesisGenerator] = []
     if len(index):
         generators.append(PackCheckGenerator(index, client=client))
@@ -172,12 +176,13 @@ def build_engine(
             question_hint=pack_eval.question_hint,
             priorities=config.priorities,
             check_categories=pack_eval.check_categories,
+            language=config.question_language,
         ),
         meter=meter,
         toolbox=toolbox,
         self_answer=ModelSelfAnswerCheck(client, toolbox),
-        sharpener=ModelSharpener(client),
-        clarifier=ModelClarifier(client),
+        sharpener=ModelSharpener(client, language=config.question_language),
+        clarifier=ModelClarifier(client, language=config.question_language),
         exam_policy=ExamPolicy(
             store,
             config.provider.name,
@@ -325,6 +330,7 @@ def default_engine_factory(
             provider_kind=choice.provider,
             model_code=settings.sandbox.model_code,
             priorities=settings.priorities,
+            question_language=settings.display.questions_in(),
             question_style=settings.question_style,
         ),
         cancel_event=cancel_event,

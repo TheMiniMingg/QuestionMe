@@ -24,6 +24,7 @@ from importlib import metadata
 from typing import Any
 
 from questionme.connectors.base import FetchedItem
+from questionme.i18n import tr
 from questionme.schedule.cadence import Cadence
 from questionme.schedule.calendar import MARKET_TZ, MarketCalendar
 from questionme.schedule.settings import ScheduleSettings
@@ -180,8 +181,10 @@ class JobContext:
     async def fetch(self, locator: str) -> FetchedItem:
         if self.fetcher is None:
             raise SourceUnavailableError(
-                "no connectors are configured, so scheduled sweeps cannot read anything. "
-                "Add the Mingstreet MCP server to your connector settings."
+                tr(
+                    "no connectors are configured, so scheduled sweeps cannot read anything. "
+                    "Add the Mingstreet MCP server to your connector settings."
+                )
             )
         return await self.fetcher(locator)
 
@@ -216,8 +219,11 @@ class JobContext:
             get_engine_factory()  # raises EngineUnavailableError with setup instructions
         if _reviews_today(self.store, self.now) >= self.settings.max_reviews_per_day:
             self.note(
-                f"Daily cap of {self.settings.max_reviews_per_day} scheduled reviews reached; "
-                f"{target.name} was not reviewed."
+                tr(
+                    "Daily cap of {count} scheduled reviews reached; {name} was not reviewed.",
+                    count=self.settings.max_reviews_per_day,
+                    name=target.name,
+                )
             )
             return None
         budget = ReviewBudget(max_cost_usd=max_cost_usd or self.settings.review_cost_usd)

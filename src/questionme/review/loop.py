@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from pydantic import Field
 
 from questionme.config.priorities import Priority, floor, touched
+from questionme.i18n import N_, ZH_CN, current, item_sep, labelled, term, tr
 from questionme.review.attention import coverage, select
 from questionme.review.base import (
     Asker,
@@ -111,27 +112,43 @@ class Clarifier(Protocol):
 
 
 class DefaultClarifier:
-    """A plain clarifying question built from what the gate says is missing."""
+    """A plain clarifying question built from what the gate says is missing, in the
+    language questions are written in."""
+
+    def __init__(self, language: str | None = None) -> None:
+        from questionme.i18n import EN, normalize
+
+        self.language = normalize(language) or EN
 
     async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:
-        missing = gate.missing or ["what this target is for"]
-        text = f"Before reviewing {ctx.target.name}: {missing[0]}?"
+        from questionme.i18n import tr_in
+
+        lang = self.language
+        missing = gate.missing or [tr_in(lang, "what this target is for")]
+        text = tr_in(
+            lang, "Before reviewing {name}: {missing}?", name=ctx.target.name, missing=missing[0]
+        )
         return Question(
             id=Question.make_id(),
             target_id=ctx.target.id,
             review_id=ctx.review.id,
             kind=QuestionKind.CLARIFYING,
             text=text[:1000],
-            why_it_matters=(
+            why_it_matters=tr_in(
+                lang,
                 "QuestionMe asks substantive questions only about what it understands; without "
-                "this it would be guessing."
+                "this it would be guessing.",
             ),
-            what_would_resolve="A short answer, or a pointer to where QuestionMe can read it.",
+            what_would_resolve=tr_in(
+                lang, "A short answer, or a pointer to where QuestionMe can read it."
+            ),
             categories=[QuestionCategory.MISSING_CONTEXT],
             severity=Severity.MEDIUM,
             checked=[CheckedItem(what=r) for r in gate.reasons[:5]],
-            why_tools_cannot_answer=(
-                "Its read-only tools found no source for this: " + "; ".join(gate.reasons)
+            why_tools_cannot_answer=tr_in(
+                lang,
+                "Its read-only tools found no source for this: {reasons}",
+                reasons="; ".join(gate.reasons),
             )[:2000],
             provenance=QuestionProvenance(provider="questionme", model="deterministic"),
         )
@@ -272,7 +289,13 @@ class ReviewLoop:
         store, engine = self.store, self.engine
         review = store.reviews.require(review_id)
         if review.status not in (ReviewStatus.QUEUED, ReviewStatus.RUNNING):
-            raise ReviewStateError(f"review {review_id} is {review.status}; start a new one")
+            raise ReviewStateError(
+                tr(
+                    "review {id} is {status}; start a new one",
+                    id=review_id,
+                    status=term(review.status),
+                )
+            )
         self.report = LoopReport(review_id=review_id)
         if review.status is ReviewStatus.QUEUED:
             review = self._save_review(
@@ -400,7 +423,7 @@ class ReviewLoop:
                         except StepError as exc:
                             # Nothing it would have proposed was looked at, so no domain of
                             # this review can read "checked, nothing material".
-                            self._step_failed("proposing concerns", exc)
+                            self._step_failed(N_("proposing concerns"), exc)
                             self._generation_failed = True
                     for h in self._accept_new(ctx, proposals, number):
                         self.store.hypotheses.add(h)
@@ -494,7 +517,7 @@ class ReviewLoop:
         try:
             gathered = await engine.investigator.investigate(ctx, h)
         except StepError as exc:
-            self._step_failed("investigating a concern", exc)
+            self._step_failed(N_("investigating a concern"), exc)
             gathered = []
         for ev in gathered:
             if ev.target_id != ctx.target.id or self.store.evidence.get(ev.id) is not None:
@@ -516,7 +539,7 @@ class ReviewLoop:
         try:
             verdict = await engine.evaluator.evaluate(ctx, h, mine)
         except StepError as exc:
-            self._step_failed("evaluating a concern", exc)
+            self._step_failed(N_("evaluating a concern"), exc)
             verdict = Verdict(
                 hypothesis_id=h.id,
                 status=HypothesisStatus.OPEN,
@@ -735,7 +758,7 @@ class ReviewLoop:
         """Record a failed model step: the review goes on, and its result says so."""
         assert self.report is not None
         log.warning("%s failed: %s", step, exc)
-        line = f"{step}: {exc}"[:500]
+        line = labelled(tr(step), str(exc))[:500]  # step is an N_() name
         if line not in self.report.step_failures:
             self.report.step_failures.append(line)
 
@@ -759,9 +782,11 @@ class ReviewLoop:
             try:
                 got = await asker.ask(ctx, batch)
             except BudgetExhaustedError as exc:
-                self._step_failed("writing questions", exc)
+                self._step_failed(N_("writing questions"), exc)
                 for h in [h for b in [batch, *batches] for h in b]:
-                    self.report.unwritten[h.id] = f"the budget ran out first: {exc}"[:500]
+                    self.report.unwritten[h.id] = tr(
+                        "the budget ran out first: {error}", error=exc
+                    )[:500]
                 break
             except StepError as exc:
                 if len(batch) > 1 and retries + 2 <= ASK_RETRIES:
@@ -770,7 +795,7 @@ class ReviewLoop:
                     half = len(batch) // 2
                     batches += [batch[:half], batch[half:]]
                     continue
-                self._step_failed("writing questions", exc)
+                self._step_failed(N_("writing questions"), exc)
                 for h in batch:
                     self.report.unwritten[h.id] = str(exc)[:500]
                 continue
@@ -788,7 +813,7 @@ class ReviewLoop:
                 batches.append(skipped)
                 continue
             for h in skipped:
-                self.report.unwritten[h.id] = "the model wrote no question for it"
+                self.report.unwritten[h.id] = tr("the model wrote no question for it")
         return out
 
     def _incomplete_note(self, ctx: ReviewContext, shown: Sequence[Question]) -> str | None:
@@ -798,7 +823,7 @@ class ReviewLoop:
             return None
         parts: list[str] = []
         if self._generation_failed:
-            parts.append("proposing concerns failed, so parts of the target were not looked at")
+            parts.append(tr("proposing concerns failed, so parts of the target were not looked at"))
         shown_for = {q.hypothesis_id for q in shown}
         lost = [
             h
@@ -809,13 +834,26 @@ class ReviewLoop:
         ]
         if lost:
             parts.append(
-                f"{len(lost)} concern(s) it found have no question because writing one failed: "
-                + "; ".join(f"[{h.stake_severity.value}] {h.statement[:200]}" for h in lost[:5])
+                tr(
+                    "{count} concern(s) it found have no question because writing one failed: "
+                    "{concerns}",
+                    count=len(lost),
+                    concerns=item_sep().join(
+                        f"[{term(h.stake_severity)}] {h.statement[:200]}" for h in lost[:5]
+                    ),
+                )
             )
         if not parts:
-            parts.append("some concerns were judged without the investigation or check they needed")
-        failed = "; ".join(self.report.step_failures[:3]) or "the model wrote no question"
-        return (f"Incomplete: {'. '.join(parts)}. What failed: {failed}. Review again.")[:4000]
+            parts.append(
+                tr("some concerns were judged without the investigation or check they needed")
+            )
+        failed = item_sep().join(self.report.step_failures[:3]) or tr("the model wrote no question")
+        sentences = ("。" if current() == ZH_CN else ". ").join(parts)
+        return tr(
+            "Incomplete: {parts}. What failed: {failed}. Review again.",
+            parts=sentences,
+            failed=failed,
+        )[:4000]
 
     def _merge_screened(self, kept: Sequence[Question], new: Sequence[Question]) -> list[Question]:
         """Questions kept from earlier passes plus this pass's, without a word-for-word repeat."""

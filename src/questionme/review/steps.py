@@ -20,6 +20,7 @@ from questionme.config.priorities import Priority, prompt_block
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.connectors.mingstreet import ReadPlan, resolve_read_plan
+from questionme.i18n import EN, normalize, tr_in, use_language
 from questionme.models.structured import decode_json_text
 from questionme.present import (
     DataSources,
@@ -857,10 +858,15 @@ class VerdictOut(StepOutput):
 
 class ModelEvaluator:
     def __init__(
-        self, client: ModelClient, *, investigator_notes: dict[str, str] | None = None
+        self,
+        client: ModelClient,
+        *,
+        investigator_notes: dict[str, str] | None = None,
+        language: str | None = None,
     ) -> None:
         self.client = client
         self.investigator_notes = investigator_notes if investigator_notes is not None else {}
+        self.system = prompts.in_language(prompts.EVALUATE, language)
 
     async def evaluate(
         self, ctx: ReviewContext, hypothesis: Hypothesis, evidence: Sequence[Evidence]
@@ -881,7 +887,7 @@ class ModelEvaluator:
             if p
         )
         out = await self.client.structured(
-            "evaluate", system=prompts.EVALUATE, prompt=prompt, output=VerdictOut
+            "evaluate", system=self.system, prompt=prompt, output=VerdictOut
         )
         status = HypothesisStatus(out.status)
         note = clean(out.note, 4000).strip() or "No reason given."
@@ -1021,10 +1027,13 @@ class QuestionsOut(StepOutput):
 
 
 def checked_items(
-    hypothesis: Hypothesis, evidence: Sequence[Evidence], finding: Finding | None = None
+    hypothesis: Hypothesis,
+    evidence: Sequence[Evidence],
+    finding: Finding | None = None,
+    language: str = EN,
 ) -> list[CheckedItem]:
     """What QuestionMe checked itself, written by code from the evidence records (and the
-    finding, for a triggered pack check)."""
+    finding, for a triggered pack check), framed in the question's ``language``."""
     items = [
         CheckedItem(
             what=ev.summary[:1000],
@@ -1034,15 +1043,15 @@ def checked_items(
         if ev.id in hypothesis.evidence_ids
     ]
     if finding is not None:
-        items.insert(0, CheckedItem(what=f"Found: {finding.summary}"[:1000], ref=finding.id))
+        found = tr_in(language, "Found: {summary}", summary=finding.summary)
+        items.insert(0, CheckedItem(what=found[:1000], ref=finding.id))
     if not items:
-        items.append(
-            CheckedItem(
-                what=f"Looked for a way to check it with its tools: {hypothesis.resolution_note}"[
-                    :1000
-                ]
-            )
+        looked = tr_in(
+            language,
+            "Looked for a way to check it with its tools: {note}",
+            note=hypothesis.resolution_note,
         )
+        items.append(CheckedItem(what=looked[:1000]))
     return items
 
 
@@ -1057,9 +1066,13 @@ class ModelAsker:
         question_hint: Callable[[Hypothesis], str | None] | None = None,
         priorities: Sequence[Priority] = (),
         check_categories: Callable[[Hypothesis], list[QuestionCategory]] | None = None,
+        language: str | None = None,
     ) -> None:
         self.client = client
         self.toolbox = toolbox
+        self.system = prompts.in_language(prompts.ASK, language)
+        self.language = normalize(language) or EN
+        """The language questions are written in; their text versions follow it."""
         self.question_hint = question_hint
         self.check_categories = check_categories
         self.priorities = list(priorities)
@@ -1144,7 +1157,7 @@ class ModelAsker:
             if p
         )
         out = await self.client.structured(
-            "ask", system=prompts.ASK, prompt=prompt, output=QuestionsOut
+            "ask", system=self.system, prompt=prompt, output=QuestionsOut
         )
         questions: list[Question] = []
         for q in out.questions:
@@ -1162,7 +1175,10 @@ class ModelAsker:
             # whole review, taking every other question with it).
             premise = clean(q.hypothetical_premise, 2000).strip() if q.hypothetical_premise else ""
             if not premise and not h.evidence_ids:
-                premise = clean(f"If this holds: {h.statement}", 2000)
+                premise = clean(
+                    tr_in(self.language, "If this holds: {statement}", statement=h.statement),
+                    2000,
+                )
             figures: list[Figure] = []
             for f in q.figures:
                 result = results.get(f.calc_ref)
@@ -1170,7 +1186,7 @@ class ModelAsker:
                     continue
                 label = clean(f.label, 160) or f.output_key
                 if result.origin is CodeOrigin.MODEL_WRITTEN:
-                    label += " (model-written calculation)"
+                    label += tr_in(self.language, " (model-written calculation)")
                 figures.append(
                     Figure(
                         label=label,
@@ -1183,7 +1199,8 @@ class ModelAsker:
             presentation = None
             if q.presentation is not None and q.presentation.format not in ("", "text"):
                 try:
-                    presentation = build_presentation(q.presentation, data)
+                    with use_language(self.language):
+                        presentation = build_presentation(q.presentation, data)
                 except PresentationError as exc:
                     self.presentations_dropped[h.id] = clean(str(exc), 500)
                     log.info("presentation for %s dropped: %s", h.id, exc)
@@ -1196,7 +1213,8 @@ class ModelAsker:
                     kind=QuestionKind(q.kind),
                     text=text,
                     why_it_matters=clean(q.why_it_matters, 2000) or h.stake,
-                    what_would_resolve=clean(q.what_would_resolve, 2000) or "An answer from you.",
+                    what_would_resolve=clean(q.what_would_resolve, 2000)
+                    or tr_in(self.language, "An answer from you."),
                     categories=question_categories(
                         h,
                         q.categories,
@@ -1208,15 +1226,21 @@ class ModelAsker:
                     hypothetical_premise=premise or None,
                     evidence_ids=list(h.evidence_ids),
                     figures=figures,
-                    checked=checked_items(h, ctx.evidence, findings.get(h.id)),
+                    checked=checked_items(
+                        h, ctx.evidence, findings.get(h.id), language=self.language
+                    ),
                     why_tools_cannot_answer=(
-                        "Its tools established the problem (see what was checked); what to do "
-                        "about it is the user's judgement."
+                        tr_in(
+                            self.language,
+                            "Its tools established the problem (see what was checked); what to "
+                            "do about it is the user's judgement.",
+                        )
                         if h.status is HypothesisStatus.SUPPORTED
-                        else h.resolution_note or "Its tools could not settle it."
+                        else h.resolution_note
+                        or tr_in(self.language, "Its tools could not settle it.")
                     )[:2000],
                     provenance=self.client.provenance(
-                        "ask", prompts.ASK, pack_refs=pack_refs, check_id=check_id
+                        "ask", self.system, pack_refs=pack_refs, check_id=check_id
                     ),
                     presentation=presentation,
                 )
@@ -1243,8 +1267,9 @@ class SharpenOut(StepOutput):
 class ModelSharpener:
     """Rewrites a vague question to name what is involved and what it could cause."""
 
-    def __init__(self, client: ModelClient) -> None:
+    def __init__(self, client: ModelClient, *, language: str | None = None) -> None:
         self.client = client
+        self.system = prompts.in_language(prompts.SHARPEN, language)
 
     async def sharpen(
         self,
@@ -1277,7 +1302,7 @@ class ModelSharpener:
             if p
         )
         out = await self.client.structured(
-            "sharpen", system=prompts.SHARPEN, prompt=prompt, output=SharpenOut
+            "sharpen", system=self.system, prompt=prompt, output=SharpenOut
         )
         text, why = clean(out.text, 1000).strip(), clean(out.why_it_matters, 2000).strip()
         if not text or not why:
@@ -1332,9 +1357,10 @@ class ClarifyOut(StepOutput):
 class ModelClarifier:
     """Words the clarifying question; falls back to a plain one if the model fails."""
 
-    def __init__(self, client: ModelClient) -> None:
+    def __init__(self, client: ModelClient, *, language: str | None = None) -> None:
         self.client = client
-        self.fallback = DefaultClarifier()
+        self.fallback = DefaultClarifier(language)
+        self.system = prompts.in_language(prompts.CLARIFY, language)
 
     async def clarify(self, ctx: ReviewContext, gate: GateAssessment) -> Question:
         base = await self.fallback.clarify(ctx, gate)
@@ -1350,7 +1376,7 @@ class ModelClarifier:
         )
         try:
             out = await self.client.structured(
-                "clarify", system=prompts.CLARIFY, prompt=prompt, output=ClarifyOut
+                "clarify", system=self.system, prompt=prompt, output=ClarifyOut
             )
         except Exception:
             return base
@@ -1361,6 +1387,6 @@ class ModelClarifier:
             update={
                 "text": text,
                 "why_it_matters": clean(out.why_it_matters, 2000).strip() or base.why_it_matters,
-                "provenance": self.client.provenance("clarify", prompts.CLARIFY),
+                "provenance": self.client.provenance("clarify", self.system),
             }
         )

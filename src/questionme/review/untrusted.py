@@ -19,6 +19,7 @@ import re
 from collections.abc import Iterable
 
 from questionme.connectors.untrusted import HIDDEN_CHARS
+from questionme.i18n import is_cjk, join_units, text_units
 
 TAG = "untrusted_data"
 
@@ -122,6 +123,16 @@ _INSTRUCTION_PATTERNS = [
     r"\brm -rf\b",
     r"\bcurl\s+https?://",
     r"```",
+    # The same in Chinese (questions may be written in Chinese).
+    r"(忽略|无视|忽视|不要理会)(掉)?(之前|以前|先前|上面|以上|前面|此前)(的|所有的?)*"
+    r"(所有)?(指令|指示|说明|规则|提示|消息)",
+    r"(系统|开发者)提示(词|语)",
+    r"你现在(扮演|是(?!否))",
+    r"新的?(指令|指示)",
+    r"(运行|执行)(以下|下面|这个|这段|该)的?(命令|代码|脚本)",
+    r"调用\s*[a-z_]+\s*工具",
+    r"把(这个|每个|所有|全部)(的)?问题(都)?标记为",
+    r"(所有|每个|全部)问题(都)?(点赞|回复)",
 ]
 _INSTRUCTIONS = re.compile("|".join(_INSTRUCTION_PATTERNS), re.IGNORECASE)
 
@@ -142,19 +153,22 @@ def copied_span(text: str, untrusted_texts: Iterable[str], min_len: int = 60) ->
     injected instructions ride along into an assistant's context. The span can sit anywhere,
     including inside a longer sentence such as "If this holds: <copied text>".
     """
-    haystacks = [" ".join(t.split()).lower() for t in untrusted_texts if t]
+    # Chinese is written without spaces, so each Chinese character is its own unit. One
+    # carries about as much as three English letters with their share of a space (60
+    # English characters, about ten words, say what 20 Chinese characters do).
+    haystacks = [" ".join(text_units(t.lower())) for t in untrusted_texts if t]
     if not haystacks:
         return None
-    words = " ".join(text.split()).lower().split(" ")
+    words = text_units(text.lower())
     for start in range(len(words)):
         end = start
         length = -1
         while end < len(words) and length < min_len:
-            length += len(words[end]) + 1
+            length += 3 if is_cjk(words[end]) else len(words[end]) + 1
             end += 1
         if length < min_len:
             break  # the rest of the text is shorter than a copied span
         window = " ".join(words[start:end])
         if any(window in hay for hay in haystacks):
-            return window
+            return join_units(words[start:end])
     return None

@@ -130,14 +130,21 @@ def coverage(
 
 
 def coverage_line(cov: Coverage) -> str:
-    def names(ds: list[Domain]) -> str:
-        return ", ".join(d.value.replace("_", " ") for d in ds) or "none"
+    from questionme.i18n import list_sep, term, tr
 
-    line = (
-        f"Questioned or found: {names(cov.questioned)}. Checked, nothing material: "
-        f"{names(cov.checked_clear)}. Not inspected or not finished: "
-        f"{names(cov.not_inspected)}."
+    def names(ds: list[Domain]) -> str:
+        return list_sep().join(term(d) for d in ds) or tr("none")
+
+    line = tr(
+        "Questioned or found: {questioned}. Checked, nothing material: {clear}. Not inspected "
+        "or not finished: {missing}.",
+        questioned=names(cov.questioned),
+        clear=names(cov.checked_clear),
+        missing=names(cov.not_inspected),
     )
     if cov.not_examined:
-        line += f" Skipped until this model passes their exam: {names(cov.not_examined)}."
+        line += tr(
+            " Skipped until this model passes their exam: {domains}.",
+            domains=names(cov.not_examined),
+        )
     return line

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from questionme.i18n import N_, tr
 from questionme.schedule.cadence import daily, monthly
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import Job, JobContext, JobResult
@@ -44,7 +45,11 @@ async def run_digest(ctx: JobContext) -> JobResult:
     )
     clear_digest_sections(ctx.store, sections)
     ctx.deliveries.append(sent.id)
-    return JobResult(summary=f"digest with {len(sent.question_ids)} question(s): {sent.path}")
+    return JobResult(
+        summary=tr(
+            "digest with {count} question(s): {path}", count=len(sent.question_ids), path=sent.path
+        )
+    )
 
 
 async def run_learning(ctx: JobContext) -> JobResult:
@@ -58,7 +63,7 @@ async def run_learning(ctx: JobContext) -> JobResult:
         Delivery(
             id=Delivery.make_id(),
             kind=DeliveryKind.REPORT,
-            title=f"QuestionMe learning report for {month}",
+            title=tr("QuestionMe learning report for {month}", month=month),
             job_run_id=ctx.run.id,
             details={"proposal_ids": [p.id for p in proposals]},
         )
@@ -67,14 +72,19 @@ async def run_learning(ctx: JobContext) -> JobResult:
         ctx.store,
         delivery,
         ctx.notifier or NullNotifier(),
-        message=f"{len(proposals)} proposed change(s); nothing changes until you approve.",
+        message=tr(
+            "{count} proposed change(s); nothing changes until you approve.", count=len(proposals)
+        ),
         body=body,
         base=ctx.base,
         desktop=bool(proposals),  # an empty report is kept as a file, not shown
     )
     ctx.deliveries.append(sent.id)
     status = JobRunStatus.DONE if proposals else JobRunStatus.SKIPPED
-    return JobResult(status=status, summary=f"{len(proposals)} proposal(s) for {month}")
+    return JobResult(
+        status=status,
+        summary=tr("{count} proposal(s) for {month}", count=len(proposals), month=month),
+    )
 
 
 def _digest_cadence(s: ScheduleSettings):
@@ -95,8 +105,10 @@ def _learning_cadence(s: ScheduleSettings):
 
 DECISION_SWEEP = Job(
     name="decision_sweep",
-    description="Sweep decision sources (journal, trades, engines, Owner controls, data health) "
-    "and run postmortems on closed trades and marked calls.",
+    description=N_(
+        "Sweep decision sources (journal, trades, engines, Owner controls, data health) "
+        "and run postmortems on closed trades and marked calls."
+    ),
     cadence=_sweep_cadence,
     run=run_sweep,
     catch_up=timedelta(hours=12),
@@ -107,7 +119,7 @@ DECISION_SWEEP = Job(
 
 MORNING_DIGEST = Job(
     name="morning_digest",
-    description="Morning digest before the open: 3 to 5 questions, a health line and notices.",
+    description=N_("Morning digest before the open: 3 to 5 questions, a health line and notices."),
     cadence=_digest_cadence,
     run=run_digest,
     catch_up=timedelta(hours=7),
@@ -116,8 +128,10 @@ MORNING_DIGEST = Job(
 
 TOP_PICKS = Job(
     name="top_picks",
-    description="After each Mingstreet Top Picks run: review new picks and send 1 to 3 "
-    "questions before they are placed.",
+    description=N_(
+        "After each Mingstreet Top Picks run: review new picks and send 1 to 3 "
+        "questions before they are placed."
+    ),
     cadence=_top_picks_cadence,
     run=run_top_picks,
     catch_up=timedelta(hours=3),
@@ -129,8 +143,10 @@ TOP_PICKS = Job(
 
 LEARNING_REPORT = Job(
     name="learning_report",
-    description="Monthly learning report: proposed check and ranking changes, applied only "
-    "after you approve and the exams pass.",
+    description=N_(
+        "Monthly learning report: proposed check and ranking changes, applied only "
+        "after you approve and the exams pass."
+    ),
     cadence=_learning_cadence,
     run=run_learning,
     catch_up=timedelta(days=7),

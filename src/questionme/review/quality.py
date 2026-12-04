@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
@@ -32,6 +33,7 @@ from typing import Protocol, runtime_checkable
 from pydantic import Field
 
 from questionme.config.priorities import Priority, floor, touched
+from questionme.i18n import CJK, text_units, word_count
 from questionme.review.base import ReviewContext
 from questionme.review.gate import GateAssessment
 from questionme.review.untrusted import copied_span, looks_like_instructions
@@ -130,7 +132,18 @@ class SelfAnswerCheck(Protocol):
 
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?\b")
 _TIME = re.compile(r"\b\d{1,2}:\d{2}(?:\s?[AaPp][Mm])?\b")
-_NUMBER = re.compile(r"(?<![\w.:/])(?<!\w-)[-+]?\$?\d[\d,]*(?:\.\d+)?%?(?![\w])")
+#: A letter, digit or underscore that is not Chinese: a number glued to one is part of a
+#: name ("v2", "x86"), while Chinese is written without spaces ("回撤为25%" shows 25).
+_WORDCH = rf"[^\W{CJK}]"
+_NUMBER = re.compile(
+    rf"(?<![^\W{CJK}]|[.:/])(?<!{_WORDCH}-)[-+]?\$?\d[\d,]*(?:\.\d+)?%?(?!{_WORDCH})"
+)
+# Chinese numerals with a unit that makes them a quantity ("百分之三十", "两倍", "五万美元").
+_ZH_DIGITS = "零\u3007一二两三四五六七八九"  # \u3007 is the circle zero
+_ZH_NUMERAL = rf"[{_ZH_DIGITS}十百千万亿]+(?:点[{_ZH_DIGITS}]+)?"
+_ZH_NUMBER = re.compile(
+    rf"百分之(?P<pct>{_ZH_NUMERAL})|(?P<num>{_ZH_NUMERAL})(?:个百分点|倍|美元|美金|元|块钱)"
+)
 
 
 def _norm_number(token: str) -> str | None:
@@ -142,8 +155,45 @@ def _norm_number(token: str) -> str | None:
     return format(value.normalize(), "f")
 
 
+#: Full-width digits and signs as ASCII (not the full-width comma, which separates numbers).
+_FULL_WIDTH = str.maketrans(
+    {0xFF10 + i: str(i) for i in range(10)}
+    | {ord(f): a for f, a in zip("\uff05\uff04\uff0b\uff0d\uff0e\uff1a", "%$+-.:", strict=True)}
+)
+
+
+def _zh_value(numeral: str) -> Decimal | None:
+    """A Chinese numeral as a number ("三十五" 35, "一万二千" 12000, "零点五" 0.5)."""
+    whole, _, frac = numeral.partition("点")
+    digits = {ch: i for i, ch in enumerate("零一二三四五六七八九")} | {"\u3007": 0, "两": 2}
+    units = {"十": 10, "百": 100, "千": 1000}
+    big = {"万": 10_000, "亿": 100_000_000}
+    total, section, digit = 0, 0, None
+    for ch in whole:
+        if ch in digits:
+            digit = digits[ch]
+        elif ch in units:
+            section += (1 if digit is None else digit) * units[ch]
+            digit = None
+        elif ch in big:
+            total = (total + section + (digit or 0)) * big[ch]
+            section, digit = 0, None
+        else:
+            return None
+    value = Decimal(total + section + (digit or 0))
+    if frac:
+        if any(ch not in digits for ch in frac):
+            return None
+        value += Decimal("0." + "".join(str(digits[ch]) for ch in frac))
+    return value
+
+
 def numbers_in(text: str) -> list[str]:
-    """Numbers shown in ``text``, normalised, ignoring dates, clock times and years."""
+    """Numbers shown in ``text``, normalised, ignoring dates, clock times and years.
+
+    Full-width digits count as digits, and Chinese numerals count when a unit makes them a
+    quantity (a percentage, a multiple or an amount of money)."""
+    text = text.translate(_FULL_WIDTH)
     stripped = _TIME.sub(" ", _DATE.sub(" ", text))
     found: list[str] = []
     for match in _NUMBER.finditer(stripped):
@@ -154,6 +204,10 @@ def numbers_in(text: str) -> list[str]:
         norm = _norm_number(token)
         if norm is not None:
             found.append(norm)
+    for match in _ZH_NUMBER.finditer(stripped):
+        value = _zh_value(match.group("pct") or match.group("num"))
+        if value is not None:
+            found.append(format(value.normalize(), "f"))
     return found
 
 
@@ -209,7 +263,10 @@ def _figure_numbers(question: Question) -> set[str]:
 
 
 def normalize_text(text: str) -> str:
-    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", text.lower()).split())
+    """``text`` for comparing two questions: letters and digits of any script, lower case,
+    punctuation and spacing dropped (spaces around Chinese characters too)."""
+    text = re.sub(r"[\W_]+", " ", unicodedata.normalize("NFKC", text).lower())
+    return " ".join(text_units(text))
 
 
 # --------------------------------------------------------------------------------------
@@ -234,20 +291,53 @@ _VAGUE_GROUP = re.compile(
 _NOT_A_GROUP = frozenset({"times", "ways", "reasons", "questions", "things", "aspects"})
 
 
+# The same in Chinese: "多个模型", "一些交易", "至少四个引擎", "若干规则".
+_ZH_COUNT = r"(?:\d+|[一二两三四五六七八九十]+)"
+_ZH_MEASURE = "个只笔条项家种类款组位支"
+_VAGUE_GROUP_ZH = re.compile(
+    r"(?P<lead>一些|某些|若干|许多|众多|不少|各种|各类|好几|"
+    rf"[多几数][{_ZH_MEASURE}]|至少\s*{_ZH_COUNT}\s*[{_ZH_MEASURE}])"
+    r"(?:的)?\s*(?P<noun>[\u4e00-\u9fff]{1,2})"
+)
+#: What follows "一些" or "多个" without naming a group of things the user has.
+_NOT_A_GROUP_ZH = (
+    "方面",
+    "原因",
+    "问题",
+    "方式",
+    "方法",
+    "事情",
+    "因素",
+    "情况",
+    "时候",
+    "地方",
+    "角度",
+    "可能",
+    "程度",
+    "时间",
+    "次",
+)
+
+
 def vague_groups(text: str) -> list[str]:
-    """Phrases that point at a group without naming its members ("at least four models")."""
+    """Phrases that point at a group without naming its members ("at least four models",
+    "多个模型")."""
     out: list[str] = []
     for m in _VAGUE_GROUP.finditer(text):
         if m.group("noun").lower() in _NOT_A_GROUP:
             continue
         out.append(" ".join(m.group(0).split()))
+    for m in _VAGUE_GROUP_ZH.finditer(text):
+        if m.group("noun").startswith(_NOT_A_GROUP_ZH):
+            continue
+        out.append("".join(m.group(0).split()))
     return out
 
 
 def _vagueness(q: Question) -> int:
     """How many specificity problems a question has (a rewrite must lower it)."""
     groups = vague_groups(q.text) + vague_groups(q.why_it_matters)
-    return len(groups) + (len(q.why_it_matters.split()) < MIN_EFFECT_WORDS)
+    return len(groups) + (word_count(q.why_it_matters) < MIN_EFFECT_WORDS)
 
 
 def specificity_problems(q: Question) -> list[str]:
@@ -257,7 +347,7 @@ def specificity_problems(q: Question) -> list[str]:
     if groups:
         listed = ", ".join(repr(g) for g in dict.fromkeys(groups))
         problems.append(f"names a group instead of its members: {listed}")
-    if len(q.why_it_matters.split()) < MIN_EFFECT_WORDS:
+    if word_count(q.why_it_matters) < MIN_EFFECT_WORDS:
         problems.append("does not say what the problem could cause, or to what")
     return problems
 

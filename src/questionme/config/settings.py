@@ -23,9 +23,11 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 
+from questionme.config.display import DisplaySettings
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.priorities import Priority, validate_priorities
 from questionme.config.secrets import SecretName, contains_known_secret, looks_like_secret
+from questionme.i18n import N_, list_sep, tr
 from questionme.schemas import QMModel
 
 if TYPE_CHECKING:
@@ -148,7 +150,7 @@ class BackupSettings(QMModel):
     def _outside_git(cls, value: Path | None) -> Path | None:
         if value is None:
             return None
-        return ensure_outside_git(value, "backup folder")
+        return ensure_outside_git(value, N_("backup folder"))
 
 
 class SandboxSettings(QMModel):
@@ -210,6 +212,8 @@ class Settings(QMModel):
     """What matters most to the user (data, trade decisions, budget, ...): a question touching
     one is shown at its ``min_severity`` or higher and says so. See
     :mod:`questionme.config.priorities`."""
+    display: DisplaySettings = Field(default_factory=DisplaySettings)
+    """Language, theme, font, text size and spacing: see :mod:`questionme.config.display`."""
     question_style: list[str] = Field(default_factory=list)
     """How the user wants questions written, in their own words (for example "Name the
     models and trades involved" or "Ask what a choice was meant to achieve"). Shown to the
@@ -289,7 +293,7 @@ class Settings(QMModel):
         if best is not None:
             return best[1]
         if self.default_model is None:
-            raise SettingsError("No model is configured. Run `questionme setup`.")
+            raise SettingsError(tr("No model is configured. Run `questionme setup`."))
         return self.default_model
 
     def source_policy(self, source: str) -> SourcePolicy:
@@ -312,16 +316,19 @@ def load_settings(base: Path | None = None) -> Settings:
     out of it: ``questionme setup`` reads the same file, so it cannot repair it in place.
     """
     path = settings_path(base)
-    fix = (
-        f"\nFix the file by hand, or move it aside (for example to {path.name}.broken) and "
-        "run `questionme setup` to write a new one."
+    fix = "\n" + tr(
+        "Fix the file by hand, or move it aside (for example to {name}) and run "
+        "`questionme setup` to write a new one.",
+        name=f"{path.name}.broken",
     )
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
     except (OSError, UnicodeDecodeError) as exc:
-        raise SettingsError(f"{path} could not be read ({type(exc).__name__}).{fix}") from exc
+        raise SettingsError(
+            tr("{path} could not be read ({error}).", path=path, error=type(exc).__name__) + fix
+        ) from exc
     try:
         return Settings.model_validate_json(raw)
     except ValidationError as exc:
@@ -333,14 +340,28 @@ def load_settings(base: Path | None = None) -> Settings:
             }
         )
         newer = (
-            f"\nThis version of QuestionMe ({_version()}) does not know "
-            f"{', '.join(repr(k) for k in unknown)}. If a guide told you to add "
-            f"{'it' if len(unknown) == 1 else 'them'}, it may describe a newer version than "
-            "yours: update QuestionMe (docs/install.md says how), or remove the setting."
+            "\n"
+            + tr(
+                N_(
+                    "This version of QuestionMe ({version}) does not know {keys}. If a guide told "
+                    "you to add it, it may describe a newer version than yours: update QuestionMe "
+                    "(docs/install.md says how), or remove the setting."
+                )
+                if len(unknown) == 1
+                else N_(
+                    "This version of QuestionMe ({version}) does not know {keys}. If a guide told "
+                    "you to add them, it may describe a newer version than yours: update "
+                    "QuestionMe (docs/install.md says how), or remove the setting."
+                ),
+                version=_version(),
+                keys=list_sep().join(repr(k) for k in unknown),
+            )
             if unknown
             else ""
         )
-        raise SettingsError(f"{path} is not valid QuestionMe settings:\n{exc}{newer}{fix}") from exc
+        raise SettingsError(
+            tr("{path} is not valid QuestionMe settings:", path=path) + f"\n{exc}{newer}{fix}"
+        ) from exc
 
 
 def _version() -> str:
@@ -349,7 +370,7 @@ def _version() -> str:
     try:
         return version("questionme")
     except PackageNotFoundError:
-        return "unknown version"
+        return tr("unknown version")
 
 
 def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None) -> str:
@@ -357,8 +378,10 @@ def check_no_secrets(settings: Settings, known_secrets: list[str] | None = None)
     text = settings.model_dump_json(indent=2)
     if contains_known_secret(text, known_secrets or []) or looks_like_secret(text):
         raise SettingsError(
-            "Refusing to save settings: a value looks like a key or token. Keys go in the "
-            "keychain (`questionme setup`) or an environment variable, never in settings."
+            tr(
+                "Refusing to save settings: a value looks like a key or token. Keys go in the "
+                "keychain (`questionme setup`) or an environment variable, never in settings."
+            )
         )
     return text
 
@@ -368,7 +391,7 @@ def save_settings(
 ) -> Path:
     """Write settings atomically, readable only by this user. Refuses key-like values."""
     text = check_no_secrets(settings, known_secrets)
-    folder = ensure_outside_git(base if base is not None else data_dir(), "settings folder")
+    folder = ensure_outside_git(base if base is not None else data_dir(), N_("settings folder"))
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / SETTINGS_FILENAME
     fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=folder)

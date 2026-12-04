@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from questionme.i18n import item_sep, labelled, tr
 from questionme.memory.problems import ProblemError, log_problem
 from questionme.review.service import record_decision, resolve_target
 from questionme.review.untrusted import clean
@@ -71,8 +72,8 @@ def _facts_text(facts: dict[str, Any]) -> str:
     for key, value in facts.items():
         if value is None or value == "":
             continue
-        parts.append(f"{key.replace('_', ' ')}: {clean(str(value), 200)}")
-    return "; ".join(parts)
+        parts.append(labelled(tr(key.replace("_", " ")), clean(str(value), 200)))
+    return item_sep().join(parts)
 
 
 def _related_targets(ctx: JobContext, locators: list[str]) -> list[Target]:
@@ -107,8 +108,10 @@ def handle(
     when = outcome.closed_at or ctx.now
     when = min(when, utcnow())
     result_txt = (
-        f" closed {outcome.result_pct:+.1f}%" if outcome.result_pct is not None else ""
-    ) + (f", marked {outcome.verdict}" if outcome.verdict else "")
+        tr(" closed {pct}", pct=f"{outcome.result_pct:+.1f}%")
+        if outcome.result_pct is not None
+        else ""
+    ) + (tr(", marked {verdict}", verdict=outcome.verdict) if outcome.verdict else "")
     summary = f"{outcome.title}{result_txt}"
     facts = _facts_text(outcome.facts)
     decision, decision_target = record_decision(
@@ -157,7 +160,9 @@ def handle(
             problem_id = problem.id
             ctx.problem_ids.append(problem.id)
         except ProblemError as exc:
-            ctx.note(f"could not log a problem for {outcome.title}: {exc}")
+            ctx.note(
+                tr("could not log a problem for {title}: {error}", title=outcome.title, error=exc)
+            )
 
     # Recorded: never record this outcome again, even if queueing its review fails below.
     done.append(outcome.key)
@@ -165,11 +170,15 @@ def handle(
 
     review_id = None
     if review:
-        angle = (
-            f"Postmortem of {outcome.title}{result_txt}. Facts from the source: {facts}. "
-            f"Earlier questions on this name before it closed: {asked} ({answered} answered). "
-            "Question what was assumed at entry, what the outcome shows about that, and what "
-            "should be checked before the next similar trade."
+        angle = tr(
+            "Postmortem of {title}. Facts from the source: {facts}. Earlier questions on this "
+            "name before it closed: {asked} ({answered} answered). Question what was assumed at "
+            "entry, what the outcome shows about that, and what should be checked before the "
+            "next similar trade.",
+            title=summary,
+            facts=facts,
+            asked=asked,
+            answered=answered,
         )
         queued = ctx.queue_review(
             decision_target, depth=ReviewDepth.QUICK, angle=angle[:2000], max_questions=3
@@ -180,13 +189,12 @@ def handle(
     if problem_id:
         problem = ctx.store.problems.require(problem_id)
         n = len(problem.suggested_question_ids)
-        line += (
-            f". Logged as problem {problem_id}"
-            + (f"; {n} earlier question(s) may have named it" if n else "")
-            + f": confirm with `questionme problem show {problem_id}`"
-        )
+        line += tr(". Logged as problem {id}", id=problem_id)
+        if n:
+            line += tr("; {count} earlier question(s) may have named it", count=n)
+        line += tr(": confirm with `questionme problem show {id}`", id=problem_id)
     if review_id:
-        line += f". Postmortem review {review_id} queued"
+        line += tr(". Postmortem review {id} queued", id=review_id)
     return PostmortemResult(line=line, review_id=review_id, problem_id=problem_id)
 
 

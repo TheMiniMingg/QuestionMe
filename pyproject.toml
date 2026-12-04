@@ -84,6 +84,10 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 # Table and column names come from fixed TableSpecs and are checked against an allowlist;
 # every value is a bound parameter.
 "src/questionme/store/sqlite.py" = ["S608"]
+# Chinese text uses full-width punctuation (，。：（）) on purpose.
+"src/questionme/i18n/**" = ["RUF001", "RUF002", "RUF003"]
+"tests/i18n/**" = ["RUF001", "RUF002", "RUF003"]
+"tests/review/test_chinese_questions.py" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pyright]
 include = ["src", "tests"]

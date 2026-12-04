@@ -7,6 +7,7 @@ read from Mingstreet. A check that is not OK names the one command that fixes it
 from __future__ import annotations
 
 import plistlib
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -14,6 +15,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+
+from questionme.i18n import N_, item_sep, labelled, list_sep, tr, trc
 
 State = Literal["ok", "warn", "fail", "off"]
 
@@ -28,8 +31,24 @@ class Check:
     fix: str | None = None
 
     def line(self) -> str:
-        text = f"{MARK[self.state]} {self.name}: {self.detail}"
+        text = f"{MARK[self.state]} {labelled(trc('doctor', self.name), self.detail)}"
         return f"{text}\n    → {self.fix}" if self.fix else text
+
+
+#: Check names, translated when shown (``Check.name`` stays English for scripts and tests).
+NAMES = (
+    N_("Data folder"),
+    N_("Model"),
+    N_("Model key"),
+    N_("Reviews"),
+    N_("Exams"),
+    N_("Mingstreet"),
+    N_("Claude"),
+    N_("Scheduler"),
+    N_("Notifications"),
+    N_("Waiting for you"),
+    N_("Watching"),
+)
 
 
 @dataclass
@@ -67,7 +86,9 @@ def run_checks(ctx: Context | None = None) -> list[Check]:
         try:
             found = check(ctx)
         except Exception as exc:  # a broken check must not hide the others
-            found = Check(check.__name__.strip("_"), "warn", f"could not check: {exc}")
+            found = Check(
+                check.__name__.strip("_"), "warn", tr("could not check: {error}", error=exc)
+            )
         if found is not None:
             out.append(found)
     return out
@@ -92,9 +113,11 @@ def _data_folder(ctx: Context) -> Check:
     try:
         folder = ctx.base or data_dir()
     except UnsafeLocationError as exc:
-        return Check("Data folder", "fail", str(exc), "set QUESTIONME_DATA_DIR outside any repo")
+        return Check(
+            "Data folder", "fail", str(exc), tr("set QUESTIONME_DATA_DIR outside any repo")
+        )
     ctx.base = folder
-    return Check("Data folder", "ok", f"{folder} (outside every git repository)")
+    return Check("Data folder", "ok", tr("{folder} (outside every git repository)", folder=folder))
 
 
 def _settings(ctx: Context) -> Any:
@@ -122,12 +145,12 @@ def _model(ctx: Context) -> Check:
         return Check("Model", "fail", str(exc), "questionme setup")
     choice = settings.default_model
     if choice is None:
-        return Check("Model", "fail", "no model chosen yet", "questionme setup")
+        return Check("Model", "fail", tr("no model chosen yet"), "questionme setup")
     if choice.provider is ProviderKind.MOCK:
         return Check(
             "Model",
             "warn",
-            "mock (for tests and demos: it asks nothing useful)",
+            tr("mock (for tests and demos: it asks nothing useful)"),
             "questionme setup --provider anthropic",
         )
     return Check("Model", "ok", f"{choice.provider.value} / {choice.model}")
@@ -151,34 +174,55 @@ def _model_key(ctx: Context) -> Check | None:
                 return Check(
                     "Model key",
                     "fail",
-                    f"none stored, and {host} is not on this computer, so it most likely needs one",
+                    tr(
+                        "none stored, and {host} is not on this computer, so it most likely "
+                        "needs one",
+                        host=host,
+                    ),
                     "questionme setup --replace-key",
                 )
             return Check(
-                "Model key", "ok", "none stored (a server on this computer usually needs none)"
+                "Model key",
+                "ok",
+                tr("none stored (a server on this computer usually needs none)"),
             )
         optional = choice.provider.value == "anthropic"
         return Check(
             "Model key",
             "warn" if optional else "fail",
-            "none stored" + (" (fine if you signed in with `ant auth login`)" if optional else ""),
+            tr("none stored")
+            + (tr(" (fine if you signed in with `ant auth login`)") if optional else ""),
             None if optional else "questionme setup --replace-key",
         )
     if found.source is SecretSource.ENV and _secrets(ctx).in_keychain(name):
         return Check(
             "Model key",
             "ok",
-            f"in the system keychain (your {found.where} is used first where it is set)",
+            tr(
+                "in the system keychain (your {where} is used first where it is set)",
+                where=found.where,
+            ),
         )
     if found.source is SecretSource.ENV:
         return Check(
             "Model key",
             "warn",
-            f"only in {found.where}: background reviews and Claude's apps start without "
-            "your shell's environment, so they cannot see it",
+            tr(
+                "only in {where}: background reviews and Claude's apps start without "
+                "your shell's environment, so they cannot see it",
+                where=found.where,
+            ),
             f'echo "${found.env_var}" | questionme setup --key-stdin',
         )
-    return Check("Model key", "ok", "in the system keychain")
+    return Check("Model key", "ok", tr("in the system keychain"))
+
+
+def _first_sentence(text: str) -> str:
+    """The first sentence of a message, in English (". ") or Chinese ("。")."""
+    match = re.match(r"(.+?(?:\.(?= )|。))", text, re.DOTALL)
+    if match:
+        return match.group(1)
+    return text if text.endswith((".", "。")) else text + "."
 
 
 def _hosted(base_url: object) -> str | None:
@@ -203,8 +247,8 @@ def _reviews(ctx: Context) -> Check:
     try:
         get_engine_factory()
     except EngineUnavailableError as exc:
-        return Check("Reviews", "fail", str(exc).split(". ")[0] + ".", "questionme setup")
-    return Check("Reviews", "ok", "can run")
+        return Check("Reviews", "fail", _first_sentence(str(exc)), "questionme setup")
+    return Check("Reviews", "ok", tr("can run"))
 
 
 def _exams(ctx: Context) -> Check | None:
@@ -231,18 +275,23 @@ def _exams(ctx: Context) -> Check | None:
         return Check(
             "Exams",
             "warn",
-            f"your model took {len({r.domain for r in mine})} exam(s) so far and passed none "
-            "(or took them on an earlier version of the exam), so reviews skip every domain; "
-            "`questionme exams` shows the scores, and the end of "
-            "`questionme exams run` says when the answers could not be read",
-            "questionme exams run (fresh questions), or a stronger model: questionme setup",
+            tr(
+                "your model took {count} exam(s) so far and passed none (or took them on an "
+                "earlier version of the exam), so reviews skip every domain; `questionme exams` "
+                "shows the scores, and the end of `questionme exams run` says when the answers "
+                "could not be read",
+                count=len({r.domain for r in mine}),
+            ),
+            tr("questionme exams run (fresh questions), or a stronger model: questionme setup"),
         )
     if not passed:
         return Check(
             "Exams",
             "warn",
-            "your model has passed no domain's exam yet, and reviews skip every domain "
-            "until it does (the coverage line lists what was skipped)",
+            tr(
+                "your model has passed no domain's exam yet, and reviews skip every domain "
+                "until it does (the coverage line lists what was skipped)"
+            ),
             "questionme exams run",
         )
     examined = _exam_domains()
@@ -250,11 +299,19 @@ def _exams(ctx: Context) -> Check | None:
         return Check(
             "Exams",
             "ok",
-            f"{len(passed & examined)} of {len(examined)} domains switched on; reviews skip "
-            "the rest (`questionme exams` shows each; `questionme exams run` takes the ones "
-            "not passed)",
+            tr(
+                "{passed} of {total} domains switched on; reviews skip the rest "
+                "(`questionme exams` shows each; `questionme exams run` takes the ones "
+                "not passed)",
+                passed=len(passed & examined),
+                total=len(examined),
+            ),
         )
-    return Check("Exams", "ok", f"{len(passed)} domain(s) switched on (`questionme exams`)")
+    return Check(
+        "Exams",
+        "ok",
+        tr("{count} domain(s) switched on (`questionme exams`)", count=len(passed)),
+    )
 
 
 def _exam_domains() -> set[Any]:
@@ -278,22 +335,30 @@ def _mingstreet(ctx: Context) -> Check:
         return Check(
             "Mingstreet",
             "off",
-            "this version cannot keep connectors in settings yet; scheduled sweeps and "
-            "Top Picks follow-ups are off",
+            tr(
+                "this version cannot keep connectors in settings yet; scheduled sweeps and "
+                "Top Picks follow-ups are off"
+            ),
         )
     cfg = mingstreet.current(settings)
     if cfg is None:
         return Check(
             "Mingstreet",
             "off",
-            "not connected: scheduled sweeps and Top Picks follow-ups are off",
-            "questionme setup --mingstreet-url <its MCP address>",
+            tr("not connected: scheduled sweeps and Top Picks follow-ups are off"),
+            tr("questionme setup --mingstreet-url <its MCP address>"),
         )
     host = cfg.url or cfg.command or "?"
     if not mingstreet.signed_in(cfg):
-        return Check("Mingstreet", "fail", f"{host}: not signed in", "questionme setup")
+        return Check(
+            "Mingstreet", "fail", tr("{host}: not signed in", host=host), "questionme setup"
+        )
     if not ctx.online:
-        return Check("Mingstreet", "ok", f"{host}, signed in (`questionme doctor --online` reads)")
+        return Check(
+            "Mingstreet",
+            "ok",
+            tr("{host}, signed in (`questionme doctor --online` reads)", host=host),
+        )
     try:
         status = asyncio.run(mingstreet.check(cfg))
     except Exception as exc:
@@ -311,20 +376,22 @@ def _watching(ctx: Context) -> Check:
     settings = _settings(ctx)
     parts: list[str] = []
     if mingstreet.supported(settings) and mingstreet.current(settings) is not None:
-        parts.append("Mingstreet (sweeps and Top Picks follow-ups)")
+        parts.append(tr("Mingstreet (sweeps and Top Picks follow-ups)"))
     with Store.open(ctx.base) as store:
         names = [t.short_name for t, _ in watched(store)]
     if names:
-        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
-        parts.append(f"{len(names)} watched: {shown}")
+        shown = list_sep().join(names[:3])
+        if len(names) > 3:
+            shown = tr("{items} and {count} more", items=shown, count=len(names) - 3)
+        parts.append(tr("{count} watched: {names}", count=len(names), names=shown))
     if not parts:
         return Check(
             "Watching",
             "off",
-            "nothing, so it reviews only what you ask it to",
-            "questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)",
+            tr("nothing, so it reviews only what you ask it to"),
+            tr("questionme watch <folder, repo or URL> (or connect Mingstreet: questionme setup)"),
         )
-    return Check("Watching", "ok", "; ".join(parts))
+    return Check("Watching", "ok", item_sep().join(parts))
 
 
 def _claude(ctx: Context) -> Check:
@@ -339,26 +406,31 @@ def _claude(ctx: Context) -> Check:
     where: list[str] = []
     stale: list[str] = []
     if in_code:
-        (where if argv in (None, want) else stale).append("Claude Code")
+        (where if argv in (None, want) else stale).append(N_("Claude Code"))
     if in_desktop:
-        where.append("the Claude desktop app")
+        where.append(N_("the Claude desktop app"))
     elif desktop_installed and claude.desktop_mentions(
         claude.desktop_config_path(ctx.home, ctx.platform)
     ):
-        stale.append("the Claude desktop app")
+        stale.append(N_("the Claude desktop app"))
     if stale:
         return Check(
             "Claude",
             "warn",
-            f"{' and '.join(stale)} start(s) a different QuestionMe install",
+            tr(
+                "{apps} start(s) a different QuestionMe install",
+                apps=tr(" and ").join(tr(x) for x in stale),
+            ),
             "questionme setup",
         )
     if where:
-        return Check("Claude", "ok", "added to " + " and ".join(where))
+        return Check(
+            "Claude", "ok", tr("added to {apps}", apps=tr(" and ").join(tr(x) for x in where))
+        )
     return Check(
         "Claude",
         "warn",
-        "QuestionMe is not added to Claude, so you cannot ask for reviews or answer there",
+        tr("QuestionMe is not added to Claude, so you cannot ask for reviews or answer there"),
         "questionme setup",
     )
 
@@ -375,8 +447,8 @@ def _scheduler(ctx: Context) -> Check:
         return Check(
             "Scheduler",
             "warn",
-            "not installed: no morning digest, no follow-ups",
-            "questionme setup (or `questionme schedule install`)",
+            tr("not installed: no morning digest, no follow-ups"),
+            tr("questionme setup (or `questionme schedule install`)"),
         )
     if ctx.platform == "darwin":
         try:
@@ -388,7 +460,7 @@ def _scheduler(ctx: Context) -> Check:
             return Check(
                 "Scheduler",
                 "fail",
-                f"installed, but it runs {python}, which no longer exists",
+                tr("installed, but it runs {python}, which no longer exists", python=python),
                 "questionme schedule install",
             )
     now = ctx.now or utcnow()
@@ -400,8 +472,8 @@ def _scheduler(ctx: Context) -> Check:
         return Check(
             "Scheduler",
             "warn",
-            f"installed, but {agent} has not loaded it, so it does not run",
-            "questionme schedule install (it shows why it could not load)",
+            tr("installed, but {agent} has not loaded it, so it does not run", agent=agent),
+            tr("questionme schedule install (it shows why it could not load)"),
         )
     if not last:
         try:
@@ -414,19 +486,24 @@ def _scheduler(ctx: Context) -> Check:
             return Check(
                 "Scheduler",
                 "warn",
-                f"installed {_ago(age)} but has never run, so it is probably not loaded",
+                tr(
+                    "installed {ago} but has never run, so it is probably not loaded",
+                    ago=_ago(age),
+                ),
                 "questionme schedule install",
             )
-        return Check("Scheduler", "warn", "installed, has not run yet (it runs every 5 minutes)")
+        return Check(
+            "Scheduler", "warn", tr("installed, has not run yet (it runs every 5 minutes)")
+        )
     when = datetime.fromisoformat(last)
     if now - when > TICK_LATE:
         return Check(
             "Scheduler",
             "warn",
-            f"installed, last ran {_ago(now - when)} (asleep, or not loaded)",
+            tr("installed, last ran {ago} (asleep, or not loaded)", ago=_ago(now - when)),
             "questionme schedule install",
         )
-    return Check("Scheduler", "ok", f"running, last ran {_ago(now - when)}")
+    return Check("Scheduler", "ok", tr("running, last ran {ago}", ago=_ago(now - when)))
 
 
 def _notifications(ctx: Context) -> Check:
@@ -435,16 +512,24 @@ def _notifications(ctx: Context) -> Check:
     settings = load_schedule_settings(ctx.base)
     n = settings.notifications
     if not n.desktop:
-        return Check("Notifications", "off", "desktop notifications are off (files only)")
-    quiet = f", quiet {n.quiet_start} to {n.quiet_end}" if n.quiet_start and n.quiet_end else ""
+        return Check("Notifications", "off", tr("desktop notifications are off (files only)"))
+    quiet = (
+        tr(", quiet {start} to {end}", start=n.quiet_start, end=n.quiet_end)
+        if n.quiet_start and n.quiet_end
+        else ""
+    )
     if ctx.platform == "darwin" and shutil.which("terminal-notifier") is None:
         return Check(
             "Notifications",
             "warn",
-            f"on{quiet}; clicking one opens nothing",
-            "brew install terminal-notifier (a click then opens your questions)",
+            tr("on{quiet}; clicking one opens nothing", quiet=quiet),
+            tr("brew install terminal-notifier (a click then opens your questions)"),
         )
-    return Check("Notifications", "ok", f"on{quiet}; only critical items and follow-ups pop up")
+    return Check(
+        "Notifications",
+        "ok",
+        tr("on{quiet}; only critical items and follow-ups pop up", quiet=quiet),
+    )
 
 
 def _waiting(ctx: Context) -> Check:
@@ -456,8 +541,8 @@ def _waiting(ctx: Context) -> Check:
         open_q = store.questions.count(status=QuestionStatus.OPEN.value)
         proposals = len(pending_proposals(store))
     if not open_q and not proposals:
-        return Check("Waiting for you", "ok", "nothing")
-    parts = [f"{open_q} open question(s)"]
+        return Check("Waiting for you", "ok", tr("nothing"))
+    parts = [tr("{count} open question(s)", count=open_q)]
     if proposals:
-        parts.append(f"{proposals} answer(s) Claude proposed for you to confirm")
-    return Check("Waiting for you", "ok", ", ".join(parts), "questionme open")
+        parts.append(tr("{count} answer(s) Claude proposed for you to confirm", count=proposals))
+    return Check("Waiting for you", "ok", list_sep().join(parts), "questionme open")

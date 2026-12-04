@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import item_sep, tr
 from questionme.present import style
 from questionme.present.data import (
     DataSources,
@@ -188,33 +189,41 @@ class WorkedExampleHandler(FormatHandler):
 
     def describe(self, spec: Any) -> str:
         s: WorkedSpec = spec
-        kind = (
-            "Worked example from the tested calculation" if s.calculated else "Worked example from"
-        )
-        lines = [f"{kind} {s.source}."]
+        lines = [
+            tr("Worked example from the tested calculation {source}.", source=s.source)
+            if s.calculated
+            else tr("Worked example from {source}.", source=s.source)
+        ]
         if s.inputs:
-            lines.append(
-                "Inputs: " + "; ".join(f"{i.key} = {_fmt(i.value)}" for i in s.inputs) + "."
-            )
+            items = item_sep().join(f"{i.key} = {_fmt(i.value)}" for i in s.inputs)
+            lines.append(tr("Inputs: {items}.", items=items))
         if s.outputs:
-            lines.append(
-                "Outputs: "
-                + "; ".join(
-                    f"{'>> ' if o.marked else ''}{o.key} = {_fmt(o.value)}" for o in s.outputs
-                )
-                + "."
+            items = item_sep().join(
+                f"{'>> ' if o.marked else ''}{o.key} = {_fmt(o.value)}" for o in s.outputs
             )
+            lines.append(tr("Outputs: {items}.", items=items))
         if s.grid:
             g = s.grid
             lines.append(
-                f"Grid of {len(g.cells)} {g.row_label or 'rows'} by "
-                f"{len(g.cells[0])} {g.column_label or 'columns'}."
+                tr(
+                    "Grid of {rows} {row_label} by {columns} {column_label}.",
+                    rows=len(g.cells),
+                    row_label=g.row_label or tr("rows"),
+                    columns=len(g.cells[0]),
+                    column_label=g.column_label or tr("columns"),
+                )
             )
             for r, c in g.marked:
                 lines.append(
-                    f"Marked cell: {g.row_label or 'row'} {_fmt(g.row_values[r])}, "
-                    f"{g.column_label or 'column'} {_fmt(g.column_values[c])} = "
-                    f"{_fmt(g.cells[r][c])}."
+                    tr(
+                        "Marked cell: {row_label} {row_value}, {column_label} {column_value} = "
+                        "{value}.",
+                        row_label=g.row_label or tr("row"),
+                        row_value=_fmt(g.row_values[r]),
+                        column_label=g.column_label or tr("column"),
+                        column_value=_fmt(g.column_values[c]),
+                        value=_fmt(g.cells[r][c]),
+                    )
                 )
         return "\n".join(lines)
 
