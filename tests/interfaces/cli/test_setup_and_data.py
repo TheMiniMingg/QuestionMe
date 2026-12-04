@@ -410,3 +410,34 @@ def test_interactive_setup_asks_for_a_missing_price(
         1.25,
         10,
     )
+
+
+def test_setup_says_where_the_sec_contact_came_from(
+    keyring: MemoryKeyring, isolated_data_dir: Path
+) -> None:
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check", "--no-mingstreet")
+    assert out.exit_code == 0, out.output
+    assert "SEC contact: Git Name <git@example.com>, from your git settings" in out.output
+    # Once saved it is the user's own setting, not git's: no notice on the next run.
+    out = invoke("setup", "--yes", "--no-check", "--no-mingstreet")
+    assert "from your git settings" not in out.output
+
+
+def test_a_new_mingstreet_address_drops_the_old_sign_in(
+    keyring: MemoryKeyring, isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old server's token must never be sent to a new address (focused audit)."""
+    from questionme.onboarding import mingstreet as ms
+
+    old, new = "https://fake-mingstreet.example/mcp", "https://other-mingstreet.example/mcp"
+    forgotten: list[str | None] = []
+    monkeypatch.setattr(ms, "forget_sign_in", lambda cfg: forgotten.append(cfg.url))
+    out = invoke("setup", "--yes", "--provider", "mock", "--no-check", "--mingstreet-url", old)
+    assert out.exit_code == 0, out.output
+    assert forgotten == []
+    out = invoke("setup", "--yes", "--no-check", "--mingstreet-url", old + "/")
+    assert forgotten == []  # the same address
+    out = invoke("setup", "--yes", "--no-check", "--mingstreet-url", new)
+    assert out.exit_code == 0, out.output
+    assert forgotten == [new]
+    assert "needs one browser sign-in" in out.output

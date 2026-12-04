@@ -294,3 +294,25 @@ def test_finra_short_interest_html_is_refused() -> None:
 
     with pytest.raises(ConnectorError, match="not a short-interest file"):
         run(go())
+
+
+def test_fred_refusing_a_keyless_download_says_a_free_key_fixes_it() -> None:
+    """Since about mid-2026 FRED answers some keyless CSV downloads with 403."""
+
+    async def go() -> None:
+        async with FredConnector(**kw(FakeGraph(status=403))) as c:
+            await c.fetch("fred:QMTEST")
+
+    with pytest.raises(ConnectorError, match=r"without a key \(HTTP 403\).*setup --more-keys"):
+        run(go())
+
+
+def test_fred_maintenance_page_with_200_is_not_read_as_data() -> None:
+    page = "<!DOCTYPE html><html><title>Site Maintenance</title></html>"
+
+    async def go() -> None:
+        async with FredConnector(**kw(FakeGraph(body=page))) as c:
+            await c.fetch("fred:QMTEST")
+
+    with pytest.raises(ConnectorError, match=r"maintenance.*web page"):
+        run(go())

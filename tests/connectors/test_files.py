@@ -54,6 +54,33 @@ def test_secrets_and_internals_are_refused(tree: Path, name: str) -> None:
         asyncio.run(conn.fetch(file_locator(tree / name)))
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "token.json",
+        ".pgpass",
+        ".htpasswd",
+        "kubeconfig",
+        "prod.tfstate",
+        "terraform.tfstate.backup",
+        "prod.tfvars",
+        "office.ovpn",
+        "AuthKey_FAKE.p8",
+        "putty.ppk",
+    ],
+)
+def test_token_and_password_files_under_plain_names_are_refused(tmp_path: Path, name: str) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / name).write_text("placeholder\n")
+    (root / "notes.md").write_text("ok\n")
+    conn = FilesConnector([root])
+    with pytest.raises(AccessDeniedError):
+        asyncio.run(conn.fetch(file_locator(root / name)))
+    listed = {r.title for r in asyncio.run(conn.list_items(file_locator(root)))}
+    assert listed == {"notes.md"}
+
+
 def test_paths_outside_the_roots_are_refused_including_dotdot(tree: Path) -> None:
     conn = FilesConnector([tree])
     with pytest.raises(AccessDeniedError):

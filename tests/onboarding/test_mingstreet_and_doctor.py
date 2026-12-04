@@ -53,6 +53,17 @@ def test_the_address_is_found_in_claude_code_not_asked_for() -> None:
     assert mingstreet.detect_url(claude="claude", run=lister(LIST_OUTPUT, code=1)) is None
 
 
+def test_a_server_named_mingstreet_wins_over_one_that_only_mentions_it() -> None:
+    listed = """Checking MCP server health...
+
+mingstreet-dev: https://dev.fake-other.example/mcp - ✓ Connected
+notes: https://fake-notes.example/mingstreet/mcp - ✓ Connected
+claude.ai Mingstreet: https://fake-mingstreet.example/mcp - ✓ Connected
+"""
+    url = mingstreet.detect_url(claude="claude", run=lister(listed))
+    assert url == "https://fake-mingstreet.example/mcp"
+
+
 def test_setup_adds_mingstreet_with_oauth_and_the_read_preset() -> None:
     s = mingstreet.with_mingstreet(WithConnectors(), "https://fake-mingstreet.example/mcp")
     cfg = mingstreet.current(s)

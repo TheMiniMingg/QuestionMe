@@ -33,7 +33,7 @@ from questionme.review.base import ReviewContext, Verdict
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.loop import DefaultClarifier
-from questionme.review.tools import ToolBox, item_text
+from questionme.review.tools import ToolBox, evidence_excerpt, item_text
 from questionme.review.untrusted import clean, quote, quote_json
 from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
@@ -132,12 +132,16 @@ def hypothesis_view(h: Hypothesis) -> dict[str, JSONValue]:
 def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str:
     parts: list[str] = []
     for ev in evidence:
-        head = {
+        head: dict[str, object] = {
             "evidence_id": ev.id,
             "summary": ev.summary,
             "status": ev.status.value,
             "verified_by_tool": ev.verification is not None,
         }
+        # How old the data is, as each source states it, so a stale feed reads as stale.
+        dated = {src.locator: src.as_of.isoformat() for src in ev.sources if src.as_of is not None}
+        if dated:
+            head["data_as_of"] = dated
         # Summaries name fetched locators (file names in a diff, listed items) and connector
         # errors, so the record is quoted as data like the excerpts.
         parts.append(quote_json(head, source=f"evidence {ev.id}", limit=limit_chars + 500))
@@ -260,7 +264,7 @@ class ModelFramer:
             text = item_text(item)
             src = item.source.model_copy(
                 update={
-                    "excerpt": text[:1500] if text else None,
+                    "excerpt": evidence_excerpt(item, text) if text else None,
                     "content_hash": item.source.content_hash or content_hash(text),
                 }
             )

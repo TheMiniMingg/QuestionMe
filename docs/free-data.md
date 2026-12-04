@@ -12,8 +12,12 @@ This page covers the six added in roadmap step 6.
 **No sign-ups needed.** Every source except BEA works without a key or account, and setup
 does not ask for any. FRED reads its public CSV, BLS uses its keyless API version, and FINRA
 reads its public short-volume and short-interest files. SEC EDGAR needs only a contact name
-and email, which setup fills in from git. Keys are optional and only raise limits or add
-datasets (FRED vintages and metadata, FINRA's query API, BEA's own tables).
+and email, which setup fills in from git and shows you (both travel with every EDGAR
+request, as the SEC asks). Keys are optional and only raise limits or add
+datasets (FRED vintages and metadata, FINRA's query API, BEA's own tables). One exception
+in practice: FRED's keyless CSV download has been refused for some series since about
+mid-2026, so if FRED reads fail, the free FRED key is the fix (see
+[calc.md](calc.md#fred-and-alfred)).
 
 | Source | Locator prefix | Needs | Hosts contacted |
 | --- | --- | --- | --- |
