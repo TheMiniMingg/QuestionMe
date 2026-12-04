@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from typer.testing import CliRunner
@@ -161,7 +162,8 @@ def test_a_number_says_why_it_names_no_question(factory) -> None:
     def error(*args: str) -> str:
         result = cli(*args)
         assert result.exit_code != 0
-        return " ".join(result.output.replace("│", " ").split())  # unwrap the error box
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)  # colour, as on GitHub Actions
+        return " ".join(plain.replace("│", " ").split())  # unwrap the error box
 
     assert "run `questionme questions` first" in error("respond", "1", "up")
     assert "No questions." in cli("questions").output
