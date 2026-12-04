@@ -8,14 +8,13 @@ Everything below runs on your own machine. macOS first; Linux works too.
 
 ## 1. Install and set up
 
-Requires [uv](https://docs.astral.sh/uv/).
-
 ```sh
-uv tool install git+https://github.com/TheMiniMingg/QuestionMe   # or: clone, then `uv sync`
-questionme setup
+curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/install.sh | sh
 ```
 
-(From a clone, run commands as `uv run questionme ...`.)
+That installs QuestionMe (and uv, if you don't have it) and then runs `questionme setup`.
+Other ways to install, Windows (WSL) and troubleshooting are in [install.md](install.md).
+From a clone, run `uv sync` and then commands as `uv run questionme ...`.
 
 `questionme setup` is the only setup command. It asks only for what it cannot find out
 itself, usually just your model key, and then:

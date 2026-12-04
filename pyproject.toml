@@ -7,6 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "QuestionMe contributors" }]
+keywords = ["review", "questions", "blind spots", "finance", "trading", "mcp", "llm"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -32,6 +33,13 @@ dependencies = [
     "httpx>=0.27",
     "matplotlib>=3.9",
 ]
+
+[project.urls]
+Homepage = "https://github.com/TheMiniMingg/QuestionMe"
+Documentation = "https://github.com/TheMiniMingg/QuestionMe#readme"
+Install = "https://github.com/TheMiniMingg/QuestionMe/blob/main/docs/install.md"
+Source = "https://github.com/TheMiniMingg/QuestionMe"
+Issues = "https://github.com/TheMiniMingg/QuestionMe/issues"
 
 [project.scripts]
 questionme = "questionme.interfaces.cli.app:main"
