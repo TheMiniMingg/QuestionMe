@@ -25,8 +25,8 @@ description = "Recent realised volatility divided by the volatility used when th
 [investigate]
 steps = [
   "Find the volatility used when the size was set.",
-  "Forecast current volatility with realised volatility and a GARCH model.",
-  "Compute the ratio and the risk the position now carries.",
+  "Compute recent realised volatility with the sizing volatility passed as vol_in_use, so the ratio comes out directly, and check it against a GARCH forecast.",
+  "State the risk the position now carries at that ratio.",
 ]
 calcs = ["realised_volatility", "garch_forecast"]
 
