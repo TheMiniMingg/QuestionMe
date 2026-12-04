@@ -69,6 +69,8 @@ dates either.
   passed exam results are copied in from `exams_from`, so the competence gate still applies.
 - **The moment is stated.** The review's angle and the case document say to treat the moment
   as now and that later data is unavailable.
+- **No model-written code unless you ask.** Model-written calculations are offered only when
+  `ReplaySetup.sandbox` is set; such code could read the real clock.
 
 Two things a replay cannot close off, so reports should be read with them in mind:
 
@@ -85,11 +87,12 @@ Two things a replay cannot close off, so reports should be read with them in min
 from questionme.replay import ReplayInput, ReplaySetup, run_replay
 
 setup = ReplaySetup(
-    provider=provider, model="claude-...",   # or MockProvider() for an offline dry run
-    connectors=[mingstreet_connector],      # live, or a RecordedConnector
+    provider=provider,  # MockProvider() for an offline dry run
+    model="your-model",
+    connectors=[mingstreet_connector],  # live, or a RecordedConnector
     rules=MY_RULES,
     packs=load_packs(),
-    exams_from=user_store,                  # copy passed exams; the gate still applies
+    exams_from=user_store,  # copy passed exams; the gate still applies
 )
 run = await run_replay(case.input, setup)
 ```

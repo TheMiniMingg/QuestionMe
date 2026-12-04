@@ -237,13 +237,32 @@ def test_without_passed_exams_the_competence_gate_still_applies() -> None:
     assert run.questions == [], "no domain is switched on without a passed exam"
 
 
-def test_unwrapped_sources_are_not_available_to_a_replay() -> None:
-    """Only the connectors given to the setup are used, and each is wrapped."""
-    provider = ScriptedProvider(handlers([]))
-    run = asyncio.run(run_replay(case_input(starting_reads=[]), setup_for(provider, [])))
-    assert run.reads == []
-    seen = everything_the_model_saw(provider)
-    assert "no connector can read" in seen or PLANT not in seen
+def test_unwrapped_sources_are_not_available_to_a_replay(tmp_path: Any) -> None:
+    """Only the connectors given to the setup are used, and each is wrapped: a web page or a
+    file the model asks for has no connector at all."""
+    h = handlers([])
+
+    def investigate(r: ModelRequest) -> Mapping[str, Any]:
+        locs = ["https://example.com/news", "file:/tmp/notes.md", call("get_journal")]
+        return {"calls": [{"tool": "fetch", "locator": loc, "why": "look"} for loc in locs]}
+
+    h["investigate"] = investigate
+    provider = ScriptedProvider(h)
+    run = asyncio.run(
+        run_replay(
+            case_input(starting_reads=[]),
+            setup_for(provider, [FakeStreet()], keep_store=True, work_dir=tmp_path),
+        )
+    )
+    assert run.store_dir is not None
+    logs = list((tmp_path / run.store_dir.rsplit("/", 1)[-1] / "review-logs").glob("*.json"))
+    calls = json.loads(logs[0].read_text())["tool_calls"]
+    by_locator = {c["locator"]: c for c in calls}
+    for loc in ("https://example.com/news", "file:/tmp/notes.md"):
+        assert by_locator[loc]["ok"] is False
+        assert "no connector" in by_locator[loc]["error"]
+    assert by_locator[call("get_journal")]["ok"] is True
+    assert [r.read for r in run.reads] == [call("get_journal", until="2026-01-15")]
 
 
 def test_record_then_replay_offline_gives_the_same_view(tmp_path: Any) -> None:
