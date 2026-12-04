@@ -34,7 +34,7 @@ from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.quality import numbers_in
-from questionme.review.steps import claim_lines, evidence_block, target_header
+from questionme.review.steps import EVIDENCE_CHARS, claim_lines, evidence_block, target_header
 from questionme.review.tools import ToolBox
 from questionme.review.untrusted import clean
 from questionme.sandbox.base import CodeOrigin
@@ -336,7 +336,10 @@ class FactOut(StepOutput):
     name: str
     value: str | float | int | bool
     evidence_id: str
-    quote: str
+    quote: str = ""
+    items: list[str] = Field(default_factory=list)
+    """For a count: an exact quote for each thing counted. Code counts the quotes it finds
+    in the evidence, so a count no source writes down can still be established."""
 
 
 class FactsOut(StepOutput):
@@ -589,16 +592,26 @@ class PackEvaluator:
                     ],
                     ensure_ascii=False,
                 ),
-                "Evidence:\n" + evidence_block(verified),
+                "Evidence:\n" + evidence_block(verified, EVIDENCE_CHARS),
             ]
         )
         out = await self.client.structured(
             "extract_facts", system=prompts.EXTRACT_FACTS, prompt=prompt, output=FactsOut
         )
         texts = {e.id: _evidence_text(e) for e in verified}
+        everything = " ".join(" ".join(texts.values()).split())
         for f in out.facts:
             spec = specs.get(f.name)
             if spec is None or spec.source != "tool" or f.evidence_id not in texts:
+                continue
+            if spec.type == "int" and f.items:
+                # A count: each counted thing is quoted, and code counts the quotes that
+                # really are in the evidence. One quote that is not there refuses the count.
+                quoted = list(dict.fromkeys(" ".join(i.split()) for i in f.items if i.strip()))
+                if not quoted or any(q not in everything for q in quoted):
+                    continue
+                facts[f.name] = len(quoted)
+                sources[f.name] = f.evidence_id
                 continue
             quote_text = " ".join(f.quote.split())
             haystack = " ".join(texts[f.evidence_id].split())
@@ -608,9 +621,14 @@ class PackEvaluator:
             if value is None:
                 continue
             is_number = isinstance(value, int | float) and not isinstance(value, bool)
-            if is_number and _number_key(value) not in {
-                _number_key(n) for n in numbers_in(quote_text)
-            }:
+            # A count of zero has nothing to quote: like a yes/no, it rests on a quote of what
+            # was looked at. Any other number must appear in its quote.
+            zero_count = spec.type == "int" and value == 0
+            if (
+                is_number
+                and not zero_count
+                and _number_key(value) not in {_number_key(n) for n in numbers_in(quote_text)}
+            ):
                 continue  # the number is not in the quote
             facts[f.name] = value
             sources[f.name] = f.evidence_id

@@ -1,0 +1,42 @@
+# Audit: does QuestionMe understand before it asks (2026-12-04)
+
+One of six parallel audit threads MiniMe asked for once the Chinese work was done, five
+rounds each. This one checks that QuestionMe understands the data, the logic and the topic
+before it puts a question to the user: the review loop, fact extraction, the calculation
+registry, connectors (fresh data, not stale), the knowledge packs and their exams, and the
+rule that it never asks what it could answer itself. Only the mock model and scripted
+providers were used, and Mingstreet only through its recorded, point-in-time replay
+(private repo); no live keys.
+
+The yardstick is the user's success test (a question surfaces the problem before the user
+hits it, and is quick to act on) and MiniMe's rules for a good question: name the models,
+trades and numbers, say what it could cause, ask data problems early, value intent
+questions.
+
+## Round 1: what a full review actually sees
+
+Baseline: main at `d9fffc6`. A full replay of eval case MS-EVAL-010 (the downside engine's
+JPM put on 2026-11-23, as of 2026-11-24) was run with a person standing in for the model at
+every step (73 model calls: frame, select checks, hypothesize, investigate, evaluate,
+extract facts, ask, self-answer, sharpen), so every prompt could be read as the model sees
+it. The review finished with 5 specific questions, but it understood less than it read.
+Severity is the impact on a user before the fix.
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | **Wide records were cut, not summarised.** Evidence keeps 1,500 characters of a read, cut in the middle of the JSON. In MS-EVAL-010 the trade's own expected gain (`ev` -0.9%, `evUsd` -13) and the reason "bounces come fast" sat after the cut, so the evaluator never saw them. The review's most important concern (the engine bought a trade its own model scored negative) stayed unresolved and was asked as "*if* the expected-gain block was negative, why did it buy?" instead of showing -0.9% and -$13. The planner had no way to ask for a part of a record. | A record too wide for its window is folded deepest first, each fold naming what it hides (`{12 keys: ev, evUsd, pop, ...}`, `[40 items]`), and the smallest folds reopened while room is left. The planner sees a key outline of every read (`data.items[*].eg.evUsd`) and can fetch with up to 6 focus paths; the evidence then keeps exactly those parts (up to 3,000 characters) and names a path that is not there. |
+| 2 | High | **Calculations ran on typed numbers.** To run a tested calculation on a price series, the planner had to type the series from an excerpt it saw cut. Tested code on hand-typed or truncated input is not "code computes every number". | A calculation input may be a data reference, `{"from": <read or evidence id>, "path": "data.results.bars[*].c", "as": "returns"}`. Code reads the values from the full fetched item (or an earlier calculation's result), can turn prices into values, returns, log returns or differences, and notes what it read in the evidence. A reference to something not read yet is refused ("fetch it first"). The prompt says never to type a series or a value not seen in the evidence. |
+| 3 | High | **Count facts could almost never be established.** Of the 549 pack facts the model reads from evidence, about 170 are counts of things in the target (alternatives considered, stages that check their inputs, places with no schema validation, key assumptions with a source). A model-read number had to appear in its quote, and sources rarely write such counts down, so those facts stayed unknown, their checks could not fire, and the domain could look clear when it was not. | A count may list what it counts: every item must be quoted from the evidence, and the value is the number of distinct items. A count of zero, like a yes or no, rests on a quote of what was looked at. Any other number must still be in its quote. |
+| 4 | Medium | **Numbers in compact JSON were not numbers.** In `{"ev":-0.9,"evUsd":-13,"pop":0.44}` only 0.9 and 13 were found: the signs were lost and 0.44 was not read at all. A model quoting a negative or such a value from a JSON read had the fact refused, and a question showing it from a cited excerpt was dropped by the numbers gate. | Numbers right after a JSON key's colon are recognised. |
+| 5 | High | **The review's own established problems were never asked.** A supported hypothesis became a finding only; only a triggered pack check also got its judgement question. So the better the review understood its target, the fewer of its biggest problems reached the user as a question: with finding 1 fixed, "the engine trades against its own expected gain" would become a finding and drop out of the questions. | A supported contradiction, failure mode, hidden assumption or blind spot at medium stake or more is a finding **and** gets one judgement question (intended or not, acceptable or not, what changes), with the finding listed first under what was checked; whether it is true is never asked. Low-stake ones, refuted ones and settled unknowns stay findings only. The ask prompt says so. |
+| 6 | Low | **Evidence was repeated inside one prompt.** The same read was shown again for each hypothesis that cited it, crowding out other evidence in the evaluate, extract and ask steps. | Shown once per prompt; later mentions say "same content as shown above". Evidence windows are 3,000 characters for investigate, evaluate and extract facts, and 2,000 per question for ask and sharpen. |
+
+`PROMPT_VERSION` is `w6.5`. Tests: `tests/review/test_understanding_audit_r1.py` (the
+MS-EVAL-010 pattern end to end with a scripted model: a focused read settles the check, the
+count is established from quoted items, the finding gets its judgement question) and two
+loop tests for which supported problems are asked.
+
+Left for later rounds: what the hypothesis step is shown of the packs (the first 40 checks
+by load order, never the knowledge docs), the claim map in the investigate prompt, domain
+names that are near misses, connector freshness, exams and the self-answer gate, and a
+re-run of the eval cases end to end.

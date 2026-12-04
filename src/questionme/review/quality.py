@@ -148,6 +148,10 @@ _ZH_CLOCK = re.compile(
 #: A letter, digit or underscore that is not Chinese: a number glued to one is part of a
 #: name ("v2", "x86"), while Chinese is written without spaces ("回撤为25%" shows 25).
 _WORDCH = rf"[^\W{CJK}]"
+#: A JSON key's number with no space after the colon (``"evUsd":-13``, as compact JSON and
+#: every excerpt of structured data writes it). The colon would otherwise read as a clock
+#: time's and hide the number, so nothing read from structured data could be quoted.
+_JSON_VALUE = re.compile(r'":(?=[-+$]?\d)')
 _NUMBER = re.compile(
     rf"(?<![^\W{CJK}]|[.:/])(?<!{_WORDCH}-)[-+]?\$?\d[\d,]*(?:\.\d+)?%?(?!{_WORDCH})"
 )
@@ -206,7 +210,7 @@ def numbers_in(text: str) -> list[str]:
 
     Full-width digits count as digits, and Chinese numerals count when a unit makes them a
     quantity (a percentage, a multiple or an amount of money)."""
-    text = text.translate(_FULL_WIDTH)
+    text = _JSON_VALUE.sub('": ', text.translate(_FULL_WIDTH))
     stripped = _TIME.sub(" ", _DATE.sub(" ", text))
     stripped = _ZH_CLOCK.sub(" ", _ZH_DATE.sub(" ", stripped))
     found: list[str] = []

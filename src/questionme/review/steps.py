@@ -209,7 +209,18 @@ def hypothesis_view(h: Hypothesis) -> dict[str, JSONValue]:
     }
 
 
-def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str:
+#: Characters of each evidence excerpt shown when a step works on one concern's own
+#: evidence (planning, judging, asking). A focused read keeps up to this much.
+EVIDENCE_CHARS = 3000
+
+
+def evidence_block(
+    evidence: Sequence[Evidence], limit_chars: int = 2500, *, seen: set[str] | None = None
+) -> str:
+    """Evidence records and their excerpts as prompt text. An excerpt already shown in the
+    same prompt (``seen``: the same read repeated for several concerns) is named, not
+    repeated, so the room goes to what is new."""
+    seen = seen if seen is not None else set()
     parts: list[str] = []
     for ev in evidence:
         head: dict[str, object] = {
@@ -222,13 +233,72 @@ def evidence_block(evidence: Sequence[Evidence], limit_chars: int = 2500) -> str
         dated = {src.locator: src.as_of.isoformat() for src in ev.sources if src.as_of is not None}
         if dated:
             head["data_as_of"] = dated
+        repeats = [
+            src.locator
+            for src in ev.sources
+            if src.excerpt and content_hash(src.locator + "\0" + src.excerpt) in seen
+        ]
+        if repeats:
+            head["excerpt"] = "same content as shown above for " + ", ".join(repeats)
         # Summaries name fetched locators (file names in a diff, listed items) and connector
         # errors, so the record is quoted as data like the excerpts.
         parts.append(quote_json(head, source=f"evidence {ev.id}", limit=limit_chars + 500))
         for src in ev.sources:
-            if src.excerpt:
-                parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
+            if not src.excerpt:
+                continue
+            key = content_hash(src.locator + "\0" + src.excerpt)
+            if key in seen:
+                continue
+            seen.add(key)
+            parts.append(quote(src.excerpt, source=src.locator, limit=limit_chars))
     return "\n".join(parts) if parts else "(no evidence gathered)"
+
+
+#: Characters of each excerpt when questions are written: enough for a focused read's
+#: parts, so a question can name the models, trades and fields the evidence shows.
+ASK_EVIDENCE_CHARS = 2000
+
+#: Characters of the "what this review has read" outlines in one planning prompt.
+READS_CHARS = 8000
+
+
+def reads_block(toolbox: ToolBox, locators: Sequence[str] = ()) -> str:
+    """What this review has read, with the outline of each item's data (keys, no values),
+    so a plan can keep the part it needs (``focus``) or hand a series to a calculation by
+    reference. The latest read of each locator is listed, the target's own items first."""
+    from questionme.review.tools import outline
+
+    latest: dict[str, str] = {}
+    for call in toolbox.calls:
+        if call.ok and call.kind is ToolKind.FETCH and call.locator and call.ref in toolbox.fetched:
+            latest[call.locator] = call.ref
+    if not latest:
+        return ""
+    order = [loc for loc in locators if loc in latest] + [
+        loc for loc in latest if loc not in locators
+    ]
+    rows: list[dict[str, JSONValue]] = []
+    size = 0
+    for loc in order:
+        item = toolbox.fetched[latest[loc]]
+        row: dict[str, JSONValue] = {"ref": latest[loc], "locator": loc}
+        if item.data is not None:
+            row["outline"] = "data" + outline(item.data, 1800)
+        if item.text is not None:
+            row["text_lines"] = item.text.count("\n") + 1
+        n = len(json.dumps(row, ensure_ascii=False))
+        if rows and size + n > READS_CHARS:
+            break
+        rows.append(row)
+        size += n
+    return (
+        "What this review has read (outlines show keys, not values; data only). A fetch "
+        "can keep just the parts you need with focus paths such as "
+        '"data.results.matches[0].value.pop", and a calculation input can take a series '
+        'straight from a read: {"from": <locator or ref>, "path": "data.results.bars[*].c", '
+        '"as": "returns"}:\n'
+        + quote_json(rows, source="outlines of what was read", limit=READS_CHARS + 2000)
+    )
 
 
 def target_header(review: Review, target: Target) -> str:
@@ -666,7 +736,17 @@ class CallOut(StepOutput):
     inputs: dict[str, JSONValue] | None = None
     code: str | None = None
     """For ``tool="code"`` only: Python defining ``compute(inputs)``."""
+    focus: list[str] | None = None
+    """For ``tool="fetch"`` only: paths into the item whose parts the evidence keeps."""
     why: str = ""
+
+    @field_validator("focus", mode="before")
+    @classmethod
+    def _focus_as_list(cls, v: Any) -> Any:
+        # One path given as text, or none ("", "null"), is read as a list.
+        if isinstance(v, str):
+            return [v] if v.strip() not in ("", "null") else None
+        return v
 
     @field_validator("inputs", mode="before")
     @classmethod
@@ -812,7 +892,10 @@ class ToolInvestigator:
                 + quote_json(known_locators[:200], source="locators read so far", limit=40_000)
                 if known_locators
                 else "",
-                "Evidence already gathered for it:\n" + evidence_block(mine, 600) if mine else "",
+                reads_block(self.toolbox, known_locators),
+                "Evidence already gathered for it:\n" + evidence_block(mine, EVIDENCE_CHARS)
+                if mine
+                else "",
             ]
             if p
         )
@@ -827,13 +910,17 @@ class ToolInvestigator:
             why = clean(call.why, 300) or hypothesis.statement[:300]
             if call.tool == "calc" and call.function:
                 self.tried.setdefault(hypothesis.id, set()).add(call.function)
-                outcome = await self.toolbox.calc(call.function, call.inputs or {})
+                outcome = await self.toolbox.calc(
+                    call.function, call.inputs or {}, evidence=ctx.evidence
+                )
             elif call.tool == "code" and call.code and self.toolbox.model_code_enabled:
-                outcome = await self.toolbox.calc_code(call.code, call.inputs or {})
+                outcome = await self.toolbox.calc_code(
+                    call.code, call.inputs or {}, evidence=ctx.evidence
+                )
             elif call.tool == "list" and call.locator:
                 outcome = await self.toolbox.list_items(call.locator)
             elif call.tool == "fetch" and call.locator:
-                outcome = await self.toolbox.fetch(call.locator)
+                outcome = await self.toolbox.fetch(call.locator, focus=call.focus or ())
             else:
                 continue
             evidence.append(
@@ -880,7 +967,7 @@ class ModelEvaluator:
                 target_header(ctx.review, ctx.target),
                 "Hypothesis:\n"
                 + quote_json(hypothesis_view(hypothesis), source="hypothesis (model-written)"),
-                "Evidence:\n" + evidence_block(evidence),
+                "Evidence:\n" + evidence_block(evidence, EVIDENCE_CHARS),
                 "Why the investigation could not use a tool:\n"
                 + quote(note_hint, source="investigator's note (model-written)", limit=1000)
                 if note_hint
@@ -1178,6 +1265,7 @@ class ModelAsker:
         results = self.toolbox.calc_results if self.toolbox else {}
         by_id = {h.id: h for h in hypotheses}
         blocks: list[str] = []
+        shown: set[str] = set()  # an excerpt shared by several concerns is shown once
         findings = {f.hypothesis_id: f for f in ctx.findings}
         for h in hypotheses:
             mine = [e for e in ctx.evidence if e.id in h.evidence_ids]
@@ -1189,7 +1277,8 @@ class ModelAsker:
                     for p in [
                         quote_json(
                             hypothesis_view(h),
-                            source="triggered pack check (established by its tools)"
+                            source="problem its tools established (a triggered pack check "
+                            "or a supported hypothesis)"
                             if finding
                             else "unresolved hypothesis (model-written)",
                         ),
@@ -1199,7 +1288,7 @@ class ModelAsker:
                         if finding
                         else "",
                         f"Suggested question pattern from a pack check: {hint}" if hint else "",
-                        "Evidence:\n" + evidence_block(mine, 600),
+                        "Evidence:\n" + evidence_block(mine, ASK_EVIDENCE_CHARS, seen=shown),
                     ]
                     if p
                 )
@@ -1381,7 +1470,7 @@ class ModelSharpener:
                 "Hypothesis:\n" + quote_json(hypothesis_view(hypothesis), source="hypothesis")
                 if hypothesis
                 else "",
-                "Evidence it cites:\n" + evidence_block(cited, 1200) if cited else "",
+                "Evidence it cites:\n" + evidence_block(cited, ASK_EVIDENCE_CHARS) if cited else "",
             ]
             if p
         )

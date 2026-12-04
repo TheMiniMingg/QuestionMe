@@ -30,14 +30,23 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    calculations is shown with its input schema (the ones the pack check names, the ones
    already tried for that hypothesis, and the closest matches to it); the rest are listed
    by name and summary, and a call that fails on its inputs gets the schema next time.
+   The planner is shown the shape of everything already read (see
+   [What the model sees of what it read](#what-the-model-sees-of-what-it-read)), so it can
+   ask for the exact parts it needs and take a calculation's data straight from a read
+   instead of typing numbers.
 4. **Test and revise.** The evaluator marks each hypothesis supported, refuted, unresolved or
    still open. The driver accepts *supported* or *refuted* only when the verdict cites
    evidence a tool produced; otherwise the hypothesis is investigated again or left
    unresolved. Settled hypotheses become **findings**, and whether a finding is true is never
-   asked. A triggered pack check is the one case that still gets a question: its tools
-   established the problem (the finding), and the judgement its check leaves for the user
-   (`[question]` in the pack file) is asked with the finding listed first under what was
-   checked. That question skips the self-answer gate, since no tool can make the judgement.
+   asked. A problem its tools established still gets one question, the judgement it leaves
+   for the user (intended or not, acceptable or not, what changes), asked with the finding
+   listed first under what was checked: a triggered pack check (its `[question]` in the pack
+   file is the suggested pattern), and the review's own supported hypothesis about a
+   contradiction, failure mode, hidden assumption or blind spot at medium stake or more. A
+   low-stake one, a refuted one and a settled *unknown* are findings only. That question
+   skips the self-answer gate, since no tool can make the judgement. Without it, the better
+   a review understood its target, the fewer of its biggest problems reached you as a
+   question.
 5. **Stop.** When the budget (tool calls, seconds, dollars) is spent, when an iteration
    changes nothing material, or at an iteration cap. The reason is stored on the review.
    Investigation stops with a fifth of the seconds and dollars left, so the questions about
@@ -46,8 +55,8 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    budget a call's output room is lowered to what is left (not below 4,096 tokens) rather
    than refused, and a refusal by the review's own budget ends the investigating but not
    the asking.
-6. **Ask.** Only unresolved, consequential hypotheses and triggered pack checks become
-   questions, and each candidate
+6. **Ask.** Only unresolved, consequential hypotheses and the problems its tools
+   established (above) become questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
    **priority**, materiality, **specificity**, grounding, untrusted text, numbers, novelty
    and **self-answerable**. A
@@ -66,6 +75,34 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    is kept for a constructive question.
 7. **Respond and remember.** Responses are stored from the first question. Only your own
    taps change a question; anything an assistant sends is a proposal.
+
+## What the model sees of what it read
+
+A model step only understands what fits in its prompt, and a fetched record is often far
+wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py`):
+
+- **Folded, not cut.** A record too wide for its window is shown with its deepest parts
+  folded first, each fold saying what it hides (`{12 keys: ev, evUsd, pop, ...}`,
+  `[40 items]`), and the smallest folds opened again while room is left. A cut in the
+  middle of a JSON record used to hide every field after the first 1,500 characters.
+- **An outline of every read.** The investigation planner sees each read's key outline
+  (paths only, `data.items[*].eg.evUsd`), even for fields the excerpt folded.
+- **Focused reads.** A fetch may name up to 6 paths (`"focus": ["data.items[*].eg"]`); the
+  evidence then keeps exactly those parts, up to 3,000 characters, and says which paths it
+  kept. A path that is not in the data is named as such, not silently empty.
+- **Data references for calculations.** A calculation input may be
+  `{"from": "<read or evidence id>", "path": "data.results.bars[*].c", "as": "returns"}`
+  instead of typed numbers: code reads the values from the full fetched item (or an earlier
+  calculation's result) and can turn a price series into `values`, `returns`,
+  `log_returns` or `diff`. The evidence notes what was read and how many values. A
+  reference to something not yet read is refused with "fetch it first", so a series is
+  never typed by hand from a cut excerpt.
+- **No repeats.** Evidence shown once in a prompt is not shown again for the next
+  hypothesis; it says "same content as shown above".
+- **Counts and JSON numbers in facts.** A pack fact that counts things (`int`) is accepted
+  when the model lists the items and every one is in the evidence; the count is the number
+  of distinct items, so a count need not be written in the source. A number quoted from
+  compact JSON (`"evUsd":-13`) is recognised as a number.
 
 ## Specific questions
 
