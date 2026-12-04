@@ -86,12 +86,12 @@ the repository it is about, most precise first:
    in it (`Question.points`; dropped ones are logged as `points_dropped`),
 3. the data its picture shows,
 4. the sources of the evidence it cites (a GitHub file, a FRED or BLS series, a Federal
-   Register document, an SEC filing, a Mingstreet page or tool read),
+   Register document, an SEC filing, a connected site's page or tool read),
 5. what was reviewed.
 
 Places come only from locators QuestionMe itself read (never from text a model wrote),
 and every link is built by `questionme.present.where` from that locator: `https://` pages
-(GitHub at the line, FRED, BLS, the Federal Register, the SEC, Mingstreet), `file://` for
+(GitHub at the line, FRED, BLS, the Federal Register, the SEC, connected sites), `file://` for
 files on this computer, and an editor link (`vscode://file/...:line`, or Cursor; the
 `editor` display setting) that opens a local file at the line. A link that would carry a
 password, a script or a control character is never made; a read with no page of its own

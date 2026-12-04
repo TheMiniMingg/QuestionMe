@@ -105,34 +105,17 @@ Reviews keep copies the same way: every item a review reads goes to `blobs/` und
 locator it asked for (after secrets are removed), and the review's log records its hash, so
 `questionme replay <review id>` can serve exactly those reads again.
 `SnapshotResult.changed` lists sources whose content changed since the last snapshot;
-volatile response fields (such as Mingstreet's `generated_at`) are left out of the hash so
+volatile response fields (such as a `generated_at` time) are left out of the hash so
 only real changes count.
 
-## Mingstreet
+## Site presets
 
-`connectors/mingstreet.py` holds only public facts about the Mingstreet MCP server: the read
-tools allowed by default (Sports tools, `get_trade_instructions` and anything that builds or
-saves are left out), how its response envelope is read (`as_of` is the data's date, a
-`TRIMMED` warning marks an item truncated, `generated_at` is volatile) and a starting read
-plan per target kind:
-
-| Target | Locator | Read first |
-| --- | --- | --- |
-| A page or desk, such as the bottom tracker | `mingstreet:feature/bottom-tracker` | `get_feature`, data health |
-| A strategy engine | `mingstreet:engine/<id>` | engines comparison, that engine's own entry, data health |
-| A Top Pick | `mingstreet:top_pick/<SYMBOL>` | the pick, the stock, the track record, event risk, data health |
-| A stock | `mingstreet:stock/<SYMBOL>` | the stock, data health |
-| A name in your open book | `mingstreet:position/<SYMBOL>` | its events ahead, its book exposure, its earnings setup, the event desk's card for it (the book's dollars per scenario, the desk's past calls), the stock, data health |
-
-Use `resolve_read_plan(locator, registry.fetch)` for every target and pass its
-`locators`, `prefetched` and `note` to `snapshot_target`. Mingstreet addresses an engine's
-entry by position (`engines.<i>`), so for an engine it reads the comparison first, reads the
-entry at the matching position, checks that entry's id, and hands back both reads so the
-snapshot stores those same copies. If the server is down, the list comes back cut or oddly
-shaped, or the entry's id no longer matches, it falls back to the base reads with a note (the
-snapshot then records it); a refused read, or an id a complete list does not contain, is
-raised. `read_plan` alone refuses engine targets. The plan is where a review starts, not a ceiling. Connection details (URL or a local bridge
-command, and the name of the secret holding the token) go in the user's settings or the
-private companion repository, never here. Public tests use a fake server with the same
-envelope (`tests/fake_mingstreet.py`); real Mingstreet calls belong only in the private
-repository's tests or manual runs.
+A site's MCP server can come with a preset: the read tools allowed by default, how its
+response envelope is read (its data date, truncation warnings, volatile fields) and a
+starting read plan per target kind. Use `resolve_read_plan(locator, registry.fetch)` for
+every target and pass its `locators`, `prefetched` and `note` to `snapshot_target`; the plan
+is where a review starts, not a ceiling. A preset for one person's site is documented in the
+private companion repository that uses it, with its connection details (URL or a local
+bridge command, and the name of the secret holding the token), never here. Public tests use
+fake servers; real calls to a private site belong only in the private repository's tests or
+manual runs.

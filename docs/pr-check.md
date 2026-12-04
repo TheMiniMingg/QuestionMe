@@ -42,14 +42,14 @@ What it never does:
 | Piece | Where | Seen by git? |
 |---|---|---|
 | The Action and the check's code | this public repo (`actions/pr-check`) | yes, public |
-| Config, private packs, knowledge notes, exam results | your private repo (`questionme-mingstreet`) | yes, private only |
+| Config, private packs, knowledge notes, exam results | your private repo (for example `questionme-private`) | yes, private only |
 | Model key | a GitHub Actions secret | no |
 | The workflow that calls the Action | the repository whose pull requests are checked | yes, in that repo |
 | Your answers and history | your local data folder | no |
 
 ## Install (about 15 minutes)
 
-You need: the private repo (`TheMiniMingg/questionme-mingstreet`), admin
+You need: your private repo (for example `you/questionme-private`), admin
 access to the repository whose pull requests you want checked, and a model key.
 
 ### 1. Add the config to the private repo
@@ -106,7 +106,7 @@ installs (a run counts only for the exam version it was taken on):
 
 ```bash
 questionme pr-check export-exams --provider anthropic --model claude-sonnet-5-5 \
-  --out ~/code/questionme-mingstreet/exam-results.json
+  --out ~/code/questionme-private/exam-results.json
 ```
 
 Commit that file to the private repo. It holds scores only, no answers: every full run on
@@ -150,7 +150,7 @@ jobs:
       - name: Check out the private config and packs (not the pull request's code)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: TheMiniMingg/questionme-mingstreet
+          repository: you/questionme-private
           token: ${{ secrets.QUESTIONME_PRIVATE_REPO_TOKEN }}
           path: questionme-private
           persist-credentials: false
@@ -189,7 +189,7 @@ token that can write is refused. The scheduler does not import them yet, so run 
 ```bash
 git diff main...my-branch > /tmp/change.diff
 questionme pr-check run --diff /tmp/change.diff --title "What the change does" \
-  --config ~/code/questionme-mingstreet/questionme-pr-check.toml
+  --config ~/code/questionme-private/questionme-pr-check.toml
 ```
 
 It prints the comment it would post and never posts. Without `--config` it uses the

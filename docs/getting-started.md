@@ -23,7 +23,7 @@ itself, usually just your model key, and then:
   month and per call, and sends one short test call; if the provider refuses the key, setup
   asks for the right one there and then (`questionme setup --replace-key` does it any time);
 - adds QuestionMe to Claude Code (for every project) and to the Claude desktop app;
-- installs the background scheduler (morning digest, Top Picks follow-ups, sweeps);
+- installs the background scheduler (morning digest, watched targets, learning report);
 - on macOS, offers to install `terminal-notifier` so a notification click opens your
   questions;
 - offers to take the exams in the background (see step 2);

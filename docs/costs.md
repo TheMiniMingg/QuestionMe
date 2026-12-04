@@ -1,8 +1,8 @@
 # What QuestionMe costs, and how to turn it down or off
 
 QuestionMe itself is free. The only thing that costs money is **model calls**, billed by
-your provider to your own key. Reading data costs nothing: Mingstreet over its MCP server,
-the free public sources (FRED, SEC EDGAR, Treasury and the rest) and your files are all read
+your provider to your own key. Reading data costs nothing: MCP servers you connect, the
+free public sources (FRED, SEC EDGAR, Treasury and the rest) and your files are all read
 without a model.
 
 ## What calls a model
@@ -15,19 +15,16 @@ without a model.
 | The PR check on GitHub | each pull request it is installed on | one review per push, on the key in that repo's secrets |
 | Sweeps, the morning digest, the learning report, the scheduler itself | on their schedule | **none** |
 
-Scheduled reviews are event-driven. The sweeps (08:15, 12:30 and 16:30 ET on trading days)
-read Mingstreet without a model and queue a review only for something new:
+Scheduled reviews are event-driven. The scheduler reads without a model and queues a review
+only for something new:
 
-* a new Top Picks trade (not one reviewed in the last 6 hours), a journal call, a change to
-  an Owner control, or an audit check that has just started failing;
-* after each Top Picks run (11:00 and 15:30 ET), each new actionable pick or trade, with at
-  most 3 questions;
-* postmortems: a closed Top Picks trade, an engine trade down 25% or more, or a journal call
-  marked wrong or mixed;
 * targets you watch: a quick review when one changes (at most every 4 hours) and a deep one
-  on Saturday morning.
+  on Saturday morning;
+* a decision source connected through a private add-on: its sweeps queue a review only for
+  a new item (a new trade or call, a rule change, a check that has just started failing) and
+  a postmortem for a closed one.
 
-A quiet market week can cost close to nothing. A busy week with many new trades costs more.
+A quiet week can cost close to nothing. A busy week with many changes costs more.
 
 ## Limits that are on from the start
 
@@ -61,10 +58,11 @@ monthly cap.
 ## What it is likely to cost
 
 **These are estimates.** The size of a review was measured once, on a replay of a past
-Mingstreet review with every knowledge pack (2026-12-04, someone answering each step as the
-model): 73 model calls reading about 470,000 tokens, most of it the `investigate` step (29
-calls, each listing the tested calculations it may use). The number of reviews comes from
-Mingstreet's recent activity, not from a measured month. Prices were taken from the
+review of a trading research site with every knowledge pack (2026-12-04, someone answering
+each step as the model): 73 model calls reading about 470,000 tokens, most of it the
+`investigate` step (29 calls, each listing the tested calculations it may use). The number
+of reviews comes from one busy decision source's recent activity, not from a measured
+month. Prices were taken from the
 providers' own pages on 2026-12-04 and change; check
 [Anthropic](https://docs.anthropic.com/en/docs/about-claude/pricing),
 [OpenAI](https://openai.com/api/pricing/) and
@@ -73,12 +71,12 @@ providers' own pages on 2026-12-04 and change; check
 Assumptions:
 
 * A review makes about 40 to 80 model calls, reading 150,000 to 500,000 tokens in all and
-  writing 10,000 to 30,000. A review of Mingstreet with every pack is near the top; a small
-  target with few concerns is near the bottom. Depth (`--depth quick` or `deep`) changes
+  writing 10,000 to 30,000. A large trading system reviewed with every pack is near the top;
+  a small target with few concerns is near the bottom. Depth (`--depth quick` or `deep`) changes
   how many questions you see, not this.
-* Mingstreet produces about 15 to 50 scheduled reviews a month; 30 is the middle guess.
-  Mingstreet had about 50 trades from mid-September to early December, about 5 new
-  positions in November and no journal entries since November 1.
+* A busy decision source produces about 15 to 50 scheduled reviews a month; 30 is the
+  middle guess. With only targets you watch, count one quick review per change and one deep
+  review per target each Saturday.
 * The exams are 435 questions in all, about 267,000 tokens read and 130,000 written per
   model.
 * Prompt caching and batch pricing are not used, so none of their discounts apply.
@@ -151,12 +149,10 @@ From the biggest saving to the smallest:
 
 4. **Fewer scheduled reviews.** `questionme caps set reviews-per-day 5`, and in
    `schedule.json`:
-   * `"top_picks": {"times": ["11:00"]}` for one Top Picks follow-up a day;
-   * `"sweep": {"times": ["08:15"], "sources": ["journal", "trades"]}` to sweep once a day
-     and only for the sources you care about;
-   * `"postmortem": {"engine_loss_pct": -40}` for fewer postmortem reviews (a loss past
-     `log_problem_loss_pct`, -25% by default, is still logged as a problem, which costs
-     nothing).
+   * `questionme watch <target> --min-hours 12` (or `--no-weekly`) for fewer reviews of a
+     watched target;
+   * for a decision source connected through an add-on, sweep it less often or only for
+     the sources you care about; its add-on documents the switches.
 
 5. **Switch off jobs you don't want.** In `schedule.json`, `"enabled": {"top_picks": false,
    "weekly_deep_review": false}`. `questionme schedule jobs` lists the names, and names one

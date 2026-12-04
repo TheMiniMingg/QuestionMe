@@ -431,9 +431,9 @@ questionme pause --days 7      # no scheduled job or review until then, or `ques
 questionme caps                # every spend limit, and this month's spend
 ```
 
-The built-in jobs are a morning digest with 3 to 5 new or changed questions, decision
-sweeps, follow-ups on new Top Picks before they are placed, a monthly learning report you
-approve, a trade check (skipped until you turn trade reading on), and the two watch jobs:
+The built-in jobs are a morning digest with 3 to 5 new or changed questions, a monthly
+learning report you approve, a trade check (skipped until you turn trade reading on), and
+the two watch jobs:
 
 - **Change triggers** look at watched targets every 15 minutes. When a change has settled,
   they queue a quick review aimed at the changed files, at most once every few hours per
