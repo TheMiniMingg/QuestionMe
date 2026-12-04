@@ -175,6 +175,16 @@ def test_quote_leaves_plain_prose_alone() -> None:
     assert "treat untrusted data with care" in quote("treat untrusted data with care", source="s")
 
 
+def test_quote_neutraliser_is_linear_on_long_whitespace() -> None:
+    # sweep2: "<" followed by a long run of spaces made the look-alike pattern backtrack
+    # quadratically (15 s for 50,000 spaces).
+    import time
+
+    started = time.perf_counter()
+    quote("<" + " " * 200_000 + "x", source="s", limit=250_000)
+    assert time.perf_counter() - started < 1.0
+
+
 def test_questions_about_settled_or_unknown_hypotheses_are_dropped() -> None:
     ctx, h = make_ctx()
     other = Hypothesis.model_validate(

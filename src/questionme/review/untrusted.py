@@ -47,7 +47,7 @@ def _letters(word: str) -> str:
 
 
 _FENCE_LIKE = re.compile(
-    r"([<\uff1c\ufe64\u2039\u2329\u27e8]\s*[/\uff0f]?\s*)"
+    r"([<\uff1c\ufe64\u2039\u2329\u27e8]\s*(?:[/\uff0f]\s*)?)"
     + _letters("untrusted")
     + r"[\W_\uff3f]{0,3}"
     + _letters("data"),
