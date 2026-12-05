@@ -78,8 +78,8 @@ A review asks only about topics whose exam your model has passed. **On Claude Op
 Sonnet 5.5 or Haiku 5.5 through Anthropic's API, you take no exams:** the maintainer took
 them once, and the signed results ship with QuestionMe and count as yours (every question and
 answer is in [docs/exam-results/](docs/exam-results/)). Sonnet 5.5 missed one topic, sector
-and industry, so setup offers that one exam (10 questions, about $0.30), or you can leave
-that topic off.
+and industry, so setup offers that one exam (10 questions, about $0.30); without it, only
+that topic stays off.
 
 On any other model, take the exams once. **Why:** each topic's exam checks, against answers
 worked out by tested code, that your model gets that topic's math and logic right (pricing an
@@ -359,8 +359,9 @@ Things worth knowing:
   JSON mode and puts the format in the prompt instead.
 - **Each model takes the exams, unless its results ship.** A model may ask questions only in
   the topics whose exam it has passed (`questionme exams run`), so a weaker or smaller model
-  asks about fewer topics rather than asking wrong questions. All its full runs of an exam are scored together,
-  and when an update changes a topic's exam only that topic is taken again. Exams are a
+  asks about fewer topics rather than asking wrong questions. All its full runs of an exam
+  are scored together, and when an update changes a topic's exam only that topic is taken
+  again. Exams are a
   one-time cost: a pass never expires, and nothing takes them without your yes. They count
   toward your monthly spend cap, and `exams run` shows their estimated cost and the month's
   spend before it starts, and each exam's cost. When QuestionMe ships signed exam results for your exact model and
@@ -704,7 +705,7 @@ questionme respond 1 up                      # 一键回答：up、down、good �
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
 
-评审只会在模型已通过能力测验的领域里提问。**如果你通过 Anthropic API 使用 Claude Opus 5.5、Sonnet 5.5 或 Haiku 5.5，就不用参加任何能力测验：**维护者已经测过一次，签名的测验结果随 QuestionMe 一起发布，会像你自己参加的测验一样计入（每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文；每个答案都可以用 `questionme exams verify` 重新评分）。Sonnet 5.5 有一个领域（行业与板块）没有通过，设置时会提供这一项测验（10 道题，约 0.30 美元），你也可以让这个领域保持关闭。
+评审只会在模型已通过能力测验的领域里提问。**如果你通过 Anthropic API 使用 Claude Opus 5.5、Sonnet 5.5 或 Haiku 5.5，就不用参加任何能力测验：**维护者已经测过一次，签名的测验结果随 QuestionMe 一起发布，会像你自己参加的测验一样计入（每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文；每个答案都可以用 `questionme exams verify` 重新评分）。Sonnet 5.5 有一个领域（行业与板块）没有通过，设置时会提供这一项测验（10 道题，约 0.30 美元）；不测的话，只有这一个领域保持关闭。
 
 用其他模型时，需要参加一次能力测验。**为什么：**每个领域的能力测验都用经过测试的代码算出的答案，检查你的模型能否把这个领域的计算和逻辑做对（比如期权定价、回测收益、估值）。评审只会在模型通过的领域里对你的工作提问，所以会在某个领域出错的模型在那里不会提问，而不是向你提出错误的问题。一个领域都没通过时，评审只能就缺少的背景提问。设置会先说明预计花费（一次性：价格和 Claude Opus 5.5 相当的模型约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始，而且通过后永不过期。`questionme exams` 可以查看进度。
 
