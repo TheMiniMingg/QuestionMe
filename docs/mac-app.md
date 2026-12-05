@@ -56,7 +56,7 @@ If QuestionMe was already installed from the terminal, the app skips setup.
 
 ## The window
 
-<img src="images/mac-app/window-watching.png" alt="The QuestionMe window: the light and the three places in the sidebar, Watching on the right" width="800">
+<img src="images/mac-app/window-watching.png" alt="The QuestionMe window: the light and the places in the sidebar, Watching on the right" width="800">
 
 The sidebar is always there. From the top:
 
@@ -68,8 +68,8 @@ The sidebar is always there. From the top:
 - **This month's spend** against your monthly limit. Click it to see what the money went to.
 
 The title bar has **back and forward** arrows (Command-[ and Command-]): they go back
-through every place you have been, Questions, Watching, Settings and each page you opened
-on Questions.
+through every place you have been, Questions, Watching, Settings, Help and each page you
+opened on Questions.
 
 ### The light: is QuestionMe running?
 
@@ -146,6 +146,32 @@ missing. Watching and **Review something…** then say so, with what the exams c
 **Take the exams…** asks before starting them. **Review now** asks too, with **Review
 anyway**. The exams run in the background; the light says "Taking its exams" with **Stop
 the exams** (`questionme exams stop`), and exams that finished keep their results.
+
+**Scan…** (beside **Review something…**) lists everything QuestionMe can see, so you tick
+what to watch instead of adding things one at a time (`questionme scan`):
+
+- **Folders**: each folder you allowed, and the project folders inside it (two levels down,
+  a folder with `.git`, a README or a project file such as `pyproject.toml`);
+- **Git repositories on this Mac** you allowed;
+- **GitHub repositories** you allowed and, once a GitHub token is stored, the others it can
+  read, marked "not allowed yet: watching it lets QuestionMe read it";
+- **Websites** you allowed, and pages reviewed before;
+- **Connected tool servers**, one row each;
+- **Trades**, when trade reading is on: for information only, since every new trade is
+  already checked against your plans without a model.
+
+Each row says whether it is watched already (no tick box), was reviewed before, or is new,
+and about what one review of it costs: from its own past reviews when it has some, else from
+your recent reviews or a review's typical use at your model's price, never above your limit
+for a scheduled review. As you tick, the button says how many, and the line beside it adds up
+about what their Saturday reviews cost a month, with a warning in orange when they would
+make more Saturday reviews than your scheduled reviews per day allow (the rest are skipped
+that week) or pass what is left of your monthly limit (both in Settings › Spending). **Watch** lets QuestionMe read each pick if
+it could not (as **Review something…** does) and watches it. Change reviews start after a
+pick's first review: the Saturday one, or **Review now** on its row. **Only this Mac** asks no
+website or service. Scanning makes no model call and changes nothing.
+
+<img src="images/mac-app/scan-sheet.png" alt="Scan: folders and GitHub repositories, each new, reviewed before or watched with about what a review costs, two ticked, and what they cost a month" width="560">
 
 Below the list, **Runs on its own** lists the background jobs that would do something, with
 when each runs next. **Change what runs, and when** opens their settings.

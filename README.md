@@ -101,7 +101,10 @@ read, which topics it may question and the estimated cost, and asks (`--yes` ski
 To have it keep looking on its own,
 `questionme watch <folder | owner/repo | URL>` (as many as you like): a quick review when
 it changes and a deep one every Saturday. Pointed at nothing, it reviews only what you
-ask; `questionme doctor` says what it watches.
+ask; `questionme doctor` says what it watches. Not sure what to point it at?
+`questionme scan` lists everything it can see (your folders and the projects in them,
+repositories, websites, connected tools), each with about what a review of it costs, and
+watches the ones you pick. Scanning is free: it makes no model call.
 
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
 tested with a mock model and fake data. Signed exam results for Claude Opus 5.5, Sonnet 5.5
@@ -123,7 +126,9 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
 - **Point it at your work.** **Review something…** takes a folder on your Mac, a GitHub
   repository or a web page, reviews it now, and keeps watching it if you like. Each one shows
   its open questions and last review (and why, if it failed), with Review now. **Review now
-  shows** picks Quick (up to 5 questions), Standard (8) or Deep (30).
+  shows** picks Quick (up to 5 questions), Standard (8) or Deep (30). **Scan…** beside it
+  lists everything QuestionMe can see, each with about what a review of it costs, so you
+  tick what to watch instead of adding things one at a time (scanning makes no model call).
 - **Every setting on one page.** Model (a list of models with their prices), spending and
   what it went to, background work, notifications with a test button, the morning digest,
   each scheduled job, display, what QuestionMe may read, thresholds, backups, trade reading
@@ -136,7 +141,7 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
 
 <img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
 
-<img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
+<img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review something and Scan, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
 
@@ -504,6 +509,7 @@ Setup installs the scheduler (launchd on macOS, systemd on Linux).
 
 ```sh
 questionme watch <target>      # quick review when it changes, deep review every Saturday
+questionme scan                # list what it can see, then pick what to watch
 questionme digest              # the latest morning digest
 questionme schedule status     # each job's last and next run
 questionme pause --days 7      # no scheduled job or review until then, or `questionme resume`
@@ -521,6 +527,17 @@ the two watch jobs:
 
 A target is reviewed on change only after its first review, because changes are measured
 from that review's snapshot.
+
+`questionme scan` (or **Scan…** in the Mac app's Watching, or **Scan** on the local web page)
+lists everything QuestionMe can see: each allowed folder and the projects inside it, git and
+GitHub repositories (with a stored GitHub token, the others it can read too, marked not
+allowed yet), websites, and connected tool servers. Each row says whether it is watched
+already, was reviewed before, or is new, and about what one review of it costs (its own past
+reviews, else your recent ones, else typical use at your model's price, never above the
+scheduled-review limit). Scanning makes no model call and changes nothing; nothing is watched
+until you pick it. Picking one QuestionMe may not read yet lets it, as `questionme allow`
+does. `--offline` asks no website or service, `--watch <item>` picks without asking, and
+`--json` is for scripts.
 
 It stays quiet by default:
 - a fresh install doesn't backfill past runs;
@@ -678,13 +695,13 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 
 - **一盏状态灯，告诉你它在不在运行。** QuestionMe 自己在工作时是绿灯（并显示下次检查的时间），刚启动或已暂停时是黄灯，后台任务关闭、停止、达到每月花费上限或有运行失败时是红灯，旁边有一个按钮直接解决。灯下面写着它运行在哪里：这台 Mac，用的是哪个模型。
 - **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
-- **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。
+- **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。旁边的“扫描…”会列出 QuestionMe 能看到的所有内容，并写明评审每一项大约花多少钱，你直接勾选要关注的，不用一个一个地添加（扫描不调用模型，不花钱）。
 - **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（Webull 来源的密钥和口令、“登录 Webull”、实盘或模拟交易密钥）等等，顶部有目录可以直接跳转。
 - **帮助，有英文和简体中文两个标签。** 在侧边栏“设置”下面（⌘4）：一本说明手册，讲整个工作流程、每个部分和每条命令做什么、怎么设置（包括 Webull 实盘和模拟交易密钥）、费用、怎样用好 QuestionMe，以及出错时怎么办，带目录和搜索。本地网页的 `/help` 也有同一本手册。
 
 <img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
 
-<img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
+<img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“评审内容…”和“扫描…”、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
 
@@ -741,6 +758,7 @@ questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 - **在命令行里：** `questionme review <文件夹 | owner/repo | URL>`。第一次评审某个文件夹或网站时，它会提示你用 `questionme allow <文件夹 | owner/repo | URL>` 允许它读取（在 Mac 应用里，选中它就等于允许）。每次评审开始之前，它会先列出要读取的内容、可以提问的领域和预计费用，等你确认（`--yes` 跳过这一步）。用 `--domain`、`--skip-domain` 限定领域，用 `--only`、`--skip` 限定文件。
 - **Claude Code 钩子（可选，默认关闭）：** 运行 `questionme hook on` 之后，Claude 每完成一项改动了引擎或数据代码的任务，就会请 QuestionMe 对这次改动提问。
 - **持续关注：** `questionme watch <文件夹 | owner/repo | URL>`（可以关注多个）：内容有变化时做一次快速评审，每周六再做一次深入评审。不关注任何东西时，它只评审你要求评审的内容。
+- **不知道该关注什么：** `questionme scan` 会列出它能看到的所有内容（你允许的文件夹和其中的项目、git 和 GitHub 仓库、网站、已连接的工具服务器），每一项都写明已关注、评审过还是新的，以及评审一次大约花多少钱；然后由你挑选要关注的。扫描不调用模型，也不改动任何东西；你没挑选之前，什么都不会被关注。挑中一项 QuestionMe 还不能读取的内容，就等于允许它读取（和 `questionme allow` 一样）。`--offline` 不访问任何网站或服务，`--watch <项目>` 不问直接关注，`--json` 供脚本使用。在本机网页上点页眉的“扫描”也可以勾选。
 - **在网页上：** `questionme open` 会在本机打开一个页面，用来阅读问题、一键回答。页面右上角点“简体中文”即可切换语言，也可以调整字体、字号、行距、深色模式和页面宽度。页面上的“事件与学习”可以记录一个 QuestionMe 本应发现的事件、说明是哪个更早的问题指出过它，并批准或拒绝每月学习报告建议的修改。在 macOS 上，只有装了 terminal-notifier（`brew install terminal-notifier`）时，点击新问题的通知才会打开这个页面；否则通知显示为来自“脚本编辑器”，点击后不会打开任何东西。页面只监听 127.0.0.1，并且需要链接里的会话令牌。
 
 ### 回答问题

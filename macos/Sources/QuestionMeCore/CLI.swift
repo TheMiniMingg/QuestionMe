@@ -48,6 +48,18 @@ public enum CLI {
 
     public static func unwatch(_ targetId: String) -> [String] { ["unwatch", targetId] }
 
+    /// Everything QuestionMe can see, as JSON: no model call, nothing changed.
+    /// `offline` asks no website or service (only what is on this Mac).
+    public static func scan(offline: Bool = false) -> [String] {
+        offline ? ["scan", "--json", "--offline"] : ["scan", "--json"]
+    }
+
+    /// Watches the items picked from a scan (lets QuestionMe read each first if it could
+    /// not), as JSON. Choosing them in the app is your permission, as Add is.
+    public static func watchPicks(_ locators: [String]) -> [String] {
+        ["scan", "--json"] + locators.flatMap { ["--watch", $0] }
+    }
+
     /// A review you start, with no preview (the app said what it costs before you clicked).
     public static func review(_ locator: String, intent: String? = nil, depth: ReviewDepth = .usual) -> [String] {
         var args = ["review", locator, "--yes"]

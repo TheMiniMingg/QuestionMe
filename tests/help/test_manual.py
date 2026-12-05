@@ -126,10 +126,6 @@ def _is_group(command: Any) -> bool:
     return hasattr(command, "list_commands")
 
 
-#: Commands another 0.4.2 change adds: checked once they exist.
-PENDING = {"scan"}
-
-
 def _command_lines(m: Manual) -> list[str]:
     """Every `questionme ...` the manual shows: in code spans, and code blocks' lines."""
     out: list[str] = []
@@ -156,8 +152,6 @@ def test_every_command_and_option_it_names_exists() -> None:
             assert name in {"--help", *(o for p in root.params for o in p.opts)}, line
             continue
         command = root.get_command(_ctx(root), name)
-        if command is None and name in PENDING:
-            continue
         assert command is not None, line
         rest = words[1:]
         while _is_group(command) and rest and not rest[0].startswith(("-", "<")):

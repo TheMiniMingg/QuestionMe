@@ -533,6 +533,31 @@ final class AppModel: ObservableObject {
         return nil
     }
 
+    /// Scan: everything QuestionMe can see, to pick what to watch. No model call, nothing
+    /// changed. Returns the report, or what went wrong in words.
+    func scan(offline: Bool = false) async -> (ScanReport?, String?) {
+        guard let runner, let command else { return (nil, tr("QuestionMe is not installed yet.")) }
+        let result = await runner.run(command, CLI.scan(offline: offline))
+        if let report = ScanReport.decode(result.output), report.schema == ScanReport.supportedSchema {
+            return (report, nil)
+        }
+        let tail = result.tail()
+        return (nil, tail.isEmpty ? tr("The scan did not finish.") : tail)
+    }
+
+    /// Watches what was ticked in Scan. Returns what went wrong, in words, or nil.
+    func watchPicks(_ locators: [String]) async -> String? {
+        guard !locators.isEmpty else { return nil }
+        let result = await run(CLI.watchPicks(locators), title: tr("Watch"), full: false)
+        guard let picks = ScanPicks.decode(result.output) else {
+            return result.succeeded ? nil : (result.tail().isEmpty ? tr("QuestionMe could not watch them.") : result.tail())
+        }
+        let failed = picks.picked.filter { $0.error != nil }
+        section = .watching
+        if failed.isEmpty { return nil }
+        return failed.map { tr("{item}: {why}", ["item": $0.locator, "why": $0.error ?? ""]) }.joined(separator: "\n")
+    }
+
     func unwatch(_ target: AppState.Target) async {
         await run(CLI.unwatch(target.id), title: tr("Stop watching"), full: false)
     }

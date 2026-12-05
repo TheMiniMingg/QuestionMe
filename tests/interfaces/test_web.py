@@ -731,3 +731,110 @@ def test_in_the_mac_app_the_page_leaves_help_to_the_apps_sidebar(server) -> None
     assert 'href="/help"' not in inside
     _, _, browser = client.request("GET", "/")
     assert 'href="/help"' in browser
+
+
+# -- Scan: what QuestionMe can see, with a tick box on each --------------------------------
+
+
+def _scan_setup(tmp_path) -> tuple:
+    from questionme.config.settings import ModelChoice, ProviderKind, Settings, save_settings
+
+    root = tmp_path / "code"
+    (root / "alpha" / ".git").mkdir(parents=True)
+    (root / "beta").mkdir()
+    (root / "beta" / "README.md").write_text("# beta\n")
+    save_settings(
+        Settings(
+            default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock"),
+            connectors={"files_roots": [str(root)], "web_domains": ["example.com"]},
+        )
+    )
+    return root.resolve(), "https://example.com"
+
+
+def test_the_scan_page_lists_with_tick_boxes_and_watches_what_was_ticked(server, tmp_path) -> None:
+    from questionme.schedule.watch import watch_settings
+
+    root, site = _scan_setup(tmp_path)
+    client, app, url = server
+    client.login(url)
+    status, _, page = client.request("GET", "/scan")
+    assert status == 200
+    assert "What QuestionMe can see" in page
+    assert 'action="/scan"' in page
+    for locator in (f"file:{root}", f"file:{root / 'alpha'}", f"file:{root / 'beta'}", site):
+        assert f'name="pick" value="{locator}"' in page
+    assert "<script" not in page.lower()
+    assert "mingstreet" not in page.lower()
+    # Two ticked rows in one form.
+    body = [("csrf", app.csrf), ("pick", f"file:{root / 'beta'}"), ("pick", site)]
+    status, headers, _ = client.request("POST", "/scan", body)  # type: ignore[arg-type]
+    assert status == 303
+    assert headers["location"] == "/scan"
+    _, _, after = client.request("GET", "/scan")
+    assert "Watching beta" in after
+    assert f'value="{root / "beta"}"' not in after  # watched rows have no tick box
+    assert f'name="pick" value="file:{root / "beta"}"' not in after
+    with Store.open() as store:
+        watched = sorted(t.locator for t in store.targets.find() if watch_settings(t))
+    assert watched == [f"file:{root / 'beta'}", site]
+
+
+def test_the_scan_form_needs_its_token_and_an_empty_one_watches_nothing(server, tmp_path) -> None:
+    root, _ = _scan_setup(tmp_path)
+    client, app, url = server
+    client.login(url)
+    status, _, _ = client.request("POST", "/scan", {"pick": f"file:{root}"})
+    assert status == 403
+    status, _, _ = client.request("POST", "/scan", {"csrf": app.csrf})
+    assert status == 303
+    _, _, after = client.request("GET", "/scan")
+    assert "Nothing ticked, so nothing is watched." in after
+    with Store.open() as store:
+        assert store.targets.find() == []
+    # More fields than any scan could show is refused, not cut short.
+    many = [("csrf", app.csrf)] + [("pick", f"file:/x{i}") for i in range(500)]
+    status, _, _ = client.request("POST", "/scan", many)  # type: ignore[arg-type]
+    assert status == 413
+
+
+def test_the_scan_link_is_in_the_browser_header_but_not_inside_the_mac_app(server) -> None:
+    client, _, url = server
+    client.login(url)
+    _, _, browser = client.request("GET", "/")
+    assert 'href="/scan"' in browser
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="/scan"' not in inside
+
+
+def test_the_scan_form_watches_only_rows_the_scan_shows(server, tmp_path) -> None:
+    """A form can't make QuestionMe read something the page never listed."""
+    from questionme.config.settings import load_settings
+
+    root, _ = _scan_setup(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    client, app, url = server
+    client.login(url)
+    body = [("csrf", app.csrf), ("pick", f"file:{elsewhere}"), ("pick", f"file:{root}")]
+    status, _, _ = client.request("POST", "/scan", body)  # type: ignore[arg-type]
+    assert status == 303
+    _, _, after = client.request("GET", "/scan")
+    assert "it is not in the scan&#x27;s list any more" in after or "not in the scan" in after
+    assert str(elsewhere) not in load_settings().connector_settings().files_roots
+    with Store.open() as store:
+        assert [t.locator for t in store.targets.find()] == [f"file:{root}"]
+
+
+def test_a_scan_that_fails_says_why_on_the_page(server, monkeypatch) -> None:
+    from questionme.schedule import scan as sc
+
+    async def broken(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("the store is locked")
+
+    monkeypatch.setattr(sc, "scan", broken)
+    client, _, url = server
+    client.login(url)
+    status, _, page = client.request("GET", "/scan")
+    assert status == 200
+    assert "The scan did not finish: the store is locked" in page
