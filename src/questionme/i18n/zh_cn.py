@@ -2523,6 +2523,14 @@ MESSAGES: dict[str, str] = {
         "这次评审没有运行日志：它还没有运行，或者运行时还没有记录日志，或者日志在另一个数据文件夹中。"
     ),
     "Understanding gate": "理解关卡",
+    # The open questions' order (the questions page)
+    "Most serious first": "最严重的在前",
+    "Newest first": "最新的在前",
+    "By what it is about": "按评审对象",
+    "By topic": "按主题",
+    "Sort": "排序",
+    "Sort:": "排序：",
+    "Other": "其他",
     "Tool calls: {count} ({failed} failed); sources: {sources}": (
         "工具调用：{count} 次（{failed} 次失败）；来源：{sources}"
     ),

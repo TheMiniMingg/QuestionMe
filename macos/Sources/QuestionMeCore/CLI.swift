@@ -49,8 +49,9 @@ public enum CLI {
     public static func unwatch(_ targetId: String) -> [String] { ["unwatch", targetId] }
 
     /// A review you start, with no preview (the app said what it costs before you clicked).
-    public static func review(_ locator: String, intent: String? = nil) -> [String] {
+    public static func review(_ locator: String, intent: String? = nil, depth: ReviewDepth = .usual) -> [String] {
         var args = ["review", locator, "--yes"]
+        if depth != .usual { args += ["--depth", depth.rawValue] }
         if let intent = intent?.trimmed, !intent.isEmpty { args += ["--intent", intent] }
         return args
     }

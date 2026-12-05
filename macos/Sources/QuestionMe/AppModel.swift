@@ -118,6 +118,11 @@ final class AppModel: ObservableObject {
     @Published var settingsPart: String?
     /// The window to add something and review it is open.
     @Published var showAdd = false
+    /// How many questions a review you start shows (Review now, Review something): one
+    /// choice for both, remembered between launches. Scheduled reviews keep their own.
+    @Published var reviewDepth = ReviewDepth(stored: UserDefaults.standard.string(forKey: "reviewDepth")) {
+        didSet { UserDefaults.standard.set(reviewDepth.rawValue, forKey: "reviewDepth") }
+    }
     /// Asks, with what they cost, whether to take the exams now (a page's or the Watching
     /// page's "Take the exams…").
     @Published var askExams = false
@@ -486,7 +491,7 @@ final class AppModel: ObservableObject {
         guard let runner, let command, let dir = (details ?? state)?.dataDir else { return }
         let log = URL(fileURLWithPath: dir).appendingPathComponent("logs/reviews.log")
         do {
-            try runner.launchDetached(command, CLI.review(locator, intent: intent), logFile: log)
+            try runner.launchDetached(command, CLI.review(locator, intent: intent, depth: reviewDepth), logFile: log)
             reviewsStarting.insert(locator)
             clicked[locator] = Date()
             Task {

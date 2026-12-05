@@ -299,9 +299,60 @@ def test_the_reviews_list_says_what_a_finished_review_left_undone(server) -> Non
     assert '<div class="src why">Incomplete: it could not read the target itself.</div>' in page
 
 
+def _two_questions() -> tuple[Question, Question]:
+    """Two open questions on one target: a high one first, then a newer medium one."""
+    from datetime import timedelta
+
+    from questionme.schemas import Severity
+
+    q1, _ = stored()
+    with Store.open() as store:
+        q2 = store.questions.add(
+            Question.model_validate(
+                q1.model_copy(
+                    update={
+                        "id": Question.make_id(),
+                        "severity": Severity.MEDIUM,
+                        "presentation": None,
+                        "text": "Which fee schedule does the backtest assume?",
+                        "created_at": q1.created_at + timedelta(minutes=1),
+                    }
+                ).model_dump()
+            )
+        )
+    return q1, q2
+
+
+def test_the_questions_can_be_sorted_and_the_order_is_shown(server) -> None:
+    client, _, url = server
+    q1, q2 = _two_questions()
+    client.login(url)
+    _, _, page = client.request("GET", "/")
+    assert 'aria-current="true">Most serious first</a>' in page
+    assert page.index(f'href="/?q={q1.id}"') < page.index(f'href="/?q={q2.id}"')
+    _, _, newest = client.request("GET", "/?sort=newest")
+    assert 'aria-current="true">Newest first</a>' in newest
+    # Newest first, and the links keep the order.
+    assert newest.index(f'href="/?q={q2.id}&amp;sort=newest"') < newest.index(
+        f'href="/?q={q1.id}&amp;sort=newest"'
+    )
+    _, _, by_target = client.request("GET", f"/?sort=target&q={q2.id}")
+    assert '<div class="qg">Fake engine</div>' in by_target
+    assert "About: Fake engine" not in by_target.split('<div class="qcards">')[0]  # heading says it
+    _, _, by_topic = client.request("GET", "/?sort=topic")
+    assert '<div class="qg">' in by_topic
+    # An unknown order is the usual one; an unknown pick is not echoed into the links.
+    _, _, odd = client.request("GET", "/?sort=%3Cx%3E&q=%3Cscript%3E")
+    assert 'aria-current="true">Most serious first</a>' in odd
+    assert "script" not in odd.split('<nav class="sort"')[1].split("</nav>")[0]
+
+
 def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
     assert safe_back("/?q=qst_01a245d847e6a7a3") == "/?q=qst_01a245d847e6a7a3"
+    assert safe_back("/?q=qst_01a245d847e6a7a3&sort=topic") == "/?q=qst_01a245d847e6a7a3&sort=topic"
+    assert safe_back("/?sort=newest") == "/?sort=newest"
+    assert safe_back("/?sort=evil") == "/"
     for bad in ("/?q=x", "/?q=qst_01a245d847e6a7a3&x=1", "/?q=qst_01a245d847e6a7a3\r\nX: y"):
         assert safe_back(bad) == "/"
     for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):

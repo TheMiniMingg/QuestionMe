@@ -13,7 +13,9 @@ click on a QuestionMe notification runs it, so a question is one click from its 
 A page on your own computer for reading your questions and responding to them. It shows:
 
 - **Open questions**, most severe first, with what was already checked and why the
-  question needs you;
+  question needs you. **Sort:** switches to newest first, by what each is about, or by
+  topic (with a heading per group); the order picked is marked and kept as you move
+  between questions. On a wide window the list sits beside the question you picked;
 - **Reviews**, each with the findings it settled itself and the questions it asked;
 - the question formats from [question-formats.md](question-formats.md): charts and
   diagrams as embedded pictures, tables and code excerpts with the problem marked.

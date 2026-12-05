@@ -415,6 +415,14 @@ final class WatchingTests: XCTestCase {
         XCTAssertEqual(CLI.review("file:/x", intent: "  "), ["review", "file:/x", "--yes"])
         XCTAssertEqual(CLI.review("file:/x", intent: "the tax rate"),
                        ["review", "file:/x", "--yes", "--intent", "the tax rate"])
+        // The usual depth is the CLI's own default, so it is not passed.
+        XCTAssertEqual(CLI.review("file:/x", depth: .standard), ["review", "file:/x", "--yes"])
+        XCTAssertEqual(CLI.review("file:/x", intent: "rates", depth: .deep),
+                       ["review", "file:/x", "--yes", "--depth", "deep", "--intent", "rates"])
+        XCTAssertEqual(CLI.review("file:/x", depth: .quick), ["review", "file:/x", "--yes", "--depth", "quick"])
+        XCTAssertEqual(ReviewDepth(stored: "deep"), .deep)
+        XCTAssertEqual(ReviewDepth(stored: "bottomless"), .standard)
+        XCTAssertEqual(ReviewDepth(stored: nil), .standard)
         XCTAssertEqual(CLI.watch("file:/x"), ["watch", "file:/x"])
         XCTAssertEqual(
             CLI.watch("file:/x", changes: false, weekly: true, minHours: 12),

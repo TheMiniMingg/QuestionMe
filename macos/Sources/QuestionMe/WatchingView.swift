@@ -33,6 +33,9 @@ struct WatchingView: View {
                     Text(tr("Nothing yet. Add a folder, a GitHub repository or a web page above."))
                         .foregroundStyle(.secondary)
                 }
+                if !targets.isEmpty {
+                    DepthPicker()
+                }
                 ForEach(targets) { target in
                     TargetRow(target: target)
                 }
@@ -297,6 +300,33 @@ struct TargetRow: View {
     }
 }
 
+/// How many questions Review now shows, right beside the reviews it applies to, with what
+/// each depth gives. Every depth looks just as hard and costs the same.
+struct DepthPicker: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(tr("Review now shows")) {
+                Picker(tr("Review now shows"), selection: $model.reviewDepth) {
+                    ForEach(ReviewDepth.allCases) { depth in
+                        Text(depth.label).tag(depth)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help(ReviewDepth.allCases.map { "\($0.label): \($0.explanation)" }.joined(separator: "\n"))
+            }
+            Text(model.reviewDepth.explanation + " " + tr("Every depth looks just as hard and costs the same; it only sets how many of the questions it found you see."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 /// Why a row's last review failed, or what a finished one left undone ("Incomplete: it could
 /// not read the target itself…"), in QuestionMe's words (the review's page, which the line
 /// above opens, has the whole error, what it read and what it spent).
@@ -482,6 +512,9 @@ struct AddSheet: View {
                 Toggle(isOn: $reviewNow) {
                     Text(tr("Review it now"))
                     Text(reviewNote)
+                }
+                if reviewNow {
+                    DepthPicker()
                 }
             }
             .formStyle(.grouped)
