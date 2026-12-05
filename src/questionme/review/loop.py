@@ -951,7 +951,10 @@ class ReviewLoop:
             if self.report.unwritten
             else tr("the numbers check refused the question's wording")
             if self.report.wording_refused
-            else tr("every read of the target failed or was refused (see the review's log)")
+            else tr(
+                "nothing of the target could be read: every read failed, was refused or was "
+                "too large (see the review's log)"
+            )
         )
         sentences = ("。" if current() == ZH_CN else ". ").join(parts)
         return tr(

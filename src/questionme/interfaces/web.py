@@ -321,7 +321,8 @@ class WebApp:
 
     def _header(self, d: DisplaySettings, here: str) -> str:
         def current(path: str) -> str:
-            on = here == path or (path == "/reviews" and here.startswith("/reviews/"))
+            page = here.split("?", 1)[0]  # the questions page sorted, or with one picked
+            on = page == path or (path == "/reviews" and here.startswith("/reviews/"))
             return ' aria-current="page"' if on else ""
 
         def pressed(on: bool) -> str:
@@ -501,10 +502,12 @@ class WebApp:
 
         d = self.display()
         order = sort if sort in SORTS else SORTS[0]
+        here = "/"  # where the language and display buttons come back to
         with self._open_store() as store:
             qs = list_questions(store, limit=50)  # most serious first, then newest
             if len(qs) >= 2:
                 chosen = selected if any(q.id == selected for q in qs) else None
+                here = _home_path(chosen, order)
                 groups = _sorted_questions(store, qs, order)
                 body = _sort_bar(order, chosen) + self._split(store, groups, chosen, order, d)
             else:
@@ -522,7 +525,7 @@ class WebApp:
                 f'<a href="/learning">{_e(tr("Approve or reject them"))}</a></p>{body}'
             )
         title = tr("Open questions ({count})", count=len(qs))
-        return self._page(title, body, flash, here="/", d=d)
+        return self._page(title, body, flash, here=here, d=d)
 
     def _split(
         self,

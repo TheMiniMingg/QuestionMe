@@ -1928,8 +1928,9 @@ MESSAGES: dict[str, str] = {
     "target's own data": (
         "它没能读到评审对象本身，所以它提出的问题都没有对照评审对象自己的数据核实过"
     ),
-    "every read of the target failed or was refused (see the review's log)": (
-        "对评审对象的每次读取都失败了或被拒绝了（见这次评审的日志）"
+    "nothing of the target could be read: every read failed, was refused or was too large "
+    "(see the review's log)": (
+        "评审对象的内容一项也没读到：每次读取都失败了、被拒绝了或内容太大（见这次评审的日志）"
     ),
     "proposing concerns failed, so parts of the target were not looked at": (
         "提出疑点这一步失败了，所以评审对象有部分内容没有检查到"

@@ -341,6 +341,9 @@ def test_the_questions_can_be_sorted_and_the_order_is_shown(server) -> None:
     assert "About: Fake engine" not in by_target.split('<div class="qcards">')[0]  # heading says it
     _, _, by_topic = client.request("GET", "/?sort=topic")
     assert '<div class="qg">' in by_topic
+    # Switching the language or the look comes back to the same order.
+    assert '<input type="hidden" name="back" value="/?sort=topic">' in by_topic
+    assert '<a href="/" aria-current="page">Open questions</a>' in by_topic
     # An unknown order is the usual one; an unknown pick is not echoed into the links.
     _, _, odd = client.request("GET", "/?sort=%3Cx%3E&q=%3Cscript%3E")
     assert 'aria-current="true">Most serious first</a>' in odd

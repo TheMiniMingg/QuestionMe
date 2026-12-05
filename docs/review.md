@@ -475,8 +475,8 @@ A local path becomes `file:/abs/path` (or `git:/abs/path` for a git checkout), a
 `owner/repo` becomes `github:owner/repo` (with `/pull/N` for a pull request), and `mcp:...`,
 a site preset's own locators and other web URLs are kept as given.
 
-A review that reads nothing of a target it should be able to read (every read failed or was
-refused) says so: its result starts "Incomplete: it could not read the target itself", on its
+A review that reads nothing of a target it should be able to read (every read failed, was
+refused or was too large) says so: its result starts "Incomplete: it could not read the target itself", on its
 page, in the Reviews list and on its row in the Mac app, and with no question to show it is
 marked failed.
 

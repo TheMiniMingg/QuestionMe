@@ -261,7 +261,7 @@ def test_a_review_that_read_nothing_of_its_target_says_it_is_incomplete() -> Non
         review = _run_unreadable_target(store)
         assert review.error is not None
         assert "could not read the target itself" in review.error
-        assert "every read of the target failed or was refused" in review.error
+        assert "nothing of the target could be read" in review.error
 
 
 def test_a_review_that_read_its_target_has_no_such_note() -> None:

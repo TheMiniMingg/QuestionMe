@@ -241,3 +241,20 @@ test) and is remembered; every word has Chinese; the sort order is marked, kept 
 links and in the forms' way back (`safe_back`), an unknown order falls back to the usual one,
 and an unknown `q` is not echoed into the links (tests); pictures of the page sorted by topic
 at 1400 points and newest first at 820.
+
+### Round 3 (asked for by the user): the Mac app's code, navigation and layout again
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A review opened from Watching before the questions page had logged in (just after launch, or while it started again) was dropped: the login went to the home page instead. | Low | The page asked for waits for the login, then opens. |
+| 2 | When the page started again (unused for two hours), it came back on the home page, not the one you were on, and back and forward gained a stray step. | Low | It returns to the page you were on; the detour is not recorded. |
+| 3 | Checked: back and forward through sections and pages (a page left loaded stays loaded, so going back is instant), ⌘[ and ⌘], the 900×600 minimum window, the depth picker's binding and its use by **Review anyway**, every new word in Chinese. | None | |
+
+### Round 4 (asked for by the user): reviews, the web page, Chinese and the docs
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A target whose every item was too large to read was told "every read failed or was refused". | Low | "Nothing of the target could be read: every read failed, was refused or was too large" (Chinese too, and in `docs/review.md`). |
+| 2 | Switching the page's language or look from a sorted list came back unsorted, with the first question picked. | Low | The buttons come back to the same order and question; **Open questions** stays marked. |
+| 3 | Replays of reviews made before 0.4.1 that read one item twice now reuse the first copy, as a new review would; the second copy is only different if the source changed during that review. | None | Accepted: a review now sees one copy of each item. |
+| 4 | Checked: a re-read is free and still cited with its first read time, a target's name, narrowed Mingstreet tools, listings across limits, the "Incomplete" note on rows and in the Reviews list, the sort orders and their links, `safe_back` for the new links, the 30-minute limit in `questionme caps`, Chinese for every new string, and that no exam file changed. | None | |
