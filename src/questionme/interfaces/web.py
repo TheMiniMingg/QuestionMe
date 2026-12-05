@@ -1163,7 +1163,7 @@ class WebApp:
             f'<article class="help" lang="{HTML_LANG.get(lang, "en")}">{intro}'
             + (
                 f'<nav class="toc" aria-labelledby="toc-h"><p id="toc-h" class="toch">'
-                f'{_e(tr("Contents"))}</p><ol>{toc}</ol></nav>'
+                f"{_e(tr('Contents'))}</p><ol>{toc}</ol></nav>"
                 if shown
                 else ""
             )
