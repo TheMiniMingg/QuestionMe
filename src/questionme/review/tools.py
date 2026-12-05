@@ -293,7 +293,10 @@ class ToolBox:
                     description=(
                         "Only when no tested calculation fits: a short Python calculation you "
                         "write. Define compute(inputs) returning a dict of named numbers; "
-                        "inputs is the JSON you pass. May import math, statistics, numpy, "
+                        "inputs is the JSON you pass, and a reference in it arrives as the "
+                        "values at its path, with the key names the read's outline shows "
+                        "(use those; if a key is missing, the error lists the inputs' real "
+                        "keys). May import math, statistics, numpy, "
                         "scipy, pandas and statsmodels; no files, network or other modules, "
                         "and no reading the clock (pass dates in inputs). Random draws are "
                         "seeded. Runs isolated; results are labelled model-written."
@@ -622,7 +625,11 @@ class ToolBox:
                 raise RuntimeError("the sandbox did not run the code as model-written")
             result.calc = calc
             call.ok = calc.ok
-            call.error = calc.error
+            # Code that looked up a key or an item its inputs do not have is told what they
+            # hold, so the next try uses the real names.
+            call.error = (
+                calc.error + input_keys_hint(calc.error, inputs) if calc.error else calc.error
+            )
             call.calc_ref = calc.ref if calc.ok else None
             if calc.ok:
                 self.calc_results[calc.ref] = calc
@@ -1053,6 +1060,49 @@ def outline(value: object, limit: int = 1200) -> str:
             break
         best = text
     return best[:limit]
+
+
+#: Errors from model-written code that looked for something its inputs do not have.
+_LOOKUP_ERROR = re.compile(r"\b(KeyError|IndexError|TypeError|AttributeError)\b")
+_MISSING_KEY = re.compile(r"KeyError\b[^:]*: ['\"]([^'\"]{1,100})['\"]")
+
+
+def input_keys_hint(error: str, inputs: object) -> str:
+    """For model-written code that failed looking something up: what its ``inputs`` really
+    hold (their outline: keys and list lengths, no values), and for a missing key whether it
+    is anywhere in them and the names closest to it. Empty for other errors.
+
+    The plan names the data it passes by reference and sees each read's outline, but it can
+    still guess a key (``moves`` for a field called ``moves_pct``, or one folded out of the
+    outline); the error is shown when the hypothesis is planned again, so the next try can
+    use the real names."""
+    import difflib
+
+    if not _LOOKUP_ERROR.search(error):
+        return ""
+    keys: set[str] = set()
+
+    def walk(value: object, depth: int) -> None:
+        if depth > 12:
+            return
+        if isinstance(value, dict):
+            for k, v in list(value.items())[:200]:
+                keys.add(str(k))
+                walk(v, depth + 1)
+        elif isinstance(value, list) and value:
+            walk(value[0], depth + 1)
+
+    walk(inputs, 0)
+    hint = ""
+    missing = _MISSING_KEY.search(error)
+    if missing and missing.group(1) not in keys:
+        name = missing.group(1)
+        close = difflib.get_close_matches(name, sorted(keys), n=3, cutoff=0.5)
+        hint = f" No key {name!r} is anywhere in the inputs" + (
+            f"; the closest: {', '.join(repr(c) for c in close)}." if close else "."
+        )
+    shape = outline(inputs, 900) or "{}"
+    return f"{hint} The inputs compute was given: inputs{shape}"
 
 
 class InputRefError(ValueError):

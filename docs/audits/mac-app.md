@@ -258,3 +258,14 @@ at 1400 points and newest first at 820.
 | 2 | Switching the page's language or look from a sorted list came back unsorted, with the first question picked. | Low | The buttons come back to the same order and question; **Open questions** stays marked. |
 | 3 | Replays of reviews made before 0.4.1 that read one item twice now reuse the first copy, as a new review would; the second copy is only different if the source changed during that review. | None | Accepted: a review now sees one copy of each item. |
 | 4 | Checked: a re-read is free and still cited with its first read time, a target's name, narrowed Mingstreet tools, listings across limits, the "Incomplete" note on rows and in the Reviews list, the sort orders and their links, `safe_back` for the new links, the 30-minute limit in `questionme caps`, Chinese for every new string, and that no exam file changed. | None | |
+
+### Added after round 4, at the user's ask: model-written code that guessed a field name
+
+The AMD review's own calculation failed with `KeyError: 'moves'`: the code the model wrote
+looked up a field its data does not have. The code tool now says a reference arrives with
+the key names the read's outline shows, and a failed lookup (a missing key or item, or a
+wrong type) adds to its error whether that key is anywhere in the inputs, the names closest
+to it and the outline of what the code was given (keys and list lengths only). The error is
+the concern's evidence, so the next plan for it sees the real names. Checked by tests: a
+guessed key (`moves` → `move_pct`), data passed by reference (outlined as resolved, not as
+the reference), a missing list item, and that other errors and values are left out.

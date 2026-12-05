@@ -128,6 +128,12 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
 - **Locators that work.** The tool list shows how each source's locators look
   (`edgar:submissions/AAPL`, `fred:DGS10`, `mcp:mingstreet/<tool>?<argument>=<value>`), and
   a locator nothing can read gets the same list in its error, so the next plan can fix it.
+- **Code sees the real field names.** Data handed to a model-written calculation by
+  reference arrives as the values at its path, with the key names the read's outline
+  shows. When the code still looks up a key or an item that is not there, its error says
+  whether that key is anywhere in the inputs, the names closest to it (`moves` → `move_pct`)
+  and the outline of what the code was given (keys and list lengths, never values). The
+  error is evidence for that concern, so the next plan for it uses the real names.
 - **The map and the topic, per concern.** Planning and judging one concern are shown the
   claims of the target's map that share the most words with it (up to 8, each with the
   source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
