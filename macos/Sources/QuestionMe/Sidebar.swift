@@ -3,7 +3,7 @@ import QuestionMeCore
 import SwiftUI
 
 /// The one window once QuestionMe is set up: a sidebar that is always there (the light,
-/// then Questions, Watching and Settings), the part you picked beside it, and back and
+/// then Questions, Watching, Settings and Help), the part you picked beside it, and back and
 /// forward arrows in the toolbar.
 ///
 /// The sidebar is a plain column, not a split view's: a split view's sidebar can be folded
@@ -92,6 +92,10 @@ struct AppWindow: View {
                 SettingsPage().background(Color(nsColor: .windowBackgroundColor))
                     .id(model.lang)
             }
+            if model.section == .help {
+                HelpView().background(Color(nsColor: .windowBackgroundColor))
+                    .id(model.lang)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .layoutProbe("detail")
@@ -102,6 +106,7 @@ struct AppWindow: View {
         case .questions: return tr("Questions")
         case .watching: return tr("Watching")
         case .settings: return tr("Settings")
+        case .help: return tr("Help")
         }
     }
 
@@ -124,7 +129,7 @@ struct AppWindow: View {
                 Label(tr("Review something…"), systemImage: "plus")
             }
             .help(tr("Add a folder, a GitHub repository or a web page, and review it"))
-        case .settings:
+        case .settings, .help:
             EmptyView()
         }
     }
@@ -224,6 +229,8 @@ struct Sidebar: View {
                     .tag(AppModel.Section.watching)
                 Label(tr("Settings"), systemImage: "gearshape")
                     .tag(AppModel.Section.settings)
+                Label(tr("Help"), systemImage: "book")
+                    .tag(AppModel.Section.help)
             }
             .listStyle(.sidebar)
             SpendFooter()

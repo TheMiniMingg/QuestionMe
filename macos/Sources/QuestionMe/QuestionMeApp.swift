@@ -84,13 +84,20 @@ struct AppCommands: Commands {
                 .keyboardShortcut("2")
             Button(tr("Settings")) { show(); model.section = .settings }
                 .keyboardShortcut("3")
+            Button(tr("Help")) { show(); model.showHelp() }
+                .keyboardShortcut("4")
             Divider()
             Button(tr("Reload the page")) { model.page.reloadToken += 1 }
                 .keyboardShortcut("r")
         }
         CommandGroup(replacing: .help) {
-            Button(tr("QuestionMe help")) { NSWorkspace.shared.open(Links.macApp) }
-            Button(tr("What QuestionMe costs")) { NSWorkspace.shared.open(Links.costs) }
+            // The manual in the window (Help in the sidebar; a sheet before setup is done).
+            Button(tr("QuestionMe help")) { show(); model.showHelp() }
+                .keyboardShortcut("?")
+            Button(tr("What QuestionMe costs")) { show(); model.showHelp("costs") }
+            Button(tr("When something goes wrong")) { show(); model.showHelp("troubleshooting") }
+            Divider()
+            Button(tr("The Mac app's guide on GitHub")) { NSWorkspace.shared.open(Links.macApp) }
         }
     }
 

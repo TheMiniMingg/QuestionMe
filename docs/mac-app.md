@@ -64,6 +64,7 @@ The sidebar is always there. From the top:
 - **Questions** (Command-1): your questions, with how many are waiting.
 - **Watching** (Command-2): what QuestionMe looks at, with how many you watch.
 - **Settings** (Command-3, or Command-comma): every setting, on one page.
+- **Help** (Command-4, or Command-?): the manual, in English and 简体中文 (below).
 - **This month's spend** against your monthly limit. Click it to see what the money went to.
 
 The title bar has **back and forward** arrows (Command-[ and Command-]): they go back
@@ -204,6 +205,24 @@ lists QuestionMe's notifications under it (or under terminal-notifier, if you in
 if terminal-notifier fails or hangs, QuestionMe falls back to macOS's own notifications).
 Clicking a notification opens nothing unless terminal-notifier is installed (`brew install
 terminal-notifier`); the questions always wait under Questions.
+
+## Help
+
+**Help**, directly under Settings in the sidebar (Command-4), is the manual: the whole
+workflow, what each part of the window and each `questionme` command does, setting up
+(the model and its key, what QuestionMe may read, Webull's live and paper keys and its
+sign-in), what it costs, how to get the most from it, privacy and what to do when something
+goes wrong. It has two tabs, **English** and **简体中文** (it opens in the app's language),
+**Contents** to jump to a section, and a search box that keeps only the sections that
+mention what you type. Links in it open the place they name (Settings, Spending, for one).
+
+It works before setup too: **Help** on the setup screen, the Help menu (**QuestionMe help**,
+Command-?, **What QuestionMe costs**, **When something goes wrong**) and the failure screen
+open it in its own window. The app carries the manual itself, so it needs no network; an
+installed add-on can add its own sections at the end. The same manual is on the local web
+page at `/help` (see [web.md](web.md)). It lives in `src/questionme/help/` (one Markdown
+file per language); after changing it, run `python3 macos/scripts/gen_help.py` to update
+the app's copy.
 
 ## The menu bar
 

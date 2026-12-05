@@ -55,6 +55,10 @@ enum Snapshots {
                 ("window-watching", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(running)), windowSize),
                 ("window-new", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(window(.off, section: .watching))), windowSize),
                 ("window-settings", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(window(.running, section: .settings))), windowSize),
+                ("window-help", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(window(.running, section: .help))), windowSize),
+                ("help-search", AnyView(HelpPage(manual: HelpManual.of(lang), query: "Webull", go: { _ in })
+                    .padding(28).frame(maxHeight: .infinity, alignment: .top)), CGSize(width: 860, height: 6000)),
+                ("help-sheet", AnyView(HelpView(inSheet: true).environmentObject(setup)), CGSize(width: 860, height: 720)),
                 ("settings-whole-page", AnyView(SettingsPage().environmentObject(window(.running, section: .settings))),
                  CGSize(width: 860, height: live.catalog == nil ? 3200 : 12000)),
                 ("settings-thresholds", AnyView(Form { Section { ThresholdsEditor(changed: 0, open: true) } }
@@ -67,8 +71,26 @@ enum Snapshots {
                  CGSize(width: 440, height: 360)),
                 ("menu", AnyView(MenuPreview().environmentObject(running)), CGSize(width: 340, height: 300)),
             ]
-            let darkToo: Set<String> = ["setup-2-model", "window-watching", "window-settings"]
-            for (name, view, size) in screens {
+            // The whole manual in this language, drawn flat (no scrolling) in parts of a few
+            // sections each, so no picture is too tall to draw.
+            let manual = HelpManual.of(lang)
+            let perPart = 4
+            var helpParts: [(String, AnyView, CGSize)] = []
+            for start in stride(from: 0, to: manual.sections.count, by: perPart) {
+                let part = HelpManual(
+                    title: start == 0 ? manual.title : "",
+                    intro: start == 0 ? manual.intro : [],
+                    sections: Array(manual.sections[start..<min(start + perPart, manual.sections.count)])
+                )
+                helpParts.append((
+                    "help-manual-\(start / perPart + 1)",
+                    AnyView(HelpPage(manual: part, query: "", go: { _ in })
+                        .padding(28).frame(maxHeight: .infinity, alignment: .top)),
+                    CGSize(width: 860, height: 9000)
+                ))
+            }
+            let darkToo: Set<String> = ["setup-2-model", "window-watching", "window-settings", "window-help"]
+            for (name, view, size) in screens + helpParts {
                 for dark in [false, true] where !dark || darkToo.contains(name) {
                     let file = folder.appendingPathComponent("\(lang.rawValue)-\(name)\(dark ? "-dark" : "").png")
                     print("snapshots: drawing \(file.lastPathComponent)")
@@ -77,7 +99,7 @@ enum Snapshots {
             }
         }
         var ok = true
-        for section in [AppModel.Section.watching, .settings] {
+        for section in [AppModel.Section.watching, .settings, .help] {
             ok = await languageRoundTrip(section, facts: facts, catalogs: catalogs, to: folder) && ok
         }
         return ok

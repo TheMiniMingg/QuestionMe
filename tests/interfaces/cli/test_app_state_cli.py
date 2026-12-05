@@ -559,3 +559,22 @@ def test_a_failure_that_later_runs_fixed_no_longer_counts() -> None:
     activity = state()["activity"]
     assert activity["failed_runs"] == 1  # change_triggers; the digest ran well since
     assert activity["failed_reviews"] == 1  # the other one; the first was reviewed well since
+
+
+def test_app_help_lists_what_add_ons_add_to_the_manual(monkeypatch) -> None:
+    """The Mac app carries the manual itself and asks the command only for add-ons' sections."""
+    from questionme import help as manual_text
+
+    out = cli("app-help")
+    assert out.exit_code == 0, out.output
+    data = json.loads(out.output)
+    assert data == {"schema": 1, "addons": {"en": "", "zh-CN": ""}}
+
+    monkeypatch.setattr(
+        manual_text,
+        "addon_markdown",
+        lambda lang: "## Extra {#extra}\n\n" + ("多" if lang == "zh-CN" else "More"),
+    )
+    data = json.loads(cli("app-help").output)
+    assert data["addons"]["zh-CN"].endswith("多")
+    assert data["addons"]["en"].endswith("More")

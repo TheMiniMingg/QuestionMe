@@ -31,6 +31,11 @@ addressed (needs work), good question, later, dismiss (with an optional reason),
 written answer. Where Claude proposed a response through the MCP server, you can accept it
 as your own. Responses from the page are your own taps.
 
+**Help** (`/help`, in the header) is the manual, the same one as the Mac app's Help: the
+whole workflow, setting up, costs, each command, tips and what to do when something goes
+wrong, with an **English** and a **简体中文** tab, contents and a search. Inside the Mac app
+the page leaves it out of its header: the app's own sidebar has Help.
+
 **Problems and learning** (`/learning`, in the header) does the rest of what the command
 line does for the success measures:
 

@@ -26,6 +26,13 @@ struct MainView: View {
         }
         .environment(\.locale, model.lang.locale)
         .task { await model.start() }
+        // Help before the window has its sidebar (installing, setup, a failure).
+        .sheet(isPresented: $model.showHelpSheet) {
+            HelpView(inSheet: true)
+                .environmentObject(model)
+                .environment(\.locale, model.lang.locale)
+                .frame(minWidth: 760, idealWidth: 860, minHeight: 560, idealHeight: 720)
+        }
     }
 }
 
@@ -152,7 +159,7 @@ struct FailureView: View {
                     }
                     .disabled(model.busy != nil || model.facts == nil)
                 }
-                Button(tr("Help")) { NSWorkspace.shared.open(Links.macApp) }
+                Button(tr("Help")) { model.showHelp("troubleshooting") }
             }
             if let busy = model.busy {
                 HStack(spacing: 8) {

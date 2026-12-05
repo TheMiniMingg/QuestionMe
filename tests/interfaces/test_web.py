@@ -690,3 +690,42 @@ def test_every_word_switches_language_both_ways(server, headers) -> None:
 def _without_language_names(page: str) -> str:
     # The language picker names each language in itself ("简体中文"): that stays.
     return page.replace("简体中文", "")
+
+
+def test_the_help_page_has_both_languages_a_search_and_every_section(server) -> None:
+    from questionme import help as manual_text
+
+    client, _, url = server
+    assert client.request("GET", "/help")[0] == 403  # the link is needed here too
+    client.login(url)
+    status, _, page = client.request("GET", "/help")
+    assert status == 200
+    assert 'href="/help" aria-current="page"' in page  # in the header, marked as here
+    assert '<a href="/help?lang=en" lang="en" aria-current="page">English</a>' in page
+    assert '<a href="/help?lang=zh-CN" lang="zh-CN">简体中文</a>' in page
+    english = manual_text.manual("en")
+    for s in english.sections:
+        assert f'<section id="{s.id}">' in page
+    assert "<script" not in page
+
+    _, _, chinese = client.request("GET", "/help?lang=zh-CN")
+    assert '<article class="help" lang="zh-CN">' in chinese
+    assert manual_text.manual("zh-CN").sections[0].title in chinese
+    assert client.request("GET", "/help?lang=xx")[2].count('aria-current="page">English') == 1
+
+    _, _, found = client.request("GET", "/help?q=Webull")
+    assert "Sections that mention “Webull”" in found
+    assert '<section id="trades">' in found
+    assert '<section id="glossary">' not in found
+    _, _, none = client.request("GET", "/help?q=%3Cb%3Ezzzz")
+    assert "No section mentions “&lt;b&gt;zzzz”." in none
+    assert "<b>zzzz" not in none
+
+
+def test_in_the_mac_app_the_page_leaves_help_to_the_apps_sidebar(server) -> None:
+    client, _, url = server
+    client.login(url)
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="/help"' not in inside
+    _, _, browser = client.request("GET", "/")
+    assert 'href="/help"' in browser
