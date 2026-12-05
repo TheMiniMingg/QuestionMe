@@ -279,6 +279,12 @@ def _reads_clock(node: ast.Call) -> bool:
     )
 
 
+def _no_seed(node: ast.Call) -> bool:
+    """``Random()``, ``RandomState(None)``, ``PCG64(seed=None)``: seeded by the system."""
+    given = [*node.args, *(k.value for k in node.keywords)]
+    return all(isinstance(a, ast.Constant) and a.value is None for a in given)
+
+
 _CLOCK = "reading the clock is not allowed; pass the date in inputs"
 
 
@@ -416,12 +422,7 @@ def check_code(code: str) -> CodeCheck:
             problems.append(f"line {node.lineno}: a string naming a dunder attribute")
         elif isinstance(node, ast.Call) and _reads_clock(node):
             problems.append(f"line {node.lineno}: {_CLOCK}")
-        elif (
-            isinstance(node, ast.Call)
-            and _call_name(node) in _NEEDS_SEED
-            and not node.args
-            and not node.keywords
-        ):
+        elif isinstance(node, ast.Call) and _call_name(node) in _NEEDS_SEED and _no_seed(node):
             problems.append(
                 f"line {node.lineno}: {_call_name(node)}() draws its seed from the system; "
                 "give it a seed, or use numpy.random.default_rng(), which is seeded for you"
@@ -544,8 +545,10 @@ def seeded_randomness(seed: int) -> Iterator[None]:
         np.random.seed(seed)
         real_default_rng = np.random.default_rng
 
-        def default_rng(seed_arg: Any = None) -> Any:
-            return real_default_rng(seed if seed_arg is None else seed_arg)
+        run_seed_value = seed
+
+        def default_rng(seed: Any = None) -> Any:
+            return real_default_rng(run_seed_value if seed is None else seed)
 
         np.random.default_rng = default_rng
     try:

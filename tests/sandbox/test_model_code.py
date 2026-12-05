@@ -365,6 +365,7 @@ def compute(inputs):
         "np_global": float(np.random.normal()),
         "np_rng": float(rng.normal()),
         "seeded": float(np.random.default_rng(7).normal()),
+        "seeded_by_name": float(np.random.default_rng(seed=7).normal()),
         "n": inputs["n"],
     }
 """
@@ -396,6 +397,8 @@ def test_reading_the_clock_is_refused(code: str) -> None:
         "import numpy as np\ndef compute(i):\n"
         "    return {'x': np.random.Generator(np.random.PCG64()).random()}",
         "import numpy as np\ndef compute(i):\n    return {'x': np.random.RandomState().rand()}",
+        "import numpy as np\ndef compute(i):\n    return {'x': np.random.RandomState(None).rand()}",
+        "import numpy as np\ndef compute(i):\n    return {'x': np.random.PCG64(seed=None)}",
     ],
 )
 def test_generators_that_seed_from_the_system_are_refused(code: str) -> None:
@@ -432,6 +435,7 @@ def test_random_draws_repeat_for_the_same_code_and_inputs() -> None:
     assert first["np_rng"] != other["np_rng"]
     # A seed the code gives is kept.
     assert first["seeded"] == other["seeded"] == float(np.random.default_rng(7).normal())
+    assert first["seeded_by_name"] == first["seeded"]
     # Nothing leaks out of the run.
     assert random.getstate() == before_py
     assert (np.random.get_state()[1] == before_np).all()
