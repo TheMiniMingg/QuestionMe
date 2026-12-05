@@ -364,13 +364,15 @@ class WebApp:
             f'<button name="size" value="up" title="{_e(tr("Larger text"))}" '
             f'aria-label="{_e(tr("Larger text"))}">A+</button>'
         )
-        # Scan is in the Mac app's own Watching, so the page shows it only in a browser.
+        # Scan and Help are in the Mac app's own window, so the page shows them only in a
+        # browser.
         scan = "" if in_app() else f'<a href="/scan"{current("/scan")}>{_e(tr("Scan"))}</a>'
+        help_link = "" if in_app() else f'<a href="/help"{current("/help")}>{_e(tr("Help"))}</a>'
         nav = (
             f'<nav class="main"><a href="/"{current("/")}>{_e(tr("Open questions"))}</a>'
             f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a>'
             f'<a href="/learning"{current("/learning")}>{_e(tr("Problems and learning"))}</a>'
-            f"{scan}</nav>"
+            f"{scan}{help_link}</nav>"
         )
         if in_app():
             # The app's own Settings has the language and every look setting: one place.
@@ -1122,6 +1124,67 @@ class WebApp:
             return tr("Not saved: {error}", error=exc)
         return None
 
+    # -- help -------------------------------------------------------------------------
+
+    def help_page(self, language: str | None = None, query: str = "") -> str:
+        """The manual (the same text as the Mac app's Help): a tab for each language, a
+        search box, the contents and every section. The tab starts in the page's language."""
+        from questionme import help as manual_text
+
+        lang = manual_text.language_of(language or current_language())
+        m = manual_text.with_addons(lang)
+        query = query.strip()[:200]
+        shown = manual_text.matching(m, query)
+        on = ' aria-current="page"'
+        tabs = "".join(
+            f'<a href="/help?lang={code}" lang="{HTML_LANG.get(code, "en")}"'
+            f"{on if code == lang else ''}>{_e(name)}</a>"
+            for code, name in manual_text.TAB_NAMES.items()
+        )
+        search = (
+            '<form class="hsearch" method="get" action="/help" role="search">'
+            f'<input type="hidden" name="lang" value="{_e(lang)}">'
+            f'<input type="search" name="q" value="{_e(query)}" maxlength="200" '
+            f'placeholder="{_e(tr("Search the manual"))}" '
+            f'aria-label="{_e(tr("Search the manual"))}">'
+            f"<button>{_e(tr('Search'))}</button></form>"
+        )
+        if query:
+            found = (
+                tr("No section mentions “{text}”.", text=query)
+                if not shown
+                else tr("Sections that mention “{text}”: {count}.", text=query, count=len(shown))
+            )
+            note = (
+                f'<p class="flash" role="status">{_e(found)} '
+                f'<a href="/help?lang={_e(lang)}">{_e(tr("Show everything"))}</a></p>'
+            )
+            intro = ""
+        else:
+            note = ""
+            intro = manual_text.blocks_html(m.intro)
+        toc = "".join(f'<li><a href="#{_e(s.id)}">{_e(s.title)}</a></li>' for s in shown)
+        # A search shows only some sections: a link to another one opens the whole manual.
+        whole = f"/help?lang={lang}" if query else ""
+        sections = "".join(
+            f'<section id="{_e(s.id)}"><h2>{_e(s.title)}</h2>'
+            f"{manual_text.blocks_html(s.blocks, whole)}</section>"
+            for s in shown
+        )
+        body = (
+            f'<nav class="tabs" aria-label="{_e(tr("Language of the manual"))}">{tabs}</nav>'
+            f"{search}{note}"
+            f'<article class="help" lang="{HTML_LANG.get(lang, "en")}">{intro}'
+            + (
+                f'<nav class="toc" aria-labelledby="toc-h"><p id="toc-h" class="toch">'
+                f"{_e(tr('Contents'))}</p><ol>{toc}</ol></nav>"
+                if shown
+                else ""
+            )
+            + f"{sections}</article>"
+        )
+        return self._page(tr("Help"), body, here="/help", extra_style=HELP_STYLE)
+
     # -- problems and the learning report ----------------------------------------------
 
     def learning_page(self, flash: str | None = None) -> str:
@@ -1551,6 +1614,38 @@ class WebApp:
         return tr("Accepted as your own response.")
 
 
+HELP_STYLE = """
+nav.tabs { display:flex; flex-wrap:wrap; gap: 6px; margin: 4px 0 12px; }
+nav.tabs a { font-size: 0.87rem; padding: 4px 14px; border-radius: 999px; text-decoration: none;
+  border: 1px solid var(--line); background: var(--card); color: var(--text2); }
+nav.tabs a[aria-current="page"] { background: var(--chip); color: var(--text); font-weight: 600; }
+form.hsearch { display:flex; flex-wrap:wrap; gap: 6px; margin: 0 0 16px; }
+form.hsearch input[type=search] { flex: 1 1 16em; min-width: 0; font: inherit; padding: 5px 10px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+form.hsearch button { font: inherit; font-size: 0.87rem; padding: 4px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--chip); color: var(--text); cursor: pointer; }
+article.help nav.toc { border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  padding: 8px 14px; margin: 12px 0 8px; }
+article.help nav.toc p.toch { margin: 0 0 4px; font-weight: 600; }
+article.help nav.toc ol { columns: 2 15em; column-gap: 24px; margin: 0; padding-left: 1.5em; }
+article.help nav.toc li { break-inside: avoid; padding: 1px 0; }
+article.help section { margin: 28px 0 0; scroll-margin-top: 12px; }
+article.help h2 { font-size: 1.2rem; margin: 0 0 8px; padding-bottom: 4px;
+  border-bottom: 1px solid var(--line); }
+article.help h3 { font-size: 1rem; margin: 18px 0 6px; }
+article.help li { margin: 3px 0; }
+article.help p.note { background: var(--chip); border-radius: 8px; padding: 8px 12px; }
+article.help pre.cli { white-space: pre-wrap; font: 0.83rem/1.5 var(--mono);
+  background: var(--chip); padding: 8px 10px; border-radius: 6px; overflow-wrap: anywhere; }
+article.help pre.cli code { font-size: inherit; }
+article.help .tw { overflow-x: auto; margin: 8px 0; }
+table.help { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+table.help th, table.help td { border-bottom: 1px solid var(--line); padding: 6px 8px;
+  text-align: left; vertical-align: top; }
+table.help thead th { background: var(--chip); }
+"""
+
+
 LEARNING_STYLE = """
 h2 { font-size: 1.05rem; margin: 22px 0 8px; }
 form.problem { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1780,6 +1875,12 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.reviews())
             elif path == "/learning":
                 self._send(HTTPStatus.OK, app.learning_page(self._flash()))
+            elif path == "/help":
+                query = parse_qs(url.query)
+                self._send(
+                    HTTPStatus.OK,
+                    app.help_page(query.get("lang", [None])[0], query.get("q", [""])[0]),
+                )
             elif path == "/settings":
                 self._send(HTTPStatus.OK, app.settings_page(self._flash()))
             elif path == "/scan":

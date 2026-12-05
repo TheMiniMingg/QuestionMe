@@ -243,6 +243,15 @@ MESSAGES: dict[str, str] = {
     " A follow-up question was opened.": "已新建一个后续问题。",
     "Could not accept it: {error}": "无法采纳：{error}",
     "Accepted as your own response.": "已采纳为你自己的回复。",
+    # The page's Help (the manual, src/questionme/help/)
+    "Help": "帮助",
+    "Search the manual": "搜索手册",
+    "Search": "搜索",
+    "No section mentions “{text}”.": "没有哪一节提到“{text}”。",
+    "Sections that mention “{text}”: {count}.": "提到“{text}”的小节：{count} 个。",
+    "Show everything": "显示全部",
+    "Contents": "目录",
+    "Language of the manual": "手册的语言",
     # The page's Problems and learning (check finding M8)
     "Problems and learning": "事件与学习",
     "You can also approve or reject them on the QuestionMe page, under Problems and learning "

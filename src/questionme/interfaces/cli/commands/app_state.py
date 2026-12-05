@@ -41,6 +41,7 @@ def register(app: typer.Typer) -> None:
     app.command("app-state", hidden=True)(app_state)
     app.command("app-sign-in", hidden=True)(app_sign_in)
     app.command("app-allow", hidden=True)(app_allow)
+    app.command("app-help", hidden=True)(app_help)
     app.command("allow")(allow_cmd)
 
 
@@ -80,6 +81,16 @@ def app_state(
 
 def _print_error(version: str, message: str) -> None:
     typer.echo(json.dumps({"schema": SCHEMA, "version": version, "error": message}, indent=2))
+
+
+def app_help() -> None:
+    """The help sections installed add-ons add, in each language, as JSON: the Mac app's
+    Help shows them after its own manual (which it carries itself)."""
+    from questionme import help as manual
+
+    json_in_english(True)
+    addons = {lang: manual.addon_markdown(lang) for lang in manual.FILES}
+    print(json.dumps({"schema": 1, "addons": addons}, ensure_ascii=False))
 
 
 def app_sign_in() -> None:

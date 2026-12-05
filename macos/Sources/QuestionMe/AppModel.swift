@@ -17,9 +17,9 @@ final class AppModel: ObservableObject {
         case failed(String)
     }
 
-    /// The sidebar's three places: your questions, what is watched, and every setting.
+    /// The sidebar's places: your questions, what is watched, every setting, and the manual.
     enum Section: String, CaseIterable, Identifiable {
-        case questions, watching, settings
+        case questions, watching, settings, help
         var id: String { rawValue }
     }
 
@@ -126,6 +126,14 @@ final class AppModel: ObservableObject {
     /// Asks, with what they cost, whether to take the exams now (a page's or the Watching
     /// page's "Take the exams…").
     @Published var askExams = false
+    /// The language of the manual's tab in Help; nil follows the app's language.
+    @Published var helpLang: Lang?
+    /// Help scrolls to this section (its id) when it is set, then it is cleared.
+    @Published var helpTarget: String?
+    /// Help in a sheet, before the window has its sidebar (installing, setup, a failure).
+    @Published var showHelpSheet = false
+    /// Help sections installed add-ons add (`questionme app-help`), by language.
+    @Published private(set) var helpAddons: [Lang: String] = [:]
     /// QuestionMe on this Mac is newer than this app (updated in Terminal): Reinstall would
     /// move it back, so the app offers the download instead.
     @Published var installedNewer: String?
@@ -586,6 +594,68 @@ final class AppModel: ObservableObject {
     func showSettings(_ part: SettingsPart? = nil) {
         section = .settings
         settingsPart = part?.rawValue
+    }
+
+    // MARK: - Help
+
+    /// Opens the manual, at one of its sections if given: in the sidebar's Help once the
+    /// window is set up, in a sheet before that.
+    func showHelp(_ sectionID: String? = nil) {
+        if phase == .ready {
+            section = .help
+        } else {
+            showHelpSheet = true
+        }
+        helpTarget = sectionID
+    }
+
+    /// The manual in one language, with what add-ons add after it.
+    func helpManual(_ lang: Lang) -> HelpManual {
+        let base = HelpManual.of(lang)
+        guard let extra = helpAddons[lang], !extra.isEmpty else { return base }
+        return base.adding(extra)
+    }
+
+    /// Reads the help sections add-ons add (most installs have none).
+    func loadHelpAddons() async {
+        guard !isDemo, let runner, let command else { return }
+        let result = await runner.run(command, CLI.appHelp)
+        guard result.succeeded, let found = Self.json(in: result.output)?["addons"] as? [String: Any]
+        else { return }
+        var addons: [Lang: String] = [:]
+        for (code, text) in found {
+            if let lang = Lang(code: code), let text = text as? String, !text.isEmpty { addons[lang] = text }
+        }
+        if addons != helpAddons { helpAddons = addons }
+    }
+
+    /// A link in the manual: another section, a part of the window, or a web page.
+    func openHelpLink(_ link: ManualLink) {
+        switch link {
+        case .section(let id):
+            helpTarget = id
+            return
+        case .web(let url):
+            NSWorkspace.shared.open(url)
+            return
+        default:
+            break
+        }
+        // The window's parts are there once QuestionMe is set up; the sheet before that
+        // leaves those links as they are.
+        guard phase == .ready else { return }
+        showHelpSheet = false
+        switch link {
+        case .questions: section = .questions
+        case .watching: section = .watching
+        case .review:
+            section = .watching
+            showAdd = true
+        case .settings(let part):
+            section = .settings
+            settingsPart = part
+        case .section, .web: break
+        }
     }
 
     /// A `questionme-app://` link on the page.

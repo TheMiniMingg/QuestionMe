@@ -354,6 +354,10 @@ struct SetupWizard: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button { model.showHelp("setup") } label: {
+                    Label(tr("Help"), systemImage: "questionmark.circle")
+                }
+                .help(tr("How to set up QuestionMe: the model, its key, spending and more"))
             }
             .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 12)
             Divider()

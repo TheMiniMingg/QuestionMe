@@ -34,6 +34,13 @@ struct SettingsPage: View {
                 .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
                 .onChange(of: model.settingsPart) { part in jump(proxy, to: part) }
                 .onAppear { jump(proxy, to: model.settingsPart) }
+                // A link to a part from the list of settings (Trade reading, from Help or
+                // Watching) can come before that list has loaded: go there once it has.
+                .onChange(of: model.catalog == nil) { _ in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        jump(proxy, to: model.settingsPart)
+                    }
+                }
             }
             ResultBar()
         }
@@ -66,8 +73,15 @@ struct SettingsPage: View {
         return out
     }
 
+    /// The parts the page always has; every other part comes from the list of settings.
+    private static let ownParts: Set<String> = [
+        "model", "spending", "background", "display", "app", "health", "about",
+    ]
+
     private func jump(_ proxy: ScrollViewProxy, to part: String?) {
         guard let part else { return }
+        // Not there yet: keep the wish until the list of settings has loaded.
+        if !Self.ownParts.contains(part), model.catalog == nil, !model.isDemo { return }
         withAnimation { proxy.scrollTo(PartHeader.anchor(part), anchor: .top) }
         if part == AppModel.SettingsPart.health.rawValue, model.doctorOutput == nil, !model.isDemo {
             Task { await model.runDoctor() }

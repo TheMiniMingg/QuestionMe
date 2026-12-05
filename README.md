@@ -134,12 +134,18 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
   each scheduled job, display, what QuestionMe may read, thresholds, backups, trade reading
   (a Webull source with its key and secret, **Sign in to Webull** and live or paper trading
   keys) and the rest, with an index at the top.
+- **Help, in English and 简体中文.** Under Settings in the sidebar (⌘4): a manual of the
+  whole workflow, what each part and command does, setting up (Webull's live and paper keys
+  too), costs, how to get the most from QuestionMe, and what to do when something goes
+  wrong, with contents and a search. The local web page has the same manual at `/help`.
 
 <img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
 
 <img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review something and Scan, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
+
+<img src="docs/images/mac-app/window-help.png" alt="Help: the manual in English and 简体中文, with Contents and a search, under Settings in the sidebar" width="760">
 
 Download, the first run and every screen: [docs/mac-app.md](docs/mac-app.md).
 
@@ -615,6 +621,7 @@ src/questionme/
   config/         settings, display settings and the data folder location
   onboarding/     setup, doctor and adding QuestionMe to Claude
   i18n/           English and Simplified Chinese text
+  help/           the Help manual (English and Simplified Chinese), for the app and the page
   review/         the iterative review loop
   memory/         what your responses change: follow-ups, logged problems, success measures
   models/         model providers, costs and spend caps
@@ -692,12 +699,15 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 - **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
 - **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。旁边的“扫描…”会列出 QuestionMe 能看到的所有内容，并写明评审每一项大约花多少钱，你直接勾选要关注的，不用一个一个地添加（扫描不调用模型，不花钱）。
 - **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（Webull 来源的密钥和口令、“登录 Webull”、实盘或模拟交易密钥）等等，顶部有目录可以直接跳转。
+- **帮助，有英文和简体中文两个标签。** 在侧边栏“设置”下面（⌘4）：一本说明手册，讲整个工作流程、每个部分和每条命令做什么、怎么设置（包括 Webull 实盘和模拟交易密钥）、费用、怎样用好 QuestionMe，以及出错时怎么办，带目录和搜索。本地网页的 `/help` 也有同一本手册。
 
 <img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
 
 <img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“评审内容…”和“扫描…”、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
+
+<img src="docs/images/mac-app/window-help-zh.png" alt="帮助：说明手册，有 English 和简体中文两个标签，带目录和搜索，在侧边栏“设置”下面" width="760">
 
 下载、第一次运行和每个界面的说明见 [docs/mac-app.md](docs/mac-app.md)（英文）。
 

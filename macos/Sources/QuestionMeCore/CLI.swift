@@ -70,6 +70,8 @@ public enum CLI {
 
     /// Every setting the app has no section of its own for (see `SettingsCatalog`).
     public static let appSettings = ["app-settings"]
+    /// The help sections installed add-ons add, in each language (JSON).
+    public static let appHelp = ["app-help"]
 
     /// Changes one of them: `value` is on/off, text, or JSON for lists and records.
     /// `--` first: a value such as -30 is a value, not an option.
