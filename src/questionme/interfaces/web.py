@@ -1161,7 +1161,12 @@ class WebApp:
             f'<nav class="tabs" aria-label="{_e(tr("Language of the manual"))}">{tabs}</nav>'
             f"{search}{note}"
             f'<article class="help" lang="{HTML_LANG.get(lang, "en")}">{intro}'
-            + (f'<nav class="toc"><ol>{toc}</ol></nav>' if shown else "")
+            + (
+                f'<nav class="toc" aria-labelledby="toc-h"><p id="toc-h" class="toch">'
+                f'{_e(tr("Contents"))}</p><ol>{toc}</ol></nav>'
+                if shown
+                else ""
+            )
             + f"{sections}</article>"
         )
         return self._page(tr("Help"), body, here="/help", extra_style=HELP_STYLE)
@@ -1458,6 +1463,7 @@ form.hsearch button { font: inherit; font-size: 0.87rem; padding: 4px 14px; bord
   border: 1px solid var(--line); background: var(--chip); color: var(--text); cursor: pointer; }
 article.help nav.toc { border: 1px solid var(--line); border-radius: 10px; background: var(--card);
   padding: 8px 14px; margin: 12px 0 8px; }
+article.help nav.toc p.toch { margin: 0 0 4px; font-weight: 600; }
 article.help nav.toc ol { columns: 2 15em; column-gap: 24px; margin: 0; padding-left: 1.5em; }
 article.help nav.toc li { break-inside: avoid; padding: 1px 0; }
 article.help section { margin: 28px 0 0; scroll-margin-top: 12px; }

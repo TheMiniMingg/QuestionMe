@@ -250,6 +250,7 @@ MESSAGES: dict[str, str] = {
     "No section mentions “{text}”.": "没有哪一节提到“{text}”。",
     "Sections that mention “{text}”: {count}.": "提到“{text}”的小节：{count} 个。",
     "Show everything": "显示全部",
+    "Contents": "目录",
     "Language of the manual": "手册的语言",
     # The page's Problems and learning (check finding M8)
     "Problems and learning": "事件与学习",

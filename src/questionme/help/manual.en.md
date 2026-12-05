@@ -200,7 +200,10 @@ once more. Each row says whether it is new, watched already (it has no tick box)
 before, and about what one review of it costs: from its own past reviews if it has any,
 otherwise from your recent reviews or typical use at your model's price, and never more than
 your limit for a scheduled review. The line at the bottom adds it up: about what the
-Saturday reviews of your picks cost a month, plus a quick review whenever one changes.
+Saturday reviews of your picks cost a month, plus a quick review whenever one changes. It
+also warns when your picks would mean more Saturday reviews than your limit of scheduled
+reviews a day (some would be skipped), or a month over what is left of your monthly limit;
+both limits are under Settings › Spending.
 
 Tick what you want (or **Tick all**) and press **Watch** (it says how many). QuestionMe gets
 permission to read each pick if it did not have it, as **Review something…** does, and
@@ -289,7 +292,7 @@ A review is a loop driven by evidence, not a checklist run once:
 Before a review you start in the terminal, a preview shows what it will read, which topics it
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
-still writes its questions (a fifth of its budget is kept for that), but some concerns may go
+still writes its questions (a fifth of its money and time is kept for that), but some concerns may go
 unchecked; its row says so.
 
 You decide what a review may look at: `--domain` and `--skip-domain` limit the topics,

@@ -206,7 +206,10 @@ once more. Each row says whether it is new, watched already (it has no tick box)
 before, and about what one review of it costs: from its own past reviews if it has any,
 otherwise from your recent reviews or typical use at your model's price, and never more than
 your limit for a scheduled review. The line at the bottom adds it up: about what the
-Saturday reviews of your picks cost a month, plus a quick review whenever one changes.
+Saturday reviews of your picks cost a month, plus a quick review whenever one changes. It
+also warns when your picks would mean more Saturday reviews than your limit of scheduled
+reviews a day (some would be skipped), or a month over what is left of your monthly limit;
+both limits are under Settings › Spending.
 
 Tick what you want (or **Tick all**) and press **Watch** (it says how many). QuestionMe gets
 permission to read each pick if it did not have it, as **Review something…** does, and
@@ -295,7 +298,7 @@ A review is a loop driven by evidence, not a checklist run once:
 Before a review you start in the terminal, a preview shows what it will read, which topics it
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
-still writes its questions (a fifth of its budget is kept for that), but some concerns may go
+still writes its questions (a fifth of its money and time is kept for that), but some concerns may go
 unchecked; its row says so.
 
 You decide what a review may look at: `--domain` and `--skip-domain` limit the topics,
@@ -820,7 +823,7 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 - **已连接的工具服务器：** 你连接的每个 MCP 服务器各占一行。
 - **交易**（开启读取交易时）：只作说明。每笔新交易都会在美东时间 12:45 和 16:45 之后自动和你的计划对照，不调用模型，所以这里没有什么要挑选的。
 
-“只看这台 Mac”不读取任何网上的内容（和 `--offline` 一样），“重新扫描”会再看一遍。每一行都写明它是新的、已关注（没有勾选框）还是以前评审过，以及评审它一次大约花多少钱：有过往评审就按它自己的过往评审估算，否则按你最近的评审或你所用模型价格下的一般用量估算，而且不会超过你的定时评审上限。最下面一行是合计：你选中的内容每周六评审一个月大约花多少，再加上每次有变化时的一次快速评审。
+“只看这台 Mac”不读取任何网上的内容（和 `--offline` 一样），“重新扫描”会再看一遍。每一行都写明它是新的、已关注（没有勾选框）还是以前评审过，以及评审它一次大约花多少钱：有过往评审就按它自己的过往评审估算，否则按你最近的评审或你所用模型价格下的一般用量估算，而且不会超过你的定时评审上限。最下面一行是合计：你选中的内容每周六评审一个月大约花多少，再加上每次有变化时的一次快速评审。如果你选中的内容会让周六的评审次数超过每天的定时评审次数上限（有些会被跳过），或者一个月的花费超过每月上限剩下的部分，它也会提醒你；这两项上限都在“设置”›“花费”里。
 
 勾选你要的（或者点“全选”），然后按“关注”（按钮上写着数量）。如果 QuestionMe 还没有读取某一项的权限，它会像“评审内容…”那样先取得权限，然后开始关注：有变化时做一次快速评审，每周六做一次深度评审。变化是从这一项的第一次评审开始计算的：也就是周六那一次，或者在它那一行点“立即评审”。
 
@@ -1163,9 +1166,9 @@ questionme trades check
         "workflow numbered:108+271+242+239+176+260+123",
         "setup heading:7 bullets:251+232+140 code:89 paragraph:134 heading:21 paragraph:76 numbered:75+218+130+198 paragraph:65 heading:16 bullets:136+11+359+153 paragraph:367 paragraph:264 heading:16 paragraph:29 bullets:187+268+67+107 paragraph:258",
         "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
-        "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:536 paragraph:349 paragraph:16 code:298 paragraph:143",
+        "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:762 paragraph:349 paragraph:16 code:298 paragraph:143",
         "questions heading:21 bullets:40+173+126+79+49+67+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
-        "reviews paragraph:64 numbered:105+151+150+94+161 paragraph:394 paragraph:189",
+        "reviews paragraph:64 numbered:105+151+150+94+161 paragraph:402 paragraph:189",
         "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
         "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
         "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
@@ -1186,7 +1189,7 @@ questionme trades check
         "workflow numbered:50+148+95+112+67+96+44",
         "setup heading:2 bullets:125+113+72 code:89 paragraph:70 heading:5 paragraph:39 numbered:42+86+50+84 paragraph:25 heading:4 bullets:101+11+228+96 paragraph:182 paragraph:150 heading:6 paragraph:12 bullets:110+137+38+49 paragraph:156",
         "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
-        "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:199 paragraph:149 paragraph:5 code:217 paragraph:73",
+        "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:283 paragraph:149 paragraph:5 code:217 paragraph:73",
         "questions heading:8 bullets:17+66+53+37+24+27+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
         "reviews paragraph:24 numbered:44+49+48+36+66 paragraph:145 paragraph:104",
         "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
