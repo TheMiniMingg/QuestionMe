@@ -202,6 +202,17 @@ public enum WebPageLink {
         guard let host = url.host, ["127.0.0.1", "localhost"].contains(host) else { return false }
         return url.scheme == "http" && url.port == page.port
     }
+
+    /// A page of it as back and forward remember it: its path and query (`/reviews/r1`,
+    /// `/?q=q1`), never the login link (its token is used once) and never the port (a
+    /// page started again gets a new one).
+    public static func place(of url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
+        let path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), path != "/login" else { return nil }
+        if let query = components.percentEncodedQuery, !query.isEmpty { return path + "?" + query }
+        return path
+    }
 }
 
 /// What the questions window does with a link that leaves the page. A browser would not

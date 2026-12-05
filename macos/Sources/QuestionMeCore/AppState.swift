@@ -144,6 +144,8 @@ public struct AppState: Decodable, Equatable, Sendable {
         public var at: String
         public var status: String
         public var questions: Int
+        /// Why it failed, in QuestionMe's words (failed reviews only; may be English).
+        public var error: String?
     }
 
     /// `questionme settings` names, as `settings set` takes them.

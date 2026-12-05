@@ -15,6 +15,7 @@ struct SettingsPage: View {
             SettingsIndex(parts: parts)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+                .layoutProbe("settings-index")
             Divider()
             ScrollViewReader { proxy in
                 Form {

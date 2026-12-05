@@ -149,10 +149,22 @@ struct TargetRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(revealHelp)
-                Text(statusLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                FlowLayout(spacing: 4) {
+                    Text(watchLine)
+                    if let last = target.lastReview {
+                        Text(verbatim: "·")
+                        // The review itself: its questions, or why it failed, what it read
+                        // and what it spent.
+                        Button(lastReviewLine(last)) { model.showPage("/reviews/" + last.id) }
+                            .buttonStyle(.link)
+                            .help(tr("Open this review: its questions, what it read and what it spent"))
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if let last = target.lastReview, last.status == "failed" {
+                    FailureLine(review: last)
+                }
             }
             Spacer(minLength: 8)
             if reviewing {
@@ -244,7 +256,7 @@ struct TargetRow: View {
         }
     }
 
-    private var statusLine: String {
+    private var watchLine: String {
         var parts: [String] = []
         if let watch = target.watch {
             switch (watch.changes, watch.weekly) {
@@ -259,19 +271,46 @@ struct TargetRow: View {
         } else {
             parts.append(tr("Not watched"))
         }
-        if let last = target.lastReview {
-            let ago = RunStatus.parseDate(last.at).map { AppModel.ago($0) } ?? last.at
-            switch last.status {
-            case "failed": parts.append(tr("last review {ago} failed", ["ago": ago]))
-            case "queued": parts.append(tr("a review is waiting to run"))
-            case "running": parts.append(tr("reviewing since {ago}", ["ago": ago]))
-            default:
-                parts.append(last.questions == 1
-                    ? tr("last review {ago}: 1 question", ["ago": ago])
-                    : tr("last review {ago}: {count} questions", ["ago": ago, "count": String(last.questions)]))
-            }
-        }
         return parts.joined(separator: " · ")
+    }
+
+    private func lastReviewLine(_ last: AppState.LastReview) -> String {
+        let ago = RunStatus.parseDate(last.at).map { AppModel.ago($0) } ?? last.at
+        switch last.status {
+        case "failed": return tr("last review {ago} failed", ["ago": ago])
+        case "queued": return tr("a review is waiting to run")
+        case "running": return tr("reviewing since {ago}", ["ago": ago])
+        default:
+            return last.questions == 1
+                ? tr("last review {ago}: 1 question", ["ago": ago])
+                : tr("last review {ago}: {count} questions", ["ago": ago, "count": String(last.questions)])
+        }
+    }
+}
+
+/// Why a row's last review failed, in QuestionMe's words (the review's page, which the
+/// line above opens, has the whole error, what it read and what it spent).
+struct FailureLine: View {
+    let review: AppState.LastReview
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .imageScale(.small)
+            Text(reason)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .font(.caption)
+    }
+
+    private var reason: String {
+        let text = (review.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return tr("It did not say why. Its page shows what it did.") }
+        let first = text.components(separatedBy: .newlines).first ?? text
+        return tr("Why: {reason}", ["reason": first.count > 300 ? String(first.prefix(300)) + "…" : first])
     }
 }
 

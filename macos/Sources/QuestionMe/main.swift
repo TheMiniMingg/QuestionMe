@@ -21,6 +21,17 @@ if arguments.contains("--self-test") {
         exit(ok ? 0 : 1)
     }
     app.run()
+} else if let index = arguments.firstIndex(of: "--window-pictures"), index + 1 < arguments.count {
+    // CI: the real window at several sizes, checked for parts out of reach (WindowPictures).
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let folder = URL(fileURLWithPath: arguments[index + 1])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)  // a real window, in front, as you see it
+    Task { @MainActor in
+        let ok = await WindowPictures.run(to: folder)
+        exit(ok ? 0 : 1)
+    }
+    app.run()
 } else if let index = arguments.firstIndex(of: "--snapshot-part"), index + 2 < arguments.count {
     // CI: one part of the Settings page, by its own process (see Snapshots.part).
     setvbuf(stdout, nil, _IOLBF, 0)

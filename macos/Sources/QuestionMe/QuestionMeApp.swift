@@ -71,6 +71,13 @@ struct AppCommands: Commands {
             .disabled(model.phase != .ready)
         }
         CommandGroup(after: .toolbar) {
+            Button(tr("Go back")) { show(); model.goBack() }
+                .keyboardShortcut("[")
+                .disabled(model.phase != .ready || !model.canGoBack)
+            Button(tr("Go forward")) { show(); model.goForward() }
+                .keyboardShortcut("]")
+                .disabled(model.phase != .ready || !model.canGoForward)
+            Divider()
             Button(tr("Questions")) { show(); model.section = .questions }
                 .keyboardShortcut("1")
             Button(tr("Watching")) { show(); model.section = .watching }

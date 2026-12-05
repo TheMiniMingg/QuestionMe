@@ -377,7 +377,8 @@ enum Snapshots {
          {"id": "t3", "name": "docs.example.com/rates", "kind": "document",
           "locator": "https://docs.example.com/rates",
           "watch": null, "open_questions": 0, "running": false,
-          "last_review": {"id": "r6", "at": "\(iso(-6 * 86_400))", "status": "done", "questions": 0}}]
+          "last_review": {"id": "r6", "at": "\(iso(-13 * 3600))", "status": "failed", "questions": 0,
+                          "error": "ConnectorError: could not read https://docs.example.com/rates: the site answered 503 (try again later)"}}]
         """
     }
 

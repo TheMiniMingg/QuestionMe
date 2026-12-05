@@ -53,7 +53,7 @@ from questionme.i18n import (
 from questionme.i18n import current as current_language
 from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
-from questionme.schemas import Question, QuestionStatus, ResponseKind
+from questionme.schemas import Question, QuestionStatus, ResponseKind, ReviewStatus
 from questionme.store import Store
 
 #: The QuestionMe Mac app adds this to its web view's user agent. Inside the app the page
@@ -575,9 +575,16 @@ class WebApp:
             for r in store.reviews.find(order_by="created_at", descending=True, limit=50):
                 t = store.targets.get(r.target_id)
                 name = t.short_name if t else r.target_id
+                why = ""
+                if r.status is ReviewStatus.FAILED and r.error:
+                    # Why it failed, on the list itself (its page has the whole text).
+                    first = next((ln.strip() for ln in r.error.splitlines() if ln.strip()), "")
+                    if len(first) > 200:
+                        first = first[:199].rstrip() + "…"
+                    why = f'<div class="src why">{_e(first)}</div>' if first else ""
                 rows.append(
                     f'<tr><td><a href="/reviews/{_e(r.id)}">{_e(name)}'
-                    f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}</td>"
+                    f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}{why}</td>"
                     f"<td>{len(r.question_ids)}</td>"
                     f"<td>{_e(r.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td></tr>"
                 )

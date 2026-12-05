@@ -3,14 +3,23 @@ import QuestionMeCore
 import SwiftUI
 
 /// The one window once QuestionMe is set up: a sidebar that is always there (the light,
-/// then Questions, Watching and Settings) and the part you picked beside it.
+/// then Questions, Watching and Settings), the part you picked beside it, and back and
+/// forward arrows in the toolbar.
+///
+/// The sidebar is a plain column, not a split view's: a split view's sidebar can be folded
+/// away (macOS 26 shows its button even when asked not to), and once folded it left the
+/// pages pushed right and up, under the toolbar, with no way back.
 struct AppWindow: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.drawnFlat) private var drawnFlat
-    @State private var columns = NavigationSplitViewVisibility.all
+
+    static let sidebarWidth: CGFloat = 250
 
     var body: some View {
         layout
+            .sheet(isPresented: $model.showAdd) {
+                AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
+            }
             .confirmationDialog(model.examsQuestion, isPresented: $model.askExams) {
                 Button(tr("Take the exams")) { model.startExams() }
                 Button(tr("Cancel"), role: .cancel) {}
@@ -21,43 +30,50 @@ struct AppWindow: View {
 
     @ViewBuilder private var layout: some View {
         if drawnFlat {
-            // Pictures (`--snapshots`): a split view's sidebar is glass, which a picture of
-            // the window leaves blank, so the same parts are laid side by side.
+            // Pictures (`--snapshots`): a picture of the window leaves out its toolbar, so
+            // the same arrows, title and buttons are drawn in a bar above the part.
             HStack(spacing: 0) {
-                Sidebar().id(model.lang).frame(width: 250)
-                    .background(Color(nsColor: .underPageBackgroundColor))
+                sidebar
                 Divider()
                 VStack(spacing: 0) {
-                    Text(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20).padding(.vertical, 12)
+                    HStack(spacing: 12) {
+                        NavigationArrows()
+                        Text(title).font(.headline)
+                        Spacer()
+                        HStack(spacing: 8) { actions }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
                     Divider()
                     detail
                 }
             }
-            .sheet(isPresented: $model.showAdd) {
-                AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
-            }
         } else {
-            split
+            HStack(spacing: 0) {
+                sidebar
+                Divider()
+                detail
+            }
+            // What scrolls under the toolbar is hidden by it, not seen through it.
+            .modifier(HardTopEdge())
+            .navigationTitle(title)
+            .toolbar {
+                ToolbarItemGroup(placement: .navigation) { NavigationArrows() }
+                ToolbarItemGroup(placement: .primaryAction) { actions }
+            }
         }
     }
 
-    private var split: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            Sidebar()
-                // A new language draws it again from scratch, so no word stays behind.
-                .id(model.lang)
-                .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 320)
-        } detail: {
-            detail
-                .navigationTitle(title)
-                .toolbar { toolbar }
-        }
-        .modifier(NoSidebarToggle())
-        .sheet(isPresented: $model.showAdd) {
-            AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
-        }
-        .onChange(of: columns) { _ in columns = .all }
+    private var sidebar: some View {
+        Sidebar()
+            // A new language draws it again from scratch, so no word stays behind.
+            .id(model.lang)
+            .frame(width: Self.sidebarWidth)
+            .frame(maxHeight: .infinity)
+            .background(SidebarBackground(flat: drawnFlat))
+            .layoutProbe("sidebar")
     }
 
     private var detail: some View {
@@ -77,6 +93,8 @@ struct AppWindow: View {
                     .id(model.lang)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .layoutProbe("detail")
     }
 
     private var title: String {
@@ -87,42 +105,89 @@ struct AppWindow: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
-            switch model.section {
-            case .questions:
-                Button { model.page.reloadToken += 1 } label: {
-                    Label(tr("Reload"), systemImage: "arrow.clockwise")
-                }
-                .help(tr("Reload the page"))
-                Button {
-                    if let url = model.page.url { NSWorkspace.shared.open(url) }
-                } label: {
-                    Label(tr("Open in browser"), systemImage: "safari")
-                }
-                .help(tr("Open this page in your web browser"))
-                .disabled(model.page.url == nil)
-            case .watching:
-                Button { model.showAdd = true } label: {
-                    Label(tr("Review something…"), systemImage: "plus")
-                }
-                .help(tr("Add a folder, a GitHub repository or a web page, and review it"))
-            case .settings:
-                EmptyView()
+    @ViewBuilder private var actions: some View {
+        switch model.section {
+        case .questions:
+            Button { model.page.reloadToken += 1 } label: {
+                Label(tr("Reload"), systemImage: "arrow.clockwise")
             }
+            .help(tr("Reload the page"))
+            Button {
+                if let url = model.page.url { NSWorkspace.shared.open(url) }
+            } label: {
+                Label(tr("Open in browser"), systemImage: "safari")
+            }
+            .help(tr("Open this page in your web browser"))
+            .disabled(model.page.url == nil)
+        case .watching:
+            Button { model.showAdd = true } label: {
+                Label(tr("Review something…"), systemImage: "plus")
+            }
+            .help(tr("Add a folder, a GitHub repository or a web page, and review it"))
+        case .settings:
+            EmptyView()
         }
     }
 }
 
-/// The sidebar can't be folded away: the light and the three places are always in view.
-struct NoSidebarToggle: ViewModifier {
+/// Back and forward, as in a browser: through the parts of the window and the pages of
+/// Questions you have been to (also ⌘[ and ⌘]).
+struct NavigationArrows: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        ControlGroup {
+            Button { model.goBack() } label: {
+                Label(tr("Go back"), systemImage: "chevron.left")
+            }
+            .help(tr("Go back"))
+            .disabled(!model.canGoBack)
+            Button { model.goForward() } label: {
+                Label(tr("Go forward"), systemImage: "chevron.right")
+            }
+            .help(tr("Go forward"))
+            .disabled(!model.canGoForward)
+        }
+        .controlGroupStyle(.navigation)
+    }
+}
+
+/// On macOS 26 a toolbar is glass and what scrolls under it shows through, faded: with
+/// text under text that read as a broken page. A hard edge keeps the bar solid.
+struct HardTopEdge: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(macOS 14.0, *) {
-            content.toolbar(removing: .sidebarToggle)
+        if #available(macOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
         } else {
             content
         }
     }
+}
+
+/// The sidebar's background: the system's sidebar material in the window, a plain colour
+/// in pictures (which leave a material blank).
+struct SidebarBackground: View {
+    let flat: Bool
+
+    var body: some View {
+        if flat {
+            Color(nsColor: .underPageBackgroundColor)
+        } else {
+            SidebarMaterial()
+        }
+    }
+}
+
+struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 /// Pictures of the window (`--snapshots`) lay the sidebar beside the rest instead of in a
@@ -212,6 +277,7 @@ struct StatusCard: View {
             RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06))
         )
         .accessibilityElement(children: .combine)
+        .layoutProbe("status-card")
     }
 }
 

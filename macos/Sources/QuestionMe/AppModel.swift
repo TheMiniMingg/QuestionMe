@@ -35,6 +35,82 @@ final class AppModel: ObservableObject {
         didSet {
             // Back on Questions after something changed meanwhile: show it now.
             if section == .questions, oldValue != .questions, pageStale { refreshPage() }
+            if section != oldValue, !travelling {
+                record(Place(section: section, page: section == .questions ? pagePath : nil))
+            }
+        }
+    }
+
+    /// A place back and forward lead to: a part of the window and, on Questions, the page
+    /// shown there (its path, such as `/reviews`).
+    struct Place: Equatable {
+        var section: Section
+        var page: String?
+    }
+
+    /// Where you have been, for the window's back and forward arrows.
+    @Published private(set) var history = History(Place(section: .questions, page: nil))
+    /// The page shown on Questions now (its path), as the page last said.
+    private(set) var pagePath: String?
+    /// Set while back or forward moves: that move is not a new place.
+    private var travelling = false
+    /// A page back or forward asked for, until it has loaded.
+    private var pageAsked: String?
+
+    var canGoBack: Bool { history.canGoBack }
+    var canGoForward: Bool { history.canGoForward }
+
+    func goBack() {
+        if let place = history.back() { go(to: place) }
+    }
+
+    func goForward() {
+        if let place = history.forward() { go(to: place) }
+    }
+
+    private func go(to place: Place) {
+        travelling = true
+        section = place.section
+        travelling = false
+        if place.section == .questions, let path = place.page, path != pagePath {
+            pageAsked = path
+            page.show(path)
+        }
+    }
+
+    private func record(_ place: Place) {
+        history.record(place)
+    }
+
+    /// The page on Questions loaded `path` (a link on it, a form, or back and forward).
+    func pageNavigated(_ path: String) {
+        pagePath = path
+        let here = history.current
+        if let asked = pageAsked {
+            // Back or forward asked for a page: where it landed is that place.
+            pageAsked = nil
+            if here.section == .questions, asked != path {
+                history.replaceCurrent(Place(section: .questions, page: path))
+            }
+            return
+        }
+        guard section == .questions, here.section == .questions else { return }
+        if here.page == nil {
+            history.replaceCurrent(Place(section: .questions, page: path))  // its first page
+        } else if here.page != path {
+            record(Place(section: .questions, page: path))
+        }
+    }
+
+    /// Opens a page of the questions window (a review, say) on Questions.
+    func showPage(_ path: String) {
+        travelling = true
+        section = .questions
+        travelling = false
+        record(Place(section: .questions, page: path))
+        if path != pagePath {
+            pageAsked = path
+            page.show(path)
         }
     }
     /// Settings scrolls to this part (a `SettingsPart` or a group id) when it is set, then

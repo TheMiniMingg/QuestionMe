@@ -398,10 +398,23 @@ def _targets(store: Any, now: datetime) -> tuple[list[dict[str, Any]], list[dict
                     "at": (last.finished_at or last.started_at or last.created_at).isoformat(),
                     "status": last.status.value,
                     "questions": len(last.question_ids),
+                    # Why it failed, so the app can say so on the row (the review's page
+                    # has the whole text).
+                    "error": _first_line(last.error, 300)
+                    if last.status is ReviewStatus.FAILED
+                    else None,
                 },
             }
         )
     return out, running
+
+
+def _first_line(text: str | None, limit: int) -> str | None:
+    """The first non-empty line of ``text``, cut to ``limit`` characters."""
+    line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
+    if not line:
+        return None
+    return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
 
 
 def _short_name(name: str, locator: str) -> str:
