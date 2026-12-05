@@ -180,7 +180,9 @@ a plan writes code and a tested calculation whose name matches what the code com
 shown to the model with its inputs, the concern is planned once more with that calculation's
 input schema in view. The model then calls the tested calculation, or keeps its code and
 says why none fits. This happens at most once per concern, only while the review's budget
-still allows investigating, and the run log lists what was offered and what the plan did.
+still allows investigating (the second plan is one more model call, about the size of the
+first, and counts against the review's budget like any other), and the run log lists what
+was offered and what the plan did.
 A name made only of common words (`stats.t_test`, `data.missing_rate` for a variable called
 `rate`) matches nothing.
 

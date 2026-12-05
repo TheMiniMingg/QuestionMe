@@ -1847,7 +1847,9 @@ class ModelAsker:
                 result = results.get(f.calc_ref)
                 if result is None or not result.outputs or f.output_key not in result.outputs:
                     continue
-                label = clean(f.label, 160) or f.output_key
+                # Only code says where a number came from: a label the model ended with
+                # "(computed ad hoc)" itself loses it, and a tested figure never carries it.
+                label = adhoc.without_figure_suffix(clean(f.label, 160)).strip() or f.output_key
                 if result.origin is CodeOrigin.MODEL_WRITTEN:
                     label += adhoc.figure_suffix(self.language)
                 figures.append(

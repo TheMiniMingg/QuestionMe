@@ -1565,7 +1565,9 @@ MESSAGES: dict[str, str] = {
     "{spec} is not callable": "{spec} 不可调用",
     " (computed ad hoc)": "（临时计算）",
     "Worked example computed ad hoc by code this review wrote ({source}), not by a tested "
-    "calculation.": "计算示例由本次评审自己编写的代码临时算出（{source}），不是经过测试的计算。",
+    "calculation.": (
+        "计算示例为临时计算，由本次评审自己编写的代码算出（{source}），不是经过测试的计算。"
+    ),
     " (computed ad hoc: {names})": "（临时计算：{names}）",
     "computed ad hoc": "临时计算",
     "Computed ad hoc: these numbers come from code this review wrote, not from a tested "
@@ -1574,7 +1576,7 @@ MESSAGES: dict[str, str] = {
     "calculations": "计算",
     "code computed ad hoc": "临时计算的代码",
     "Tested calculations offered in place of code a plan wrote (tested first):": (
-        "代替计划中自写代码而推荐的已测试计算（优先用已测试的计算）："
+        "用来代替计划中自写代码的经过测试的计算（优先用经过测试的计算）："
     ),
     # Scheduled jobs and their schedules
     "Sweep decision sources (journal, trades, engines, Owner controls, data health) and run "
@@ -3947,7 +3949,7 @@ MESSAGES: dict[str, str] = {
     "Let reviews write small calculations": "允许评审编写小型计算",
     "Only when no tested function fits; they run isolated and their numbers are labelled "
     "'computed ad hoc'.": (
-        "只在没有合适的已测试函数时才会编写；它们在隔离环境中运行，算出的数字标注为“临时计算”。"
+        "只在没有合适的经过测试的函数时才会编写；它们在隔离环境中运行，算出的数字标注为“临时计算”。"
     ),
     "Topics no review asks about": "评审不提问的领域",
     "Files no review reads": "评审不读取的文件",

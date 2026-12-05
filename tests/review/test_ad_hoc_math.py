@@ -554,7 +554,7 @@ def test_a_worked_example_from_code_is_not_called_tested() -> None:
     assert "tested calculation model.code_" not in text
     assert f"Worked example computed ad hoc by code this review wrote ({calc.function})" in text
     with use_language(ZH_CN):
-        assert "计算示例由本次评审自己编写的代码临时算出" in render.describe(
+        assert "计算示例为临时计算，由本次评审自己编写的代码算出" in render.describe(
             build_presentation(
                 out, DataSources(calcs=toolbox.calc_results, fetched={}, evidence=[ev])
             )
@@ -662,3 +662,156 @@ def test_tested_sources_are_written_as_before() -> None:
     assert "ad_hoc" not in tested.model_dump_json()
     ad_hoc = PresentationSource(ref="calc:def", title="model.code_x", ad_hoc=True)
     assert PresentationSource.model_validate_json(ad_hoc.model_dump_json()).ad_hoc
+
+
+CODE_REF = re.compile(r'"calc_ref": "(calc:[0-9a-f]+)", "function": "model\.code_[0-9a-f]+"')
+
+
+@pytest.mark.parametrize("language", ["en", ZH_CN])
+def test_a_whole_review_labels_what_its_own_code_computed(language: str) -> None:
+    """Audit round 2, end to end: a review whose plan writes code (with a tested calculation
+    of a similar name offered first and ruled out) asks a question whose figure, worked
+    example and "Already checked" line say computed ad hoc, as does its run log; a label
+    the model ended with "(computed ad hoc)" itself does not get it twice."""
+    from questionme.review.engine import build_engine
+    from questionme.review.loop import ReviewLoop
+    from questionme.review.service import create_review, resolve_target
+    from questionme.review.transparency import review_log
+    from questionme.schedule.delivery import question_block
+    from questionme.schemas import Actor, TargetKind
+    from questionme.store import Store
+    from review_fakes import (
+        TRACKER,
+        ScriptedProvider,
+        prompt_of,
+        ready_store,
+        tracker_config,
+    )
+    from review_fakes import tracker_handlers as handlers
+
+    zh = language == ZH_CN
+    plan = code_plan(
+        DRAWDOWN_CODE, "max drawdown of the equity curve", {"equity": [100, 120, 90, 110]}
+    )
+    name = "从峰值回落最多" if zh else "worst fall from a peak"
+    suffix = adhoc.figure_suffix(language)
+    asked_again: list[str] = []
+    planned: list[str] = []
+
+    def investigate(r: Any) -> dict[str, Any]:
+        p = prompt_of(r)
+        if "Plan again." in p:
+            asked_again.append(p)
+            kept = json.loads(json.dumps(plan))
+            kept["calls"][0]["why"] = (
+                "max drawdown of the equity curve; risk.drawdown needs a return series, "
+                "and this record keeps only equity"
+            )
+            return kept
+        first = not planned
+        planned.append(p)
+        return plan if first else {"calls": []}
+
+    def ask(r: Any) -> dict[str, Any]:
+        p = prompt_of(r)
+        found = set(CODE_REF.findall(p))
+        assert len(found) == 1, p[:2000]
+        (ref,) = found
+        hid = re.findall(r"hyp_[0-9a-f]+", p)[0]
+        return {
+            "questions": [
+                {
+                    "hypothesis_id": hid,
+                    "text": "这个策略按哪个亏损上限来定仓位，用的是哪条曲线？"
+                    if zh
+                    else "Which loss limit was the strategy sized against, and on which curve?",
+                    "why_it_matters": "A deeper loss than reported could breach the limit.",
+                    "what_would_resolve": "The limit and the curve it was checked on.",
+                    "severity": "high",
+                    "figures": [
+                        {
+                            "label": name + suffix,  # the model's own ending is dropped
+                            "calc_ref": ref,
+                            "output_key": "max_drawdown",
+                        }
+                    ],
+                    "presentation": {
+                        "format": "worked_example",
+                        "title": "Worst fall from a peak",
+                        "request": {"ref": ref, "mark": ["max_drawdown"]},
+                    },
+                }
+            ]
+        }
+
+    provider = ScriptedProvider(
+        {
+            **handlers(),
+            "hypothesize": lambda r: (
+                {
+                    "hypotheses": [
+                        {
+                            "kind": "hidden_assumption",
+                            "statement": "The strategy's worst loss may be understated",
+                            "stake": "A deeper loss than reported could breach its limit",
+                            "severity": "high",
+                            "domains": ["quant_backtesting"],
+                        }
+                    ]
+                }
+                if "Iteration 1." in prompt_of(r)
+                else {"hypotheses": []}
+            ),
+            "investigate": investigate,
+            "evaluate": lambda r: {
+                "status": "unresolved",
+                "note": "The curve falls a quarter from its peak; the limit is not recorded.",
+                "evidence_ids": re.findall(r"evd_[0-9a-f]+", prompt_of(r))[:1],
+                "why_only_the_user_can_answer": "only the user knows the limit",
+            },
+            "ask": ask,
+        }
+    )
+    store = Store.open()
+    ready_store(store)
+    config = tracker_config(
+        provider, calc=registry(), sandbox=Sandbox(), packs=[], question_language=language
+    )
+    target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE, tags=["engine"])
+    review = create_review(store, target, requested_by=Actor.user())
+    done = asyncio.run(ReviewLoop(store, build_engine(store, review, config)).run(review.id))
+    with store:
+        assert done.error is None, done.error
+        (question,) = store.questions.find(review_id=done.id)
+        (figure,) = question.figures
+        assert figure.label == name + suffix
+        assert figure.value == "-0.25"
+        assert question.presentation is not None
+        assert question.presentation.ad_hoc
+        assert ("临时计算" if zh else "computed ad hoc") in question.presentation.description
+        assert any(
+            c.what.startswith("临时计算：" if zh else "Computed ad hoc:") for c in question.checked
+        )
+        with use_language(language):
+            assert f"{name}{suffix} -0.25" in question_block(store, question, 1)
+        log = review_log(store, done.id)
+    assert asked_again, "the tested calculation of a similar name was not offered"
+    assert "risk.drawdown" in asked_again[0]
+    with use_language(language):
+        text = "\n".join(log_lines(log))
+    assert ("临时计算的代码" if zh else "code computed ad hoc") in text
+    assert "offered risk.drawdown; used none of them, kept 1 code call(s)" in text
+
+
+def test_the_digest_keeps_the_label_when_it_shortens_one() -> None:
+    """Audit round 2: the digest cut figure labels at 80 characters, which could drop the
+    "computed ad hoc" ending of a long label."""
+    from questionme.schedule.delivery import _figure_label
+
+    long = "largest gap between two consecutive fills of the same order across all venues"
+    for suffix in (adhoc.figure_suffix(), adhoc.figure_suffix(ZH_CN)):
+        shown = _figure_label(long + suffix, 80)
+        assert shown.endswith(suffix)
+        assert len(shown) <= 80
+        assert "…" in shown
+    assert _figure_label("short", 80) == "short"
