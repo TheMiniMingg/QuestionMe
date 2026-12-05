@@ -43,3 +43,26 @@ English and Chinese. Eight findings, all fixed with a test.
 | 6 | Low | The second plan did not show the first, so the model planned from scratch and could drop calls it still needed. | The first plan is quoted in the second prompt; "keep the other calls you still need". |
 | 7 | Low | The Chinese run log showed code calls as 代码片段 (the code-excerpt format's name). | Code calls show as 临时计算; logs saved before this change still read "code computed ad hoc". |
 | 8 | Low | The new `ad_hoc` flag on a presentation's source was always written. Records refuse unknown fields, so an older local QuestionMe importing a PR check payload from a newer Action would refuse every question with a chart. | The flag is written only when true: questions with only tested numbers are written exactly as before. An older install still refuses a payload with a figure computed ad hoc, which it could not label anyway. |
+
+## Round 2
+
+A whole mock review, in English and in Chinese: the plan writes code for a drawdown, a
+tested calculation of a matching name (`risk.drawdown`) is offered, the model keeps its
+code and says why, and the question shows a figure and a worked example from that code.
+Then every surface that question reaches: the stored question, its picture, the "Already
+checked" line, the digest, the run log; plus the Chinese wording of every string this PR
+adds, the cost of the second plan, and the in-app Help (merged meanwhile as #132).
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| 1 | Medium | The digest cut figure labels at 80 characters, so a long label lost its "computed ad hoc" ending. | Labels are shortened before the ending, which is always kept whole. |
+| 2 | Low | A label the model ended with "(computed ad hoc)" itself got the ending twice; on a tested figure it would have marked a tested number as ad hoc. | Only code adds the ending: any the model wrote is dropped first. |
+| 3 | Low | Chinese: the worked example said 临时算出 rather than the label 临时计算, and two strings said 已测试 where the rest of the app says 经过测试. | Reworded with the house terms. |
+| 4 | Low | The second plan is one more model call; neither docs/costs.md nor docs/calc.md said so. | Both say it: at most one per concern, counted against the review's budget. |
+| 5 | Low | The in-app Help said such numbers "are marked as such" without naming the label. | Help (EN and zh) names **computed ad hoc** / **临时计算** and where it shows; HelpText.swift regenerated. |
+
+Checked and fine: numbers from code never reach the question text through the evidence it
+cites (sandbox sources carry no excerpt, and `_tested_numbers` leaves code results out);
+the code tool is described only when it is offered; the monthly spend cap raised during the
+second plan keeps the first plan, whose tool calls cost nothing, and the next model call
+stops the review as before; places ("where to look") never list a calculation.
