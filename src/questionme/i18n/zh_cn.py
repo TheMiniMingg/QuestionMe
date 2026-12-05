@@ -4130,4 +4130,99 @@ MESSAGES: dict[str, str] = {
     "A key goes in on standard input (app-secret), never as an argument.": (
         "密钥只通过标准输入（app-secret）传入，从不作为参数。"
     ),
+    # questionme scan (and the web page's Scan)
+    "What QuestionMe can see (this scan made no model call and changed nothing)": (
+        "QuestionMe 能看到的内容（这次扫描没有调用模型，也没有改动任何东西）"
+    ),
+    "Nothing to pick: everything QuestionMe can see is watched already.": (
+        "没有可选的：QuestionMe 能看到的内容都已在关注。"
+    ),
+    "Watch one with: questionme scan --watch <locator>": (
+        "关注其中一项：questionme scan --watch <locator>"
+    ),
+    "Nothing watched.": "没有关注任何内容。",
+    (
+        "QuestionMe may read nothing yet. Let it read a folder, a GitHub repository or a "
+        "website with: questionme allow <folder, owner/repo or address>"
+    ): (
+        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站：questionme a"
+        "llow <文件夹、owner/repo 或网址>"
+    ),
+    (
+        "Changes are noticed from a first review: the Saturday one, or now with `questionme "
+        "review <locator>`."
+    ): ("变化从第一次评审起开始留意：每周六的那次，或现在用 `questionme review <locator>`。"),
+    "Watch which? Numbers (such as 1 3 4), or Enter for none": (
+        "关注哪些？输入编号（如 1 3 4），直接回车则不关注"
+    ),
+    "Not a number from the list: {word}": "不是列表中的编号：{word}",
+    "Could not watch {locator}: {error}": "无法关注 {locator}：{error}",
+    "Could not read the list: {error}": "无法读取列表：{error}",
+    "…and {count} more not shown": "…还有 {count} 项未显示",
+    "{name} was watched already.": "{name} 已在关注。",
+    "QuestionMe may now read {locator}.": "QuestionMe 现在可以读取 {locator}。",
+    (
+        "This scan made no model call and changed nothing. Tick what QuestionMe should watch: "
+        "a quick review when it changes, and a deeper one on Saturdays."
+    ): (
+        "这次扫描没有调用模型，也没有改动任何东西。勾选要 QuestionMe 关注的内容：有变化时做快"
+        "速评审，每周六做深度评审。"
+    ),
+    "What QuestionMe can see": "QuestionMe 能看到的内容",
+    "Nothing ticked, so nothing is watched.": "没有勾选任何内容，所以没有新增关注。",
+    "Scan": "扫描",
+    "Watch the ticked ones": "关注勾选的内容",
+    (
+        "QuestionMe may read nothing yet. Let it read a folder, a GitHub repository or a "
+        "website with: `questionme allow <folder, owner/repo or address>`"
+    ): (
+        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站：`questionme "
+        "allow <folder, owner/repo or address>`"
+    ),
+    "Folders": "文件夹",
+    "Connected tool servers": "已连接的工具服务器",
+    "Mingstreet Top Picks": "Mingstreet 的 Top Picks",
+    "Mingstreet open positions": "Mingstreet 持仓",
+    "Mingstreet strategy engines": "Mingstreet 策略引擎",
+    "Trades (each new one is checked by itself, so there is nothing to pick)": (
+        "交易（每笔新交易都会自动检查，所以这里不用选择）"
+    ),
+    "${low} to ${high}": "${low} 至 ${high}",
+    "about {cost} a review": "每次评审约 {cost}",
+    (
+        "A watched item gets a quick review when it changes and a deeper one on Saturdays. "
+        "Costs are estimates from {basis}."
+    ): ("关注的内容有变化时会做快速评审，每周六做深度评审。花费按{basis}估算。"),
+    (
+        "{count} picked: about {cost} a month for their Saturday reviews, plus a quick review "
+        "when one changes."
+    ): ("已选 {count} 项：每周六的评审每月约 {cost}，另外任一项有变化时还会做一次快速评审。"),
+    "{count} open trade(s)": "{count} 笔未平仓交易",
+    "git repository": "git 仓库",
+    "private": "私有",
+    "connected tool server, {count} tool(s) allowed": "已连接的工具服务器，允许 {count} 个工具",
+    "in Top Picks now": "目前在 Top Picks 中",
+    "export files": "导出文件",
+    "every new trade is checked against your plans after 12:45 and 16:45 ET, with no model": (
+        "每笔新交易都会在美东时间 12:45 和 16:45 之后对照你的计划检查，不调用模型"
+    ),
+    "watched": "已关注",
+    "not allowed yet: watching it lets QuestionMe read it": (
+        "尚未允许读取：关注后 QuestionMe 即可读取"
+    ),
+    "your last {count} reviews": "你最近 {count} 次评审的实际花费",
+    "a review's typical use at your model's price": "一次评审的典型用量和你的模型价格",
+    "a review's typical use at a guessed price for an unknown model": (
+        "一次评审的典型用量和对未知模型估计的价格"
+    ),
+    "Each of those reviews stops at ${cap} (your limit for scheduled reviews).": (
+        "每次这样的评审最多花费 ${cap}（你的定时评审上限）。"
+    ),
+    "This month: ${spent} of your ${cap} limit.": "本月已花费 ${spent}，上限 ${cap}。",
+    "paused or switched off": "已暂停或关闭",
+    "new": "新的",
+    "its last review cost ${usd}": "上次评审花费 ${usd}",
+    "reviewed {ago}": "{ago}评审过",
+    "reviewed before": "以前评审过",
+    "live": "实盘",
 }

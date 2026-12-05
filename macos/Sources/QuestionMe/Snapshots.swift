@@ -65,6 +65,8 @@ enum Snapshots {
                 ("add-sheet-new", AnyView(AddSheet().environmentObject(window(.off))), CGSize(width: 560, height: 560)),
                 ("watch-options", AnyView(WatchOptionsSheet(target: sampleTarget).environmentObject(running)),
                  CGSize(width: 440, height: 360)),
+                ("scan-sheet", AnyView(ScanSheet(preset: sampleScan, ticked: sampleScanTicked).environmentObject(running)),
+                 CGSize(width: 680, height: 640)),
                 ("menu", AnyView(MenuPreview().environmentObject(running)), CGSize(width: 340, height: 300)),
             ]
             let darkToo: Set<String> = ["setup-2-model", "window-watching", "window-settings"]
@@ -346,6 +348,47 @@ enum Snapshots {
     }
 
     /// A watched folder, for the row's Options… sheet.
+    /// A scan as `questionme scan --json` reports it (the public groups only).
+    static var sampleScan: ScanReport {
+        typealias Item = ScanReport.Item
+        typealias Facts = ScanReport.Facts
+        return ScanReport(groups: [
+            .init(id: "folders", items: [
+                Item(locator: "file:/Users/you/code", name: "code", kind: "folder", place: "~/code",
+                     costLow: "0.39", costHigh: "1.00"),
+                Item(locator: "file:/Users/you/code/strategy", name: "strategy", kind: "folder",
+                     place: "~/code/strategy", state: "watched", facts: Facts(git: true),
+                     lastReviewAt: "2026-12-05T09:30:00+00:00", lastReviewUsd: "0.62",
+                     costLow: "0.48", costHigh: "0.88"),
+                Item(locator: "file:/Users/you/code/backtests", name: "backtests", kind: "folder",
+                     place: "~/code/backtests", state: "reviewed", facts: Facts(git: true),
+                     lastReviewAt: "2026-12-03T14:00:00+00:00", lastReviewUsd: "0.71",
+                     costLow: "0.71", costHigh: "0.71"),
+                Item(locator: "file:/Users/you/code/notebooks", name: "notebooks", kind: "folder",
+                     place: "~/code/notebooks", costLow: "0.39", costHigh: "1.00"),
+            ], more: 0),
+            .init(id: "github", items: [
+                Item(locator: "github:you/risk-model", name: "you/risk-model", kind: "github",
+                     place: "github.com/you/risk-model", costLow: "0.39", costHigh: "1.00"),
+                Item(locator: "github:you/old-dashboard", name: "you/old-dashboard", kind: "github",
+                     place: "github.com/you/old-dashboard", allowed: false, facts: Facts(isPrivate: true),
+                     costLow: "0.39", costHigh: "1.00"),
+            ]),
+            .init(id: "web", items: [
+                Item(locator: "https://example.com", name: "example.com", kind: "web", place: "example.com",
+                     costLow: "0.39", costHigh: "1.00"),
+            ]),
+            .init(id: "trades", items: [
+                Item(locator: "trades:webull", name: "webull", kind: "trades", watchable: false,
+                     facts: Facts(broker: "webull_mcp", paper: true)),
+            ]),
+        ], costs: .init(reviewLow: "0.39", reviewHigh: "1.00", basis: "typical", historyCount: 2,
+                        scheduledCap: "1.00", reviewCap: "2.00", monthlyCap: "50.00",
+                        monthSpent: "3.40", weeklyPerMonth: "4.33"))
+    }
+
+    static let sampleScanTicked: Set<String> = ["file:/Users/you/code/backtests", "github:you/risk-model"]
+
     static var sampleTarget: AppState.Target {
         AppState.decode("""
             {"schema": 1, "targets": [{"id": "t1", "name": "pricing-model", "kind": "repo",

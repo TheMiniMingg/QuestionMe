@@ -146,6 +146,28 @@ missing. Watching and **Review something…** then say so, with what the exams c
 anyway**. The exams run in the background; the light says "Taking its exams" with **Stop
 the exams** (`questionme exams stop`), and exams that finished keep their results.
 
+**Scan…** (beside **Review something…**) lists everything QuestionMe can see, so you tick
+what to watch instead of adding things one at a time (`questionme scan`):
+
+- **Folders**: each folder you allowed, and the project folders inside it (two levels down,
+  a folder with `.git`, a README or a project file such as `pyproject.toml`);
+- **Git repositories on this Mac** you allowed;
+- **GitHub repositories** you allowed and, once a GitHub token is stored, the others it can
+  read, marked "not allowed yet: watching it lets QuestionMe read it";
+- **Websites** you allowed, and pages reviewed before;
+- **Connected tool servers**, one row each;
+- **Trades**, when trade reading is on: for information only, since every new trade is
+  already checked against your plans without a model.
+
+Each row says whether it is watched already (no tick box), was reviewed before, or is new,
+and about what one review of it costs: from its own past reviews when it has some, else from
+your recent reviews or a review's typical use at your model's price, never above your limit
+for a scheduled review. As you tick, the button says how many, and the line above it adds up
+about what their Saturday reviews cost a month. **Watch** lets QuestionMe read each pick if
+it could not (as **Review something…** does) and watches it. Change reviews start after a
+pick's first review: the Saturday one, or **Review now** on its row. **Only this Mac** asks no
+website or service. Scanning makes no model call and changes nothing.
+
 Below the list, **Runs on its own** lists the background jobs that would do something, with
 when each runs next. **Change what runs, and when** opens their settings.
 

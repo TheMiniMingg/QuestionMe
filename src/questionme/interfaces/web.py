@@ -46,6 +46,7 @@ from questionme.i18n import (
     item_sep,
     labelled,
     lead,
+    list_sep,
     term,
     tr,
     use_language,
@@ -79,6 +80,8 @@ REFERRER_POLICY = "same-origin"
 posted from the page still carries its own ``Origin``, which the POST check requires."""
 COOKIE = "qm_session"
 MAX_BODY = 64_000
+#: Fields the Scan page's form may send (a ticked row each, and the form's own).
+SCAN_FIELDS = 410
 
 #: Buttons on each open question: (response kind, label).
 BUTTONS: tuple[tuple[ResponseKind, str], ...] = (
@@ -158,6 +161,15 @@ a.qi .qa { display: block; font-size: 0.8rem; color: var(--text2); margin-top: 4
     max-height: calc(100vh - 24px); overflow-y: auto; padding: 1px; }
   .qcards > .q:not(.sel) { display: none; }
 }
+"""
+
+SCAN_STYLE = """
+form.scan .check { padding: 4px 0; }
+form.scan .check b { font-weight: 600; }
+form.scan .check .src, form.scan .check .cost { display: block; font-size: 0.8rem;
+  color: var(--text2); overflow-wrap: anywhere; }
+form.scan .check.off { cursor: default; color: var(--text2); }
+form.scan .dot { width: 1em; text-align: center; }
 """
 
 SETTINGS_STYLE = """
@@ -352,11 +364,13 @@ class WebApp:
             f'<button name="size" value="up" title="{_e(tr("Larger text"))}" '
             f'aria-label="{_e(tr("Larger text"))}">A+</button>'
         )
+        # Scan is in the Mac app's own Watching, so the page shows it only in a browser.
+        scan = "" if in_app() else f'<a href="/scan"{current("/scan")}>{_e(tr("Scan"))}</a>'
         nav = (
             f'<nav class="main"><a href="/"{current("/")}>{_e(tr("Open questions"))}</a>'
             f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a>'
             f'<a href="/learning"{current("/learning")}>{_e(tr("Problems and learning"))}</a>'
-            "</nav>"
+            f"{scan}</nav>"
         )
         if in_app():
             # The app's own Settings has the language and every look setting: one place.
@@ -1347,6 +1361,123 @@ class WebApp:
                 return tr("Could not save it: {error}", error=exc)
         return tr("Saved. `questionme stats` counts it.")
 
+    # -- scan: what QuestionMe can see, to pick what to watch ---------------------------
+
+    def _scan_settings(self) -> tuple[Path, Any]:
+        from questionme.config.paths import data_dir
+        from questionme.config.settings import load_settings
+
+        base = self._base or data_dir()
+        return base, load_settings(base)
+
+    def scan_page(self, flash: str | None = None) -> str:
+        """Everything QuestionMe can see, with a tick box on each thing it could watch: the
+        same as `questionme scan`. Scanning makes no model call and changes nothing."""
+        import asyncio
+
+        from questionme.schedule import scan as sc
+
+        base, settings = self._scan_settings()
+        result = asyncio.run(sc.scan(base, settings))
+        intro = tr(
+            "This scan made no model call and changed nothing. Tick what QuestionMe should "
+            "watch: a quick review when it changes, and a deeper one on Saturdays."
+        )
+        parts = [f'<p class="hint">{_e(intro)}</p>']
+        if not result.groups:
+            parts.append(
+                '<p class="elsewhere">'
+                + _CODE.sub(
+                    r"<code>\1</code>",
+                    _e(
+                        tr(
+                            "QuestionMe may read nothing yet. Let it read a folder, a GitHub "
+                            "repository or a website with: `questionme allow <folder, "
+                            "owner/repo or address>`"
+                        )
+                    ),
+                )
+                + "</p>"
+            )
+        pickable = 0
+        for group in result.groups:
+            rows: list[str] = []
+            for i, item in enumerate(group.items):
+                detail = _e(sc.item_detail(item, result.scanned_at))
+                cost = sc.item_cost(item)
+                cost_html = f'<span class="cost">{_e(cost)}</span>' if cost else ""
+                if item.watchable and item.state != "watched":
+                    pickable += 1
+                    ident = f"pick-{group.id}-{i}"
+                    rows.append(
+                        f'<label class="check" for="{ident}"><input type="checkbox" '
+                        f'name="pick" value="{_e(item.locator)}" id="{ident}">'
+                        f'<span><b>{_e(item.name)}</b><span class="src">{detail}</span>'
+                        f"{cost_html}</span></label>"
+                    )
+                else:
+                    rows.append(
+                        f'<div class="check off"><span class="dot">•</span>'
+                        f'<span><b>{_e(item.name)}</b><span class="src">{detail}</span>'
+                        f"{cost_html}</span></div>"
+                    )
+            if group.error:
+                rows.append(
+                    f'<p class="hint">'
+                    f"{_e(tr('Could not read the list: {error}', error=group.error))}</p>"
+                )
+            if group.more:
+                rows.append(
+                    f'<p class="hint">{_e(tr("…and {count} more not shown", count=group.more))}</p>'
+                )
+            parts.append(
+                f"<fieldset><legend>{_e(tr(sc.GROUP_TITLES[group.id]))}</legend>"
+                f"{''.join(rows)}</fieldset>"
+            )
+        parts.append(f'<p class="hint">{_e(sc.costs_note(result.costs))}</p>')
+        if pickable:
+            parts.append(
+                '<div class="actions"><button class="primary" type="submit">'
+                f"{_e(tr('Watch the ticked ones'))}</button></div>"
+            )
+        body = (
+            '<form class="settings scan" method="post" action="/scan">'
+            f'<input type="hidden" name="csrf" value="{_e(self.csrf)}">'
+            f"{''.join(parts)}</form>"
+        )
+        return self._page(
+            tr("What QuestionMe can see"),
+            body,
+            flash,
+            here="/scan",
+            extra_style=SETTINGS_STYLE + SCAN_STYLE,
+        )
+
+    def watch_picked(self, picks: list[str]) -> str:
+        """Watches what was ticked on the Scan page; returns what happened, in words."""
+        from questionme.schedule import scan as sc
+
+        picks = [p for p in dict.fromkeys(picks) if p][: sc.MAX_PICKS]
+        if not picks:
+            return tr("Nothing ticked, so nothing is watched.")
+        base, settings = self._scan_settings()
+        done = sc.watch_picks(base, settings, picks)
+        ok = [p for p in done if not p.error]
+        lines = []
+        if ok:
+            lines.append(
+                tr(
+                    "Watching {names}.",
+                    names=list_sep().join(p.name or p.locator for p in ok),
+                )
+            )
+        for p in done:
+            if p.error:
+                lines.append(
+                    tr("Could not watch {locator}: {error}", locator=p.locator, error=p.error)
+                )
+        return " ".join(lines)
+
     def respond(self, form: dict[str, str]) -> str:
         from questionme.review.service import os_user, respond
         from questionme.schemas import Actor
@@ -1619,6 +1750,8 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.learning_page(self._flash()))
             elif path == "/settings":
                 self._send(HTTPStatus.OK, app.settings_page(self._flash()))
+            elif path == "/scan":
+                self._send(HTTPStatus.OK, app.scan_page(self._flash()))
             elif path.startswith("/where/") and path.count("/") == 3:
                 _, _, qid, index = path.split("/")
                 page = app.where_page(qid, index)
@@ -1664,15 +1797,26 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, app.refusal(tr("Too large.")))
                 return
             raw = self.rfile.read(length).decode("utf-8", "replace")
-            form = {k: v[0] for k, v in parse_qs(raw, max_num_fields=20).items()}
+            path = urlsplit(self.path).path
+            # The Scan page sends one field per ticked row; every other form a few fields.
+            fields = SCAN_FIELDS if path == "/scan" else 20
+            try:
+                parsed = parse_qs(raw, max_num_fields=fields)
+            except ValueError:
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, app.refusal(tr("Too large.")))
+                return
+            form = {k: v[0] for k, v in parsed.items()}
             if not app.csrf_ok(form.get("csrf")):
                 self._send(
                     HTTPStatus.FORBIDDEN, app.refusal(tr("The form expired. Reload the page."))
                 )
                 return
-            path = urlsplit(self.path).path
             if path == "/respond":
                 self._set_flash(app.respond(form))
+            elif path == "/scan":
+                self._set_flash(app.watch_picked(parsed.get("pick", [])))
+                self._redirect("/scan")
+                return
             elif path == "/accept":
                 self._set_flash(app.accept(form))
             elif path in ("/learning/decide", "/learning/problem", "/learning/link"):

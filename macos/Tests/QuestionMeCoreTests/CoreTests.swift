@@ -598,3 +598,124 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertFalse(rows[1].matches("volatility"))
     }
 }
+
+final class ScanTests: XCTestCase {
+    /// Trimmed from `questionme scan --json`, with a warning printed before it.
+    static let report = """
+        note: printed before the JSON
+        {"costs": {"basis": "typical", "history_count": 0, "month_spent": "0.00",
+                   "monthly_cap": "50.00", "review_cap": "2.00", "review_high": "1.00",
+                   "review_low": "0.39", "scheduled_cap": "1.00", "weekly_per_month": "4.33"},
+         "groups": [
+          {"error": null, "id": "folders", "more": 2, "items": [
+            {"allowed": true, "cost_high": "1.00", "cost_low": "0.39", "facts": {},
+             "kind": "folder", "last_review_at": null, "last_review_usd": null,
+             "locator": "file:/Users/me/code", "name": "code", "state": "new",
+             "target_id": null, "watchable": true, "where": "~/code"},
+            {"allowed": true, "cost_high": "0.90", "cost_low": "0.40", "facts": {"git": true},
+             "kind": "folder", "last_review_at": "2026-12-05T09:30:00.123456+00:00",
+             "last_review_usd": "0.40", "locator": "file:/Users/me/code/engine",
+             "name": "engine", "state": "reviewed", "target_id": "tgt_1", "watchable": true,
+             "where": "~/code/engine"}]},
+          {"error": "GitHub said 401", "id": "github", "more": 0, "items": [
+            {"allowed": false, "cost_high": "1.00", "cost_low": "0.39",
+             "facts": {"private": true}, "kind": "github", "last_review_at": null,
+             "last_review_usd": null, "locator": "github:fake-owner/other",
+             "name": "fake-owner/other", "state": "new", "target_id": null,
+             "watchable": true, "where": "github.com/fake-owner/other"},
+            {"allowed": true, "cost_high": "1.00", "cost_low": "0.39", "facts": {},
+             "kind": "github", "last_review_at": null, "last_review_usd": null,
+             "locator": "github:fake-owner/fake-repo", "name": "fake-owner/fake-repo",
+             "state": "watched", "target_id": "tgt_2", "watchable": true,
+             "where": "github.com/fake-owner/fake-repo"}]},
+          {"error": null, "id": "trades", "more": 0, "items": [
+            {"allowed": true, "cost_high": null, "cost_low": null,
+             "facts": {"broker": "webull_mcp", "paper": true}, "kind": "trades",
+             "last_review_at": null, "last_review_usd": null, "locator": "trades:webull",
+             "name": "webull", "state": "new", "target_id": null, "watchable": false,
+             "where": null}]}],
+         "offline": false, "scanned_at": "2026-12-05T12:00:00+00:00", "schema": 1}
+        """
+
+    override func tearDown() {
+        L10n.lang = .en
+    }
+
+    func testDecodesTheReport() throws {
+        let report = try XCTUnwrap(ScanReport.decode(Self.report))
+        XCTAssertEqual(report.schema, ScanReport.supportedSchema)
+        XCTAssertEqual(report.groups.map(\.id), ["folders", "github", "trades"])
+        XCTAssertEqual(report.groups[0].more, 2)
+        XCTAssertEqual(report.groups[1].error, "GitHub said 401")
+        let engine = report.groups[0].items[1]
+        XCTAssertEqual(engine.place, "~/code/engine")
+        XCTAssertEqual(engine.facts?.git, true)
+        XCTAssertEqual(engine.targetId, "tgt_1")
+        XCTAssertEqual(report.groups[1].items[0].facts?.isPrivate, true)
+        XCTAssertEqual(report.costs?.weeklyPerMonth, "4.33")
+        // Watched rows and trade sources cannot be ticked.
+        XCTAssertEqual(report.pickable.map(\.locator),
+                       ["file:/Users/me/code", "file:/Users/me/code/engine", "github:fake-owner/other"])
+        XCTAssertNil(ScanReport.decode("Usage: questionme [OPTIONS] COMMAND\nNo such command 'scan'."))
+    }
+
+    func testWordsEachRow() throws {
+        let report = try XCTUnwrap(ScanReport.decode(Self.report))
+        let now = RunStatus.parseDate("2026-12-05T12:00:00+00:00")!
+        let rows = report.groups.flatMap(\.items)
+        XCTAssertEqual(ScanReport.detail(rows[0], now: now), "~/code · new")
+        XCTAssertEqual(ScanReport.detail(rows[1], now: now), "~/code/engine · git repository · reviewed 2 h ago")
+        XCTAssertEqual(ScanReport.detail(rows[2], now: now),
+                       "github.com/fake-owner/other · private · new · not allowed yet: watching it lets QuestionMe read it")
+        XCTAssertEqual(ScanReport.detail(rows[3], now: now), "github.com/fake-owner/fake-repo · watched")
+        XCTAssertEqual(ScanReport.detail(rows[4], now: now), "Webull (paper)")
+        XCTAssertEqual(ScanReport.cost(rows[0]), "about $0.39 to $1.00 a review")
+        XCTAssertEqual(ScanReport.cost(rows[1]), "about $0.40 to $0.90 a review (its last review cost $0.40)")
+        XCTAssertNil(ScanReport.cost(rows[4]))
+        XCTAssertEqual(ScanReport.money("1.00", "1.00"), "$1.00")
+        XCTAssertNotNil(ScanReport.footer(report.groups[2]))
+        XCTAssertNil(ScanReport.footer(report.groups[0]))
+        XCTAssertEqual(report.costsNote,
+                       "Costs are estimates from a review's typical use at your model's price. "
+                       + "Each watched review stops at $1.00, your limit for scheduled reviews. "
+                       + "This month: $0.00 of your $50.00 limit.")
+        L10n.lang = .zhCN
+        XCTAssertEqual(ScanReport.title("folders"), "文件夹")
+        XCTAssertTrue(ScanReport.detail(rows[2], now: now).contains("尚未允许读取"))
+        XCTAssertEqual(ScanReport.detail(rows[4], now: now), "Webull（模拟交易）")
+    }
+
+    func testAddsUpAMonthOfSaturdayReviews() throws {
+        let report = try XCTUnwrap(ScanReport.decode(Self.report))
+        let picked = Array(report.pickable.prefix(2))
+        // (0.39 + 0.40) x 4.33 = 3.4207 -> $3.43; (1.00 + 0.90) x 4.33 = 8.227 -> $8.23.
+        XCTAssertEqual(report.pickedNote(picked),
+                       "2 picked: about $3.43 to $8.23 a month for their Saturday reviews, plus a quick review when one changes.")
+        XCTAssertEqual(report.pickedNote([picked[0]]),
+                       "1 picked: about $1.69 to $4.33 a month for its Saturday reviews, plus a quick review when it changes.")
+        XCTAssertEqual(ScanReport.cents(Decimal(string: "0.001")!), "0.01")
+        XCTAssertEqual(ScanReport.cents(Decimal(0)), "0.00")
+    }
+
+    func testDecodesWhatWasPicked() throws {
+        let out = """
+            {"picked": [{"locator": "github:fake-owner/other", "target_id": "tgt_3",
+                         "name": "fake-owner/other", "allowed_now": true, "already": false,
+                         "error": null},
+                        {"locator": "trades:webull", "target_id": null, "name": null,
+                         "allowed_now": false, "already": false,
+                         "error": "QuestionMe cannot watch this kind"}]}
+            """
+        let picks = try XCTUnwrap(ScanPicks.decode(out))
+        XCTAssertEqual(picks.picked.count, 2)
+        XCTAssertEqual(picks.picked[0].allowedNow, true)
+        XCTAssertEqual(picks.picked[1].error, "QuestionMe cannot watch this kind")
+    }
+
+    func testCommandsForScan() {
+        XCTAssertEqual(CLI.scan(), ["scan", "--json"])
+        XCTAssertEqual(CLI.scan(offline: true), ["scan", "--json", "--offline"])
+        XCTAssertEqual(CLI.watchPicks(["file:/x", "github:a/b"]),
+                       ["scan", "--json", "--watch", "file:/x", "--watch", "github:a/b"])
+    }
+}

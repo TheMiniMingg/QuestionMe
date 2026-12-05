@@ -236,6 +236,21 @@ enum SelfTest {
         report = try await state()
         try check(report.watchedCount == 0, "stopped watching it")
         try check(report.targets?.contains { $0.locator == locator } == true, "a reviewed folder stays listed")
+        // Scan… lists it as reviewed before (not watched), and its Watch watches it again.
+        let scanned = try await run(CLI.scan(offline: true), nil)
+        guard let scan = ScanReport.decode(scanned.output) else {
+            throw Failure(description: "scan gave no report:\n\(scanned.output)")
+        }
+        let row = scan.groups.flatMap(\.items).first { $0.locator == locator }
+        try check(row?.state == "reviewed" && row?.pickable == true, "Scan… lists the folder as reviewed before", scanned.output)
+        try check(scan.groups.flatMap(\.items).filter { $0.locator == locator }.count == 1, "Scan… lists it once")
+        try check(!scanned.output.lowercased().contains("mingstreet"), "Scan… says nothing about Mingstreet", scanned.output)
+        let picks = try await run(CLI.watchPicks([locator]), nil)
+        let picked = ScanPicks.decode(picks.output)?.picked.first
+        try check(picked != nil && picked?.error == nil, "Watch in Scan… watches it", picks.output)
+        report = try await state()
+        try check(report.watchedCount == 1, "Scan… watched it")
+        _ = try await run(CLI.unwatch(id), nil)
     }
 
     /// Settings: the list of every setting, changing one, a threshold, and the test
