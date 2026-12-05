@@ -647,8 +647,10 @@ Every command has `--help`. The most used:
   why they failed.
 - **Anything else.** [Settings › Health](questionme-app://settings/health) runs
   `questionme doctor`, which checks everything and names one fix for each problem.
-- **"The provider did not accept the key."** Paste it again under Settings › Model and key,
-  with no spaces (`questionme setup --replace-key` in the terminal).
+- **"… did not accept the key."** Paste it again under Settings › Model and key, with no
+  spaces (`questionme setup --replace-key` in the terminal). If your shell sets the
+  provider's key variable (such as `ANTHROPIC_API_KEY`), that one is used before the
+  keychain: correct it or unset it.
 - **Reviews ask very little.** Your model has not passed the exams for those topics. On
   Claude 5.5 that should not happen; on other models see [Topics, checks and exams](#exams).
 - **A review stopped early.** It reached its limit per review, 30 minutes or 200 tool calls;

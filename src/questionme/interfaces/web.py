@@ -1150,9 +1150,11 @@ class WebApp:
             note = ""
             intro = manual_text.blocks_html(m.intro)
         toc = "".join(f'<li><a href="#{_e(s.id)}">{_e(s.title)}</a></li>' for s in shown)
+        # A search shows only some sections: a link to another one opens the whole manual.
+        whole = f"/help?lang={lang}" if query else ""
         sections = "".join(
             f'<section id="{_e(s.id)}"><h2>{_e(s.title)}</h2>'
-            f"{manual_text.blocks_html(s.blocks)}</section>"
+            f"{manual_text.blocks_html(s.blocks, whole)}</section>"
             for s in shown
         )
         body = (

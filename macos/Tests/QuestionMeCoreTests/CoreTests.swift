@@ -598,3 +598,89 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertFalse(rows[1].matches("volatility"))
     }
 }
+
+final class HelpManualTests: XCTestCase {
+    /// The same lines as macos/scripts/gen_help.py's `shape`: kind and text length (in code
+    /// points) of each block, per section.
+    static func shape(_ manual: HelpManual) -> [String] {
+        func block(_ b: HelpManual.Block) -> String {
+            func n(_ text: String) -> String { String(text.unicodeScalars.count) }
+            switch b {
+            case .heading(let t): return "heading:" + n(t)
+            case .paragraph(let t): return "paragraph:" + n(t)
+            case .note(let t): return "note:" + n(t)
+            case .code(let t): return "code:" + n(t)
+            case .bullets(let items): return "bullets:" + items.map(n).joined(separator: "+")
+            case .numbered(let items): return "numbered:" + items.map(n).joined(separator: "+")
+            case .table(let rows):
+                return "table:" + rows.map { $0.map(n).joined(separator: "+") }.joined(separator: "/")
+            }
+        }
+        return ["intro " + manual.intro.map(block).joined(separator: " ")]
+            + manual.sections.map { $0.id + " " + $0.blocks.map(block).joined(separator: " ") }
+    }
+
+    func testReadsTheManualExactlyAsThePythonReaderDoes() {
+        XCTAssertEqual(Self.shape(.en), HelpText.enShape)
+        XCTAssertEqual(Self.shape(.zhCN), HelpText.zhCNShape)
+    }
+
+    func testBothLanguagesHaveTheSameSections() {
+        XCTAssertFalse(HelpManual.en.title.isEmpty)
+        XCTAssertGreaterThanOrEqual(HelpManual.en.sections.count, 15)
+        XCTAssertEqual(HelpManual.en.sections.map(\.id), HelpManual.zhCN.sections.map(\.id))
+        XCTAssertEqual(HelpManual.of(.zhCN), HelpManual.zhCN)
+    }
+
+    func testSearchKeepsTheSectionsThatMentionIt() {
+        let found = HelpManual.en.matching("webull").map(\.id)
+        XCTAssertTrue(found.contains("trades"))
+        XCTAssertFalse(found.contains("glossary"))
+        XCTAssertEqual(HelpManual.en.matching("  ").count, HelpManual.en.sections.count)
+        XCTAssertTrue(HelpManual.zhCN.matching("模拟交易").map(\.id).contains("trades"))
+    }
+
+    func testLinksLeadToASectionThePartOfTheAppOrTheWeb() {
+        XCTAssertEqual(ManualLink(URL(string: "#costs")!), .section("costs"))
+        XCTAssertEqual(ManualLink(URL(string: "questionme-app://watching")!), .watching)
+        XCTAssertEqual(ManualLink(URL(string: "questionme-app://settings")!), .settings(nil))
+        XCTAssertEqual(ManualLink(URL(string: "questionme-app://settings/trades")!), .settings("trades"))
+        let web = URL(string: "https://example.com/a")!
+        XCTAssertEqual(ManualLink(web), .web(web))
+        XCTAssertNil(ManualLink(URL(string: "file:///etc/passwd")!))
+        XCTAssertNil(ManualLink(URL(string: "questionme-app://elsewhere")!))
+    }
+
+    /// The app draws a line with Foundation's Markdown reader: a section link stays "#id", and
+    /// a lone star (E*TRADE) never turns into italics.
+    func testInlineMarkdownKeepsLinksAndLoneStars() throws {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        let line = HelpManual.inlineMarkdown("See [Costs](#costs), E*TRADE and **Watch** `a*b`")
+        XCTAssertEqual(line, "See [Costs](#costs), E\\*TRADE and **Watch** `a*b`")
+        let styled = try AttributedString(markdown: line, options: options)
+        XCTAssertEqual(String(styled.characters), "See Costs, E*TRADE and Watch a*b")
+        let links = styled.runs.compactMap { $0.link }
+        XCTAssertEqual(links.map(\.absoluteString), ["#costs"])
+        XCTAssertEqual(links.first.flatMap { ManualLink($0) }, .section("costs"))
+    }
+
+    func testLinesJoinWithASpaceExceptNextToChinese() {
+        XCTAssertEqual(HelpManual.joinLines(["one ", "  two"]), "one two")
+        XCTAssertEqual(HelpManual.joinLines(["中文", "继续"]), "中文继续")
+        XCTAssertEqual(HelpManual.joinLines(["用", "`questionme`"]), "用`questionme`")
+    }
+
+    func testAnAddOnAddsSectionsAfterTheManual() {
+        let more = HelpManual.en.adding("## Extra {#extra}\n\nMore.\n\n## Again {#costs}\n\nNo.")
+        XCTAssertEqual(more.sections.last?.id, "extra")
+        XCTAssertEqual(more.sections.count, HelpManual.en.sections.count + 1)
+        XCTAssertEqual(HelpManual.en.adding(""), HelpManual.en)
+    }
+
+    func testATableReadsItsRowsAndSkipsTheRule() {
+        let m = HelpManual.parse("# T\n\n## S {#s}\n\n| A | B |\n| --- | :-: |\n| 1 | two |\n")
+        XCTAssertEqual(m.sections.first?.blocks, [.table([["A", "B"], ["1", "two"]])])
+        let weights = HelpManual.columnWeights([["A", "B"], ["1", "中文中文"]])
+        XCTAssertEqual(weights, [5, 12])
+    }
+}

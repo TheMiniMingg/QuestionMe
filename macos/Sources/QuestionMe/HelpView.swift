@@ -33,7 +33,7 @@ struct HelpView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .environment(\.openURL, OpenURLAction { url in
-                    if let link = HelpLink(url) {
+                    if let link = ManualLink(url) {
                         model.openHelpLink(link)
                     } else if url.scheme == "https" || url.scheme == "http" {
                         NSWorkspace.shared.open(url)
@@ -311,7 +311,7 @@ struct HelpRowLayout: Layout {
 struct Selectable: ViewModifier {
     let markdown: String
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         if markdown.contains("](") {
             content
         } else {

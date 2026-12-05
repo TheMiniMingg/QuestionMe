@@ -717,6 +717,8 @@ def test_the_help_page_has_both_languages_a_search_and_every_section(server) -> 
     assert "Sections that mention “Webull”" in found
     assert '<section id="trades">' in found
     assert '<section id="glossary">' not in found
+    # A link to a section the search may hide opens the whole manual there.
+    assert 'href="/help?lang=en#trades"' in found
     _, _, none = client.request("GET", "/help?q=%3Cb%3Ezzzz")
     assert "No section mentions “&lt;b&gt;zzzz”." in none
     assert "<b>zzzz" not in none

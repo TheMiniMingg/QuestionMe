@@ -653,8 +653,10 @@ Every command has `--help`. The most used:
   why they failed.
 - **Anything else.** [Settings › Health](questionme-app://settings/health) runs
   `questionme doctor`, which checks everything and names one fix for each problem.
-- **"The provider did not accept the key."** Paste it again under Settings › Model and key,
-  with no spaces (`questionme setup --replace-key` in the terminal).
+- **"… did not accept the key."** Paste it again under Settings › Model and key, with no
+  spaces (`questionme setup --replace-key` in the terminal). If your shell sets the
+  provider's key variable (such as `ANTHROPIC_API_KEY`), that one is used before the
+  keychain: correct it or unset it.
 - **Reviews ask very little.** Your model has not passed the exams for those topics. On
   Claude 5.5 that should not happen; on other models see [Topics, checks and exams](#exams).
 - **A review stopped early.** It reached its limit per review, 30 minutes or 200 tool calls;
@@ -1122,7 +1124,7 @@ questionme trades check
 
 - **状态灯是红的。** 它旁边的按钮能解决常见的原因：“启动”、“重新启动”、“恢复”、“提高上限”。“查看失败原因”会打开“健康检查”，显示最近的运行记录和失败原因。
 - **其他任何情况。** [“设置”›“健康检查”](questionme-app://settings/health)会运行 `questionme doctor`，检查每个部分，发现的每处故障都给出一个修复方法。
-- **“服务商不接受这个密钥。”** 在“设置”›“模型和密钥”里重新粘贴，不要带空格（终端里是 `questionme setup --replace-key`）。
+- **“……不接受这个密钥。”** 在“设置”›“模型和密钥”里重新粘贴，不要带空格（终端里是 `questionme setup --replace-key`）。如果你的 shell 设置了服务商的密钥变量（比如 `ANTHROPIC_API_KEY`），它比钥匙串中的密钥先被使用：请改正它或取消设置。
 - **评审几乎不提问。** 你的模型还没有通过那些领域的能力测验。用 Claude 5.5 时不会这样；用其他模型请看[领域、检查项和能力测验](#exams)。
 - **评审提前停止了。** 它达到了单次评审上限、30 分钟或 200 次工具调用；那一行会写明是哪一个。它仍然写出了问题。见[费用和花费上限](#costs)。
 - **读不了私有的 GitHub 仓库。** 在“设置”›“密钥和令牌”里添加 GitHub 令牌。
@@ -1153,4 +1155,50 @@ questionme trades check
 | 事件 | 你遇到并记录下来的麻烦，关联到指出过它的问题。 |
 | 学习报告 | 根据你的回答每月提出的建议，由你批准或拒绝。 |
 """#
+
+    /// How the Python reader reads `en` (for the app's tests).
+    public static let enShape: [String] = [
+        "intro paragraph:221",
+        "start paragraph:416 paragraph:284 paragraph:19 bullets:44+76+59+79 paragraph:153 heading:22 bullets:169+83+79+67+43+108 paragraph:94",
+        "workflow numbered:108+271+242+239+176+260+123",
+        "setup heading:7 bullets:251+232+140 code:89 paragraph:134 heading:21 paragraph:76 numbered:75+218+130+198 paragraph:65 heading:16 bullets:136+11+359+153 paragraph:367 paragraph:264 heading:16 paragraph:29 bullets:187+268+67+107 paragraph:258",
+        "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
+        "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:536 paragraph:349 paragraph:16 code:298 paragraph:143",
+        "questions heading:21 bullets:40+173+126+79+49+67+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
+        "reviews paragraph:64 numbered:105+151+150+94+161 paragraph:394 paragraph:189",
+        "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
+        "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
+        "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
+        "trades paragraph:431 paragraph:232 heading:18 numbered:243+135+128+148+153 paragraph:16 code:176 paragraph:463 paragraph:226",
+        "app heading:9 table:5+7+13+10/5+22+44+0/5+11+58+0/5+16+43+18/6+8+68+0/6+6+69+10/3+11+52+9/3+7+63+11/3+21+29+19/3+29+49+19 paragraph:110 heading:8 paragraph:259 table:4+13/13+87/16+57/8+65/15+46/13+77/14+68/14+91/7+92/15+143/17+59/10+56/24+94/15+93/7+49/16+78/13+72/23+43/8+36/6+82/5+79 heading:12 paragraph:276 heading:18 table:4+4/14+35/2+8/2+11/2+17/9+16/2+25 heading:25 paragraph:402",
+        "elsewhere bullets:498+190+312+168+297",
+        "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
+        "tips bullets:218+195+128+127+109+183+116+105+143+141",
+        "privacy bullets:328+90+132+125+193",
+        "troubleshooting bullets:187+158+285+176+181+100+128+113+111+164+126",
+        "glossary table:4+7/6+71/6+69/8+73/7+73/14+59/4+43/5+61/4+68/5+74/4+64/15+68/14+50/14+68/8+67/14+69/15+65",
+    ]
+
+    /// How the Python reader reads `zhCN` (for the app's tests).
+    public static let zhCNShape: [String] = [
+        "intro paragraph:80",
+        "start paragraph:155 paragraph:94 paragraph:7 bullets:11+28+17+30 paragraph:63 heading:6 bullets:70+36+35+23+35+37 paragraph:35",
+        "workflow numbered:50+148+95+112+67+96+44",
+        "setup heading:2 bullets:125+113+72 code:89 paragraph:70 heading:5 paragraph:39 numbered:42+86+50+84 paragraph:25 heading:4 bullets:101+11+228+96 paragraph:182 paragraph:150 heading:6 paragraph:12 bullets:110+137+38+49 paragraph:156",
+        "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
+        "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:199 paragraph:149 paragraph:5 code:217 paragraph:73",
+        "questions heading:8 bullets:17+66+53+37+24+27+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
+        "reviews paragraph:24 numbered:44+49+48+36+66 paragraph:145 paragraph:104",
+        "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
+        "costs paragraph:73 heading:6 bullets:30+60+65+58 heading:9 paragraph:50 table:2+3+4/8+3+32/8+2+30/6+2+28/6+2+43/9+2+39 paragraph:135 heading:6 paragraph:61 table:21+4+8+8/25+7+5+9/27+13+5+11/31+13+4+9/38+13+5+7/10+2+2+2 paragraph:167 heading:7 bullets:92+203+68",
+        "background paragraph:146 table:2+8+3/12+7+20/9+9+29/2+9+32/6+12+27/4+17+26 paragraph:147 paragraph:167 paragraph:24",
+        "trades paragraph:139 paragraph:157 heading:13 numbered:125+83+80+67+67 paragraph:5 code:165 paragraph:247 paragraph:155",
+        "app heading:3 table:1+2+2+2/1+13+14+0/1+5+23+0/1+8+12+6/1+4+19+0/1+3+23+2/1+4+19+2/1+3+24+4/1+7+11+4/1+9+15+6 paragraph:70 heading:2 paragraph:89 table:2+5/5+38/4+23/2+22/4+33/2+28/2+22/4+33/2+34/4+44/6+24/2+23/18+41/5+51/2+17/14+32/4+33/6+12/3+12/4+35/2+22 heading:3 paragraph:122 heading:5 table:2+2/11+11/2+2/2+4/2+5/7+5/2+8 heading:5 paragraph:157",
+        "elsewhere bullets:283+147+136+95+141",
+        "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
+        "tips bullets:159+71+48+59+42+77+46+35+80+76",
+        "privacy bullets:220+33+66+38+127",
+        "troubleshooting bullets:84+107+152+80+80+49+65+43+41+84+53",
+        "glossary table:2+2/4+23/2+28/2+22/2+23/2+25/3+21/3+19/4+24/2+29/2+38/4+21/2+22/4+24/2+22/2+23/4+22",
+    ]
 }

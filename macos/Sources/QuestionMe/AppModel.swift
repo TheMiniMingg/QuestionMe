@@ -605,7 +605,7 @@ final class AppModel: ObservableObject {
     }
 
     /// A link in the manual: another section, a part of the window, or a web page.
-    func openHelpLink(_ link: HelpLink) {
+    func openHelpLink(_ link: ManualLink) {
         switch link {
         case .section(let id):
             helpTarget = id

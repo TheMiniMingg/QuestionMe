@@ -298,7 +298,7 @@ public struct HelpManual: Equatable, Sendable {
 }
 
 /// Where a link in the manual leads: another section, a part of the app, or a web page.
-public enum HelpLink: Equatable, Sendable {
+public enum ManualLink: Equatable, Sendable {
     case section(String)
     case questions
     case watching

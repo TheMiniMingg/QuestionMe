@@ -279,9 +279,11 @@ def code_spans(markdown: str) -> list[str]:
     return _CODE_SPAN.findall(markdown)
 
 
-def inline_html(markdown: str) -> str:
+def inline_html(markdown: str, sections: str = "") -> str:
     """One line of the manual as HTML: code, bold and links. A link into the Mac app is
-    plain text here; any link other than a section, http or https is plain text too."""
+    plain text here; any link other than a section, http or https is plain text too.
+    ``sections`` goes before a section link (``#costs``): the whole manual's address, when
+    the page shows only some sections (a search)."""
     out: list[str] = []
     for i, part in enumerate(_CODE_SPAN.split(markdown)):
         if i % 2:
@@ -291,7 +293,7 @@ def inline_html(markdown: str) -> str:
         def link(m: re.Match[str]) -> str:
             label, target = m.group(1), html.unescape(m.group(2))
             if target.startswith("#"):
-                return f'<a href="{html.escape(target)}">{label}</a>'
+                return f'<a href="{html.escape(sections + target)}">{label}</a>'
             if target.startswith(("https://", "http://")):
                 return f'<a href="{html.escape(target)}" rel="noopener noreferrer">{label}</a>'
             return label
@@ -303,25 +305,26 @@ def inline_html(markdown: str) -> str:
     return "".join(out)
 
 
-def blocks_html(blocks: tuple[Block, ...]) -> str:
+def blocks_html(blocks: tuple[Block, ...], sections: str = "") -> str:
+    """Blocks as HTML; ``sections`` as for :func:`inline_html`."""
     out: list[str] = []
     for b in blocks:
         if b.kind == "heading":
-            out.append(f"<h3>{inline_html(b.text)}</h3>")
+            out.append(f"<h3>{inline_html(b.text, sections)}</h3>")
         elif b.kind == "paragraph":
-            out.append(f"<p>{inline_html(b.text)}</p>")
+            out.append(f"<p>{inline_html(b.text, sections)}</p>")
         elif b.kind == "note":
-            out.append(f'<p class="note">{inline_html(b.text)}</p>')
+            out.append(f'<p class="note">{inline_html(b.text, sections)}</p>')
         elif b.kind in ("bullets", "numbered"):
             tag = "ol" if b.kind == "numbered" else "ul"
-            items = "".join(f"<li>{inline_html(it)}</li>" for it in b.items)
+            items = "".join(f"<li>{inline_html(it, sections)}</li>" for it in b.items)
             out.append(f"<{tag}>{items}</{tag}>")
         elif b.kind == "code":
             out.append(f'<pre class="cli"><code>{html.escape(b.text)}</code></pre>')
         elif b.kind == "table" and b.rows:
-            head = "".join(f"<th>{inline_html(c)}</th>" for c in b.rows[0])
+            head = "".join(f"<th>{inline_html(c, sections)}</th>" for c in b.rows[0])
             body = "".join(
-                "<tr>" + "".join(f"<td>{inline_html(c)}</td>" for c in row) + "</tr>"
+                "<tr>" + "".join(f"<td>{inline_html(c, sections)}</td>" for c in row) + "</tr>"
                 for row in b.rows[1:]
             )
             out.append(
