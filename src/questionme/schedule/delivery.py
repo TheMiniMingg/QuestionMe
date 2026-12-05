@@ -36,6 +36,7 @@ from typing import Protocol
 from questionme.config.paths import data_dir
 from questionme.i18n import item_sep, list_sep, term, tr
 from questionme.present.where import Place
+from questionme.review.adhoc import without_figure_suffix
 from questionme.review.untrusted import clean
 from questionme.schedule.overrides import Overrides, load_overrides
 from questionme.schedule.overrides import apply as apply_overrides
@@ -104,6 +105,13 @@ def _run(argv: list[str], *, timeout: float = 15) -> None:
 def _short(text: str, limit: int) -> str:
     text = " ".join(clean(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _figure_label(label: str, limit: int) -> str:
+    """A figure's label cut to ``limit``, keeping its "computed ad hoc" ending whole."""
+    base = without_figure_suffix(label)
+    suffix = label[len(base) :]
+    return _short(base, max(limit - len(suffix), 20)) + suffix
 
 
 def open_page_command() -> str:
@@ -406,7 +414,7 @@ def question_block(store: Store, q: Question, number: int, *, base: Path | None 
             )
         )
     if q.figures:
-        figs = item_sep().join(f"{_short(f.label, 80)} {f.value}" for f in q.figures[:4])
+        figs = item_sep().join(f"{_figure_label(f.label, 80)} {f.value}" for f in q.figures[:4])
         lines.append("   - " + tr("Figures (computed): {figures}", figures=figs))
     if q.reopens:
         lines.append("   - " + tr("Reopened: {reason}", reason=_short(q.reopens[-1].reason, 200)))

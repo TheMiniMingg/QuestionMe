@@ -263,6 +263,10 @@ class LoopReport(QMModel):
     validate). The review went on without them and says so in its ``error``."""
     unwritten: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why no question could be written for it."""
+    tested_first: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> tested calculations offered in place of code its plan wrote, and
+    whether the next plan used them (tested calculations come first; code is computed ad
+    hoc)."""
     wording_refused: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why the numbers gate refused its question, when no other question
     for it got through: the concern is left without a question, and the result says so."""
@@ -556,6 +560,10 @@ class ReviewLoop:
         except StepError as exc:
             self._step_failed(N_("investigating a concern"), exc)
             gathered = []
+        tested_first = getattr(engine.investigator, "tested_first", None)
+        if self.report is not None and isinstance(tested_first, dict) and h.id in tested_first:
+            # Kept as it happens, so a review that stops early still logs it.
+            self.report.tested_first[h.id] = str(tested_first[h.id])
         for ev in gathered:
             if ev.target_id != ctx.target.id or self.store.evidence.get(ev.id) is not None:
                 continue
@@ -1216,8 +1224,8 @@ def _tested_numbers(toolbox: ToolBox, refs: Sequence[str]) -> set[str]:
     """Numbers shown by what ``refs`` name: the outputs of tested calculations, and the whole
     of each read (an evidence excerpt keeps only part of it, so a value the record holds
     outside the parts kept, such as an exit rule's -40, was refused although it was read).
-    Model-written code is left out: its numbers reach a question only as figures labelled
-    as such."""
+    Code the review wrote is left out: its numbers reach a question only as figures
+    labelled "computed ad hoc"."""
     from questionme.review.quality import _allowed_numbers, output_numbers
     from questionme.review.tools import item_text
     from questionme.sandbox.base import CodeOrigin

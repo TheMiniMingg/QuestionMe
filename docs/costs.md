@@ -60,7 +60,10 @@ monthly cap.
 **These are estimates.** The size of a review was measured once, on a replay of a past
 review of a trading research site with every knowledge pack (2026-12-04, someone answering
 each step as the model): 73 model calls reading about 470,000 tokens, most of it the
-`investigate` step (29 calls, each listing the tested calculations it may use). The number
+`investigate` step (29 calls, each listing the tested calculations it may use). Since
+0.4.2 a concern whose plan writes code that a tested calculation may replace is planned
+once more (one more `investigate` call, at most one per concern; see
+[calc.md](calc.md)); the replay predates that. The number
 of reviews comes from one busy decision source's recent activity, not from a measured
 month. Prices were taken from the
 providers' own pages on 2026-12-04 and change; check

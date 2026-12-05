@@ -17,11 +17,13 @@ from __future__ import annotations
 import re
 from functools import cache
 
-from questionme.i18n import tidy_spacing
+from questionme.i18n import ZH_CN, tidy_spacing, tr_in
 
 _PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
-_MODEL_WRITTEN = re.compile(
-    r"^(?P<body>.*) \(from a model-written calculation: (?P<names>[^()]*)\)$"
+#: The note on a finding whose facts were computed ad hoc (by code the review wrote), as
+#: :func:`questionme.review.adhoc.finding_note` writes it, and as reviews before it did.
+_AD_HOC = re.compile(
+    r"^(?P<body>.*) \((?:computed ad hoc|from a model-written calculation): (?P<names>[^()]*)\)$"
 )
 #: Values the English finding writes as words (``loader._fill``), in Chinese.
 _WORDS = {"yes": "是", "no": "否", "not measured": "未测量"}
@@ -95,10 +97,10 @@ def translated_finding(summary: str) -> str | None:
     """``summary`` (a pack check's English finding) in Chinese, or ``None`` when it is not
     a pack finding with a Chinese pattern."""
     suffix = ""
-    if m := _MODEL_WRITTEN.match(summary):
+    if m := _AD_HOC.match(summary):
         summary = m.group("body")
         names = "、".join(n.strip() for n in m.group("names").split(","))
-        suffix = f"（来自模型编写的计算：{names}）"
+        suffix = tr_in(ZH_CN, " (computed ad hoc: {names})", names=names)
     for regex, chinese in _compiled():
         found = regex.match(summary)
         if found is None:

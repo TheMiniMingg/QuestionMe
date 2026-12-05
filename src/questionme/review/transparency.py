@@ -6,8 +6,9 @@ Every run writes its log to ``review-logs/<review id>.json`` in the data folder 
 puts the two together for ``questionme reviews <id> --log``, ``get_review`` in Claude
 (``include_log``) and the review page of ``questionme open``:
 
-* every tool call: what it read (connector and locator) or computed (calculation or
-  model-written code), whether it worked, and how long it took;
+* every tool call: what it read (connector and locator) or computed (a tested calculation,
+  or code the review wrote, computed ad hoc), whether it worked, and how long it took;
+* which tested calculations were offered in place of code a plan wrote (tested first);
 * every model call: the step, the model, tokens and cost;
 * the understanding gate's state and reasons, and why each candidate question was kept,
   reworked or dropped, and which ones the attention budget held back;
@@ -23,7 +24,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from questionme.i18n import labelled, list_sep, term, tr
+from questionme.i18n import N_, labelled, list_sep, term, tr
 from questionme.review.untrusted import clean
 
 if TYPE_CHECKING:
@@ -31,6 +32,14 @@ if TYPE_CHECKING:
 
 #: Characters of a locator or reason shown in the text view (the JSON keeps more).
 SHOWN = 160
+#: The run log's name for code the review wrote (its JSON keeps English names).
+AD_HOC_SOURCE = "code computed ad hoc"
+#: Source names as the text view shows them (logs saved before 0.4.2 said "model-written code").
+_SOURCE_NAMES = {
+    "calculations": N_("calculations"),
+    AD_HOC_SOURCE: N_("code computed ad hoc"),
+    "model-written code": N_("code computed ad hoc"),
+}
 
 
 def log_dir_for(store: Store) -> Path:
@@ -98,7 +107,7 @@ def review_log(store: Store, review_id: str) -> dict[str, Any]:
     sources = sorted(
         {c["connector"] for c in calls if c["connector"]}
         | {"calculations" for c in calls if c["kind"] == "calc"}
-        | {"model-written code" for c in calls if c["kind"] == "code"}
+        | {AD_HOC_SOURCE for c in calls if c["kind"] == "code"}
     )
     out.update(
         {
@@ -118,6 +127,7 @@ def review_log(store: Store, review_id: str) -> dict[str, Any]:
             "unanswerable": report.get("unanswerable") or {},
             "unwritten": report.get("unwritten") or {},
             "presentations_dropped": report.get("presentations_dropped") or {},
+            "tested_first": report.get("tested_first") or {},
             "step_failures": report.get("step_failures") or [],
             "memory": report.get("memory"),
         }
@@ -169,7 +179,10 @@ def log_lines(log: dict[str, Any]) -> list[str]:
             "Tool calls: {count} ({failed} failed); sources: {sources}",
             count=len(calls),
             failed=len(failed),
-            sources=list_sep().join(log.get("sources") or []) or tr("none"),
+            sources=list_sep().join(
+                tr(_SOURCE_NAMES[s]) if s in _SOURCE_NAMES else s for s in log.get("sources") or []
+            )
+            or tr("none"),
         )
     )
     if reused:
@@ -183,7 +196,8 @@ def log_lines(log: dict[str, Any]) -> list[str]:
     for c in calls:
         mark = "✓" if c["ok"] else "✗"
         where = f"{c['connector']} " if c.get("connector") else ""
-        line = f"  {mark} {term(c['kind'])} {where}{_cut(c['what'])}"
+        kind = tr("computed ad hoc") if c["kind"] == "code" else term(c["kind"])
+        line = f"  {mark} {kind} {where}{_cut(c['what'])}"
         if c.get("asked_as"):
             line += " " + tr("(asked for {name})", name=_cut(c["asked_as"]))
         if c.get("reused"):
@@ -206,6 +220,10 @@ def log_lines(log: dict[str, Any]) -> list[str]:
         out.append(tr("Held back by the attention budget ({count}):", count=len(held)))
         out += [f"  - {_cut(t)}" for t in held]
     for key, heading in (
+        (
+            "tested_first",
+            tr("Tested calculations offered in place of code a plan wrote (tested first):"),
+        ),
         ("unanswerable", tr("Could not be answered by any tool:")),
         ("unwritten", tr("No question could be written:")),
         ("presentations_dropped", tr("Chart, table or other format refused:")),

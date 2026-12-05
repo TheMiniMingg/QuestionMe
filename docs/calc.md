@@ -141,7 +141,7 @@ result.sandboxed  # False only on the plain-process fallback
 
 `InProcessRunner` runs the same functions without isolation, for tests and quick scripts.
 
-### Model-written calculations (roadmap step 6)
+### Ad hoc calculations: code a review writes itself (roadmap step 6)
 
 When no tested function fits, a review may write a short calculation of its own. The
 review's toolbox offers a `code` tool only when the sandbox can run it under an OS isolation
@@ -155,10 +155,36 @@ layer (never the plain-process fallback, and never `InProcessRunner`), and only 
 The contract: the code defines `compute(inputs)` and returns a dict of named numbers,
 booleans, short strings, or lists of them (numpy and pandas values are converted; NaN and
 infinity are refused). It runs as `model.code_<first 12 hex of its SHA-256>`, with
-`origin=model_written`, and is labelled model-written everywhere: the evidence summary says
-"Model-written calculation ... (not a tested function)" and quotes the code, its source is
-marked untrusted, every figure built from it ends in "(model-written calculation)", and the
-tool log keeps the code.
+`origin=model_written` (the stored value), within the sandbox's limits: 30 seconds, 2 GB of
+memory, no network, no new processes, no writes outside scratch.
+
+**Labelled "computed ad hoc" wherever its numbers show** (`review/adhoc.py`): its numbers are
+untested, so the reader always knows which ones they are.
+
+| Where | What it says (Chinese: 临时计算) |
+| --- | --- |
+| A figure on a question | its label ends in "(computed ad hoc)" |
+| A chart, table, comparison or other format drawn from it | a caption under it ("Computed ad hoc: these numbers come from code this review wrote, not from a tested calculation."), drawn into the picture too, and "(computed ad hoc)" after the source |
+| A finding that rests on it | "(computed ad hoc: <names>)" at its end: the facts a pack check took from it, or the calculations a model's conclusion cites |
+| "Already checked" on a question | "Computed ad hoc: code this review wrote, model.code_..." |
+| The run log (`reviews <id> --log`, the review page) | the call's kind is "computed ad hoc", its code is kept, and the sources list "code computed ad hoc" |
+
+A question's own text never carries one of its numbers (the numbers gate allows only outputs
+of tested calculations there), and the evidence summary quotes the code, so the step that
+judges a concern can see what it computed: that step is told an ad hoc result may settle a
+concern only when its code plainly computes what the concern needs.
+
+**Tested calculations come first.** The planning step is told so, and code checks it: when
+a plan writes code and a tested calculation whose name matches what the code computes
+(`risk.drawdown` for a drawdown, `options.black_scholes` for Black-Scholes pricing) was not
+shown to the model with its inputs, the concern is planned once more with that calculation's
+input schema in view. The model then calls the tested calculation, or keeps its code and
+says why none fits. This happens at most once per concern, only while the review's budget
+still allows investigating (the second plan is one more model call, about the size of the
+first, and counts against the review's budget like any other), and the run log lists what
+was offered and what the plan did.
+A name made only of common words (`stats.t_test`, `data.missing_rate` for a variable called
+`rate`) matches nothing.
 
 Three layers, strongest first:
 

@@ -1563,7 +1563,21 @@ MESSAGES: dict[str, str] = {
     "{env} must look like 'module:function'": "{env} 的格式应为 'module:function'",
     "could not load {spec}: {error}": "无法加载 {spec}：{error}",
     "{spec} is not callable": "{spec} 不可调用",
-    " (model-written calculation)": "（模型编写的计算）",
+    " (computed ad hoc)": "（临时计算）",
+    "Worked example computed ad hoc by code this review wrote ({source}), not by a tested "
+    "calculation.": (
+        "计算示例为临时计算，由本次评审自己编写的代码算出（{source}），不是经过测试的计算。"
+    ),
+    " (computed ad hoc: {names})": "（临时计算：{names}）",
+    "computed ad hoc": "临时计算",
+    "Computed ad hoc: these numbers come from code this review wrote, not from a tested "
+    "calculation.": "临时计算：这些数字来自本次评审自己编写的代码，而不是经过测试的计算。",
+    "{title} ({ref}, computed ad hoc)": "{title}（{ref}，临时计算）",
+    "calculations": "计算",
+    "code computed ad hoc": "临时计算的代码",
+    "Tested calculations offered in place of code a plan wrote (tested first):": (
+        "用来代替计划中自写代码的经过测试的计算（优先用经过测试的计算）："
+    ),
     # Scheduled jobs and their schedules
     "Sweep decision sources (journal, trades, engines, Owner controls, data health) and run "
     "postmortems on closed trades and marked calls.": (
@@ -2132,8 +2146,8 @@ MESSAGES: dict[str, str] = {
     "Looked for a way to check it with its tools, and found none.": (
         "尝试过用自己的工具核查，但没有找到办法。"
     ),
-    "Ran a model-written calculation {name} (not a tested function).": (
-        "运行了模型编写的计算 {name}（不是经过测试的函数）。"
+    "Computed ad hoc: ran code this review wrote, {name} (not a tested function).": (
+        "临时计算：运行了本次评审自己编写的代码 {name}（不是经过测试的函数）。"
     ),
     "Ran the tested calculation {name}.": "运行了经过测试的计算 {name}。",
     "Listed {locator}.": "列出了 {locator} 的内容。",
@@ -2377,8 +2391,9 @@ MESSAGES: dict[str, str] = {
     "Reviews you start:": "你发起的评审：",
     " Left out as you asked: {domains}.": " 按你的要求未纳入：{domains}。",
     "tested calculations in the sandbox": "沙箱中经过测试的计算",
-    "tested calculations and its own short calculations in the sandbox": (
-        "沙箱中经过测试的计算，以及它自己写的简短计算"
+    "tested calculations, and short calculations of its own when none fits (labelled "
+    "computed ad hoc), in the sandbox": (
+        "沙箱中经过测试的计算；没有合适的计算时，还有它自己写的简短计算（标注为“临时计算”）"
     ),
     "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}": (
         "预计花费：${low} 至 ${high}（{basis}）；本次评审最多花费 ${cap}"
@@ -3932,8 +3947,9 @@ MESSAGES: dict[str, str] = {
         "常用模型可以不用自己参加能力测验。关闭：只计入你自己参加的能力测验。"
     ),
     "Let reviews write small calculations": "允许评审编写小型计算",
-    "Only when no tested function fits; they run isolated and are labelled model-written.": (
-        "只在没有合适的已测试函数时才会编写；它们在隔离环境中运行，并标注为模型编写。"
+    "Only when no tested function fits; they run isolated and their numbers are labelled "
+    "'computed ad hoc'.": (
+        "只在没有合适的经过测试的函数时才会编写；它们在隔离环境中运行，算出的数字标注为“临时计算”。"
     ),
     "Topics no review asks about": "评审不提问的领域",
     "Files no review reads": "评审不读取的文件",

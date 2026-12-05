@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from questionme.connectors.base import FetchedItem
-from questionme.sandbox.base import CalcResult
+from questionme.sandbox.base import CalcResult, CodeOrigin
 from questionme.schemas import Evidence, PresentationSource, VerificationMethod
 
 _TOKEN = re.compile(r"([A-Za-z_][A-Za-z0-9_\-]*)|\[(\d+|\*)\]")
@@ -159,7 +159,11 @@ class DataSources:
         if ref in self.calcs:
             calc = self.calcs[ref]
             return PresentationSource(
-                ref=ref, evidence_id=ev.id if ev else None, title=calc.function, untrusted=False
+                ref=ref,
+                evidence_id=ev.id if ev else None,
+                title=calc.function,
+                untrusted=False,
+                ad_hoc=calc.origin is CodeOrigin.MODEL_WRITTEN,
             )
         if ref in self.fetched:
             item = self.fetched[ref]
@@ -218,14 +222,16 @@ class DataSources:
                 continue
             if ref in self.calcs and self.calcs[ref].ok:
                 calc = self.calcs[ref]
-                out.append(
-                    {
-                        "ref": ref,
-                        "kind": "calculation",
-                        "function": calc.function,
-                        "shape": shape_of({"inputs": calc.inputs, "outputs": calc.outputs or {}}),
-                    }
-                )
+                entry_calc: dict[str, Any] = {
+                    "ref": ref,
+                    "kind": "calculation",
+                    "function": calc.function,
+                    "shape": shape_of({"inputs": calc.inputs, "outputs": calc.outputs or {}}),
+                }
+                if calc.origin is CodeOrigin.MODEL_WRITTEN:
+                    # Shown labelled "computed ad hoc", like its figures.
+                    entry_calc["computed_ad_hoc"] = True
+                out.append(entry_calc)
             elif ref in self.fetched:
                 item = self.fetched[ref]
                 entry: dict[str, Any] = {

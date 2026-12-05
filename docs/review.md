@@ -128,7 +128,7 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
 - **Locators that work.** The tool list shows how each source's locators look
   (`edgar:submissions/AAPL`, `fred:DGS10`, `mcp:mingstreet/<tool>?<argument>=<value>`), and
   a locator nothing can read gets the same list in its error, so the next plan can fix it.
-- **Code sees the real field names.** Data handed to a model-written calculation by
+- **Code sees the real field names.** Data handed to a calculation the review wrote itself by
   reference arrives as the values at its path, with the key names the read's outline
   shows. When the code still looks up a key or an item that is not there, its error says
   whether that key is anywhere in the inputs, the names closest to it (`moves` → `move_pct`)
@@ -363,7 +363,7 @@ never reads "checked, nothing material" on a partial look.
 | --- | --- |
 | Never ask what the tools can answer | self-answerable gate; pack facts marked `source = "tool"` send the review back to investigation |
 | Settled only by tools | `ReviewLoop._apply_verdict` requires cited evidence with a verification |
-| Code computes every number | questions with numbers not from a figure, the user's own words, a cited source or an output of a tested calculation the question cites are dropped; figures are filled from calculation outputs by code; model-written code's numbers appear only as labelled figures |
+| Code computes every number | questions with numbers not from a figure, the user's own words, a cited source or an output of a tested calculation the question cites are dropped; figures are filled from calculation outputs by code; numbers from code the review wrote itself appear only as figures, charts and findings labelled "computed ad hoc" (`docs/calc.md`) |
 | Untrusted text is data | fetched text is wrapped in `<untrusted_data>` blocks; questions with instruction-like or long copied text are dropped |
 | Read-only | the toolbox refuses connectors with write-like methods |
 | Only exam-passed domains | `ExamPolicy` switches on domains with a passed exam for the model |

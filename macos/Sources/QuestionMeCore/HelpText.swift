@@ -241,8 +241,9 @@ questionme scan --json               # the list, for scripts
 - **Why it matters** and **What would resolve it.**
 - **Figures:** numbers worked out by code, never by the model. Tested calculations come
   first; when none fits, a review may write a short calculation of its own, run in an
-  isolated sandbox, and its numbers are marked as such (Settings › How reviews run can turn
-  this off).
+  isolated sandbox. Its numbers are untested and say **computed ad hoc** wherever they
+  show: the figure, the picture, the finding and the "Already checked" line (Settings › How
+  reviews run can turn this off).
 - **Where to look:** the most precise place first: the lines a code excerpt marks, the
   places the question names, the data its picture shows, then the sources of its evidence.
   Each place opens a context page with the lines around it, as the review read them, and a
@@ -292,8 +293,8 @@ A review is a loop driven by evidence, not a checklist run once:
 2. **Hypothesize:** propose blind spots, hidden assumptions, contradictions and failure
    modes, from the topic packs' checks and the model's own reasoning.
 3. **Investigate:** check the most consequential ones first, with data sources and tested
-   calculations (or, when none fits, a short calculation it writes and runs in a sandbox).
-   Every number comes from code, not from the model.
+   calculations (or, when none fits, a short calculation it writes and runs in a sandbox,
+   labelled "computed ad hoc"). Every number comes from code, not from the model.
 4. **Revise:** an idea is settled only by evidence a tool produced. Settled ones become
    findings.
 5. **Ask:** only what stays open and matters, plus the judgements its checks leave you. A
@@ -851,7 +852,7 @@ questionme scan --json               # 列表，供脚本使用
 - **标签：** 逻辑漏洞、边界情况、隐含假设、数据完整性、时机、风险、执行、流程、缺少背景信息、替代方案。
 - **领域：** 它属于哪些领域；如果是某个检查项提出的，还会写明是哪一个。
 - **为什么重要**和**什么能解答这个问题。**
-- **数值：** 由代码算出，从不由模型给出。优先用经过测试的计算；没有合适的计算时，评审可能自己写一小段计算，在隔离的沙箱里运行，算出的数字会注明这一点（可以在“设置”›“评审方式”里关掉）。
+- **数值：** 由代码算出，从不由模型给出。优先用经过测试的计算；没有合适的计算时，评审可能自己写一小段计算，在隔离的沙箱里运行。这样算出的数字没有经过测试，出现在哪里都标注为**临时计算**：数值、图表、结论和“已核查过的内容”（可以在“设置”›“评审方式”里关掉）。
 - **去哪里看：** 最精确的位置排在最前：代码片段标出的那几行、问题里提到的地方、图里用到的数据，最后是证据的来源。每个位置都能打开一个上下文页面，显示那几行前后的内容（按评审读到的版本），并附上一个能在编辑器里直接跳到那一行的链接（在“设置”›“显示”里选 VS Code 或 Cursor）。
 - **一张图**，在图比文字更清楚时：图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据，模型只负责选用哪些数据。每个问题也都有纯文字版本。
 
@@ -883,7 +884,7 @@ questionme scan --json               # 列表，供脚本使用
 
 1. **梳理：** 用只读工具读取评审对象，保存一份所读内容的快照，并把它整理成一条条论断。
 2. **提出疑点：** 根据知识包的检查项和模型自己的推理，提出盲点、隐含假设、矛盾和可能的失效方式。
-3. **调查：** 先核实影响最大的疑点，用数据源和经过测试的计算（没有合适的计算时，用它自己写、在沙箱里运行的一小段计算）。每个数字都来自代码，而不是模型。
+3. **调查：** 先核实影响最大的疑点，用数据源和经过测试的计算（没有合适的计算时，用它自己写、在沙箱里运行的一小段计算，标注为“临时计算”）。每个数字都来自代码，而不是模型。
 4. **修正：** 只有工具给出的证据才能定论一个疑点。定论了的会成为结论。
 5. **提问：** 只问仍未解决而且重要的事，以及检查项留给你判断的部分。它用自己的工具就能回答的问题，会回到第 3 步，而不是推给你。
 
@@ -1171,8 +1172,8 @@ questionme trades check
         "setup heading:7 bullets:251+232+140 code:89 paragraph:134 heading:21 paragraph:76 numbered:75+218+130+198 paragraph:65 heading:16 bullets:136+11+359+153 paragraph:367 paragraph:264 heading:16 paragraph:29 bullets:187+268+67+107 paragraph:258",
         "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
         "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:762 paragraph:349 paragraph:16 code:300 paragraph:143",
-        "questions heading:21 bullets:40+173+126+79+49+270+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
-        "reviews paragraph:64 numbered:105+151+224+94+161 paragraph:402 paragraph:189",
+        "questions heading:21 bullets:40+173+126+79+49+376+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
+        "reviews paragraph:64 numbered:105+151+252+94+161 paragraph:402 paragraph:189",
         "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
         "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
         "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
@@ -1194,8 +1195,8 @@ questionme trades check
         "setup heading:2 bullets:125+113+72 code:89 paragraph:70 heading:5 paragraph:39 numbered:42+86+50+84 paragraph:25 heading:4 bullets:101+11+228+96 paragraph:182 paragraph:150 heading:6 paragraph:12 bullets:110+137+38+49 paragraph:156",
         "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
         "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:283 paragraph:149 paragraph:5 code:224 paragraph:73",
-        "questions heading:8 bullets:17+66+53+37+24+96+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
-        "reviews paragraph:24 numbered:44+49+77+36+66 paragraph:145 paragraph:104",
+        "questions heading:8 bullets:17+66+53+37+24+135+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
+        "reviews paragraph:24 numbered:44+49+87+36+66 paragraph:145 paragraph:104",
         "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
         "costs paragraph:73 heading:6 bullets:30+60+65+58 heading:9 paragraph:50 table:2+3+4/8+3+32/8+2+30/6+2+28/6+2+43/9+2+39 paragraph:135 heading:6 paragraph:61 table:21+4+8+8/25+7+5+9/27+13+5+11/31+13+4+9/38+13+5+7/10+2+2+2 paragraph:167 heading:7 bullets:92+203+68",
         "background paragraph:146 table:2+8+3/12+7+20/9+9+29/2+9+32/6+12+27/4+17+26 paragraph:147 paragraph:167 paragraph:24",

@@ -293,7 +293,10 @@ def _reads(settings: Settings, target: Target) -> tuple[list[str], list[str]]:
         hosts += [h for c in free for h in c.info().sends_content_to]
     calc = tr("tested calculations in the sandbox")
     if settings.sandbox.model_code:
-        calc = tr("tested calculations and its own short calculations in the sandbox")
+        calc = tr(
+            "tested calculations, and short calculations of its own when none fits (labelled "
+            "computed ad hoc), in the sandbox"
+        )
     reads.append(calc)
     return reads, sorted(set(hosts))
 
