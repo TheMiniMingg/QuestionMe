@@ -235,3 +235,81 @@ def test_only_one_exam_run_at_a_time() -> None:
     ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
     assert ran.exit_code == 0, ran.output
     assert "already running" not in ran.output
+
+
+def test_exams_stop_with_nothing_running() -> None:
+    ran = invoke("exams", "stop")
+    assert ran.exit_code == 0, ran.output
+    assert "No exams are running." in ran.output
+
+
+def test_exams_stop_ends_the_run_that_holds_the_lock() -> None:
+    """Check finding M7: an exam run (started by setup or the Mac app, detached) can be
+    stopped; the lock is free afterwards, so the light and `exams run` see it ended."""
+    import subprocess
+    import sys
+
+    from questionme.config.paths import data_dir
+    from questionme.exams.running import exams_running
+
+    base = data_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    # A stand-in for `questionme exams run`: holds the lock and writes its pid the same way.
+    holder = (
+        "import sys, time, pathlib; from questionme.exams.running import exams_lock\n"
+        "from questionme.interfaces.cli.commands.exams import _stoppable\n"
+        "base = pathlib.Path(sys.argv[1])\n"
+        "with exams_lock(base) as free, _stoppable(base):\n"
+        "    print('holding', flush=True); time.sleep(60)\n"
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", holder, str(base)], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert proc.stdout is not None
+        assert proc.stdout.readline().strip() == "holding"
+        assert exams_running(base)
+        ran = invoke("exams", "stop")
+        assert ran.exit_code == 0, ran.output
+        assert "Stopped the exams." in ran.output
+        assert not exams_running(base)
+        proc.wait(timeout=10)
+        assert not (base / "exams.pid").exists()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_a_stale_pid_file_never_stops_another_program(tmp_path) -> None:
+    import os
+
+    from questionme.interfaces.cli.commands.exams import _running_pid
+
+    (tmp_path / "exams.pid").write_text(str(os.getppid()))  # pytest's parent: not QuestionMe
+    assert _running_pid(tmp_path) in (None, os.getppid())
+    (tmp_path / "exams.pid").write_text("999999999")
+    assert _running_pid(tmp_path) is None
+    (tmp_path / "exams.pid").write_text("not a pid")
+    assert _running_pid(tmp_path) is None
+
+
+def test_sigterm_stops_an_exam_run_like_ctrl_c(tmp_path) -> None:
+    import os
+    import signal
+
+    import pytest
+
+    from questionme.interfaces.cli.commands.exams import _stoppable
+
+    seen = []
+
+    def run() -> None:
+        with _stoppable(tmp_path):
+            seen.append((tmp_path / "exams.pid").read_text())
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    with pytest.raises(KeyboardInterrupt):
+        run()
+    assert seen == [str(os.getpid())]
+    assert not (tmp_path / "exams.pid").exists()
+    assert signal.getsignal(signal.SIGTERM) is not None

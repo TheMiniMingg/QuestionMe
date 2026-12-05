@@ -179,6 +179,7 @@ MESSAGES: dict[str, str] = {
     "Watching {names}.": "正在关注 {names}。",
     "Nothing is watched yet.": "还没有关注任何内容。",
     "Review something": "评审一项内容",
+    "Take the exams…": "参加能力测验…",
     "What it watches": "关注的内容",
     "Review a folder, repository or page with `questionme review <folder | owner/repo | URL>`, "
     "or keep an eye on it with `questionme watch <folder | owner/repo | URL>`.": (
@@ -242,6 +243,55 @@ MESSAGES: dict[str, str] = {
     " A follow-up question was opened.": "已新建一个后续问题。",
     "Could not accept it: {error}": "无法采纳：{error}",
     "Accepted as your own response.": "已采纳为你自己的回复。",
+    # The page's Problems and learning (check finding M8)
+    "Problems and learning": "事件与学习",
+    "You can also approve or reject them on the QuestionMe page, under Problems and learning "
+    "(`questionme open`, or Questions in the Mac app).": (
+        "也可以在 QuestionMe 页面的“事件与学习”中批准或拒绝它们（`questionme open`，"
+        "或 Mac 应用中的“问题”）。"
+    ),
+    "The monthly learning report proposes {count} change(s) to how QuestionMe asks.": (
+        "每月学习报告建议对 QuestionMe 的提问方式做 {count} 项修改。"
+    ),
+    "Approve or reject them": "批准或拒绝它们",
+    "Changes the monthly learning report proposes": "每月学习报告建议的修改",
+    "None waiting. The report comes at the start of each month and proposes changes once "
+    "enough questions are answered.": (
+        "暂无待决定的修改。学习报告在每月初生成，回答的问题足够多时才会建议修改。"
+    ),
+    "Why? (optional)": "原因？（可选）",
+    "Approve": "批准",
+    "Reject": "拒绝",
+    "Undo": "撤销",
+    "Decided earlier": "之前的决定",
+    "Log a problem QuestionMe should have caught": "记录一个 QuestionMe 本应发现的事件",
+    "Not about one of them": "不属于其中任何一项",
+    "What went wrong": "发生了什么",
+    "More detail (optional)": "更多细节（可选）",
+    "How bad": "严重程度",
+    "In": "所在",
+    "Log it": "记录",
+    "QuestionMe then shows earlier questions that may have named it; saying which one did is "
+    "how it learns what helps.": (
+        "QuestionMe 随后会列出可能指出过它的更早问题；告诉它是哪一个，它才能知道什么问题有用。"
+    ),
+    "Accept the proposed link": "接受建议的关联",
+    "This one named it": "这个问题指出过它",
+    "No earlier question named it": "没有更早的问题指出过它",
+    "Undone.": "已撤销。",
+    "Rejected.": "已拒绝。",
+    "Could not save it: {error}": "无法保存：{error}",
+    "Approved and applied.": "已批准并应用。",
+    "Approved. It applies once its exams pass: {detail}": "已批准。通过能力测验后生效：{detail}",
+    "Approved. It applies once its exams pass.": "已批准。通过能力测验后生效。",
+    "Say briefly what went wrong.": "请简要说明发生了什么。",
+    "Logged. Did one of the earlier questions below name it?": (
+        "已记录。下面哪个更早的问题指出过它吗？"
+    ),
+    "Logged. No earlier question seems to have named it; say so below if none did.": (
+        "已记录。似乎没有更早的问题指出过它；如果确实没有，请在下方说明。"
+    ),
+    "Saved. `questionme stats` counts it.": "已保存。`questionme stats` 会计入它。",
     # -- Web page: Settings ----------------------------------------------------------------
     "For this page, the morning digest, notifications and the command line.": (
         "用于本页面、晨报、通知和命令行。"
@@ -530,11 +580,28 @@ MESSAGES: dict[str, str] = {
     ),
     "{done} iteration(s) finished; check again shortly": "已完成 {done} 轮；请稍后再查看",
     "Note: QuestionMe is not allowed to read {locator}, so this review sees only what you "
-    'typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, then review '
-    "again.": (
+    "typed. To let it, run `questionme allow {value}`, then review again.": (
         "注意：QuestionMe 无权读取 {locator}，所以这次评审只能看到你输入的内容。"
-        '如需允许，请在 {where} 中把 "{value}" 加入 "connectors" > "{field}"，然后重新评审。'
+        "如需允许，请运行 `questionme allow {value}`，然后重新评审。"
     ),
+    "No topic's exam is passed for your model yet, so this review can only ask about "
+    "context it is missing. Take the exams once first (`questionme exams run`, or Settings "
+    "in the Mac app).": (
+        "你的模型还没有通过任何领域的能力测验，所以这次评审只能就缺少的背景提问。"
+        "请先完成一次能力测验（`questionme exams run`，或在 Mac 应用的设置中）。"
+    ),
+    "Not allowed: {why}": "未能允许：{why}",
+    "Note: QuestionMe is not allowed to read it, so its reviews would see only its name. To "
+    "let it, run `questionme allow {value}`.": (
+        "注意：QuestionMe 无权读取它，所以它的评审只能看到名称。如需允许，请运行 "
+        "`questionme allow {value}`。"
+    ),
+    "QuestionMe may now read {value} (connectors > {setting}). Review it with: questionme "
+    "review {locator}": (
+        "QuestionMe 现在可以读取 {value}（connectors > {setting}）。评审它：questionme "
+        "review {locator}"
+    ),
+    "QuestionMe may already read {value}.": "QuestionMe 已经可以读取 {value}。",
     "no question {n} in your last list; run `questionme questions` first": (
         "上一次的列表中没有第 {n} 个问题；请先运行 `questionme questions`"
     ),
@@ -715,8 +782,27 @@ MESSAGES: dict[str, str] = {
     "Saved.": "已保存。",
     # -- Setup ---------------------------------------------------------------------------
     "Give both --price-in and --price-out.": "请同时提供 --price-in 和 --price-out。",
-    "The exams are already running. `questionme exams` shows each result as it finishes.": (
-        "能力测验已经在运行。`questionme exams` 会在每项测验完成时显示结果。"
+    "The exams are already running. `questionme exams` shows each result as it finishes; "
+    "`questionme exams stop` stops them.": (
+        "能力测验已经在运行。`questionme exams` 会在每项测验完成时显示结果；"
+        "`questionme exams stop` 可以停止它们。"
+    ),
+    "Stopped. Exams that finished keep their results; `questionme exams run` takes the rest "
+    "later. Spent {cost}.": (
+        "已停止。已完成的测验保留结果；之后用 `questionme exams run` 完成其余的。已花费 {cost}。"
+    ),
+    "No exams are running.": "没有正在运行的能力测验。",
+    "The exams are running, but from a QuestionMe too old to be stopped this way. Press "
+    "Ctrl+C where they run, or wait for them to finish.": (
+        "能力测验正在运行，但启动它的 QuestionMe 版本太旧，无法这样停止。"
+        "请在运行它的地方按 Ctrl+C，或等待它完成。"
+    ),
+    "Asked the exams to stop; they stop once the question at work returns.": (
+        "已要求停止能力测验；当前这道题返回后就会停止。"
+    ),
+    "Stopped the exams. Exams that finished keep their results; `questionme exams run` takes "
+    "the rest later.": (
+        "已停止能力测验。已完成的测验保留结果；之后用 `questionme exams run` 完成其余的。"
     ),
     "{flag} must be a dollar amount such as 2.50": "{flag} 必须是美元金额，例如 2.50",
     "{flag} cannot be negative": "{flag} 不能是负数",
@@ -746,8 +832,8 @@ MESSAGES: dict[str, str] = {
     "environment variable {name}": "环境变量 {name}",
     "system keychain (service {service})": "系统钥匙串（服务名 {service}）",
     " (Enter to skip if the server needs none)": "（服务器不需要密钥时，直接按回车跳过）",
-    " (Enter to skip if you signed in with `ant auth login`)": (
-        "（如果已用 `ant auth login` 登录，直接按回车跳过）"
+    " (make one at console.anthropic.com, under API keys)": (
+        "（在 console.anthropic.com 的 API keys 页面创建）"
     ),
     "{provider} API key": "{provider} API 密钥",
     "{provider} did not accept the key in your {where}. It is used before the keychain, so "

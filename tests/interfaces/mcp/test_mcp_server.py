@@ -184,3 +184,13 @@ def test_review_target_names_mingstreet_only_where_it_is_offered(
     assert "mcp:<server>/<tool>" in schema
     assert ("mingstreet:top_pick/NVDA" in schema) is addon
     assert ("mingstreet" in schema.lower()) is addon
+
+
+def test_the_server_reports_questionmes_version_not_the_mcp_librarys() -> None:
+    """Check finding L1: clients saw version 1.30.0 (the mcp library's)."""
+    from questionme import __version__
+
+    server = create_server()
+    options = server._mcp_server.create_initialization_options()
+    assert options.server_name == "questionme"
+    assert options.server_version == __version__

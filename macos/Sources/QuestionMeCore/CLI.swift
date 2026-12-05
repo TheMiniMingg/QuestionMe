@@ -35,6 +35,17 @@ public enum CLI {
     /// Watch a target: a quick review when it changes, a deep one every Saturday.
     public static func watch(_ locator: String) -> [String] { ["watch", locator] }
 
+    /// Watch a target with its own options (the row's Options…): which reviews it gets,
+    /// and the least hours between two reviews its changes start.
+    public static func watch(_ locator: String, changes: Bool, weekly: Bool, minHours: Double) -> [String] {
+        [
+            "watch", locator,
+            changes ? "--changes" : "--no-changes",
+            weekly ? "--weekly" : "--no-weekly",
+            "--min-hours", WatchHours.argument(minHours),
+        ]
+    }
+
     public static func unwatch(_ targetId: String) -> [String] { ["unwatch", targetId] }
 
     /// A review you start, with no preview (the app said what it costs before you clicked).
@@ -48,7 +59,8 @@ public enum CLI {
     public static let appSettings = ["app-settings"]
 
     /// Changes one of them: `value` is on/off, text, or JSON for lists and records.
-    public static func appSet(_ key: String, _ value: String) -> [String] { ["app-set", key, value] }
+    /// `--` first: a value such as -30 is a value, not an option.
+    public static func appSet(_ key: String, _ value: String) -> [String] { ["app-set", "--", key, value] }
 
     /// Stores an optional key (a data source's, a GitHub token...) given on standard input
     /// in the keychain; empty input removes it. Never the model's key (that is `setup`).
@@ -72,6 +84,8 @@ public enum CLI {
     public static let doctor = ["doctor"]
     public static let examsStatus = ["exams"]
     public static let examsRun = ["exams", "run", "--yes"]
+    /// Stops the exams at work; the ones that finished keep their results.
+    public static let examsStop = ["exams", "stop"]
     public static let schedulerOn = ["schedule", "install"]
     public static let schedulerOff = ["schedule", "uninstall"]
     public static let uninstall = ["uninstall", "--yes"]
@@ -224,6 +238,19 @@ public enum AppLink: String, Equatable, Sendable {
     case watching
     /// Settings.
     case settings
+    /// The exams: asks, with their cost, before taking them.
+    case exams
+}
+
+/// The choices for "at most one review every …" on a watched row.
+public enum WatchHours {
+    public static let choices: [Double] = [1, 2, 4, 8, 12, 24, 48, 168]
+
+    /// "4", "0.5": what `--min-hours` takes.
+    public static func argument(_ hours: Double) -> String {
+        let clamped = min(max(hours, 0.25), 168)
+        return clamped == clamped.rounded() ? String(Int(clamped)) : String(clamped)
+    }
 }
 
 /// Checks for amounts typed in the app, the same rules `questionme caps` uses.

@@ -402,7 +402,9 @@ def setup(
                 hint = (
                     tr(" (Enter to skip if the server needs none)")
                     if provider is ProviderKind.OPENAI_COMPATIBLE
-                    else tr(" (Enter to skip if you signed in with `ant auth login`)")
+                    # Where a new user gets one (check finding L7: it named `ant auth
+                    # login`, which a new user does not know; that sign-in still works).
+                    else tr(" (make one at console.anthropic.com, under API keys)")
                     if provider is ProviderKind.ANTHROPIC
                     else ""
                 )

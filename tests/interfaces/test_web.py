@@ -390,6 +390,110 @@ def test_with_nothing_open_the_page_says_what_is_watched_and_how_to_review(
     assert "questionme review &lt;" not in inside
 
 
+def test_with_no_exam_passed_the_empty_page_says_why_it_asks_nothing(server) -> None:
+    """Check finding H1: a new user's reviews ask nothing until the exams are taken; the page
+    says so instead of only "No open questions", with a button for the exams in the app."""
+    from questionme.config.settings import Settings, save_settings
+
+    client, _, url = server
+    client.login(url)
+    _, _, mock = client.request("GET", "/")
+    assert "exam is passed for your model yet" not in mock  # the mock takes no exams
+    save_settings(
+        Settings.model_validate(
+            {"default_model": {"provider": "anthropic", "model": "claude-sonnet-5-5"}}
+        )
+    )
+    _, _, page = client.request("GET", "/")
+    assert "exam is passed for your model yet" in page
+    assert "<code>questionme exams run</code>" in page
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="questionme-app://exams"' in inside
+
+
+def test_the_learning_report_can_be_approved_or_rejected_on_the_page(server) -> None:
+    """Check finding M8: the monthly learning report's proposals were command-line only; the
+    page (and so the Mac app) approves and rejects them, and the home page says they wait."""
+    from tests.factories import proposal
+
+    from questionme.schemas import ProposalStatus
+
+    client, app, url = server
+    client.login(url)
+    with Store.open() as store:
+        keep = store.proposals.add(proposal())
+        drop = store.proposals.add(proposal())
+    _, _, home = client.request("GET", "/")
+    assert "proposes 2 change(s)" in home
+    assert 'href="/learning"' in home
+    _, _, page = client.request("GET", "/learning")
+    assert "FIN-BT-001" in page
+    assert "weight: 0.5" in page
+    assert page.count('value="approve"') == 2
+    status, headers, _ = client.request(
+        "POST", "/learning/decide",
+        {"csrf": app.csrf, "proposal_id": drop.id, "decision": "reject", "note": "too soon"},
+    )  # fmt: skip
+    assert status == 303
+    assert headers["location"] == "/learning"
+    status, _, _ = client.request(
+        "POST", "/learning/decide",
+        {"csrf": app.csrf, "proposal_id": keep.id, "decision": "approve"},
+    )  # fmt: skip
+    assert status == 303
+    with Store.open() as store:
+        assert store.proposals.require(drop.id).status is ProposalStatus.REJECTED
+        assert store.proposals.require(drop.id).note == "too soon"
+        # Approved; it waits for its exams (none passed on the mock), as on the command line.
+        assert store.proposals.require(keep.id).status in (
+            ProposalStatus.APPLIED, ProposalStatus.BLOCKED, ProposalStatus.APPROVED
+        )  # fmt: skip
+    _, _, page = client.request("GET", "/learning")
+    assert 'value="approve"' not in page
+    assert "Decided earlier" in page
+    _, _, home = client.request("GET", "/")
+    assert "proposes" not in home
+    # Without the form's token nothing changes.
+    assert client.request("POST", "/learning/decide", {"proposal_id": keep.id})[0] == 403
+
+
+def test_a_problem_can_be_logged_and_linked_on_the_page(server) -> None:
+    """Check finding M8: logging a problem QuestionMe should have caught, and saying which
+    earlier question named it, was command-line only."""
+    q, _ = stored(text="Does the backtest include the delisted names?")
+    client, app, url = server
+    client.login(url)
+    _, _, page = client.request("GET", "/learning")
+    assert 'action="/learning/problem"' in page
+    status, _, _ = client.request(
+        "POST", "/learning/problem",
+        {"csrf": app.csrf, "title": "Backtest left out delisted names", "severity": "high",
+         "target": q.target_id},
+    )  # fmt: skip
+    assert status == 303
+    with Store.open() as store:
+        (problem,) = store.problems.find()
+    assert problem.title == "Backtest left out delisted names"
+    assert problem.severity.value == "high"
+    assert problem.target_id == q.target_id
+    _, _, page = client.request("GET", "/learning")
+    assert "Backtest left out delisted names" in page
+    assert "No earlier question named it" in page
+    form = {"csrf": app.csrf, "problem_id": problem.id}
+    if problem.suggested_question_ids:
+        assert "This one named it" in page
+        form["question_id"] = problem.suggested_question_ids[0]
+    else:
+        form["none"] = "1"
+    assert client.request("POST", "/learning/link", form)[0] == 303
+    with Store.open() as store:
+        assert store.problems.require(problem.id).link_decided
+    # An empty title is refused with words, not an error page.
+    client.request("POST", "/learning/problem", {"csrf": app.csrf, "title": " "})
+    _, _, page = client.request("GET", "/learning")
+    assert "Say briefly what went wrong." in page
+
+
 def test_the_browser_settings_page_points_to_the_other_settings(server) -> None:
     client, _, url = server
     client.login(url)

@@ -22,8 +22,8 @@ if TYPE_CHECKING:
     from questionme.config.settings import Settings
 
 app = typer.Typer(
-    help="The optional Claude Code hook (off by default): questions when Claude changes "
-    "engine or data code.",
+    help="The optional Claude Code hook: questions when Claude changes engine or data code.\n\n"
+    "Off by default.",
     no_args_is_help=True,
 )
 

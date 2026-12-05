@@ -55,6 +55,9 @@ enum Snapshots {
                  CGSize(width: 860, height: 900)),
                 ("lights", AnyView(LightsPreview(models: Sample.allCases.map { window($0) })), CGSize(width: 840, height: 640)),
                 ("add-sheet", AnyView(AddSheet().environmentObject(running)), CGSize(width: 560, height: 470)),
+                ("add-sheet-new", AnyView(AddSheet().environmentObject(window(.off))), CGSize(width: 560, height: 560)),
+                ("watch-options", AnyView(WatchOptionsSheet(target: sampleTarget).environmentObject(running)),
+                 CGSize(width: 440, height: 360)),
                 ("menu", AnyView(MenuPreview().environmentObject(running)), CGSize(width: 340, height: 300)),
             ]
             let darkToo: Set<String> = ["setup-2-model", "window-watching", "window-settings"]
@@ -292,6 +295,11 @@ enum Snapshots {
             ? "{\"paused\": true, \"until\": \"\(iso(20 * hour))\"}"
             : "{\"paused\": false, \"until\": null}"
         let spent = kind == .capped ? "50.00" : "24.85"
+        // A new user (background work still off): no exam passed, so the app warns before
+        // a review that could only ask about missing context.
+        let exams = kind == .off
+            ? #"{"questions_to_take": 435, "packs_to_take": 31, "estimated_usd": "12.55", "topics_on": 0, "topics_total": 31}"#
+            : #"{"questions_to_take": 0, "packs_to_take": 0, "estimated_usd": null, "topics_on": 31, "topics_total": 31}"#
         let byKind = kind == .capped
             ? """
               {"exams": {"usd": "21.30", "calls": 412}, "reviews": {"usd": "27.95", "calls": 160},
@@ -324,10 +332,20 @@ enum Snapshots {
          "scheduler": {"installed": \(installed), "loaded": \(installed)},
          "claude": {"code_installed": true, "code_registered": true, "desktop_installed": true,
                     "desktop_registered": true},
-         "exams": {"questions_to_take": 0, "packs_to_take": 0, "estimated_usd": null},
+         "exams": \(exams),
          "known_models": \(knownModels),
          "mingstreet": {"offered": false, "connected": false, "signed_in": null}}
         """)!
+    }
+
+    /// A watched folder, for the row's Options… sheet.
+    static var sampleTarget: AppState.Target {
+        AppState.decode("""
+            {"schema": 1, "targets": [{"id": "t1", "name": "pricing-model", "kind": "repo",
+             "locator": "git:/Users/you/code/pricing-model",
+             "watch": {"changes": true, "weekly": true, "min_hours": 12},
+             "open_questions": 2, "running": false, "last_review": null}]}
+            """)!.targets![0]
     }
 
     static var jobs: String {

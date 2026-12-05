@@ -94,12 +94,25 @@ struct InstallView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             ProgressView().padding(.vertical, 4)
-            if let last = model.installLines.last(where: { !$0.trimmed.isEmpty }) {
-                Text(verbatim: last).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            if let step = Installer.step(in: model.installLines) {
+                Text(Self.words(step)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             DisclosureGroup(tr("Details"), isExpanded: $showDetails) {
                 LogBox(lines: model.installLines)
             }
+        }
+    }
+
+    /// The step in the app's language (install.sh prints English; its lines stay under
+    /// Details).
+    static func words(_ step: InstallStep) -> String {
+        switch step {
+        case .usingUV: return tr("Using uv, already on this Mac…")
+        case .installingUV: return tr("Installing uv, the tool QuestionMe installs with…")
+        case .installing: return tr("Installing QuestionMe…")
+        case .addOns: return tr("Adding back your add-ons…")
+        case .installed: return tr("Installed.")
+        case .failed: return tr("Something went wrong. The details say what.")
         }
     }
 }
@@ -122,15 +135,23 @@ struct FailureView: View {
             }
             .frame(maxHeight: 220)
             HStack {
-                Button(tr("Try again")) { Task { await model.start(force: true) } }
-                    .keyboardShortcut(.defaultAction)
-                Button(tr("Reinstall QuestionMe")) {
-                    Task {
-                        await model.reinstall()
-                        await model.start(force: true)
+                if model.installedNewer != nil {
+                    // Reinstalling would move the newer QuestionMe back: the app is what
+                    // needs updating.
+                    Button(tr("Download the newest app")) { NSWorkspace.shared.open(Links.download) }
+                        .keyboardShortcut(.defaultAction)
+                    Button(tr("Try again")) { Task { await model.start(force: true) } }
+                } else {
+                    Button(tr("Try again")) { Task { await model.start(force: true) } }
+                        .keyboardShortcut(.defaultAction)
+                    Button(tr("Reinstall QuestionMe")) {
+                        Task {
+                            await model.reinstall()
+                            await model.start(force: true)
+                        }
                     }
+                    .disabled(model.busy != nil || model.facts == nil)
                 }
-                .disabled(model.busy != nil || model.facts == nil)
                 Button(tr("Help")) { NSWorkspace.shared.open(Links.macApp) }
             }
             if let busy = model.busy {
@@ -151,7 +172,7 @@ struct QuestionsPage: View {
     var body: some View {
         Group {
             if let url = page.url {
-                PageWebView(url: url, reloadToken: page.reloadToken) { restart() }
+                PageWebView(url: url, reloadToken: page.reloadToken, freshToken: page.freshToken) { restart() }
             } else if let problem = page.problem {
                 Centered {
                     Text(tr("The questions page did not start.")).font(.headline)

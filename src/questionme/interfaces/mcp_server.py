@@ -239,6 +239,11 @@ def create_server(
 ) -> FastMCP:
     state = _State(store, runner)
     mcp = FastMCP("questionme", instructions=INSTRUCTIONS)
+    # FastMCP takes no version, so the server would report the mcp library's own (check
+    # finding L1); its low-level server takes QuestionMe's.
+    from questionme import __version__
+
+    mcp._mcp_server.version = __version__
     assistant = Actor(kind=ActorKind.ASSISTANT, name=assistant_name)
 
     def _queue(review_id: str, preview: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -818,9 +823,16 @@ def _preview(
         from questionme.config.settings import load_settings
         from questionme.review.preview import build_preview
 
-        return build_preview(
+        out = build_preview(
             store, load_settings(), target, depth=depth, max_questions=max_questions, scope=scope
         ).as_dict()
+        from questionme.interfaces.cli.commands.review import unreadable_note
+
+        note = unreadable_note(target.locator)
+        if note:
+            # Tell the user before it spends: the review would see only what was typed.
+            out["notes"] = [*out.get("notes", []), note]
+        return out
     except Exception:
         log.debug("no preview for %s", target.locator, exc_info=True)
         return None

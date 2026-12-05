@@ -454,3 +454,16 @@ def test_keys_are_never_arguments_and_only_listed_ones_are_written(ring) -> None
         out = runner.invoke(build_app(plugins=False), ["app-secret", name], input="x\n")
         assert out.exit_code == 2, name
     assert ring.data == {}
+
+
+def test_a_negative_value_after_double_dash_is_a_value() -> None:
+    """The app passes `--` first, so -30 is not read as an option."""
+    out = cli("app-set", "--", "postmortem.log_problem_loss_pct", "-30")
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output)["saved"] is True
+    items = {
+        i["key"]: i["value"]
+        for g in json.loads(cli("app-settings").output)["groups"]
+        for i in g["items"]
+    }
+    assert items["postmortem.log_problem_loss_pct"] == -30

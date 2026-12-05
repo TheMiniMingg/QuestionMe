@@ -29,6 +29,23 @@ addressed (needs work), good question, later, dismiss (with an optional reason),
 written answer. Where Claude proposed a response through the MCP server, you can accept it
 as your own. Responses from the page are your own taps.
 
+**Problems and learning** (`/learning`, in the header) does the rest of what the command
+line does for the success measures:
+
+- **Log a problem QuestionMe should have caught** (`questionme problem log`): what went
+  wrong, more detail, how bad, and which folder, repository or page it was in. The list
+  below then shows earlier questions that may have named it; **This one named it** or **No
+  earlier question named it** records which (`questionme problem link`), and **Accept the
+  proposed link** accepts one Claude proposed. `questionme stats` counts them.
+- **Changes the monthly learning report proposes** (`questionme learning approve` and
+  `reject`): approve or reject each, with an optional reason. An approved change applies at
+  once when its topics' exams have passed on your model, otherwise as soon as they have
+  (`questionme learning apply`). **Decided earlier** lists past decisions, with **Undo** for
+  an applied change (`questionme learning revert`). The home page says when some wait.
+
+When the review model has passed no topic's exam yet, the empty home page says that reviews
+can only ask about missing context until the exams are taken (`questionme exams run`).
+
 ## Language and look
 
 Every page's header has a one-click language switch (**EN / 简体中文**), light, automatic

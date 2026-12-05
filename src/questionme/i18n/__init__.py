@@ -151,6 +151,13 @@ def current() -> str:
     return _override.get() or configured_language()
 
 
+def shows_pack_text() -> bool:
+    """Whether pack text written in English (a check's title) is shown now: only in English.
+    In another language a line shows the check id alone rather than half in English (check
+    finding L5); the question itself is in the reader's language."""
+    return current() == DEFAULT
+
+
 def set_language(language: str | None) -> str:
     """Use ``language`` for the rest of this command (``None``: the configured one).
 
