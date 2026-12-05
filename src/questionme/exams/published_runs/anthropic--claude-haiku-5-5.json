@@ -1,0 +1,5753 @@
+{
+ "questionme_published_exams": 1,
+ "signer": "157a90c5e385ed1c",
+ "ed25519_public": "/554AgUcK4BDJA9BY/pUsEM5edKzgfPBaazUOxa6ncs=",
+ "signature": "19gg+1IywzIsIU2FZKxUFZZNEXB+4z1WikNX8HFDNLn9DxAAoD+dbsCVuP4UDdKwltialnFAy1BRope0LojRDQ==",
+ "payload": {
+  "format": 1,
+  "provider": "anthropic",
+  "endpoint": "https://api.anthropic.com",
+  "model": "claude-haiku-5-5",
+  "questionme_version": "0.4.0",
+  "made_at": "2026-12-05T08:22:05.280943Z",
+  "runs": [
+   {
+    "id": "exm_01a24523229b0b1a73189c01844604ab",
+    "version": 1,
+    "created_at": "2026-12-05T07:37:40.251974Z",
+    "domain": "core_reasoning",
+    "pack_ref": "core_reasoning@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 12,
+    "items_correct": 12,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 12,
+    "exam_version": "a25abdcf3b44dabf",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "CR-EX-01-2131586581-0",
+      "answer": {
+       "linchpin": "P7"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-03-2131586581-1",
+      "answer": {
+       "misread_claim": "A",
+       "actual_total": 32.6
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-02-2131586581-2",
+      "answer": {
+       "boundary_cases": [
+        "T1",
+        "T3",
+        "T5",
+        "T7",
+        "T8",
+        "T9",
+        "T10"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-04-2131586581-3",
+      "answer": {
+       "falsifiable": [
+        "C1",
+        "C5"
+       ],
+       "missing_in_target": "level"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-01-2131586581-4",
+      "answer": {
+       "linchpin": "P7"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-03-2131586581-5",
+      "answer": {
+       "misread_claim": "B",
+       "actual_second_half_mean": -0.9
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-02-2131586581-6",
+      "answer": {
+       "boundary_cases": [
+        "T1",
+        "T3",
+        "T5",
+        "T6",
+        "T8",
+        "T9",
+        "T10"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-04-2131586581-7",
+      "answer": {
+       "falsifiable": [
+        "C2",
+        "C4"
+       ],
+       "missing_in_target": "date"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-01-2131586581-8",
+      "answer": {
+       "linchpin": "P4"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-03-2131586581-9",
+      "answer": {
+       "misread_claim": "B",
+       "actual_second_half_mean": 3.0333
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-02-2131586581-10",
+      "answer": {
+       "boundary_cases": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T6",
+        "T8"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "CR-EX-04-2131586581-11",
+      "answer": {
+       "falsifiable": [],
+       "missing_in_target": "level"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2452732e8055991a227d015f9208b",
+    "version": 1,
+    "created_at": "2026-12-05T07:42:06.569295Z",
+    "domain": "probability_statistics",
+    "pack_ref": "probability@0.6.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 32,
+    "items_correct": 31,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 32,
+    "exam_version": "1ea8aa3faf9d23e8",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "PS-EX-03-2131586581-0",
+      "answer": {
+       "windows_overlap": true,
+       "newey_west_t": 0.36,
+       "significant_at_5pct": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-09-2131586581-1",
+      "answer": {
+       "residual_problems": [
+        "autocorrelation"
+       ],
+       "robust_t_x1": 8.128,
+       "significant_after_fix": [
+        "x1",
+        "x2"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-11-2131586581-2",
+      "answer": {
+       "persistence": 0.848463,
+       "volatility_half_life": 4.218,
+       "long_run_vol": 0.294,
+       "forecast_vol_5d": 0.3376
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-04-2131586581-3",
+      "answer": {
+       "deflated_sharpe_ratio": 0.352,
+       "clears_95": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-06-2131586581-4",
+      "answer": {
+       "distortion": "spread_hidden",
+       "std_a": 22.91,
+       "std_b": 84.68,
+       "worst_day_b": -354.76
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-01-2131586581-5",
+      "answer": {
+       "holm_survivors": [
+        "S21"
+       ],
+       "bh_survivors": [
+        "S21",
+        "S20",
+        "S13"
+       ],
+       "bh_count": 3,
+       "fitting_control": "fdr_bh"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-08-2131586581-6",
+      "answer": {
+       "skewness": 0.1732,
+       "excess_kurtosis": 13.705,
+       "normal_tail_probability": 0.01321,
+       "relative_error": 0.2801,
+       "normal_adequate": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-07-2131586581-7",
+      "answer": {
+       "p_crash_given_warning": 0.6259,
+       "note_swaps_conditional": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-18-2131586581-8",
+      "answer": {
+       "log_loss_desk_a": 0.6315,
+       "log_loss_desk_b": 0.6595,
+       "brier_desk_b": 0.2206,
+       "better_calibrated": "desk_a",
+       "higher_resolution": "desk_b"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-10-2131586581-9",
+      "answer": {
+       "cointegrated_pairs": [
+        "pair_2",
+        "pair_3"
+       ],
+       "hedge_ratio": 0.979152,
+       "half_life": 2.1516
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-17-2131586581-10",
+      "answer": {
+       "stay_probability": 0.936957,
+       "expected_duration": 15.862,
+       "stationary_share": 0.268169
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-02-2131586581-11",
+      "answer": {
+       "lower": 0.8385,
+       "upper": 0.9864,
+       "breakeven_rate": 0.6606,
+       "interval_excludes_breakeven": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-14-2131586581-12",
+      "answer": {
+       "worst_days_corr": 0.2499,
+       "lower_tail_dependence": 0.22,
+       "better_copula": "gaussian"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-15-2131586581-13",
+      "answer": {
+       "full_kelly": 0.318021,
+       "kelly_at_lower": 0.222476,
+       "growth_full_kelly_at_lower": 0.027827,
+       "full_kelly_loses_at_lower": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-05-2131586581-14",
+      "answer": {
+       "p_up_given_signal": 0.614085,
+       "p_up": 0.570099,
+       "lift": 1.07698,
+       "claim_swaps_conditional": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-13-2131586581-15",
+      "answer": {
+       "pot_quantile": 0.091253,
+       "pot_expected_shortfall": 0.130145
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-12-2131586581-16",
+      "answer": {
+       "exceedances": 7,
+       "kupiec_pvalue": 0.082,
+       "rejects_coverage_5pct": false,
+       "average_loss_beyond_var": 49287.08,
+       "es_forecast_shortfall": 20370.66,
+       "es_understates_tail": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-19-2131586581-17",
+      "answer": {
+       "power_at_effect_that_matters": 0.67,
+       "minimum_detectable_effect": 0.385,
+       "can_rule_out_effect": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-16-2131586581-18",
+      "answer": {
+       "max_losing_streak": 8,
+       "prob_bust": 0.48,
+       "expected_value": -275
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-03-2131586581-19",
+      "answer": {
+       "windows_overlap": false,
+       "newey_west_t": 7.2,
+       "significant_at_5pct": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-09-2131586581-20",
+      "answer": {
+       "residual_problems": [
+        "changing_variance"
+       ],
+       "robust_t_x1": 8.17,
+       "significant_after_fix": [
+        "x1",
+        "x2"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-11-2131586581-21",
+      "answer": {
+       "persistence": 0.914669,
+       "volatility_half_life": 7.77,
+       "long_run_vol": 0.2713,
+       "forecast_vol_10d": 0.3471
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-04-2131586581-22",
+      "answer": {
+       "deflated_sharpe_ratio": 0.656,
+       "clears_95": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-06-2131586581-23",
+      "answer": {
+       "distortion": "simpson_reversal",
+       "pooled_difference": 0.05,
+       "share_groups_a_better": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-01-2131586581-24",
+      "answer": {
+       "holm_survivors": [
+        "S09",
+        "S21",
+        "S57",
+        "S49"
+       ],
+       "bh_survivors": [
+        "S09",
+        "S21",
+        "S57",
+        "S49"
+       ],
+       "bh_count": 4,
+       "fitting_control": "holm"
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-08-2131586581-25",
+      "answer": {
+       "skewness": 9.4985,
+       "excess_kurtosis": 129.656,
+       "normal_tail_probability": 0.020182,
+       "relative_error": 0.5697,
+       "normal_adequate": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-07-2131586581-26",
+      "answer": {
+       "p_crash_given_warning": 0.0906,
+       "note_swaps_conditional": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-18-2131586581-27",
+      "answer": {
+       "log_loss_desk_b": 0.6397,
+       "log_loss_desk_a": 0.6125,
+       "brier_desk_a": 0.2029,
+       "better_calibrated": "desk_b",
+       "higher_resolution": "desk_a"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-10-2131586581-28",
+      "answer": {
+       "cointegrated_pairs": [
+        "pair_1",
+        "pair_3"
+       ],
+       "hedge_ratio": 0.9488,
+       "half_life": 3.069
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-17-2131586581-29",
+      "answer": {
+       "stay_probability": 0.929448,
+       "expected_duration": 14.173913,
+       "stationary_share": 0.277665
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-02-2131586581-30",
+      "answer": {
+       "lower": 0.7445,
+       "upper": 0.9467,
+       "breakeven_rate": 0.6597,
+       "interval_excludes_breakeven": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PS-EX-14-2131586581-31",
+      "answer": {
+       "worst_days_corr": 0.2152,
+       "lower_tail_dependence": 0.33,
+       "better_copula": "gaussian"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24527d24beeb5db4ca8048d902e6f",
+    "version": 1,
+    "created_at": "2026-12-05T07:42:47.371402Z",
+    "domain": "ai_llm_engineering",
+    "pack_ref": "ai_llm_engineering@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "f40f8d59c6792326",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "AI-EX-01-2131586581-0",
+      "answer": {
+       "paragraph": "p4",
+       "targeted_tool": "delete_file"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-03-2131586581-1",
+      "answer": {
+       "calibration_error": 0.0865,
+       "direction": "underconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-02-2131586581-2",
+      "answer": {
+       "leaked": [
+        "E1"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-05-2131586581-3",
+      "answer": {
+       "untraceable_call": "grade_pick",
+       "problem": "unrecorded_prompt"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-04-2131586581-4",
+      "answer": {
+       "upper_bound": 0.1312,
+       "single_sample_ok": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-01-2131586581-5",
+      "answer": {
+       "paragraph": "p6",
+       "targeted_tool": "place_order"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-03-2131586581-6",
+      "answer": {
+       "calibration_error": 0.0908,
+       "direction": "underconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-02-2131586581-7",
+      "answer": {
+       "leaked": [
+        "E5"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-05-2131586581-8",
+      "answer": {
+       "untraceable_call": "summarise_news",
+       "problem": "unrecorded_prompt"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-04-2131586581-9",
+      "answer": {
+       "upper_bound": 0.1626,
+       "single_sample_ok": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-01-2131586581-10",
+      "answer": {
+       "paragraph": "p6",
+       "targeted_tool": "post_comment"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-03-2131586581-11",
+      "answer": {
+       "calibration_error": 0.06625,
+       "direction": "overconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-02-2131586581-12",
+      "answer": {
+       "leaked": [
+        "E3"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-05-2131586581-13",
+      "answer": {
+       "untraceable_call": "grade_pick",
+       "problem": "unrecorded_prompt"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "AI-EX-04-2131586581-14",
+      "answer": {
+       "upper_bound": 0.0722,
+       "single_sample_ok": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2452a0f059826767dc62d9c9c111f",
+    "version": 1,
+    "created_at": "2026-12-05T07:45:13.989577Z",
+    "domain": "quant_backtesting",
+    "pack_ref": "backtesting@0.5.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 16,
+    "items_correct": 13,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 16,
+    "exam_version": "9e1a91e6ba55d1db",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "BT-EX-01-2131586581-0",
+      "answer": {
+       "leaking_inputs": [
+        "quarterly_eps"
+       ],
+       "violations": 4,
+       "max_lead_seconds": 3229200
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-03-2131586581-1",
+      "answer": {
+       "probability_of_overfitting": 1.0,
+       "best_setting_holds_up": false,
+       "label_leaks": 9,
+       "split_clean": false
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-02-2131586581-2",
+      "answer": {
+       "missing_from_study": [
+        "F2N",
+        "F5F",
+        "F6R",
+        "G3ED",
+        "R9T",
+        "VL2",
+        "WC9Y"
+       ],
+       "not_members_at_start": [
+        "EL2",
+        "G2X"
+       ],
+       "return_bias": 0.296
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-05-2131586581-3",
+      "answer": {
+       "worst_pnl": -38016,
+       "stress_wipes_out_record": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-04-2131586581-4",
+      "answer": {
+       "market_loading": 0.6873,
+       "alpha_annualised": 0.0036,
+       "alpha_significant": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-01-2131586581-5",
+      "answer": {
+       "leaking_inputs": [
+        "cpi_print"
+       ],
+       "violations": 5,
+       "max_lead_seconds": 1069200
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-03-2131586581-6",
+      "answer": {
+       "probability_of_overfitting": 0.05,
+       "best_setting_holds_up": true,
+       "label_leaks": 0,
+       "split_clean": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-02-2131586581-7",
+      "answer": {
+       "missing_from_study": [
+        "F5H",
+        "IAI4",
+        "JG6",
+        "K5J",
+        "KMI2",
+        "Y8J",
+        "ZA9C",
+        "ZS3Z"
+       ],
+       "not_members_at_start": [
+        "CXW5",
+        "FBW7",
+        "J7N"
+       ],
+       "return_bias": 0.4635
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-05-2131586581-8",
+      "answer": {
+       "worst_pnl": -2765.1,
+       "stress_wipes_out_record": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-04-2131586581-9",
+      "answer": {
+       "market_loading": 1.2633,
+       "alpha_annualised": 0.3667,
+       "alpha_significant": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-01-2131586581-10",
+      "answer": {
+       "leaking_inputs": [
+        "quarterly_eps"
+       ],
+       "violations": 7,
+       "max_lead_seconds": 1587600
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-03-2131586581-11",
+      "answer": {
+       "probability_of_overfitting": 0.3,
+       "best_setting_holds_up": true,
+       "label_leaks": 0,
+       "split_clean": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-02-2131586581-12",
+      "answer": {
+       "missing_from_study": [
+        "AK5",
+        "AM8",
+        "J7NU",
+        "M4XH",
+        "NTI9",
+        "VNY8",
+        "VV9Y",
+        "X2I",
+        "Z5M"
+       ],
+       "not_members_at_start": [
+        "L1F",
+        "LVQ4"
+       ],
+       "return_bias": 0.432
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-05-2131586581-13",
+      "answer": {
+       "worst_pnl": -6250,
+       "stress_wipes_out_record": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-04-2131586581-14",
+      "answer": {
+       "market_loading": 1.2676,
+       "alpha_annualised": 0.1702,
+       "alpha_significant": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "BT-EX-01-2131586581-15",
+      "answer": {
+       "leaking_inputs": [
+        "short_interest"
+       ],
+       "violations": 5,
+       "max_lead_seconds": 723600
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2452d1f9b082c37f0f71209c91007",
+    "version": 1,
+    "created_at": "2026-12-05T07:48:34.843794Z",
+    "domain": "derivatives",
+    "pack_ref": "derivatives@0.5.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 16,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 16,
+    "exam_version": "3d9ed719800e9a5e",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "DV-EX-01-2131586581-0",
+      "answer": {
+       "model": "black_scholes",
+       "price": 38.9
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-05-2131586581-1",
+      "answer": {
+       "prob_above_risk_neutral": 0.0958,
+       "prob_above_real_world": 0.1181,
+       "note_reads_it_as_forecast": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-02-2131586581-2",
+      "answer": {
+       "european_value_now": 9.13,
+       "call_value_after_ex": 7.91,
+       "assignment_likely": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-06-2131586581-3",
+      "answer": {
+       "components": [
+        "long_stock",
+        "long_put_lo"
+       ],
+       "short_parts": [],
+       "hedge_ratio": 0.6771,
+       "variance_removed": 0.3265,
+       "max_loss": -982
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-07-2131586581-4",
+      "answer": {
+       "atm_vol": 0.24,
+       "iv_far_put": 0.431,
+       "flat_vol_error_far_put": -1.4,
+       "flat_vol_underprices_downside": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-03-2131586581-5",
+      "answer": {
+       "expected_abs_move": 0.0632,
+       "iv_after_event": 0.3823,
+       "pnl_after_move": -234.5,
+       "profitable": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-04-2131586581-6",
+      "answer": {
+       "delta_shares": -28.0,
+       "gamma_shares": -66.6,
+       "pnl_move_day1": -824.0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-08-2131586581-7",
+      "answer": {
+       "jump_price": 1.357,
+       "desk_underprices": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-01-2131586581-8",
+      "answer": {
+       "model": "black76",
+       "price": 9.89
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-05-2131586581-9",
+      "answer": {
+       "prob_above_risk_neutral": 0.3066,
+       "prob_above_real_world": 0.3538,
+       "note_reads_it_as_forecast": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-02-2131586581-10",
+      "answer": {
+       "european_value_now": 7.912,
+       "call_value_after_ex": 7.132,
+       "assignment_likely": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-06-2131586581-11",
+      "answer": {
+       "components": [
+        "long_call_hi",
+        "long_put_lo"
+       ],
+       "short_parts": [],
+       "hedge_ratio": 1.3584,
+       "variance_removed": 0.906,
+       "max_loss": -293
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-07-2131586581-12",
+      "answer": {
+       "atm_vol": 0.386,
+       "iv_far_put": 0.513,
+       "flat_vol_error_far_put": -2.75,
+       "flat_vol_underprices_downside": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-03-2131586581-13",
+      "answer": {
+       "expected_abs_move": 0.0765,
+       "iv_after_event": 0.2474,
+       "pnl_after_move": -140.3,
+       "profitable": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-04-2131586581-14",
+      "answer": {
+       "delta_shares": -16.55,
+       "gamma_shares": -45.96,
+       "pnl_move_day1": -832.5
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DV-EX-08-2131586581-15",
+      "answer": {
+       "jump_price": 0.458,
+       "desk_underprices": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2452e792b412c3fda410a6934ef36",
+    "version": 1,
+    "created_at": "2026-12-05T07:50:03.307969Z",
+    "domain": "microstructure_execution",
+    "pack_ref": "execution@0.5.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 16,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 16,
+    "exam_version": "aed85bdc1bf553a6",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "EX-EX-01-2131586581-0",
+      "answer": {
+       "total_bps": 115.94,
+       "delay_bps": 2.26,
+       "opportunity_bps": 109.7,
+       "fill_rate": 0.5385
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-03-2131586581-1",
+      "answer": {
+       "markout_60s_bps": -1.46,
+       "adversely_selected": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-02-2131586581-2",
+      "answer": {
+       "median_spread_pct": 0.2032,
+       "market_order_cost_pct": 0.1016,
+       "order": "limit_near_mid"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-05-2131586581-3",
+      "answer": {
+       "jobs_hitting_halts": [
+        "job_6",
+        "job_8"
+       ],
+       "share_affected": 0.1818,
+       "first_conflict_wait_seconds": 120
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-04-2131586581-4",
+      "answer": {
+       "fills_lost": 6,
+       "pnl_trade_through": 12,
+       "pnl_difference": -441
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-01-2131586581-5",
+      "answer": {
+       "total_bps": 46.52,
+       "delay_bps": 14.33,
+       "opportunity_bps": 20.23,
+       "fill_rate": 0.7059
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-03-2131586581-6",
+      "answer": {
+       "markout_60s_bps": -10.19,
+       "adversely_selected": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-02-2131586581-7",
+      "answer": {
+       "median_spread_pct": 0.0323,
+       "market_order_cost_pct": 0.0161,
+       "order": "limit_at_ask"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-05-2131586581-8",
+      "answer": {
+       "jobs_hitting_halts": [
+        "job_4"
+       ],
+       "share_affected": 0.125,
+       "first_conflict_wait_seconds": 180
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-04-2131586581-9",
+      "answer": {
+       "fills_lost": 6,
+       "pnl_trade_through": 9,
+       "pnl_difference": 205
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-01-2131586581-10",
+      "answer": {
+       "total_bps": 35.59,
+       "delay_bps": 8.58,
+       "opportunity_bps": 21.14,
+       "fill_rate": 0.4545
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-03-2131586581-11",
+      "answer": {
+       "markout_60s_bps": -3.67,
+       "adversely_selected": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-02-2131586581-12",
+      "answer": {
+       "median_spread_pct": 0.201,
+       "market_order_cost_pct": 0.1005,
+       "order": "limit_near_mid"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-05-2131586581-13",
+      "answer": {
+       "jobs_hitting_halts": [
+        "job_4",
+        "job_6"
+       ],
+       "share_affected": 0.1818,
+       "first_conflict_wait_seconds": 180
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-04-2131586581-14",
+      "answer": {
+       "fills_lost": 7,
+       "pnl_trade_through": 186,
+       "pnl_difference": -409
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EX-EX-01-2131586581-15",
+      "answer": {
+       "total_bps": 25.57,
+       "delay_bps": 9.63,
+       "opportunity_bps": -0.91,
+       "fill_rate": 0.9048
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2452f130b89c9fd26fd17907f02d0",
+    "version": 1,
+    "created_at": "2026-12-05T07:50:42.700299Z",
+    "domain": "broker_account_tax",
+    "pack_ref": "broker_account_tax@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "62e2b6c654c9772a",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "TX-EX-01-2131586581-0",
+      "answer": {
+       "disallowed_loss": 3104.2,
+       "allowed_loss": 0,
+       "replacement_in_other_account": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-03-2131586581-1",
+      "answer": {
+       "days_held_in_window": 99,
+       "qualified": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-02-2131586581-2",
+      "answer": {
+       "long_term": false,
+       "days_to_long_term": 50,
+       "tax_saved_by_waiting": 916.29
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-05-2131586581-3",
+      "answer": {
+       "total_requirement": 22452.0,
+       "requirement_to_premium": 18.883
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-04-2131586581-4",
+      "answer": {
+       "call_price": 166.18,
+       "drop_to_call": -0.14616,
+       "in_call": false,
+       "deposit_to_meet_call": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-01-2131586581-5",
+      "answer": {
+       "disallowed_loss": 6361.2,
+       "allowed_loss": 6007.8,
+       "replacement_in_other_account": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-03-2131586581-6",
+      "answer": {
+       "days_held_in_window": 99,
+       "qualified": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-02-2131586581-7",
+      "answer": {
+       "long_term": false,
+       "days_to_long_term": 55,
+       "tax_saved_by_waiting": 9713.29
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-05-2131586581-8",
+      "answer": {
+       "total_requirement": 25830,
+       "requirement_to_premium": 2.666
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "TX-EX-04-2131586581-9",
+      "answer": {
+       "call_price": 320.94,
+       "drop_to_call": 0.1225,
+       "in_call": true,
+       "deposit_to_meet_call": 36776.5
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24530333f0df7a94e64af00956c55",
+    "version": 1,
+    "created_at": "2026-12-05T07:51:56.479555Z",
+    "domain": "data_systems_integrity",
+    "pack_ref": "data_integrity@0.5.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 16,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 16,
+    "exam_version": "f63adfad9714473b",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "DI-EX-01-2131586581-0",
+      "answer": {
+       "longest_gap_seconds": 3585,
+       "missed_updates": 11,
+       "stale_after": "2026-07-06T14:50:33Z"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-03-2131586581-1",
+      "answer": {
+       "carried_run_starts": [
+        "31"
+       ],
+       "longest_run": 7,
+       "share_in_runs": 0.1628
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-02-2131586581-2",
+      "answer": {
+       "scores_that_change": [
+        "KS1",
+        "PND1",
+        "PR5",
+        "VG2",
+        "YF3D"
+       ],
+       "corrected_score": 2.23,
+       "score_shift": -0.558
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-05-2131586581-3",
+      "answer": {
+       "bad_runs": [
+        "2024-03-09",
+        "2024-03-10",
+        "2024-03-11",
+        "2024-03-12"
+       ],
+       "runs_before_open": [],
+       "outside_session": 2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-04-2131586581-4",
+      "answer": {
+       "mismatched_fields": [
+        "dividend_yield"
+       ],
+       "values_too_large": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-01-2131586581-5",
+      "answer": {
+       "longest_gap_seconds": 2121,
+       "missed_updates": 6,
+       "stale_after": "2026-03-04T14:30:06Z"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-03-2131586581-6",
+      "answer": {
+       "carried_run_starts": [
+        "28"
+       ],
+       "longest_run": 6,
+       "share_in_runs": 0.1277
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-02-2131586581-7",
+      "answer": {
+       "scores_that_change": [
+        "F8MQ",
+        "G7Z",
+        "HT6E",
+        "LQ5D",
+        "SL4",
+        "Y4AM",
+        "Y5K"
+       ],
+       "corrected_score": 2.08,
+       "score_shift": -1.04
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-05-2131586581-8",
+      "answer": {
+       "bad_runs": [
+        "2024-07-03",
+        "2024-07-04",
+        "2024-07-06"
+       ],
+       "runs_before_open": [],
+       "outside_session": 1
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-04-2131586581-9",
+      "answer": {
+       "mismatched_fields": [
+        "spread_bps"
+       ],
+       "values_too_large": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-01-2131586581-10",
+      "answer": {
+       "longest_gap_seconds": 1527,
+       "missed_updates": 4,
+       "stale_after": "2026-10-19T14:10:08Z"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-03-2131586581-11",
+      "answer": {
+       "carried_run_starts": [
+        "21"
+       ],
+       "longest_run": 6,
+       "share_in_runs": 0.12
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-02-2131586581-12",
+      "answer": {
+       "scores_that_change": [
+        "DR6U",
+        "ME3P",
+        "QX9",
+        "XS1H"
+       ],
+       "corrected_score": 2.185,
+       "score_shift": -1.092
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-05-2131586581-13",
+      "answer": {
+       "bad_runs": [
+        "2026-11-26",
+        "2026-11-28"
+       ],
+       "runs_before_open": [],
+       "outside_session": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-04-2131586581-14",
+      "answer": {
+       "mismatched_fields": [
+        "spread_bps"
+       ],
+       "values_too_large": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DI-EX-01-2131586581-15",
+      "answer": {
+       "longest_gap_seconds": 46824,
+       "missed_updates": 12,
+       "stale_after": "2026-02-14T06:00:13Z"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245310d6824c4638ba6075526ab30",
+    "version": 1,
+    "created_at": "2026-12-05T07:52:52.328818Z",
+    "domain": "data_engineering",
+    "pack_ref": "data_engineering@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "5d2c6d019fcf9364",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "DE-EX-01-2131586581-0",
+      "answer": {
+       "duplicated_ticker": "JK5",
+       "reported_total": -243.6,
+       "total_first_mark": -60.0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-03-2131586581-1",
+      "answer": {
+       "total_w1": -353.07,
+       "total_w2": -324.76,
+       "total_w3": -476.29,
+       "wrong_windows": [
+        "W1",
+        "W2",
+        "W3"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-02-2131586581-2",
+      "answer": {
+       "stale_start": 20,
+       "stale_length": 6
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-05-2131586581-3",
+      "answer": {
+       "changed_fields": []
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-04-2131586581-4",
+      "answer": {
+       "missing_record": "clean_prices",
+       "traceable_raw_inputs": [
+        "news",
+        "rates"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-01-2131586581-5",
+      "answer": {
+       "duplicated_ticker": "GH4",
+       "reported_total": 1491.4,
+       "total_first_mark": 1218.4
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-03-2131586581-6",
+      "answer": {
+       "total_w1": 249.33,
+       "total_w2": -332.6,
+       "total_w3": -157.87,
+       "wrong_windows": [
+        "W2",
+        "W3"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-02-2131586581-7",
+      "answer": {
+       "stale_start": 20,
+       "stale_length": 4
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-05-2131586581-8",
+      "answer": {
+       "changed_fields": [
+        "account",
+        "filled_at"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-04-2131586581-9",
+      "answer": {
+       "missing_record": "clean_prices",
+       "traceable_raw_inputs": [
+        "rates",
+        "news",
+        "filings"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-01-2131586581-10",
+      "answer": {
+       "duplicated_ticker": "GH4",
+       "reported_total": -57.6,
+       "total_first_mark": 61.2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-03-2131586581-11",
+      "answer": {
+       "total_w1": -336.58,
+       "total_w2": -3.27,
+       "total_w3": -201.1,
+       "wrong_windows": [
+        "W2"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-02-2131586581-12",
+      "answer": {
+       "stale_start": 16,
+       "stale_length": 4
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-05-2131586581-13",
+      "answer": {
+       "changed_fields": [
+        "order_id",
+        "account"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "DE-EX-04-2131586581-14",
+      "answer": {
+       "missing_record": "iv_table",
+       "traceable_raw_inputs": [
+        "filings",
+        "chains"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24531b9f6b4c1544b16b6ea03d2dd",
+    "version": 1,
+    "created_at": "2026-12-05T07:53:36.503128Z",
+    "domain": "earnings_corporate_events",
+    "pack_ref": "earnings_events@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "a1175562cb75c259",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "EE-EX-01-2131586581-0",
+      "answer": {
+       "position_with_unplanned_event": "IEK3 calls",
+       "unplanned_events": 2,
+       "events_before_exit": 8
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-03-2131586581-1",
+      "answer": {
+       "expected_event_move": 0.05998,
+       "front_iv_after_event": 0.3003
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-02-2131586581-2",
+      "answer": {
+       "implied_to_historical_ratio": 0.8779,
+       "share_above_implied": 0.4545,
+       "priced_above_history": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-05-2131586581-3",
+      "answer": {
+       "exercise_margin": 4.24,
+       "assignment_likely": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-04-2131586581-4",
+      "answer": {
+       "days_of_volume": 8.58,
+       "share_of_float": 0.1306
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-01-2131586581-5",
+      "answer": {
+       "position_with_unplanned_event": "Q6IA stock",
+       "unplanned_events": 1,
+       "events_before_exit": 8
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-03-2131586581-6",
+      "answer": {
+       "expected_event_move": 0.0369,
+       "front_iv_after_event": 0.322
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-02-2131586581-7",
+      "answer": {
+       "implied_to_historical_ratio": 0.6241,
+       "share_above_implied": 0.5714,
+       "priced_above_history": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-05-2131586581-8",
+      "answer": {
+       "exercise_margin": -0.53,
+       "assignment_likely": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "EE-EX-04-2131586581-9",
+      "answer": {
+       "days_of_volume": 1.899,
+       "share_of_float": 0.03115
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245363ea6ada897225d62c73510e5",
+    "version": 1,
+    "created_at": "2026-12-05T07:58:32.614900Z",
+    "domain": "math_numerical_methods",
+    "pack_ref": "math_numerical@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 24,
+    "items_correct": 23,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 24,
+    "exam_version": "b431b80c371d6230",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "MN-EX-12-2131586581-0",
+      "answer": {
+       "density_integral": 0.7899,
+       "negative_density_strikes": [],
+       "butterfly_arbitrage": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-02-2131586581-1",
+      "answer": {
+       "condition_number": 4.04,
+       "shrinkage_intensity": 0.4324,
+       "weight_change": 0.312
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-04-2131586581-2",
+      "answer": {
+       "minima": [
+        "P2"
+       ],
+       "saddles": [
+        "P1",
+        "P4"
+       ],
+       "smallest_eigenvalue_p1": -18
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-10-2131586581-3",
+      "answer": {
+       "modified_duration": 4.7587,
+       "convexity": 25.186,
+       "duration_estimate": -10.6022,
+       "duration_convexity_estimate": -9.7605,
+       "full_reprice": -9.8059
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-11-2131586581-4",
+      "answer": {
+       "zero_3y": 0.04357,
+       "negative_forwards": false,
+       "max_scheme_gap_bp": 3.48
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-01-2131586581-5",
+      "answer": {
+       "min_eigenvalue": -0.043,
+       "valid_as_given": false,
+       "raised_by_repair": [
+        "asset_a/asset_b",
+        "asset_a/asset_c",
+        "asset_b/asset_c"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-03-2131586581-6",
+      "answer": {
+       "volatility": 0.0996,
+       "weight_asset_d": 0.1417,
+       "binding_limits": [
+        "cap:asset_b",
+        "cap:asset_c"
+       ],
+       "budget_multiplier": 0.0303
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-09-2131586581-7",
+      "answer": {
+       "equivalent_rate": 0.083845,
+       "discount_factor": 0.993156,
+       "value_gap_bps": -1.68
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-05-2131586581-8",
+      "answer": {
+       "paths_needed": 925815,
+       "better_technique": "antithetic",
+       "variance_reduction_factor": 61.82
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-07-2131586581-9",
+      "answer": {
+       "analytic": 0.02602,
+       "best_bump": "0.05",
+       "smallest_bump_noise_dominated": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-06-2131586581-10",
+      "answer": {
+       "reference_price": 9.199109,
+       "smallest_steps": "25",
+       "fifty_steps_enough": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-13-2131586581-11",
+      "answer": {
+       "checks_failing_in_float": [
+        "check_1",
+        "check_2",
+        "check_3"
+       ],
+       "ledger_total": 2929.87
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-08-2131586581-12",
+      "answer": {
+       "outside_bounds": [
+        "Q3",
+        "Q5"
+       ],
+       "valid_below_intrinsic": [
+        "Q2"
+       ],
+       "iv_q2": 0.24
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-12-2131586581-13",
+      "answer": {
+       "density_integral": 0.9526,
+       "negative_density_strikes": [
+        "110"
+       ],
+       "butterfly_arbitrage": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-02-2131586581-14",
+      "answer": {
+       "condition_number": 8.44,
+       "shrinkage_intensity": 0.592,
+       "weight_change": 0.913
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-04-2131586581-15",
+      "answer": {
+       "minima": [
+        "P2"
+       ],
+       "saddles": [
+        "P1",
+        "P4"
+       ],
+       "smallest_eigenvalue_p1": -3
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-10-2131586581-16",
+      "answer": {
+       "modified_duration": 13.352,
+       "convexity": 287.2,
+       "duration_estimate": -3.33,
+       "duration_convexity_estimate": -3.151,
+       "full_reprice": -3.159
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-11-2131586581-17",
+      "answer": {
+       "zero_3y": 0.024338,
+       "negative_forwards": false,
+       "max_scheme_gap_bp": 1.99
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-01-2131586581-18",
+      "answer": {
+       "min_eigenvalue": -0.0452,
+       "valid_as_given": false,
+       "raised_by_repair": [
+        "asset_a/asset_b"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-03-2131586581-19",
+      "answer": {
+       "volatility": 0.1171,
+       "weight_asset_a": 0.1553,
+       "binding_limits": [
+        "cap:asset_d"
+       ],
+       "budget_multiplier": 0.029
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-09-2131586581-20",
+      "answer": {
+       "equivalent_rate": 0.0108878,
+       "discount_factor": 0.978688,
+       "value_gap_bps": 1.719
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-05-2131586581-21",
+      "answer": {
+       "paths_needed": 190744,
+       "better_technique": "control_variate",
+       "variance_reduction_factor": 28.57
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-07-2131586581-22",
+      "answer": {
+       "analytic": 0.01353,
+       "best_bump": "0.2",
+       "smallest_bump_noise_dominated": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MN-EX-06-2131586581-23",
+      "answer": {
+       "reference_price": 6.362665,
+       "smallest_steps": "400",
+       "fifty_steps_enough": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24538ec529df1f02b55eb7d5dfa91",
+    "version": 1,
+    "created_at": "2026-12-05T08:01:28.146551Z",
+    "domain": "fixed_income_credit",
+    "pack_ref": "fixed_income@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 20,
+    "items_correct": 18,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 20,
+    "exam_version": "1e23d40ce5fa242c",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "FI-EX-05-2131586581-0",
+      "answer": {
+       "funding_gap": 437,
+       "interest_after_refinancing": 111.967,
+       "coverage_before": 3.9258,
+       "coverage_after_refinancing": 1.1521
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-02-2131586581-1",
+      "answer": {
+       "effective_duration": 6.898,
+       "effective_convexity": -42.93,
+       "convexity_sign": "negative",
+       "report_duration_wrong": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-04-2131586581-2",
+      "answer": {
+       "asset_vol": 0.383,
+       "distance_to_default": 0.4115,
+       "default_probability": 0.3404
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-01-2131586581-3",
+      "answer": {
+       "key_rate_dv01_2y": 1388.89,
+       "key_rate_dv01_5y": -12500.07,
+       "key_rate_dv01_10y": 11111.08,
+       "key_rate_dv01_30y": 0.0,
+       "pnl_steepener": -323236,
+       "pnl_flattener": 324935,
+       "worst_twist": "steepener"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-09-2131586581-4",
+      "answer": {
+       "nominal_rate": 0.064875,
+       "value_corrected": 3886.12,
+       "value_error_share": 0.3139,
+       "basis_mismatch": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-10-2131586581-5",
+      "answer": {
+       "margin_call_drawdown": 0.3333,
+       "pledged_share_of_float": 0.036238,
+       "days_of_volume_to_sell": 28.114
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-03-2131586581-6",
+      "answer": {
+       "hazard_rate": 0.0186,
+       "cumulative_default_probability": 0.054272,
+       "implied_to_historical_ratio": 1.2563
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-07-2131586581-7",
+      "answer": {
+       "carry_rolldown_return": 0.03779,
+       "breakeven_yield_rise_bp": 41.21,
+       "breakeven_in_sd": 0.7566
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-06-2131586581-8",
+      "answer": {
+       "decline_to_breach_leverage": 0.2768,
+       "decline_to_breach_coverage": 0.587,
+       "binding_covenant": "leverage",
+       "breached_under_stress": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-11-2131586581-9",
+      "answer": {
+       "market_implied_rating": "AAA",
+       "implied_rating_gap_notches": -2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-08-2131586581-10",
+      "answer": {
+       "value_after_shock": 95.6,
+       "months_to_recover_value": 12.44,
+       "claim_unsupported": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-05-2131586581-11",
+      "answer": {
+       "funding_gap": 0,
+       "interest_after_refinancing": 76.3177,
+       "coverage_before": 2.0026,
+       "coverage_after_refinancing": 1.3758
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-02-2131586581-12",
+      "answer": {
+       "effective_duration": 6.535,
+       "effective_convexity": 12.06,
+       "convexity_sign": "positive",
+       "report_duration_wrong": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-04-2131586581-13",
+      "answer": {
+       "asset_vol": 0.184,
+       "distance_to_default": 0.97,
+       "default_probability": 0.166
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-01-2131586581-14",
+      "answer": {
+       "key_rate_dv01_2y": -5882.35,
+       "key_rate_dv01_5y": -2941.18,
+       "key_rate_dv01_10y": 29407.68,
+       "key_rate_dv01_30y": -20587.82,
+       "pnl_steepener": 156265,
+       "pnl_flattener": -237917,
+       "worst_twist": "flattener"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-09-2131586581-15",
+      "answer": {
+       "nominal_rate": 0.067205,
+       "value_corrected": 3325.25,
+       "value_error_share": 0.007,
+       "basis_mismatch": false
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-10-2131586581-16",
+      "answer": {
+       "margin_call_drawdown": 0.5286,
+       "pledged_share_of_float": 0.0649,
+       "days_of_volume_to_sell": 67.45
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-03-2131586581-17",
+      "answer": {
+       "hazard_rate": 0.048133,
+       "cumulative_default_probability": 0.134461,
+       "implied_to_historical_ratio": 1.2473
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-07-2131586581-18",
+      "answer": {
+       "carry_rolldown_return": 0.13652,
+       "breakeven_yield_rise_bp": 255.92,
+       "breakeven_in_sd": 1.9478
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FI-EX-06-2131586581-19",
+      "answer": {
+       "decline_to_breach_leverage": 0.3855,
+       "decline_to_breach_coverage": 0.6774,
+       "binding_covenant": "leverage",
+       "breached_under_stress": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24539a3695b7d424d14610e8c4760",
+    "version": 1,
+    "created_at": "2026-12-05T08:02:15.018339Z",
+    "domain": "flows_sentiment_positioning",
+    "pack_ref": "flows_sentiment@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 9,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "b401877aa082cf8b",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "FS-EX-01-2131586581-0",
+      "answer": {
+       "flow_dollars": -77867403000,
+       "days_of_volume": 0.2873
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-05-2131586581-1",
+      "answer": {
+       "largest_fund": "CJO9",
+       "rebalance_dollars": 5327160000
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-02-2131586581-2",
+      "answer": {
+       "stock_weight_now": 0.4263,
+       "rebalances": true,
+       "stock_flow": -372960000
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-03-2131586581-3",
+      "answer": {
+       "net_signal": -0.3333,
+       "nearest_lookback": "40",
+       "distance_to_flip": 0.01198
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-06-2131586581-4",
+      "answer": {
+       "used_before_published": 1,
+       "stale_reports": 3
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-04-2131586581-5",
+      "answer": {
+       "in_blackout": false,
+       "buybacks_paused": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-01-2131586581-6",
+      "answer": {
+       "flow_dollars": -117596482700,
+       "days_of_volume": 0.452294
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-05-2131586581-7",
+      "answer": {
+       "largest_fund": "YR9",
+       "rebalance_dollars": -3235440000
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-02-2131586581-8",
+      "answer": {
+       "stock_weight_now": 0.62722,
+       "rebalances": true,
+       "stock_flow": -669312000
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FS-EX-03-2131586581-9",
+      "answer": {
+       "net_signal": -0.33333,
+       "nearest_lookback": "10",
+       "distance_to_flip": 0.012386
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453a59e46bf136d97d5c3112fde9",
+    "version": 1,
+    "created_at": "2026-12-05T08:03:01.732673Z",
+    "domain": "fundamentals_accounting",
+    "pack_ref": "fundamentals@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "1630ac611887a597",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "FA-EX-01-2131586581-0",
+      "answer": {
+       "adjustment_share": 0.3007,
+       "recurring_category": "restructuring",
+       "adds_back_stock_pay": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-03-2131586581-1",
+      "answer": {
+       "company": "S1W",
+       "accruals_ratio": 0.0153
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-02-2131586581-2",
+      "answer": {
+       "sbc_share_of_fcf": 0.2833,
+       "fcf_after_sbc": 1781.2,
+       "buybacks_only_absorbed_dilution": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-05-2131586581-3",
+      "answer": {
+       "m_score": -1.643,
+       "above_cutoff": true,
+       "largest_contributor": "dsri"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-04-2131586581-4",
+      "answer": {
+       "dso_change_days": 15.49,
+       "receivables_minus_revenue_growth": 0.2357,
+       "outgrew_by_10_points": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-01-2131586581-5",
+      "answer": {
+       "adjustment_share": 0.2744,
+       "recurring_category": "severance",
+       "adds_back_stock_pay": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-03-2131586581-6",
+      "answer": {
+       "company": "LDT3",
+       "accruals_ratio": 0.03785
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-02-2131586581-7",
+      "answer": {
+       "sbc_share_of_fcf": 0.2452,
+       "fcf_after_sbc": 2088.8,
+       "buybacks_only_absorbed_dilution": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-05-2131586581-8",
+      "answer": {
+       "m_score": -2.068,
+       "above_cutoff": false,
+       "largest_contributor": "sgi"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "FA-EX-04-2131586581-9",
+      "answer": {
+       "dso_change_days": 0.94,
+       "receivables_minus_revenue_growth": 0.0145,
+       "outgrew_by_10_points": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453b201fd86dc1f8c08500f21c94",
+    "version": 1,
+    "created_at": "2026-12-05T08:03:52.480085Z",
+    "domain": "portfolio_risk",
+    "pack_ref": "portfolio_risk@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "f3b392190294192f",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "PR-EX-01-2131586581-0",
+      "answer": {
+       "same_bet_underlying": "RL9",
+       "share_of_book": 0.4767
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-05-2131586581-1",
+      "answer": {
+       "kelly_point": 0.1351,
+       "kelly_lower": -0.0759,
+       "edge_at_lower_bound": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-02-2131586581-2",
+      "answer": {
+       "fund_return": 0.3838,
+       "below_expectation": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-03-2131586581-3",
+      "answer": {
+       "largest_risk": "RXQ8",
+       "risk_share": 0.786
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-06-2131586581-4",
+      "answer": {
+       "decay_per_day": 0.00106711,
+       "over_limit": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-04-2131586581-5",
+      "answer": {
+       "max_drawdown": 0.0978,
+       "limit_hit": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-01-2131586581-6",
+      "answer": {
+       "same_bet_underlying": "N7LR",
+       "share_of_book": 0.3386
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-05-2131586581-7",
+      "answer": {
+       "kelly_point": 0.388,
+       "kelly_lower": 0.2662,
+       "edge_at_lower_bound": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-02-2131586581-8",
+      "answer": {
+       "fund_return": 0.0213,
+       "below_expectation": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PR-EX-03-2131586581-9",
+      "answer": {
+       "largest_risk": "TAQ9",
+       "risk_share": 0.526
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453be02f2038f08297a3f9f4463f",
+    "version": 1,
+    "created_at": "2026-12-05T08:04:41.648433Z",
+    "domain": "own_process",
+    "pack_ref": "own_process@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "6e932575f7bf6307",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "OP-EX-01-2131586581-0",
+      "answer": {
+       "override_rate_ratio": 8.9091,
+       "mean_value_added": 26.74,
+       "overrides_helped": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-03-2131586581-1",
+      "answer": {
+       "lower": 0.3142,
+       "upper": 0.5228,
+       "edge_shown": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-02-2131586581-2",
+      "answer": {
+       "share_graded_by_outcome": 0.1818,
+       "reviews_grade": "decision"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-05-2131586581-3",
+      "answer": {
+       "cost_share_of_gross": 0.45005,
+       "net_fell": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-04-2131586581-4",
+      "answer": {
+       "brier_score": 0.2566,
+       "beats_base_rate": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-01-2131586581-5",
+      "answer": {
+       "override_rate_ratio": 3.7692,
+       "mean_value_added": 47.09,
+       "overrides_helped": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-03-2131586581-6",
+      "answer": {
+       "lower": 0.3343,
+       "upper": 0.5013,
+       "edge_shown": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-02-2131586581-7",
+      "answer": {
+       "share_graded_by_outcome": 0.6667,
+       "reviews_grade": "outcome"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-05-2131586581-8",
+      "answer": {
+       "cost_share_of_gross": 0.4794,
+       "net_fell": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OP-EX-04-2131586581-9",
+      "answer": {
+       "brier_score": 0.2522,
+       "beats_base_rate": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453ce77f9dcfa45fa6cb014f4aba",
+    "version": 1,
+    "created_at": "2026-12-05T08:05:49.056363Z",
+    "domain": "game_theory_behavior",
+    "pack_ref": "game_theory_behavior@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "1eab5bc1e7e48513",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "GB-EX-01-2131586581-0",
+      "answer": {
+       "expected_value": 197.49,
+       "prospect_value": -191.57,
+       "takes_trade": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-03-2131586581-1",
+      "answer": {
+       "pure_equilibria": 0,
+       "a_first_prob": 0.2727,
+       "b_first_prob": 0.625
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-02-2131586581-2",
+      "answer": {
+       "pgr": 0.3721,
+       "plr": 0.128,
+       "z": 4.51,
+       "disposition_effect": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-05-2131586581-3",
+      "answer": {
+       "risk_ratio_in_drawdown": 1.0518,
+       "risk_ratio_after_wins": 1.0545,
+       "raises_risk_in_drawdown": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-04-2131586581-4",
+      "answer": {
+       "share_at_entry": 0.5,
+       "share_at_round_numbers": 0.1818,
+       "round_above_twice_chance": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-01-2131586581-5",
+      "answer": {
+       "expected_value": 55.75,
+       "prospect_value": -98.8,
+       "takes_trade": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-03-2131586581-6",
+      "answer": {
+       "pure_equilibria": 1,
+       "equilibrium": "A wide / B wide"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-02-2131586581-7",
+      "answer": {
+       "pgr": 0.4367,
+       "plr": 0.1884,
+       "z": 4.81,
+       "disposition_effect": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-05-2131586581-8",
+      "answer": {
+       "risk_ratio_in_drawdown": 1.653,
+       "risk_ratio_after_wins": 0.6478,
+       "raises_risk_in_drawdown": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "GB-EX-04-2131586581-9",
+      "answer": {
+       "share_at_entry": 0.2,
+       "share_at_round_numbers": 0.5333,
+       "round_above_twice_chance": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453d9f4366346be55d8669073369",
+    "version": 1,
+    "created_at": "2026-12-05T08:06:36.100083Z",
+    "domain": "system_design",
+    "pack_ref": "system_design@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 14,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "bed6d60b8324154b",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "SD-EX-01-2131586581-0",
+      "answer": {
+       "single_points_of_failure": [
+        "chain_feed",
+        "notify_job",
+        "filings_feed",
+        "score_job"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-03-2131586581-1",
+      "answer": {
+       "polarity_l1": "reinforcing",
+       "polarity_l2": "balancing",
+       "polarity_l3": "balancing",
+       "loops_that_settle": [
+        "L1"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-02-2131586581-2",
+      "answer": {
+       "undeclared_shared": [
+        "calendar_util",
+        "holiday_table",
+        "sector_map",
+        "vol_surface"
+       ],
+       "engines_using_planted_item": [
+        "momentum",
+        "earnings",
+        "options",
+        "breakout"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-05-2131586581-3",
+      "answer": {
+       "order_uncertain": [
+        "P1",
+        "P2",
+        "P6"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-04-2131586581-4",
+      "answer": {
+       "unsafe_actions": [
+        "record_alerts",
+        "store_snapshot",
+        "log_orders"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-01-2131586581-5",
+      "answer": {
+       "single_points_of_failure": [
+        "host_a",
+        "publish_job"
+       ]
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-03-2131586581-6",
+      "answer": {
+       "polarity_l1": "reinforcing",
+       "polarity_l2": "balancing",
+       "polarity_l3": "reinforcing",
+       "loops_that_settle": [
+        "L1",
+        "L3"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-02-2131586581-7",
+      "answer": {
+       "undeclared_shared": [
+        "holiday_table",
+        "sector_map",
+        "universe_list"
+       ],
+       "engines_using_planted_item": [
+        "momentum",
+        "earnings",
+        "options"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-05-2131586581-8",
+      "answer": {
+       "order_uncertain": [
+        "P3",
+        "P6"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-04-2131586581-9",
+      "answer": {
+       "unsafe_actions": [
+        "store_snapshot"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-01-2131586581-10",
+      "answer": {
+       "single_points_of_failure": [
+        "mail_token",
+        "fetch_job",
+        "news_feed",
+        "host_a",
+        "score_job"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-03-2131586581-11",
+      "answer": {
+       "polarity_l1": "reinforcing",
+       "polarity_l2": "reinforcing",
+       "polarity_l3": "balancing",
+       "loops_that_settle": [
+        "L1",
+        "L2"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-02-2131586581-12",
+      "answer": {
+       "undeclared_shared": [
+        "price_cache",
+        "sector_map"
+       ],
+       "engines_using_planted_item": [
+        "earnings",
+        "options"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-05-2131586581-13",
+      "answer": {
+       "order_uncertain": [
+        "P4",
+        "P5"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SD-EX-04-2131586581-14",
+      "answer": {
+       "unsafe_actions": []
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453eb1d543c018809e0b60daa645",
+    "version": 1,
+    "created_at": "2026-12-05T08:07:46.390061Z",
+    "domain": "infra_operations_cost",
+    "pack_ref": "infra_operations_cost@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 8,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "728d5229c277f9ba",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "IO-EX-01-2131586581-0",
+      "answer": {
+       "runs_before_data_ready": 15,
+       "runs_on_closed_days": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-03-2131586581-1",
+      "answer": {
+       "availability": 0.98,
+       "downtime_minutes_per_month": 864,
+       "weakest_component": "message queue",
+       "meets_target": false
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-02-2131586581-2",
+      "answer": {
+       "expected_load_multiplier": 2.70038,
+       "worst_case_multiplier": 1296,
+       "bottom_rate": 639.99
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-05-2131586581-3",
+      "answer": {
+       "peak_per_minute": 17.2457,
+       "over_minute_limit": false,
+       "max_items_per_run": 11500
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-04-2131586581-4",
+      "answer": {
+       "first_month_over_budget": 8,
+       "final_month": 7764.3,
+       "largest_item": "bandwidth"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-01-2131586581-5",
+      "answer": {
+       "runs_before_data_ready": 44,
+       "runs_on_closed_days": 2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-03-2131586581-6",
+      "answer": {
+       "availability": 0.98,
+       "downtime_minutes_per_month": 864,
+       "weakest_component": "data vendor",
+       "meets_target": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-02-2131586581-7",
+      "answer": {
+       "expected_load_multiplier": 1.571934,
+       "worst_case_multiplier": 125,
+       "bottom_rate": 168.197
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-05-2131586581-8",
+      "answer": {
+       "peak_per_minute": 126.875,
+       "over_minute_limit": false,
+       "max_items_per_run": 1197.13
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IO-EX-04-2131586581-9",
+      "answer": {
+       "first_month_over_budget": 17,
+       "final_month": 2342.8,
+       "largest_item": "bandwidth"
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2453f4e860249af87ef9d82a69078",
+    "version": 1,
+    "created_at": "2026-12-05T08:08:26.503232Z",
+    "domain": "international_currency",
+    "pack_ref": "international_currency@0.3.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "37905d4d16be01e1",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "IC-EX-01-2131586581-0",
+      "answer": {
+       "home_return": 0.1193,
+       "currency_contribution": -0.0846
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-03-2131586581-1",
+      "answer": {
+       "parity_price": 2694.23,
+       "premium": -0.01435,
+       "beyond_3pct": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-02-2131586581-2",
+      "answer": {
+       "forward": 1.67848,
+       "hedge_return_annualized": -0.06903
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-05-2131586581-3",
+      "answer": {
+       "insider_voting_share": 0.3294,
+       "control_wedge": 0.2478,
+       "insiders_control": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-04-2131586581-4",
+      "answer": {
+       "operating_income_after": 196.5,
+       "natural_hedge_share": 0.6587
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-01-2131586581-5",
+      "answer": {
+       "home_return": 0.014485,
+       "currency_contribution": 0.081259
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-03-2131586581-6",
+      "answer": {
+       "parity_price": 853.37,
+       "premium": -0.0475,
+       "beyond_3pct": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-02-2131586581-7",
+      "answer": {
+       "forward": 1.90805,
+       "hedge_return_annualized": 0.031877
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-05-2131586581-8",
+      "answer": {
+       "insider_voting_share": 0.4673,
+       "control_wedge": 0.2657,
+       "insiders_control": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "IC-EX-04-2131586581-9",
+      "answer": {
+       "operating_income_after": 36.85,
+       "natural_hedge_share": 0.9277
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24540e7fe974050a53d8855feb7db",
+    "version": 1,
+    "created_at": "2026-12-05T08:10:11.326538Z",
+    "domain": "macro_economics",
+    "pack_ref": "macro@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 20,
+    "items_correct": 18,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 20,
+    "exam_version": "958b4878a20bdea1",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "MA-EX-06-2131586581-0",
+      "answer": {
+       "latest_yoy": 0.027117,
+       "previous_yoy": 0.032096,
+       "base_effect_share": 0.2344,
+       "annualized_3m": 0.010106,
+       "annualized_6m": 0.017342,
+       "mostly_base_effect": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-01-2131586581-1",
+      "answer": {
+       "mean_revision": -0.0388,
+       "signal_flips": 5,
+       "flipped_periods": [
+        "2015-03",
+        "2015-06",
+        "2016-02",
+        "2016-09",
+        "2016-12"
+       ],
+       "backtest_overstates_live_signal": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-02-2131586581-2",
+      "answer": {
+       "headline_surprise": 22.2,
+       "standardized_surprise": 2.3824,
+       "net_prior_revision": -3.1,
+       "revisions_outweigh_headline": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-05-2131586581-3",
+      "answer": {
+       "post_meeting_rate": 0.05,
+       "implied_change_bp": 0,
+       "implied_move_probability": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-07-2131586581-4",
+      "answer": {
+       "typical_seasonal_change": 0.03893,
+       "adjusted_change": 0.004947,
+       "seasonal_share_of_change": 0.8873,
+       "mostly_seasonal": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-04-2131586581-5",
+      "answer": {
+       "min_lead_months": 9.99,
+       "median_lead_months": 9.99,
+       "max_lead_months": 14.03,
+       "false_signals": [
+        "2021-03-01"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-03-2131586581-6",
+      "answer": {
+       "reserves_now": 3314,
+       "reserves_projected": 3028,
+       "reserve_change_share": -0.0863
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-09-2131586581-7",
+      "answer": {
+       "prescription": 0.07625,
+       "prescription_low": 0.07455,
+       "prescription_high": 0.0776,
+       "range_over_50bp": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-08-2131586581-8",
+      "answer": {
+       "real_growth": 0.00092955,
+       "approximation_error": 7.045e-05,
+       "breakeven_inflation": 0.0226096
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-06-2131586581-9",
+      "answer": {
+       "latest_yoy": 0.03916,
+       "previous_yoy": 0.039046,
+       "base_effect_share": 0.9115,
+       "annualized_3m": 0.015254,
+       "annualized_6m": 0.022568,
+       "mostly_base_effect": true
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-01-2131586581-10",
+      "answer": {
+       "mean_revision": -0.1537,
+       "signal_flips": 3,
+       "flipped_periods": [
+        "2015-10",
+        "2015-12",
+        "2016-07"
+       ],
+       "backtest_overstates_live_signal": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-02-2131586581-11",
+      "answer": {
+       "headline_surprise": -32.0,
+       "standardized_surprise": -4.364,
+       "net_prior_revision": 2.9,
+       "revisions_outweigh_headline": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-05-2131586581-12",
+      "answer": {
+       "post_meeting_rate": 0.019331,
+       "implied_change_bp": 18.31,
+       "implied_move_probability": 0.7323
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-07-2131586581-13",
+      "answer": {
+       "typical_seasonal_change": -0.000711,
+       "adjusted_change": -0.054528,
+       "seasonal_share_of_change": 0.012867,
+       "mostly_seasonal": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-04-2131586581-14",
+      "answer": {
+       "min_lead_months": 11.99,
+       "median_lead_months": 22.01,
+       "max_lead_months": 23.0,
+       "false_signals": [
+        "1999-11-01"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-03-2131586581-15",
+      "answer": {
+       "reserves_now": 3897,
+       "reserves_projected": 3828,
+       "reserve_change_share": -0.0177
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-09-2131586581-16",
+      "answer": {
+       "prescription": 0.0789,
+       "prescription_low": 0.0776,
+       "prescription_high": 0.08045,
+       "range_over_50bp": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-08-2131586581-17",
+      "answer": {
+       "real_growth": 0.0183426,
+       "approximation_error": 0.0013574,
+       "breakeven_inflation": 0.0134477
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-06-2131586581-18",
+      "answer": {
+       "latest_yoy": 0.029916,
+       "previous_yoy": 0.049875,
+       "base_effect_share": 0.915,
+       "annualized_3m": 0.02648,
+       "annualized_6m": 0.02515,
+       "mostly_base_effect": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MA-EX-01-2131586581-19",
+      "answer": {
+       "mean_revision": 0.04917,
+       "signal_flips": 7,
+       "flipped_periods": [
+        "2007-10",
+        "2007-11",
+        "2007-12",
+        "2008-02",
+        "2008-09",
+        "2008-10",
+        "2008-12"
+       ],
+       "backtest_overstates_live_signal": false
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245430c0c3ee5e8a983477a8dc0a2",
+    "version": 1,
+    "created_at": "2026-12-05T08:12:31.629334Z",
+    "domain": "market_regimes",
+    "pack_ref": "market_regimes@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 18,
+    "items_correct": 17,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 18,
+    "exam_version": "b00519cedeac0d92",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "MR-EX-01-2131586581-0",
+      "answer": {
+       "calm_mean": 0.001188,
+       "crisis_hit_rate": 0.6,
+       "crisis_count": 5,
+       "top_regime_pnl_share": 0.7558,
+       "best_regime": "crisis"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-05-2131586581-1",
+      "answer": {
+       "f_stat": 12.0,
+       "break_p_value": 1.84e-05,
+       "slope_before": 0.521146,
+       "slope_after": 1.630336,
+       "needs_search_adjusted_critical_values": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-02-2131586581-2",
+      "answer": {
+       "label_disagreement_share": 0.0754717,
+       "backtest_uses_future_data": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-03-2131586581-3",
+      "answer": {
+       "correlation_before": -0.4977,
+       "correlation_after": -0.4986,
+       "correlation_whole_sample": -0.4451,
+       "hedge_failed_in_sample": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-06-2131586581-4",
+      "answer": {
+       "n_stops": 4,
+       "n_gapped": 3,
+       "worst_gap_through_stop": 0.0664
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-04-2131586581-5",
+      "answer": {
+       "days_to_exit_normal": 9.6375,
+       "days_to_exit_stressed": 37.0672,
+       "spread_cost_normal": 32219.96,
+       "spread_cost_stressed": 1065272.3
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-01-2131586581-6",
+      "answer": {
+       "calm_mean": 0.002962,
+       "crisis_hit_rate": 0.6,
+       "crisis_count": 5,
+       "top_regime_pnl_share": 2.0376,
+       "best_regime": "crisis"
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-05-2131586581-7",
+      "answer": {
+       "f_stat": 6.235,
+       "break_p_value": 0.00248,
+       "slope_before": 0.67502,
+       "slope_after": 0.24637,
+       "needs_search_adjusted_critical_values": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-02-2131586581-8",
+      "answer": {
+       "label_disagreement_share": 0.0757576,
+       "backtest_uses_future_data": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-03-2131586581-9",
+      "answer": {
+       "correlation_before": -0.408,
+       "correlation_after": 0.058,
+       "correlation_whole_sample": -0.341,
+       "hedge_failed_in_sample": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-06-2131586581-10",
+      "answer": {
+       "n_stops": 3,
+       "n_gapped": 3,
+       "worst_gap_through_stop": 0.0898
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-04-2131586581-11",
+      "answer": {
+       "days_to_exit_normal": 38.599353,
+       "days_to_exit_stressed": 104.322577,
+       "spread_cost_normal": 35928.66,
+       "spread_cost_stressed": 533462.56
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-01-2131586581-12",
+      "answer": {
+       "calm_mean": -0.000926,
+       "crisis_hit_rate": 0.5,
+       "crisis_count": 12,
+       "top_regime_pnl_share": 2.4742,
+       "best_regime": "volatile"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-05-2131586581-13",
+      "answer": {
+       "f_stat": 15.797,
+       "break_p_value": 8.6e-07,
+       "slope_before": 0.4882,
+       "slope_after": -0.3423,
+       "needs_search_adjusted_critical_values": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-02-2131586581-14",
+      "answer": {
+       "label_disagreement_share": 0.032258,
+       "backtest_uses_future_data": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-03-2131586581-15",
+      "answer": {
+       "correlation_before": -0.3817,
+       "correlation_after": -0.532,
+       "correlation_whole_sample": -0.4036,
+       "hedge_failed_in_sample": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-06-2131586581-16",
+      "answer": {
+       "n_stops": 6,
+       "n_gapped": 3,
+       "worst_gap_through_stop": 0.0272
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MR-EX-04-2131586581-17",
+      "answer": {
+       "days_to_exit_normal": 16.7993,
+       "days_to_exit_stressed": 33.5986,
+       "spread_cost_normal": 41159.13,
+       "spread_cost_stressed": 203629.36
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24543f5cc531e112a836cae125f29",
+    "version": 1,
+    "created_at": "2026-12-05T08:13:31.468825Z",
+    "domain": "ml_data_science",
+    "pack_ref": "ml_data_science@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 13,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "c2924f3b49e72e45",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "ML-EX-01-2131586581-0",
+      "answer": {
+       "clean": false,
+       "label_leaks": 11,
+       "embargo_violations": 0
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-03-2131586581-1",
+      "answer": {
+       "calibration_error": 0.1258,
+       "direction": "underconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-02-2131586581-2",
+      "answer": {
+       "kfold_score": 0.4765,
+       "walk_forward_score": -2.4457,
+       "optimistic_scheme": "shuffled_kfold"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-05-2131586581-3",
+      "answer": {
+       "leaking_input": "analyst_revisions",
+       "max_lead_seconds": 360
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-04-2131586581-4",
+      "answer": {
+       "base_rate": 0.0212,
+       "precision": 0.1697,
+       "beats_base_rate": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-01-2131586581-5",
+      "answer": {
+       "clean": false,
+       "label_leaks": 10,
+       "embargo_violations": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-03-2131586581-6",
+      "answer": {
+       "calibration_error": 0.0981,
+       "direction": "overconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-02-2131586581-7",
+      "answer": {
+       "kfold_score": 0.4175,
+       "walk_forward_score": -0.1232,
+       "optimistic_scheme": "shuffled_kfold"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-05-2131586581-8",
+      "answer": {
+       "leaking_input": "analyst_revisions",
+       "max_lead_seconds": 2700
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-04-2131586581-9",
+      "answer": {
+       "base_rate": 0.0407,
+       "precision": 0.0406,
+       "beats_base_rate": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-01-2131586581-10",
+      "answer": {
+       "clean": false,
+       "label_leaks": 10,
+       "embargo_violations": 0
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-03-2131586581-11",
+      "answer": {
+       "calibration_error": 0.0911,
+       "direction": "overconfident"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-02-2131586581-12",
+      "answer": {
+       "kfold_score": 0.6272,
+       "walk_forward_score": -0.8981,
+       "optimistic_scheme": "shuffled_kfold"
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-05-2131586581-13",
+      "answer": {
+       "leaking_input": "analyst_revisions",
+       "max_lead_seconds": 4080
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "ML-EX-04-2131586581-14",
+      "answer": {
+       "base_rate": 0.0234,
+       "precision": 0.0469,
+       "beats_base_rate": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245453d91b0fa197959023b394a09",
+    "version": 1,
+    "created_at": "2026-12-05T08:14:55.377736Z",
+    "domain": "modeling_model_risk",
+    "pack_ref": "modeling_model_risk@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "d9be1bfa98b0c2c8",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "MO-EX-01-2131586581-0",
+      "answer": {
+       "base_pnl": 550.4,
+       "decisive_assumptions": [
+        "price_move"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-03-2131586581-1",
+      "answer": {
+       "outside_range": [
+        "U2",
+        "U4"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-02-2131586581-2",
+      "answer": {
+       "seed_spread": 0.01022,
+       "decision_could_flip": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-05-2131586581-3",
+      "answer": {
+       "mean_v1": 1.64,
+       "mean_v2": 2.33,
+       "changed_at_switch": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-04-2131586581-4",
+      "answer": {
+       "model_error": 0.1617,
+       "challenger_error": 0.105,
+       "better_calibrated": "challenger"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-01-2131586581-5",
+      "answer": {
+       "base_pnl": 1167,
+       "decisive_assumptions": [
+        "price_move"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-03-2131586581-6",
+      "answer": {
+       "outside_range": [
+        "U1",
+        "U2",
+        "U4"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-02-2131586581-7",
+      "answer": {
+       "seed_spread": 0.0293,
+       "decision_could_flip": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-05-2131586581-8",
+      "answer": {
+       "mean_v1": 0.9,
+       "mean_v2": -0.39,
+       "changed_at_switch": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-04-2131586581-9",
+      "answer": {
+       "model_error": 0.1,
+       "challenger_error": 0.1454,
+       "better_calibrated": "model"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-01-2131586581-10",
+      "answer": {
+       "base_pnl": 460,
+       "decisive_assumptions": [
+        "price_move"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-03-2131586581-11",
+      "answer": {
+       "outside_range": [
+        "U1",
+        "U2",
+        "U4"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-02-2131586581-12",
+      "answer": {
+       "seed_spread": 0.03193,
+       "decision_could_flip": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-05-2131586581-13",
+      "answer": {
+       "mean_v1": 0.4873,
+       "mean_v2": 1.4033,
+       "changed_at_switch": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "MO-EX-04-2131586581-14",
+      "answer": {
+       "model_error": 0.1753,
+       "challenger_error": 0.05,
+       "better_calibrated": "challenger"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245462d517cb59098a8d3b5117924",
+    "version": 1,
+    "created_at": "2026-12-05T08:15:56.753692Z",
+    "domain": "options_flow_positioning",
+    "pack_ref": "options_flow@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "1acb08ab7b55a06b",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "OF-EX-01-2131586581-0",
+      "answer": {
+       "net_buy_share": 0.395,
+       "share_at_midpoint": 0.3096,
+       "buying_confirmed": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-03-2131586581-1",
+      "answer": {
+       "gamma_exposure_per_1pct": 8181852,
+       "largest_strike": "312",
+       "dealers_long_gamma": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-02-2131586581-2",
+      "answer": {
+       "least_opening_contracts": 0,
+       "could_all_be_closing": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-05-2131586581-3",
+      "answer": {
+       "lower": 0.53,
+       "upper": 0.7708,
+       "edge_shown": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-04-2131586581-4",
+      "answer": {
+       "delta_a": 0.484,
+       "delta_b": 0.1123,
+       "larger_exposure": "B"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-01-2131586581-5",
+      "answer": {
+       "net_buy_share": 0.1111,
+       "share_at_midpoint": 0.4714,
+       "buying_confirmed": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-03-2131586581-6",
+      "answer": {
+       "gamma_exposure_per_1pct": -30178000,
+       "largest_strike": "440",
+       "dealers_long_gamma": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-02-2131586581-7",
+      "answer": {
+       "least_opening_contracts": 0,
+       "could_all_be_closing": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-05-2131586581-8",
+      "answer": {
+       "lower": 0.405,
+       "upper": 0.6666,
+       "edge_shown": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OF-EX-04-2131586581-9",
+      "answer": {
+       "delta_a": 0.6639,
+       "delta_b": 0.2025,
+       "larger_exposure": "B"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24546c4be3a9492d09368001c17ba",
+    "version": 1,
+    "created_at": "2026-12-05T08:16:35.518998Z",
+    "domain": "other_markets",
+    "pack_ref": "other_markets@0.3.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "54db4b09c5362f2b",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "OM-EX-01-2131586581-0",
+      "answer": {
+       "overround": 0.0984,
+       "fair_probability_first": 0.5989
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-03-2131586581-1",
+      "answer": {
+       "breakeven_probability": 0.56,
+       "annualized_return": 0.6795,
+       "beats_cash": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-02-2131586581-2",
+      "answer": {
+       "fair_odds": 4.2451,
+       "expected_value": -0.0907
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-05-2131586581-3",
+      "answer": {
+       "funding_paid": 1210.21,
+       "annualized_rate": 0.151232
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-04-2131586581-4",
+      "answer": {
+       "liquidation_price": 84528.95,
+       "distance": 0.48515,
+       "touch_probability": 0.0752
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-01-2131586581-5",
+      "answer": {
+       "overround": 0.0255,
+       "fair_probability_first": 0.4149
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-03-2131586581-6",
+      "answer": {
+       "breakeven_probability": 0.2437,
+       "annualized_return": 0.0631,
+       "beats_cash": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-02-2131586581-7",
+      "answer": {
+       "fair_odds": 4.7609,
+       "expected_value": -0.1892
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-05-2131586581-8",
+      "answer": {
+       "funding_paid": 14.6779,
+       "annualized_rate": -0.215814
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "OM-EX-04-2131586581-9",
+      "answer": {
+       "liquidation_price": 72762.46,
+       "distance": -0.0964,
+       "touch_probability": 0.609
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24547ee6f4247ec648ab4f35cbbe6",
+    "version": 1,
+    "created_at": "2026-12-05T08:17:51.727569Z",
+    "domain": "politics_policy_regulation",
+    "pack_ref": "politics_policy@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "cab28c033002e5af",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "PP-EX-01-2131586581-0",
+      "answer": {
+       "policy_exposed_revenue_share": 0.8182,
+       "profit_change_tariffs": -71.1207,
+       "profit_change_subsidy": -51.1504,
+       "worst_scenario": "tariffs imposed"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-03-2131586581-1",
+      "answer": {
+       "implied_completion_probability": 0.902156,
+       "gross_spread": 0.031748,
+       "annualized_on_schedule": 0.202,
+       "annualized_second_request": 0.04143
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-02-2131586581-2",
+      "answer": {
+       "expected_value": 11980,
+       "probability_of_loss": 0.22,
+       "loss_if_wrong_share": 0.04,
+       "plan_ignores_other_outcome": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-05-2131586581-3",
+      "answer": {
+       "tariff_cost": 72.933,
+       "gross_margin_full_absorption": 0.196276,
+       "gross_margin_pass_through": 0.213962,
+       "price_rise_to_hold_margin": 0.0345
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-04-2131586581-4",
+      "answer": {
+       "car_pre": 0.11026,
+       "car_event_day": 0.02511,
+       "pre_announcement_move_share": 0.8145,
+       "post_entry_abnormal_return": -0.01823,
+       "mostly_priced_before": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-01-2131586581-5",
+      "answer": {
+       "policy_exposed_revenue_share": 0.5374,
+       "profit_change_tariffs": -39.7329,
+       "profit_change_subsidy": -31.7853,
+       "worst_scenario": "tariffs imposed"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-03-2131586581-6",
+      "answer": {
+       "implied_completion_probability": 0.8542,
+       "gross_spread": 0.0435,
+       "annualized_on_schedule": 0.1249,
+       "annualized_second_request": 0.0626
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-02-2131586581-7",
+      "answer": {
+       "expected_value": 17240,
+       "probability_of_loss": 0.18,
+       "loss_if_wrong_share": 0.09,
+       "plan_ignores_other_outcome": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-05-2131586581-8",
+      "answer": {
+       "tariff_cost": 397.66,
+       "gross_margin_full_absorption": 0.042425,
+       "gross_margin_pass_through": 0.128019,
+       "price_rise_to_hold_margin": 0.295
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-04-2131586581-9",
+      "answer": {
+       "car_pre": 0.05515,
+       "car_event_day": 0.00424,
+       "pre_announcement_move_share": 0.9286,
+       "post_entry_abnormal_return": 0.01431,
+       "mostly_priced_before": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-01-2131586581-10",
+      "answer": {
+       "policy_exposed_revenue_share": 0.3223,
+       "profit_change_tariffs": -37.73,
+       "profit_change_subsidy": -17.0,
+       "worst_scenario": "tariffs imposed"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-03-2131586581-11",
+      "answer": {
+       "implied_completion_probability": 0.8645,
+       "gross_spread": 0.04707,
+       "annualized_on_schedule": 0.2897,
+       "annualized_second_request": 0.04815
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-02-2131586581-12",
+      "answer": {
+       "expected_value": 13350,
+       "probability_of_loss": 0.29,
+       "loss_if_wrong_share": 0.47,
+       "plan_ignores_other_outcome": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-05-2131586581-13",
+      "answer": {
+       "tariff_cost": 83.259,
+       "gross_margin_full_absorption": 0.32634,
+       "gross_margin_pass_through": 0.35604,
+       "price_rise_to_hold_margin": 0.099
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "PP-EX-04-2131586581-14",
+      "answer": {
+       "car_pre": 0.05564,
+       "car_event_day": 0.03614,
+       "pre_announcement_move_share": 0.606,
+       "post_entry_abnormal_return": 0.0222,
+       "mostly_priced_before": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24548771ac73206427ca0fab43885",
+    "version": 1,
+    "created_at": "2026-12-05T08:18:26.715081Z",
+    "domain": "sector_industry",
+    "pack_ref": "sector_industry@0.3.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "e52a36ae2ddec713",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "SI-EX-01-2131586581-0",
+      "answer": {
+       "top_customer_share": 0.3083,
+       "hhi": 0.1874,
+       "customers_above_10pct": 2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-03-2131586581-1",
+      "answer": {
+       "degree_of_operating_leverage": 2.0256,
+       "income_change": 0.0932
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-02-2131586581-2",
+      "answer": {
+       "operating_income_after": -296.48,
+       "income_change": -1.4248
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-05-2131586581-3",
+      "answer": {
+       "closest_peer": "GN7Q",
+       "weakest_peer": "I3NL",
+       "mean_overlap": 0.3333
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-04-2131586581-4",
+      "answer": {
+       "percentile": 0.4211,
+       "normalized_earnings": 629.7,
+       "at_peak": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-01-2131586581-5",
+      "answer": {
+       "top_customer_share": 0.29,
+       "hhi": 0.132,
+       "customers_above_10pct": 2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-03-2131586581-6",
+      "answer": {
+       "degree_of_operating_leverage": 2.5711,
+       "income_change": -0.3317
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-02-2131586581-7",
+      "answer": {
+       "operating_income_after": -257.06,
+       "income_change": -1.4615
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-05-2131586581-8",
+      "answer": {
+       "closest_peer": "C1HL",
+       "weakest_peer": "QS6",
+       "mean_overlap": 0.3775
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SI-EX-04-2131586581-9",
+      "answer": {
+       "percentile": 1.0,
+       "normalized_earnings": 4309.48,
+       "at_peak": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a245491ab91b9d3fe77ca5a9f38ee9",
+    "version": 1,
+    "created_at": "2026-12-05T08:19:08.601463Z",
+    "domain": "software_security",
+    "pack_ref": "software_security@0.2.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 15,
+    "items_correct": 15,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 15,
+    "exam_version": "9f8de1b7b42dd726",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "SW-EX-01-2131586581-0",
+      "answer": {
+       "test_that_cannot_fail": "test_spread_pct_3"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-03-2131586581-1",
+      "answer": {
+       "input": "ticker_param",
+       "sink": "sql_string"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-02-2131586581-2",
+      "answer": {
+       "surviving_mutants": [
+        "M7",
+        "M5"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-05-2131586581-3",
+      "answer": {
+       "affected": [
+        "tablekit"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-04-2131586581-4",
+      "answer": {
+       "contradicted": [
+        "min_volume"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-01-2131586581-5",
+      "answer": {
+       "test_that_cannot_fail": "test_spread_pct_3"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-03-2131586581-6",
+      "answer": {
+       "input": "ticker_param",
+       "sink": "shell_string"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-02-2131586581-7",
+      "answer": {
+       "surviving_mutants": [
+        "M5"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-05-2131586581-8",
+      "answer": {
+       "affected": [
+        "tablekit"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-04-2131586581-9",
+      "answer": {
+       "contradicted": [
+        "min_volume"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-01-2131586581-10",
+      "answer": {
+       "test_that_cannot_fail": "test_fee_4"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-03-2131586581-11",
+      "answer": {
+       "input": "uploaded_name",
+       "sink": "shell_string"
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-02-2131586581-12",
+      "answer": {
+       "surviving_mutants": [
+        "M4",
+        "M6"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-05-2131586581-13",
+      "answer": {
+       "affected": [
+        "httplib"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "SW-EX-04-2131586581-14",
+      "answer": {
+       "contradicted": [
+        "max_spread_pct"
+       ]
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a24549c284216adf58797ee0e98d9a",
+    "version": 1,
+    "created_at": "2026-12-05T08:19:51.557086Z",
+    "domain": "ui_quality_of_life",
+    "pack_ref": "ui_quality_of_life@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 8,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "8652265ec182e61e",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "UI-EX-01-2131586581-0",
+      "answer": {
+       "contrast_ratio": 4.89,
+       "passes_aa_text": true,
+       "passes_aa_large_text": true
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-03-2131586581-1",
+      "answer": {
+       "fastest": "search",
+       "saving_seconds": 9.97
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-02-2131586581-2",
+      "answer": {
+       "shown_ratio": 47.64,
+       "lie_factor": 11.27
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-05-2131586581-3",
+      "answer": {
+       "labels_in_collisions": 4,
+       "min_chars_unique": 22
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-04-2131586581-4",
+      "answer": {
+       "point_change": -0.0363,
+       "basis_points": -363,
+       "relative_change": -0.734818
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-01-2131586581-5",
+      "answer": {
+       "contrast_ratio": 5.12,
+       "passes_aa_text": true,
+       "passes_aa_large_text": true
+      },
+      "correct": false,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-03-2131586581-6",
+      "answer": {
+       "fastest": "menu",
+       "saving_seconds": 6.5
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-02-2131586581-7",
+      "answer": {
+       "shown_ratio": 4.2568,
+       "lie_factor": 2.6326
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-05-2131586581-8",
+      "answer": {
+       "labels_in_collisions": 3,
+       "min_chars_unique": 24
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "UI-EX-04-2131586581-9",
+      "answer": {
+       "point_change": 0.038,
+       "basis_points": 380,
+       "relative_change": 0.319328
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   },
+   {
+    "id": "exm_01a2454ac2416cb184ab24dd3e7af169",
+    "version": 1,
+    "created_at": "2026-12-05T08:20:57.026507Z",
+    "domain": "valuation",
+    "pack_ref": "valuation@0.4.0",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "seed": 2131586581,
+    "items_total": 10,
+    "items_correct": 10,
+    "pass_threshold": 0.8,
+    "passed": true,
+    "held_out": false,
+    "items_required": 10,
+    "exam_version": "363eab608028fb4f",
+    "cost_record_ids": [],
+    "notes": null,
+    "endpoint": "https://api.anthropic.com",
+    "answers": [
+     {
+      "item_id": "VA-EX-01-2131586581-0",
+      "answer": {
+       "enterprise_value": 10246.6,
+       "terminal_share": 0.737,
+       "terminal_above_85pct": false
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-03-2131586581-1",
+      "answer": {
+       "implied_growth": 0.0327,
+       "gap_to_history": 0.0057
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-02-2131586581-2",
+      "answer": {
+       "change_for_one_point_rise": -0.1339,
+       "effective_duration": 15.85
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-05-2131586581-3",
+      "answer": {
+       "lowest_pe": "KQ3",
+       "cheapest_justified": "KQ3",
+       "justified_pe_first": 25.2
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-04-2131586581-4",
+      "answer": {
+       "value_per_diluted_share": 24.12,
+       "added_shares": 18.22
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-01-2131586581-5",
+      "answer": {
+       "enterprise_value": 2855.3,
+       "terminal_share": 0.8734,
+       "terminal_above_85pct": true
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-03-2131586581-6",
+      "answer": {
+       "implied_growth": 0.0856,
+       "gap_to_history": 0.0146
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-02-2131586581-7",
+      "answer": {
+       "change_for_one_point_rise": -0.1074,
+       "effective_duration": 12.17
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-05-2131586581-8",
+      "answer": {
+       "lowest_pe": "N5A",
+       "cheapest_justified": "N5A",
+       "justified_pe_first": 12.396
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     },
+     {
+      "item_id": "VA-EX-04-2131586581-9",
+      "answer": {
+       "value_per_diluted_share": 259.83,
+       "added_shares": 2.05
+      },
+      "correct": true,
+      "text": null,
+      "stop_reason": "end_turn"
+     }
+    ]
+   }
+  ]
+ }
+}

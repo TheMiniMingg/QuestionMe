@@ -93,7 +93,11 @@ class TrustedSigner:
 
 #: Signer id (:func:`signer_id` of the public key) to the key. Adding a signer is a code
 #: change, reviewed like any other: a file cannot make itself trusted.
-TRUSTED_SIGNERS: dict[str, TrustedSigner] = {}
+TRUSTED_SIGNERS: dict[str, TrustedSigner] = {
+    "157a90c5e385ed1c": TrustedSigner(
+        public="/554AgUcK4BDJA9BY/pUsEM5edKzgfPBaazUOxa6ncs=", holder="MiniMe"
+    ),
+}
 
 
 #: Built-in exams changed on purpose since the shipped results were made: pack id to why.
