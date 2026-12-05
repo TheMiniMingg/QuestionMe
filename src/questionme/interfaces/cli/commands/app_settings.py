@@ -86,6 +86,9 @@ class Item:
     map_values: Choices | None = None
     private: bool = False
     """Only shown where Mingstreet is offered."""
+    start: Any = None
+    """A record field: its value in a record the app adds (on/off fields start on unless
+    this says otherwise)."""
 
 
 @dataclass(frozen=True)
@@ -873,6 +876,8 @@ def catalog(base: Path | None = None) -> list[Group]:
                                 "On: the key is a paper trading key, read in Webull's test "
                                 "environment. Off: a live key. Each works only in its own."
                             ),
+                            # Live, as `trades enable` and a source saved before it.
+                            start=False,
                         ),
                         _f(
                             "query_id",
@@ -1232,6 +1237,8 @@ def _item_json(item: Item, value: Any = None, *, with_value: bool = True) -> dic
         out["help"] = tr(item.help)
     if with_value:
         out["value"] = value
+    elif item.start is not None:
+        out["value"] = item.start
     if item.choices:
         out["choices"] = [{"value": v, "label": label} for v, label in item.choices()]
     if item.map_keys:

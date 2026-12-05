@@ -341,6 +341,10 @@ def test_a_webull_source_added_in_the_app_gets_webulls_key_names_and_a_sign_in(
     # Paper trading keys: a switch on the source, read in Webull's test environment.
     fields = {f["key"]: f for f in trade_items["trades.sources"]["fields"]}
     assert fields["webull_paper"]["label"] == "Paper trading keys (Webull)"
+    # A source added in the app starts live, as `trades enable` does (the app's Add sheet
+    # turns an on/off field on unless the field says what it starts with).
+    assert fields["webull_paper"]["value"] is False
+    assert "value" not in fields["enabled"]
     setting(
         "trades.sources",
         json.dumps([{"name": "webull", "kind": "webull_mcp", "webull_paper": True}]),

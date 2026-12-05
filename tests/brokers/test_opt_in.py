@@ -552,3 +552,69 @@ def test_webull_sources_saved_before_the_paper_option_stay_live() -> None:
     al = next(s for s in service.load_trade_settings().sources if s.name == "al")
     assert al.paper  # Alpaca's default is still its paper account
     assert not al.webull_paper
+
+
+def test_enabling_a_source_again_changes_only_what_is_passed() -> None:
+    """The 401 explanation says to run `enable NAME --paper` (or `--live`): that must keep
+    the source's region, accounts, key names and first read, and its kind when --kind is
+    left out."""
+    on = runner.invoke(
+        app,
+        [
+            "trades",
+            "enable",
+            "wb",
+            "--kind",
+            "webull_mcp",
+            "--region",
+            "hk",
+            "--account-id",
+            "ACC1",
+            "--key-secret",
+            "MY_WEBULL_KEY",
+            "--secret-secret",
+            "MY_WEBULL_SECRET",
+            "--yes",
+        ],
+    )
+    assert on.exit_code == 0, on.output
+    trade = service.load_trade_settings()
+    first = trade.sources[0]
+    saved = trade.model_copy(update={"sources": [first.model_copy(update={"first_sync_days": 90})]})
+    service.save_trade_settings(saved)
+
+    paper = runner.invoke(app, ["trades", "enable", "wb", "--paper", "--yes"])
+    assert paper.exit_code == 0, paper.output
+    assert "no approval in the Webull app" in paper.output
+    wb = service.load_trade_settings().sources[0]
+    assert wb.kind == "webull_mcp"
+    assert wb.webull_paper
+    assert (wb.region, wb.account_ids) == ("hk", ["ACC1"])
+    assert (wb.key_secret, wb.secret_secret) == ("MY_WEBULL_KEY", "MY_WEBULL_SECRET")
+    assert wb.first_sync_days == 90
+
+    live = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--live", "--yes"])
+    assert live.exit_code == 0, live.output
+    wb = service.load_trade_settings().sources[0]
+    assert not wb.webull_paper
+    assert (wb.region, wb.account_ids, wb.first_sync_days) == ("hk", ["ACC1"], 90)
+
+    again = runner.invoke(app, ["trades", "enable", "wb", "--yes"])
+    assert again.exit_code == 0, again.output
+    wb = service.load_trade_settings().sources[0]
+    assert (wb.kind, wb.webull_paper, wb.region) == ("webull_mcp", False, "hk")
+
+
+def test_a_source_of_another_kind_under_the_same_name_starts_fresh(tmp_path: Path) -> None:
+    folder = tmp_path / "exports"
+    folder.mkdir()
+    on = runner.invoke(
+        app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--region", "hk", "--yes"]
+    )
+    assert on.exit_code == 0, on.output
+    file = runner.invoke(
+        app, ["trades", "enable", "wb", "--path", str(folder), "--kind", "file", "--yes"]
+    )
+    assert file.exit_code == 0, file.output
+    wb = service.load_trade_settings().sources[0]
+    assert (wb.kind, wb.region, wb.key_secret) == ("file", "us", None)

@@ -3242,6 +3242,11 @@ MESSAGES: dict[str, str] = {
         "下一步，用 `questionme trades webull-signin {name}` 登录一次，并在 Webull App 中批准；然"
         "后运行 `questionme trades sync`。"
     ),
+    "Paper trading keys: next, sign in once with `questionme trades webull-signin "
+    "{name}` (no approval in the Webull app is needed); then `questionme trades sync`.": (
+        "模拟交易密钥：下一步，用 `questionme trades webull-signin {name}` 登录一次（无需在 "
+        "Webull App 中批准）；然后运行 `questionme trades sync`。"
+    ),
     "found ({name}).": "已找到（{name}）。",
     "kept the stored one.": "保留已存的那一个。",
     "For {name}: kept in your keychain as {secret}, never shown again.": (

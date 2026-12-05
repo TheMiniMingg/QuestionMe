@@ -87,11 +87,19 @@ def mapping_cmd() -> None:
 @trades_app.command("enable")
 def enable_cmd(
     name: Annotated[str, typer.Argument(help="A short name for this source, such as webull.")],
-    kind: Annotated[str, typer.Option(help="file, webull_mcp, alpaca_api or ibkr_flex.")] = "file",
+    kind: Annotated[
+        str | None,
+        typer.Option(
+            help="file, webull_mcp, alpaca_api or ibkr_flex (default file, or the kind the "
+            "source already has)."
+        ),
+    ] = None,
     path: Annotated[
         Path | None, typer.Option(help="file: an export, or a folder of exports.")
     ] = None,
-    importer: Annotated[str, typer.Option(help="file: the format (default: recognised).")] = "auto",
+    importer: Annotated[
+        str | None, typer.Option(help="file: the format (default: recognised).")
+    ] = None,
     mapping: Annotated[
         Path | None, typer.Option(help="file: a mapping TOML (any broker's CSV).")
     ] = None,
@@ -122,7 +130,9 @@ def enable_cmd(
         ),
     ] = None,
     query_id: Annotated[str | None, typer.Option(help="ibkr_flex: the Flex Query id.")] = None,
-    region: Annotated[str, typer.Option(help="webull_mcp: us, hk, jp, sg or th.")] = "us",
+    region: Annotated[
+        str | None, typer.Option(help="webull_mcp: us, hk, jp, sg or th (default us).")
+    ] = None,
     account_id: Annotated[
         list[str] | None, typer.Option(help="webull_mcp: account ids to read (default: all).")
     ] = None,
@@ -130,10 +140,11 @@ def enable_cmd(
         bool, typer.Option("--yes", help="Agree without being asked (you typed it).")
     ] = False,
 ) -> None:
-    """Turn trade reading on for one source, after showing what it lets QuestionMe read."""
+    """Turn trade reading on for one source, after showing what it lets QuestionMe read.
+    Run again for a source you have, it changes only what you pass (``--paper``, say)."""
     from pydantic import ValidationError
 
-    from questionme.brokers.service import enable_source
+    from questionme.brokers.service import enable_source, load_trade_settings
     from questionme.brokers.settings import (
         DEFAULT_SECRET_NAMES,
         SOURCE_KINDS,
@@ -142,31 +153,45 @@ def enable_cmd(
     )
     from questionme.schemas import utcnow
 
+    # A source you already have, of the same kind, keeps what you do not pass: turning
+    # Paper on is `enable webull --paper`, and its region, accounts and key names stay.
+    before = load_trade_settings().source(name)
+    kind = kind or (before.kind if before is not None else "file")
     if kind not in SOURCE_KINDS:
         _fail(tr("--kind must be one of {kinds}", kinds=", ".join(SOURCE_KINDS)), 2)
+    kept = before.model_dump() if before is not None and before.kind == kind else {}
     if kind in DEFAULT_SECRET_NAMES:
         default_key, default_secret = DEFAULT_SECRET_NAMES[kind]
-        key_secret = key_secret or default_key
-        secret_secret = secret_secret or default_secret
+        key_secret = key_secret or kept.get("key_secret") or default_key
+        secret_secret = secret_secret or kept.get("secret_secret") or default_secret
     if path is not None and not path.expanduser().exists():
         _fail(tr("{path} does not exist", path=path), 2)
+    passed: dict[str, Any] = {
+        "account": account,
+        "tz": tz,
+        "path": path.expanduser().resolve() if path else None,
+        "importer": importer,
+        "mapping": mapping.expanduser().resolve() if mapping else None,
+        "key_secret": key_secret,
+        "secret_secret": secret_secret,
+        "query_id": query_id,
+        "region": region,
+        "account_ids": list(account_id) if account_id else None,
+    }
+    if paper is not None:
+        # One switch, two fields: Alpaca's paper account, Webull's paper trading keys.
+        passed["paper"] = paper
+        passed["webull_paper"] = kind == "webull_mcp" and paper
     try:
-        source = TradeSourceConfig(
-            name=name,
-            kind=kind,  # type: ignore[arg-type]
-            consented_at=utcnow(),
-            account=account,
-            tz=tz,
-            path=path.expanduser().resolve() if path else None,
-            importer=importer,
-            mapping=mapping.expanduser().resolve() if mapping else None,
-            key_secret=key_secret,
-            secret_secret=secret_secret,
-            paper=True if paper is None else paper,
-            webull_paper=kind == "webull_mcp" and bool(paper),
-            query_id=query_id,
-            region=region,
-            account_ids=list(account_id or []),
+        source = TradeSourceConfig.model_validate(
+            {
+                **kept,
+                **{k: v for k, v in passed.items() if v is not None},
+                "name": name,
+                "kind": kind,
+                "enabled": True,
+                "consented_at": utcnow(),
+            }
         )
     except ValidationError as exc:
         _fail(tr("Not turned on: {reason}", reason=exc.errors()[0]["msg"]), 2)
@@ -181,6 +206,14 @@ def enable_cmd(
     _offer_secrets(source, interactive=not yes)
     if kind == "file":
         typer.echo(tr("Read it now with `questionme trades sync`, then `questionme trades check`."))
+    elif kind == "webull_mcp" and source.webull_paper:
+        typer.echo(
+            tr(
+                "Paper trading keys: next, sign in once with `questionme trades webull-signin "
+                "{name}` (no approval in the Webull app is needed); then `questionme trades sync`.",
+                name=name,
+            )
+        )
     elif kind == "webull_mcp":
         typer.echo(
             tr(

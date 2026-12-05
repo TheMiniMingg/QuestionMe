@@ -174,7 +174,7 @@ at the bottom says whether it worked, and **Details** shows what the command pri
 | Keys and tokens | Optional keys for free data sources (FRED, BLS, BEA, FINRA), a GitHub token, and any secret an MCP server or trade source you added asks for. Each says whether it is stored in your keychain, set by an environment variable, or not stored; you paste a key in and it goes straight to the keychain | `QUESTIONME_*` environment variables |
 | Backups | Folder, how often, how many to keep; back up now, on a schedule, or stop | `questionme backup` |
 | Claude Code hook | On or off, which repositories and files | `questionme hook` |
-| Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades, and, once a Webull source is added, its app key and secret (to the keychain) and **Sign in to Webull** | `questionme trades` |
+| Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades, and, once a Webull source is added, its app key and secret (to the keychain), **Paper trading keys (Webull)** (off: a live key) and **Sign in to Webull** | `questionme trades` |
 | Follow-ups after losses | When a loss is big enough to log a problem | `settings.json` `postmortem` |
 | This app | The menu bar item, opening at login | |
 | Health | A full check with one fix for each problem, or the recent runs when something failed | `questionme doctor`, `schedule status` |

@@ -105,9 +105,16 @@ questionme trades webull-signin webull-paper   # no approval in the Webull app i
 ```
 
 In the app, turn on **Paper trading keys (Webull)** on the source. Live is the default, and
-a source saved before this option stays live. Each environment keeps its own sign-in token,
-so switching a source never hands Webull the other one. Reading stays read-only the same
-way in both (the six read tools, zero order limits).
+a source saved before this option stays live. To switch a source you already have, run
+`questionme trades enable webull --paper` (or `--live`): running `enable` again for a source
+changes only what you pass, so its region, accounts and key names stay. Store the matching
+key with `questionme trades keys webull`, then sign in again. Each environment keeps its own
+sign-in token, so switching a source never hands Webull the other one. Reading stays
+read-only the same way in both (the six read tools, zero order limits).
+
+Webull approves a paper trading application by itself, usually within minutes, and its
+sandbox has no 2FA step. **Reset** on a paper account gives every paper account a new
+account id, so leave **Accounts to read** empty for a paper source (it then reads them all).
 
 If the sign-in says `401` and "Invalid credentials ... ensure you are connecting to the
 correct environment", Webull does not know the key in the environment the source reads:

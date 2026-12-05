@@ -6,7 +6,8 @@ Copies the three bundled example projects into <folder>, stores a finished revie
 with the question the README shows for it (its wording, in English or Chinese), starts the
 page on this computer and writes its login link and the id of the question to open into
 <page.json>. It then serves until stopped. CI runs it for `QuestionMe --readme-pictures`
-(docs/mac-app.md, "Pictures"); the data folder is a new temporary one, never yours.
+(docs/mac-app.md, "Building it yourself"); the data folder is a new temporary one,
+never yours.
 
 The numbers in the questions are the README's, which tests/examples checks against the
 example files; the ones shown as figures and in the chart are computed here, from the
