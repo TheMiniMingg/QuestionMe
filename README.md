@@ -116,15 +116,22 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
   next check), yellow while it starts or is paused, red when it is off, stopped, at its
   monthly limit or something failed, with one button to fix it. Under it: what it runs on
   (this Mac, and which model).
+- **Your questions, with the one you picked beside them.** Sorted most serious first (or
+  newest first, by what each is about, by topic), each with its chart, evidence and the
+  exact lines it is about. Back and forward arrows in the title bar (⌘[ and ⌘]) take you
+  back to where you were.
 - **Point it at your work.** **Review something…** takes a folder on your Mac, a GitHub
   repository or a web page, reviews it now, and keeps watching it if you like. Each one shows
-  its open questions and last review, with Review now.
+  its open questions and last review (and why, if it failed), with Review now. **Review now
+  shows** picks Quick (up to 5 questions), Standard (8) or Deep (30).
 - **Every setting on one page.** Model (a list of models with their prices), spending and
   what it went to, background work, notifications with a test button, the morning digest,
   each scheduled job, display, what QuestionMe may read, thresholds, backups, trade reading
-  and the rest, with an index at the top.
+  (your broker's key and its sign-in too) and the rest, with an index at the top.
 
-<img src="docs/images/mac-app/window-watching.png" alt="The QuestionMe window: the green light and what it watches" width="760">
+<img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
+
+<img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
 
@@ -661,10 +668,13 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 同一个 QuestionMe，放在一个窗口里，不想用终端也能用：
 
 - **一盏状态灯，告诉你它在不在运行。** QuestionMe 自己在工作时是绿灯（并显示下次检查的时间），刚启动或已暂停时是黄灯，后台任务关闭、停止、达到每月花费上限或有运行失败时是红灯，旁边有一个按钮直接解决。灯下面写着它运行在哪里：这台 Mac，用的是哪个模型。
-- **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审，旁边有“立即评审”。
-- **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易等等，顶部有目录可以直接跳转。
+- **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
+- **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。
+- **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（包括券商的密钥和登录）等等，顶部有目录可以直接跳转。
 
-<img src="docs/images/mac-app/window-watching-zh.png" alt="QuestionMe 窗口：绿灯和正在关注的内容" width="760">
+<img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
+
+<img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
 

@@ -26,6 +26,14 @@ final class PageServer: ObservableObject {
 
     var isRunning: Bool { process?.isRunning == true }
 
+    /// For `--readme-pictures`: a page already running elsewhere (a sample one), opened at
+    /// its login link and then at `path`, as when the app starts its own.
+    func use(_ link: URL, showing path: String?) {
+        url = link
+        problem = nil
+        if let path { show(path) }
+    }
+
     func start(command: URL, environment: [String: String]) {
         if isRunning { return }
         url = nil

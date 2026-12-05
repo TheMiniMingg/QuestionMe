@@ -275,6 +275,24 @@ def test_webull_sign_in_without_keys_names_a_command_that_exists() -> None:
     assert "`questionme trades enable wb --kind webull_mcp`" in result.output
 
 
+def test_webull_sign_in_from_the_app_names_no_source() -> None:
+    """The app's "Sign in to Webull" runs `trades webull-signin` with no name: the one
+    Webull source is meant; with none or several, it says what to do."""
+    none = runner.invoke(app, ["trades", "webull-signin"])
+    assert none.exit_code == 2
+    assert "Add a webull_mcp source first." in none.output
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    one = runner.invoke(app, ["trades", "webull-signin"])
+    assert one.exit_code == 2  # no keys stored here: it got as far as source wb's keys
+    assert "`questionme trades enable wb --kind webull_mcp`" in one.output
+    two = runner.invoke(app, ["trades", "enable", "wb2", "--kind", "webull_mcp", "--yes"])
+    assert two.exit_code == 0, two.output
+    several = runner.invoke(app, ["trades", "webull-signin"])
+    assert several.exit_code == 2
+    assert "Name the Webull source to sign in for: wb, wb2." in several.output
+
+
 def test_cli_refuses_to_read_while_off(tripwires: list[str]) -> None:
     for args in (
         ["sync"],
@@ -348,3 +366,91 @@ def test_cli_api_source_defaults_to_the_brokers_own_key_names() -> None:
         True,
     )
     assert "not set" in result.output  # it says how to add the key; it never invents one
+
+
+def test_a_webull_401_says_what_it_most_likely_means() -> None:
+    """The user's first Webull sign-in failed with Webull's bare "Invalid credentials"."""
+    from questionme.brokers.adapters.webull_mcp import signin_failure_hint
+
+    said = (
+        "[FAIL] Authentication failed: HTTP Status: 401, Code: UNAUTHORIZED, Msg: Invalid "
+        "credentials. Please verify your credentials and ensure you are connecting to the "
+        "correct environment, RequestID: 5d9f9cb1"
+    )
+    hint = signin_failure_hint(said, name="webull", region="us") or ""
+    assert "production (live) service" in hint
+    assert "test (sandbox) key" in hint
+    assert "not approved yet" in hint
+    assert "(this source's region: us)" in hint
+    assert "`questionme trades keys webull`" in hint
+    assert "`questionme trades webull-signin webull` again" in hint
+    secret = signin_failure_hint("Header x-signature is invalid", name="wb", region="us") or ""
+    assert "the app secret is wrong" in secret
+    assert signin_failure_hint("something else", name="wb", region="us") is None
+
+
+def test_a_failed_webull_sign_in_prints_the_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    class Auth:
+        """Webull's program, answering 401 (it exits 0 after printing [FAIL])."""
+
+        def __init__(self, argv: list[str], **kw: Any) -> None:
+            assert kw["env"]["PYTHONUNBUFFERED"] == "1"
+            self.stdout = iter(
+                ["Waiting for approval\n", "[FAIL] Authentication failed: HTTP Status: 401\n"]
+            )
+
+        def wait(self) -> int:
+            return 0
+
+    monkeypatch.setenv("WEBULL_APP_KEY", "k" * 12)
+    monkeypatch.setenv("WEBULL_APP_SECRET", "s" * 12)
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    real = subprocess.Popen
+
+    def popen(argv: list[str], **kw: Any) -> Any:
+        return Auth(argv, **kw) if argv[0] == "uvx" else real(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    result = runner.invoke(app, ["trades", "webull-signin", "wb"])
+    assert result.exit_code == 1
+    assert "Waiting for approval" in result.output
+    assert "Signed in" not in result.output
+    assert "test (sandbox) key" in result.output
+
+
+def test_keys_are_asked_again_in_a_terminal_only() -> None:
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    result = runner.invoke(app, ["trades", "keys", "wb"])  # not a terminal here
+    assert result.exit_code == 2
+    assert "Run it in a terminal" in result.output
+    missing = runner.invoke(app, ["trades", "keys", "nope"])
+    assert missing.exit_code == 2
+    assert "nope is not a source with a key." in missing.output
+
+
+def test_keys_replace_the_stored_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+    from questionme.brokers.service import load_trade_settings
+    from questionme.interfaces.cli.commands import trades as trades_cmd
+
+    stored: dict[str, str] = {}
+
+    class Store:
+        def set_raw(self, name: str, value: str) -> None:
+            stored[name] = value
+
+    monkeypatch.setattr("questionme.config.secrets.SecretStore", Store)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    answers = iter(["NEWKEY123456", ""])
+    monkeypatch.setattr(trades_cmd.typer, "prompt", lambda *a, **k: next(answers))
+    monkeypatch.setattr(
+        "questionme.brokers.service.default_secrets", lambda: lambda name: "old-" + name
+    )
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    (cfg,) = load_trade_settings().sources
+    trades_cmd._offer_secrets(cfg, interactive=True, replace=True)
+    assert stored == {"WEBULL_APP_KEY": "NEWKEY123456"}  # the secret left empty: kept

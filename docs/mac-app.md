@@ -66,6 +66,10 @@ The sidebar is always there. From the top:
 - **Settings** (Command-3, or Command-comma): every setting, on one page.
 - **This month's spend** against your monthly limit. Click it to see what the money went to.
 
+The title bar has **back and forward** arrows (Command-[ and Command-]): they go back
+through every place you have been, Questions, Watching, Settings and each page you opened
+on Questions.
+
 ### The light: is QuestionMe running?
 
 | Light | Says | What it means | Its button |
@@ -88,8 +92,12 @@ talks to, besides what you let it read.
 
 ### Questions
 
+<img src="images/mac-app/window-questions.png" alt="Questions: the list sorted most serious first, and the picked question with its chart beside it" width="800">
+
 The same page as `questionme open`: your questions, their evidence and the places they point
-at. Answer them right there. Links to other sites open in your browser, "open in the
+at. In a window about 880 points wide or more, the list stays on the left and the question
+you pick opens beside it. **Sort:** puts them most serious first (the usual), newest first,
+by what each is about, or by topic. Answer them right there. Links to other sites open in your browser, "open in the
 editor" opens VS Code or Cursor at the line, and a link to a file on your Mac shows it in
 the Finder (the app never opens a file itself: it may be a script from a repository under
 review). The toolbar reloads the page (Command-R) or opens it in your browser. The page
@@ -166,7 +174,7 @@ at the bottom says whether it worked, and **Details** shows what the command pri
 | Keys and tokens | Optional keys for free data sources (FRED, BLS, BEA, FINRA), a GitHub token, and any secret an MCP server or trade source you added asks for. Each says whether it is stored in your keychain, set by an environment variable, or not stored; you paste a key in and it goes straight to the keychain | `QUESTIONME_*` environment variables |
 | Backups | Folder, how often, how many to keep; back up now, on a schedule, or stop | `questionme backup` |
 | Claude Code hook | On or off, which repositories and files | `questionme hook` |
-| Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades | `questionme trades` |
+| Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades, and, once a Webull source is added, its app key and secret (to the keychain) and **Sign in to Webull** | `questionme trades` |
 | Follow-ups after losses | When a loss is big enough to log a problem | `settings.json` `postmortem` |
 | This app | The menu bar item, opening at login | |
 | Health | A full check with one fix for each problem, or the recent runs when something failed | `questionme doctor`, `schedule status` |
@@ -255,6 +263,15 @@ The `mac app` workflow builds the app on every pull request, checks the disk ima
 QuestionMe through the app and runs it with the test model, and saves screenshots of every
 window in English and Chinese as the `screens` artifact. When a release is published it adds
 `QuestionMe.dmg` to the release.
+
+Two more steps draw the real window rather than its parts. `QuestionMe --window-pictures
+<folder>` opens it at 900×600, 1180×820 and 1680×1000, light and dark, on Questions,
+Watching and Settings, and fails if anything sits under the title bar or past the window's
+edge. `QuestionMe --readme-pictures <pages.json> <folder>` takes the README's pictures
+(`window-questions`, `window-watching`, `window-settings`, and `-zh` for Chinese) with a
+sample questions page that `macos/scripts/sample_page.py` serves from the bundled examples.
+To refresh the README's pictures, copy them from the `screens` artifact's `readme` folder
+into `docs/images/mac-app/`.
 
 ### Signing and notarizing
 

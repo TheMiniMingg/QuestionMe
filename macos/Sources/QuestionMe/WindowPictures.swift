@@ -48,7 +48,10 @@ enum WindowPictures {
     }
 
     /// One window, as the app makes it, drawn to `<name>.png`; returns what is wrong in it.
-    static func draw(_ model: AppModel, size: CGSize, dark: Bool, name: String, to folder: URL) async -> [String] {
+    static func draw(
+        _ model: AppModel, size: CGSize, dark: Bool, name: String, to folder: URL,
+        settle: UInt64 = 1_500_000_000
+    ) async -> [String] {
         LayoutProbe.frames = [:]
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
@@ -70,7 +73,7 @@ enum WindowPictures {
         window.center()
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        try? await Task.sleep(nanoseconds: settle)
         host.layoutSubtreeIfNeeded()
         let problems = check(window, host: host)
         capture(window, to: folder.appendingPathComponent(name + ".png"))

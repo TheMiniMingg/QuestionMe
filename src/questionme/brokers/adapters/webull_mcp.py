@@ -136,6 +136,60 @@ def signin_command(
     return [command or DEFAULT_COMMAND, *rest], env
 
 
+def signin_failure_hint(output: str, *, name: str, region: str) -> str | None:
+    """What a failed sign-in most likely means and what to do, from what Webull's program
+    printed (Webull's own FAQ, "Why am I getting HTTP 401?"); None when it says nothing
+    QuestionMe recognises. QuestionMe always signs in to Webull's production service."""
+    from questionme.i18n import tr
+
+    again = tr(
+        "Store the right ones with `questionme trades keys {name}` (or in the Mac app, "
+        "Settings, Trade reading), then run `questionme trades webull-signin {name}` again.",
+        name=name,
+    )
+    if "x-signature" in output:
+        return " ".join(
+            [
+                tr(
+                    "Webull knows the app key but not the secret that came with it: the app "
+                    "secret is wrong, has a space in it, or belongs to an older key (Webull "
+                    "shows a secret only once, when the key is made; Reset Key makes a new "
+                    "pair)."
+                ),
+                again,
+            ]
+        )
+    if "x-timestamp" in output:
+        return tr(
+            "Webull refused the time on this computer: set the clock to update automatically "
+            "(System Settings, General, Date & Time), then sign in again."
+        )
+    if "Invalid credentials" in output or "UNAUTHORIZED" in output or "HTTP Status: 401" in output:
+        return " ".join(
+            [
+                tr(
+                    "Webull does not know this app key in its production (live) service, the "
+                    "one QuestionMe reads from. Most often: the key is a test (sandbox) key, "
+                    "which works only in Webull's sandbox; your API application is not approved "
+                    "yet (Webull says 1 to 2 business days), so there is no production key; "
+                    "the key was typed with a mistake; or Reset Key was pressed since it was "
+                    "stored, which stops the old key at once. Take the production key and "
+                    "secret from API Keys Management on Webull's developer site for your "
+                    "region (this source's region: {region}).",
+                    region=region,
+                ),
+                again,
+            ]
+        )
+    if "not registered" in output.lower() and "device" in output.lower():
+        return tr(
+            "Log in to the Webull mobile app with the account the API key belongs to, finish "
+            "its device registration, then run `questionme trades webull-signin {name}` again.",
+            name=name,
+        )
+    return None
+
+
 # --------------------------------------------------------------------------------------
 # Text parsing
 # --------------------------------------------------------------------------------------

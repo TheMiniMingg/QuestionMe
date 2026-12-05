@@ -87,6 +87,21 @@ questionme trades webull-signin webull   # approve the request in the Webull app
 questionme trades sync
 ```
 
+Or all in the Mac app, no terminal: Settings, Trade reading, **Where trades come from**: add
+one named `webull` of kind `webull_mcp`. **Webull app key** and **Webull app secret** then
+appear right below it: paste each (they go to the keychain and are never shown again), turn
+on **Read my trades**, then press **Sign in to Webull** and **Read trades now**.
+
+To type the key and secret again (a mistake, or a new key after **Reset Key**), paste them
+there again, or run `questionme trades keys webull`.
+
+If the sign-in says `401` and "Invalid credentials", Webull does not know the key in its
+production (live) service, which is the one QuestionMe reads. Most often the key is a test
+(sandbox) key, the API application is not approved yet (Webull says 1 to 2 business days,
+and there is no production key until then), the key was typed with a mistake, or **Reset
+Key** was pressed after it was stored. "x-signature is invalid" means the key is known but
+the secret is wrong. The sign-in prints these itself.
+
 The sign-in token lasts 15 days and renews when used; it is kept in QuestionMe's data folder
 (`trades/webull-token/`), which `forget` deletes. The server runs through `uvx`, so
 [uv](https://docs.astral.sh/uv/) must be installed. QuestionMe runs one checked version of

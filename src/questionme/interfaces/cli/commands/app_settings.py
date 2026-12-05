@@ -95,6 +95,8 @@ class Action:
     args: tuple[str, ...]
     help: str = ""
     confirm: str = ""
+    source_kind: str = ""
+    """Shown only once a trade source of this kind is added (``webull_mcp``)."""
 
 
 @dataclass(frozen=True)
@@ -302,7 +304,9 @@ DATA_KEYS: tuple[tuple[str, str, str], ...] = (
 
 def _secret_refs(base: Path | None) -> list[tuple[str, str]]:
     """Other keys your settings name, with where each is used: the GitHub token's own name,
-    MCP servers' keys and trade sources' keys (in settings order, each name once)."""
+    MCP servers' keys and file sources' keys (in settings order, each name once); a broker
+    connection's are under Trade reading."""
+    from questionme.brokers.settings import SECRET_LABELS
     from questionme.config.secrets import ENV_VARS
     from questionme.config.settings import load_settings
 
@@ -328,9 +332,42 @@ def _secret_refs(base: Path | None) -> list[tuple[str, str]]:
         for secret in [*server.env_secrets.values(), *server.header_secrets.values()]:
             add(secret, tr("Used by the MCP server {name}.", name=server.name))
     for source in trades.sources:
+        if source.kind in SECRET_LABELS:
+            continue  # asked for under Trade reading, beside its source (_trade_keys)
         for secret in (source.key_secret, source.secret_secret):
             add(secret, tr("Used by the trade source {name}.", name=source.name))
     return found
+
+
+def _trade_keys(base: Path | None) -> tuple[Item, ...]:
+    """Each broker connection's key and secret, under Trade reading next to its source:
+    pasted there, they go to the keychain and are never shown again."""
+    from questionme.brokers.settings import SECRET_LABELS
+    from questionme.config.settings import load_settings
+
+    try:
+        sources = load_settings(base).trade_settings().sources
+    except Exception:  # a broken [trades] section: its own items say so
+        return ()
+    out: list[Item] = []
+    seen: set[str] = set()
+    for source in sources:
+        labels = SECRET_LABELS.get(source.kind)
+        if not labels:
+            continue
+        for secret, label in zip((source.key_secret, source.secret_secret), labels, strict=True):
+            if not secret or not label or secret in seen:
+                continue
+            seen.add(secret)
+            note = tr(
+                "For {name}: kept in your keychain as {secret}, never shown again.",
+                name=source.name,
+                secret=secret,
+            )
+            out.append(
+                Item(f"secret.{secret}", "special", ("secret", secret), "secret", label, note)
+            )
+    return tuple(out)
 
 
 def _keys(base: Path | None) -> tuple[Item, ...]:
@@ -840,6 +877,7 @@ def catalog(base: Path | None = None) -> list[Group]:
                         _f("args", "lines", N_("Program arguments")),
                     ),
                 ),
+                *_trade_keys(base),
                 _s(
                     "trades.plans",
                     "records",
@@ -913,6 +951,16 @@ def catalog(base: Path | None = None) -> list[Group]:
             (
                 Action("trades-sync", N_("Read trades now"), ("trades", "sync")),
                 Action("trades-status", N_("Show trade reading"), ("trades", "status")),
+                Action(
+                    "trades-webull-signin",
+                    N_("Sign in to Webull"),
+                    ("trades", "webull-signin"),
+                    help=N_(
+                        "Once, after adding a Webull source and its key and secret: approve "
+                        "the request in the Webull app (it waits up to 5 minutes)."
+                    ),
+                    source_kind="webull_mcp",
+                ),
                 Action(
                     "trades-forget",
                     N_("Delete stored trades"),
@@ -1200,6 +1248,10 @@ def report(base: Path | None = None) -> dict[str, Any]:
     settings = load_settings(base)
     schedule = load_schedule_settings(base)
     offered = _offered(base)
+    try:
+        source_kinds = {s.kind for s in settings.trade_settings().sources}
+    except Exception:  # a broken [trades] section: its own items say so
+        source_kinds = set()
     groups = []
     for group in catalog(base):
         if group.private and not offered:
@@ -1231,6 +1283,7 @@ def report(base: Path | None = None) -> dict[str, Any]:
                         **({"confirm": tr(a.confirm)} if a.confirm else {}),
                     }
                     for a in group.actions
+                    if not a.source_kind or a.source_kind in source_kinds
                 ],
             }
         )
@@ -1381,7 +1434,7 @@ def _save_schedule(update: Callable[[dict[str, Any]], None], base: Path | None) 
 
 
 def _set_trade_sources(value: list[Any], base: Path | None) -> None:
-    from questionme.brokers.settings import TradeSourceConfig
+    from questionme.brokers.settings import DEFAULT_SECRET_NAMES, TradeSourceConfig
     from questionme.schemas import utcnow
 
     def update(data: dict[str, Any]) -> None:
@@ -1394,6 +1447,12 @@ def _set_trade_sources(value: list[Any], base: Path | None) -> None:
                 raise Refused(tr("Expected a list."))
             before = old.get(record.get("name"), {})
             merged = {**before, **{k: (None if v == "" else v) for k, v in record.items()}}
+            # The broker's own key names unless you named others, as `trades enable` does.
+            key_name, secret_name = DEFAULT_SECRET_NAMES.get(str(merged.get("kind")), (None, None))
+            if not merged.get("key_secret") and key_name:
+                merged["key_secret"] = key_name
+            if not merged.get("secret_secret") and secret_name:
+                merged["secret_secret"] = secret_name
             # Adding a source in the app is the user's agreement, as `trades enable` asks.
             if not merged.get("consented_at"):
                 merged["consented_at"] = now

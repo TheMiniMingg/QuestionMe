@@ -185,8 +185,9 @@ def enable_cmd(
         )
 
 
-def _offer_secrets(source: Any, *, interactive: bool) -> None:
-    """For an API source, ask for its key once (stored in the keychain) unless it is set."""
+def _offer_secrets(source: Any, *, interactive: bool, replace: bool = False) -> None:
+    """For an API source, ask for its key once (stored in the keychain) unless it is set;
+    with ``replace``, ask even then (a key typed wrong, or a new one)."""
     import sys
 
     from questionme.brokers.service import default_secrets
@@ -203,7 +204,7 @@ def _offer_secrets(source: Any, *, interactive: bool) -> None:
         if not secret_name or not label:
             continue
         label = tr(label)
-        if lookup(secret_name):
+        if lookup(secret_name) and not replace:
             typer.echo(labelled(label, tr("found ({name}).", name=secret_name)))
             continue
         if not (interactive and sys.stdin.isatty()):
@@ -225,6 +226,9 @@ def _offer_secrets(source: Any, *, interactive: bool) -> None:
             show_default=False,
         )
         if not value.strip():
+            if replace and lookup(secret_name):
+                typer.echo(labelled(label, tr("kept the stored one.")))
+                continue
             typer.echo(
                 labelled(
                     label,
@@ -319,12 +323,19 @@ def forget_cmd(
 
 @trades_app.command("webull-signin")
 def webull_signin_cmd(
-    name: Annotated[str, typer.Argument(help="The webull_mcp source to sign in for.")],
+    name: Annotated[
+        str | None,
+        typer.Argument(help="The webull_mcp source to sign in for (needed if you have several)."),
+    ] = None,
 ) -> None:
     """Sign in to Webull once for a webull_mcp source (you approve it in the Webull app)."""
     import subprocess
 
-    from questionme.brokers.adapters.webull_mcp import signin_command, token_dir
+    from questionme.brokers.adapters.webull_mcp import (
+        signin_command,
+        signin_failure_hint,
+        token_dir,
+    )
     from questionme.brokers.service import (
         TradesDisabledError,
         default_secrets,
@@ -334,6 +345,21 @@ def webull_signin_cmd(
     from questionme.brokers.store import trades_dir
 
     trade = load_trade_settings()
+    if name is None:
+        # The app's "Sign in to Webull" names no source: the one there is.
+        webull = [s.name for s in trade.sources if s.kind == "webull_mcp"]
+        if len(webull) != 1:
+            _fail(
+                tr("Add a webull_mcp source first.")
+                if not webull
+                else tr(
+                    "Name the Webull source to sign in for: {names}.",
+                    names=list_sep().join(webull),
+                ),
+                2,
+            )
+            return
+        name = webull[0]
     try:
         cfg = require_enabled(trade, name)
     except TradesDisabledError as exc:
@@ -374,8 +400,18 @@ def webull_signin_cmd(
             minutes=5,
         )
     )
+    said: list[str] = []
     try:
-        code = subprocess.run(argv, env=env, cwd=folder, check=False).returncode  # noqa: S603
+        # What it prints is shown as it comes and kept, to explain a failure (a 401).
+        process = subprocess.Popen(  # noqa: S603
+            argv,
+            env={**env, "PYTHONUNBUFFERED": "1"},
+            cwd=folder,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        )
     except OSError as exc:
         _fail(
             tr(
@@ -386,14 +422,46 @@ def webull_signin_cmd(
             2,
         )
         return
-    if code == 0:
+    assert process.stdout is not None
+    for line in process.stdout:
+        typer.echo(line.rstrip("\n"))
+        said = [*said[-199:], line]
+    code = process.wait()
+    output = "".join(said)
+    if code == 0 and "[FAIL]" not in output:
         typer.echo(
             tr(
                 "Signed in. Read your trades with `questionme trades sync --source {name}`.",
                 name=name,
             )
         )
-    raise typer.Exit(code)
+        raise typer.Exit(0)
+    hint = signin_failure_hint(output, name=name, region=cfg.region)
+    if hint:
+        typer.echo("")
+        typer.echo(hint, err=True)
+    raise typer.Exit(code or 1)
+
+
+@trades_app.command("keys")
+def keys_cmd(
+    name: Annotated[str, typer.Argument(help="The source whose key and secret to store.")],
+) -> None:
+    """Type a source's key and secret again (Webull, Alpaca, IBKR); they replace the stored
+    ones in the keychain. The source stays as it is."""
+    import sys
+
+    from questionme.brokers.service import load_trade_settings
+
+    trade = load_trade_settings()
+    cfg = next((s for s in trade.sources if s.name == name), None)
+    if cfg is None or not (cfg.key_secret or cfg.secret_secret):
+        _fail(tr("{name} is not a source with a key.", name=name), 2)
+        return
+    if not sys.stdin.isatty():
+        _fail(tr("Run it in a terminal: it asks for the key, hidden as you type."), 2)
+        return
+    _offer_secrets(cfg, interactive=True, replace=True)
 
 
 @trades_app.command("status")
