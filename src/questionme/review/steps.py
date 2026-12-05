@@ -1277,22 +1277,24 @@ class ToolInvestigator:
             return plan
         offered = list(dict.fromkeys(name for _, _, found in offers for name in found))
         self._offered[hypothesis.id] = set(offered)
-        lines = [
-            f"- call {n} ({clean(call.why, 200) or 'no reason given'}): " + ", ".join(found)
-            for n, call, found in offers
-        ]
+        lines = [f"- call {n}: " + ", ".join(found) for n, _, found in offers]
         catalog = tool_listing(
             [s for s in self.toolbox.catalog(schemas_for=set(offered)) if s.name in offered]
         )
-        again_prompt = (
-            f"{prompt}\n\nYour first plan wrote code where a tested calculation may compute "
-            "the same thing:\n"
-            + "\n".join(lines)
-            + "\nTheir input schemas:\n"
-            + catalog
-            + "\nPlan again. Where one of them computes what the code would, call it with "
-            'tool "calc" instead. Keep a "code" call only where none does, and say in its '
-            '"why" which of them you ruled out and why.'
+        first = [c.model_dump(exclude_none=True) for c in plan.calls[: self.max_calls]]
+        again_prompt = "\n\n".join(
+            [
+                prompt,
+                "Your first plan:\n"
+                + quote_json(first, source="your first plan (model-written)", limit=24_000),
+                "It wrote code where a tested calculation may compute the same thing:\n"
+                + "\n".join(lines)
+                + "\nTheir input schemas:\n"
+                + catalog,
+                "Plan again. Where one of them computes what the code would, call it with tool "
+                '"calc" instead. Keep a "code" call only where none does, and say in its "why" '
+                "which of them you ruled out and why. Keep the other calls you still need.",
+            ]
         )
         try:
             again = await self.client.structured(
@@ -1779,7 +1781,7 @@ class ModelAsker:
             {
                 "calc_ref": ref,
                 "function": r.function,
-                "model_written": r.origin is CodeOrigin.MODEL_WRITTEN,
+                "computed_ad_hoc": r.origin is CodeOrigin.MODEL_WRITTEN,
                 "output_keys": sorted((r.outputs or {}).keys()),
             }
             for ref, r in results.items()

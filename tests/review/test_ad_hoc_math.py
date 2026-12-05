@@ -193,8 +193,10 @@ def test_code_a_tested_calculation_covers_is_planned_again_with_it_in_view() -> 
     h = hypothesis()
     evidence = asyncio.run(inv.investigate(context(), h))
     first_prompt, again = rec.prompts["investigate"]
-    assert "Your first plan wrote code" not in first_prompt
-    assert "- call 1 (max drawdown of the equity curve): risk.drawdown" in again
+    assert "Your first plan" not in first_prompt
+    assert "- call 1: risk.drawdown" in again
+    assert "Your first plan:" in again
+    assert "max drawdown of the equity curve" in again
     assert '"name": "risk.drawdown"' in again
     assert '"input_schema"' in again
     # The tested function ran; the code did not.
