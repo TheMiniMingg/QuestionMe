@@ -246,7 +246,7 @@ final class LanguageTests: XCTestCase {
         func chinese(_ text: String) -> Bool {
             han.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
         }
-        for (key, _) in ZH {
+        for (key, zh) in ZH {
             L10n.lang = .en
             let first = tr(key)
             L10n.lang = .zhCN
@@ -255,7 +255,7 @@ final class LanguageTests: XCTestCase {
             let again = tr(key)
             XCTAssertEqual(first, again, key)
             XCTAssertEqual(again, key, key)
-            XCTAssertTrue(chinese(middle) || key == middle, key)
+            XCTAssertEqual(middle, zh, key)
             XCTAssertFalse(chinese(again) && !chinese(key), key)
         }
     }

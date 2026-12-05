@@ -132,6 +132,19 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - name: TEMPORARY print screens for the docs
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/screens" || exit 0
+          for f in en-window-watching en-window-settings en-lights en-add-sheet en-setup-2-model zh-CN-window-watching zh-CN-window-settings zh-CN-setup-2-model en-window-new en-menu zh-CN-lights roundtrip-watching-2-zh roundtrip-watching-3-en roundtrip-settings-2-zh roundtrip-settings-3-en; do
+            [ -f "$f.png" ] || continue
+            echo "==BEGIN $f=="; base64 -b 76 -i "$f.png"; echo "==END $f=="
+          done
+          for f in en-settings-whole-page zh-CN-settings-whole-page; do
+            [ -f "$f.png" ] || continue
+            sips -s format jpeg -s formatOptions 55 "$f.png" --out "/tmp/$f.jpg" >/dev/null
+            echo "==BEGIN $f.jpg=="; base64 -b 76 -i "/tmp/$f.jpg"; echo "==END $f.jpg=="
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg
