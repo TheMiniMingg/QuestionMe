@@ -13,9 +13,7 @@ running on your own computer.
 
 **Mac app, no terminal (macOS 13 or later).** Download
 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg),
-drag QuestionMe into Applications and open it. (Until version 0.4.0 is released, that
-download is the 0.3.0 app, which has a separate settings window instead of the one window
-described here.) The app installs QuestionMe, walks you
+drag QuestionMe into Applications and open it. The app installs QuestionMe, walks you
 through setup in a window, shows your questions and whether QuestionMe is running, lets you
 point it at a folder, repository or web page, and keeps every setting on one page (see
 [The Mac app](#the-mac-app)). The app is not signed by
@@ -34,6 +32,10 @@ Windows (through WSL) and other ways to install are under
 [More install options](#more-install-options).
 
 ## What it does
+
+QuestionMe in 30 seconds (sound on; the reviews shown are of its bundled example projects):
+
+https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
 
 - **Asks before you hit the problem.** It looks for blind spots, hidden assumptions,
   contradictions, failure modes and unknowns that matter, in trades, theses, backtests,
@@ -247,8 +249,8 @@ then paste the same line into the Ubuntu window.
 `questionme setup`:
 
 ```sh
-uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.3.0
-pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.3.0
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.0
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.0
 ```
 
 Use `v0.1.2` or later with Claude: earlier versions send review steps a schema the
@@ -621,11 +623,15 @@ MIT
 
 QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你还没有想到的问题，赶在这些漏洞变成真正的麻烦之前。它只提问，不替你做决定：从不下单，不修改你的代码或数据，也不会执行它读到的内容里夹带的指令。
 
+30 秒了解 QuestionMe（英文，请打开声音；片中的评审来自它自带的示例项目）：
+
+https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
+
 ### 安装
 
 有两种安装方式，装好的是同一个 QuestionMe。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。
 
-**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。（0.4.0 版发布之前，这个下载还是 0.3.0 版的应用，它的设置在单独的窗口里，和这里说的单窗口不一样。）应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题和 QuestionMe 是否在运行，让你把它指向一个文件夹、仓库或网页，所有设置都在同一页上（见 [Mac 应用](#mac-应用)）。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
+**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题和 QuestionMe 是否在运行，让你把它指向一个文件夹、仓库或网页，所有设置都在同一页上（见 [Mac 应用](#mac-应用)）。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
 
 <img src="docs/images/mac-app/setup-model-zh.png" alt="设置第 2 步：模型服务商、模型和 API 密钥" width="560">
 
