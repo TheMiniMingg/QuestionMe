@@ -134,6 +134,19 @@ jobs:
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
       - name: The real window at three sizes, light and dark, checked for parts out of reach
         run: build/QuestionMe.app/Contents/MacOS/QuestionMe --window-pictures "$RUNNER_TEMP/screens/real"
+      # TEMPORARY (Help PR review): print a few Help pictures into the log. Removed before merge.
+      - name: TEMP Help pictures as text
+        if: always()
+        run: |
+          s="$RUNNER_TEMP/screens"; out="$RUNNER_TEMP/peek"; mkdir -p "$out"
+          crop() { sips -c "$2" "$(sips -g pixelWidth "$s/$1" | awk '/pixelWidth/{print $2}')" --cropOffset 0 0 "$s/$1" --out "$out/c-$1" >/dev/null; }
+          for f in real/real-help-1180x820.png real/real-help-900x600-dark.png en-help-sheet.png zh-window-help.png; do
+            cp "$s/$f" "$out/c-$(basename $f)"; done
+          crop en-help-search.png 2400; crop en-help-manual-3.png 3600; crop zh-help-manual-3.png 3600; crop zh-help-manual-1.png 3000
+          for f in "$out"/c-*.png; do
+            sips -s format jpeg -s formatOptions 55 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====BEGIN $(basename "${f%.png}.jpg")"; base64 -i "${f%.png}.jpg" | fold -w 2000; echo "=====END"
+          done
       # Not on a release: its disk image must not wait on the README's pictures.
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6
         if: env.TAG == ''
