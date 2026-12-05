@@ -193,7 +193,10 @@ class FreeDataBase:
         excerpt: str | None = None,
         text: str | None = None,
         media_type: str = "application/json",
+        newest: str | date | None = None,
     ) -> FetchedItem:
+        """``newest``: the date of the newest row of a dated series (see
+        :attr:`SourceRef.newest_observation`); an unreadable date is left out."""
         item = FetchedItem(
             source=SourceRef(
                 kind=SourceKind.FREE_DATA,
@@ -202,6 +205,7 @@ class FreeDataBase:
                 excerpt=clean_text(excerpt, 4000) if excerpt else None,
                 content_hash=content_digest(text if text is not None else data),
                 as_of=as_of,
+                newest_observation=_as_date(newest),
                 untrusted=True,
             ),
             media_type=media_type,
@@ -216,3 +220,12 @@ class FreeDataBase:
                     f"{self.service}: {locator}: the response echoed a credential; dropped"
                 )
         return item
+
+
+def _as_date(value: str | date | None) -> date | None:
+    if value is None or isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None

@@ -12,7 +12,7 @@ import json
 import logging
 import re
 from collections.abc import Callable, Collection, Sequence
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
@@ -382,6 +382,20 @@ def age_text(delta: timedelta) -> str:
     return f"{days} days" + (f" {rest} h" if rest else "")
 
 
+def _dated_at_the_read(src: SourceRef) -> bool:
+    """A series cited as of the read (today's values, no publish time): its ``as_of`` is the
+    read itself, so an age from it would always read as fresh."""
+    return (
+        src.newest_observation is not None
+        and src.as_of is not None
+        and abs(src.retrieved_at - src.as_of) <= timedelta(minutes=5)
+    )
+
+
+def _start_of(day: date) -> datetime:
+    return datetime.combine(day, time(), UTC)
+
+
 def evidence_block(
     evidence: Sequence[Evidence], limit_chars: int = 2500, *, seen: set[str] | None = None
 ) -> str:
@@ -406,10 +420,26 @@ def evidence_block(
             ages = {
                 src.locator: age_text(src.retrieved_at - src.as_of)
                 for src in ev.sources
-                if src.as_of is not None and src.retrieved_at >= src.as_of
+                if src.as_of is not None
+                and src.retrieved_at >= src.as_of
+                and not _dated_at_the_read(src)
             }
             if ages:
                 head["age_when_read"] = ages
+        # A series served as today's values is dated at the read, so its age says nothing:
+        # its newest row is what shows a series that stalled or was discontinued.
+        rows = {
+            src.locator: src.newest_observation
+            for src in ev.sources
+            if src.newest_observation is not None
+        }
+        if rows:
+            head["newest_row"] = {loc: day.isoformat() for loc, day in rows.items()}
+            head["newest_row_age_when_read"] = {
+                src.locator: age_text(max(src.retrieved_at - _start_of(day), timedelta(0)))
+                for src in ev.sources
+                if (day := src.newest_observation) is not None
+            }
         repeats = [
             src.locator
             for src in ev.sources

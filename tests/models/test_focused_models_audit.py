@@ -349,7 +349,62 @@ def test_a_claude_stream_that_keeps_dropping_is_a_costed_transport_failure(
         # The request reached the API and may have been billed: its worst case counts.
         assert err.value.cost is not None
         assert err.value.cost.cost_is_estimate
-        assert store.cost_records.count() == 1
+        # The two earlier tries dropped part-way too: each may have been billed.
+        assert store.cost_records.count() == 3
+
+
+def _costed(provider: AnthropicProvider) -> tuple[ModelClient, Store]:
+    settings = Settings(
+        default_model=ModelChoice(provider=ProviderKind.ANTHROPIC, model="claude-opus-5-5"),
+        spend=SpendCaps(monthly_usd=None),
+    )
+    store = Store.open()
+    return ModelClient(store, settings, {ProviderKind.ANTHROPIC: provider}), store
+
+
+def test_a_retried_claude_stream_records_an_estimate_for_the_try_that_failed(
+    no_pause: list[float],
+) -> None:
+    """A stream that failed part-way had started answering, so it may have been billed:
+    it used to leave no cost record once a retry succeeded."""
+    replies = iter([dropped(), stream_error("overloaded_error"), anthropic_sse('{"answer": "a"}')])
+    http, seen = mock_http(lambda r: next(replies))
+    provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=2, http_client=http)
+    client, store = _costed(provider)
+    with store:
+        asyncio.run(client.ask("review", "hi"))
+        assert len(seen) == 3
+        records = sorted(store.cost_records.find(), key=lambda r: r.cost_is_estimate)
+        assert [r.cost_is_estimate for r in records] == [False, True, True]
+
+
+def test_a_claude_stream_that_keeps_failing_records_every_try(no_pause: list[float]) -> None:
+    http, seen = mock_http(lambda r: stream_error("overloaded_error"))
+    provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=2, http_client=http)
+    client, store = _costed(provider)
+    with store, pytest.raises(ModelError) as err:
+        asyncio.run(client.ask("review", "hi"))
+    assert not isinstance(err.value, ModelTransportError)
+    assert len(seen) == 3
+    with Store.open() as again:
+        assert again.cost_records.count() == 3
+        assert all(r.cost_is_estimate for r in again.cost_records.find())
+
+
+def test_a_refused_claude_request_records_no_cost(no_pause: list[float]) -> None:
+    """An error before the stream starts (a 400) was not billed."""
+    http, _ = mock_http(
+        lambda r: httpx2.Response(
+            400,
+            json={"type": "error", "error": {"type": "invalid_request_error", "message": "no"}},
+        )
+    )
+    provider = AnthropicProvider(SecretStr(FAKE_ANTHROPIC_KEY), max_retries=0, http_client=http)
+    client, store = _costed(provider)
+    with store, pytest.raises(ModelError):
+        asyncio.run(client.ask("review", "hi"))
+    with Store.open() as again:
+        assert again.cost_records.count() == 0
 
 
 @pytest.mark.parametrize(

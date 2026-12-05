@@ -58,6 +58,35 @@ def test_evidence_says_how_old_its_data_was_when_read() -> None:
     assert saved.isoformat() in text
 
 
+def test_a_series_cited_as_of_the_read_is_aged_by_its_newest_row() -> None:
+    """Keyless FRED, BLS and FINRA short interest serve today's values with no publish
+    time, so they are cited as of the read: an age from that would always say 0 min, and a
+    series that stopped updating would read as fresh. Its newest row dates it instead."""
+    t = factories.target()
+    ev = Evidence(
+        id=Evidence.make_id(),
+        target_id=t.id,
+        summary="Read a fake series.",
+        status=EvidenceStatus.UNCHECKED,
+        sources=[
+            SourceRef(
+                kind=SourceKind.FREE_DATA,
+                locator="fred:QMTEST",
+                excerpt="2024-01-01=1.5",
+                as_of=MOMENT,
+                newest_observation=(MOMENT - timedelta(days=400)).date(),
+                retrieved_at=MOMENT,
+            )
+        ],
+    )
+    text = evidence_block([ev])
+    assert '"age_when_read"' not in text.replace('"newest_row_age_when_read"', "")
+    assert '"newest_row": {"fred:QMTEST": "' in text
+    assert '"newest_row_age_when_read": {"fred:QMTEST": "400 days' in text
+    for system in (prompts.HYPOTHESIZE, prompts.EVALUATE, prompts.ASK):
+        assert "newest_row" in system
+
+
 def test_every_step_that_weighs_evidence_is_told_old_data_is_not_the_present() -> None:
     for system in (prompts.HYPOTHESIZE, prompts.INVESTIGATE, prompts.EVALUATE, prompts.ASK):
         assert "age_when_read" in system

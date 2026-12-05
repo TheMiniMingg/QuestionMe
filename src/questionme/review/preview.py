@@ -34,12 +34,23 @@ if TYPE_CHECKING:
     from questionme.config.settings import Settings
     from questionme.store import Store
 
+#: Model calls one review makes (low, high). A replay of a review of a trading research
+#: site with every pack (2026-12-04) made 73 calls and read about 470,000 tokens.
+REVIEW_CALLS = (40, 80)
+#: Tokens each call writes as thinking before its answer, on average: measured on Claude
+#: Opus 5.5's exam run, which cannot turn thinking off (exams/cost.py). The replay above had
+#: a person answering each step, so its 10,000 to 30,000 written tokens hold no thinking.
+THINKING_PER_CALL = 2_700
 #: Typical tokens one review reads and writes: (in low, in high, out low, out high), the
-#: range in docs/costs.md. A replay of a Mingstreet review with every pack (2026-12-04) made
-#: 73 model calls and read about 470,000 tokens. Depth only changes how many questions are
-#: shown (review/attention.py), not what the review reads or asks a model, so every depth
-#: has the same range.
-_TYPICAL = (150_000, 500_000, 10_000, 30_000)
+#: range in docs/costs.md: the answers the replay measured plus each call's thinking. Depth
+#: only changes how many questions are shown (review/attention.py), not what the review
+#: reads or asks a model, so every depth has the same range.
+_TYPICAL = (
+    150_000,
+    500_000,
+    10_000 + REVIEW_CALLS[0] * THINKING_PER_CALL,
+    30_000 + REVIEW_CALLS[1] * THINKING_PER_CALL,
+)
 TYPICAL_TOKENS: dict[ReviewDepth, tuple[int, int, int, int]] = dict.fromkeys(ReviewDepth, _TYPICAL)
 #: Finished reviews of the same depth needed before their real costs replace the estimate.
 MIN_HISTORY = 3
@@ -70,6 +81,11 @@ class Preview:
     month_cap: Decimal | None = None
     notes: list[str] = field(default_factory=list)
 
+    @property
+    def reaches_cap(self) -> bool:
+        """Even the low estimate is at the cap: the review will likely stop there."""
+        return self.cap > 0 and self.cost_low >= self.cap
+
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
             "target": self.target_name,
@@ -84,6 +100,7 @@ class Preview:
             "estimated_cost_usd": f"{self.cost_low}-{self.cost_high}",
             "estimate_basis": self.cost_basis,
             "review_cap_usd": str(self.cap),
+            "likely_stops_at_cap": self.reaches_cap,
         }
         if not self.scope.empty:
             out["scope"] = self.scope.model_dump(mode="json", exclude_defaults=True)
@@ -153,13 +170,21 @@ class Preview:
                 )
             )
         out.append("  " + tr("model: {models}", models=list_sep().join(self.models)))
-        cost = tr(
-            "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}",
-            low=self.cost_low,
-            high=self.cost_high,
-            basis=self.cost_basis,
-            cap=self.cap,
-        )
+        if self.reaches_cap:
+            cost = tr(
+                "estimated cost: more than this review's ${cap} cap ({basis}), so it will "
+                "likely stop at ${cap} with some concerns left unchecked",
+                basis=self.cost_basis,
+                cap=self.cap,
+            )
+        else:
+            cost = tr(
+                "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}",
+                low=self.cost_low,
+                high=self.cost_high,
+                basis=self.cost_basis,
+                cap=self.cap,
+            )
         if self.month_cap is not None and self.month_spent is not None:
             cost += tr(
                 "; ${spent} of ${cap} spent this month",

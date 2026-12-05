@@ -445,3 +445,25 @@ def test_refused_engine_lookup_is_raised_not_hidden() -> None:
 
     with pytest.raises(AccessDeniedError):
         asyncio.run(resolve_read_plan("mingstreet:engine/fake-engine", refuse))
+
+
+@pytest.mark.parametrize(
+    "locator",
+    [
+        "mingstreet:top_pick/FAKEABCD",
+        "mingstreet:position/FAKEA",
+        "mingstreet:stock/FAKE.B",
+        "mingstreet:feature/bottom-tracker",
+    ],
+)
+def test_every_read_plan_call_is_within_the_real_servers_argument_limits(locator: str) -> None:
+    """The live server refuses an argument past its limits (a symbol too long, a ``since``
+    with microseconds). The fake servers do not check them, so the plans are checked
+    against the limits the server declares."""
+    from questionme.connectors.mcp_client import parse_mcp_locator
+    from schedule_fakes import TOOL_INPUTS, check_arguments
+
+    for call in read_plan(locator):
+        parsed = parse_mcp_locator(call)
+        assert parsed.tool in TOOL_INPUTS or not parsed.arguments, call
+        check_arguments(str(parsed.tool), dict(parsed.arguments or {}))

@@ -14,7 +14,7 @@ from datetime import date, time
 from decimal import Decimal
 from pathlib import Path
 
-from pydantic import Field, ValidationError, field_validator
+from pydantic import Field, ValidationError, ValidationInfo, field_validator
 
 from questionme.config.paths import data_dir, ensure_outside_git
 from questionme.config.secrets import looks_like_secret
@@ -67,6 +67,10 @@ def _one_of(allowed: tuple[str, ...]) -> Callable[[list[str]], list[str]]:
     return check
 
 
+#: Validation context for settings read back from the file (see ``DigestSettings``).
+SAVED = "saved"
+
+
 class DigestSettings(QMModel):
     at: str = Field(default="08:45", pattern=_HHMM)
     """Time (ET) on trading days: after Mingstreet's evening build and morning audit, before
@@ -77,8 +81,14 @@ class DigestSettings(QMModel):
 
     @field_validator("copy_to")
     @classmethod
-    def _outside_git(cls, value: Path | None) -> Path | None:
-        return ensure_outside_git(value, N_("digest folder")) if value is not None else None
+    def _outside_git(cls, value: Path | None, info: ValidationInfo) -> Path | None:
+        if value is None:
+            return None
+        if isinstance(info.context, dict) and info.context.get(SAVED):
+            # Read from the settings file: checked again at each copy, so a folder that
+            # later became part of a git tree stops the copy only, not every scheduled job.
+            return value
+        return ensure_outside_git(value, N_("digest folder"))
 
 
 class NotificationSettings(QMModel):
@@ -184,7 +194,7 @@ def load_schedule_settings(base: Path | None = None) -> ScheduleSettings:
     except FileNotFoundError:
         return ScheduleSettings()
     try:
-        return ScheduleSettings.model_validate_json(raw)
+        return ScheduleSettings.model_validate_json(raw, context={SAVED: True})
     except ValidationError as exc:
         raise ScheduleSettingsError(
             tr("{path} is not valid schedule settings:", path=path) + f"\n{exc}"

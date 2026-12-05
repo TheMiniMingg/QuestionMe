@@ -357,6 +357,22 @@ def _remember(base: Path | None, repo: Path, digest: str) -> None:
     _write_json(path, dict(seen))
 
 
+def _paused(base: Path | None) -> bool:
+    """Whether ``questionme pause`` is in force (never creates the database to find out)."""
+    from questionme.config.paths import db_path
+    from questionme.schedule.pause import paused_now
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    if not db_path(base).exists():
+        return False
+    try:
+        with Store.open(base) as store:
+            return paused_now(store, utcnow()) is not None
+    except Exception:  # a hook must never stop Claude because the database is busy
+        return False
+
+
 def on_stop(
     event: dict[str, Any], settings: ClaudeHookSettings, *, base: Path | None = None
 ) -> dict[str, str] | None:
@@ -371,6 +387,8 @@ def on_stop(
     folder = Path(cwd)
     if not folder.is_dir():
         return None
+    if _paused(base):
+        return None  # `questionme pause` quiets this too: it would start a review at once
     change = find_change(folder, settings)
     if change is None:
         return None

@@ -71,9 +71,15 @@ providers' own pages on 2026-12-04 and change; check
 Assumptions:
 
 * A review makes about 40 to 80 model calls, reading 150,000 to 500,000 tokens in all and
-  writing 10,000 to 30,000. A large trading system reviewed with every pack is near the top;
-  a small target with few concerns is near the bottom. Depth (`--depth quick` or `deep`) changes
-  how many questions you see, not this.
+  writing 10,000 to 30,000 tokens of answers. A large trading system reviewed with every
+  pack is near the top; a small target with few concerns is near the bottom. Depth
+  (`--depth quick` or `deep`) changes how many questions you see, not this.
+* Each call also thinks before it answers, and thinking is billed as output. The measured
+  review above had a person answering, so it holds none. Claude Opus 5.5 cannot turn
+  thinking off and wrote about 2,700 tokens a call on its exam run, so the estimates count
+  2,700 more output tokens per call: about 120,000 to 250,000 written tokens a review in all.
+  This has not been measured on a real review yet, and the other rows assume the same
+  thinking at their prices; a model that thinks less costs less.
 * A busy decision source produces about 15 to 50 scheduled reviews a month; 30 is the
   middle guess. With only targets you watch, count one quick review per change and one deep
   review per target each Saturday.
@@ -87,17 +93,18 @@ Assumptions:
 
 | Review model (price per million tokens in / out) | One review | A month on the default schedule | Exams, once (none if results ship for the model) |
 | --- | --- | --- | --- |
-| Claude Opus 5.5 ($4 / $20) | $0.80 to $2.60 (scheduled ones stop at $1, yours at $2) | about $30 (range $15 to $50) | $24.85 (measured) |
-| Claude Sonnet 5.5 ($2 / $10) | $0.40 to $1.30 (scheduled ones stop at $1) | about $25 (range $6 to $50) | about $12.50 |
-| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.02 to $0.07 | about $1.50 | about $0.65 |
-| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.06 to $0.19 | about $4 (range $1 to $10) | about $1.50 |
+| Claude Opus 5.5 ($4 / $20) | $3 to $7, so scheduled ones stop at $1 and yours at $2 | about $30 (range $15 to $50) | $24.85 (measured) |
+| Claude Sonnet 5.5 ($2 / $10) | $1.50 to $3.50, so scheduled ones stop at $1 and yours at $2 | about $30 (range $15 to $50) | about $12.50 |
+| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.07 to $0.17 | about $4 (range $1 to $9) | about $0.65 |
+| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.19 to $0.45 | about $10 (range $3 to $23) | about $1.50 |
 
 The top of the Opus and Sonnet ranges is the default $50 monthly cap, not a forecast. On top
 of the schedule, count up to $2 for each review you start yourself and up to $1 for each
 pull request the PR check reads.
 
-**On Opus 5.5 most scheduled reviews will reach their $1 budget.** A review that reaches
-its budget stops investigating and still writes its questions (a fifth of the budget is
+**On Opus 5.5 and Sonnet 5.5, expect reviews to reach their budget: $1 for scheduled ones,
+$2 for yours.** A review that reaches its budget stops investigating and still writes its
+questions (a fifth of the budget is
 kept for that), so you get questions, but some concerns may go unchecked.
 `questionme caps` counts the reviews of the last 30 days that a limit stopped early, and
 why. To let them finish, either give them more
@@ -177,11 +184,12 @@ From the lightest to the most complete:
 
 | To | Run |
 | --- | --- |
-| Pause every scheduled job and review, until you resume | `questionme pause` |
+| Pause every scheduled job and review, and the Claude Code hook, until you resume | `questionme pause` |
 | Pause for a while, then resume by itself | `questionme pause --days 7` (or `--hours 12`) |
 | Also stop the scheduled reviews running right now | `questionme pause --stop-running` |
 | Start again | `questionme resume` |
 | Stop one job | `"enabled": {"<job>": false}` in `schedule.json` |
+| Stop Claude Code asking for a review after engine changes (a pause quiets it too) | `questionme hook off` |
 | Remove the background scheduler | `questionme schedule uninstall` |
 | Stop the automatic backups | `questionme backup unschedule` |
 | Stop the PR check | on GitHub, the checked repository's **Actions** tab, workflow **questionme**, **Disable workflow** (or delete `.github/workflows/questionme.yml`) |

@@ -114,6 +114,13 @@ class ModelCall:
 
     response: ModelResponse
     cost: CostRecord
+    earlier_tries: tuple[CostRecord, ...] = ()
+    """Estimated records for tries of this call that failed part-way and were retried."""
+
+    @property
+    def total_cost_usd(self) -> Decimal:
+        """This call's cost with the earlier tries that may have been billed too."""
+        return self.cost.cost_usd + sum((r.cost_usd for r in self.earlier_tries), Decimal(0))
 
     @property
     def cost_line(self) -> str:
@@ -342,14 +349,26 @@ class ModelClient:
                 # case is recorded as an estimate and still counts against the caps.
                 exc.cost = self._failed_call_record(impl, request, price, started)
                 self._store.cost_records.add(exc.cost)
+                exc.earlier_tries = self._record_failed_attempts(
+                    impl, request, price, started, exc.failed_attempts
+                )
+                raise
+            except ModelError as exc:
+                # A stream that failed part-way was answered, at least in part: billed too.
+                exc.earlier_tries = self._record_failed_attempts(
+                    impl, request, price, started, exc.failed_attempts
+                )
                 raise
             record = self._cost_record(impl, request, response, base_url)
             self._store.cost_records.add(record)
+            earlier = self._record_failed_attempts(
+                impl, request, price, started, response.failed_attempts
+            )
         finally:
             # Released only after the spend is recorded, so a concurrent check never sees
             # it as neither reserved nor recorded.
             self._ledger.release(token)
-        call = ModelCall(response=response, cost=record)
+        call = ModelCall(response=response, cost=record, earlier_tries=earlier)
         log.info("model call: %s", call.cost_line)
         return call
 
@@ -482,6 +501,22 @@ class ModelClient:
         if review is not None:
             return review.budget.max_cost_usd
         return self._settings.spend.per_review_usd
+
+    def _record_failed_attempts(
+        self,
+        impl: ModelProvider,
+        request: ModelRequest,
+        price: PriceEntry,
+        started: float,
+        count: int,
+    ) -> tuple[CostRecord, ...]:
+        """An estimated record (the worst case) for each try that failed part-way."""
+        records = tuple(
+            self._failed_call_record(impl, request, price, started) for _ in range(count)
+        )
+        for record in records:
+            self._store.cost_records.add(record)
+        return records
 
     def _failed_call_record(
         self, impl: ModelProvider, request: ModelRequest, price: PriceEntry, started: float

@@ -5,12 +5,16 @@ Generated data only; tickers start with FAKE-like names and nothing here is real
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl
+
+import jsonschema
 
 from questionme.connectors.base import ConnectorError, FetchedItem
+from questionme.connectors.mcp_client import parse_mcp_locator
 from questionme.schemas import (
     Actor,
     ActorKind,
@@ -29,6 +33,27 @@ import factories
 
 AS_OF = "2026-12-03T16:10:00.000Z"
 
+#: The live server's input limits for the tools QuestionMe calls with arguments.
+TOOL_INPUTS: dict[str, Any] = {
+    k: v
+    for k, v in json.loads(
+        (Path(__file__).parent / "fixtures" / "mingstreet" / "tool_inputs.json").read_text()
+    ).items()
+    if not k.startswith("_")
+}
+
+
+def check_arguments(tool: str, args: dict[str, Any]) -> None:
+    """Refuse arguments the real Mingstreet server refuses (its ``INVALID_INPUT``)."""
+    schema = TOOL_INPUTS.get(tool)
+    if schema is None:
+        return
+    try:
+        jsonschema.validate(args, schema)
+    except jsonschema.ValidationError as exc:
+        path = ".".join(str(p) for p in exc.absolute_path) or "arguments"
+        raise ConnectorError(f"INVALID_INPUT {path!r}: {exc.message}") from None
+
 
 class FakeSource:
     """Answers ``mcp:mingstreet/<tool>?...`` locators from per-tool handlers."""
@@ -45,10 +70,10 @@ class FakeSource:
 
     async def __call__(self, locator: str) -> FetchedItem:
         assert locator.startswith("mcp:mingstreet/"), locator
-        rest = locator[len("mcp:mingstreet/") :]
-        tool, _, query = rest.partition("?")
-        args = dict(parse_qsl(query))
+        parsed = parse_mcp_locator(locator)
+        tool, args = str(parsed.tool), dict(parsed.arguments or {})
         self.calls.append((tool, args))
+        check_arguments(tool, args)
         handler = self.handlers.get(tool)
         if handler is None:
             raise ConnectorError(f"fake has no {tool}")

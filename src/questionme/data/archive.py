@@ -6,6 +6,8 @@ are never included: they live in the keychain or environment, not in the data fo
 one sign-in kept in the data folder, a broker's, is in ``trades/`` with the broker trades
 you imported, and that folder is never archived: trade data stays in the data folder
 (``questionme trades forget`` must leave no copy behind), and the broker can be read again.
+The fill lists and calculation inputs the trade check keeps as evidence for its questions
+are cleared in the archive's copy too, as ``forget`` clears them.
 
 Export reads the database through its own read-only connection inside one transaction, so
 the copy is consistent even while the MCP server or scheduler is writing. Import adds what
@@ -142,15 +144,35 @@ def _read_tables(db: Path) -> Iterator[tuple[TableSpec[Any], list[str]]]:
             raise ArchiveError(
                 f"the database was written by a newer QuestionMe (schema v{version}); upgrade first"
             )
-        conn.execute("BEGIN")
-        for spec in SPECS:
-            rows = conn.execute(
-                f"SELECT body FROM {spec.table} ORDER BY created_at, id"  # noqa: S608
-            ).fetchall()
-            yield spec, [r[0] for r in rows]
-        conn.execute("COMMIT")
+        # One consistent copy in memory, with the trade check's fill lists and calculation
+        # inputs taken out, as `questionme trades forget` takes them out of the database.
+        copy = sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
+        try:
+            conn.backup(copy)
+            conn.close()
+            _scrub_trade_details(copy)
+            for spec in SPECS:
+                rows = copy.execute(
+                    f"SELECT body FROM {spec.table} ORDER BY created_at, id"  # noqa: S608
+                ).fetchall()
+                yield spec, [r[0] for r in rows]
+        finally:
+            copy.close()
     finally:
         conn.close()
+
+
+def _scrub_trade_details(conn: sqlite3.Connection) -> int:
+    """Clear, in an archive's copy of the database, the broker trade details the trade check
+    keeps as evidence for its questions (fill lists, the calculations' inputs and outputs,
+    the facts drawn from them). The ``trades/`` folder is left out of archives; without
+    this, the same fills would still travel in the check's evidence. The questions stay,
+    with the figures they quote."""
+    from questionme.brokers.check import scrub_trades
+
+    conn.row_factory = sqlite3.Row
+    store = Store(conn, Path(":memory:"))
+    return scrub_trades(store)
 
 
 def _data_files(base: Path) -> Iterator[tuple[str, Path]]:

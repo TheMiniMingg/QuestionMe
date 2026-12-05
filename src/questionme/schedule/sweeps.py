@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from questionme.connectors.base import ConnectorError
@@ -44,6 +44,9 @@ DECISION_SOURCES = N_("Decision sources")
 POSITIONS_AHEAD = N_("Open positions with events ahead")
 TESTS_DUE = N_("Tests coming due")
 MAX_SEEN = 3000
+#: How far back ``whats_changed_for_me`` reads: the server answers at most 14 days and
+#: quietly shortens a longer window, so a cursor held back longer reads the last 14 days.
+CHANGES_LOOKBACK = timedelta(days=14)
 #: Quick reviews one sweep queues for positions with new events (the rest are listed).
 MAX_POSITION_REVIEWS = 3
 #: Big news older than this is not news to a sweep any more.
@@ -302,10 +305,19 @@ def _sweep_engines(ctx: JobContext, engine_block: Any, seen: dict[str, Any]) -> 
     return lines
 
 
+def changes_since(since: datetime, now: datetime) -> str:
+    """``since`` as ``whats_changed_for_me`` takes it: UTC to the whole second, at most
+    :data:`CHANGES_LOOKBACK` back. The server refuses a ``since`` over 30 characters, and
+    ``isoformat()`` with microseconds and ``+00:00`` is 32. Dropping the fraction moves the
+    time earlier, so nothing is missed (what was seen already is skipped by key)."""
+    since = max(since, now - CHANGES_LOOKBACK)
+    return since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 async def sweep_changes(
     ctx: JobContext, since: datetime, *, engines: bool, controls: bool
 ) -> list[str]:
-    results, _ = await ctx.mingstreet("whats_changed_for_me", since=since.isoformat())
+    results, _ = await ctx.mingstreet("whats_changed_for_me", since=changes_since(since, ctx.now))
     if not isinstance(results, dict):
         raise ConnectorError("whats_changed_for_me returned an unexpected shape")
     lines: list[str] = []

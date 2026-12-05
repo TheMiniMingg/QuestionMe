@@ -109,15 +109,19 @@ class AnthropicProvider:
             except _StreamFailedError as failed:
                 if attempt >= self._stream_retries:
                     if failed.dropped:
-                        raise ModelTransportError(
+                        error: ModelError = ModelTransportError(
                             f"anthropic stream for model {request.model!r} dropped part-way: "
                             f"{failed.error_type}"
-                        ) from None
-                    raise ModelError(
-                        f"anthropic stream for model {request.model!r} failed part-way: "
-                        f"{failed.error_type}",
-                        retryable=True,
-                    ) from None
+                        )
+                        error.failed_attempts = attempt  # the last one is recorded as dropped
+                    else:
+                        error = ModelError(
+                            f"anthropic stream for model {request.model!r} failed part-way: "
+                            f"{failed.error_type}",
+                            retryable=True,
+                        )
+                        error.failed_attempts = attempt + 1
+                    raise error from None
                 delay = _STREAM_RETRY_DELAYS_S[min(attempt, len(_STREAM_RETRY_DELAYS_S) - 1)]
                 log.info(
                     "anthropic stream failed part-way (%s); retrying in %.0f s",
@@ -151,6 +155,7 @@ class AnthropicProvider:
             usage=usage,
             stop_reason=message.stop_reason,
             latency_ms=latency_ms,
+            failed_attempts=attempt,
         )
 
     async def _stream(self, kwargs: dict[str, Any], request: ModelRequest) -> Any:

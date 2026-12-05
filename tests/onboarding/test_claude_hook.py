@@ -149,6 +149,21 @@ def test_a_change_to_engine_code_asks_once_per_change(repo: Path) -> None:
     assert ch.on_stop(_event(repo, stop_hook_active=True), ON) is None
 
 
+def test_a_pause_quiets_the_hook_until_resumed(repo: Path) -> None:
+    """``questionme pause`` stops scheduled reviews; the hook would start one at once."""
+    from questionme.schedule.pause import pause, resume
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    (repo / "engines" / "momentum.py").write_text("WINDOW = 50\n")
+    with Store.open() as store:
+        pause(store, now=utcnow())
+    assert ch.on_stop(_event(repo), ON) is None
+    with Store.open() as store:
+        resume(store, now=utcnow(), jobs=[])
+    assert ch.on_stop(_event(repo), ON) is not None  # the change was not marked as asked
+
+
 def test_commits_not_pushed_yet_count_as_the_change(repo: Path, tmp_path: Path) -> None:
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)

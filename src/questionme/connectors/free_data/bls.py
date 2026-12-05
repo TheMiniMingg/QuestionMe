@@ -250,9 +250,13 @@ class BlsConnector(FreeDataBase):
             str(title) + (" (latest)" if loc.latest else ""),
             out,
             # The values are BLS's current ones as of this read, not as of their period:
-            # January's figure is public only in February and may be revised later.
+            # January's figure is public only in February and may be revised later. The
+            # newest period is what shows a series that stopped updating.
             as_of=utcnow(),
             excerpt=excerpt or None,
+            newest=max(
+                (r["date"] for r in rows if r["date"] and r["value"] is not None), default=None
+            ),
         )
 
 

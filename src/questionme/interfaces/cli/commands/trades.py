@@ -289,6 +289,21 @@ def forget_cmd(
         _fail(str(exc), 2)
         return
     typer.echo(tr("Deleted {count} stored fill(s).", count=count))
+    from questionme.brokers.service import backups_with_trade_details
+
+    folder, older = backups_with_trade_details()
+    if older:
+        typer.echo(
+            tr(
+                "{count} earlier backup(s) in {folder} still hold the fills of earlier trade "
+                "checks (backups now leave them out; `forget` cannot reach into old ones). "
+                "Delete them if no copy may remain: {names}",
+                count=len(older),
+                folder=folder,
+                names=list_sep().join(p.name for p in older[:5])
+                + (list_sep() + "..." if len(older) > 5 else ""),
+            )
+        )
     from questionme.brokers.service import load_trade_settings
 
     still_on = [s.name for s in load_trade_settings().active_sources() if source in (None, s.name)]
