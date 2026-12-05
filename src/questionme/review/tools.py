@@ -227,8 +227,8 @@ class ToolBox:
         """Every fetched text, kept so quality gates can spot copied (possibly injected) text."""
         self._reads: dict[str, ToolCall] = {}
         """Locator -> the first successful fetch of it: a repeat hands back that copy."""
-        self._listings: dict[tuple[str, int], tuple[ToolCall, list[ItemRef]]] = {}
-        """(locator, limit) -> the first successful listing of it."""
+        self._listings: dict[str, tuple[ToolCall, list[ItemRef], int]] = {}
+        """Locator -> the first successful listing of it, with the limit it was listed to."""
 
     # -- discovery ----------------------------------------------------------------------
 
@@ -346,20 +346,22 @@ class ToolBox:
         target = self._target_name(locator)
         if target is not None:
             return self._list_target(locator, target)
-        key = (_same_read(locator), limit)
+        key = _same_read(locator)
         earlier = self._listings.get(key)
-        if earlier is not None:
-            first, items = earlier
+        # A listing made to a larger limit, or one that came back shorter than its limit
+        # (so it is complete), answers this one too.
+        if earlier is not None and (earlier[2] >= limit or len(earlier[1]) < earlier[2]):
+            first, items, _ = earlier
             call = ToolCall(
                 kind=ToolKind.LIST,
                 locator=locator,
                 connector=first.connector,
-                listed=first.listed,
+                listed=list(items[: min(limit, LISTED_KEPT)]),
                 ok=True,
                 reused=first.ref,
             )
             self.calls.append(call)
-            return ToolOutcome(call=call, items=list(items))
+            return ToolOutcome(call=call, items=list(items[:limit]))
         self._charge()
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
         started = time.monotonic()
@@ -373,7 +375,7 @@ class ToolBox:
                 result.items = await connector.list_items(locator, limit=limit)
                 call.listed = list(result.items[:LISTED_KEPT])
                 call.ok = True
-                self._listings[key] = (call, list(result.items))
+                self._listings[key] = (call, list(result.items), limit)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
@@ -435,7 +437,12 @@ class ToolBox:
         connector = self.connector_for(locator)
         result = ToolOutcome(call=call)
         if connector is None:
-            call.error = self._unreadable(asked_as or locator)
+            call.error = (
+                f"no Mingstreet connector is set up, so {asked_as} (read as {locator}) cannot "
+                "be read"
+                if asked_as
+                else self._unreadable(locator)
+            )
         else:
             call.connector = connector.name
             try:

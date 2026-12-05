@@ -131,6 +131,10 @@ struct PageWebView: NSViewRepresentable {
             view.load(URLRequest(url: url))
         } else if let asked, coordinator.asked != asked.serial {
             coordinator.asked = asked.serial
+            // Loading it fetches it fresh: a reload asked at the same moment would only
+            // reload the page being left, and could cancel this one.
+            coordinator.token = reloadToken
+            coordinator.fresh = freshToken
             if let target = URL(string: asked.path, relativeTo: url)?.absoluteURL,
                WebPageLink.isOwnPage(target, page: url)
             {

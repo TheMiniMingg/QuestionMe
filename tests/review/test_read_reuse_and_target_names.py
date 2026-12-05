@@ -167,6 +167,21 @@ def test_listing_the_target_name_gives_its_reads_without_reading() -> None:
     assert out.call.connector == "mcp:mingstreet"
 
 
+def test_a_listing_to_a_larger_limit_answers_a_smaller_one() -> None:
+    items = {f"mcp:x/a/{i}": str(i) for i in range(5)}
+    fake = FakeConnector(prefix="mcp:x/", items=items)
+    box = ToolBox([fake], meter=meter())
+    wide = asyncio.run(box.list_items("mcp:x/a", limit=4))
+    narrow = asyncio.run(box.list_items("mcp:x/a", limit=2))
+    assert narrow.call.reused == wide.call.ref
+    assert narrow.items == (wide.items or [])[:2]
+    wider = asyncio.run(box.list_items("mcp:x/a", limit=10))  # the first was cut at 4
+    assert wider.call.reused is None
+    assert len(wider.items or []) == 5
+    complete = asyncio.run(box.list_items("mcp:x/a", limit=50))  # 5 < 10: it was all
+    assert complete.call.reused == wider.call.ref
+
+
 def test_a_target_name_without_a_mingstreet_connector_says_so() -> None:
     box = ToolBox([])
     fetched = asyncio.run(box.fetch(AMD))
@@ -175,6 +190,7 @@ def test_a_target_name_without_a_mingstreet_connector_says_so() -> None:
     assert not listed.ok
     assert fetched.call.asked_as == AMD
     assert "no Mingstreet connector" in (listed.call.error or "")
+    assert f"no Mingstreet connector is set up, so {AMD}" in (fetched.call.error or "")
 
 
 def test_an_unreadable_locator_lists_how_readable_ones_look() -> None:

@@ -116,6 +116,18 @@ wider than that. Code decides what is shown (`review/tools.py`, `review/steps.py
   replay dates its reads at the replayed moment, so ages there are the ages then.
 - **No repeats.** Evidence shown once in a prompt is not shown again for the next
   hypothesis; it says "same content as shown above".
+- **One read per item.** Asking again for something this review already read (the same
+  locator, MCP arguments in any order) hands back the copy in hand: nothing is read again,
+  no tool call is counted, and every part of the review sees the same data. The log marks
+  it "already read; copy reused", and its evidence names when it was first read. A listing
+  is reused the same way when the first one went at least as far.
+- **A target's own name.** A plan may name a Mingstreet target itself
+  (`mingstreet:position/AMD`). Fetching the name reads the target's main read (a position's
+  book exposure, a top pick's entry, a stock, a feature or the engines comparison), and
+  listing it gives every read it stands for. The log shows the name asked for.
+- **Locators that work.** The tool list shows how each source's locators look
+  (`edgar:submissions/AAPL`, `fred:DGS10`, `mcp:mingstreet/<tool>?<argument>=<value>`), and
+  a locator nothing can read gets the same list in its error, so the next plan can fix it.
 - **The map and the topic, per concern.** Planning and judging one concern are shown the
   claims of the target's map that share the most words with it (up to 8, each with the
   source it cites). Judging and asking are also shown up to 3 bullets of the packs' cited
@@ -462,6 +474,11 @@ A target can be named the way people write it; it is stored in the form the conn
 A local path becomes `file:/abs/path` (or `git:/abs/path` for a git checkout), a GitHub URL or
 `owner/repo` becomes `github:owner/repo` (with `/pull/N` for a pull request), and `mcp:...`,
 a site preset's own locators and other web URLs are kept as given.
+
+A review that reads nothing of a target it should be able to read (every read failed or was
+refused) says so: its result starts "Incomplete: it could not read the target itself", on its
+page, in the Reviews list and on its row in the Mac app, and with no question to show it is
+marked failed.
 
 ## Plugging in the other workstreams
 
