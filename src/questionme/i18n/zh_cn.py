@@ -4145,15 +4145,18 @@ MESSAGES: dict[str, str] = {
         "QuestionMe may read nothing yet. Let it read a folder, a GitHub repository or a "
         "website with: questionme allow <folder, owner/repo or address>"
     ): (
-        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站：questionme a"
-        "llow <文件夹、owner/repo 或网址>"
+        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站："
+        "questionme allow <文件夹、owner/repo 或网址>"
     ),
     (
         "Changes are noticed from a first review: the Saturday one, or now with `questionme "
         "review <locator>`."
-    ): ("变化从第一次评审起开始留意：每周六的那次，或现在用 `questionme review <locator>`。"),
-    "Watch which? Numbers (such as 1 3 4), or Enter for none": (
-        "关注哪些？输入编号（如 1 3 4），直接回车则不关注"
+    ): (
+        "从第一次评审起才会留意变化：可以等每周六的那次，也可以现在运行 "
+        "`questionme review <locator>`。"
+    ),
+    "Watch which? Numbers (such as 1 3 5-7), or Enter for none": (
+        "关注哪些？输入编号（如 1 3 5-7），直接回车则不关注"
     ),
     "Not a number from the list: {word}": "不是列表中的编号：{word}",
     "Could not watch {locator}: {error}": "无法关注 {locator}：{error}",
@@ -4176,8 +4179,8 @@ MESSAGES: dict[str, str] = {
         "QuestionMe may read nothing yet. Let it read a folder, a GitHub repository or a "
         "website with: `questionme allow <folder, owner/repo or address>`"
     ): (
-        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站：`questionme "
-        "allow <folder, owner/repo or address>`"
+        "QuestionMe 目前还不能读取任何内容。允许它读取文件夹、GitHub 仓库或网站："
+        "`questionme allow <folder, owner/repo or address>`"
     ),
     "Folders": "文件夹",
     "Connected tool servers": "已连接的工具服务器",
@@ -4220,6 +4223,17 @@ MESSAGES: dict[str, str] = {
     "private": "私有",
     "connected tool server, {count} tool(s) allowed": "已连接的工具服务器，允许 {count} 个工具",
     "in Top Picks now": "目前在 Top Picks 中",
+    "watched for the Saturday review only: its numbers change every build": (
+        "关注后只做每周六的评审：它的数字每次构建都会变"
+    ),
+    (
+        "A watched item gets a quick review when it changes and a deeper one on "
+        "Saturdays. No model is set up yet, so what a review costs is not known: "
+        "questionme setup"
+    ): (
+        "关注的内容有变化时会做快速评审，每周六做深度评审。还没有设置模型，"
+        "所以不知道一次评审花多少钱：questionme setup"
+    ),
     "export files": "导出文件",
     "watched": "已关注",
     "not allowed yet: watching it lets QuestionMe read it": (

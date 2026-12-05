@@ -41,3 +41,23 @@ English; the add-on's groups, titles and reads appear only where `mingstreet.off
 a target left from an earlier install is not shown in a public one; locators are spelled
 one way (`normalize_locator`) so a folder reviewed as `git:` is known as `file:` and the
 other way round.
+
+## Round 2
+
+This round started from a fresh, never-set-up data folder, then the private add-on's
+groups, the Chinese of every new string, and the words on each control.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | Before `questionme setup` picked a model, `questionme scan` (and the app's and web page's Scan) stopped with a traceback: pricing a review asked for the model. | High | Costs show as not known ("No model is set up yet…"), rows have no cost, and the list still shows. |
+| 2 | The add-on's picks, positions and engines were watched with change reviews. Their numbers move with every site build, several times a trading day, so each would get a quick review every few hours up to the daily limit, while the add-on's own sweeps already review each new trade, call or rule change. | Medium | They are watched for the Saturday review only, and their rows say so; Options… on the row still turns change reviews on. |
+| 3 | **Only this Mac** said it lists "only the folders on this Mac", and `--offline` "only what is on this computer"; both still list the repositories and websites your settings allow. | Low | "Ask no website or service: list only what is on this Mac and in your settings" (app, command help, README in Chinese, docs). |
+| 4 | A tool server that allows no tools could be picked, and a review of it reads nothing. | Low | Shown but not pickable; `--watch` refuses it and says why. |
+| 5 | Chinese: "变化从第一次评审起开始留意" read awkwardly (command line and app), "每次关注评审" was not a phrase, and one catalog line split "allow" across two source strings. | Low | Reworded ("从第一次评审起才会留意变化：可以等每周六的那次……", "每次对关注内容的评审"); the source line split at a word. |
+| 6 | The terminal's "Watch which?" took single numbers only, so picking ten rows meant typing ten. | Low | Ranges too (`1 3 5-7`); a range out of the list, or backwards, is refused. |
+| 7 | In the app, the limit warnings were run into the grey cost line, easy to miss. | Low | Each warning is its own orange line under it. |
+
+Checked and fine: the first Mac build on the runner compiled the new Swift, `swift test`
+passed, and the self-test scanned, decoded and watched from Scan with the real command line;
+the scan never opens the keychain offline; picking an item reviewed before reuses its target
+(one row, its history kept); the `scan-sheet` picture in English and Chinese.

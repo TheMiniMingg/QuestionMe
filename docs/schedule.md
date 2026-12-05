@@ -212,7 +212,7 @@ so exports carry them.
 
 ```
 questionme scan                      # a numbered list; on a terminal it asks which to watch
-questionme scan --offline            # only what is on this computer
+questionme scan --offline            # ask no website or service
 questionme scan --watch <item>       # watch without asking (repeat for more)
 questionme scan --json               # the list, for scripts (English)
 ```
@@ -236,7 +236,11 @@ a month of them would pass what is left of the monthly limit.
 
 Scanning makes no model call and changes nothing. Online, it reads only GitHub's list of the
 token's repositories (names, private, archived, pushed date; never their content) and,
-where the private add-on is installed, its lists. Picking (`--watch`, the app's **Watch**,
+where the private add-on is installed, its lists. The add-on's items are watched for the
+Saturday review only: their numbers change with every build, and the add-on's own sweeps
+already review each new item (the row's Options… changes that). A tool server that allows no
+tools is listed but cannot be picked, since a review of it would read nothing. Before
+`questionme setup` picks a model, costs show as not known. Picking (`--watch`, the app's **Watch**,
 the web page's **Watch the ticked ones**) adds the item to the allowlist when QuestionMe
 could not read it yet, as `questionme allow` does, then watches it with the usual options. A
 target watched already keeps its options. Picking starts no review: change reviews start

@@ -547,7 +547,11 @@ def test_picking_keeps_a_folder_watched_under_its_other_spelling(code: Path) -> 
 
 
 def test_picking_refuses_what_cannot_be_watched() -> None:
-    cfg = settings(mcp_servers=[{"name": "tools", "transport": "stdio", "command": "fake"}])
+    cfg = settings(
+        mcp_servers=[
+            {"name": "tools", "transport": "stdio", "command": "fake", "allowed_tools": ["a"]}
+        ]
+    )
     picked = sc.watch_picks(
         data_dir(),
         cfg,
@@ -718,3 +722,44 @@ def test_the_trades_note_is_said_once_under_its_group() -> None:
         facts={"broker": "webull_mcp", "paper": False},
     )
     assert sc.item_detail(row) == "Webull (live)"
+
+
+# -- audit round 2 -------------------------------------------------------------------------
+
+
+def test_before_setup_there_is_no_crash_and_costs_are_not_known(code: Path) -> None:
+    save_settings(Settings(connectors={"files_roots": [str(code)]}))  # no model yet
+    result = run(load_settings(), offline=True)
+    assert result.costs.basis == "none"
+    assert result.costs.review_low is None
+    root = item(result, f"file:{code}")
+    assert root.cost_low is None
+    assert sc.item_cost(root) == ""
+    assert "No model is set up yet" in sc.costs_note(result.costs)
+    assert result.as_dict()["costs"]["review_low"] is None
+
+
+def test_addon_items_are_watched_for_saturday_only() -> None:
+    cfg = _with_addon()
+    picked = sc.watch_picks(data_dir(), cfg, ["mingstreet:position/FAKEC"])
+    assert picked[0].error is None
+    with Store.open(data_dir()) as store:
+        assert picked[0].target_id is not None
+        target = store.targets.get(picked[0].target_id)
+        assert target is not None
+        ws = watch_settings(target)
+        assert ws is not None
+        assert (ws.changes, ws.weekly) == (False, True)
+    row = sc.ScanItem(locator="mingstreet:top_pick/FAKEA", name="Top Pick FAKEA", kind="pick")
+    assert "Saturday review only" in sc.item_detail(row)
+    assert sc.watch_options("file:/x").changes is True
+
+
+def test_a_tool_server_allowing_no_tools_cannot_be_picked() -> None:
+    cfg = settings(mcp_servers=[{"name": "empty", "transport": "stdio", "command": "fake"}])
+    result = run(cfg, offline=True)
+    row = item(result, "mcp:empty")
+    assert not row.watchable
+    assert result.pickable() == []
+    (picked,) = sc.watch_picks(data_dir(), cfg, ["mcp:empty"])
+    assert picked.error == "'empty' allows no tools, so a review of it reads nothing"

@@ -31,15 +31,15 @@ struct ScanSheet: View {
                 Spacer()
                 Toggle(tr("Only this Mac"), isOn: $offline)
                     .toggleStyle(.checkbox)
-                    .help(tr("Ask no website or service: list only the folders on this Mac."))
+                    .help(tr("Ask no website or service: list only what is on this Mac and in your settings."))
                     .onChange(of: offline) { _ in Task { await load() } }
-                    .disabled(scanning || preset != nil)
+                    .disabled(scanning)
                 Button {
                     Task { await load() }
                 } label: {
                     Label(tr("Scan again"), systemImage: "arrow.clockwise")
                 }
-                .disabled(scanning || preset != nil)
+                .disabled(scanning)
             }
             Text(tr("This scan made no model call and changed nothing. Tick what QuestionMe should watch: a quick review when it changes, and a deeper one on Saturdays."))
                 .foregroundStyle(.secondary)
@@ -54,9 +54,15 @@ struct ScanSheet: View {
             }
             HStack(alignment: .center) {
                 if let report, !chosen.isEmpty {
-                    Text(report.pickedNote(chosen))
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(report.pickedNote(chosen, warn: false))
+                        ForEach(report.warnings(chosen), id: \.self) { warning in
+                            Label(warning, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 if working { ProgressView().controlSize(.small) }

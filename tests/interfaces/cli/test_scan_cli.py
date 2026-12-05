@@ -80,6 +80,11 @@ def test_on_a_terminal_it_asks_which_numbers(code: Path, monkeypatch: pytest.Mon
     bad = cli("scan", "--offline", stdin="9\n")
     assert bad.exit_code == 2
     assert "Not a number from the list: 9" in bad.output
+    # A range picks each number in it.
+    ranged = cli("scan", "--offline", stdin="1-2\n")
+    assert ranged.exit_code == 0, ranged.output
+    assert "Watching code" in ranged.output
+    assert "Watching alpha" in ranged.output
 
 
 def test_watch_picks_without_asking_and_reports_errors(code: Path) -> None:
@@ -115,3 +120,14 @@ def test_chinese_on_a_terminal_and_english_in_json(code: Path) -> None:
     assert "文件夹" in out.output
     data = json.loads(cli("scan", "--offline", "--json").output)
     assert data["groups"][0]["items"][0]["state"] == "new"
+
+
+def test_numbers_take_lists_and_ranges() -> None:
+    import typer
+
+    from questionme.interfaces.cli.commands.scan import _numbers
+
+    assert _numbers("1 3, 5-7", 9) == [1, 3, 5, 6, 7]
+    for bad in ("0", "2-1", "4-10", "a", "3-", "-2"):
+        with pytest.raises(typer.Exit):
+            _numbers(bad, 9)

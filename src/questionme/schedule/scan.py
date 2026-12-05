@@ -170,11 +170,12 @@ class ScanGroup:
 class Costs:
     """What one watched review costs, and the limits that hold it."""
 
-    review_low: Decimal
-    review_high: Decimal
+    review_low: Decimal | None
+    review_high: Decimal | None
     basis: str
     """``history`` (your recent reviews), ``typical`` (a review's typical use at your
-    model's price) or ``guess`` (the same at a guessed price for an unknown model)."""
+    model's price), ``guess`` (the same at a guessed price for an unknown model) or ``none``
+    (no model is set up yet, so no cost is known)."""
     history_count: int
     scheduled_cap: Decimal | None
     review_cap: Decimal | None
@@ -568,6 +569,7 @@ def _tools(group: ScanGroup, servers: Sequence[Any]) -> None:
                 locator=mcp_locator(server.name),
                 name=server.name,
                 kind="tools",
+                watchable=bool(server.allowed_tools),  # with none allowed, it reads nothing
                 facts={"tools": len(server.allowed_tools)},
             )
         )
@@ -875,12 +877,12 @@ def _costs(store: Any, base: Path, settings: Any) -> Costs:
     review_cap = spend.per_review_usd
     low, high, basis, count = review_range(store, settings)
     cap = scheduled_cap if scheduled_cap is not None else review_cap
-    if cap is not None and cap > 0:
+    if cap is not None and cap > 0 and low is not None and high is not None:
         low, high = min(low, cap), min(high, cap)
     spent = total(spend_by_model(store, since=month_start(utcnow())))
     return Costs(
-        review_low=_money(low),
-        review_high=_money(high),
+        review_low=None if low is None else _money(low),
+        review_high=None if high is None else _money(high),
         basis=basis,
         history_count=count,
         scheduled_cap=scheduled_cap,
@@ -892,7 +894,7 @@ def _costs(store: Any, base: Path, settings: Any) -> Costs:
     )
 
 
-def review_range(store: Any, settings: Any) -> tuple[Decimal, Decimal, str, int]:
+def review_range(store: Any, settings: Any) -> tuple[Decimal | None, Decimal | None, str, int]:
     """About what one review costs, low and high, from your last finished reviews when there
     are three or more (any depth: depth changes only how many questions are shown), else a
     review's typical use at your model's price (as the preview does)."""
@@ -903,12 +905,16 @@ def review_range(store: Any, settings: Any) -> tuple[Decimal, Decimal, str, int]
     past = [r.budget_used.cost_usd for r in _done_costs(store)]
     if len(past) >= MIN_HISTORY:
         return min(past), max(past), "history", len(past)
+    try:
+        models = settings.review_models()
+    except Exception:  # no model set up yet (`questionme setup` has not run)
+        return None, None, "none", len(past)
     table = price_table_from(settings)
     in_lo, in_hi, out_lo, out_hi = TYPICAL_TOKENS[ReviewDepth.QUICK]
     lows: list[Decimal] = []
     highs: list[Decimal] = []
     guessed = False
-    for choice in settings.review_models():
+    for choice in models:
         cfg = settings.providers.get(choice.provider)
         entry, guess = table.lookup_or_fallback(
             choice.provider.value, choice.model, base_url=cfg.base_url if cfg else None
@@ -916,9 +922,9 @@ def review_range(store: Any, settings: Any) -> tuple[Decimal, Decimal, str, int]
         guessed = guessed or guess
         lows.append(entry.base.cost(Usage(input_tokens=in_lo, output_tokens=out_lo)))
         highs.append(entry.base.cost(Usage(input_tokens=in_hi, output_tokens=out_hi)))
-    low = min(lows) if lows else Decimal(0)
-    high = max(highs) if highs else Decimal(0)
-    return low, high, "guess" if guessed else "typical", len(past)
+    if not lows:
+        return None, None, "none", len(past)
+    return min(lows), max(highs), "guess" if guessed else "typical", len(past)
 
 
 def _states_and_costs(store: Any, groups: dict[str, ScanGroup], costs: Costs) -> None:
@@ -928,8 +934,8 @@ def _states_and_costs(store: Any, groups: dict[str, ScanGroup], costs: Costs) ->
     cap = costs.scheduled_cap if costs.scheduled_cap is not None else costs.review_cap
     for group in groups.values():
         for item in group.items:
-            if not item.watchable:
-                continue
+            if item.kind == "trades":
+                continue  # not a target: its trades are checked by themselves
             targets = _matching(by_locator, item.locator)
             watched = next((t for t in targets if watch_settings(t) is not None), None)
             own: list[Any] = []
@@ -1018,6 +1024,17 @@ def _name_for(locator: str) -> str | None:
     }.get(kind)
 
 
+def watch_options(locator: str) -> Any:
+    """How a pick is watched: a quick review when it changes and a deeper one on Saturdays,
+    except the add-on's items. Their numbers move with every build of the site several
+    times a trading day, so a change review would run every few hours, and the add-on's own
+    sweeps already queue a review for each new trade, call or rule change: they get the
+    Saturday review only (Options… on the row changes that)."""
+    from questionme.schedule.watch import WatchSettings
+
+    return WatchSettings(changes=not locator.startswith("mingstreet:"))
+
+
 def watch_picks(base: Path, settings: Any, locators: Sequence[str]) -> list[Picked]:
     """Watch each of ``locators`` (picked from a scan): let QuestionMe read it first when it
     could not (``questionme allow``), then watch it with the usual options (a quick review
@@ -1029,7 +1046,7 @@ def watch_picks(base: Path, settings: Any, locators: Sequence[str]) -> list[Pick
     from questionme.onboarding import mingstreet as ms
     from questionme.review.service import normalize_locator as to_locator
     from questionme.review.service import resolve_target
-    from questionme.schedule.watch import WatchSettings, watch, watch_settings
+    from questionme.schedule.watch import watch, watch_settings
     from questionme.schemas.target import normalize_locator as target_locator
     from questionme.store import Store
 
@@ -1072,10 +1089,13 @@ def watch_picks(base: Path, settings: Any, locators: Sequence[str]) -> list[Pick
 
                     conn = connector_settings(load_settings(base))
             elif locator.startswith("mcp:"):
-                servers = {s.name for s in conn.mcp_servers} if conn is not None else set()
+                servers = {s.name: s for s in conn.mcp_servers} if conn is not None else {}
                 server = locator.removeprefix("mcp:").split("/", 1)[0].split("?", 1)[0]
                 if server not in servers:
                     picked.error = f"no connected tool server named {server!r}"
+                    continue
+                if not servers[server].allowed_tools:
+                    picked.error = f"{server!r} allows no tools, so a review of it reads nothing"
                     continue
             targets = _matching(_targets_by_locator(store), locator)
             current = next((t for t in targets if watch_settings(t) is not None), None)
@@ -1086,7 +1106,7 @@ def watch_picks(base: Path, settings: Any, locators: Sequence[str]) -> list[Pick
             target = (
                 targets[0] if targets else resolve_target(store, locator, name=_name_for(locator))
             )
-            target = watch(store, target, WatchSettings())
+            target = watch(store, target, watch_options(locator))
             picked.target_id, picked.name = target.id, display_name(target)
     return out
 
@@ -1152,6 +1172,8 @@ def item_detail(item: ScanItem, now: datetime | None = None) -> str:
         parts.append(tr("connected tool server, {count} tool(s) allowed", count=f.get("tools", 0)))
     if item.kind == "pick":
         parts.append(tr("in Top Picks now"))
+    if item.kind in ("pick", "position", "engine") and item.state != "watched":
+        parts.append(tr("watched for the Saturday review only: its numbers change every build"))
     if item.kind == "position" and f.get("trades"):
         engines = f.get("engines") or []
         line = tr("{count} open trade(s)", count=f["trades"])
@@ -1200,6 +1222,12 @@ def item_cost(item: ScanItem) -> str:
 
 def costs_note(costs: Costs) -> str:
     """Where the costs come from and what holds them, in one paragraph."""
+    if costs.basis == "none":
+        return tr(
+            "A watched item gets a quick review when it changes and a deeper one on "
+            "Saturdays. No model is set up yet, so what a review costs is not known: "
+            "questionme setup"
+        )
     basis = {
         "history": tr("your last {count} reviews", count=costs.history_count),
         "typical": tr("a review's typical use at your model's price"),

@@ -132,13 +132,6 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
-      - name: TEMPORARY print the scan pictures (removed before merge)
-        run: |
-          for f in en-scan-sheet zh-CN-scan-sheet en-window-watching; do
-            p="$RUNNER_TEMP/screens/$f.png"
-            if [ -f "$p" ]; then echo "BEGIN $f"; base64 -i "$p" | tr -d '\n'; echo; echo "END $f"; fi
-          done
-          ls "$RUNNER_TEMP/screens" | head -80
       - name: The real window at three sizes, light and dark, checked for parts out of reach
         run: build/QuestionMe.app/Contents/MacOS/QuestionMe --window-pictures "$RUNNER_TEMP/screens/real"
       # Not on a release: its disk image must not wait on the README's pictures.
@@ -157,6 +150,13 @@ jobs:
           done
           python3 -c 'import json, sys; d = sys.argv[1]; print(json.dumps({l: json.load(open(f"{d}/{l}.json")) for l in ("en", "zh-CN")}))' "$pages" > "$pages/pages.json"
           build/QuestionMe.app/Contents/MacOS/QuestionMe --readme-pictures "$pages/pages.json" "$RUNNER_TEMP/screens/readme"
+      - name: TEMPORARY print the scan pictures (removed before merge)
+        if: env.TAG == ''
+        run: |
+          for f in en-scan-sheet zh-CN-scan-sheet readme/window-watching readme/window-watching-zh; do
+            p="$RUNNER_TEMP/screens/$f.png"
+            if [ -f "$p" ]; then echo "BEGIN $f"; base64 -i "$p" | tr -d '\n'; echo; echo "END $f"; fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg

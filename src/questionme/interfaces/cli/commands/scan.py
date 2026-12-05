@@ -30,7 +30,11 @@ def scan_cmd(
     ] = None,
     offline: Annotated[
         bool,
-        typer.Option("--offline", help="Only what is on this computer: ask no website or service."),
+        typer.Option(
+            "--offline",
+            help="Ask no website or service: list only what is on this computer and in your "
+            "settings.",
+        ),
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON (in English).")] = False,
 ) -> None:
@@ -66,7 +70,7 @@ def scan_cmd(
         typer.echo(tr("Watch one with: questionme scan --watch <locator>"))
         return
     answer = typer.prompt(
-        tr("Watch which? Numbers (such as 1 3 4), or Enter for none"),
+        tr("Watch which? Numbers (such as 1 3 5-7), or Enter for none"),
         default="",
         show_default=False,
     ).strip()
@@ -74,15 +78,30 @@ def scan_cmd(
         typer.echo(tr("Nothing watched."))
         return
     chosen: list[sc.ScanItem] = []
-    for word in answer.replace(",", " ").split():
-        if not word.isdigit() or not 1 <= int(word) <= len(numbered):
-            typer.echo(tr("Not a number from the list: {word}", word=word), err=True)
-            raise typer.Exit(2)
-        item = numbered[int(word) - 1]
+    for number in _numbers(answer, len(numbered)):
+        item = numbered[number - 1]
         if item not in chosen:
             chosen.append(item)
     typer.echo(sc.picked_month_note(chosen, result.costs))
     _watch(base, settings, [i.locator for i in chosen], as_json=False)
+
+
+def _numbers(answer: str, count: int) -> list[int]:
+    """The numbers typed: ``1 3``, ``1, 3`` or a range ``5-7``, each from 1 to ``count``."""
+    from questionme.i18n import tr
+
+    out: list[int] = []
+    for word in answer.replace(",", " ").split():
+        first, dash, last = word.partition("-")
+        if not first.isdigit() or (dash and not last.isdigit()):
+            typer.echo(tr("Not a number from the list: {word}", word=word), err=True)
+            raise typer.Exit(2)
+        low, high = int(first), int(last) if dash else int(first)
+        if not 1 <= low <= high <= count:
+            typer.echo(tr("Not a number from the list: {word}", word=word), err=True)
+            raise typer.Exit(2)
+        out.extend(range(low, high + 1))
+    return out
 
 
 def _asks() -> bool:

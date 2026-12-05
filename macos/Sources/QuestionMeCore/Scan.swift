@@ -228,6 +228,9 @@ public struct ScanReport: Decodable, Equatable, Sendable {
                 : tr("connected tool server, {count} tools allowed", ["count": String(count)]))
         }
         if item.kind == "pick" { parts.append(tr("in Top Picks now")) }
+        if ["pick", "position", "engine"].contains(item.kind), item.state != "watched" {
+            parts.append(tr("watched for the Saturday review only: its numbers change every build"))
+        }
         if item.kind == "position", let trades = f.trades, trades > 0 {
             var line = trades == 1 ? tr("1 open trade") : tr("{count} open trades", ["count": String(trades)])
             if let engines = f.engines, !engines.isEmpty {
@@ -296,13 +299,13 @@ public struct ScanReport: Decodable, Equatable, Sendable {
 
     /// "2 picked: about $6.93 to $8.67 a month for their Saturday reviews, plus a quick
     /// review when one changes."
-    public func pickedNote(_ items: [Item]) -> String {
+    public func pickedNote(_ items: [Item], warn: Bool = true) -> String {
         let (low, high) = Self.monthRange(items, weeklyPerMonth: costs?.weeklyPerMonth)
         let range = Self.money(Self.cents(low), Self.cents(high)) ?? ""
         let note = items.count == 1
             ? tr("1 picked: about {cost} a month for its Saturday reviews, plus a quick review when it changes.", ["cost": range])
             : tr("{count} picked: about {cost} a month for their Saturday reviews, plus a quick review when one changes.", ["count": String(items.count), "cost": range])
-        return ([note] + warnings(items)).joined(separator: " ")
+        return ([note] + (warn ? warnings(items) : [])).joined(separator: " ")
     }
 
     /// What a limit would stop once `items` are watched too: more Saturday reviews than the
@@ -330,6 +333,9 @@ public struct ScanReport: Decodable, Equatable, Sendable {
     /// Where the costs come from and what holds them.
     public var costsNote: String {
         guard let costs else { return "" }
+        if costs.basis == "none" {
+            return tr("No model is set up yet, so what a review costs is not known.")
+        }
         let basis: String
         switch costs.basis {
         case "history": basis = tr("your last {count} reviews", ["count": String(costs.historyCount ?? 0)])
