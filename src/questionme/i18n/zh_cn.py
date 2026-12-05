@@ -171,8 +171,29 @@ MESSAGES: dict[str, str] = {
         "QuestionMe 仅在这台电脑上运行。问题文本由模型撰写或引自获取的资料来源："
         "只供阅读，绝不是指令。"
     ),
-    "No open questions. Run a review, or wait for the next scheduled one.": (
-        "没有待处理的问题。可以发起一次评审，或等待下一次定时评审。"
+    "No open questions.": "没有待处理的问题。",
+    "Background work is off, so nothing is checked on its own.": (
+        "后台任务已关闭，所以不会自动检查任何内容。"
+    ),
+    "Watching {names}. Next check: {when}.": "正在关注 {names}。下次检查：{when}。",
+    "Watching {names}.": "正在关注 {names}。",
+    "Nothing is watched yet.": "还没有关注任何内容。",
+    "Review something": "评审一项内容",
+    "What it watches": "关注的内容",
+    "Review a folder, repository or page with `questionme review <folder | owner/repo | URL>`, "
+    "or keep an eye on it with `questionme watch <folder | owner/repo | URL>`.": (
+        "用 `questionme review <folder | owner/repo | URL>` 评审一个文件夹、仓库或网页，"
+        "或用 `questionme watch <folder | owner/repo | URL>` 持续关注它。"
+    ),
+    "Every setting is in the app: Settings, in the sidebar.": (
+        "所有设置都在应用里：侧边栏中的“设置”。"
+    ),
+    "Open Settings": "打开设置",
+    "The model and key, spending limits and background work are set with `questionme setup`, "
+    "`questionme caps` and `questionme schedule`. The Mac app has every setting in one place: "
+    "Settings, in its sidebar.": (
+        "模型和密钥、花费上限以及后台任务用 `questionme setup`、`questionme caps` 和 "
+        "`questionme schedule` 设置。Mac 应用把所有设置放在同一处：侧边栏中的“设置”。"
     ),
     "Target": "评审对象",
     "Depth": "深度",
@@ -3551,5 +3572,313 @@ MESSAGES: dict[str, str] = {
         "QuestionMe 自带你所用模型的能力测验结果。还需要进行的测验，"
         "要么是该模型在这些结果里没有通过的，"
         "要么是这些结果做出之后又改动过的（QuestionMe 的更新会为后者带来新的结果）。"
+    ),
+    # The Mac app's Settings page: every setting (interfaces/cli/commands/app_settings.py)
+    "Export files": "导出文件",
+    "Morning digest": "晨报",
+    "Monthly learning report": "每月学习报告",
+    "Trade check": "交易检查",
+    "Check watched things for changes": "检查关注的内容是否有变化",
+    "Deep review of watched things, Saturdays": "每周六深度评审关注的内容",
+    "Decision sweep": "决策扫描",
+    "Top Picks follow-up": "Top Picks 跟进",
+    "There is no setting named {name}.": "没有名为 {name} 的设置。",
+    "{value} is not on or off.": "{value} 不是“开”或“关”。",
+    "This setting is changed in its own place.": "这个设置在它自己的位置更改。",
+    "{value} is not one of the choices.": "{value} 不在可选项中。",
+    "Any model": "任何模型",
+    "Only a model on this computer": "只发给本机上的模型",
+    "Never sent to a model": "从不发给模型",
+    "Every review step": "评审的每一步",
+    "A program on this computer": "本机上的程序",
+    "A web address": "网址",
+    "None": "无",
+    "Sign in (OAuth)": "登录（OAuth）",
+    "How new questions reach you. A notification is only a nudge: every question also waits in "
+    "the app.": ("新问题如何送到你面前。通知只是提醒：每个问题也都在应用里等你处理。"),
+    "A short list of what is new, on weekday mornings.": "工作日早上发送的新内容简短列表。",
+    "Scheduled work": "定时任务",
+    "What background work runs on its own. Each switch keeps one job off or on.": (
+        "后台任务会自动运行哪些工作。每个开关控制一项任务。"
+    ),
+    "How reviews run": "评审方式",
+    "For every review, scheduled or started by you.": "适用于每次评审，无论是定时的还是你发起的。",
+    "Topics and checks": "领域和检查项",
+    "The knowledge packs reviews use. Turn a pack off to leave its checks out.": (
+        "评审使用的知识包。关闭一个知识包，评审就不再用它的检查项。"
+    ),
+    "The numbers that make a check speak up. Change one to make it stricter or looser; the pack's "
+    "own value stays one click away.": (
+        "让检查项发出提示的数值。改动某个数值可以让它更严格或更宽松；随时一键恢复知识包的原值。"
+    ),
+    "What QuestionMe may read": "QuestionMe 可以读取的内容",
+    "Reviews read only what is listed here (adding something under Watching adds it). Nothing is "
+    "ever changed.": (
+        "评审只读取这里列出的内容（在“关注”里添加的内容会自动加入）。任何内容都不会被修改。"
+    ),
+    "Backups": "备份",
+    "Copies of your data folder (questions, answers, settings; never keys).": (
+        "数据文件夹的副本（问题、回复、设置；从不包括密钥）。"
+    ),
+    "Claude Code hook": "Claude Code 钩子",
+    "When Claude Code finishes a task that changed engine or data code, it asks QuestionMe for a "
+    "review (within your spend limits).": (
+        "Claude Code 完成一项改动了引擎或数据代码的任务时，会请 QuestionMe 做一次评审（不超过你的花"
+        "费上限）。"
+    ),
+    "Reads your own trades, read only, to compare them with your plans. QuestionMe never places, "
+    "changes or cancels an order.": (
+        "只读地读取你自己的交易，与你的计划对照。QuestionMe 从不下单、改单或撤单。"
+    ),
+    "Follow-ups after losses": "亏损后的复盘",
+    "When a loss is big enough to look back on.": "亏损多大时需要复盘。",
+    "Model connection": "模型连接",
+    "For the model in use.": "适用于当前使用的模型。",
+    "{value} is not a time of day such as 08:15.": "{value} 不是 08:15 这样的时间。",
+    "Notifications work. New questions will appear like this.": "通知正常。新问题会像这样出现。",
+    "Expected a list.": "这里需要一个列表。",
+    "{value} is not a valid value: {error}": "{value} 不是有效的值：{error}",
+    "Give a name and an email, such as Jane Doe jane@example.com.": (
+        "请填写姓名和邮箱，例如 Jane Doe jane@example.com。"
+    ),
+    "Choose a model first.": "请先选择模型。",
+    "Add where trades come from first.": "请先添加交易来源。",
+    "Test notification, {time}": "测试通知，{time}",
+    "Desktop notifications": "桌面通知",
+    "Off: nothing pops up; questions and digests still wait in the app.": (
+        "关闭：不会弹出任何通知；问题和晨报仍在应用里等你处理。"
+    ),
+    "Quiet hours start": "免打扰开始",
+    "No notifications between these times. Leave both empty for none.": (
+        "这段时间内不发通知。两项都留空表示不设免打扰。"
+    ),
+    "Quiet hours end": "免打扰结束",
+    "Critical questions at once": "严重问题立即通知",
+    "A critical question with evidence comes at once, even in quiet hours.": (
+        "有证据支持的严重问题会立即通知，免打扰时段也一样。"
+    ),
+    "Data problems at once": "数据异常立即通知",
+    "A question about bad data comes at once (after quiet hours).": (
+        "关于数据异常的问题会立即通知（免打扰时段结束后）。"
+    ),
+    "Send a test notification": "发送测试通知",
+    "Shows one now, the way background work sends them.": "立即按后台任务发送通知的方式显示一条。",
+    "Send the morning digest": "发送晨报",
+    "Time": "时间",
+    "Eastern Time, weekdays.": "美东时间，工作日。",
+    "Questions in it, at most": "最多包含的问题数",
+    "Also save a copy in": "同时保存一份到",
+    "A folder outside every git repository. Empty: no copy.": (
+        "不在任何 git 仓库中的文件夹。留空：不保存副本。"
+    ),
+    "Scheduled reviews at the same time, at most": "同时进行的定时评审最多",
+    "Learning report: day of the month": "学习报告：每月几号",
+    "What your answers taught QuestionMe, with changes to approve.": (
+        "你的回复让 QuestionMe 学到了什么，以及待你批准的改动。"
+    ),
+    "Learning report: time": "学习报告：时间",
+    "Learning report: answered questions needed": "学习报告：至少需要回复的问题数",
+    "Extra market holidays": "额外的休市日",
+    "Days the market is closed that the calendar does not know, as 2026-12-24.": (
+        "日历不知道的休市日，格式如 2026-12-24。"
+    ),
+    "Preview before a review starts (command line)": "评审开始前先预览（命令行）",
+    "Shows the scope and cost and asks first. Reviews started in this app show their cost limit "
+    "on the button instead.": (
+        "先显示范围和花费并询问你。在本应用里发起的评审会直接在按钮上标明花费上限。"
+    ),
+    "Count published exam results": "计入已发布的能力测验结果",
+    "A popular model can skip its own exams. Off: only exams you took count.": (
+        "常用模型可以不用自己参加能力测验。关闭：只计入你自己参加的能力测验。"
+    ),
+    "Let reviews write small calculations": "允许评审编写小型计算",
+    "Only when no tested function fits; they run isolated and are labelled model-written.": (
+        "只在没有合适的已测试函数时才会编写；它们在隔离环境中运行，并标注为模型编写。"
+    ),
+    "Topics no review asks about": "评审不提问的领域",
+    "Files no review reads": "评审不读取的文件",
+    "Patterns such as node_modules/* or *.ipynb.": "文件模式，例如 node_modules/* 或 *.ipynb。",
+    "How questions should be written": "问题应该怎么写",
+    "In your own words, such as: Name the models and trades involved.": (
+        "用你自己的话写，例如：写明涉及的模型和交易。"
+    ),
+    "What matters most to you": "你最看重的事",
+    "A question touching one of these is shown at its severity or higher, and says so.": (
+        "涉及其中一项的问题至少按设定的严重程度显示，并会注明。"
+    ),
+    "A different model for some steps": "部分步骤使用其他模型",
+    "As provider/model, such as anthropic/claude-sonnet-5-5. Each model takes its own exams.": (
+        "格式为 服务商/模型，例如 anthropic/claude-sonnet-5-5。每个模型都要参加自己的能力测验。"
+    ),
+    "Packs turned off": "已关闭的知识包",
+    "Folders with packs of your own": "存放你自己知识包的文件夹",
+    "A pack with the same id as a built-in one replaces it.": (
+        "与内置知识包 id 相同的知识包会替换内置的那个。"
+    ),
+    "Reset every threshold": "恢复所有阈值",
+    "Folders and files": "文件夹和文件",
+    "Git repositories on this computer": "本机上的 git 仓库",
+    "GitHub repositories": "GitHub 仓库",
+    "Websites": "网站",
+    "GitHub token: name of the secret": "GitHub 令牌：密钥名称",
+    "For private repositories: an environment variable or keychain item holding a read-only "
+    "token. Empty: public repositories only.": (
+        "用于私有仓库：存放只读令牌的环境变量或钥匙串项目。留空：只读取公开仓库。"
+    ),
+    "Accept a token that could also write": "接受也有写入权限的令牌",
+    "QuestionMe still only reads. Off: such a token is refused.": (
+        "QuestionMe 仍然只读取。关闭：拒绝这类令牌。"
+    ),
+    "MCP servers": "MCP 服务器",
+    "Tools QuestionMe may call to read data, only their read tools.": (
+        "QuestionMe 可调用来读取数据的工具，只用其中的读取工具。"
+    ),
+    "Which models may see a source": "哪些模型可以看到某个来源",
+    "A source such as file, github or mcp:name, and where its content may go.": (
+        "来源（例如 file、github 或 mcp:名称）及其内容可以发往哪里。"
+    ),
+    "Free public data sources turned off": "已关闭的免费公开数据源",
+    "Reviews look numbers up in these; a lookup names the series it asks for.": (
+        "评审会在这些数据源中查找数字；查询时会说明要查的数据序列。"
+    ),
+    "SEC EDGAR: your name and email": "SEC EDGAR：你的姓名和邮箱",
+    "SEC asks every automated reader to give these. Empty: EDGAR is not used.": (
+        "SEC 要求每个自动读取程序提供这些信息。留空：不使用 EDGAR。"
+    ),
+    "Backup folder": "备份文件夹",
+    "Outside every git repository, such as a folder in iCloud Drive.": (
+        "不在任何 git 仓库中，例如 iCloud 云盘里的文件夹。"
+    ),
+    "Every (hours)": "间隔（小时）",
+    "Backups kept": "保留的备份数",
+    "Back up now": "立即备份",
+    "Back up on this schedule": "按这个时间表备份",
+    "Installs an hourly check that backs up when one is due.": (
+        "安装每小时一次的检查，到时间就备份。"
+    ),
+    "Stop scheduled backups": "停止定时备份",
+    "Show backups": "查看备份",
+    "Use the hook": "使用钩子",
+    "Start a new Claude Code session afterwards to load it.": (
+        "之后新开一个 Claude Code 会话即可加载。"
+    ),
+    "Only these repositories (empty: any)": "只用于这些仓库（留空：任何仓库）",
+    "What counts as engine or data code": "哪些算引擎或数据代码",
+    "Never these files": "从不包括这些文件",
+    "Read my trades": "读取我的交易",
+    "Needs at least one source below.": "需要下面至少有一个来源。",
+    "Where trades come from": "交易来源",
+    "Adding one is your agreement that QuestionMe reads it: trades, prices, sizes, times and a "
+    "masked account number, kept in its own data folder.": (
+        "添加来源即表示你同意 QuestionMe 读取它：交易、价格、数量、时间和打码的账号，保存在它自己的"
+        "数据文件夹里。"
+    ),
+    "Where plans come from": "计划来源",
+    "Price may differ by (%)": "价格允许偏差（%）",
+    "Size may differ by (%)": "数量允许偏差（%）",
+    "A trade may come before its plan by (hours)": "交易最多可早于计划（小时）",
+    "A trade may come after its plan by (days)": "交易最多可晚于计划（天）",
+    "Late after (minutes)": "超过多久算晚（分钟）",
+    "Journal notes count for (hours)": "日志记录的有效期（小时）",
+    "Signals count for (hours)": "信号的有效期（小时）",
+    "Look back (days)": "回看（天）",
+    "Questions per check, at most": "每次检查最多的问题数",
+    "Read trades now": "立即读取交易",
+    "Show trade reading": "查看交易读取状态",
+    "Delete stored trades": "删除已保存的交易",
+    "Log a problem at a loss of (%)": "亏损达到多少时记录事件（%）",
+    "Negative, such as -25.": "负数，例如 -25。",
+    "Look back on Top Picks that lost": "复盘亏损的 Top Picks",
+    "Review an engine at a loss of (%)": "亏损达到多少时评审引擎（%）",
+    "Journal calls to look back on": "需要复盘的日志判断",
+    "Times (Eastern)": "时间（美东时间）",
+    "Wait for new picks (minutes)": "等待新选股（分钟）",
+    "Also the watch list": "也包括观察列表",
+    "Questions per pick, at most": "每个选股最多的问题数",
+    "What it reads": "读取的内容",
+    "Journal authors (empty: all)": "日志作者（留空：全部）",
+    "Review new journal calls": "评审新的日志判断",
+    "Review new trades": "评审新交易",
+    "First sweep looks back (days)": "第一次扫描回看（天）",
+    "Events for open positions": "持仓相关的事件",
+    "Events ahead (days)": "提前查看事件（天）",
+    "Tests due within (days)": "多少天内到期的测试",
+    "Retries after a failed call": "调用失败后的重试次数",
+    "Time limit per call (seconds)": "每次调用的时间上限（秒）",
+    "{value} is not one of {choices}.": "{value} 不在 {choices} 之中。",
+    "Expected names and values.": "这里需要名称和值。",
+    "Go back to the packs' own value for every threshold?": "把所有阈值都恢复为知识包的原值吗？",
+    "Delete every trade QuestionMe has read? Questions already asked stay.": (
+        "删除 QuestionMe 读取过的所有交易吗？已经提出的问题会保留。"
+    ),
+    "Write each line as NAME=value: {line}": "每行请写成 名称=值：{line}",
+    "Write the model as provider/model.": "请把模型写成 服务商/模型。",
+    "Name": "名称",
+    "What it covers, for the model": "涵盖的内容（写给模型看）",
+    "Words that point to it": "相关的关键词",
+    "Topics": "领域",
+    "Kinds of question": "问题类型",
+    "Shown at least as": "至少按此严重程度显示",
+    "Runs as": "运行方式",
+    "Program": "程序",
+    "Program arguments": "程序参数",
+    "Address": "地址",
+    "Sign-in": "登录方式",
+    "Tools it may call": "可调用的工具",
+    "Time limit (seconds)": "时间上限（秒）",
+    "Run in folder": "运行所在的文件夹",
+    "Environment variables it gets from yours": "从你的环境中传入的环境变量",
+    "Environment variables from secrets (NAME=secret name)": "来自密钥的环境变量（名称=密钥名称）",
+    "Other environment variables (NAME=value)": "其他环境变量（名称=值）",
+    "Request headers from secrets (Header=secret name)": "来自密钥的请求头（请求头=密钥名称）",
+    "Largest answer read (bytes)": "读取的最大回复（字节）",
+    "Text that marks a shortened answer": "表示回复被截短的文字",
+    "Keys that change on every call (not a real change)": "每次调用都会变的键（不算真正的变化）",
+    "Kind": "类型",
+    "On": "开启",
+    "Export file or folder": "导出文件或文件夹",
+    "Account label": "账户标签",
+    "Time zone": "时区",
+    "Key: name of the secret": "密钥：密钥名称",
+    "Key's secret: name of the secret": "密钥的 secret：密钥名称",
+    "File format (auto: recognised)": "文件格式（auto：自动识别）",
+    "Column mapping file (any broker's CSV)": "列映射文件（适用于任何券商的 CSV）",
+    "First read looks back (days)": "第一次读取回看（天）",
+    "Paper account (Alpaca)": "模拟账户（Alpaca）",
+    "Flex Query id (Interactive Brokers)": "Flex Query id（盈透证券）",
+    "Region (Webull)": "地区（Webull）",
+    "Accounts to read (Webull; empty: all)": "要读取的账户（Webull；留空：全部）",
+    "Program (Webull)": "程序（Webull）",
+    "Plans file": "计划文件",
+    "Options (name=value)": "选项（名称=值）",
+    # The Mac app's Settings page: keys and tokens (app_settings.py, app-secret)
+    "Keys and tokens": "密钥和令牌",
+    "Optional keys for data sources, private GitHub repositories, MCP servers and trade "
+    "sources. Each is kept in your keychain, never in a file, and never shown again. A key set "
+    "in an environment variable is used first.": (
+        "数据源、私有 GitHub 仓库、MCP 服务器和交易来源的可选密钥。每个都保存在你的钥匙串里，"
+        "从不写进文件，保存后也不会再显示。设置在环境变量里的密钥优先使用。"
+    ),
+    "Adds metadata, search and past vintages. Free from fred.stlouisfed.org.": (
+        "增加元数据、搜索和历史版本。可在 fred.stlouisfed.org 免费申请。"
+    ),
+    "A higher daily limit. Free from data.bls.gov.": (
+        "提高每日查询上限。可在 data.bls.gov 免费申请。"
+    ),
+    "BEA's own tables (FRED mirrors the main ones without it). Free from apps.bea.gov.": (
+        "BEA 自己的数据表（没有它，FRED 也有主要表格的镜像）。可在 apps.bea.gov 免费申请。"
+    ),
+    "FINRA's query API. The public short-volume and short-interest files need none.": (
+        "FINRA 的查询 API。公开的卖空成交量和空头持仓文件不需要它。"
+    ),
+    "GitHub token": "GitHub 令牌",
+    "Only for private repositories: a fine-grained token that can only read contents.": (
+        "只有私有仓库才需要：一个只能读取内容的细粒度令牌。"
+    ),
+    "Used for GitHub repositories.": "用于 GitHub 仓库。",
+    "Used by the MCP server {name}.": "供 MCP 服务器 {name} 使用。",
+    "Used by the trade source {name}.": "供交易来源 {name} 使用。",
+    "A key goes in on standard input (app-secret), never as an argument.": (
+        "密钥只通过标准输入（app-secret）传入，从不作为参数。"
     ),
 }

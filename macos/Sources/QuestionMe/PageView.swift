@@ -9,10 +9,8 @@ import WebKit
 final class PageServer: ObservableObject {
     @Published private(set) var url: URL?
     @Published private(set) var problem: String?
-    /// Bumped to reload the page (after a language change, for example).
+    /// Bumped to reload the page (after a language or look change, for example).
     @Published var reloadToken = 0
-    /// A page to show next, such as "/settings"; cleared once shown.
-    @Published var pendingPath: String?
     private var process: Process?
 
     var isRunning: Bool { process?.isRunning == true }
@@ -76,19 +74,15 @@ final class PageServer: ObservableObject {
         process = nil
         url = nil
     }
-
-    /// The same page at another path, once logged in (for "Open display settings").
-    func show(path: String) {
-        pendingPath = path
-    }
 }
 
 /// The page, in a web view. Links that leave the page (GitHub, an editor link to a line of
-/// code) open in their own app instead.
+/// code) open in their own app instead. The page knows it is in the app (its browser name
+/// ends in `QuestionMeApp/<version>`): it leaves out its own settings, which live in the
+/// app's Settings, and its buttons for the app (`questionme-app://`) open parts of the app.
 struct PageWebView: NSViewRepresentable {
     let url: URL
     let reloadToken: Int
-    @Binding var pendingPath: String?
     let onFailure: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -97,6 +91,8 @@ struct PageWebView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         // The login cookie lives only as long as the window: nothing is kept on disk.
         configuration.websiteDataStore = .nonPersistent()
+        configuration.applicationNameForUserAgent =
+            "QuestionMeApp/" + (AppModel.shared.facts?.appVersion ?? "0")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
@@ -118,7 +114,6 @@ struct PageWebView: NSViewRepresentable {
             coordinator.token = reloadToken
             view.reload()
         }
-        coordinator.showPending(in: view)
     }
 
     @MainActor
@@ -130,15 +125,6 @@ struct PageWebView: NSViewRepresentable {
 
         init(_ parent: PageWebView) { self.parent = parent }
 
-        func showPending(in view: WKWebView) {
-            guard loggedIn, let path = parent.pendingPath else { return }
-            var parts = URLComponents(url: parent.url, resolvingAgainstBaseURL: false)
-            parts?.path = path
-            parts?.query = nil
-            if let target = parts?.url { view.load(URLRequest(url: target)) }
-            DispatchQueue.main.async { self.parent.pendingPath = nil }
-        }
-
         func webView(
             _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
@@ -147,7 +133,19 @@ struct PageWebView: NSViewRepresentable {
                 decisionHandler(.cancel)
                 return
             }
-            if WebPageLink.isOwnPage(target, page: parent.url) || target.scheme == "about" {
+            if WebPageLink.isOwnPage(target, page: parent.url) {
+                // Every setting is in the app: the page's own Settings opens the app's.
+                if target.path == "/settings", navigationAction.request.httpMethod ?? "GET" == "GET",
+                   loggedIn
+                {
+                    AppModel.shared.showSettings(.display)
+                    decisionHandler(.cancel)
+                    return
+                }
+                decisionHandler(.allow)
+                return
+            }
+            if target.scheme == "about" {
                 decisionHandler(.allow)
                 return
             }
@@ -169,6 +167,7 @@ struct PageWebView: NSViewRepresentable {
             switch ExternalLink.action(for: target) {
             case .open: NSWorkspace.shared.open(target)
             case .reveal: NSWorkspace.shared.activateFileViewerSelecting([target])
+            case .app(let link): AppModel.shared.open(link)
             case .ignore: break
             }
         }
@@ -176,7 +175,6 @@ struct PageWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             if let current = webView.url, WebPageLink.isOwnPage(current, page: parent.url) {
                 loggedIn = true
-                showPending(in: webView)
             }
         }
 

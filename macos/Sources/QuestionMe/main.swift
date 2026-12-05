@@ -12,12 +12,25 @@ if arguments.contains("--self-test") {
     exit(SelfTest.run())
 } else if let index = arguments.firstIndex(of: "--snapshots"), index + 1 < arguments.count {
     // CI: pictures of each screen in both languages, from sample data.
+    setvbuf(stdout, nil, _IOLBF, 0)  // each line shows even if a drawing crashes
     let folder = URL(fileURLWithPath: arguments[index + 1])
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     Task { @MainActor in
-        await Snapshots.run(to: folder)
-        exit(0)
+        let ok = await Snapshots.run(to: folder)
+        exit(ok ? 0 : 1)
+    }
+    app.run()
+} else if let index = arguments.firstIndex(of: "--snapshot-part"), index + 2 < arguments.count {
+    // CI: one part of the Settings page, by its own process (see Snapshots.part).
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let name = arguments[index + 1]
+    let folder = URL(fileURLWithPath: arguments[index + 2])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    Task { @MainActor in
+        let ok = await Snapshots.part(name, to: folder)
+        exit(ok ? 0 : 1)
     }
     app.run()
 } else {

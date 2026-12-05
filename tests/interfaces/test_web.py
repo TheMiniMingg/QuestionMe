@@ -4,6 +4,7 @@ form token on every response, no scripts, and responses saved as the user's own.
 from __future__ import annotations
 
 import http.client
+import re
 import threading
 from collections.abc import Iterator
 from urllib.parse import urlencode, urlsplit
@@ -347,3 +348,84 @@ def test_starting_the_page_never_looks_up_the_host_name(monkeypatch) -> None:
         assert server.server_port == server.server_address[1]
     finally:
         server.server_close()
+
+
+APP_UA = {"User-Agent": "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 QuestionMeApp/0.4.0"}
+
+
+def test_in_the_mac_app_the_page_has_no_settings_of_its_own(server) -> None:
+    """One place for every setting: inside the app the page leaves out its language, theme,
+    text size and Settings controls (the app's Settings has them all)."""
+    client, _, url = server
+    client.login(url)
+    _, _, browser = client.request("GET", "/")
+    assert 'href="/settings"' in browser
+    assert 'action="/prefs"' in browser
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="/settings"' not in inside
+    assert 'action="/prefs"' not in inside
+    assert 'href="/reviews"' in inside  # the page's own pages stay
+    _, _, settings = client.request("GET", "/settings", headers=APP_UA)
+    assert 'href="questionme-app://settings"' in settings
+
+
+def test_with_nothing_open_the_page_says_what_is_watched_and_how_to_review(
+    server, tmp_path
+) -> None:
+    from questionme.review.service import resolve_target
+    from questionme.schedule.watch import WatchSettings, watch
+
+    client, _, url = server
+    client.login(url)
+    _, _, page = client.request("GET", "/")
+    assert "No open questions." in page
+    assert "Background work is off" in page  # no scheduler in tests
+    assert "<code>questionme review &lt;folder | owner/repo | URL&gt;</code>" in page
+    assert "questionme-app://" not in page  # a browser gets commands, not app buttons
+    with Store.open() as store:
+        watch(store, resolve_target(store, str(tmp_path)), WatchSettings())
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="questionme-app://review"' in inside
+    assert 'href="questionme-app://watching"' in inside
+    assert "questionme review &lt;" not in inside
+
+
+def test_the_browser_settings_page_points_to_the_other_settings(server) -> None:
+    client, _, url = server
+    client.login(url)
+    _, _, page = client.request("GET", "/settings")
+    assert "<code>questionme caps</code>" in page
+    assert "questionme-app://" not in page
+
+
+_CJK = re.compile("[　-〿一-鿿＀-￯]")
+
+
+@pytest.mark.parametrize("headers", [{}, APP_UA], ids=["browser", "mac-app"])
+def test_every_word_switches_language_both_ways(server, headers) -> None:
+    """English, then Chinese, then English again (the app's Settings saves the language and
+    reloads the page): the last page has no Chinese left, and the middle one is Chinese."""
+    from questionme.config.display import load_display, save_display
+
+    client, _, url = server
+    client.login(url)
+
+    def pages() -> str:
+        return "".join(client.request("GET", p, headers=headers)[2] for p in ("/", "/reviews"))
+
+    def switch(code: str) -> None:
+        save_display(load_display().model_copy(update={"language": code}))
+
+    first = pages()
+    switch("zh-CN")
+    chinese = pages()
+    switch("en")
+    again = pages()
+    assert not _CJK.search(_without_language_names(first))
+    assert len(_CJK.findall(_without_language_names(chinese))) > 20
+    assert not _CJK.search(_without_language_names(again)), _CJK.findall(again)[:20]
+
+
+def _without_language_names(page: str) -> str:
+    # The language picker names each language in itself ("简体中文"): that stays.
+    return page.replace("简体中文", "")

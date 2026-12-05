@@ -14,8 +14,9 @@ running on your own computer.
 **Mac app, no terminal (macOS 13 or later).** Download
 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg),
 drag QuestionMe into Applications and open it. The app installs QuestionMe, walks you
-through setup in a window, shows your questions, and keeps every setting in one place:
-model and key, spending limits, language and background work. The app is not signed by
+through setup in a window, shows your questions and whether QuestionMe is running, lets you
+point it at a folder, repository or web page, and keeps every setting on one page (see
+[The Mac app](#the-mac-app)). The app is not signed by
 Apple yet, so the first time macOS stops it: open System Settings, Privacy & Security,
 click **Open Anyway** next to QuestionMe, and enter your password. See
 [docs/mac-app.md](docs/mac-app.md) for each step, settings, updating and uninstalling.
@@ -90,6 +91,28 @@ ask; `questionme doctor` says what it watches.
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
 tested with a mock model and fake data. The first runs with a real model and the first
 real-model exam results are still to come.
+
+## The Mac app
+
+The same QuestionMe in one window, for anyone who would rather not use a terminal:
+
+- **A light that says whether it runs.** Green while QuestionMe works on its own (with its
+  next check), yellow while it starts or is paused, red when it is off, stopped, at its
+  monthly limit or something failed, with one button to fix it. Under it: what it runs on
+  (this Mac, and which model).
+- **Point it at your work.** **Review something…** takes a folder on your Mac, a GitHub
+  repository or a web page, reviews it now, and keeps watching it if you like. Each one shows
+  its open questions and last review, with Review now.
+- **Every setting on one page.** Model (a list of models with their prices), spending and
+  what it went to, background work, notifications with a test button, the morning digest,
+  each scheduled job, display, what QuestionMe may read, thresholds, backups, trade reading
+  and the rest, with an index at the top.
+
+<img src="docs/images/mac-app/window-watching.png" alt="The QuestionMe window: the green light and what it watches" width="760">
+
+<img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
+
+Download, the first run and every screen: [docs/mac-app.md](docs/mac-app.md).
 
 ## Example questions
 
@@ -581,7 +604,7 @@ QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你
 
 有两种安装方式，装好的是同一个 QuestionMe。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。
 
-**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题，所有设置都在一处：模型和密钥、花费上限、语言和后台运行。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
+**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题和 QuestionMe 是否在运行，让你把它指向一个文件夹、仓库或网页，所有设置都在同一页上（见 [Mac 应用](#mac-应用)）。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
 
 <img src="docs/images/mac-app/setup-model-zh.png" alt="设置第 2 步：模型服务商、模型和 API 密钥" width="560">
 
@@ -605,6 +628,20 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 ```
 
 以后要卸载时，先运行 `questionme uninstall`，它会移除后台调度程序和 Claude 里的条目，保留你的数据；再运行 `uv tool uninstall questionme` 删除命令本身。其他安装方式、更新和常见问题见 [docs/install.md](docs/install.md)（英文）。
+
+### Mac 应用
+
+同一个 QuestionMe，放在一个窗口里，不想用终端也能用：
+
+- **一盏状态灯，告诉你它在不在运行。** QuestionMe 自己在工作时是绿灯（并显示下次检查的时间），刚启动或已暂停时是黄灯，后台任务关闭、停止、达到每月花费上限或有运行失败时是红灯，旁边有一个按钮直接解决。灯下面写着它运行在哪里：这台 Mac，用的是哪个模型。
+- **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审，旁边有“立即评审”。
+- **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易等等，顶部有目录可以直接跳转。
+
+<img src="docs/images/mac-app/window-watching-zh.png" alt="QuestionMe 窗口：绿灯和正在关注的内容" width="760">
+
+<img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
+
+下载、第一次运行和每个界面的说明见 [docs/mac-app.md](docs/mac-app.md)（英文）。
 
 ### 设置
 

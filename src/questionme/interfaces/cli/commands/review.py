@@ -140,16 +140,30 @@ ALLOWLISTS = (
 )
 
 
+def allowlist_entry(locator: str) -> tuple[str, str] | None:
+    """The ``settings.connectors`` list and the entry in it that lets QuestionMe read
+    ``locator`` (a normalized locator), or None for a kind no list covers."""
+    from urllib.parse import urlsplit
+
+    field = next((f for prefix, f in ALLOWLISTS if locator.startswith(prefix)), None)
+    if field is None:
+        return None
+    if field == "web_domains":
+        value = urlsplit(locator).hostname or locator
+    elif field == "github_repos":
+        value = "/".join(locator.removeprefix("github:").split("@")[0].split("/")[:2])
+    else:
+        value = locator.split(":", 1)[1].split("@")[0]
+    return field, value
+
+
 def unreadable_note(locator: str) -> str | None:
     """A note when no connector the settings allow can read ``locator``.
 
     Such a review sees only what was typed (its intent and angle), so it asks for context
     instead of reviewing. The user is told before it runs, with the setting that allows it.
     """
-    from urllib.parse import urlsplit
-
-    field = next((f for prefix, f in ALLOWLISTS if locator.startswith(prefix)), None)
-    if field is None:
+    if allowlist_entry(locator) is None:
         return None
     try:
         from questionme.config.settings import load_settings, settings_path
@@ -161,12 +175,10 @@ def unreadable_note(locator: str) -> str | None:
         where = settings_path()
     except Exception:  # a broken setting is reported by the review itself
         return None
-    if field == "web_domains":
-        value = urlsplit(locator).hostname or locator
-    elif field == "github_repos":
-        value = "/".join(locator.removeprefix("github:").split("@")[0].split("/")[:2])
-    else:
-        value = locator.split(":", 1)[1].split("@")[0]
+    entry = allowlist_entry(locator)
+    if entry is None:
+        return None
+    field, value = entry
     from questionme.i18n import tr
 
     return tr(

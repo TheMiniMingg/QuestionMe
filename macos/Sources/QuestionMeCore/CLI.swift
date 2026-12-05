@@ -22,6 +22,51 @@ public enum CLI {
     }
 
     public static let resume = ["resume"]
+
+    /// `questionme settings set <name> <value>`: one look setting of the questions page.
+    public static func setDisplay(_ name: String, _ value: String) -> [String] {
+        ["settings", "set", name, value]
+    }
+
+    /// Lets QuestionMe read a folder, GitHub repository or website you picked (prints JSON
+    /// with the locator reviews use). Choosing it in the app is your permission.
+    public static func allow(_ target: String) -> [String] { ["app-allow", target] }
+
+    /// Watch a target: a quick review when it changes, a deep one every Saturday.
+    public static func watch(_ locator: String) -> [String] { ["watch", locator] }
+
+    public static func unwatch(_ targetId: String) -> [String] { ["unwatch", targetId] }
+
+    /// A review you start, with no preview (the app said what it costs before you clicked).
+    public static func review(_ locator: String, intent: String? = nil) -> [String] {
+        var args = ["review", locator, "--yes"]
+        if let intent = intent?.trimmed, !intent.isEmpty { args += ["--intent", intent] }
+        return args
+    }
+
+    /// Every setting the app has no section of its own for (see `SettingsCatalog`).
+    public static let appSettings = ["app-settings"]
+
+    /// Changes one of them: `value` is on/off, text, or JSON for lists and records.
+    public static func appSet(_ key: String, _ value: String) -> [String] { ["app-set", key, value] }
+
+    /// Stores an optional key (a data source's, a GitHub token...) given on standard input
+    /// in the keychain; empty input removes it. Never the model's key (that is `setup`).
+    public static func appSecret(_ name: String) -> [String] { ["app-secret", name] }
+
+    public static let thresholds = ["thresholds", "list", "--json"]
+
+    public static func setThreshold(_ check: String, _ key: String, _ value: String) -> [String] {
+        ["thresholds", "set", check, key, value]
+    }
+
+    public static func resetThreshold(_ check: String, _ key: String) -> [String] {
+        ["thresholds", "reset", check, key]
+    }
+
+    /// Background work's health line, each job's last and next run, and recent failures.
+    public static let scheduleStatus = ["schedule", "status"]
+
     /// `questionme --version`: "questionme 0.3.0 (installed from 0.3.0)".
     public static let version = ["--version"]
     public static let doctor = ["doctor"]
@@ -154,14 +199,31 @@ public enum ExternalLink: Equatable, Sendable {
     case open
     case reveal
     case ignore
+    /// A button on the page asking this app to act (`questionme-app://review`): it only
+    /// opens a part of the app, never starts anything by itself.
+    case app(AppLink)
 
     public static let openSchemes: Set<String> = ["https", "http", "mailto", "vscode", "cursor"]
+    public static let appScheme = "questionme-app"
 
     public static func action(for url: URL) -> ExternalLink {
         guard let scheme = url.scheme?.lowercased() else { return .ignore }
+        if scheme == appScheme {
+            return AppLink(rawValue: (url.host ?? "").lowercased()).map { .app($0) } ?? .ignore
+        }
         if scheme == "file" { return url.path.isEmpty ? .ignore : .reveal }
         return openSchemes.contains(scheme) ? .open : .ignore
     }
+}
+
+/// What a `questionme-app://` link on the page opens.
+public enum AppLink: String, Equatable, Sendable {
+    /// The window to add something and review it.
+    case review
+    /// What QuestionMe watches.
+    case watching
+    /// Settings.
+    case settings
 }
 
 /// Checks for amounts typed in the app, the same rules `questionme caps` uses.

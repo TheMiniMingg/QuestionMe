@@ -237,6 +237,33 @@ final class LanguageTests: XCTestCase {
         L10n.lang = .en
         XCTAssertEqual(tr("{count} questions waiting", ["count": "3"]), "3 questions waiting")
     }
+
+    /// English, Chinese, English again: every word the app has comes back in English, and
+    /// every one has Chinese in between.
+    func testEveryWordSwitchesBothWays() {
+        defer { L10n.lang = .en }
+        let han = try! NSRegularExpression(pattern: "[\\u4e00-\\u9fff]")
+        func chinese(_ text: String) -> Bool {
+            han.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
+        for (key, zh) in ZH {
+            L10n.lang = .en
+            let first = tr(key)
+            L10n.lang = .zhCN
+            let middle = tr(key)
+            L10n.lang = .en
+            let again = tr(key)
+            XCTAssertEqual(first, again, key)
+            XCTAssertEqual(again, key, key)
+            XCTAssertEqual(middle, zh, key)
+            XCTAssertFalse(chinese(again) && !chinese(key), key)
+        }
+    }
+
+    func testLocaleFollowsTheLanguage() {
+        XCTAssertEqual(Lang.zhCN.locale.identifier, "zh_CN")
+        XCTAssertEqual(Lang.en.locale.identifier, "en_US")
+    }
 }
 
 final class ExternalLinkTests: XCTestCase {
@@ -255,5 +282,229 @@ final class ExternalLinkTests: XCTestCase {
         for link in ["smb://server/share", "javascript:alert(1)", "x-apple.systempreferences:", "ssh://host"] {
             XCTAssertEqual(ExternalLink.action(for: URL(string: link)!), .ignore, link)
         }
+    }
+}
+
+final class AppLinkTests: XCTestCase {
+    func testThePagesButtonsOpenPartsOfTheApp() {
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://review")!), .app(.review))
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://watching")!), .app(.watching))
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "QuestionMe-App://Settings")!), .app(.settings))
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://uninstall")!), .ignore)
+    }
+}
+
+final class WatchingTests: XCTestCase {
+    static let report = """
+        {"schema": 1, "configured": true,
+         "spend": {"month_usd": "24.85", "limits": {"monthly": "50.00"},
+                   "by_kind": {"exams": {"usd": "21.30", "calls": 412},
+                               "reviews": {"usd": "3.30", "calls": 24}}},
+         "background": {"installed": true, "last_tick": "2026-12-05T00:55:00+00:00",
+                        "late": false, "next": "2026-12-05T01:15:00+00:00",
+                        "jobs": [{"name": "morning_digest", "next": "2026-12-07T08:45:00-05:00",
+                                  "active": true},
+                                 {"name": "trade_check", "next": null, "active": false}]},
+         "activity": {"reviews_running": [], "reviews_queued": 0, "failed_runs": 0,
+                      "missed_runs": 0, "failed_reviews": 0},
+         "targets": [{"id": "tgt_1", "name": "proj", "kind": "document",
+                      "locator": "file:/Users/me/proj", "watch": {"changes": true, "weekly": true},
+                      "open_questions": 2, "running": false,
+                      "last_review": {"id": "rev_1", "at": "2026-12-05T01:03:22.035603+00:00",
+                                      "status": "done", "questions": 3}},
+                     {"id": "tgt_2", "name": "acme/billing", "kind": "repo",
+                      "locator": "github:acme/billing", "watch": null, "open_questions": 0,
+                      "running": false, "last_review": null}],
+         "display": {"font-size": 15, "line-height": 1.5, "high-contrast": false,
+                     "theme": "system"},
+         "known_models": {"anthropic": [{"id": "claude-sonnet-5-5", "price_in": "2",
+                                         "price_out": "10", "exam_questions": 435,
+                                         "exam_usd": "1.83"}]},
+         "exams_running": false}
+        """
+
+    func testDecodesWhatIsWatchedAndWhatRuns() throws {
+        let state = try XCTUnwrap(AppState.decode(Self.report))
+        XCTAssertEqual(state.watchedCount, 1)
+        XCTAssertEqual(state.targets?.first?.lastReview?.status, "done")
+        XCTAssertEqual(state.background?.jobs?.filter(\.active).map(\.name), ["morning_digest"])
+        XCTAssertEqual(state.spend?.byKind?["exams"]?.usd, "21.30")
+        XCTAssertEqual(state.display?.fontSize, 15)
+        XCTAssertEqual(state.display?.highContrast, false)
+        XCTAssertEqual(state.knownModels?["anthropic"]?.first?.examUsd, "1.83")
+        XCTAssertEqual(state.examsRunning, false)
+        // A time with fractions of a second.
+        XCTAssertNotNil(RunStatus.parseDate(state.targets?.first?.lastReview?.at ?? ""))
+    }
+
+    func testCommandsForWatching() {
+        XCTAssertEqual(CLI.allow("/Users/me/proj"), ["app-allow", "/Users/me/proj"])
+        XCTAssertEqual(CLI.review("file:/x", intent: "  "), ["review", "file:/x", "--yes"])
+        XCTAssertEqual(CLI.review("file:/x", intent: "the tax rate"),
+                       ["review", "file:/x", "--yes", "--intent", "the tax rate"])
+        XCTAssertEqual(CLI.watch("file:/x"), ["watch", "file:/x"])
+        XCTAssertEqual(CLI.unwatch("tgt_1"), ["unwatch", "tgt_1"])
+    }
+}
+
+final class LightTests: XCTestCase {
+    let now = RunStatus.parseDate("2026-12-05T01:00:00+00:00")!
+
+    func state(_ patch: String) -> AppState {
+        AppState.decode("""
+            {"schema": 1, "configured": true,
+             "spend": {"month_usd": "10.00", "limits": {"monthly": "50.00"}},
+             "pause": {"paused": false, "until": null},
+             \(patch)}
+            """)!
+    }
+
+    let ticking = #""background": {"installed": true, "last_tick": "2026-12-05T00:57:00+00:00", "late": false, "next": "2026-12-05T01:15:00+00:00"}"#
+    let quiet = #""activity": {"reviews_running": [], "reviews_queued": 0, "failed_runs": 0, "missed_runs": 0, "failed_reviews": 0}"#
+
+    func testGreenWhileRunning() {
+        let status = RunStatus.from(state("\(ticking), \(quiet)"), examsRunning: false, now: now)
+        XCTAssertEqual(status.kind, .running(next: RunStatus.parseDate("2026-12-05T01:15:00+00:00")))
+        XCTAssertEqual(status.light, .green)
+        XCTAssertFalse(status.isBusy)
+    }
+
+    func testRedWhenOff() {
+        let off = #""background": {"installed": false, "last_tick": null, "late": true, "next": null}"#
+        XCTAssertEqual(RunStatus.from(state("\(off), \(quiet)"), examsRunning: false).kind, .off)
+        XCTAssertEqual(RunStatus.from(state("\(off), \(quiet)"), examsRunning: false).light, .red)
+    }
+
+    func testRedWhenItStoppedTicking() {
+        let late = #""background": {"installed": true, "last_tick": "2026-12-04T20:00:00+00:00", "late": true, "next": null}"#
+        let status = RunStatus.from(state("\(late), \(quiet)"), examsRunning: false)
+        XCTAssertEqual(status.light, .red)
+        if case .stopped(let last) = status.kind { XCTAssertNotNil(last) } else { XCTFail("\(status.kind)") }
+    }
+
+    func testYellowWhileStartingOrPaused() {
+        let fresh = #""background": {"installed": true, "installed_at": "2026-12-05T00:55:00+00:00", "last_tick": null, "late": true, "next": null}"#
+        XCTAssertEqual(RunStatus.from(state("\(fresh), \(quiet)"), examsRunning: false, now: now).kind, .starting)
+        let paused = AppState.decode("""
+            {"schema": 1, "pause": {"paused": true, "until": null}, \(ticking), \(quiet)}
+            """)!
+        XCTAssertEqual(RunStatus.from(paused, examsRunning: false).kind, .paused(until: nil))
+        XCTAssertEqual(RunStatus.from(paused, examsRunning: false).light, .yellow)
+    }
+
+    func testRedWhenItWasTurnedOnLongAgoAndNeverChecked() {
+        let stuck = #""background": {"installed": true, "installed_at": "2026-12-04T22:00:00+00:00", "last_tick": null, "late": true, "next": null}"#
+        let status = RunStatus.from(state("\(stuck), \(quiet)"), examsRunning: false, now: now)
+        XCTAssertEqual(status.kind, .stopped(lastTick: nil))
+        XCTAssertEqual(status.light, .red)
+        // An older QuestionMe does not say when it was turned on: still "starting".
+        let older = #""background": {"installed": true, "last_tick": null, "late": true, "next": null}"#
+        XCTAssertEqual(RunStatus.from(state("\(older), \(quiet)"), examsRunning: false, now: now).kind, .starting)
+    }
+
+    func testRedAtTheMonthlyLimitAndAfterFailures() {
+        let capped = AppState.decode("""
+            {"schema": 1, "spend": {"month_usd": "50.00", "limits": {"monthly": "50.00"}}, \(ticking), \(quiet)}
+            """)!
+        XCTAssertEqual(RunStatus.from(capped, examsRunning: false).kind, .capped)
+        let failed = #""activity": {"reviews_running": [], "reviews_queued": 0, "failed_runs": 1, "missed_runs": 0, "failed_reviews": 1}"#
+        XCTAssertEqual(RunStatus.from(state("\(ticking), \(failed)"), examsRunning: false).kind, .attention(failures: 2))
+    }
+
+    func testGreenAndBusyWhileReviewingOrTakingExams() {
+        let reviewing = #""activity": {"reviews_running": [{"review_id": "r", "target_id": "t", "target": "proj", "started": null}], "reviews_queued": 0, "failed_runs": 0, "missed_runs": 0, "failed_reviews": 0}"#
+        // Even while background work is off: a review you started runs.
+        let off = #""background": {"installed": false, "last_tick": null, "late": true, "next": null}"#
+        let status = RunStatus.from(state("\(off), \(reviewing)"), examsRunning: false)
+        XCTAssertEqual(status.kind, .reviewing(["proj"]))
+        XCTAssertTrue(status.isBusy)
+        XCTAssertEqual(RunStatus.from(state("\(ticking), \(quiet)"), examsRunning: true).kind, .exams)
+    }
+
+    func testGrayBeforeTheFirstReport() {
+        XCTAssertEqual(RunStatus.from(nil, examsRunning: false).light, .gray)
+        XCTAssertEqual(RunStatus.from(AppState.decode(#"{"schema": 1}"#), examsRunning: false).light, .gray)
+    }
+}
+
+final class SettingsCatalogTests: XCTestCase {
+    static let catalog = """
+        {"schema": 1, "groups": [
+          {"id": "notifications", "title": "Notifications", "help": null,
+           "items": [{"key": "notifications.desktop", "kind": "bool", "label": "Desktop notifications",
+                      "value": true},
+                     {"key": "notifications.quiet_start", "kind": "time", "label": "Quiet from",
+                      "value": "22:00", "optional": true}],
+           "actions": [{"id": "notify-test", "label": "Send a test notification",
+                        "args": ["app-notify-test"]}]},
+          {"id": "sources", "title": "Sources", "items": [
+             {"key": "connectors.mcp_servers", "kind": "records", "label": "MCP servers",
+              "value": [{"name": "files", "transport": "stdio", "env": ["A=1"]}],
+              "fields": [{"key": "name", "kind": "text", "label": "Name"},
+                         {"key": "transport", "kind": "choice", "label": "Transport",
+                          "choices": [{"value": "stdio", "label": "Program"},
+                                      {"value": "http", "label": "Web address"}]}]},
+             {"key": "packs.off", "kind": "multi", "label": "Packs off", "value": ["fx"]},
+             {"key": "digest.max_questions", "kind": "int", "label": "At most", "value": 5,
+              "min": 1, "max": 10}],
+           "actions": []}]}
+        """
+
+    func testDecodesGroupsItemsAndActions() throws {
+        let catalog = try XCTUnwrap(SettingsCatalog.decode(Self.catalog))
+        let notifications = try XCTUnwrap(catalog.group("notifications"))
+        XCTAssertEqual(notifications.items.first?.current, .bool(true))
+        XCTAssertEqual(notifications.actions.first?.args, ["app-notify-test"])
+        let servers = try XCTUnwrap(catalog.group("sources")?.items.first)
+        XCTAssertEqual(servers.fields?.count, 2)
+        XCTAssertEqual(servers.fields?[1].label(of: "http"), "Web address")
+        XCTAssertEqual(servers.current.array.first?.object["env"]?.strings, ["A=1"])
+        let most = try XCTUnwrap(catalog.group("sources")?.items.last)
+        XCTAssertEqual(most.min, 1)
+        XCTAssertEqual(most.current.text, "5")
+    }
+
+    func testWhatAppSetIsGiven() {
+        typealias Item = SettingsCatalog.Item
+        XCTAssertEqual(Item.argument(kind: "bool", .bool(false)), "off")
+        XCTAssertEqual(Item.argument(kind: "bool", .bool(true)), "on")
+        XCTAssertEqual(Item.argument(kind: "time", .string("23:00")), "23:00")
+        XCTAssertEqual(Item.argument(kind: "time", .null), "")
+        XCTAssertEqual(Item.argument(kind: "int", .number(3)), "3")
+        XCTAssertEqual(Item.argument(kind: "number", .number(0.5)), "0.5")
+        XCTAssertEqual(Item.argument(kind: "multi", .list(["fx", "rates"])), #"["fx","rates"]"#)
+        XCTAssertEqual(Item.argument(kind: "paths", .list(["/Users/me/a b"])), #"["/Users/me/a b"]"#)
+        XCTAssertEqual(
+            Item.argument(kind: "records", .array([.object(["name": .string("x"), "timeout_seconds": .number(30)])])),
+            #"[{"name":"x","timeout_seconds":30}]"#
+        )
+        XCTAssertEqual(Item.argument(kind: "map", .object(["review": .string("anthropic/claude-sonnet-5-5")])),
+                       #"{"review":"anthropic/claude-sonnet-5-5"}"#)
+    }
+
+    func testCommandsForSettings() {
+        XCTAssertEqual(CLI.appSet("notifications.desktop", "off"), ["app-set", "notifications.desktop", "off"])
+        XCTAssertEqual(CLI.setThreshold("FIN-CR-007", "required_conditions", "4"),
+                       ["thresholds", "set", "FIN-CR-007", "required_conditions", "4"])
+        XCTAssertEqual(CLI.resetThreshold("FIN-CR-007", "required_conditions"),
+                       ["thresholds", "reset", "FIN-CR-007", "required_conditions"])
+    }
+
+    func testThresholds() throws {
+        let rows = try XCTUnwrap(Threshold.decodeList("""
+            [{"check": "FIN-CR-007", "key": "required_conditions", "pack": "core_reasoning",
+              "default": 3.0, "yours": null, "kind": "judgement call",
+              "condition": "required_conditions >= 3"},
+             {"check": "FIN-RK-002", "key": "max_drawdown", "pack": "risk", "default": 0.25,
+              "yours": 0.2, "kind": "design choice", "condition": "max_drawdown > 0.25"}]
+            """))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].id, "FIN-CR-007/required_conditions")
+        XCTAssertEqual(Threshold.shown(rows[0].defaultValue), "3")
+        XCTAssertEqual(Threshold.shown(rows[1].defaultValue), "0.25")
+        XCTAssertEqual(rows[1].yours, 0.2)
+        XCTAssertTrue(rows[1].matches("drawdown"))
+        XCTAssertTrue(rows[1].matches("risk"))
+        XCTAssertFalse(rows[1].matches("volatility"))
     }
 }

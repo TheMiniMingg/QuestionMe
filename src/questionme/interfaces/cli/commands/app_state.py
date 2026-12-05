@@ -15,7 +15,9 @@ Code and launchd), and ``--online`` asks GitHub for the newest release.
 
 from __future__ import annotations
 
+import contextlib
 import json
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
@@ -27,10 +29,18 @@ from questionme.interfaces.cli.commands import json_in_english
 #: Raised when a field changes meaning or goes away (the app checks it; adding fields is fine).
 SCHEMA = 1
 
+#: A review still marked running after this long is taken for one that died, not one at work.
+RUNNING_AT_MOST = timedelta(hours=3)
+#: Targets the app lists: every watched one, then the most recently reviewed others.
+MAX_TARGETS = 40
+#: The scheduler ticks every 5 minutes; past this it counts as stopped (as in the health line).
+TICK_LATE = timedelta(minutes=20)
+
 
 def register(app: typer.Typer) -> None:
     app.command("app-state", hidden=True)(app_state)
     app.command("app-sign-in", hidden=True)(app_sign_in)
+    app.command("app-allow", hidden=True)(app_allow)
 
 
 def app_state(
@@ -109,6 +119,42 @@ def app_sign_in() -> None:
     typer.echo(tr("Mingstreet: connected ({status}).", status=status))
 
 
+def app_allow(
+    target: Annotated[str, typer.Argument(help="A folder, owner/repo or web address.")],
+) -> None:
+    """Let QuestionMe read a folder, GitHub repository or website you picked in the app.
+
+    Prints JSON: the locator reviews use and the setting it was added to. The app runs it
+    after you choose a folder or type an address, which is your permission, as a typed
+    `questionme review` is.
+    """
+    json_in_english(True)
+    from questionme.config.settings import Settings, SettingsError, load_settings, save_settings
+    from questionme.interfaces.cli.commands.review import allowlist_entry
+    from questionme.review.service import normalize_locator
+
+    locator = normalize_locator(target)
+    entry = allowlist_entry(locator)
+    if entry is None:
+        typer.echo(json.dumps({"locator": locator, "error": "QuestionMe cannot read this kind"}))
+        raise typer.Exit(2)
+    field, value = entry
+    try:
+        data = load_settings().model_dump(mode="json")
+        connectors = dict(data.get("connectors") or {})
+        values = [str(v) for v in connectors.get(field) or []]
+        added = value not in values
+        if added:
+            values.append(value)
+        connectors[field] = values
+        data["connectors"] = connectors
+        save_settings(Settings.model_validate(data))
+    except (SettingsError, ValueError) as exc:
+        typer.echo(json.dumps({"locator": locator, "error": str(exc)}))
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps({"locator": locator, "setting": field, "value": value, "added": added}))
+
+
 def _money(value: Decimal | None) -> str | None:
     return None if value is None else f"{Decimal(value):.2f}"
 
@@ -161,6 +207,10 @@ def _store_facts(base: Path, settings: Any) -> dict[str, Any]:
         proposals = len(pending_proposals(store))
         pause = paused_now(store, now)
         spent = total(spend_by_model(store, since=month_start(now)))
+        by_kind = _spend_by_kind(store, month_start(now))
+        targets, running = _targets(store, now)
+        background = _background(store, base, settings, now)
+        problems = _problems(store, now)
     spend = settings.spend
     limits: dict[str, Any] = {
         "monthly": _money(spend.monthly_usd),
@@ -183,7 +233,12 @@ def _store_facts(base: Path, settings: Any) -> dict[str, Any]:
         "spend": {
             "month_usd": f"{spent:.4f}" if 0 < spent < Decimal("0.01") else f"{spent:.2f}",
             "limits": limits,
+            "by_kind": by_kind,
         },
+        "background": background,
+        "activity": {"reviews_running": running, **problems},
+        "targets": targets,
+        "display": _display(settings),
     }
 
 
@@ -194,6 +249,279 @@ def _exam_estimate(settings: Any, base: Path) -> str | None:
 
     estimate = steps.exams_estimate(settings, base)
     return None if not estimate else f"{estimate:.2f}"
+
+
+def _usd(micros: int) -> str:
+    value = Decimal(micros) / Decimal(1_000_000)
+    return f"{value:.4f}" if 0 < value < Decimal("0.01") else f"{value:.2f}"
+
+
+def _spend_by_kind(store: Any, since: datetime) -> dict[str, Any]:
+    """This month's spend split three ways: the exams, reviews (every step of every review,
+    yours and scheduled ones) and the rest (setup's test call, a digest's summary...)."""
+    rows = store.fetchall(
+        "SELECT CASE WHEN purpose = 'exam' OR purpose LIKE 'exam:%' THEN 'exams' "
+        "WHEN review_id IS NOT NULL THEN 'reviews' ELSE 'other' END AS kind, "
+        "COUNT(*), COALESCE(SUM(cost_micros), 0) FROM cost_records WHERE created_at >= ? "
+        "GROUP BY kind",
+        (since.isoformat(timespec="microseconds"),),
+    )
+    out = {kind: {"usd": "0.00", "calls": 0} for kind in ("exams", "reviews", "other")}
+    for kind, calls, micros in rows:
+        out[str(kind)] = {"usd": _usd(int(micros)), "calls": int(calls)}
+    return out
+
+
+def _targets(store: Any, now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """What QuestionMe looks at: every watched target, then the most recently reviewed
+    others (``MAX_TARGETS`` in all), each with its last review; and the reviews at work now."""
+    from questionme.schedule.watch import watch_settings
+    from questionme.schemas import QuestionStatus, ReviewStatus
+
+    running: list[dict[str, Any]] = []
+    busy: set[str] = set()
+    for review in store.reviews.find(status=ReviewStatus.RUNNING.value):
+        started = review.started_at or review.created_at
+        if now - started > RUNNING_AT_MOST:
+            continue
+        busy.add(review.target_id)
+        target = store.targets.get(review.target_id)
+        running.append(
+            {
+                "review_id": review.id,
+                "target_id": review.target_id,
+                "target": _short_name(target.name, target.locator) if target else review.target_id,
+                "started": started.isoformat(),
+            }
+        )
+    rows: list[tuple[Any, Any, Any]] = []
+    for target in store.targets.find(order_by="created_at", descending=True, limit=500):
+        last = store.reviews.find(
+            target_id=target.id, order_by="created_at", descending=True, limit=1
+        )
+        watch = watch_settings(target)
+        if watch is None and not last:
+            continue  # created but never reviewed nor watched: nothing to show
+        rows.append((target, watch, last[0] if last else None))
+    rows.sort(
+        key=lambda r: (
+            r[1] is None,
+            -(r[2].created_at.timestamp() if r[2] is not None else 0),
+        )
+    )
+    out = []
+    for target, watch, last in rows[:MAX_TARGETS]:
+        out.append(
+            {
+                "id": target.id,
+                "name": _short_name(target.name, target.locator),
+                "kind": target.kind.value,
+                "locator": target.locator,
+                "watch": None
+                if watch is None
+                else {"changes": watch.changes, "weekly": watch.weekly},
+                "open_questions": store.questions.count(
+                    target_id=target.id, status=QuestionStatus.OPEN.value
+                ),
+                "running": target.id in busy,
+                "last_review": None
+                if last is None
+                else {
+                    "id": last.id,
+                    "at": (last.finished_at or last.started_at or last.created_at).isoformat(),
+                    "status": last.status.value,
+                    "questions": len(last.question_ids),
+                },
+            }
+        )
+    return out, running
+
+
+def _short_name(name: str, locator: str) -> str:
+    """A target's name as a list shows it: a folder by its last part and a GitHub repository
+    as owner/repo, when the target is named by its locator (as `questionme review <path>`
+    names it)."""
+    if name != locator and not name.startswith(("file:", "git:", "github:")):
+        return name
+    loc = locator.split("@")[0]
+    if loc.startswith("github:"):
+        return "/".join(loc.removeprefix("github:").split("/")[:2])
+    if loc.startswith(("file:", "git:")):
+        tail = loc.split(":", 1)[1].rstrip("/")
+        return Path(tail).name or tail
+    return name
+
+
+def _problems(store: Any, now: datetime) -> dict[str, Any]:
+    """What went wrong in the last 24 hours, counted (the doctor and the digest say what)."""
+    from questionme.schemas import JobRunStatus, ReviewStatus
+
+    since = (now - timedelta(days=1)).isoformat(timespec="microseconds")
+    counts = {"failed_runs": 0, "missed_runs": 0}
+    for status, key in ((JobRunStatus.FAILED, "failed_runs"), (JobRunStatus.MISSED, "missed_runs")):
+        row = store.fetchone(
+            "SELECT COUNT(*) FROM job_runs WHERE status = ? AND slot >= ?",
+            (status.value, since),
+        )
+        counts[key] = int(row[0]) if row else 0
+    failed_reviews = 0
+    for review in store.reviews.find(
+        status=ReviewStatus.FAILED.value, order_by="created_at", descending=True, limit=50
+    ):
+        if (review.finished_at or review.created_at) >= now - timedelta(days=1):
+            failed_reviews += 1
+    queued = store.reviews.count(status=ReviewStatus.QUEUED.value)
+    return {**counts, "failed_reviews": failed_reviews, "reviews_queued": queued}
+
+
+def background_facts(base: Path | None, settings: Any) -> dict[str, Any]:
+    """:func:`_background` with its own store (for the web page's empty state)."""
+    from questionme.config.paths import data_dir
+    from questionme.schemas import utcnow
+    from questionme.store import Store
+
+    folder = base if base is not None else data_dir()
+    with Store.open(folder) as store:
+        return _background(store, folder, settings, utcnow())
+
+
+def _background(store: Any, base: Path, settings: Any, now: datetime) -> dict[str, Any]:
+    """Whether the scheduler is installed and ticking, and what it runs next."""
+    from questionme.schedule.calendar import MarketCalendar
+    from questionme.schedule.health import SCHEDULER_STATE
+    from questionme.schedule.install import installed
+    from questionme.schedule.jobs import all_jobs, for_this_install, state_get
+    from questionme.schedule.settings import ScheduleSettingsError, load_schedule_settings
+
+    last = state_get(store, SCHEDULER_STATE, "last_tick")
+    last_tick = datetime.fromisoformat(last) if last else None
+    jobs: list[dict[str, Any]] = []
+    try:
+        schedule = load_schedule_settings(base)
+    except ScheduleSettingsError:
+        schedule = None
+    if schedule is not None:
+        calendar = MarketCalendar(schedule.extra_closures)
+        for job in for_this_install(all_jobs(), base):
+            if not job.enabled(schedule):
+                continue
+            nxt = next(
+                iter(job.cadence_for(schedule).slots(now, now + timedelta(days=40), calendar)),
+                None,
+            )
+            jobs.append(
+                {
+                    "name": job.name,
+                    "next": None if nxt is None else nxt.isoformat(),
+                    "active": _job_active(job, settings),
+                }
+            )
+    upcoming = sorted(j["next"] for j in jobs if j["active"] and j["next"])
+    plist = installed()
+    installed_at = None
+    if plist is not None:
+        with contextlib.suppress(OSError):
+            mtime = datetime.fromtimestamp(plist.stat().st_mtime, tz=UTC)
+            installed_at = mtime.replace(microsecond=0).isoformat()
+    return {
+        "installed": plist is not None,
+        # When background work was turned on: with no check since, the light says it is
+        # starting for a while, then that it has stopped.
+        "installed_at": installed_at,
+        "last_tick": None if last_tick is None else last_tick.isoformat(),
+        "late": last_tick is None or now - last_tick > TICK_LATE,
+        "next": upcoming[0] if upcoming else None,
+        "jobs": jobs,
+    }
+
+
+def _job_active(job: Any, settings: Any) -> bool:
+    """Whether a run of ``job`` would do anything: the source it reads is connected, and
+    the trade check has trade reading on."""
+    if job.needs_source == "mcp:mingstreet":
+        from questionme.onboarding import mingstreet as ms
+
+        return ms.current(settings) is not None
+    if job.name == "trade_check":
+        try:
+            return bool(settings.trade_settings().active_sources())
+        except Exception:
+            return False
+    return True
+
+
+def _display(settings: Any) -> dict[str, Any]:
+    """The display settings by their ``questionme settings set`` names."""
+    from questionme.config.display import SETTING_KEYS
+
+    d = settings.display.model_dump(mode="json")
+    return {name: d.get(field) for name, field in SETTING_KEYS.items()}
+
+
+def _model_exam_usd(settings: Any, provider: str, model: str, questions: int) -> str | None:
+    """About what ``questions`` exam questions cost on ``model`` (None: none to take, or its
+    price is not known), the same way as every exam estimate (:mod:`questionme.exams.cost`)."""
+    from questionme.config.settings import ModelChoice, ProviderKind
+    from questionme.exams.cost import exam_estimate
+
+    if not questions:
+        return None
+    try:
+        choice = ModelChoice(provider=ProviderKind(provider), model=model)
+    except ValueError:
+        return None
+    estimate = exam_estimate(settings, [(choice, questions)])
+    return None if estimate is None else f"{estimate:.2f}"
+
+
+def _exam_todo(base: Path, settings: Any, provider: str, models: list[str]) -> dict[str, int]:
+    """For each of ``models`` (of ``provider``): exam questions it still has to answer before
+    every topic is on (published runs count, as everywhere)."""
+    from questionme.exams.framework import PackExam
+    from questionme.exams.published import exam_rows
+    from questionme.exams.standing import current_exams, standings
+    from questionme.packs.configured import exam_packs, load_installed
+    from questionme.store import Store
+
+    packs = [p for p in exam_packs(load_installed(settings)) if isinstance(p.exam(), PackExam)]
+    exams = current_exams(packs)
+    with Store.open(base) as store:
+        rows = exam_rows(store, provider, settings)
+    out: dict[str, int] = {}
+    for model in models:
+        on = {d for d, st in standings(rows, model, exams).items() if st.passed}
+        out[model] = sum(exams[p.domain].items_per_run for p in packs if p.domain not in on)
+    return out
+
+
+def _known_models(base: Path, settings: Any) -> dict:
+    """provider -> the models QuestionMe has prices for, newest first, each with its price
+    (dollars per million tokens), the exam questions it still has to take and about what
+    they cost: what the app's model list shows."""
+    from questionme.models.pricing import KNOWN_PRICES
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    for provider, models in KNOWN_PRICES.items():
+        names = list(models)
+        try:
+            todo = _exam_todo(base, settings, provider, names)
+        except Exception:
+            todo = {}
+        rows = []
+        for name in names:
+            rate = models[name].base
+            questions = todo.get(name)
+            rows.append(
+                {
+                    "id": name,
+                    "price_in": f"{rate.input_per_mtok:g}",
+                    "price_out": f"{rate.output_per_mtok:g}",
+                    "exam_questions": questions,
+                    "exam_usd": _model_exam_usd(settings, provider, name, questions or 0),
+                }
+            )
+        out[provider] = rows
+    return out
 
 
 def _full(base: Path, settings: Any) -> dict[str, Any]:
@@ -267,6 +595,7 @@ def _full(base: Path, settings: Any) -> dict[str, Any]:
         "packs_to_take": len(todo),
         "estimated_usd": _exam_estimate(settings, base) if questions else None,
     }
+    out["known_models"] = _known_models(base, settings)
 
     from questionme.onboarding import mingstreet as ms
 
