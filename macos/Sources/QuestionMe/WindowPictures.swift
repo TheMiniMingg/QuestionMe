@@ -48,16 +48,21 @@ enum WindowPictures {
     }
 
     /// One window, as the app makes it, drawn to `<name>.png`; returns what is wrong in it.
+    /// `keepSize`: the window keeps `size` even on a smaller screen (CI's is 1024x768), as
+    /// a picture at the size the app opens at needs. `ready`, after `settle`: waits for
+    /// what the picture must show (a loaded page) and says whether it came.
     static func draw(
         _ model: AppModel, size: CGSize, dark: Bool, name: String, to folder: URL,
-        settle: UInt64 = 1_500_000_000
+        settle: UInt64 = 1_500_000_000, keepSize: Bool = false,
+        ready: ((NSWindow) async -> String?)? = nil
     ) async -> [String] {
         LayoutProbe.frames = [:]
-        let window = NSWindow(
+        let window = PictureWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
+        window.keepSize = keepSize
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.toolbarStyle = .unified
@@ -70,12 +75,19 @@ enum WindowPictures {
         }
         window.contentView = host
         window.setContentSize(size)
-        window.center()
+        if keepSize, let screen = NSScreen.main?.visibleFrame {
+            // From the screen's top left: what does not fit runs off its right and bottom.
+            window.setFrameTopLeftPoint(NSPoint(x: screen.minX, y: screen.maxY))
+        } else {
+            window.center()
+        }
         window.makeKeyAndOrderFront(nil)
         defer { window.orderOut(nil) }
         try? await Task.sleep(nanoseconds: settle)
+        var problems: [String] = []
+        if let ready, let missing = await ready(window) { problems.append(missing) }
         host.layoutSubtreeIfNeeded()
-        let problems = check(window, host: host)
+        problems += check(window, host: host)
         capture(window, to: folder.appendingPathComponent(name + ".png"))
         return problems
     }
@@ -156,6 +168,15 @@ enum WindowPictures {
         frame.cacheDisplay(in: frame.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: file)
         print("window pictures: \(file.lastPathComponent) (drawn; screencapture said \(shot.terminationStatus))")
+    }
+}
+
+/// A window for a picture: with `keepSize`, macOS does not shrink it to fit the screen.
+final class PictureWindow: NSWindow {
+    var keepSize = false
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        keepSize ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 }
 

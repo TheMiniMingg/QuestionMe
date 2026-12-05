@@ -1,6 +1,7 @@
 import AppKit
 import QuestionMeCore
 import SwiftUI
+import WebKit
 
 /// `QuestionMe --readme-pictures <pages.json> <folder>`: the pictures of the window in the
 /// README and docs/mac-app.md, taken from the real window (its toolbar with the back and
@@ -44,7 +45,7 @@ enum ReadmePictures {
                 let model = AppModel(facts: facts, demo: Snapshots.state(.running), lang: lang, catalog: live.catalog)
                 model.thresholds = live.thresholds
                 model.section = section
-                var settle: UInt64 = 1_500_000_000
+                var ready: ((NSWindow) async -> String?)?
                 if section == .questions {
                     guard let page = pages[lang.rawValue], let url = URL(string: page.url) else {
                         print("readme pictures: no sample page for \(lang.rawValue)")
@@ -52,10 +53,11 @@ enum ReadmePictures {
                         continue
                     }
                     model.page.use(url, showing: "/?q=\(page.question)")
-                    settle = 6_000_000_000  // the login, then the question's page
+                    ready = { window in await loaded(in: window, question: page.question) }
                 }
                 let found = await WindowPictures.draw(
-                    model, size: size, dark: false, name: name, to: folder, settle: settle
+                    model, size: size, dark: false, name: name, to: folder,
+                    keepSize: true, ready: ready
                 )
                 print("readme pictures: \(name): " + (found.isEmpty ? "ok" : "PROBLEMS"))
                 for problem in found { print("  - \(problem)") }
@@ -63,5 +65,29 @@ enum ReadmePictures {
             }
         }
         return ok
+    }
+
+    /// Waits (up to a minute) until the window's page shows `question`: logged in, at
+    /// `/?q=<question>`, done loading and painted. Nil when it does; else what it saw.
+    static func loaded(in window: NSWindow, question: String) async -> String? {
+        var web: WKWebView?
+        for _ in 0..<120 {
+            web = window.contentView.flatMap {
+                WindowPictures.views(in: $0).lazy.compactMap { $0 as? WKWebView }.first
+            }
+            if let web, !web.isLoading, let url = web.url,
+               URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                   .queryItems?.contains(where: { $0.name == "q" && $0.value == question }) == true
+            {
+                let title = (try? await web.evaluateJavaScript("document.title")) as? String
+                print("readme pictures: page \(url.path)?q=\(question) loaded (\(title ?? "no title"))")
+                try? await Task.sleep(nanoseconds: 1_500_000_000)  // painted
+                return nil
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard let web else { return "no page in the window" }
+        return "the question's page did not load: at \(web.url?.absoluteString ?? "nothing"), "
+            + "loading \(web.isLoading), \(Int(web.estimatedProgress * 100))%"
     }
 }
