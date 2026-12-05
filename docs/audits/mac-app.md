@@ -1,4 +1,4 @@
-# Mac app audit (3 rounds)
+# Mac app audits
 
 The user asked on 2026-12-04 for QuestionMe as a Mac app ("an actual app on my mac", with
 every setting inside it), then for 3 audits of the app and the README updated with both
@@ -82,7 +82,7 @@ app, and the pictures of every screen).
 | 2 | `Decimal.init(string:)` passed as a function: the app did not compile. | High | A closure. |
 | 3 | Setup's exams switch was on by default, so one click on Continue started a paid run, against the rule that exams are a one-time cost you agree to. | High | Off unless you turn it on; it shows how many questions and about what they cost, and is hidden when none are left. |
 | 4 | Switching the language left words in the old one (the status strip, Settings' list, the page) until the next minute's refresh. | High | A change redraws every view at once, reads Settings' list again in the new language, reloads the page, and the app re-reads the report when it comes to the front. Tests: every app string English → Chinese → English, a drawn window compared before and after the round trip, and the page's words both ways. |
-| 5 | With terminal-notifier installed but hanging or not allowed (as on the CI Mac), the test notification failed after 15 s and background notices were lost the same way. | High | The Mac notifier falls back to macOS's own notifications and says which way the notice went. |
+| 5 | With terminal-notifier installed but hanging or not allowed (as on the CI Mac), the test notification failed after 15 s and background notices were lost the same way. | High | The Mac notifier waits 5 s for terminal-notifier, then falls back to macOS's own notifications, and says which way the notice went. |
 | 6 | Typing in a record's fields (an MCP server, a trade source) lost what was typed when another field changed. | High | The sheet keeps what you type until Save. |
 | 7 | After the exams ended, the light kept saying "Taking its exams" (and refreshing every 10 s) until the app was reopened. | Medium | The report's lock decides; a run this app just started counts for a minute. |
 | 8 | Background work that was turned on but never ran showed yellow "Starting" forever. | Medium | The report says when it was turned on; after 20 minutes without a check the light is red with Restart. |
@@ -95,3 +95,29 @@ app, and the pictures of every screen).
 | 15 | Settings' text fields had no border, so the examples in them (`node_modules/*`, `owner/repo`, `2026-12-24`, `GITHUB_TOKEN`, an EDGAR name and email) read as saved values. | Medium | Every field in a form has a border, so an example looks like one. |
 | 16 | Model and key showed the API key twice, and said "Stored in your keychain" for a key that comes from an environment variable. | Low | One field, which names the environment variable when that is where the key comes from. |
 | 17 | The pictures of the window showed a blank sidebar (a split view's sidebar is glass, which a picture leaves out), so the language round trip never looked at the sidebar, where the user saw words stay in Chinese. | Medium | Pictures lay the sidebar beside the rest; the round trip now covers it. |
+
+CI after round 1: 40 unit tests, the self-test, every screen in both languages, and both
+language round trips (the window and Settings: English again differs from the first
+picture by 0.000%, Chinese by about 7%) pass.
+
+### Round 2: the user's six points, each tested
+
+| # | The user asked | How it was tested | Result |
+| --- | --- | --- | --- |
+| 1 | Settings holds ALL settings | A test walks every field of both settings files and fails if one is neither on the Settings page nor named where the app covers it elsewhere; the self-test reads every group; the whole page was drawn in both languages and read (65 settings in 12 groups after the app's own parts, 9 buttons, 242 thresholds, 6 keys). Nothing is behind an overflow menu: the index at the top links every part. | Pass |
+| 2 | Point it at a repo or folder and review it from the app | The self-test adds a folder through the app's command, watches it, starts a review with a focus, sees it under Watching, stops watching, and the folder stays listed; tests cover GitHub repositories and web pages landing in the right list. | Pass |
+| 3 | Clear on/off status | Unit tests of the light (green, yellow, red and gray, including background work that never started); the self-test turns background work on with the light's Start (not red) and off again (red); a picture of each of its 9 states. | Pass |
+| 4 | Easy model switching | The self-test switches the model and back the way Save and test does, and checks the language and limits stay; the dropdown lists known models with their prices and exam cost. | Pass |
+| 5 | Notifications fire when on, silent when off | Off: nothing reaches the desktop (test and self-test). On: the self-test sends one on the CI Mac (through the fallback, since its terminal-notifier hangs). Quiet hours hold notices (test). | Pass |
+| 6 | Everything works | 9,413 Python tests, 40 Swift unit tests, the self-test from install to the questions page, every screen drawn in both languages, the language round trips. | Pass |
+
+Round 2 findings:
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A hanging terminal-notifier still cost 15 s per notice batch before the fallback. | Low | 5 s, then macOS's own notifications. |
+| 2 | Checked for other id clashes like round 1's crash: the 65 setting keys, 9 buttons and every choice list are unique, and headers can no longer clash with rows. | None | |
+
+On a real Mac the first notification may need permission: macOS lists QuestionMe's notices
+under Script Editor (or terminal-notifier) in System Settings, Notifications. The temporary
+workflow step that printed the pictures into the CI log was removed before merging.

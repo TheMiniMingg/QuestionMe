@@ -232,7 +232,7 @@ def test_a_failing_terminal_notifier_falls_back_to_macos_notifications(monkeypat
     def run(argv, **kw):
         calls.append(argv)
         if argv[0].endswith("terminal-notifier"):
-            raise dl.subprocess.TimeoutExpired(argv, 15)
+            raise dl.subprocess.TimeoutExpired(argv, 5)
         return Done()
 
     monkeypatch.setattr(dl.subprocess, "run", run)

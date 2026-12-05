@@ -90,10 +90,10 @@ class Notifier(Protocol):
     ) -> None: ...
 
 
-def _run(argv: list[str]) -> None:
+def _run(argv: list[str], *, timeout: float = 15) -> None:
     try:
         result = subprocess.run(  # noqa: S603 - fixed program, text passed as arguments
-            argv, capture_output=True, text=True, timeout=15, check=False
+            argv, capture_output=True, text=True, timeout=timeout, check=False
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise NotifyError(f"{argv[0]} failed: {exc}") from exc
@@ -161,7 +161,8 @@ class MacNotifier:
                 # A report or notice: a click opens that file.
                 argv += ["-open", open_path.resolve().as_uri()]
             try:
-                _run(argv)
+                # It answers at once when it works; one that hangs is not waited on long.
+                _run(argv, timeout=5)
             except NotifyError as exc:
                 # A terminal-notifier that hangs or fails (an old copy, not allowed to
                 # notify): macOS's own notifications still work, so the notice is not lost.
