@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from pydantic import Field
 
 from questionme.config.priorities import Priority, raise_one_step, touched
+from questionme.connectors.mingstreet import TARGET_SCHEME as MINGSTREET_SCHEME
 from questionme.i18n import N_, ZH_CN, current, item_sep, labelled, term, tr
 from questionme.review.attention import coverage, select
 from questionme.review.base import (
@@ -869,16 +870,36 @@ class ReviewLoop:
                 self.report.unwritten[h.id] = tr("the model wrote no question for it")
         return out
 
+    def _target_unread(self, ctx: ReviewContext) -> bool:
+        """True when the target is something a connector reads (or a Mingstreet name) and the
+        review holds nothing read from it: its questions could not be checked against it."""
+        if ctx.snapshot is not None and ctx.snapshot.items:
+            return False
+        locator = ctx.target.locator
+        if locator.startswith(MINGSTREET_SCHEME):
+            return True
+        toolbox = self.engine.toolbox
+        return toolbox is not None and toolbox.can_read(locator)
+
     def _incomplete_note(self, ctx: ReviewContext, shown: Sequence[Question]) -> str | None:
         """What a failed step left undone, for the review's ``error``. ``None`` if nothing."""
         assert self.report is not None
+        unread = self._target_unread(ctx)
         if (
             not self.report.step_failures
             and not self.report.unwritten
             and not self.report.wording_refused
+            and not unread
         ):
             return None
         parts: list[str] = []
+        if unread:
+            parts.append(
+                tr(
+                    "it could not read the target itself, so nothing it asks was checked "
+                    "against the target's own data"
+                )
+            )
         if self._generation_failed:
             parts.append(tr("proposing concerns failed, so parts of the target were not looked at"))
         shown_for = {q.hypothesis_id for q in shown}
@@ -929,6 +950,8 @@ class ReviewLoop:
             tr("the model wrote no question")
             if self.report.unwritten
             else tr("the numbers check refused the question's wording")
+            if self.report.wording_refused
+            else tr("every read of the target failed or was refused (see the review's log)")
         )
         sentences = ("。" if current() == ZH_CN else ". ").join(parts)
         return tr(

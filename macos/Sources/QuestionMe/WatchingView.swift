@@ -157,12 +157,15 @@ struct TargetRow: View {
                         // and what it spent.
                         Button(lastReviewLine(last)) { model.showPage("/reviews/" + last.id) }
                             .buttonStyle(.link)
+                            // Link-coloured, or it reads as plain grey text (the line's
+                            // secondary style wins over the link style otherwise).
+                            .foregroundStyle(Color.accentColor)
                             .help(tr("Open this review: its questions, what it read and what it spent"))
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                if let last = target.lastReview, last.status == "failed" {
+                if let last = target.lastReview, FailureLine.applies(to: last) {
                     FailureLine(review: last)
                 }
             }
@@ -294,10 +297,16 @@ struct TargetRow: View {
     }
 }
 
-/// Why a row's last review failed, in QuestionMe's words (the review's page, which the
-/// line above opens, has the whole error, what it read and what it spent).
+/// Why a row's last review failed, or what a finished one left undone ("Incomplete: it could
+/// not read the target itself…"), in QuestionMe's words (the review's page, which the line
+/// above opens, has the whole error, what it read and what it spent).
 struct FailureLine: View {
     let review: AppState.LastReview
+
+    static func applies(to review: AppState.LastReview) -> Bool {
+        review.status == "failed"
+            || (review.status == "done" && !(review.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -316,7 +325,9 @@ struct FailureLine: View {
         let text = (review.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return tr("It did not say why. Its page shows what it did.") }
         let first = text.components(separatedBy: .newlines).first ?? text
-        return tr("Why: {reason}", ["reason": first.count > 300 ? String(first.prefix(300)) + "…" : first])
+        let shown = first.count > 300 ? String(first.prefix(300)) + "…" : first
+        // A finished review's note already says what it is ("Incomplete: …").
+        return review.status == "failed" ? tr("Why: {reason}", ["reason": shown]) : shown
     }
 }
 

@@ -630,8 +630,9 @@ class WebApp:
                 t = store.targets.get(r.target_id)
                 name = t.short_name if t else r.target_id
                 why = ""
-                if r.status is ReviewStatus.FAILED and r.error:
-                    # Why it failed, on the list itself (its page has the whole text).
+                if r.status in (ReviewStatus.FAILED, ReviewStatus.DONE) and r.error:
+                    # Why it failed, or what a finished one left undone, on the list itself
+                    # (its page has the whole text).
                     first = next((ln.strip() for ln in r.error.splitlines() if ln.strip()), "")
                     if len(first) > 200:
                         first = first[:199].rstrip() + "…"

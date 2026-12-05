@@ -4,7 +4,8 @@ Components never touch a connector or the sandbox directly; they go through a
 :class:`ToolBox`, which
 
 * refuses any connector that exposes a write-like method (rule 4: read-only to every target);
-* charges every call to the review's :class:`~questionme.review.budget.BudgetMeter`;
+* charges every call to the review's :class:`~questionme.review.budget.BudgetMeter`, except a
+  repeat of a read it already made, which hands back the copy in hand (logged as reused);
 * runs tested calculation functions and, when the sandbox can run it under OS isolation,
   short model-written calculations (roadmap step 6), labelled model-written everywhere;
 * logs every call (:attr:`ToolBox.calls`) for the transparency view; and
@@ -21,18 +22,21 @@ import logging
 import re
 import time
 from collections.abc import Collection, Iterable, Sequence
+from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from pydantic import AwareDatetime, Field
 
 from questionme.config.secrets import SECRET_PATTERNS, looks_like_secret
+from questionme.connectors import mingstreet
 from questionme.connectors.base import (
     Connector,
     FetchedItem,
     ItemRef,
     write_like_methods,
 )
+from questionme.connectors.mcp_client import mcp_locator, parse_mcp_locator
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
 from questionme.sandbox.base import (
@@ -66,6 +70,53 @@ LISTED_KEPT = 200
 
 #: Characters of fetched text kept as a source excerpt on evidence.
 EXCERPT_CHARS = 1500
+
+#: How the built-in connectors' locators look, shown with each connector in the tool list and
+#: when a locator cannot be read, so a plan writes one that works (a review once asked to
+#: list plain "edgar"). The examples without ``<...>`` are real locators: a test checks that
+#: each one parses.
+LOCATOR_FORMS: dict[str, tuple[str, ...]] = {
+    "files": ("file:<absolute path>",),
+    "git": ("git:<repo path>@<revision>:<file path>",),
+    "github": ("github:<owner>/<repo>@<ref>:<path>", "github:<owner>/<repo>/pull/<number>"),
+    "web": ("https://<page on an allowed domain>",),
+    "edgar": (
+        "edgar:submissions/AAPL",
+        "edgar:facts/AAPL?concepts=Revenues",
+        "edgar:concept/AAPL/us-gaap/Revenues",
+    ),
+    "fred": ("fred:DGS10", "fred:GDP@2024-04-25"),
+    "treasury": ("treasury:yield_curve/2024",),
+    "bls": ("bls:CUUR0000SA0",),
+    "bea": ("bea:NIPA?TableName=T10101&Frequency=Q&Year=2024",),
+    "cftc": ("cftc:tff_futures?market=nasdaq",),
+    "finra": ("finra:regsho/daily?symbol=AAPL&start=2024-01-01&end=2024-03-31",),
+    "fedreg": ("fedreg:search?term=short+sale", "fedreg:doc/2024-12345"),
+}
+
+#: A Mingstreet target's name, shown in the plan prompt beside the reads it stands for.
+_MINGSTREET_NAME = (
+    "mingstreet:<kind>/<key> is a target's name: fetching it reads the target's main read, "
+    "and listing it gives every read it stands for"
+)
+
+
+def locator_forms(connector_name: str) -> tuple[str, ...]:
+    """Example locators for a connector, by its name (an MCP server's are its tool calls)."""
+    if connector_name.startswith("mcp:"):
+        return (f"{connector_name}/<tool>?<argument>=<value>",)
+    return LOCATOR_FORMS.get(connector_name, ())
+
+
+def _same_read(locator: str) -> str:
+    """One spelling per read, so a repeat is known: MCP arguments in a fixed order."""
+    if locator.startswith("mcp:"):
+        try:
+            loc = parse_mcp_locator(locator)
+        except Exception:  # not one the client can parse; the connector will say why
+            return locator
+        return mcp_locator(loc.server, loc.tool, loc.arguments)
+    return locator
 
 
 class ToolKind(StrEnum):
@@ -103,6 +154,12 @@ class ToolCall(QMModel):
     started_at: AwareDatetime = Field(default_factory=utcnow)
     duration_ms: int = 0
     calc_ref: str | None = None
+    reused: str | None = None
+    """For a fetch or listing this review had already made: the ref of that earlier call,
+    whose copy was handed back. Nothing was read again and nothing was charged."""
+    asked_as: str | None = None
+    """When the plan named a Mingstreet target (``mingstreet:position/AMD``) instead of a
+    read: that name. ``locator`` is then the read it stands for."""
 
     @property
     def ref(self) -> str:
@@ -168,6 +225,10 @@ class ToolBox:
         """Successful fetches by ``tool:<call id>``: data a question's presentation may show."""
         self.untrusted_texts: list[str] = []
         """Every fetched text, kept so quality gates can spot copied (possibly injected) text."""
+        self._reads: dict[str, ToolCall] = {}
+        """Locator -> the first successful fetch of it: a repeat hands back that copy."""
+        self._listings: dict[tuple[str, int], tuple[ToolCall, list[ItemRef]]] = {}
+        """(locator, limit) -> the first successful listing of it."""
 
     # -- discovery ----------------------------------------------------------------------
 
@@ -198,6 +259,11 @@ class ToolBox:
                 description = info.description
             except Exception:
                 description = "read-only connector"
+            forms = locator_forms(connector.name)
+            if forms:
+                description += " Locators look like: " + ", ".join(forms) + "."
+            if connector.name == f"mcp:{mingstreet.SERVER_NAME}":
+                description += f" {_MINGSTREET_NAME}."
             specs.append(
                 ToolSpec(kind=ToolKind.FETCH, name=connector.name, description=description)
             )
@@ -251,41 +317,125 @@ class ToolBox:
         if self.meter is not None:
             self.meter.charge_tool_call()
 
+    def _unreadable(self, locator: str) -> str:
+        """Why ``locator`` cannot be read, with the forms that can, so the next plan fixes it."""
+        forms = [f for c in self.connectors for f in locator_forms(c.name)]
+        if any(c.name == f"mcp:{mingstreet.SERVER_NAME}" for c in self.connectors):
+            forms.append("mingstreet:<kind>/<key> (a target's name)")
+        text = "no connector can read this locator (or it is outside the allowlist)"
+        if locator.startswith(mingstreet.TARGET_SCHEME):
+            text += (
+                "; a Mingstreet target's name is mingstreet:<kind>/<key> with kind feature, "
+                "engine, top_pick, stock or position"
+            )
+        if forms:
+            text += ". Readable here: " + ", ".join(dict.fromkeys(forms))
+        return text[:2000]
+
+    def _target_name(self, locator: str) -> mingstreet.MingstreetTarget | None:
+        """The Mingstreet target ``locator`` names, if it is one: no connector reads a name,
+        so the toolbox reads what it stands for."""
+        if not locator.startswith(mingstreet.TARGET_SCHEME):
+            return None
+        try:
+            return mingstreet.parse_target(locator)
+        except ValueError:
+            return None
+
     async def list_items(self, locator: str, *, limit: int = 100) -> ToolOutcome:
+        target = self._target_name(locator)
+        if target is not None:
+            return self._list_target(locator, target)
+        key = (_same_read(locator), limit)
+        earlier = self._listings.get(key)
+        if earlier is not None:
+            first, items = earlier
+            call = ToolCall(
+                kind=ToolKind.LIST,
+                locator=locator,
+                connector=first.connector,
+                listed=first.listed,
+                ok=True,
+                reused=first.ref,
+            )
+            self.calls.append(call)
+            return ToolOutcome(call=call, items=list(items))
         self._charge()
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
         started = time.monotonic()
         connector = self.connector_for(locator)
         result = ToolOutcome(call=call)
         if connector is None:
-            call.error = "no connector can read this locator (or it is outside the allowlist)"
+            call.error = self._unreadable(locator)
         else:
             call.connector = connector.name
             try:
                 result.items = await connector.list_items(locator, limit=limit)
                 call.listed = list(result.items[:LISTED_KEPT])
                 call.ok = True
+                self._listings[key] = (call, list(result.items))
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result
 
+    def _list_target(self, locator: str, target: mingstreet.MingstreetTarget) -> ToolOutcome:
+        """Listing a Mingstreet target's name gives the reads it stands for. Nothing is read,
+        so nothing is charged."""
+        reads = mingstreet.target_reads(target)
+        call = ToolCall(kind=ToolKind.LIST, locator=locator)
+        connector = self.connector_for(reads[0])
+        if connector is None:
+            call.error = (
+                "no Mingstreet connector is set up, so the reads this target stands for "
+                f"cannot be made. {self._unreadable(reads[0])}"
+            )[:2000]
+            self.calls.append(call)
+            return ToolOutcome(call=call)
+        items = [ItemRef(locator=r, title=f"part of {target.locator}") for r in reads]
+        call.connector = connector.name
+        call.listed = items
+        call.ok = True
+        self.calls.append(call)
+        return ToolOutcome(call=call, items=items)
+
     async def fetch(self, locator: str, *, focus: Sequence[str] = ()) -> ToolOutcome:
         """Read one item. ``focus``: paths into it (``data.results.rows[0]``) whose parts the
         evidence keeps, instead of the start of the item, when the item is too large to
-        show whole."""
+        show whole.
+
+        A Mingstreet target's name (``mingstreet:position/AMD``) reads its main read. A
+        locator this review already read hands back that copy, so every part of the review
+        sees the same data and a repeat costs nothing."""
+        kept_focus = [str(p)[:300] for p in focus][:MAX_LOGGED_FOCUS]
+        asked_as: str | None = None
+        target = self._target_name(locator)
+        if target is not None:
+            asked_as, locator = locator, mingstreet.target_read(target)
+        earlier = self._reads.get(_same_read(locator))
+        if earlier is not None:
+            item = self.fetched[earlier.ref]
+            call = ToolCall(
+                kind=ToolKind.FETCH,
+                locator=locator,
+                asked_as=asked_as,
+                connector=earlier.connector,
+                focus=kept_focus,
+                content_hash=earlier.content_hash,
+                ok=True,
+                reused=earlier.ref,
+            )
+            self.fetched[call.ref] = item
+            self.calls.append(call)
+            return ToolOutcome(call=call, item=item)
         self._charge()
-        call = ToolCall(
-            kind=ToolKind.FETCH,
-            locator=locator,
-            focus=[str(p)[:300] for p in focus][:MAX_LOGGED_FOCUS],
-        )
+        call = ToolCall(kind=ToolKind.FETCH, locator=locator, asked_as=asked_as, focus=kept_focus)
         started = time.monotonic()
         connector = self.connector_for(locator)
         result = ToolOutcome(call=call)
         if connector is None:
-            call.error = "no connector can read this locator (or it is outside the allowlist)"
+            call.error = self._unreadable(asked_as or locator)
         else:
             call.connector = connector.name
             try:
@@ -312,6 +462,7 @@ class ToolBox:
                 result.item = item
                 call.ok = True
                 self.fetched[call.ref] = item
+                self._reads[_same_read(locator)] = call
                 if text:
                     self.untrusted_texts.append(text)
                 self._keep_copy(locator, item)
@@ -345,7 +496,7 @@ class ToolBox:
                     return ev.verification.check_ref
             raise InputRefError(f"evidence {name} cites no read or calculation of this review")
         for call in reversed(self.calls):
-            if call.ok and call.kind is ToolKind.FETCH and call.locator == name:
+            if call.ok and call.kind is ToolKind.FETCH and name in (call.locator, call.asked_as):
                 return call.ref
         raise InputRefError(
             f"{name!r} is not something this review read or computed; fetch it first, then "
@@ -508,6 +659,14 @@ class ToolBox:
 
     # -- evidence -----------------------------------------------------------------------
 
+    def _read_at(self, call: ToolCall) -> datetime:
+        """When what ``call`` returned was read: a reused copy's first read."""
+        if call.reused:
+            for earlier in self.calls:
+                if earlier.ref == call.reused:
+                    return earlier.started_at
+        return call.started_at
+
     def evidence_for(
         self, outcome: ToolOutcome, *, target_id: str, purpose: str, snapshot_id: str | None
     ) -> Evidence:
@@ -580,11 +739,18 @@ class ToolBox:
                         }
                     )
                 )
+                asked = f" (the plan asked for {call.asked_as})" if call.asked_as else ""
+                read_at = self._read_at(call)
                 summary = (
-                    f"{verb} {call.locator} with {call.connector} for: {purpose}. "
+                    f"{verb} {call.locator}{asked} with {call.connector} for: {purpose}. "
                     f"{len(text)} characters"
                     f"{' (truncated by the connector)' if item.truncated else ''}."
                 )
+                if call.reused:
+                    summary += (
+                        f" The copy this review read at {read_at.isoformat()}, handed back "
+                        "instead of reading it again."
+                    )
                 if call.focus:
                     kept, rest = call.focus[:MAX_FOCUS], call.focus[MAX_FOCUS:]
                     summary += " Kept the parts at: " + ", ".join(kept) + "."
@@ -597,7 +763,7 @@ class ToolBox:
                 verification = Verification(
                     method=VerificationMethod.TOOL,
                     check_ref=call.ref,
-                    scope=f"content of {call.locator} as read at {call.started_at.isoformat()}",
+                    scope=f"content of {call.locator} as read at {read_at.isoformat()}",
                 )
             elif outcome.ok and outcome.items is not None:
                 names = ", ".join(i.locator for i in outcome.items[:20])

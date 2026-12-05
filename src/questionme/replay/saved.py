@@ -117,6 +117,8 @@ def saved_reads(store: Store, review_id: str) -> SavedReads:
     for call in report.tool_calls:
         if not call.get("ok") or not isinstance(call.get("locator"), str):
             continue
+        if call.get("reused"):
+            continue  # a repeat handed back an earlier read's copy; nothing was read
         locator = str(call["locator"])
         connector = str(call.get("connector") or "source")
         if call.get("kind") == "fetch":

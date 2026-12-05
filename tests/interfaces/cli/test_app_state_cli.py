@@ -380,7 +380,7 @@ def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
                     "status": ReviewStatus.DONE,
                     "finished_at": utcnow(),
                     "stop_reason": StopReason.NO_MATERIAL_CHANGE,
-                    "error": "a note",
+                    "error": "Incomplete: it could not read the target itself.\nMore.",
                     "finding_ids": [fine.id, *(f.id for f in problems)],
                 }
             )
@@ -389,7 +389,10 @@ def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
     assert by_name["a"]["status"] == "failed"
     assert by_name["a"]["error"] == "ConnectorError: could not read it: sign in again"
     assert by_name["a"]["problems"] == 0
-    assert by_name["b"]["error"] is None  # a finished review's note is not a failure
+    # A finished review's note says what it left undone; the row shows it too (0.4.1: a
+    # review that read nothing of its target looked like a clean "done").
+    assert by_name["b"]["status"] == "done"
+    assert by_name["b"]["error"] == "Incomplete: it could not read the target itself."
     # Two confirmed problems (information only and "checked, fine" do not count): the row
     # says so, though the review asked no question.
     assert by_name["b"]["problems"] == 2

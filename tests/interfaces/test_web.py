@@ -278,6 +278,27 @@ def test_the_reviews_list_says_why_a_review_failed(server) -> None:
     assert "Traceback" not in page  # the first line only: the review's page has the rest
 
 
+def test_the_reviews_list_says_what_a_finished_review_left_undone(server) -> None:
+    from questionme.schemas import ReviewStatus, StopReason, utcnow
+
+    client, _, url = server
+    _, rv = stored()
+    with Store.open() as store:
+        store.reviews.update(
+            store.reviews.require(rv.id).model_copy(
+                update={
+                    "status": ReviewStatus.DONE,
+                    "finished_at": utcnow(),
+                    "stop_reason": StopReason.NO_MATERIAL_CHANGE,
+                    "error": "Incomplete: it could not read the target itself.",
+                }
+            )
+        )
+    client.login(url)
+    _, _, page = client.request("GET", "/reviews")
+    assert '<div class="src why">Incomplete: it could not read the target itself.</div>' in page
+
+
 def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
     assert safe_back("/?q=qst_01a245d847e6a7a3") == "/?q=qst_01a245d847e6a7a3"

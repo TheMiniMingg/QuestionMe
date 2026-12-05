@@ -401,10 +401,11 @@ def _targets(store: Any, now: datetime) -> tuple[list[dict[str, Any]], list[dict
                     # Problems its own tools confirmed (shown as findings, not questions):
                     # a row that said only "0 questions" hid them.
                     "problems": _problems_found(store, last.finding_ids),
-                    # Why it failed, so the app can say so on the row (the review's page
-                    # has the whole text).
+                    # Why it failed, or what a finished one left undone ("Incomplete:
+                    # ..."), so the app can say so on the row (the review's page has the
+                    # whole text).
                     "error": _first_line(last.error, 300)
-                    if last.status is ReviewStatus.FAILED
+                    if last.status in (ReviewStatus.FAILED, ReviewStatus.DONE)
                     else None,
                 },
             }
