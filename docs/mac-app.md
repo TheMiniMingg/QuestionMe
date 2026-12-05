@@ -123,7 +123,7 @@ watching it** gives it a quick review whenever it changes and a deeper one every
 it runs. Choosing something here is your permission for QuestionMe to read it; it never
 changes it.
 
-<img src="images/mac-app/add-sheet.png" alt="Review something: a folder, a GitHub repository or a web page, what to focus on, and whether to keep watching it" width="480">
+<img src="images/mac-app/add-sheet.png" alt="Review something: a folder, a GitHub repository or a web page, what to focus on, whether to keep watching it, and how many questions Review now shows" width="480">
 
 Each folder, repository or page then has its own row: its open questions, where it is
 (click to show it in the Finder or open it in your browser), when it was last reviewed and
