@@ -92,8 +92,9 @@ it changes and a deep one every Saturday. Pointed at nothing, it reviews only wh
 ask; `questionme doctor` says what it watches.
 
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
-tested with a mock model and fake data. The first runs with a real model and the first
-real-model exam results are still to come.
+tested with a mock model and fake data. Signed exam results for Claude Opus 5.5, Sonnet 5.5
+and Haiku 5.5 ship with it ([docs/exam-results/](docs/exam-results/)); the first reviews
+with a real model are still to come.
 
 ## The Mac app
 
@@ -355,8 +356,9 @@ Things worth knowing:
   spend before it starts, and each exam's cost. When QuestionMe ships signed exam results for your exact model and
   server, they count as if you took them and setup skips those exams; every answer in them
   can be re-graded with `questionme exams verify`
-  ([docs/exams.md](docs/exams.md#published-exam-results)). The first published results are
-  still to come.
+  ([docs/exams.md](docs/exams.md#published-exam-results)). Results ship for Claude Opus 5.5,
+  Sonnet 5.5 and Haiku 5.5 through Anthropic's API; every question, key and answer is in
+  [docs/exam-results/](docs/exam-results/).
 - **Local models need a big enough context.** Ollama gives models only 4k tokens of
   context on computers with less than 24 GiB of GPU memory, too little for a review; start
   it with `OLLAMA_CONTEXT_LENGTH=64000` (see [docs/models-and-data.md](docs/models-and-data.md)).
@@ -691,7 +693,7 @@ questionme respond 1 up                      # 一键回答：up、down、good �
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
 
-评审只会在模型已通过能力测验的领域里提问。如果 QuestionMe 自带了你所用模型的测验结果，就什么都不用测。换成其他模型时，设置会先说明预计花费（一次性：Claude Opus 5.5 约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始。`questionme exams` 可以查看进度。如果 QuestionMe 随附了针对你所用模型和服务器的签名测验结果，它们会像你自己参加的测验一样计入，设置时就不用再测；其中每个答案都可以用 `questionme exams verify` 重新评分（首批已发布结果尚未推出）。
+评审只会在模型已通过能力测验的领域里提问。如果 QuestionMe 自带了你所用模型的测验结果，就什么都不用测。换成其他模型时，设置会先说明预计花费（一次性：Claude Opus 5.5 约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始。`questionme exams` 可以查看进度。如果 QuestionMe 随附了针对你所用模型和服务器的签名测验结果，它们会像你自己参加的测验一样计入，设置时就不用再测；其中每个答案都可以用 `questionme exams verify` 重新评分（目前随附 Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5 通过 Anthropic API 的结果，每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文）。
 
 ### 用在你自己的项目上
 
@@ -805,4 +807,4 @@ questionme trades disable          # 重新关闭；`questionme trades forget` �
 
 ### 目前的状态
 
-仍处于早期开发阶段，优先支持 macOS（Linux 也能用）。所有部分都已合并，并用模拟模型和虚构数据测试过；用真实模型的首次运行和首批能力测验结果还没有完成。以 MIT 许可证开源。
+仍处于早期开发阶段，优先支持 macOS（Linux 也能用）。所有部分都已合并，并用模拟模型和虚构数据测试过；Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5 的签名能力测验结果已随附；用真实模型的首次评审还没有完成。以 MIT 许可证开源。

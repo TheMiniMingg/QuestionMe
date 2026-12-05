@@ -6,6 +6,9 @@
 3. The whole run fails if any file inside the repository was created, changed or deleted
    while the tests ran: private data must never land where git can see it, and that
    includes test output.
+4. No test sees the exam results that ship with QuestionMe: they pass exams for the models
+   they cover, so a test of a user with no exams passed would depend on which files ship.
+   The tests of the shipped files ask for them (``tests/exams/test_published.py``).
 """
 
 from __future__ import annotations
@@ -72,6 +75,8 @@ def isolated_data_dir(
     monkeypatch.delenv("QUESTIONME_LANG", raising=False)
     monkeypatch.setattr("questionme.i18n.system_language", lambda: None)
     set_language("en")  # a language one test chose never carries over to the next
+    # No shipped exam results (4 above): an empty folder of published files.
+    monkeypatch.setattr("questionme.exams.published.RUNS_DIR", base / "published_runs")
     return base / "data"
 
 

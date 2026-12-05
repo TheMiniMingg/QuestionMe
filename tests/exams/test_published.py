@@ -67,6 +67,20 @@ def shipped(
     pub.reset_cache()
 
 
+#: The folder of exam results that ships with QuestionMe. Every other test sees none
+#: (tests/conftest.py), so only the tests of the shipped files themselves read it.
+SHIPPED_RUNS_DIR = Path(pub.__file__).with_name("published_runs")
+
+
+@pytest.fixture
+def the_shipped_files(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The exam results that really ship."""
+    monkeypatch.setattr(pub, "RUNS_DIR", SHIPPED_RUNS_DIR)
+    pub.reset_cache()
+    yield SHIPPED_RUNS_DIR
+    pub.reset_cache()
+
+
 def _public(maintainer: Ed25519PrivateKey) -> str:
     return base64.b64encode(pub.public_raw(maintainer)).decode("ascii")
 
@@ -767,7 +781,7 @@ def test_every_gate_reads_runs_through_exam_rows() -> None:
     assert readers <= DIRECT_READERS, readers - DIRECT_READERS
 
 
-def test_every_shipped_file_counts_and_re_grades() -> None:
+def test_every_shipped_file_counts_and_re_grades(the_shipped_files: Path) -> None:
     """The files that ship: each signed by a trusted maintainer, and every answer in each run on a
     current exam grading again to what it recorded."""
     from questionme.interfaces.cli.commands.exams import _builtin_exams
@@ -789,7 +803,7 @@ def test_every_shipped_file_counts_and_re_grades() -> None:
             assert g.ok, (loaded.name, run.id, g.problems)
 
 
-def test_shipped_results_still_count_for_every_built_in_exam() -> None:
+def test_shipped_results_still_count_for_every_built_in_exam(the_shipped_files: Path) -> None:
     """Exams are a one-time cost that only the maintainer pays: the results that ship must
     cover every built-in exam as it is now. A change to what an exam is made of (its spec,
     generators, the calculations they call, the exam framework, the exam prompt) or a new
