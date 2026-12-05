@@ -85,8 +85,13 @@ final class SetupDraft: ObservableObject {
         }
     }
 
+    /// The model's id is typed rather than picked from the known models.
+    static let otherModel = "\u{1}other"
+
     @Published var service: Service = .anthropic
     @Published var model = ""
+    /// "Another model…" is picked: the model is typed.
+    @Published var customModel = false
     @Published var baseURL = ""
     @Published var priceIn = ""
     @Published var priceOut = ""
@@ -95,7 +100,8 @@ final class SetupDraft: ObservableObject {
     @Published var perReview = "2.00"
     @Published var schedule = true
     @Published var claude = true
-    @Published var exams = true
+    /// Exams start only when you turn this on: they cost money, once per model.
+    @Published var exams = false
     /// Whether a key is already stored for the provider shown (then the field may stay empty).
     @Published var keyStored = false
     /// Whether Mingstreet may come up in setup: it is connected already, or the private
@@ -109,6 +115,8 @@ final class SetupDraft: ObservableObject {
             model = current.model
             baseURL = current.baseUrl ?? ""
             keyStored = current.key?.stored ?? false
+            let known = state?.knownModels?[service.provider] ?? []
+            customModel = !known.isEmpty && !known.contains { $0.id == current.model }
         } else {
             choose(.anthropic, state: state)
         }
@@ -125,6 +133,7 @@ final class SetupDraft: ObservableObject {
     /// Picks a service and fills in its address and a starting model.
     func choose(_ new: Service, state: AppState?) {
         service = new
+        customModel = false
         baseURL = new.baseURL ?? ""
         priceIn = ""
         priceOut = ""
@@ -225,7 +234,36 @@ struct ModelForm: View {
         if draft.needsBaseURL {
             TextField(tr("Address"), text: $draft.baseURL, prompt: Text(verbatim: "https://…"))
         }
-        TextField(tr("Model"), text: $draft.model, prompt: Text(tr("such as claude-opus-5-5")))
+        if known.isEmpty {
+            TextField(tr("Model"), text: $draft.model, prompt: Text(tr("such as claude-opus-5-5")))
+        } else {
+            Picker(tr("Model"), selection: Binding(
+                get: { draft.customModel || !known.contains { $0.id == draft.model } ? SetupDraft.otherModel : draft.model },
+                set: { new in
+                    if new == SetupDraft.otherModel {
+                        draft.customModel = true
+                    } else {
+                        draft.customModel = false
+                        draft.model = new
+                    }
+                }
+            )) {
+                ForEach(known) { m in
+                    Text(verbatim: "\(m.id)   ·   $\(m.priceIn) / $\(m.priceOut)").tag(m.id)
+                }
+                Divider()
+                Text(tr("Another model…")).tag(SetupDraft.otherModel)
+            }
+            if draft.customModel || !known.contains(where: { $0.id == draft.model }) {
+                TextField(tr("Model name"), text: $draft.model, prompt: Text(tr("such as claude-opus-5-5")))
+            }
+            if let chosen = known.first(where: { $0.id == draft.model }) {
+                Text(note(chosen))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
         if draft.needsBaseURL && !draft.service.isLocal {
             HStack {
                 TextField(tr("Price in"), text: $draft.priceIn, prompt: Text(verbatim: "0.30"))
@@ -248,6 +286,26 @@ struct ModelForm: View {
             Label(warning, systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(.orange)
         }
+    }
+
+    /// Models QuestionMe has prices for, for the service picked (Anthropic and OpenAI).
+    private var known: [AppState.KnownModel] {
+        draft.needsBaseURL ? [] : (model.details?.knownModels?[draft.service.provider] ?? [])
+    }
+
+    /// Its price, and whether it still has exams to take (and what they cost).
+    private func note(_ m: AppState.KnownModel) -> String {
+        var text = tr("${in} per million tokens read, ${out} written.", ["in": m.priceIn, "out": m.priceOut])
+        if let questions = m.examQuestions {
+            if questions == 0 {
+                text += " " + tr("Its exams are passed, so reviews cover every topic.")
+            } else if let usd = m.examUsd {
+                text += " " + tr("Exams left: {count} questions, about ${cost}, once, only if you start them. Until then, reviews skip those topics. Other models keep their results.", ["count": String(questions), "cost": usd])
+            } else {
+                text += " " + tr("Exams left: {count} questions, once, only if you start them.", ["count": String(questions)])
+            }
+        }
+        return text
     }
 
     private var keyNote: String {
@@ -378,13 +436,33 @@ struct SetupWizard: View {
                         Text(tr("So you can ask for reviews and answer questions in Claude Code and the Claude desktop app."))
                     }
                 }
-                Toggle(isOn: $draft.exams) {
-                    Text(tr("Take the exams after setup"))
-                    Text(tr("Your model answers a few hundred short questions once, one model call each, so reviews can cover every topic. Until a topic's exam passes, reviews skip it. Your spend limits apply."))
+                // Not offered when the chosen model's results already cover every topic.
+                if examsLeft?.questions != 0 {
+                    Toggle(isOn: $draft.exams) {
+                        Text(tr("Take the exams after setup"))
+                        Text(examsOffer)
+                    }
                 }
             }
             .formStyle(.grouped)
         }
+    }
+
+    /// The chosen model's exam questions still to take and about what they cost, when it is
+    /// a model QuestionMe knows (nil: another model).
+    private var examsLeft: (questions: Int, usd: String?)? {
+        guard !draft.customModel,
+              let known = model.details?.knownModels?[draft.service.provider]?.first(where: { $0.id == draft.model }),
+              let questions = known.examQuestions
+        else { return nil }
+        return (questions, known.examUsd)
+    }
+
+    private var examsOffer: String {
+        if let left = examsLeft, let usd = left.usd {
+            return tr("Off unless you turn it on. Your model answers {count} short questions once, about ${cost} at its prices, so reviews can cover every topic. Until a topic's exam passes, reviews skip it.", ["count": String(left.questions), "cost": usd])
+        }
+        return tr("Off unless you turn it on. Your model answers a few hundred short questions once, one model call each, so reviews can cover every topic. Until a topic's exam passes, reviews skip it. Your spend limits apply.")
     }
 
     private var running: some View {

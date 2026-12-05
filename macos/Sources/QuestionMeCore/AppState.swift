@@ -21,6 +21,14 @@ public struct AppState: Decodable, Equatable, Sendable {
     public var spend: Spend?
     /// An exam run holds its lock now (started by the app, setup or a terminal).
     public var examsRunning: Bool?
+    /// The scheduler: installed, ticking, and what it runs next.
+    public var background: Background?
+    /// Reviews at work now, and what went wrong in the last day.
+    public var activity: Activity?
+    /// What QuestionMe looks at: watched targets first, then recently reviewed ones.
+    public var targets: [Target]?
+    /// The look of the questions page (`questionme settings`).
+    public var display: Display?
     // --full
     public var stepModels: [StepModel]?
     public var providers: [Provider]?
@@ -28,6 +36,8 @@ public struct AppState: Decodable, Equatable, Sendable {
     public var claude: Claude?
     public var exams: Exams?
     public var mingstreet: Mingstreet?
+    /// provider -> models QuestionMe has prices for, newest first.
+    public var knownModels: [String: [KnownModel]]?
     // --online
     public var latestRelease: String?
 
@@ -66,6 +76,108 @@ public struct AppState: Decodable, Equatable, Sendable {
     public struct Spend: Decodable, Equatable, Sendable {
         public var monthUsd: String
         public var limits: Limits
+        /// "exams", "reviews" and "other": what this month's spend went to.
+        public var byKind: [String: KindSpend]?
+    }
+
+    public struct KindSpend: Decodable, Equatable, Sendable {
+        public var usd: String
+        public var calls: Int
+    }
+
+    public struct Background: Decodable, Equatable, Sendable {
+        public var installed: Bool
+        /// When the scheduler last woke up (every 5 minutes while it runs).
+        public var lastTick: String?
+        /// It has not woken up for 20 minutes, or never.
+        public var late: Bool
+        /// The next run of a job that would do something.
+        public var next: String?
+        public var jobs: [Job]?
+    }
+
+    public struct Job: Decodable, Equatable, Sendable, Identifiable {
+        public var name: String
+        public var next: String?
+        /// A run would do something (its source is connected, trade reading is on...).
+        public var active: Bool
+        public var id: String { name }
+    }
+
+    public struct Activity: Decodable, Equatable, Sendable {
+        public var reviewsRunning: [RunningReview]
+        public var reviewsQueued: Int
+        public var failedRuns: Int
+        public var missedRuns: Int
+        public var failedReviews: Int
+    }
+
+    public struct RunningReview: Decodable, Equatable, Sendable {
+        public var reviewId: String
+        public var targetId: String
+        public var target: String
+        public var started: String?
+    }
+
+    public struct Target: Decodable, Equatable, Sendable, Identifiable {
+        public var id: String
+        public var name: String
+        public var kind: String
+        public var locator: String
+        public var watch: Watch?
+        public var openQuestions: Int
+        public var running: Bool
+        public var lastReview: LastReview?
+    }
+
+    public struct Watch: Decodable, Equatable, Sendable {
+        public var changes: Bool
+        public var weekly: Bool
+    }
+
+    public struct LastReview: Decodable, Equatable, Sendable {
+        public var id: String
+        public var at: String
+        public var status: String
+        public var questions: Int
+    }
+
+    /// `questionme settings` names, as `settings set` takes them.
+    public struct Display: Decodable, Equatable, Sendable {
+        public var language: String?
+        public var questionLanguage: String?
+        public var theme: String?
+        public var font: String?
+        public var customFont: String?
+        public var fontSize: Int?
+        public var lineHeight: Double?
+        public var density: String?
+        public var width: String?
+        public var highContrast: Bool?
+        public var expandDetails: Bool?
+        public var editor: String?
+
+        enum CodingKeys: String, CodingKey {
+            case language, theme, font, density, width, editor
+            case questionLanguage = "question-language"
+            case customFont = "custom-font"
+            case fontSize = "font-size"
+            case lineHeight = "line-height"
+            case highContrast = "high-contrast"
+            case expandDetails = "expand-details"
+        }
+
+        public init() {}
+    }
+
+    public struct KnownModel: Decodable, Equatable, Sendable, Identifiable {
+        public var id: String
+        /// Dollars per million tokens read and written ("2", "0.30").
+        public var priceIn: String
+        public var priceOut: String
+        /// Exam questions it still has to take (0: every topic is on; nil: unknown).
+        public var examQuestions: Int?
+        public var examUsd: String?
     }
 
     /// Dollar amounts are strings ("2.00"), so no rounding happens on the way.
@@ -136,6 +248,7 @@ public struct AppState: Decodable, Equatable, Sendable {
     }
 
     public var isConfigured: Bool { configured == true }
+    public var watchedCount: Int { (targets ?? []).filter { $0.watch != nil }.count }
     public var openQuestions: Int { waiting?.openQuestions ?? 0 }
     public var isPaused: Bool { pause?.paused == true }
 }

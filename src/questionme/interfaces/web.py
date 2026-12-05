@@ -29,6 +29,7 @@ import socketserver
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,6 +54,20 @@ from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
 from questionme.schemas import Question, QuestionStatus, ResponseKind
 from questionme.store import Store
+
+#: The QuestionMe Mac app adds this to its web view's user agent. Inside the app the page
+#: leaves out its own look controls (the app's Settings has every setting, in one place) and
+#: its buttons ask the app to act, with ``questionme-app:`` links only the app follows. A
+#: browser that sent it would only get those buttons, which do nothing there.
+APP_AGENT = "QuestionMeApp/"
+APP_LINK = "questionme-app://"
+_IN_APP: ContextVar[bool] = ContextVar("questionme_in_app", default=False)
+
+
+def in_app() -> bool:
+    """Whether the page being made is for the Mac app's window."""
+    return _IN_APP.get()
+
 
 CSP = (
     "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self'; "
@@ -92,6 +107,13 @@ a.gear { font-size: 0.8rem; line-height: 1.4; padding: 4px 12px; border-radius: 
   border: 1px solid var(--line); background: var(--card); color: var(--text);
   text-decoration: none; white-space: nowrap; }
 a.gear[aria-current="page"] { background: var(--chip); font-weight: 600; }
+.empty .acts { display:flex; flex-wrap:wrap; gap: 8px; margin: 14px 0 6px; }
+a.btn { font-size: 0.93rem; padding: 6px 14px; border-radius: 999px; text-decoration: none;
+  border: 1px solid var(--line); background: var(--chip); color: var(--text); }
+a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.empty code, .elsewhere code { font: 0.85em var(--mono); }
+.elsewhere { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+  margin: 0 0 16px; background: var(--card); }
 a { color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, label:focus-within {
   outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -164,6 +186,11 @@ _CODE = re.compile(r"`([^`]+)`")
 
 def _e(text: object) -> str:
     return html.escape(str(text), quote=True)
+
+
+def _code(text: str) -> str:
+    """``text`` escaped, with its `commands` shown as code."""
+    return _CODE.sub(r"<code>\1</code>", _e(text))
 
 
 #: (setting, value, label) for the Settings form; labels are translated when shown.
@@ -297,10 +324,16 @@ class WebApp:
             f'<button name="size" value="up" title="{_e(tr("Larger text"))}" '
             f'aria-label="{_e(tr("Larger text"))}">A+</button>'
         )
-        return (
-            '<header class="bar">'
+        nav = (
             f'<nav class="main"><a href="/"{current("/")}>{_e(tr("Open questions"))}</a>'
             f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a></nav>'
+        )
+        if in_app():
+            # The app's own Settings has the language and every look setting: one place.
+            return f'<header class="bar">{nav}</header>'
+        return (
+            '<header class="bar">'
+            f"{nav}"
             '<div class="tools">'
             f'<form class="seg" method="post" action="/prefs" aria-label="{_e(tr("Language"))}">'
             f"{hidden}{langs}</form>"
@@ -440,10 +473,68 @@ class WebApp:
             qs = list_questions(store, limit=50)
             body = "".join(self._question_block(store, q, "/", d) for q in qs)
         if not body:
-            empty = tr("No open questions. Run a review, or wait for the next scheduled one.")
-            body = f"<p>{_e(empty)}</p>"
+            body = self._nothing_open()
         title = tr("Open questions ({count})", count=len(qs))
         return self._page(title, body, flash, here="/", d=d)
+
+    def _nothing_open(self) -> str:
+        """No open questions: what QuestionMe watches, when it next looks, and how to have
+        something reviewed (buttons in the app, commands in a browser)."""
+        from questionme.schedule.watch import watched
+
+        with self._open_store() as store:
+            names = [t.name for t, _ in watched(store)]
+        lines = [tr("No open questions.")]
+        background = self._background()
+        if background is None or not background.get("installed"):
+            lines.append(tr("Background work is off, so nothing is checked on its own."))
+        elif names:
+            shown = ", ".join(names[:5]) + ("…" if len(names) > 5 else "")
+            nxt = background.get("next")
+            lines.append(
+                tr("Watching {names}. Next check: {when}.", names=shown, when=self._when(nxt))
+                if nxt
+                else tr("Watching {names}.", names=shown)
+            )
+        else:
+            lines.append(tr("Nothing is watched yet."))
+        text = "".join(f"<p>{_code(line)}</p>" for line in lines)
+        if in_app():
+            acts = (
+                '<div class="acts">'
+                f'<a class="btn primary" href="{APP_LINK}review">{_e(tr("Review something"))}</a>'
+                f'<a class="btn" href="{APP_LINK}watching">{_e(tr("What it watches"))}</a>'
+                "</div>"
+            )
+        else:
+            hint = tr(
+                "Review a folder, repository or page with `questionme review <folder | "
+                "owner/repo | URL>`, or keep an eye on it with `questionme watch <folder | "
+                "owner/repo | URL>`."
+            )
+            acts = f'<p class="hint">{_code(hint)}</p>'
+        return f'<div class="empty">{text}{acts}</div>'
+
+    def _background(self) -> dict[str, Any] | None:
+        """Whether the scheduler is on and when it next looks (as the app reads it)."""
+        try:
+            from questionme.config.settings import load_settings
+            from questionme.interfaces.cli.commands.app_state import background_facts
+
+            return background_facts(self._base, load_settings(self._base))
+        except Exception:
+            return None
+
+    @staticmethod
+    def _when(iso: str) -> str:
+        from datetime import datetime
+
+        from questionme.i18n import fmt_market_time
+
+        try:
+            return fmt_market_time(datetime.fromisoformat(iso))
+        except ValueError:
+            return iso
 
     def reviews(self) -> str:
         with self._open_store() as store:
@@ -774,7 +865,20 @@ class WebApp:
             f'<p class="hint">{_e(tr("The same settings from the command line:"))}</p>'
             f'<pre class="cli">{_e(cli)}</pre></div>'
         )
-        body = f'<div class="set-grid">{form}{preview}</div>'
+        if in_app():
+            note = tr("Every setting is in the app: Settings, in the sidebar.")
+            elsewhere = (
+                f'<div class="elsewhere"><p>{_e(note)}</p><p><a class="btn primary" '
+                f'href="{APP_LINK}settings">{_e(tr("Open Settings"))}</a></p></div>'
+            )
+        else:
+            note = tr(
+                "The model and key, spending limits and background work are set with "
+                "`questionme setup`, `questionme caps` and `questionme schedule`. The Mac app "
+                "has every setting in one place: Settings, in its sidebar."
+            )
+            elsewhere = f'<div class="elsewhere"><p>{_code(note)}</p></div>'
+        body = f'{elsewhere}<div class="set-grid">{form}{preview}</div>'
         style = _settings_style() + preview_css()
         return self._page(tr("Settings"), body, flash, here="/settings", d=d, extra_style=style)
 
@@ -1013,8 +1117,12 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         def do_GET(self) -> None:
             # Every page is in the saved language (not QUESTIONME_LANG: the page's own
             # switch saves the language, and it must take effect on the next page).
-            with use_language(app.display().language):
-                self._get()
+            mark = _IN_APP.set(APP_AGENT in (self.headers.get("User-Agent") or ""))
+            try:
+                with use_language(app.display().language):
+                    self._get()
+            finally:
+                _IN_APP.reset(mark)
 
         def _get(self) -> None:
             app.touch()
@@ -1066,8 +1174,12 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
         # -- POST -----------------------------------------------------------------------
 
         def do_POST(self) -> None:
-            with use_language(app.display().language):
-                self._post()
+            mark = _IN_APP.set(APP_AGENT in (self.headers.get("User-Agent") or ""))
+            try:
+                with use_language(app.display().language):
+                    self._post()
+            finally:
+                _IN_APP.reset(mark)
 
         def _post(self) -> None:
             app.touch()

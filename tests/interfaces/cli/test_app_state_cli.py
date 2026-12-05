@@ -49,7 +49,23 @@ def test_a_new_computer_reports_not_configured_with_the_default_limits() -> None
             "scheduled-review": "1.00",
             "reviews-per-day": 20,
         },
+        "by_kind": {
+            "exams": {"usd": "0.00", "calls": 0},
+            "reviews": {"usd": "0.00", "calls": 0},
+            "other": {"usd": "0.00", "calls": 0},
+        },
     }
+    assert data["targets"] == []
+    assert data["activity"] == {
+        "reviews_running": [],
+        "reviews_queued": 0,
+        "failed_runs": 0,
+        "missed_runs": 0,
+        "failed_reviews": 0,
+    }
+    assert data["background"]["installed"] is False
+    assert data["background"]["late"] is True  # never ran
+    assert data["display"]["font-size"] == 15
     assert "providers" not in data  # only with --full
 
 
@@ -94,7 +110,11 @@ def test_full_report_lists_providers_but_never_a_key(monkeypatch: pytest.MonkeyP
     assert data["claude"]["code_installed"] is False  # tests never find a real `claude`
     assert data["mingstreet"] == {"offered": False, "connected": False, "signed_in": None}
     assert data["step_models"] == []
-    assert set(data["exams"]) == {"questions_to_take", "packs_to_take", "estimated_usd"}
+    assert set(data["exams"]) == {
+        "questions_to_take",
+        "packs_to_take",
+        "estimated_usd",
+    }
     assert data["exams_running"] is False
 
 
@@ -227,3 +247,179 @@ def test_running_exams_show_in_the_report() -> None:
     with exams_lock(data_dir()):
         assert state()["exams_running"] is True  # the short report the menu bar reads
     assert state()["exams_running"] is False
+
+
+def _cost(purpose: str, usd: str, *, review_id: str | None = None, tokens: int = 100):
+    from decimal import Decimal
+
+    from questionme.schemas import CostRecord
+
+    return CostRecord(
+        id=CostRecord.make_id(),
+        provider="anthropic",
+        model="claude-opus-5-5",
+        purpose=purpose,
+        review_id=review_id,
+        input_tokens=tokens,
+        output_tokens=tokens * 2,
+        cost_usd=Decimal(usd),
+    )
+
+
+def test_spend_is_split_into_exams_reviews_and_the_rest() -> None:
+    from questionme.store import Store
+
+    import factories
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        rv = store.reviews.add(factories.review(t))
+        for _ in range(3):
+            store.cost_records.add(_cost("exam", "1.50"))
+        store.cost_records.add(_cost("exam:derivatives", "0.50"))
+        store.cost_records.add(_cost("investigate", "0.25", review_id=rv.id))
+        store.cost_records.add(_cost("check", "0.0004"))
+    spend = state()["spend"]
+    assert spend["month_usd"] == "5.25"
+    assert spend["by_kind"] == {
+        "exams": {"usd": "5.00", "calls": 4},
+        "reviews": {"usd": "0.25", "calls": 1},
+        "other": {"usd": "0.0004", "calls": 1},
+    }
+
+
+def test_watched_targets_come_first_with_their_last_review_and_running_reviews(tmp_path) -> None:
+    from questionme.review.service import resolve_target
+    from questionme.schedule.watch import WatchSettings, watch
+    from questionme.schemas import ReviewStatus, utcnow
+    from questionme.store import Store
+
+    import factories
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    with Store.open() as store:
+        reviewed = resolve_target(store, str(tmp_path / "a"))
+        rv = store.reviews.add(factories.review(reviewed))
+        store.reviews.update(
+            rv.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
+        )
+        watched = resolve_target(store, str(tmp_path / "b"))
+        watch(store, watched, WatchSettings(weekly=False))
+        resolve_target(store, str(tmp_path / "never"))  # neither reviewed nor watched
+    data = state()
+    names = [t["name"] for t in data["targets"]]
+    assert names == ["b", "a"]  # a folder is named by its last part, not its locator
+    first, second = data["targets"]
+    assert first["watch"] == {"changes": True, "weekly": False}
+    assert first["last_review"] is None
+    assert second["watch"] is None
+    assert second["running"] is True
+    assert second["last_review"]["status"] == "running"
+    running = data["activity"]["reviews_running"]
+    assert [r["target"] for r in running] == ["a"]
+
+
+def test_a_review_left_running_for_hours_is_not_shown_as_at_work() -> None:
+    from datetime import timedelta
+
+    from questionme.schemas import ReviewStatus, utcnow
+    from questionme.store import Store
+
+    import factories
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        rv = store.reviews.add(factories.review(t))
+        store.reviews.update(
+            rv.model_copy(
+                update={
+                    "status": ReviewStatus.RUNNING,
+                    "started_at": utcnow() - timedelta(hours=5),
+                }
+            )
+        )
+    data = state()
+    assert data["activity"]["reviews_running"] == []
+    assert data["targets"][0]["running"] is False
+
+
+def test_the_schedule_lists_enabled_jobs_and_the_next_check() -> None:
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    background = state()["background"]
+    names = {j["name"]: j for j in background["jobs"]}
+    assert "change_triggers" in names
+    assert "morning_digest" in names
+    assert "decision_sweep" not in names  # Mingstreet's: only where it is offered
+    assert names["trade_check"]["active"] is False  # trade reading is off
+    assert background["next"] == min(
+        j["next"] for j in background["jobs"] if j["active"] and j["next"]
+    )
+
+
+def test_a_known_models_exam_cost_is_estimated_like_every_other() -> None:
+    from questionme.interfaces.cli.commands.app_state import _model_exam_usd
+
+    settings = Settings(
+        default_model=ModelChoice(provider=ProviderKind.ANTHROPIC, model="claude-opus-5-5")
+    )
+    # $2 in and $10 out per million: 920 in and 2,700 out is about $0.0288 a question.
+    assert _model_exam_usd(settings, "anthropic", "claude-sonnet-5-5", 100) == "2.88"
+    assert _model_exam_usd(settings, "anthropic", "claude-sonnet-5-5", 0) is None
+    assert _model_exam_usd(settings, "anthropic", "no-such-model", 100) is None
+    assert _model_exam_usd(settings, "no-such-provider", "x", 100) is None
+
+
+def test_full_report_lists_known_models_with_price_and_exam_cost() -> None:
+    save_settings(
+        Settings(
+            default_model=ModelChoice(provider=ProviderKind.ANTHROPIC, model="claude-opus-5-5")
+        )
+    )
+    data = state("--full")
+    models = {m["id"]: m for m in data["known_models"]["anthropic"]}
+    sonnet = models["claude-sonnet-5-5"]
+    assert (sonnet["price_in"], sonnet["price_out"]) == ("2", "10")
+    assert sonnet["exam_questions"] > 0
+    assert sonnet["exam_usd"] is not None
+    assert "gpt-6.2-sol" in {m["id"] for m in data["known_models"]["openai"]}
+
+
+@pytest.mark.parametrize(
+    ("given", "setting", "value"),
+    [
+        ("owner/repo", "github_repos", "owner/repo"),
+        ("https://example.com/docs/page", "web_domains", "example.com"),
+    ],
+)
+def test_app_allow_adds_what_you_picked_to_the_right_list(
+    given: str, setting: str, value: str
+) -> None:
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    out = cli("app-allow", given)
+    assert out.exit_code == 0, out.output
+    data = json.loads(out.output)
+    assert (data["setting"], data["value"], data["added"]) == (setting, value, True)
+    connectors = load_settings().connector_settings()
+    assert value in getattr(connectors, setting)
+    again = json.loads(cli("app-allow", given).output)
+    assert again["added"] is False
+    assert getattr(load_settings().connector_settings(), setting).count(value) == 1
+
+
+def test_app_allow_adds_a_folder(tmp_path) -> None:
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    data = json.loads(cli("app-allow", str(tmp_path)).output)
+    assert data["setting"] == "files_roots"
+    assert data["locator"] == f"file:{tmp_path}"
+    assert str(tmp_path) in load_settings().connector_settings().files_roots
+
+
+def test_app_allow_refuses_what_no_connector_reads() -> None:
+    out = cli("app-allow", "mcp:somewhere/thing")
+    assert out.exit_code == 2
+    assert json.loads(out.output)["error"]
+    assert "app-allow" not in cli("--help").output

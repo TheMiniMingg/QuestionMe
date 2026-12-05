@@ -2,7 +2,7 @@ import AppKit
 import QuestionMeCore
 import SwiftUI
 
-/// The main window: installing, then setup the first time, then your questions.
+/// The window: installing, then setup the first time, then the app (`AppWindow`).
 struct MainView: View {
     @EnvironmentObject var model: AppModel
 
@@ -19,7 +19,7 @@ struct MainView: View {
             case .setup:
                 SetupWizard()
             case .ready:
-                QuestionsView()
+                AppWindow()
             case .failed(let message):
                 FailureView(message: message)
             }
@@ -105,7 +105,6 @@ struct InstallView: View {
 
 struct FailureView: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.openWindow) private var openWindow
     let message: String
 
     var body: some View {
@@ -124,35 +123,34 @@ struct FailureView: View {
             HStack {
                 Button(tr("Try again")) { Task { await model.start(force: true) } }
                     .keyboardShortcut(.defaultAction)
-                Button(tr("Open Settings")) { openWindow(id: "settings") }
+                Button(tr("Reinstall QuestionMe")) {
+                    Task {
+                        await model.reinstall()
+                        await model.start(force: true)
+                    }
+                }
+                .disabled(model.busy != nil || model.facts == nil)
                 Button(tr("Help")) { NSWorkspace.shared.open(Links.macApp) }
+            }
+            if let busy = model.busy {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(busy + "…").foregroundStyle(.secondary)
+                }
             }
         }
     }
 }
 
-/// Your questions: the QuestionMe page, with a status line above it.
-struct QuestionsView: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        QuestionsPage(page: model.page)
-    }
-}
-
+/// Your questions: the QuestionMe page (the same page as `questionme open`).
 struct QuestionsPage: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var page: PageServer
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(spacing: 0) {
-            StatusStrip()
-            Divider()
+        Group {
             if let url = page.url {
-                PageWebView(url: url, reloadToken: page.reloadToken, pendingPath: $page.pendingPath) {
-                    restart()
-                }
+                PageWebView(url: url, reloadToken: page.reloadToken) { restart() }
             } else if let problem = page.problem {
                 Centered {
                     Text(tr("The questions page did not start.")).font(.headline)
@@ -167,25 +165,6 @@ struct QuestionsPage: View {
             }
         }
         .task(id: page.url == nil) { startIfNeeded() }
-        .toolbar {
-            ToolbarItemGroup {
-                Button { page.reloadToken += 1 } label: {
-                    Label(tr("Reload"), systemImage: "arrow.clockwise")
-                }
-                .help(tr("Reload the page"))
-                Button {
-                    if let url = page.url { NSWorkspace.shared.open(url) }
-                } label: {
-                    Label(tr("Open in browser"), systemImage: "safari")
-                }
-                .help(tr("Open this page in your web browser"))
-                .disabled(page.url == nil)
-                Button { openWindow(id: "settings") } label: {
-                    Label(tr("Settings"), systemImage: "gearshape")
-                }
-                .help(tr("Model, key, language, spend limits and more"))
-            }
-        }
     }
 
     private func startIfNeeded() {
@@ -199,31 +178,5 @@ struct QuestionsPage: View {
         page.stop()
         guard let command = model.command, let runner = model.runner else { return }
         page.start(command: command, environment: runner.environment)
-    }
-}
-
-/// One line above the page: what is waiting, the pause, and this month's spend.
-struct StatusStrip: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Label(model.waitingLine, systemImage: "questionmark.bubble")
-            if let pause = model.pauseLine {
-                Label(pause, systemImage: "pause.circle").foregroundStyle(.orange)
-            }
-            Spacer()
-            if model.examsRunning {
-                Label(tr("Exams running in the background"), systemImage: "graduationcap")
-                    .foregroundStyle(.secondary)
-            }
-            if let spend = model.spendLine {
-                Label(spend, systemImage: "dollarsign.circle").foregroundStyle(.secondary)
-            }
-        }
-        .font(.callout)
-        .lineLimit(1)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
     }
 }

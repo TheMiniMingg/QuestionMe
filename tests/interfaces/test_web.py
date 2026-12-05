@@ -347,3 +347,51 @@ def test_starting_the_page_never_looks_up_the_host_name(monkeypatch) -> None:
         assert server.server_port == server.server_address[1]
     finally:
         server.server_close()
+
+
+APP_UA = {"User-Agent": "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 QuestionMeApp/0.4.0"}
+
+
+def test_in_the_mac_app_the_page_has_no_settings_of_its_own(server) -> None:
+    """One place for every setting: inside the app the page leaves out its language, theme,
+    text size and Settings controls (the app's Settings has them all)."""
+    client, _, url = server
+    client.login(url)
+    _, _, browser = client.request("GET", "/")
+    assert 'href="/settings"' in browser
+    assert 'action="/prefs"' in browser
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="/settings"' not in inside
+    assert 'action="/prefs"' not in inside
+    assert 'href="/reviews"' in inside  # the page's own pages stay
+    _, _, settings = client.request("GET", "/settings", headers=APP_UA)
+    assert 'href="questionme-app://settings"' in settings
+
+
+def test_with_nothing_open_the_page_says_what_is_watched_and_how_to_review(
+    server, tmp_path
+) -> None:
+    from questionme.review.service import resolve_target
+    from questionme.schedule.watch import WatchSettings, watch
+
+    client, _, url = server
+    client.login(url)
+    _, _, page = client.request("GET", "/")
+    assert "No open questions." in page
+    assert "Background work is off" in page  # no scheduler in tests
+    assert "<code>questionme review &lt;folder | owner/repo | URL&gt;</code>" in page
+    assert "questionme-app://" not in page  # a browser gets commands, not app buttons
+    with Store.open() as store:
+        watch(store, resolve_target(store, str(tmp_path)), WatchSettings())
+    _, _, inside = client.request("GET", "/", headers=APP_UA)
+    assert 'href="questionme-app://review"' in inside
+    assert 'href="questionme-app://watching"' in inside
+    assert "questionme review &lt;" not in inside
+
+
+def test_the_browser_settings_page_points_to_the_other_settings(server) -> None:
+    client, _, url = server
+    client.login(url)
+    _, _, page = client.request("GET", "/settings")
+    assert "<code>questionme caps</code>" in page
+    assert "questionme-app://" not in page
