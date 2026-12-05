@@ -78,6 +78,13 @@ class _WebullApi(Importer):
         return 0
 
 
+def environment(paper: bool) -> str:
+    """Webull's environment for a source: ``uat`` (its test environment, where paper trading
+    keys work) or ``prod`` (live keys). Always set: Webull's server picks ``uat`` when it is
+    not, and a key works only in its own environment (any other gives HTTP 401)."""
+    return "uat" if paper else "prod"
+
+
 def server_config(
     *,
     key_secret: str,
@@ -86,6 +93,7 @@ def server_config(
     token_dir: Path,
     command: str | None = None,
     args: list[str] | None = None,
+    paper: bool = False,
 ) -> McpServerConfig:
     return McpServerConfig(
         name=SERVER_NAME,
@@ -95,7 +103,7 @@ def server_config(
         env_secrets={"WEBULL_APP_KEY": key_secret, "WEBULL_APP_SECRET": secret_secret},
         env={
             "WEBULL_REGION_ID": region,
-            "WEBULL_ENVIRONMENT": "prod",
+            "WEBULL_ENVIRONMENT": environment(paper),
             "WEBULL_TOKEN_DIR": str(token_dir),
             **NO_ORDER_LIMITS,
         },
@@ -113,6 +121,7 @@ def signin_command(
     token_dir: Path,
     command: str | None = None,
     args: list[str] | None = None,
+    paper: bool = False,
 ) -> tuple[list[str], dict[str, str]]:
     """The program and environment for Webull's one-time sign-in (``webull-openapi-mcp
     auth``), which waits for the user to approve it in the Webull app and saves a token in
@@ -124,7 +133,7 @@ def signin_command(
         "WEBULL_APP_KEY": key,
         "WEBULL_APP_SECRET": secret,
         "WEBULL_REGION_ID": region,
-        "WEBULL_ENVIRONMENT": "prod",
+        "WEBULL_ENVIRONMENT": environment(paper),
         "WEBULL_TOKEN_DIR": str(token_dir),
         **NO_ORDER_LIMITS,
     }
@@ -134,6 +143,71 @@ def signin_command(
     else:
         rest.append("auth")
     return [command or DEFAULT_COMMAND, *rest], env
+
+
+def signin_failure_hint(output: str, *, name: str, region: str, paper: bool = False) -> str | None:
+    """What a failed sign-in most likely means and what to do, from what Webull's program
+    printed (Webull's own FAQ, "Why am I getting HTTP 401?"); None when it says nothing
+    QuestionMe recognises. ``paper``: the source reads Webull's test environment."""
+    from questionme.i18n import tr
+
+    again = tr(
+        "Store the right ones with `questionme trades keys {name}` (or in the Mac app, "
+        "Settings, Trade reading), then run `questionme trades webull-signin {name}` again.",
+        name=name,
+    )
+    if "x-signature" in output:
+        return " ".join(
+            [
+                tr(
+                    "Webull knows the app key but not the secret that came with it: the app "
+                    "secret is wrong, has a space in it, or belongs to an older key (Webull "
+                    "shows a secret only once, when the key is made; Reset Key makes a new "
+                    "pair)."
+                ),
+                again,
+            ]
+        )
+    if "x-timestamp" in output:
+        return tr(
+            "Webull refused the time on this computer: set the clock to update automatically "
+            "(System Settings, General, Date & Time), then sign in again."
+        )
+    if "Invalid credentials" in output or "UNAUTHORIZED" in output or "HTTP Status: 401" in output:
+        # Webull: "Invalid credentials ... correct environment" is a key used in the other
+        # environment (live and paper keys each work only in their own) or a wrong key.
+        if paper:
+            why = tr(
+                "Webull does not know this app key in its test environment, the one this "
+                "source reads because Paper is on. Each key works only in its own "
+                "environment: a live key needs Paper off (`questionme trades enable {name} "
+                "--kind webull_mcp --live`, or turn off Paper trading keys in the Mac app). "
+                "Otherwise the key was typed with a mistake, or it was reset since it was "
+                "stored. This source's region: {region}.",
+                name=name,
+                region=region,
+            )
+        else:
+            why = tr(
+                "Webull does not know this app key in its live environment, the one this "
+                "source reads (Paper is off). Each key works only in its own environment: a "
+                "paper trading key (from the paperTrade part of Webull's Developer Console) "
+                "needs Paper on (`questionme trades enable {name} --kind webull_mcp --paper`, "
+                "or Paper trading keys in the Mac app). Otherwise: your API application is "
+                "not approved yet (Webull says 1 to 2 business days), so there is no live key; "
+                "the key was typed with a mistake; or Reset Key was pressed since it was "
+                "stored, which stops the old key at once. This source's region: {region}.",
+                name=name,
+                region=region,
+            )
+        return " ".join([why, again])
+    if "not registered" in output.lower() and "device" in output.lower():
+        return tr(
+            "Log in to the Webull mobile app with the account the API key belongs to, finish "
+            "its device registration, then run `questionme trades webull-signin {name}` again.",
+            name=name,
+        )
+    return None
 
 
 # --------------------------------------------------------------------------------------
@@ -387,15 +461,21 @@ class WebullMcpAdapter:
 TOKEN_FOLDER = "webull-token"  # noqa: S105 - a folder name
 
 
-def token_dir(trades_folder: Path, source: str, *, create: bool = False) -> Path:
+def token_dir(
+    trades_folder: Path, source: str, *, create: bool = False, paper: bool = False
+) -> Path:
     """Where Webull's sign-in token for one source is kept (inside the trades folder, so
-    ``questionme trades forget`` deletes it). Created readable only by this user."""
+    ``questionme trades forget`` deletes it). Created readable only by this user. A paper
+    source's token has its own folder: a token works only in the environment it was made
+    in, so switching a source between live and paper never hands Webull the other one."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", source):
         raise ValueError(f"not a source name: {source[:40]!r}")
     path = trades_folder / TOKEN_FOLDER / source
+    if paper:
+        path = path / "paper"
     if create:
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
-        for folder in (path, path.parent):
+        for folder in (path, *list(path.parents)[: 2 if paper else 1]):
             folder.chmod(0o700)
     return path
 

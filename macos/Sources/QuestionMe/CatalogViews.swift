@@ -494,7 +494,9 @@ struct RecordSheet: View {
         for field in fields {
             switch field.kind {
             case "bool":
-                if start[field.key] == nil { start[field.key] = .bool(true) }
+                // On, unless the field says what a new record starts with (Webull's
+                // paper trading keys start off: live, as `trades enable` does).
+                if start[field.key] == nil { start[field.key] = field.value ?? .bool(true) }
             case "choice":
                 if start[field.key] == nil {
                     start[field.key] = field.choices?.first.map { .string($0.value) } ?? .null

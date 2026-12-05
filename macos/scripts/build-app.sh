@@ -88,9 +88,30 @@ if [ -n "$dmg" ]; then
   mkdir -p "$stage"
   cp -R "$app" "$stage/"
   ln -s /Applications "$stage/Applications"
-  hdiutil create -volname "QuestionMe" -srcfolder "$stage" -fs HFS+ -format UDZO \
-    -ov "$out/QuestionMe.dmg" >/dev/null
-  rm -rf "$stage"
+  # The size is given, and the image is mounted once before it counts: left to guess the
+  # size from the folder, hdiutil on macOS 26 made an image that would not open ("attach
+  # failed - corrupt image") for some app sizes. HFS+ first (as every release so far),
+  # APFS if HFS+ still fails.
+  size_mb=$(( $(du -sk "$stage" | cut -f1) / 1024 + 32 ))
+  check="$out/dmg-check"
+  made=""
+  for fs in HFS+ APFS; do
+    rm -f "$out/QuestionMe.dmg"
+    rm -rf "$check"
+    mkdir -p "$check"
+    if hdiutil create -volname "QuestionMe" -srcfolder "$stage" -fs "$fs" -format UDZO \
+        -size "${size_mb}m" -ov "$out/QuestionMe.dmg" >/dev/null \
+      && hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$check" \
+        "$out/QuestionMe.dmg" >/dev/null; then
+      hdiutil detach "$check" >/dev/null || hdiutil detach -force "$check" >/dev/null
+      made="$fs"
+      break
+    fi
+    echo "build-app: the $fs disk image did not open; trying again" >&2
+  done
+  rm -rf "$stage" "$check"
+  [ -n "$made" ] || { echo "build-app: could not make a disk image that opens" >&2; exit 1; }
+  echo "build-app: disk image ($made, ${size_mb} MB before compression)"
   if [ "$identity" != "-" ]; then
     codesign --force --sign "$identity" --timestamp "$out/QuestionMe.dmg"
   fi

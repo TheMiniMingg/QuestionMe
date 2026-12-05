@@ -117,6 +117,10 @@ class TradeSourceConfig(QMModel):
     region: str = Field(default="us", pattern=r"^[a-z]{2}$")
     account_ids: list[str] = Field(default_factory=list)
     """webull_mcp: account ids to read (default: every account the key can see)."""
+    webull_paper: bool = False
+    """webull_mcp: the key is a paper trading key, read in Webull's test environment
+    (``uat``); off, a live key in ``prod``. Its own field, not ``paper``: that one is
+    Alpaca's, saved as true on every source, so reusing it would move live Webull sources."""
     # alpaca_api
     paper: bool = True
     """alpaca_api: read the paper account (``paper-api.alpaca.markets``)."""

@@ -90,6 +90,8 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 "tests/review/test_chinese_questions.py" = ["RUF001", "RUF002", "RUF003"]
 "tests/brokers/test_trades_chinese.py" = ["RUF001", "RUF002", "RUF003"]
 "tests/examples/test_examples.py" = ["RUF001", "RUF002", "RUF003"]
+# The README pictures' sample questions, in Chinese too.
+"macos/scripts/sample_page.py" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pyright]
 include = ["src", "tests"]

@@ -275,6 +275,24 @@ def test_webull_sign_in_without_keys_names_a_command_that_exists() -> None:
     assert "`questionme trades enable wb --kind webull_mcp`" in result.output
 
 
+def test_webull_sign_in_from_the_app_names_no_source() -> None:
+    """The app's "Sign in to Webull" runs `trades webull-signin` with no name: the one
+    Webull source is meant; with none or several, it says what to do."""
+    none = runner.invoke(app, ["trades", "webull-signin"])
+    assert none.exit_code == 2
+    assert "Add a webull_mcp source first." in none.output
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    one = runner.invoke(app, ["trades", "webull-signin"])
+    assert one.exit_code == 2  # no keys stored here: it got as far as source wb's keys
+    assert "`questionme trades enable wb --kind webull_mcp`" in one.output
+    two = runner.invoke(app, ["trades", "enable", "wb2", "--kind", "webull_mcp", "--yes"])
+    assert two.exit_code == 0, two.output
+    several = runner.invoke(app, ["trades", "webull-signin"])
+    assert several.exit_code == 2
+    assert "Name the Webull source to sign in for: wb, wb2." in several.output
+
+
 def test_cli_refuses_to_read_while_off(tripwires: list[str]) -> None:
     for args in (
         ["sync"],
@@ -348,3 +366,255 @@ def test_cli_api_source_defaults_to_the_brokers_own_key_names() -> None:
         True,
     )
     assert "not set" in result.output  # it says how to add the key; it never invents one
+
+
+def test_a_webull_401_says_what_it_most_likely_means() -> None:
+    """The user's first Webull sign-in failed with Webull's bare "Invalid credentials"."""
+    from questionme.brokers.adapters.webull_mcp import signin_failure_hint
+
+    said = (
+        "[FAIL] Authentication failed: HTTP Status: 401, Code: UNAUTHORIZED, Msg: Invalid "
+        "credentials. Please verify your credentials and ensure you are connecting to the "
+        "correct environment, RequestID: 5d9f9cb1"
+    )
+    hint = signin_failure_hint(said, name="webull", region="us") or ""
+    assert "in its live environment" in hint
+    assert "a paper trading key" in hint
+    assert "`questionme trades enable webull --kind webull_mcp --paper`" in hint
+    assert "not approved yet" in hint
+    assert "This source's region: us." in hint
+    assert "`questionme trades keys webull`" in hint
+    assert "`questionme trades webull-signin webull` again" in hint
+    paper = signin_failure_hint(said, name="webull", region="us", paper=True) or ""
+    assert "in its test environment" in paper
+    assert "a live key needs Paper off" in paper
+    assert "--live`" in paper
+    secret = signin_failure_hint("Header x-signature is invalid", name="wb", region="us") or ""
+    assert "the app secret is wrong" in secret
+    assert signin_failure_hint("something else", name="wb", region="us") is None
+
+
+def test_a_failed_webull_sign_in_prints_the_hint(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    class Auth:
+        """Webull's program, answering 401 (it exits 0 after printing [FAIL])."""
+
+        def __init__(self, argv: list[str], **kw: Any) -> None:
+            assert kw["env"]["PYTHONUNBUFFERED"] == "1"
+            self.stdout = iter(
+                ["Waiting for approval\n", "[FAIL] Authentication failed: HTTP Status: 401\n"]
+            )
+
+        def wait(self) -> int:
+            return 0
+
+    monkeypatch.setenv("WEBULL_APP_KEY", "k" * 12)
+    monkeypatch.setenv("WEBULL_APP_SECRET", "s" * 12)
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    real = subprocess.Popen
+
+    def popen(argv: list[str], **kw: Any) -> Any:
+        return Auth(argv, **kw) if argv[0] == "uvx" else real(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    result = runner.invoke(app, ["trades", "webull-signin", "wb"])
+    assert result.exit_code == 1
+    assert "Waiting for approval" in result.output
+    assert "Signed in" not in result.output
+    assert "a paper trading key" in result.output
+
+
+def test_keys_are_asked_again_in_a_terminal_only() -> None:
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    result = runner.invoke(app, ["trades", "keys", "wb"])  # not a terminal here
+    assert result.exit_code == 2
+    assert "Run it in a terminal" in result.output
+    missing = runner.invoke(app, ["trades", "keys", "nope"])
+    assert missing.exit_code == 2
+    assert "nope is not a source with a key." in missing.output
+
+
+def test_keys_replace_the_stored_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+    from questionme.brokers.service import load_trade_settings
+    from questionme.interfaces.cli.commands import trades as trades_cmd
+
+    stored: dict[str, str] = {}
+
+    class Store:
+        def set_raw(self, name: str, value: str) -> None:
+            stored[name] = value
+
+    monkeypatch.setattr("questionme.config.secrets.SecretStore", Store)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    answers = iter(["NEWKEY123456", ""])
+    monkeypatch.setattr(trades_cmd.typer, "prompt", lambda *a, **k: next(answers))
+    monkeypatch.setattr(
+        "questionme.brokers.service.default_secrets", lambda: lambda name: "old-" + name
+    )
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert on.exit_code == 0, on.output
+    (cfg,) = load_trade_settings().sources
+    trades_cmd._offer_secrets(cfg, interactive=True, replace=True)
+    assert stored == {"WEBULL_APP_KEY": "NEWKEY123456"}  # the secret left empty: kept
+
+
+def test_webull_paper_keys_are_read_in_webulls_test_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A paper trading key works only in Webull's test environment (uat), a live key only in
+    prod; the server picks uat when it is not told, so it is always told."""
+    import subprocess
+
+    from questionme.brokers.adapters import build_adapter
+    from questionme.brokers.adapters.webull_mcp import server_config, signin_command, token_dir
+
+    folder = trades_dir()
+    live = server_config(
+        key_secret="WB_KEY", secret_secret="WB_SECRET", region="us", token_dir=folder
+    )
+    paper = server_config(
+        key_secret="WB_KEY", secret_secret="WB_SECRET", region="us", token_dir=folder, paper=True
+    )
+    assert live.env["WEBULL_ENVIRONMENT"] == "prod"
+    assert paper.env["WEBULL_ENVIRONMENT"] == "uat"
+    # The read-only guards are the same in both.
+    assert paper.allowed_tools == live.allowed_tools
+    assert paper.env["WEBULL_MAX_ORDER_QUANTITY"] == "0"
+    _, env = signin_command(key="k", secret="s", region="us", token_dir=folder, paper=True)
+    assert env["WEBULL_ENVIRONMENT"] == "uat"
+    # Each environment keeps its own token, so switching never hands Webull the other one.
+    assert token_dir(folder, "wb", paper=True) == token_dir(folder, "wb") / "paper"
+
+    monkeypatch.setenv("WEBULL_APP_KEY", "k" * 12)
+    monkeypatch.setenv("WEBULL_APP_SECRET", "s" * 12)
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--paper", "--yes"])
+    assert on.exit_code == 0, on.output
+    (cfg,) = service.load_trade_settings().sources
+    assert cfg.webull_paper
+    adapter = build_adapter(cfg, secrets=lambda n: "x", trades_folder=folder)
+    server = adapter._connector.config  # type: ignore[attr-defined]
+    assert server.env["WEBULL_ENVIRONMENT"] == "uat"
+    assert server.cwd == token_dir(folder, "wb", paper=True)
+    status = runner.invoke(app, ["trades", "status"])
+    assert "wb (webull_mcp, paper): on" in status.output
+
+    seen: dict[str, Any] = {}
+    real = subprocess.Popen
+
+    class Auth:
+        def __init__(self, argv: list[str], **kw: Any) -> None:
+            seen.update(kw["env"])
+            self.stdout = iter(["ok\n"])
+
+        def wait(self) -> int:
+            return 0
+
+    def popen(argv: list[str], **kw: Any) -> Any:
+        return Auth(argv, **kw) if argv[0] == "uvx" else real(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    signin = runner.invoke(app, ["trades", "webull-signin", "wb"])
+    assert signin.exit_code == 0, signin.output
+    assert "it needs no approval in the Webull app" in signin.output
+    assert seen["WEBULL_ENVIRONMENT"] == "uat"
+    assert seen["WEBULL_TOKEN_DIR"] == str(token_dir(folder, "wb", paper=True))
+
+    # --live (or no flag) is a live key again.
+    again = runner.invoke(
+        app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--live", "--yes"]
+    )
+    assert again.exit_code == 0, again.output
+    assert not service.load_trade_settings().sources[0].webull_paper
+
+
+def test_webull_sources_saved_before_the_paper_option_stay_live() -> None:
+    """Every source was saved with Alpaca's `paper: true`; that must not move a live
+    Webull source to the test environment."""
+    old = TradeSourceConfig.model_validate(
+        {
+            "name": "webull",
+            "kind": "webull_mcp",
+            "consented_at": utcnow().isoformat(),
+            "key_secret": "WEBULL_APP_KEY",
+            "secret_secret": "WEBULL_APP_SECRET",
+            "paper": True,
+        }
+    )
+    assert old.webull_paper is False
+    default = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert default.exit_code == 0, default.output
+    assert not service.load_trade_settings().sources[0].webull_paper
+    alpaca = runner.invoke(app, ["trades", "enable", "al", "--kind", "alpaca_api", "--yes"])
+    assert alpaca.exit_code == 0, alpaca.output
+    al = next(s for s in service.load_trade_settings().sources if s.name == "al")
+    assert al.paper  # Alpaca's default is still its paper account
+    assert not al.webull_paper
+
+
+def test_enabling_a_source_again_changes_only_what_is_passed() -> None:
+    """The 401 explanation says to run `enable NAME --paper` (or `--live`): that must keep
+    the source's region, accounts, key names and first read, and its kind when --kind is
+    left out."""
+    on = runner.invoke(
+        app,
+        [
+            "trades",
+            "enable",
+            "wb",
+            "--kind",
+            "webull_mcp",
+            "--region",
+            "hk",
+            "--account-id",
+            "ACC1",
+            "--key-secret",
+            "MY_WEBULL_KEY",
+            "--secret-secret",
+            "MY_WEBULL_SECRET",
+            "--yes",
+        ],
+    )
+    assert on.exit_code == 0, on.output
+    trade = service.load_trade_settings()
+    first = trade.sources[0]
+    saved = trade.model_copy(update={"sources": [first.model_copy(update={"first_sync_days": 90})]})
+    service.save_trade_settings(saved)
+
+    paper = runner.invoke(app, ["trades", "enable", "wb", "--paper", "--yes"])
+    assert paper.exit_code == 0, paper.output
+    assert "no approval in the Webull app" in paper.output
+    wb = service.load_trade_settings().sources[0]
+    assert wb.kind == "webull_mcp"
+    assert wb.webull_paper
+    assert (wb.region, wb.account_ids) == ("hk", ["ACC1"])
+    assert (wb.key_secret, wb.secret_secret) == ("MY_WEBULL_KEY", "MY_WEBULL_SECRET")
+    assert wb.first_sync_days == 90
+
+    live = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--live", "--yes"])
+    assert live.exit_code == 0, live.output
+    wb = service.load_trade_settings().sources[0]
+    assert not wb.webull_paper
+    assert (wb.region, wb.account_ids, wb.first_sync_days) == ("hk", ["ACC1"], 90)
+
+    again = runner.invoke(app, ["trades", "enable", "wb", "--yes"])
+    assert again.exit_code == 0, again.output
+    wb = service.load_trade_settings().sources[0]
+    assert (wb.kind, wb.webull_paper, wb.region) == ("webull_mcp", False, "hk")
+
+
+def test_a_source_of_another_kind_under_the_same_name_starts_fresh(tmp_path: Path) -> None:
+    folder = tmp_path / "exports"
+    folder.mkdir()
+    on = runner.invoke(
+        app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--region", "hk", "--yes"]
+    )
+    assert on.exit_code == 0, on.output
+    file = runner.invoke(
+        app, ["trades", "enable", "wb", "--path", str(folder), "--kind", "file", "--yes"]
+    )
+    assert file.exit_code == 0, file.output
+    wb = service.load_trade_settings().sources[0]
+    assert (wb.kind, wb.region, wb.key_secret) == ("file", "us", None)

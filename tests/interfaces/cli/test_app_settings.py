@@ -298,6 +298,67 @@ def test_a_trade_source_added_in_the_app_is_agreed_to_and_kept(tmp_path: Path) -
     assert load_settings().trade_settings().sources == []
 
 
+def test_a_webull_source_added_in_the_app_gets_webulls_key_names_and_a_sign_in(
+    ring, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("WEBULL_APP_KEY", raising=False)
+    monkeypatch.delenv("WEBULL_APP_SECRET", raising=False)
+
+    def actions() -> list[str]:
+        (group,) = [g for g in report()["groups"] if g["id"] == "trades"]
+        return [a["id"] for a in group["actions"]]
+
+    assert "trades-webull-signin" not in actions()  # no Webull source: no sign-in button
+    # The Kind and a name are all the app asks for; the key names are Webull's own.
+    setting("trades.sources", json.dumps([{"name": "webull", "kind": "webull_mcp"}]))
+    (source,) = load_settings().trade_settings().sources
+    assert (source.key_secret, source.secret_secret) == ("WEBULL_APP_KEY", "WEBULL_APP_SECRET")
+    assert source.consented_at is not None
+    # Its key and secret are asked for right there, under Trade reading (once each, so the
+    # app's form never has two rows with one id), and stored in the keychain.
+    groups = {g["id"]: g for g in report()["groups"]}
+    trade_items = {i["key"]: i for i in groups["trades"]["items"]}
+    assert trade_items["secret.WEBULL_APP_KEY"]["label"] == "Webull app key"
+    assert trade_items["secret.WEBULL_APP_SECRET"]["label"] == "Webull app secret"
+    assert trade_items["secret.WEBULL_APP_KEY"]["kind"] == "secret"
+    assert "kept in your keychain as WEBULL_APP_KEY" in trade_items["secret.WEBULL_APP_KEY"]["help"]
+    every = [i["key"] for g in report()["groups"] for i in g["items"]]
+    assert every.count("secret.WEBULL_APP_KEY") == 1
+    assert len(every) == len(set(every))
+    stored = runner.invoke(
+        build_app(plugins=False), ["app-secret", "WEBULL_APP_KEY"], input="NEWKEY123456\n"
+    )
+    assert json.loads(stored.output) == {"key": "secret.WEBULL_APP_KEY", "saved": True}, (
+        stored.output
+    )
+    assert ring.data[("questionme", "WEBULL_APP_KEY")] == "NEWKEY123456"
+    assert "NEWKEY123456" not in json.dumps(report())  # never shown again
+    (signin,) = [
+        a for g in report()["groups"] for a in g["actions"] if a["id"] == "trades-webull-signin"
+    ]
+    assert signin["args"] == ["trades", "webull-signin"]
+    assert "Webull app" in signin["help"]
+    # Paper trading keys: a switch on the source, read in Webull's test environment.
+    fields = {f["key"]: f for f in trade_items["trades.sources"]["fields"]}
+    assert fields["webull_paper"]["label"] == "Paper trading keys (Webull)"
+    # A source added in the app starts live, as `trades enable` does (the app's Add sheet
+    # turns an on/off field on unless the field says what it starts with).
+    assert fields["webull_paper"]["value"] is False
+    assert "value" not in fields["enabled"]
+    setting(
+        "trades.sources",
+        json.dumps([{"name": "webull", "kind": "webull_mcp", "webull_paper": True}]),
+    )
+    assert load_settings().trade_settings().sources[0].webull_paper
+    # Names you chose are kept.
+    setting(
+        "trades.sources",
+        json.dumps([{"name": "webull", "kind": "webull_mcp", "key_secret": "MY_WB_KEY"}]),
+    )
+    (source,) = load_settings().trade_settings().sources
+    assert (source.key_secret, source.secret_secret) == ("MY_WB_KEY", "WEBULL_APP_SECRET")
+
+
 def test_the_model_connection_follows_the_model_in_use() -> None:
     assert "provider.max_retries" not in items()  # no model yet
     out = cli(

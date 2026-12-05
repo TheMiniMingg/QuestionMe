@@ -3242,7 +3242,65 @@ MESSAGES: dict[str, str] = {
         "下一步，用 `questionme trades webull-signin {name}` 登录一次，并在 Webull App 中批准；然"
         "后运行 `questionme trades sync`。"
     ),
+    "Paper trading keys: next, sign in once with `questionme trades webull-signin "
+    "{name}` (no approval in the Webull app is needed); then `questionme trades sync`.": (
+        "模拟交易密钥：下一步，用 `questionme trades webull-signin {name}` 登录一次（无需在 "
+        "Webull App 中批准）；然后运行 `questionme trades sync`。"
+    ),
     "found ({name}).": "已找到（{name}）。",
+    "kept the stored one.": "保留已存的那一个。",
+    "For {name}: kept in your keychain as {secret}, never shown again.": (
+        "用于 {name}：以 {secret} 的名称存进钥匙串，之后不再显示。"
+    ),
+    "{name} is not a source with a key.": "{name} 不是需要密钥的来源。",
+    "Run it in a terminal: it asks for the key, hidden as you type.": (
+        "请在终端里运行：它会询问密钥，输入时不显示。"
+    ),
+    "Store the right ones with `questionme trades keys {name}` (or in the Mac app, "
+    "Settings, Trade reading), then run `questionme trades webull-signin {name}` again.": (
+        "用 `questionme trades keys {name}` 存入正确的密钥和口令（也可以在 Mac 应用的“设置”›"
+        "“读取交易”里修改），然后再运行一次 `questionme trades webull-signin {name}`。"
+    ),
+    "Webull knows the app key but not the secret that came with it: the app secret is wrong, "
+    "has a space in it, or belongs to an older key (Webull shows a secret only once, when the "
+    "key is made; Reset Key makes a new pair).": (
+        "Webull 认得这个应用密钥，但不认得和它配对的口令：口令有误、带了空格，或者属于旧的密钥"
+        "（Webull 只在生成密钥时显示一次口令；Reset Key 会生成一对新的）。"
+    ),
+    "Webull refused the time on this computer: set the clock to update automatically (System "
+    "Settings, General, Date & Time), then sign in again.": (
+        "Webull 拒绝了这台电脑的时间：请把时钟设为自动更新（“系统设置”›“通用”›“日期与时间”），"
+        "然后重新登录。"
+    ),
+    "Webull does not know this app key in its test environment, the one this source reads "
+    "because Paper is on. Each key works only in its own environment: a live key needs Paper "
+    "off (`questionme trades enable {name} --kind webull_mcp --live`, or turn off Paper "
+    "trading keys in the Mac app). Otherwise the key was typed with a mistake, or it was reset "
+    "since it was stored. This source's region: {region}.": (
+        "Webull 的测试环境不认得这个应用密钥；这个来源开着“模拟交易”，所以读取的是测试环境。"
+        "每个密钥只能在它自己的环境里用：实盘密钥需要关掉“模拟交易”（`questionme trades enable "
+        "{name} --kind webull_mcp --live`，或在 Mac 应用里关掉“模拟交易密钥”）。否则就是密钥"
+        "输错了，或者存入之后被重置过。这个来源的地区：{region}。"
+    ),
+    "Webull does not know this app key in its live environment, the one this source reads "
+    "(Paper is off). Each key works only in its own environment: a paper trading key (from "
+    "the paperTrade part of Webull's Developer Console) needs Paper on (`questionme trades "
+    "enable {name} --kind webull_mcp --paper`, or Paper trading keys in the Mac app). "
+    "Otherwise: your API application is not approved yet (Webull says 1 to 2 business days), "
+    "so there is no live key; the key was typed with a mistake; or Reset Key was pressed since "
+    "it was stored, which stops the old key at once. This source's region: {region}.": (
+        "Webull 的实盘环境不认得这个应用密钥；这个来源没有开“模拟交易”，读取的是实盘环境。每个"
+        "密钥只能在它自己的环境里用：模拟交易密钥（在 Webull 开发者控制台的 paperTrade 部分）"
+        "需要打开“模拟交易”（`questionme trades enable {name} --kind webull_mcp --paper`，或在 "
+        "Mac 应用里打开“模拟交易密钥”）。否则可能是：你的 API 申请还没有通过（Webull 说需要 1 "
+        "到 2 个工作日），所以还没有实盘密钥；密钥输错了；或者存入之后在 Webull 上点了 Reset "
+        "Key，旧密钥会立即失效。这个来源的地区：{region}。"
+    ),
+    "Log in to the Webull mobile app with the account the API key belongs to, finish its "
+    "device registration, then run `questionme trades webull-signin {name}` again.": (
+        "用 API 密钥所属的账户登录 Webull 手机应用，完成设备注册，然后再运行一次 "
+        "`questionme trades webull-signin {name}`。"
+    ),
     "not set. Set the environment variable {name}, or run `questionme trades enable` again in a "
     "terminal to store it in the keychain.": (
         "未设置。请设置环境变量 {name}，或在终端中再次运行 `questionme trades enable`，把它存入钥"
@@ -3273,6 +3331,8 @@ MESSAGES: dict[str, str] = {
         "仍在开启：{names}，下次同步会再次读取。用 `questionme trades disable` 关闭。"
     ),
     "{name} is not a webull_mcp source.": "{name} 不是 webull_mcp 来源。",
+    "Add a webull_mcp source first.": "请先添加一个 webull_mcp 来源。",
+    "Name the Webull source to sign in for: {names}.": "请指明要登录哪个 Webull 来源：{names}。",
     "The Webull app key or secret is not set (secrets {key} and {secret}). Run `questionme "
     "trades enable {name} --kind webull_mcp` again in a terminal to store them in the "
     "keychain, or set them as environment variables.": (
@@ -3956,6 +4016,12 @@ MESSAGES: dict[str, str] = {
     "Questions per check, at most": "每次检查最多的问题数",
     "Read trades now": "立即读取交易",
     "Show trade reading": "查看交易读取状态",
+    "Sign in to Webull": "登录 Webull",
+    "Once, after adding a Webull source and its key and secret: approve the request in the "
+    "Webull app (it waits up to 5 minutes).": (
+        "添加 Webull 来源、存好它的应用密钥和口令之后，登录一次："
+        "在 Webull 应用里批准请求（最多等 5 分钟）。"
+    ),
     "Delete stored trades": "删除已保存的交易",
     "Log a problem at a loss of (%)": "亏损达到多少时记录事件（%）",
     "Negative, such as -25.": "负数，例如 -25。",
@@ -4016,6 +4082,18 @@ MESSAGES: dict[str, str] = {
     "Column mapping file (any broker's CSV)": "列映射文件（适用于任何券商的 CSV）",
     "First read looks back (days)": "第一次读取回看（天）",
     "Paper account (Alpaca)": "模拟账户（Alpaca）",
+    "Paper trading keys (Webull)": "模拟交易密钥（Webull）",
+    "On: the key is a paper trading key, read in Webull's test environment. Off: a live key. "
+    "Each works only in its own.": (
+        "打开：这是模拟交易密钥，在 Webull 的测试环境里读取。关闭：实盘密钥。两种密钥都只能在各自的"
+        "环境里用。"
+    ),
+    "paper": "模拟交易",
+    "Starting Webull's sign-in with your paper trading key, in Webull's test environment: it "
+    "needs no approval in the Webull app. The token is kept in QuestionMe's data folder.": (
+        "正在用你的模拟交易密钥在 Webull 的测试环境里登录：不需要在 Webull App 中批准。令牌保存在"
+        " QuestionMe 的数据文件夹中。"
+    ),
     "Flex Query id (Interactive Brokers)": "Flex Query id（盈透证券）",
     "Region (Webull)": "地区（Webull）",
     "Accounts to read (Webull; empty: all)": "要读取的账户（Webull；留空：全部）",

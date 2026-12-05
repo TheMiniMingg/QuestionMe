@@ -32,6 +32,18 @@ if arguments.contains("--self-test") {
         exit(ok ? 0 : 1)
     }
     app.run()
+} else if let index = arguments.firstIndex(of: "--readme-pictures"), index + 2 < arguments.count {
+    // CI: the README's pictures of the window, with a sample questions page (ReadmePictures).
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let pages = URL(fileURLWithPath: arguments[index + 1])
+    let folder = URL(fileURLWithPath: arguments[index + 2])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    Task { @MainActor in
+        let ok = await ReadmePictures.run(pages: pages, to: folder)
+        exit(ok ? 0 : 1)
+    }
+    app.run()
 } else if let index = arguments.firstIndex(of: "--snapshot-part"), index + 2 < arguments.count {
     // CI: one part of the Settings page, by its own process (see Snapshots.part).
     setvbuf(stdout, nil, _IOLBF, 0)

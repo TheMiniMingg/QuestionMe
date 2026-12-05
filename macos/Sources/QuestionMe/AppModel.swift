@@ -620,8 +620,10 @@ final class AppModel: ObservableObject {
         let result = await run(action.args, title: action.label, full: false)
         if action.id == "notify-test" {
             actionNote[group] = Self.notifyNote(result.output)
-        } else if result.succeeded, !result.output.trimmed.isEmpty {
-            actionNote[group] = result.tail(8)
+        } else if !result.output.trimmed.isEmpty {
+            // Shown under the button, success or not: a failed Sign in to Webull ends with
+            // what went wrong and what to do (a 401: the key's environment, Paper on or off).
+            actionNote[group] = result.tail(result.succeeded ? 8 : 4)
         }
         await loadCatalog()
     }

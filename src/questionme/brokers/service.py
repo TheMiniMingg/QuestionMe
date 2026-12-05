@@ -512,6 +512,13 @@ def status(trade: TradeSettings, base: Path | None = None) -> dict[str, Any]:
                 "enabled": s.enabled and trade.enabled,
                 "consented_at": s.consented_at.isoformat(),
                 "stored": counts.sources.get(s.name, 0),
+                # Which account a connection reads: Alpaca's paper account, or a Webull
+                # paper trading key in Webull's test environment (None: not an API source).
+                "paper": s.paper
+                if s.kind == "alpaca_api"
+                else s.webull_paper
+                if s.kind == "webull_mcp"
+                else None,
             }
             for s in trade.sources
         ],

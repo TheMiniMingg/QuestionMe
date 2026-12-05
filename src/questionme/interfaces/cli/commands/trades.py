@@ -87,11 +87,19 @@ def mapping_cmd() -> None:
 @trades_app.command("enable")
 def enable_cmd(
     name: Annotated[str, typer.Argument(help="A short name for this source, such as webull.")],
-    kind: Annotated[str, typer.Option(help="file, webull_mcp, alpaca_api or ibkr_flex.")] = "file",
+    kind: Annotated[
+        str | None,
+        typer.Option(
+            help="file, webull_mcp, alpaca_api or ibkr_flex (default file, or the kind the "
+            "source already has)."
+        ),
+    ] = None,
     path: Annotated[
         Path | None, typer.Option(help="file: an export, or a folder of exports.")
     ] = None,
-    importer: Annotated[str, typer.Option(help="file: the format (default: recognised).")] = "auto",
+    importer: Annotated[
+        str | None, typer.Option(help="file: the format (default: recognised).")
+    ] = None,
     mapping: Annotated[
         Path | None, typer.Option(help="file: a mapping TOML (any broker's CSV).")
     ] = None,
@@ -114,10 +122,17 @@ def enable_cmd(
         ),
     ] = None,
     paper: Annotated[
-        bool, typer.Option("--paper/--live", help="alpaca_api: paper or live account.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--paper/--live",
+            help="alpaca_api: the paper or live account (default paper). webull_mcp: paper "
+            "trading keys, read in Webull's test environment, or live keys (default live).",
+        ),
+    ] = None,
     query_id: Annotated[str | None, typer.Option(help="ibkr_flex: the Flex Query id.")] = None,
-    region: Annotated[str, typer.Option(help="webull_mcp: us, hk, jp, sg or th.")] = "us",
+    region: Annotated[
+        str | None, typer.Option(help="webull_mcp: us, hk, jp, sg or th (default us).")
+    ] = None,
     account_id: Annotated[
         list[str] | None, typer.Option(help="webull_mcp: account ids to read (default: all).")
     ] = None,
@@ -125,10 +140,11 @@ def enable_cmd(
         bool, typer.Option("--yes", help="Agree without being asked (you typed it).")
     ] = False,
 ) -> None:
-    """Turn trade reading on for one source, after showing what it lets QuestionMe read."""
+    """Turn trade reading on for one source, after showing what it lets QuestionMe read.
+    Run again for a source you have, it changes only what you pass (``--paper``, say)."""
     from pydantic import ValidationError
 
-    from questionme.brokers.service import enable_source
+    from questionme.brokers.service import enable_source, load_trade_settings
     from questionme.brokers.settings import (
         DEFAULT_SECRET_NAMES,
         SOURCE_KINDS,
@@ -137,30 +153,45 @@ def enable_cmd(
     )
     from questionme.schemas import utcnow
 
+    # A source you already have, of the same kind, keeps what you do not pass: turning
+    # Paper on is `enable webull --paper`, and its region, accounts and key names stay.
+    before = load_trade_settings().source(name)
+    kind = kind or (before.kind if before is not None else "file")
     if kind not in SOURCE_KINDS:
         _fail(tr("--kind must be one of {kinds}", kinds=", ".join(SOURCE_KINDS)), 2)
+    kept = before.model_dump() if before is not None and before.kind == kind else {}
     if kind in DEFAULT_SECRET_NAMES:
         default_key, default_secret = DEFAULT_SECRET_NAMES[kind]
-        key_secret = key_secret or default_key
-        secret_secret = secret_secret or default_secret
+        key_secret = key_secret or kept.get("key_secret") or default_key
+        secret_secret = secret_secret or kept.get("secret_secret") or default_secret
     if path is not None and not path.expanduser().exists():
         _fail(tr("{path} does not exist", path=path), 2)
+    passed: dict[str, Any] = {
+        "account": account,
+        "tz": tz,
+        "path": path.expanduser().resolve() if path else None,
+        "importer": importer,
+        "mapping": mapping.expanduser().resolve() if mapping else None,
+        "key_secret": key_secret,
+        "secret_secret": secret_secret,
+        "query_id": query_id,
+        "region": region,
+        "account_ids": list(account_id) if account_id else None,
+    }
+    if paper is not None:
+        # One switch, two fields: Alpaca's paper account, Webull's paper trading keys.
+        passed["paper"] = paper
+        passed["webull_paper"] = kind == "webull_mcp" and paper
     try:
-        source = TradeSourceConfig(
-            name=name,
-            kind=kind,  # type: ignore[arg-type]
-            consented_at=utcnow(),
-            account=account,
-            tz=tz,
-            path=path.expanduser().resolve() if path else None,
-            importer=importer,
-            mapping=mapping.expanduser().resolve() if mapping else None,
-            key_secret=key_secret,
-            secret_secret=secret_secret,
-            paper=paper,
-            query_id=query_id,
-            region=region,
-            account_ids=list(account_id or []),
+        source = TradeSourceConfig.model_validate(
+            {
+                **kept,
+                **{k: v for k, v in passed.items() if v is not None},
+                "name": name,
+                "kind": kind,
+                "enabled": True,
+                "consented_at": utcnow(),
+            }
         )
     except ValidationError as exc:
         _fail(tr("Not turned on: {reason}", reason=exc.errors()[0]["msg"]), 2)
@@ -175,6 +206,14 @@ def enable_cmd(
     _offer_secrets(source, interactive=not yes)
     if kind == "file":
         typer.echo(tr("Read it now with `questionme trades sync`, then `questionme trades check`."))
+    elif kind == "webull_mcp" and source.webull_paper:
+        typer.echo(
+            tr(
+                "Paper trading keys: next, sign in once with `questionme trades webull-signin "
+                "{name}` (no approval in the Webull app is needed); then `questionme trades sync`.",
+                name=name,
+            )
+        )
     elif kind == "webull_mcp":
         typer.echo(
             tr(
@@ -185,8 +224,9 @@ def enable_cmd(
         )
 
 
-def _offer_secrets(source: Any, *, interactive: bool) -> None:
-    """For an API source, ask for its key once (stored in the keychain) unless it is set."""
+def _offer_secrets(source: Any, *, interactive: bool, replace: bool = False) -> None:
+    """For an API source, ask for its key once (stored in the keychain) unless it is set;
+    with ``replace``, ask even then (a key typed wrong, or a new one)."""
     import sys
 
     from questionme.brokers.service import default_secrets
@@ -203,7 +243,7 @@ def _offer_secrets(source: Any, *, interactive: bool) -> None:
         if not secret_name or not label:
             continue
         label = tr(label)
-        if lookup(secret_name):
+        if lookup(secret_name) and not replace:
             typer.echo(labelled(label, tr("found ({name}).", name=secret_name)))
             continue
         if not (interactive and sys.stdin.isatty()):
@@ -225,6 +265,9 @@ def _offer_secrets(source: Any, *, interactive: bool) -> None:
             show_default=False,
         )
         if not value.strip():
+            if replace and lookup(secret_name):
+                typer.echo(labelled(label, tr("kept the stored one.")))
+                continue
             typer.echo(
                 labelled(
                     label,
@@ -319,12 +362,19 @@ def forget_cmd(
 
 @trades_app.command("webull-signin")
 def webull_signin_cmd(
-    name: Annotated[str, typer.Argument(help="The webull_mcp source to sign in for.")],
+    name: Annotated[
+        str | None,
+        typer.Argument(help="The webull_mcp source to sign in for (needed if you have several)."),
+    ] = None,
 ) -> None:
     """Sign in to Webull once for a webull_mcp source (you approve it in the Webull app)."""
     import subprocess
 
-    from questionme.brokers.adapters.webull_mcp import signin_command, token_dir
+    from questionme.brokers.adapters.webull_mcp import (
+        signin_command,
+        signin_failure_hint,
+        token_dir,
+    )
     from questionme.brokers.service import (
         TradesDisabledError,
         default_secrets,
@@ -334,6 +384,21 @@ def webull_signin_cmd(
     from questionme.brokers.store import trades_dir
 
     trade = load_trade_settings()
+    if name is None:
+        # The app's "Sign in to Webull" names no source: the one there is.
+        webull = [s.name for s in trade.sources if s.kind == "webull_mcp"]
+        if len(webull) != 1:
+            _fail(
+                tr("Add a webull_mcp source first.")
+                if not webull
+                else tr(
+                    "Name the Webull source to sign in for: {names}.",
+                    names=list_sep().join(webull),
+                ),
+                2,
+            )
+            return
+        name = webull[0]
     try:
         cfg = require_enabled(trade, name)
     except TradesDisabledError as exc:
@@ -358,7 +423,7 @@ def webull_signin_cmd(
             2,
         )
         return
-    folder = token_dir(trades_dir(), name, create=True)
+    folder = token_dir(trades_dir(), name, create=True, paper=cfg.webull_paper)
     argv, env = signin_command(
         key=key,
         secret=secret,
@@ -366,16 +431,37 @@ def webull_signin_cmd(
         token_dir=folder,
         command=cfg.command,
         args=cfg.args or None,
+        paper=cfg.webull_paper,
     )
-    typer.echo(
-        tr(
-            "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it "
-            "waits up to {minutes} minutes). The token is kept in QuestionMe's data folder.",
-            minutes=5,
+    if cfg.webull_paper:
+        typer.echo(
+            tr(
+                "Starting Webull's sign-in with your paper trading key, in Webull's test "
+                "environment: it needs no approval in the Webull app. The token is kept in "
+                "QuestionMe's data folder."
+            )
         )
-    )
+    else:
+        typer.echo(
+            tr(
+                "Starting Webull's sign-in. When it asks, approve the request in the Webull app "
+                "(it waits up to {minutes} minutes). The token is kept in QuestionMe's data "
+                "folder.",
+                minutes=5,
+            )
+        )
+    said: list[str] = []
     try:
-        code = subprocess.run(argv, env=env, cwd=folder, check=False).returncode  # noqa: S603
+        # What it prints is shown as it comes and kept, to explain a failure (a 401).
+        process = subprocess.Popen(  # noqa: S603
+            argv,
+            env={**env, "PYTHONUNBUFFERED": "1"},
+            cwd=folder,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        )
     except OSError as exc:
         _fail(
             tr(
@@ -386,14 +472,46 @@ def webull_signin_cmd(
             2,
         )
         return
-    if code == 0:
+    assert process.stdout is not None
+    for line in process.stdout:
+        typer.echo(line.rstrip("\n"))
+        said = [*said[-199:], line]
+    code = process.wait()
+    output = "".join(said)
+    if code == 0 and "[FAIL]" not in output:
         typer.echo(
             tr(
                 "Signed in. Read your trades with `questionme trades sync --source {name}`.",
                 name=name,
             )
         )
-    raise typer.Exit(code)
+        raise typer.Exit(0)
+    hint = signin_failure_hint(output, name=name, region=cfg.region, paper=cfg.webull_paper)
+    if hint:
+        typer.echo("")
+        typer.echo(hint, err=True)
+    raise typer.Exit(code or 1)
+
+
+@trades_app.command("keys")
+def keys_cmd(
+    name: Annotated[str, typer.Argument(help="The source whose key and secret to store.")],
+) -> None:
+    """Type a source's key and secret again (Webull, Alpaca, IBKR); they replace the stored
+    ones in the keychain. The source stays as it is."""
+    import sys
+
+    from questionme.brokers.service import load_trade_settings
+
+    trade = load_trade_settings()
+    cfg = next((s for s in trade.sources if s.name == name), None)
+    if cfg is None or not (cfg.key_secret or cfg.secret_secret):
+        _fail(tr("{name} is not a source with a key.", name=name), 2)
+        return
+    if not sys.stdin.isatty():
+        _fail(tr("Run it in a terminal: it asks for the key, hidden as you type."), 2)
+        return
+    _offer_secrets(cfg, interactive=True, replace=True)
 
 
 @trades_app.command("status")
@@ -418,7 +536,7 @@ def status_cmd(
             + tr(
                 "{name} ({kind}): {state}, {stored} fill(s) stored, agreed {day}",
                 name=s["name"],
-                kind=s["kind"],
+                kind=s["kind"] + (", " + tr("paper") if s.get("paper") else ""),
                 state=on(s["enabled"]),
                 stored=s["stored"],
                 day=s["consented_at"][:10],
