@@ -214,8 +214,75 @@ def test_answer_needs_text_and_dismiss_keeps_its_reason(server) -> None:
         assert resp.reason == "not relevant"
 
 
+def test_several_questions_get_a_list_beside_the_one_picked(server) -> None:
+    """A wide window shows the list and one question beside it (CSS picks the layout;
+    the page has no scripts): the first until another is picked with ?q=<id>, and an
+    answer comes back to the question it was about."""
+    client, _, url = server
+    with Store.open() as store:
+        t = store.targets.add(target())
+        e = store.evidence.add(evidence(t))
+        h = store.hypotheses.add(hypothesis(t))
+        first, second = (
+            store.questions.add(
+                Question.model_validate(
+                    question(t, [e.id], h.id).model_copy(update={"text": text}).model_dump()
+                )
+            )
+            for text in ("First question?", "Second question?")
+        )
+    client.login(url)
+    _, _, page = client.request("GET", "/")
+    assert 'class="split"' in page
+    assert 'class="qlist"' in page
+    assert page.count('class="qi"') == 2
+    assert page.count('<section class="q sel"') == 1  # the rest only show on a narrow window
+    _, _, page = client.request("GET", f"/?q={second.id}")
+    picked = page.split('<section class="q sel"', 1)[1].split("</section>", 1)[0]
+    assert "Second question?" in picked
+    assert f'href="/?q={second.id}" aria-current="true"' in page
+    assert f'name="back" value="/?q={second.id}"' in page
+    # An unknown pick shows the first one.
+    _, _, page = client.request("GET", "/?q=qst_0000000000000000")
+    assert page.count('<section class="q sel"') == 1
+    # One question alone needs no list.
+    with Store.open() as store:
+        store.questions.update(
+            store.questions.require(first.id).model_copy(
+                update={"status": QuestionStatus.DISMISSED}
+            )
+        )
+    _, _, page = client.request("GET", "/")
+    assert 'class="split"' not in page
+    assert "Second question?" in page
+
+
+def test_the_reviews_list_says_why_a_review_failed(server) -> None:
+    from questionme.schemas import ReviewStatus, utcnow
+
+    client, _, url = server
+    _, rv = stored()
+    with Store.open() as store:
+        store.reviews.update(
+            store.reviews.require(rv.id).model_copy(
+                update={
+                    "status": ReviewStatus.FAILED,
+                    "finished_at": utcnow(),
+                    "error": "ConnectorError: <could not read> it\nTraceback (most recent call)",
+                }
+            )
+        )
+    client.login(url)
+    _, _, page = client.request("GET", "/reviews")
+    assert '<div class="src why">ConnectorError: &lt;could not read&gt; it</div>' in page
+    assert "Traceback" not in page  # the first line only: the review's page has the rest
+
+
 def test_back_links_stay_on_this_page() -> None:
     assert safe_back("/reviews/rev_1") == "/reviews/rev_1"
+    assert safe_back("/?q=qst_01a245d847e6a7a3") == "/?q=qst_01a245d847e6a7a3"
+    for bad in ("/?q=x", "/?q=qst_01a245d847e6a7a3&x=1", "/?q=qst_01a245d847e6a7a3\r\nX: y"):
+        assert safe_back(bad) == "/"
     for bad in ("https://evil.example/", "//evil.example", "/\\evil", "", None, "/login?t=x"):
         assert safe_back(bad) == "/"
     # sweep2: a line break would split the Location header; non-ASCII made it fail to send.

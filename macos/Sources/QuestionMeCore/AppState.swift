@@ -146,6 +146,8 @@ public struct AppState: Decodable, Equatable, Sendable {
         public var questions: Int
         /// Why it failed, in QuestionMe's words (failed reviews only; may be English).
         public var error: String?
+        /// Problems its own tools confirmed: findings, which it does not ask about.
+        public var problems: Int?
     }
 
     /// `questionme settings` names, as `settings set` takes them.

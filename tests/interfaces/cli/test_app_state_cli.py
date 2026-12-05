@@ -330,7 +330,14 @@ def test_watched_targets_come_first_with_their_last_review_and_running_reviews(t
 
 def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
     from questionme.review.service import resolve_target
-    from questionme.schemas import ReviewStatus, StopReason, utcnow
+    from questionme.schemas import (
+        Finding,
+        HypothesisStatus,
+        ReviewStatus,
+        Severity,
+        StopReason,
+        utcnow,
+    )
     from questionme.store import Store
 
     import factories
@@ -352,6 +359,21 @@ def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
         )
         done = resolve_target(store, str(tmp_path / "b"))
         rv = store.reviews.add(factories.review(done))
+        e = store.evidence.add(factories.evidence(done))
+        h = store.hypotheses.add(factories.hypothesis(done))
+        fine = store.findings.add(factories.finding(done, h, e.id))  # checked, not a problem
+        problems = [
+            store.findings.add(
+                factories.finding(done, h, e.id).model_copy(
+                    update={
+                        "id": Finding.make_id(),
+                        "outcome": HypothesisStatus.SUPPORTED,
+                        "severity": severity,
+                    }
+                )
+            )
+            for severity in (Severity.HIGH, Severity.HIGH, Severity.INFO)
+        ]
         store.reviews.update(
             rv.model_copy(
                 update={
@@ -359,13 +381,19 @@ def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
                     "finished_at": utcnow(),
                     "stop_reason": StopReason.NO_MATERIAL_CHANGE,
                     "error": "a note",
+                    "finding_ids": [fine.id, *(f.id for f in problems)],
                 }
             )
         )
     by_name = {t["name"]: t["last_review"] for t in state()["targets"]}
     assert by_name["a"]["status"] == "failed"
     assert by_name["a"]["error"] == "ConnectorError: could not read it: sign in again"
+    assert by_name["a"]["problems"] == 0
     assert by_name["b"]["error"] is None  # a finished review's note is not a failure
+    # Two confirmed problems (information only and "checked, fine" do not count): the row
+    # says so, though the review asked no question.
+    assert by_name["b"]["problems"] == 2
+    assert by_name["b"]["questions"] == 0
 
 
 def test_a_review_left_running_for_hours_is_not_shown_as_at_work() -> None:

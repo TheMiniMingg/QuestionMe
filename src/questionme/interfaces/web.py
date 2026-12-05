@@ -132,6 +132,23 @@ table.list { border-collapse: collapse; width: 100%; font-size: 0.93rem; display
   overflow-x:auto; }
 table.list td, table.list th { border-bottom: 1px solid var(--line); padding: 6px 8px;
   text-align: left; }
+table.list .why { margin-top: 2px; max-width: 32em; }
+.qlist { display: none; }
+a.qi { display: block; text-decoration: none; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+a.qi[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+a.qi .qt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; font-size: 0.93rem; line-height: 1.35; margin-top: 4px; }
+a.qi .qa { display: block; font-size: 0.8rem; color: var(--text2); margin-top: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 880px) {
+  main:has(.split) { max-width: calc(var(--maxw) + 324px); }
+  .split { display: grid; grid-template-columns: minmax(210px, 300px) minmax(0, 1fr);
+    gap: 0 24px; align-items: start; }
+  .qlist { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 12px;
+    max-height: calc(100vh - 24px); overflow-y: auto; padding: 1px; }
+  .qcards > .q:not(.sel) { display: none; }
+}
 """
 
 SETTINGS_STYLE = """
@@ -468,13 +485,16 @@ class WebApp:
         # Put the forms and details inside the question's own card.
         return block.replace("</section>", f"{detail}{extra}{forms}</section>", 1)
 
-    def home(self, flash: str | None = None) -> str:
+    def home(self, flash: str | None = None, selected: str | None = None) -> str:
         from questionme.review.service import list_questions
 
         d = self.display()
         with self._open_store() as store:
             qs = list_questions(store, limit=50)
-            body = "".join(self._question_block(store, q, "/", d) for q in qs)
+            if len(qs) >= 2:
+                body = self._split(store, qs, selected, d)
+            else:
+                body = "".join(self._question_block(store, q, "/", d) for q in qs)
             waiting = _proposals_waiting(store)
         if not body:
             body = self._nothing_open()
@@ -489,6 +509,40 @@ class WebApp:
             )
         title = tr("Open questions ({count})", count=len(qs))
         return self._page(title, body, flash, here="/", d=d)
+
+    def _split(
+        self, store: Any, qs: list[Question], selected: str | None, d: DisplaySettings
+    ) -> str:
+        """Several questions: on a wide window, a list beside the one picked (the first
+        until you pick another); on a narrow one, every question in full, one under the
+        other, as before. The page has no scripts: the list's links reload it with
+        ``?q=<id>``, and the CSS shows one layout or the other."""
+        picked = next((q for q in qs if q.id == selected), qs[0])
+        items = []
+        cards = []
+        for q in qs:
+            here = q.id == picked.id
+            target = store.targets.get(q.target_id)
+            about = (
+                f'<span class="qa">{_e(tr("About: {name}", name=target.short_name))}</span>'
+                if target
+                else ""
+            )
+            current = ' aria-current="true"' if here else ""
+            items.append(
+                f'<a class="qi" href="/?q={_e(q.id)}"{current}>'
+                f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}</span>'
+                f'<span class="qt">{_e(q.text)}</span>{about}</a>'
+            )
+            card = self._question_block(store, q, f"/?q={q.id}", d)
+            if here:
+                card = card.replace('<section class="q"', '<section class="q sel"', 1)
+            cards.append(card)
+        label = _e(tr("Open questions"))
+        return (
+            f'<div class="split"><nav class="qlist" aria-label="{label}">{"".join(items)}</nav>'
+            f'<div class="qcards">{"".join(cards)}</div></div>'
+        )
 
     def _nothing_open(self) -> str:
         """No open questions: what QuestionMe watches, when it next looks, and how to have
@@ -1357,6 +1411,9 @@ def _first_error(exc: ValueError) -> str:
     return tr("that value is not one of the choices")
 
 
+_PICKED = re.compile(r"/\?q=[a-z]{3}_[0-9a-f]{16,64}")
+
+
 def safe_back(value: str | None) -> str:
     """A local path to return to after a form; anything else goes home."""
     if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
@@ -1365,6 +1422,8 @@ def safe_back(value: str | None) -> str:
         return "/"  # it becomes a Location header: no line breaks, nothing to encode
     if value == "/" or value.startswith(("/reviews", "/settings")):
         return value
+    if _PICKED.fullmatch(value):
+        return value  # back to the question you were on (the list on a wide window)
     return "/"
 
 
@@ -1459,7 +1518,8 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 return
             path = url.path.rstrip("/") or "/"
             if path == "/":
-                self._send(HTTPStatus.OK, app.home(self._flash()))
+                picked = parse_qs(url.query).get("q", [None])[0]
+                self._send(HTTPStatus.OK, app.home(self._flash(), selected=picked))
             elif path == "/reviews":
                 self._send(HTTPStatus.OK, app.reviews())
             elif path == "/learning":

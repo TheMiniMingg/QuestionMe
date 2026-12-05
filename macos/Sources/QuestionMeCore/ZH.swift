@@ -355,6 +355,8 @@ let ZH: [String: String] = [
     "from the environment variable {name}": "来自环境变量 {name}",
     "in your keychain": "在你的钥匙串里",
     "just now": "刚刚",
+    ", 1 problem found": "，发现 1 处隐患",
+    ", {count} problems found": "，发现 {count} 处隐患",
     "last review {ago} failed": "上次评审（{ago}）失败",
     "last review {ago}: 1 question": "上次评审（{ago}）：1 个问题",
     "last review {ago}: {count} questions": "上次评审（{ago}）：{count} 个问题",

@@ -281,9 +281,15 @@ struct TargetRow: View {
         case "queued": return tr("a review is waiting to run")
         case "running": return tr("reviewing since {ago}", ["ago": ago])
         default:
-            return last.questions == 1
+            let line = last.questions == 1
                 ? tr("last review {ago}: 1 question", ["ago": ago])
                 : tr("last review {ago}: {count} questions", ["ago": ago, "count": String(last.questions)])
+            // Problems it settled by itself are on the review's page, not under Questions.
+            switch last.problems ?? 0 {
+            case 0: return line
+            case 1: return line + tr(", 1 problem found")
+            case let n: return line + tr(", {count} problems found", ["count": String(n)])
+            }
         }
     }
 }
