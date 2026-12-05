@@ -134,18 +134,6 @@ jobs:
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
       - name: The real window at three sizes, light and dark, checked for parts out of reach
         run: build/QuestionMe.app/Contents/MacOS/QuestionMe --window-pictures "$RUNNER_TEMP/screens/real"
-      - name: TEMPORARY print some pictures for review (remove before merge)
-        if: always()
-        run: |
-          cd "$RUNNER_TEMP/screens"
-          for f in en-window-watching.png zh-CN-window-watching.png en-add-sheet.png real/real-watching-900x600-dark.png; do
-            [ -f "$f" ] || continue
-            sips -Z 1100 "$f" --out /tmp/small.png >/dev/null
-            echo "=== $f"
-            base64 -i /tmp/small.png | tr -d '\n'
-            echo
-            echo "=== end"
-          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg
