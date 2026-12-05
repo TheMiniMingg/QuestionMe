@@ -15,9 +15,9 @@ not installed still loads, and every channel can fall back to ``description``.
 
 from __future__ import annotations
 
-from typing import Self
+from typing import Any, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from questionme.schemas.common import JSONValue, QMModel, RecordId
 
@@ -47,6 +47,16 @@ class PresentationSource(QMModel):
     ad_hoc: bool = False
     """A calculation the review's own code made, not a tested function: everything shown
     from it is labelled "computed ad hoc"."""
+
+    @model_serializer(mode="wrap")
+    def _written(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave ``ad_hoc`` out when false, so a question with only tested numbers is written
+        as before and an older QuestionMe (strict about unknown fields) still reads it, for
+        instance a PR check payload from a newer Action."""
+        out = handler(self)
+        if not self.ad_hoc:
+            out.pop("ad_hoc", None)
+        return out
 
 
 class Presentation(QMModel):

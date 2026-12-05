@@ -136,7 +136,8 @@ text only exactly as the question's evidence shows it: a value in a read it cite
 "ev -0.9" when the record says "ev":-0.9) or an output of a tested calculation (such as a
 count). Never round, convert or combine one: 0.426 is not "43%". To show any other number,
 add a figure that names a calculation result (calc_ref) and the output key to show, and
-code will fill in the value. If a premise is not
+code will fill in the value. A number from code computed ad hoc goes only in a figure,
+where code labels it, never in the text. If a premise is not
 established by evidence, state it as a hypothetical premise. Use kind "constructive" for an
 alternative or opportunity rather than a defect.
 Label each question with one to three categories from: {CATEGORIES}.

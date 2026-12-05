@@ -1,0 +1,45 @@
+# Audit: ad hoc math in reviews (2026-12-05)
+
+MiniMe approved "let reviews run small calculations of their own in the safe sandbox
+QuestionMe already has. It would only do this when no tested calculation fits, and the
+result would be labelled 'computed ad hoc'." The thread that built it (PR #133) audited its
+own work in three rounds, the project's norm for a new feature.
+
+Only the mock model was used; no keys. Exam fingerprints were checked after every round:
+no file under `calc/`, `exams/` or `packs/` changed, and `tests/exams/test_published.py`
+passes, so no exam needs a retake.
+
+## What the PR does
+
+- Reviews could already run code they wrote (`calc_code`, sandboxed, OS isolation only),
+  labelled "model-written". Every place a number from such code shows now says
+  **computed ad hoc** (Chinese **临时计算**): figures and their charts and tables, worked
+  examples, findings (from the model evaluator and from pack checks), the "Already
+  checked" line, the run log, PR check comments, and the review preview.
+- Tested calculations come first. When a plan writes code and a tested calculation's name
+  matches what the code computes (every word of the name in the code or its "why", at
+  least one of them not a generic word), the investigator plans once more with up to three
+  such calculations and their input schemas in view. The model may keep its code but must
+  say why none fits. A failed or empty second plan keeps the first; no second plan when the
+  investigation budget is spent or code is off. The run log keeps what was offered and used.
+- The evaluator is told code computed ad hoc is untested and may settle a hypothesis only
+  when its quoted code plainly computes what the hypothesis needs. The question writer is
+  told such numbers go only in figures, where code labels them.
+- Settings and docs: `sandbox.model_code` help, docs/calc.md, docs/review.md, README (EN
+  and 简体中文).
+
+## Round 1
+
+Read every path a number from code takes to the user and checked each for the label, in
+English and Chinese. Eight findings, all fixed with a test.
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| 1 | High | The numbers gate let a figure's value appear in the question text, so a number computed ad hoc could show unlabelled in the sentence. | `quality._figure_numbers` no longer counts figures computed ad hoc: their values must stay in the labelled figure. |
+| 2 | Medium | A worked example drawn from code said "Worked example from the tested calculation model.code_...". | `WorkedSpec.ad_hoc`; it now says "computed ad hoc by code this review wrote" (zh too). |
+| 3 | Medium | PR check comments listed figures from code under "Computed by tested code". | Two lists: tested, and "Computed ad hoc (code the review wrote, not a tested function)". |
+| 4 | Medium | The tested-first log was only copied into the run report at the ask step, so a review that stopped early lost it. | Copied right after each investigation. |
+| 5 | Medium | A pack check whose facts the model read from code output (output names differ from the check's fact names) gave a finding with no "computed ad hoc" note. | Facts read from ad hoc evidence are marked like facts taken from a code result. |
+| 6 | Low | The second plan did not show the first, so the model planned from scratch and could drop calls it still needed. | The first plan is quoted in the second prompt; "keep the other calls you still need". |
+| 7 | Low | The Chinese run log showed code calls as 代码片段 (the code-excerpt format's name). | Code calls show as 临时计算; logs saved before this change still read "code computed ad hoc". |
+| 8 | Low | The new `ad_hoc` flag on a presentation's source was always written. Records refuse unknown fields, so an older local QuestionMe importing a PR check payload from a newer Action would refuse every question with a chart. | The flag is written only when true: questions with only tested numbers are written exactly as before. An older install still refuses a payload with a figure computed ad hoc, which it could not label anyway. |

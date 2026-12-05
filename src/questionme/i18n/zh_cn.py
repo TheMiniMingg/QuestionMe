@@ -1564,6 +1564,8 @@ MESSAGES: dict[str, str] = {
     "could not load {spec}: {error}": "无法加载 {spec}：{error}",
     "{spec} is not callable": "{spec} 不可调用",
     " (computed ad hoc)": "（临时计算）",
+    "Worked example computed ad hoc by code this review wrote ({source}), not by a tested "
+    "calculation.": "计算示例由本次评审自己编写的代码临时算出（{source}），不是经过测试的计算。",
     " (computed ad hoc: {names})": "（临时计算：{names}）",
     "computed ad hoc": "临时计算",
     "Computed ad hoc: these numbers come from code this review wrote, not from a tested "

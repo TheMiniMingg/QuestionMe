@@ -34,8 +34,12 @@ if TYPE_CHECKING:
 SHOWN = 160
 #: The run log's name for code the review wrote (its JSON keeps English names).
 AD_HOC_SOURCE = "code computed ad hoc"
-#: Source names as the text view shows them.
-_SOURCE_NAMES = {"calculations": N_("calculations"), AD_HOC_SOURCE: N_("code computed ad hoc")}
+#: Source names as the text view shows them (logs saved before 0.4.2 said "model-written code").
+_SOURCE_NAMES = {
+    "calculations": N_("calculations"),
+    AD_HOC_SOURCE: N_("code computed ad hoc"),
+    "model-written code": N_("code computed ad hoc"),
+}
 
 
 def log_dir_for(store: Store) -> Path:

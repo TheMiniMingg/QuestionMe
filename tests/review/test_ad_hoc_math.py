@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
@@ -18,12 +19,14 @@ from questionme.calc import registry
 from questionme.i18n import ZH_CN, use_language
 from questionme.models.base import ModelError
 from questionme.models.mock import MockProvider
+from questionme.packs.loader import builtin_pack_dirs, load_pack
 from questionme.present import DataSources, PresentationOut, build_presentation, render
 from questionme.present.html import visual_fragment
 from questionme.review import adhoc
 from questionme.review.base import ReviewContext
 from questionme.review.budget import BudgetMeter
 from questionme.review.llm import ModelClient
+from questionme.review.packs import PackEvaluator, PackIndex
 from questionme.review.steps import (
     ModelEvaluator,
     ToolInvestigator,
@@ -39,6 +42,7 @@ from questionme.schemas import (
     Hypothesis,
     HypothesisKind,
     HypothesisStatus,
+    QuestionProvenance,
     ReviewBudget,
     Severity,
     SourceKind,
@@ -447,6 +451,9 @@ def test_the_run_log_names_code_and_tested_first_offers() -> None:
     assert "临时计算的代码" in zh
     assert "✓ 临时计算 model.code_abc" in zh
     assert "代码片段" not in zh  # the code-excerpt format's name, not a tool call's
+    # A log saved before this change named the source "model-written code".
+    old = "\n".join(log_lines({**log, "sources": ["model-written code"]}))
+    assert "sources: code computed ad hoc" in old
 
 
 @pytest.mark.parametrize("language", ["en", ZH_CN])
@@ -495,3 +502,163 @@ def test_every_figure_suffix_is_recognised() -> None:
         assert adhoc.without_figure_suffix(label) == "gap"
     assert adhoc.is_ad_hoc_figure("gap (model-written calculation)")
     assert not adhoc.is_ad_hoc_figure("gap (days)")
+
+
+def test_a_number_computed_ad_hoc_is_never_shown_unlabelled_in_the_text() -> None:
+    """Audit round 1: a figure's value may be named in the question's text, and that held
+    for figures computed ad hoc too, so their numbers reached the text with no label."""
+    from questionme.review.quality import QualityGate
+    from questionme.schemas import Figure
+    from review.test_quality import make_ctx, q, screen
+
+    ctx, h = make_ctx()
+    text = "The feed went quiet for 4 days: was that a vendor outage?"
+    ad_hoc = q(
+        ctx,
+        h,
+        text,
+        figures=[Figure(label="longest gap" + adhoc.figure_suffix(), value="4", calc_ref="calc:1")],
+    )
+    result = screen(ctx, [ad_hoc], calc_refs=lambda: {"calc:1"})
+    assert not result.accepted
+    assert result.log[0].gate is QualityGate.NUMBERS
+    # The same question without the number in its text keeps the figure, labelled.
+    plain = ad_hoc.model_copy(update={"text": "The feed went quiet: was that a vendor outage?"})
+    (kept,) = screen(ctx, [plain], calc_refs=lambda: {"calc:1"}).accepted
+    assert kept.figures[0].label == "longest gap (computed ad hoc)"
+    # A tested figure's value may still be named.
+    tested = ad_hoc.model_copy(
+        update={"figures": [Figure(label="longest gap", value="4", calc_ref="calc:1")]}
+    )
+    assert screen(ctx, [tested], calc_refs=lambda: {"calc:1"}).accepted
+
+
+def test_the_ask_prompt_keeps_ad_hoc_numbers_in_figures() -> None:
+    from questionme.review import prompts
+
+    assert "A number from code computed ad hoc goes only in a figure" in prompts.ASK
+
+
+def test_a_worked_example_from_code_is_not_called_tested() -> None:
+    """Audit round 1: a worked example drawn from ad hoc code said it came from "the tested
+    calculation model.code_..."."""
+    _, toolbox, _, _ = setup()
+    ev, calc = _ad_hoc_evidence(toolbox)
+    out = PresentationOut(
+        format="worked_example",
+        title="Feed gaps",
+        request={"ref": calc.ref, "mark": ["max_gap_days"]},
+    )
+    p = build_presentation(out, DataSources(calcs=toolbox.calc_results, fetched={}, evidence=[ev]))
+    text = render.describe(p)
+    assert "tested calculation model.code_" not in text
+    assert f"Worked example computed ad hoc by code this review wrote ({calc.function})" in text
+    with use_language(ZH_CN):
+        assert "计算示例由本次评审自己编写的代码临时算出" in render.describe(
+            build_presentation(
+                out, DataSources(calcs=toolbox.calc_results, fetched={}, evidence=[ev])
+            )
+        )
+    # A tested one still says so.
+    asyncio.run(toolbox.calc("stats.wilson_interval", {"successes": 7, "trials": 12}))
+    tested_ref = next(r for r, c in toolbox.calc_results.items() if c.origin is CodeOrigin.TESTED)
+    tested = build_presentation(
+        PresentationOut(
+            format="worked_example",
+            title="Win rate",
+            request={"ref": tested_ref, "mark": ["lower"]},
+        ),
+        DataSources(calcs=toolbox.calc_results, fetched={}),
+    )
+    assert "Worked example from the tested calculation stats.wilson_interval." in render.describe(
+        tested
+    )
+
+
+DENSITY_CODE = """
+def compute(inputs):
+    xs, ps = inputs["x"], inputs["p"]
+    area = sum((xs[i + 1] - xs[i]) * (ps[i] + ps[i + 1]) / 2 for i in range(len(xs) - 1))
+    return {"area": area, "lowest_over_peak": min(ps) / max(ps)}
+"""
+
+
+def _density_finding(code_written: bool) -> str:
+    """FIN-MN-013 settled on facts the model read from one piece of evidence: what the
+    review's own code computed, or a tested calculation."""
+    _, toolbox, _, _ = setup()
+    if code_written:
+        outcome = asyncio.run(
+            toolbox.calc_code(DENSITY_CODE, {"x": [0, 1, 2], "p": [0.1, 0.6, 0.23]})
+        )
+    else:
+        outcome = asyncio.run(toolbox.calc("stats.wilson_interval", {"successes": 7, "trials": 12}))
+    assert outcome.ok
+    assert outcome.calc is not None
+    ev = toolbox.evidence_for(
+        outcome, target_id=factories.target().id, purpose="the density", snapshot_id=None
+    )
+    if code_written:  # the code's own names, which are not the check's fact names
+        outputs = outcome.calc.outputs or {}
+        integral = str(outputs["area"])
+        lowest = str(outputs["lowest_over_peak"])
+    else:  # the tested result read as text, with the numbers the check needs
+        integral, lowest = "0.765", "0.16"
+        ev = ev.model_copy(
+            update={"summary": f'{ev.summary} {{"area": {integral}, "lowest": {lowest}}}'}
+        )
+
+    def extract(request: Any) -> dict[str, Any]:
+        found = re.findall(r"evd_[0-9a-f]+", request.messages[-1].content)[0]
+        return {
+            "facts": [
+                {
+                    "name": name,
+                    "value": float(quote),
+                    "evidence_id": found,
+                    "quote": quote,
+                }
+                for name, quote in (("density_integral", integral), ("min_density_ratio", lowest))
+            ]
+        }
+
+    client = ModelClient(
+        MockProvider(responder=lambda r: extract(r) if r.purpose == "extract_facts" else {}),
+        "mock-1",
+    )
+    (path,) = [p for p in builtin_pack_dirs() if p.name == "math_numerical"]
+    evaluator = PackEvaluator(PackIndex([load_pack(path)]), toolbox=toolbox, client=client)
+    ctx = context()
+    h = hypothesis("FIN-MN-013: fake").model_copy(
+        update={
+            "provenance": QuestionProvenance(
+                provider="questionme", model="pack-check", check_id="FIN-MN-013"
+            )
+        }
+    )
+    verdict = asyncio.run(evaluator.evaluate(ctx, h, [ev]))
+    assert verdict.status is HypothesisStatus.SUPPORTED, verdict
+    assert verdict.finding is not None
+    return verdict.finding.summary
+
+
+def test_facts_read_from_code_output_carry_the_ad_hoc_note() -> None:
+    """Audit round 1: a pack check whose facts the model read from code output (named
+    differently from the check's facts) gave a finding with no "computed ad hoc" note."""
+    assert _density_finding(code_written=True).endswith(
+        " (computed ad hoc: density_integral, min_density_ratio)"
+    )
+    assert "computed ad hoc" not in _density_finding(code_written=False)
+
+
+def test_tested_sources_are_written_as_before() -> None:
+    """Audit round 1: the new flag is left out when false, so a question with only tested
+    numbers is written exactly as before and an older QuestionMe still reads it (a PR check
+    payload from a newer Action, for instance; records are strict about unknown fields)."""
+    from questionme.schemas.presentation import PresentationSource
+
+    tested = PresentationSource(ref="calc:abc", title="stats.wilson_interval")
+    assert "ad_hoc" not in tested.model_dump()
+    assert "ad_hoc" not in tested.model_dump_json()
+    ad_hoc = PresentationSource(ref="calc:def", title="model.code_x", ad_hoc=True)
+    assert PresentationSource.model_validate_json(ad_hoc.model_dump_json()).ad_hoc

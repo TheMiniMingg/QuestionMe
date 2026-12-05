@@ -560,6 +560,10 @@ class ReviewLoop:
         except StepError as exc:
             self._step_failed(N_("investigating a concern"), exc)
             gathered = []
+        tested_first = getattr(engine.investigator, "tested_first", None)
+        if self.report is not None and isinstance(tested_first, dict) and h.id in tested_first:
+            # Kept as it happens, so a review that stops early still logs it.
+            self.report.tested_first[h.id] = str(tested_first[h.id])
         for ev in gathered:
             if ev.target_id != ctx.target.id or self.store.evidence.get(ev.id) is not None:
                 continue
@@ -786,9 +790,6 @@ class ReviewLoop:
                 and entry.hypothesis_id not in written_for
             ):
                 self.report.wording_refused[entry.hypothesis_id] = entry.reason[:500]
-        tested_first = getattr(engine.investigator, "tested_first", None)
-        if isinstance(tested_first, dict):
-            self.report.tested_first = {str(k): str(v) for k, v in tested_first.items()}
         dropped = getattr(engine.asker, "presentations_dropped", None)
         if isinstance(dropped, dict):
             self.report.presentations_dropped = {str(k): str(v) for k, v in dropped.items()}
