@@ -13,7 +13,9 @@ running on your own computer.
 
 **Mac app, no terminal (macOS 13 or later).** Download
 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg),
-drag QuestionMe into Applications and open it. The app installs QuestionMe, walks you
+drag QuestionMe into Applications and open it. (Until version 0.4.0 is released, that
+download is the 0.3.0 app, which has a separate settings window instead of the one window
+described here.) The app installs QuestionMe, walks you
 through setup in a window, shows your questions and whether QuestionMe is running, lets you
 point it at a folder, repository or web page, and keeps every setting on one page (see
 [The Mac app](#the-mac-app)). The app is not signed by
@@ -80,8 +82,9 @@ yes. `questionme exams` shows where they stand, and a review names the topics it
 that reason.
 
 For your own work, ask Claude to review it with QuestionMe, or run
-`questionme review <folder | owner/repo | URL>`. The first time, it tells you the one
-setting that lets it read that folder or site. Before each review it shows what it will
+`questionme review <folder | owner/repo | URL>`. The first time, it tells you to let it
+read that folder or site with `questionme allow <folder | owner/repo | URL>` (in the Mac app,
+choosing it is your permission). Before each review it shows what it will
 read, which topics it may question and the estimated cost, and asks (`--yes` skips that).
 To have it keep looking on its own,
 `questionme watch <folder | owner/repo | URL>` (as many as you like): a quick review when
@@ -436,8 +439,12 @@ Your responses tune what it asks next time. Details: [docs/review.md](docs/revie
   `questionme questions`. Run `questionme --help` for every command.
 - **Local web page:** `questionme open` opens a page on your own computer for reading
   questions and responding to them. It reuses a page that is already running, or starts one
-  that stops after 30 minutes unused. On macOS, clicking a notification about new questions
-  opens it too. It listens on 127.0.0.1 only and needs the link's session token. See
+  that stops after 30 minutes unused. It also has **Problems and learning**: log a problem
+  QuestionMe should have caught, say which earlier question named it, and approve or reject
+  what the monthly learning report proposes. On macOS, clicking a notification about new
+  questions opens the page only if you installed terminal-notifier (`brew install
+  terminal-notifier`); otherwise notifications come from Script Editor and a click opens
+  nothing. It listens on 127.0.0.1 only and needs the link's session token. See
   [docs/web.md](docs/web.md).
 - **In English or Simplified Chinese (简体中文):** one click on the page's header, or
   `questionme settings set language zh-CN`, switches the page, digest, notifications, the
@@ -604,7 +611,7 @@ QuestionMe 会针对你的交易决策、研究以及背后的系统，提出你
 
 有两种安装方式，装好的是同一个 QuestionMe。你只需要准备好一个[受支持的模型服务商](#supported-model-providers)的 API 密钥，或者一个在自己电脑上运行的本地模型。
 
-**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题和 QuestionMe 是否在运行，让你把它指向一个文件夹、仓库或网页，所有设置都在同一页上（见 [Mac 应用](#mac-应用)）。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
+**Mac 应用，不用终端（macOS 13 或更高版本）。** 下载 [QuestionMe.dmg](https://github.com/TheMiniMingg/QuestionMe/releases/latest/download/QuestionMe.dmg)，把 QuestionMe 拖进“应用程序”文件夹，然后打开它。（0.4.0 版发布之前，这个下载还是 0.3.0 版的应用，它的设置在单独的窗口里，和这里说的单窗口不一样。）应用会自动安装 QuestionMe，在窗口里一步步带你完成设置，显示你的问题和 QuestionMe 是否在运行，让你把它指向一个文件夹、仓库或网页，所有设置都在同一页上（见 [Mac 应用](#mac-应用)）。应用暂时还没有经过 Apple 签名，所以第一次打开时 macOS 会拦下它：打开“系统设置”中的“隐私与安全性”，在 QuestionMe 旁边点“仍要打开”，再输入登录密码即可。详细步骤、更新和卸载见 [docs/mac-app.md](docs/mac-app.md)（英文）。应用界面也有中文：
 
 <img src="docs/images/mac-app/setup-model-zh.png" alt="设置第 2 步：模型服务商、模型和 API 密钥" width="560">
 
@@ -689,10 +696,10 @@ questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ### 用在你自己的项目上
 
 - **在 Claude 里（主要用法）：** 直接让 Claude 用 QuestionMe 评审某个文件夹、仓库或网址。你在 Claude 里回答问题时，它会弹出确认表单，你点了才算数；不支持表单的地方，Claude 的回答只是一个提议，要你接受后才生效。
-- **在命令行里：** `questionme review <文件夹 | owner/repo | URL>`。第一次评审某个文件夹或网站时，它会告诉你需要打开的那一项设置。每次评审开始之前，它会先列出要读取的内容、可以提问的领域和预计费用，等你确认（`--yes` 跳过这一步）。用 `--domain`、`--skip-domain` 限定领域，用 `--only`、`--skip` 限定文件。
+- **在命令行里：** `questionme review <文件夹 | owner/repo | URL>`。第一次评审某个文件夹或网站时，它会提示你用 `questionme allow <文件夹 | owner/repo | URL>` 允许它读取（在 Mac 应用里，选中它就等于允许）。每次评审开始之前，它会先列出要读取的内容、可以提问的领域和预计费用，等你确认（`--yes` 跳过这一步）。用 `--domain`、`--skip-domain` 限定领域，用 `--only`、`--skip` 限定文件。
 - **Claude Code 钩子（可选，默认关闭）：** 运行 `questionme hook on` 之后，Claude 每完成一项改动了引擎或数据代码的任务，就会请 QuestionMe 对这次改动提问。
 - **持续关注：** `questionme watch <文件夹 | owner/repo | URL>`（可以关注多个）：内容有变化时做一次快速评审，每周六再做一次深入评审。不关注任何东西时，它只评审你要求评审的内容。
-- **在网页上：** `questionme open` 会在本机打开一个页面，用来阅读问题、一键回答。页面右上角点“简体中文”即可切换语言，也可以调整字体、字号、行距、深色模式和页面宽度。页面只监听 127.0.0.1，并且需要链接里的会话令牌。
+- **在网页上：** `questionme open` 会在本机打开一个页面，用来阅读问题、一键回答。页面右上角点“简体中文”即可切换语言，也可以调整字体、字号、行距、深色模式和页面宽度。页面上的“事件与学习”可以记录一个 QuestionMe 本应发现的事件、说明是哪个更早的问题指出过它，并批准或拒绝每月学习报告建议的修改。在 macOS 上，只有装了 terminal-notifier（`brew install terminal-notifier`）时，点击新问题的通知才会打开这个页面；否则通知显示为来自“脚本编辑器”，点击后不会打开任何东西。页面只监听 127.0.0.1，并且需要链接里的会话令牌。
 
 ### 回答问题
 

@@ -61,7 +61,12 @@ def print_where(where: list[dict[str, Any]], indent: str = "    ") -> None:
     typer.echo(indent + tr("where to look:"))
     for w in where:
         why = tr(" ({detail})", detail=tr(w["why"])) if w.get("why") else ""
-        go = w.get("path") or w.get("url") or w["locator"]
+        if w.get("path"):
+            # The path names the file and line already (check finding L4: the label said
+            # the same thing a second time).
+            typer.echo(f"{indent}  {w['path']}{why}")
+            continue
+        go = w.get("url") or w["locator"]
         typer.echo(f"{indent}  {w['label']}{why}  {go}")
 
 
@@ -161,34 +166,31 @@ def unreadable_note(locator: str) -> str | None:
     """A note when no connector the settings allow can read ``locator``.
 
     Such a review sees only what was typed (its intent and angle), so it asks for context
-    instead of reviewing. The user is told before it runs, with the setting that allows it.
+    instead of reviewing. The user is told before it runs, with the command that allows it
+    (`questionme allow`).
     """
     if allowlist_entry(locator) is None:
         return None
     try:
-        from questionme.config.settings import load_settings, settings_path
+        from questionme.config.settings import load_settings
         from questionme.connectors.registry import build_registry
 
         settings = load_settings()
         if build_registry(settings.connector_settings()).can_read(locator):
             return None
-        where = settings_path()
     except Exception:  # a broken setting is reported by the review itself
         return None
     entry = allowlist_entry(locator)
     if entry is None:
         return None
-    field, value = entry
+    _, value = entry
     from questionme.i18n import tr
 
     return tr(
         "Note: QuestionMe is not allowed to read {locator}, so this review sees only what "
-        'you typed. To let it, add "{value}" to "connectors" > "{field}" in {where}, '
-        "then review again.",
+        "you typed. To let it, run `questionme allow {value}`, then review again.",
         locator=locator,
         value=value,
-        field=field,
-        where=where,
     )
 
 
@@ -283,7 +285,9 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         typer.echo("    " + " · ".join(parts))
     check = q.get("check")
     if check:
-        title = check.get("title")
+        from questionme.i18n import shows_pack_text
+
+        title = check.get("title") if shows_pack_text() else None
         typer.echo(
             "    "
             + (
@@ -401,11 +405,18 @@ def review(
         note = unreadable_note(t.locator)
         if note:
             typer.echo(note, err=True)
-        if not (yes or as_json) and not _confirm_preview(
-            store, t, ReviewDepth(depth), max_questions, scope
-        ):
-            typer.echo(tr("Not started."), err=True)
-            return
+        shown = False
+        if not (yes or as_json):
+            go, shown = _confirm_preview(store, t, ReviewDepth(depth), max_questions, scope)
+            if not go:
+                typer.echo(tr("Not started."), err=True)
+                return
+        if not shown:
+            # The preview says it too; without it, say before anything is spent that a
+            # review can ask nothing about its subject until an exam is passed.
+            topics_note = _no_topics_note(store, scope)
+            if topics_note:
+                typer.echo(topics_note, err=True)
         rev = service.create_review(
             store,
             t,
@@ -455,10 +466,11 @@ def _at_terminal() -> bool:
 
 def _confirm_preview(
     store: Any, target: Any, depth: Any, max_questions: int | None, scope: Any
-) -> bool:
+) -> tuple[bool, bool]:
     """Show what the review will do and what it may cost, and ask before it runs (Roadmap
     v3: preview before an on-demand run, on by default). Skipped when ``review.preview`` is
-    off in settings, or when nobody is at the terminal to answer."""
+    off in settings, or when nobody is at the terminal to answer. Returns (start it, the
+    preview was shown)."""
     from questionme.config.settings import load_settings
     from questionme.i18n import tr
     from questionme.review.preview import build_preview
@@ -466,22 +478,35 @@ def _confirm_preview(
     try:
         settings = load_settings()
     except Exception:  # a broken settings file is reported when the review runs
-        return True
+        return True, False
     if not settings.review.preview or not _at_terminal():
-        return True
+        return True, False
     try:
         preview = build_preview(
             store, settings, target, depth=depth, max_questions=max_questions, scope=scope
         )
     except Exception:  # a preview that cannot be built never blocks a review
-        return True
+        return True, False
     for line in preview.lines():
         typer.echo(line, err=True)
-    return typer.confirm(
+    go = typer.confirm(
         tr("Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)"),
         default=True,
         err=True,
     )
+    return go, True
+
+
+def _no_topics_note(store: Any, scope: Any) -> str | None:
+    """The note that a review can ask nothing about its subject yet (no exam passed), or
+    ``None``; never fails a review."""
+    from questionme.config.settings import load_settings
+    from questionme.review.preview import no_topics_note
+
+    try:
+        return no_topics_note(store, load_settings(), scope)
+    except Exception:
+        return None
 
 
 def _spawn_worker(review_id: str) -> None:

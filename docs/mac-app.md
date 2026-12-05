@@ -92,9 +92,14 @@ The same page as `questionme open`: your questions, their evidence and the place
 at. Answer them right there. Links to other sites open in your browser, "open in the
 editor" opens VS Code or Cursor at the line, and a link to a file on your Mac shows it in
 the Finder (the app never opens a file itself: it may be a script from a repository under
-review). The toolbar reloads the page (Command-R) or opens it in your browser. When nothing
-is waiting, the page says what is watched and when it is checked next, with a **Review
-something** button.
+review). The toolbar reloads the page (Command-R) or opens it in your browser. The page
+reloads by itself when new questions arrive or you answer one in Claude or the terminal
+(never while you are typing an answer), and the badge follows an answer at once. When
+nothing is waiting, the page says what is watched and when it is checked next, with a
+**Review something** button; before any exam is passed it says why reviews ask little, with
+**Take the exams…**. **Problems and learning** at the top of the page logs a problem
+QuestionMe should have caught and approves or rejects the monthly learning report's
+proposals.
 
 ### Watching: point QuestionMe at your work
 
@@ -115,7 +120,15 @@ changes it.
 Each folder, repository or page then has its own row: its open questions, where it is
 (click to show it in the Finder or open it in your browser), when it was last reviewed and
 what that found, **Review now**, and **Watch** or **Stop watching**. A review you start
-costs at most your limit per review.
+costs at most your limit per review. A watched row also has **Options…**: whether a change
+starts a quick review, whether it is in the Saturday review, and at most how often its
+changes start one (`questionme watch --no-changes`, `--no-weekly`, `--min-hours`).
+
+Until your model has passed some topic's exam, a review can only ask about context it is
+missing. Watching and **Review something…** then say so, with what the exams cost once, and
+**Take the exams…** asks before starting them. **Review now** asks too, with **Review
+anyway**. The exams run in the background; the light says "Taking its exams" with **Stop
+the exams** (`questionme exams stop`), and exams that finished keep their results.
 
 Below the list, **Runs on its own** lists the background jobs that would do something, with
 when each runs next. **Change what runs, and when** opens their settings.
@@ -173,6 +186,8 @@ up; every question still waits under Questions. **Send a test notification** sho
 If nothing appears, open System Settings, Notifications, and allow **Script Editor**: macOS
 lists QuestionMe's notifications under it (or under terminal-notifier, if you installed it;
 if terminal-notifier fails or hangs, QuestionMe falls back to macOS's own notifications).
+Clicking a notification opens nothing unless terminal-notifier is installed (`brew install
+terminal-notifier`); the questions always wait under Questions.
 
 ## The menu bar
 
@@ -190,11 +205,13 @@ work off.
 Download the new QuestionMe.dmg and drag it over the old app. The next time it opens, the
 app updates the `questionme` command to the version it was built with. It never moves the
 command back to an older version, so updating from the terminal first is fine too.
-**Check for updates** under Settings, About, says whether a newer release is out.
+**Check now** under Settings, About, says whether a newer release is out. If the command
+is newer than the app (you updated it in the terminal), About offers **Download** instead
+of **Reinstall**, and so does the window that says so.
 
 ## Uninstalling
 
-Under Settings, About, click **Uninstall QuestionMe**. It removes the scheduler and the Claude
+Under Settings, About, click **Uninstall…**, then **Uninstall**. It removes the scheduler and the Claude
 entries (like `questionme uninstall`), removes the `questionme` command, and moves the app to
 the Trash. Your questions and settings stay in the data folder (About shows where) until you
 delete it yourself.

@@ -206,8 +206,10 @@ def question_fragment(
     ]
     if q.hypothetical_premise:
         rows.insert(0, (tr("Hypothetical premise"), q.hypothetical_premise))
+    # The calculation's run id is for tracing, not reading (check finding L6): it is kept
+    # as the item's tooltip only.
     figures = "".join(
-        f"<li>{_e(labelled(f.label, ''))}<b>{_e(f.value)}</b> <code>{_e(f.calc_ref)}</code></li>"
+        f'<li title="{_e(f.calc_ref)}">{_e(labelled(f.label, ""))}<b>{_e(f.value)}</b></li>'
         for f in q.figures
     )
     dl = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in rows)
@@ -235,9 +237,10 @@ def check_line(q: Question) -> str:
     check_id = q.provenance.check_id
     if not check_id:
         return ""
+    from questionme.i18n import shows_pack_text
     from questionme.packs.loader import check_title
 
-    title = check_title(check_id)
+    title = check_title(check_id) if shows_pack_text() else None
     text = (
         tr("From check {id}: {title}", id="\x00", title=title)
         if title

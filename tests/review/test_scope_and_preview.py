@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from questionme.config.settings import ProviderKind, ReviewDefaults, Settings, save_settings
@@ -328,6 +329,52 @@ def test_preview_with_the_month_used_up_warns() -> None:
     assert preview.cap == 0
     assert preview.cost_high == 0
     assert any("used up" in n for n in preview.notes)
+
+
+def _real_model_settings() -> Settings:
+    settings = Settings.model_validate(
+        {"default_model": {"provider": "anthropic", "model": "claude-sonnet-5-5"}}
+    )
+    save_settings(settings)
+    return settings
+
+
+def test_preview_warns_when_no_exam_is_passed_yet() -> None:
+    """Check finding H1: a new user's review asks nothing about its subject until the exams
+    are taken; the preview says so before anything is spent (not for the mock provider,
+    which takes no exams)."""
+    with Store.open() as store:
+        target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE)
+        real = build_preview(
+            store, _real_model_settings(), target, depth=ReviewDepth.QUICK,
+            max_questions=None, scope=ReviewScope(),
+        )  # fmt: skip
+        mock = build_preview(
+            store, _mock_settings(), target, depth=ReviewDepth.QUICK,
+            max_questions=None, scope=ReviewScope(),
+        )  # fmt: skip
+    assert real.topics_on == []
+    assert any("No topic's exam is passed" in n for n in real.notes)
+    assert "questionme exams run" in "\n".join(real.lines())
+    assert not any("No topic's exam is passed" in n for n in mock.notes)
+
+
+def test_cli_review_yes_still_warns_before_anything_is_spent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`--yes` (what the Mac app runs) skips the preview, so the note is printed on its own
+    before the review is created."""
+    _real_model_settings()
+    monkeypatch.setattr("questionme.review.service.get_engine_factory", lambda: _Factory())
+
+    def stop(*args: object, **kwargs: object) -> object:
+        raise typer.Exit(code=5)
+
+    monkeypatch.setattr("questionme.review.service.create_review", stop)
+    result = runner.invoke(app, ["review", TRACKER, "--yes"])
+    assert result.exit_code == 5, result.output
+    assert "No topic's exam is passed for your model yet" in result.output
+    assert "About to review" not in result.output
 
 
 # --------------------------------------------------------------------------------------

@@ -14,6 +14,12 @@ what the user allowed, and returns content as cited, dated, untrusted data. Code
 | `web` | `https://host/path` | Visible text of a page | `web_domains` (`example.com`, or `*.example.com` for subdomains) |
 | `mcp:<server>` | `mcp:<server>/<tool>?arg=value` | Results of allowlisted MCP tools | `mcp_servers[].allowed_tools` |
 
+`questionme allow <folder | owner/repo | URL>` adds the one entry a target needs to its
+allowlist (the Mac app does the same when you pick something to review). It refuses a
+folder that does not exist and a web address without a real host name; allowing a page
+lets QuestionMe read that whole site. `review`, `watch` and the MCP server's
+`review_target` say so when a target is not allowed yet.
+
 `ConnectorSettings` (in `connectors/registry.py`) holds these allowlists. It stores the
 *names* of secrets (an environment variable or keychain item), never the secrets themselves.
 `build_registry(settings)` makes exactly the connectors the settings allow, and

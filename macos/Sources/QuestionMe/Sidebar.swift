@@ -10,6 +10,16 @@ struct AppWindow: View {
     @State private var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
+        layout
+            .confirmationDialog(model.examsQuestion, isPresented: $model.askExams) {
+                Button(tr("Take the exams")) { model.startExams() }
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
+            }
+    }
+
+    @ViewBuilder private var layout: some View {
         if drawnFlat {
             // Pictures (`--snapshots`): a split view's sidebar is glass, which a picture of
             // the window leaves blank, so the same parts are laid side by side.

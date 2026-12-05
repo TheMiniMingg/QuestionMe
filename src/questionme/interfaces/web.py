@@ -43,6 +43,7 @@ from questionme.i18n import (
     LANGUAGES,
     N_,
     SHORT_NAMES,
+    item_sep,
     labelled,
     lead,
     term,
@@ -326,7 +327,9 @@ class WebApp:
         )
         nav = (
             f'<nav class="main"><a href="/"{current("/")}>{_e(tr("Open questions"))}</a>'
-            f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a></nav>'
+            f'<a href="/reviews"{current("/reviews")}>{_e(tr("Reviews"))}</a>'
+            f'<a href="/learning"{current("/learning")}>{_e(tr("Problems and learning"))}</a>'
+            "</nav>"
         )
         if in_app():
             # The app's own Settings has the language and every look setting: one place.
@@ -472,8 +475,18 @@ class WebApp:
         with self._open_store() as store:
             qs = list_questions(store, limit=50)
             body = "".join(self._question_block(store, q, "/", d) for q in qs)
+            waiting = _proposals_waiting(store)
         if not body:
             body = self._nothing_open()
+        if waiting:
+            note = tr(
+                "The monthly learning report proposes {count} change(s) to how QuestionMe asks.",
+                count=waiting,
+            )
+            body = (
+                f'<p class="elsewhere">{_e(note)} '
+                f'<a href="/learning">{_e(tr("Approve or reject them"))}</a></p>{body}'
+            )
         title = tr("Open questions ({count})", count=len(qs))
         return self._page(title, body, flash, here="/", d=d)
 
@@ -484,7 +497,10 @@ class WebApp:
 
         with self._open_store() as store:
             names = [t.name for t, _ in watched(store)]
+            no_topics = self._no_topics_note(store)
         lines = [tr("No open questions.")]
+        if no_topics:
+            lines.append(no_topics)
         background = self._background()
         if background is None or not background.get("installed"):
             lines.append(tr("Background work is off, so nothing is checked on its own."))
@@ -500,9 +516,15 @@ class WebApp:
             lines.append(tr("Nothing is watched yet."))
         text = "".join(f"<p>{_code(line)}</p>" for line in lines)
         if in_app():
+            exams = (
+                f'<a class="btn primary" href="{APP_LINK}exams">{_e(tr("Take the exams…"))}</a>'
+                if no_topics
+                else ""
+            )
             acts = (
-                '<div class="acts">'
-                f'<a class="btn primary" href="{APP_LINK}review">{_e(tr("Review something"))}</a>'
+                f'<div class="acts">{exams}'
+                f'<a class="btn{"" if no_topics else " primary"}" href="{APP_LINK}review">'
+                f"{_e(tr('Review something'))}</a>"
                 f'<a class="btn" href="{APP_LINK}watching">{_e(tr("What it watches"))}</a>'
                 "</div>"
             )
@@ -514,6 +536,17 @@ class WebApp:
             )
             acts = f'<p class="hint">{_code(hint)}</p>'
         return f'<div class="empty">{text}{acts}</div>'
+
+    def _no_topics_note(self, store: Any) -> str | None:
+        """Check finding H1: with no exam passed for the review model, a review asks nothing
+        about its subject; the empty page says why, instead of only "No open questions"."""
+        try:
+            from questionme.config.settings import load_settings
+            from questionme.review.preview import no_topics_note
+
+            return no_topics_note(store, load_settings(self._base))
+        except Exception:
+            return None
 
     def _background(self) -> dict[str, Any] | None:
         """Whether the scheduler is on and when it next looks (as the app reads it)."""
@@ -986,6 +1019,245 @@ class WebApp:
             return tr("Not saved: {error}", error=exc)
         return None
 
+    # -- problems and the learning report ----------------------------------------------
+
+    def learning_page(self, flash: str | None = None) -> str:
+        """Log a problem you hit and say which earlier question named it; approve or reject
+        what the monthly learning report proposes. The same as `questionme problem` and
+        `questionme learning`, for those who use the page or the Mac app only."""
+        from questionme.memory.views import problem_view
+        from questionme.schemas import ProposalStatus, Severity
+
+        csrf = f'<input type="hidden" name="csrf" value="{_e(self.csrf)}">'
+        with self._open_store() as store:
+            waiting = store.proposals.find(
+                status=ProposalStatus.PROPOSED.value, order_by="created_at", limit=50
+            )
+            recent = list(store.proposals.find(order_by="updated_at", descending=True, limit=60))
+            # Approved, and waiting for their topics' exams to pass before they apply.
+            pending = [p for p in recent if p.status in _WAITING_FOR_EXAMS]
+            decided = [
+                p
+                for p in recent
+                if p.status is not ProposalStatus.PROPOSED and p.status not in _WAITING_FOR_EXAMS
+            ][:10]
+            problems = [
+                problem_view(store, p)
+                for p in store.problems.find(order_by="created_at", descending=True, limit=20)
+            ]
+            targets = [
+                t
+                for t in store.targets.find(order_by="created_at", descending=True, limit=100)
+                if store.reviews.find(target_id=t.id, limit=1)
+            ][:40]
+            names = {t.id: t.short_name for t in targets}
+        parts = [f"<h2>{_e(tr('Changes the monthly learning report proposes'))}</h2>"]
+        if not waiting:
+            parts.append(
+                f'<p class="sub">{_e(tr("None waiting. The report comes at the start of each month and proposes changes once enough questions are answered."))}</p>'  # noqa: E501
+            )
+        for prop in waiting:
+            parts.append(
+                '<section class="q">'
+                f"<p><strong>{_e(term(prop.kind))}: {_e(prop.subject)}</strong> "
+                f'<span class="src">{_e(_change_text(prop.change))}</span></p>'
+                f"<p>{_e(prop.rationale)}</p>"
+                f'<form class="inline" method="post" action="/learning/decide">{csrf}'
+                f'<input type="hidden" name="proposal_id" value="{_e(prop.id)}">'
+                '<input type="text" name="note" maxlength="1000" '
+                f'placeholder="{_e(tr("Why? (optional)"))}">'
+                f'<button name="decision" value="approve">{_e(tr("Approve"))}</button>'
+                f'<button name="decision" value="reject">{_e(tr("Reject"))}</button>'
+                "</form></section>"
+            )
+        if pending:
+            items = "".join(
+                f"<li>{_e(term(p.kind))}: {_e(p.subject)}"
+                + (f' <span class="src">{_e(p.note)}</span>' if p.note else "")
+                + "</li>"
+                for p in pending
+            )
+            parts.append(
+                f"<h2>{_e(tr('Approved, waiting for their exams'))}</h2><ul>{items}</ul>"
+                f'<form class="inline" method="post" action="/learning/decide">{csrf}'
+                f'<button name="decision" value="apply">'
+                f"{_e(tr('Apply the ones whose exams passed'))}</button></form>"
+            )
+        if decided:
+            rows = "".join(
+                f"<tr><td>{_e(term(p.kind))}: {_e(p.subject)}</td>"
+                f"<td>{_e(term(p.status))}</td><td>{_e(p.note or '')}</td><td>"
+                + (
+                    f'<form class="inline" method="post" action="/learning/decide">{csrf}'
+                    f'<input type="hidden" name="proposal_id" value="{_e(p.id)}">'
+                    f'<button name="decision" value="revert">{_e(tr("Undo"))}</button></form>'
+                    if p.status is ProposalStatus.APPLIED
+                    else ""
+                )
+                + "</td></tr>"
+                for p in decided
+            )
+            parts.append(
+                f"<details><summary>{_e(tr('Decided earlier'))}</summary>"
+                f'<table class="list">{rows}</table></details>'
+            )
+        parts.append(f"<h2>{_e(tr('Log a problem QuestionMe should have caught'))}</h2>")
+        severities = "".join(
+            f'<option value="{s.value}"{" selected" if s is Severity.MEDIUM else ""}>'
+            f"{_e(term(s))}</option>"
+            for s in Severity
+        )
+        where = f'<option value="">{_e(tr("Not about one of them"))}</option>' + "".join(
+            f'<option value="{_e(t.id)}">{_e(t.short_name)}</option>' for t in targets
+        )
+        parts.append(
+            f'<form class="problem" method="post" action="/learning/problem">{csrf}'
+            f"<label>{_e(tr('What went wrong'))}"
+            '<input type="text" name="title" maxlength="300" required></label>'
+            f"<label>{_e(tr('More detail (optional)'))}"
+            '<input type="text" name="description" maxlength="4000"></label>'
+            f'<label>{_e(tr("How bad"))}<select name="severity">{severities}</select></label>'
+            f'<label>{_e(tr("In"))}<select name="target">{where}</select></label>'
+            f"<button>{_e(tr('Log it'))}</button></form>"
+            f'<p class="sub">{_e(tr("QuestionMe then shows earlier questions that may have named it; saying which one did is how it learns what helps."))}</p>'  # noqa: E501
+        )
+        for view in problems:
+            parts.append(self._problem_block(view, names, csrf))
+        return self._page(
+            tr("Problems and learning"), "".join(parts), flash, here="/learning",
+            extra_style=LEARNING_STYLE,
+        )  # fmt: skip
+
+    def _problem_block(self, view: dict[str, Any], names: dict[str, str], csrf: str) -> str:
+        pid = _e(view["id"])
+        hidden = f'{csrf}<input type="hidden" name="problem_id" value="{pid}">'
+        sub = item_sep().join(
+            x
+            for x in (
+                term(view["severity"]),
+                view["occurred_at"][:10],
+                names.get(view.get("target_id") or "", ""),
+                tr(view["link"]),
+            )
+            if x
+        )
+        out = f'<section class="q"><p><strong>{_e(view["title"])}</strong></p>'
+        out += f'<p class="src">{_e(sub)}</p>'
+        if view.get("description"):
+            out += f"<p>{_e(view['description'])}</p>"
+        if "to_confirm" in view:
+            out += (
+                f'<form class="inline" method="post" action="/learning/link">{hidden}'
+                f'<button name="accept" value="1">{_e(tr("Accept the proposed link"))}</button>'
+                "</form>"
+            )
+        if "to_decide" in view:
+            for q in view.get("maybe_named_by", [])[:5]:
+                out += (
+                    f'<form class="inline" method="post" action="/learning/link">{hidden}'
+                    f'<input type="hidden" name="question_id" value="{_e(q["id"])}">'
+                    f'<span class="src">{_e(q["text"][:240])}</span>'
+                    f"<button>{_e(tr('This one named it'))}</button></form>"
+                )
+            out += (
+                f'<form class="inline" method="post" action="/learning/link">{hidden}'
+                f'<button name="none" value="1">{_e(tr("No earlier question named it"))}</button>'
+                "</form>"
+            )
+        return out + "</section>"
+
+    def decide_proposal(self, form: dict[str, str]) -> str:
+        from questionme.review.service import os_user
+        from questionme.schedule.learning import LearningError, apply_approved, decide, revert
+        from questionme.schemas import Actor, ProposalStatus
+
+        pid = form.get("proposal_id", "")
+        decision = form.get("decision", "")
+        note = (form.get("note") or "").strip()[:1000] or None
+        user = Actor.user(os_user())
+        waiting = tr(
+            "Approved. Once its exams pass, apply it with the button under "
+            '"Approved, waiting for their exams".'
+        )
+        with self._open_store() as store:
+            if decision == "apply":
+                try:
+                    ran = apply_approved(store, base=self._base)
+                except LearningError as exc:
+                    return tr("Not applied: {error}", error=exc)
+                count = sum(p.status is ProposalStatus.APPLIED for p in ran)
+                if count:
+                    return tr("Applied {count} change(s).", count=count)
+                return tr("None applied yet: their exams have not passed on your model.")
+            try:
+                if decision == "revert":
+                    revert(store, pid, user=user)
+                    return tr("Undone.")
+                if decision not in ("approve", "reject"):
+                    return tr("Unknown response.")
+                decide(store, pid, user=user, approve=decision == "approve", note=note)
+            except (LearningError, ValueError) as exc:
+                return tr("Could not save it: {error}", error=exc)
+            if decision == "reject":
+                return tr("Rejected.")
+            # The approval is saved. It applies at once when its exams have passed;
+            # otherwise it waits for them.
+            try:
+                applied = {p.id: p for p in apply_approved(store, base=self._base)}
+            except LearningError:
+                return waiting
+        done = applied.get(pid)
+        if done is not None and done.status is ProposalStatus.APPLIED:
+            return tr("Approved and applied.")
+        return waiting
+
+    def log_problem(self, form: dict[str, str]) -> str:
+        from questionme.memory.problems import ProblemError, log_problem
+        from questionme.review.service import os_user
+        from questionme.schemas import Actor, Severity
+
+        title = (form.get("title") or "").strip()[:300]
+        if not title:
+            return tr("Say briefly what went wrong.")
+        try:
+            severity = Severity(form.get("severity") or "medium")
+        except ValueError:
+            return tr("that value is not one of the choices")
+        with self._open_store() as store:
+            try:
+                problem = log_problem(
+                    store,
+                    title,
+                    reported_by=Actor.user(os_user()),
+                    description=(form.get("description") or "").strip()[:4000] or None,
+                    target_id=(form.get("target") or "").strip() or None,
+                    severity=severity,
+                )
+            except (ProblemError, ValueError) as exc:
+                return tr("Could not save it: {error}", error=exc)
+        if problem.suggested_question_ids:
+            return tr("Logged. Did one of the earlier questions below name it?")
+        return tr("Logged. No earlier question seems to have named it; say so below if none did.")
+
+    def link_problem(self, form: dict[str, str]) -> str:
+        from questionme.memory.problems import ProblemError, accept_link, link_problem
+        from questionme.review.service import os_user
+        from questionme.schemas import Actor
+
+        pid = form.get("problem_id", "")
+        user = Actor.user(os_user())
+        with self._open_store() as store:
+            try:
+                if form.get("accept"):
+                    accept_link(store, pid, user=user)
+                elif form.get("none"):
+                    link_problem(store, pid, by=user, none_named_it=True)
+                else:
+                    link_problem(store, pid, by=user, question_id=form.get("question_id") or None)
+            except (ProblemError, ValueError) as exc:
+                return tr("Could not save it: {error}", error=exc)
+        return tr("Saved. `questionme stats` counts it.")
+
     def respond(self, form: dict[str, str]) -> str:
         from questionme.review.service import os_user, respond
         from questionme.schemas import Actor
@@ -1025,6 +1297,38 @@ class WebApp:
             except Exception as exc:
                 return tr("Could not accept it: {error}", error=exc)
         return tr("Accepted as your own response.")
+
+
+LEARNING_STYLE = """
+h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+form.problem { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 14px; align-items:end; margin: 0 0 6px; }
+form.problem label { display:flex; flex-direction:column; gap: 4px; font-size: 0.87rem;
+  color: var(--text2); }
+form.problem input, form.problem select { font: inherit; font-size: 0.93rem; padding: 5px 8px;
+  border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+  color: var(--text); }
+form.problem button { font: inherit; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: #fff; justify-self: start; }
+"""
+
+
+#: Approved proposals that apply once their topics' exams pass (see ``apply_approved``).
+_WAITING_FOR_EXAMS = frozenset({"approved", "blocked"})
+
+
+def _proposals_waiting(store: Any) -> int:
+    from questionme.schemas import ProposalStatus
+
+    try:
+        return store.proposals.count(status=ProposalStatus.PROPOSED.value)
+    except Exception:
+        return 0
+
+
+def _change_text(change: dict[str, Any]) -> str:
+    """A proposal's change as words: ``weight: 0.5``."""
+    return item_sep().join(f"{k}: {v}" for k, v in change.items())
 
 
 PAGE_NOTICE = N_(
@@ -1151,6 +1455,8 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.home(self._flash()))
             elif path == "/reviews":
                 self._send(HTTPStatus.OK, app.reviews())
+            elif path == "/learning":
+                self._send(HTTPStatus.OK, app.learning_page(self._flash()))
             elif path == "/settings":
                 self._send(HTTPStatus.OK, app.settings_page(self._flash()))
             elif path.startswith("/where/") and path.count("/") == 3:
@@ -1209,6 +1515,15 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._set_flash(app.respond(form))
             elif path == "/accept":
                 self._set_flash(app.accept(form))
+            elif path in ("/learning/decide", "/learning/problem", "/learning/link"):
+                handle = {
+                    "/learning/decide": app.decide_proposal,
+                    "/learning/problem": app.log_problem,
+                    "/learning/link": app.link_problem,
+                }[path]
+                self._set_flash(handle(form))
+                self._redirect("/learning")
+                return
             elif path == "/settings":
                 self._set_flash(app.save_settings(form))
             elif path == "/prefs":

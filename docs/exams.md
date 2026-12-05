@@ -139,6 +139,10 @@ calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier ke
   (`questionme models set`, [models-and-data.md](models-and-data.md#a-model-per-step)), a
   review inspects a topic only when each of those models has it on. `exams run` takes the
   exams for each of them, each model only the ones it has not passed.
+- **One run at a time, and it can be stopped.** A second `exams run` while one works says
+  so and takes nothing. `questionme exams stop` (the Mac app's **Stop the exams**) stops the
+  run at work, wherever it was started: the exam being taken stops, and exams that finished
+  keep their results, so a later `exams run` takes only the rest.
 - Results recorded before exams had a fingerprint have none, and no longer count.
 - **Published runs count too.** Runs shipped with QuestionMe for the same provider, model,
   server and exam are pooled with your own (next section). Every place above reads runs

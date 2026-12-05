@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -166,6 +168,25 @@ def _settings(settings: Settings | None) -> Settings | None:
         return None
 
 
+#: Packs already loaded inside :func:`loaded_once` (folders -> packs); ``None`` outside it.
+_ONCE: ContextVar[dict[tuple[str, ...], list[Pack]] | None] = ContextVar(
+    "questionme_packs_once", default=None
+)
+
+
+@contextmanager
+def loaded_once() -> Iterator[None]:
+    """Inside this block :func:`load_installed` reads each set of pack folders only once.
+    For one short answer that asks several questions of the same packs (the Mac app's
+    ``app-state --full`` read them four times, about 0.6 s each); long-running processes
+    never use it, so an edited pack is always read afresh."""
+    token = _ONCE.set({})
+    try:
+        yield
+    finally:
+        _ONCE.reset(token)
+
+
 def load_installed(settings: Settings | None = None) -> list[Pack]:
     """Every installed pack (built-in and the user's own folders), on or off.
 
@@ -173,12 +194,20 @@ def load_installed(settings: Settings | None = None) -> list[Pack]:
     doctor show why."""
     s = _settings(settings)
     user_dirs = list(s.packs.dirs) if s is not None else []
+    once = _ONCE.get()
+    key = tuple(str(d) for d in user_dirs)
+    if once is not None and key in once:
+        return list(once[key])
     if not user_dirs:
-        return load_packs()
-    found = inspect_installed(user_dirs)
-    for folder, why in found.problems:
-        log.warning("pack folder %s left out: %s", folder, why)
-    return found.packs
+        packs = load_packs()
+    else:
+        found = inspect_installed(user_dirs)
+        for folder, why in found.problems:
+            log.warning("pack folder %s left out: %s", folder, why)
+        packs = found.packs
+    if once is not None:
+        once[key] = list(packs)
+    return packs
 
 
 def turned_off(packs: Sequence[Pack], off: Iterable[str]) -> tuple[list[Pack], list[str]]:
@@ -242,6 +271,7 @@ __all__ = [
     "inspect_installed",
     "is_builtin_folder",
     "load_installed",
+    "loaded_once",
     "pack_folders",
     "pack_id",
     "review_packs",

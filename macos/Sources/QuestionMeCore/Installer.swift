@@ -34,6 +34,11 @@ public struct BundleFacts: Sendable, Equatable {
     public var installScript: URL { resources.appendingPathComponent("install.sh") }
 }
 
+/// A step of install.sh, as the install screen names it.
+public enum InstallStep: Equatable, Sendable {
+    case usingUV, installingUV, installing, addOns, installed, failed
+}
+
 /// Whether QuestionMe (the command line) must be installed or updated first.
 public enum InstallNeed: Equatable, Sendable {
     case none
@@ -90,6 +95,24 @@ public enum Installer {
             extraEnvironment: environment(for: facts, base: runner.environment),
             onLine: onLine
         )
+    }
+
+    /// What the install is doing, from the lines install.sh printed so far (its own lines
+    /// start `questionme-install:`; uv's are left out): the app says it in its language
+    /// instead of showing install.sh's English. Nil before its first step.
+    public static func step(in lines: [String]) -> InstallStep? {
+        for line in lines.reversed() {
+            guard line.hasPrefix("questionme-install: ") else { continue }
+            let what = line.dropFirst("questionme-install: ".count)
+            if what.hasPrefix("error") { return .failed }
+            if what.hasPrefix("installed:") { return .installed }
+            if what.contains("add back") || what.hasPrefix("adding back") { return .addOns }
+            if what.hasPrefix("installing uv") { return .installingUV }
+            if what.hasPrefix("using uv") { return .usingUV }
+            if what.hasPrefix("installing") || what.contains("from main") { return .installing }
+            // Setup and PATH notes come after the install itself: look further back.
+        }
+        return nil
     }
 
     /// uv, for removing QuestionMe: on PATH or where its installer puts it.

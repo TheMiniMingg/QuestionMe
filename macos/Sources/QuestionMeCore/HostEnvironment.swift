@@ -76,13 +76,18 @@ public struct HostEnvironment: Sendable {
     // MARK: - Where QuestionMe is
 
     /// Where uv puts the `questionme` command (`uv tool dir --bin`): `$XDG_BIN_HOME`, else
-    /// `~/.local/bin`. The app installs with uv's defaults, so it looks there first.
+    /// `~/.local/bin`. The app installs with uv's defaults, so it looks there first, then
+    /// on PATH (a copy installed with pip or Homebrew), so it never installs a second one.
     public var commandCandidates: [URL] {
         var out: [URL] = []
         if let xdg = variables["XDG_BIN_HOME"], !xdg.isEmpty {
             out.append(URL(fileURLWithPath: xdg).appendingPathComponent("questionme"))
         }
         out.append(home.appendingPathComponent(".local/bin/questionme"))
+        for dir in (variables["PATH"] ?? "").split(separator: ":") where dir.hasPrefix("/") {
+            let candidate = URL(fileURLWithPath: String(dir)).appendingPathComponent("questionme")
+            if !out.contains(candidate) { out.append(candidate) }
+        }
         return out
     }
 

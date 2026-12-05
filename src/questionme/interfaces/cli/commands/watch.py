@@ -83,6 +83,18 @@ def watch_cmd(
         t = _find_target(store, target, kind)
         watch(store, t, WatchSettings(changes=changes, weekly=weekly, min_hours=min_hours))
         typer.echo(tr("Watching {name} ({id}).", name=t.name, id=t.id))
+        from questionme.interfaces.cli.commands.review import allowlist_entry, unreadable_note
+
+        if unreadable_note(t.locator):
+            entry = allowlist_entry(t.locator)
+            typer.echo(
+                tr(
+                    "Note: QuestionMe is not allowed to read it, so its reviews would see only "
+                    "its name. To let it, run `questionme allow {value}`.",
+                    value=entry[1] if entry else t.locator,
+                ),
+                err=True,
+            )
         if store.snapshots.find(target_id=t.id, limit=1) == [] and changes:
             typer.echo(tr("Changes are measured from its last review; review it once to start."))
         typer.echo(tr("The scheduler runs the checks: questionme schedule install"))

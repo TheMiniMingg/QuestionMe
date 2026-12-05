@@ -353,9 +353,8 @@ def test_terminal_prints_where_to_look(capsys: pytest.CaptureFixture[str]) -> No
     print_where([place.view()])
     out = capsys.readouterr().out
     assert "where to look:" in out
-    assert (
-        "src/signal.py, line 14 (the marked lines)  /Users/me/code/engine/src/signal.py:14" in out
-    )
+    assert "/Users/me/code/engine/src/signal.py:14 (the marked lines)" in out
+    assert "src/signal.py, line 14" not in out  # said once, as the path a terminal opens
 
 
 def test_show_command_lists_where_for_plain_and_formatted_questions() -> None:

@@ -390,6 +390,10 @@ def render_report(store: Store, month: str, proposals: list[ChangeProposal]) -> 
                 "Approved changes apply once the exams for their domains have passed on your "
                 "model (`questionme learning apply`)."
             ),
+            tr(
+                "You can also approve or reject them on the QuestionMe page, under Problems "
+                "and learning (`questionme open`, or Questions in the Mac app)."
+            ),
         ]
     if m["dismiss_reasons"]:
         lines += ["", "## " + tr("Your dismiss reasons (latest)"), ""]

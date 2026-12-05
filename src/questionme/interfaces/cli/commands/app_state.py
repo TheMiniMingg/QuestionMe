@@ -41,6 +41,7 @@ def register(app: typer.Typer) -> None:
     app.command("app-state", hidden=True)(app_state)
     app.command("app-sign-in", hidden=True)(app_sign_in)
     app.command("app-allow", hidden=True)(app_allow)
+    app.command("allow")(allow_cmd)
 
 
 def app_state(
@@ -119,16 +120,18 @@ def app_sign_in() -> None:
     typer.echo(tr("Mingstreet: connected ({status}).", status=status))
 
 
-def app_allow(
-    target: Annotated[str, typer.Argument(help="A folder, owner/repo or web address.")],
-) -> None:
-    """Let QuestionMe read a folder, GitHub repository or website you picked in the app.
+class AllowError(ValueError):
+    """Why QuestionMe can't be allowed to read something (in English: the app shows it)."""
 
-    Prints JSON: the locator reviews use and the setting it was added to. The app runs it
-    after you choose a folder or type an address, which is your permission, as a typed
-    `questionme review` is.
-    """
-    json_in_english(True)
+
+def allow_target(target: str) -> dict[str, Any]:
+    """Lets QuestionMe read ``target`` (a folder, owner/repo, or web address) by adding it to
+    the right ``settings.connectors`` list. Returns the locator reviews use, the setting, the
+    value added and whether it was new. A folder must exist; a web address must name a site
+    (a dotted host or localhost), so ``owner/repo`` typed as a web address is refused."""
+    from pathlib import Path as _Path
+    from urllib.parse import urlsplit
+
     from questionme.config.settings import Settings, SettingsError, load_settings, save_settings
     from questionme.interfaces.cli.commands.review import allowlist_entry
     from questionme.review.service import normalize_locator
@@ -136,9 +139,14 @@ def app_allow(
     locator = normalize_locator(target)
     entry = allowlist_entry(locator)
     if entry is None:
-        typer.echo(json.dumps({"locator": locator, "error": "QuestionMe cannot read this kind"}))
-        raise typer.Exit(2)
+        raise AllowError("QuestionMe cannot read this kind", locator)
     field, value = entry
+    if field == "files_roots" and not _Path(value).exists():
+        raise AllowError(f"No such folder or file: {value}", locator)
+    if field == "web_domains":
+        host = urlsplit(locator).hostname or ""
+        if "." not in host and host != "localhost":
+            raise AllowError(f"Not a web address: {target}", locator)
     try:
         data = load_settings().model_dump(mode="json")
         connectors = dict(data.get("connectors") or {})
@@ -150,9 +158,61 @@ def app_allow(
         data["connectors"] = connectors
         save_settings(Settings.model_validate(data))
     except (SettingsError, ValueError) as exc:
-        typer.echo(json.dumps({"locator": locator, "error": str(exc)}))
+        raise AllowError(str(exc), locator) from exc
+    return {"locator": locator, "setting": field, "value": value, "added": added}
+
+
+def app_allow(
+    target: Annotated[str, typer.Argument(help="A folder, owner/repo or web address.")],
+) -> None:
+    """Let QuestionMe read a folder, GitHub repository or website you picked in the app.
+
+    Prints JSON: the locator reviews use and the setting it was added to. The app runs it
+    after you choose a folder or type an address, which is your permission, as a typed
+    `questionme review` is.
+    """
+    json_in_english(True)
+    try:
+        typer.echo(json.dumps(allow_target(target)))
+    except AllowError as exc:
+        message, locator = exc.args
+        typer.echo(json.dumps({"locator": locator, "error": message}))
         raise typer.Exit(2) from exc
-    typer.echo(json.dumps({"locator": locator, "setting": field, "value": value, "added": added}))
+
+
+def allow_cmd(
+    target: Annotated[
+        str, typer.Argument(help="A folder or file, owner/repo, or a website address.")
+    ],
+) -> None:
+    """Let QuestionMe read a folder, a GitHub repository or a website.
+
+    Adds it to the right list under "connectors" in settings.json. QuestionMe only reads
+    what is listed there, and never changes it. A website is allowed as a whole site.
+    """
+    import shlex
+
+    from questionme.i18n import tr
+
+    try:
+        found = allow_target(target)
+    except AllowError as exc:
+        message, _ = exc.args
+        typer.echo(tr("Not allowed: {why}", why=message), err=True)
+        raise typer.Exit(2) from exc
+    if found["added"]:
+        typer.echo(
+            tr(
+                "QuestionMe may now read {value} (connectors > {setting}). "
+                "Review it with: questionme review {locator}",
+                value=found["value"],
+                setting=found["setting"],
+                # As typed (`file:` and `github:` locators work too, but read oddly).
+                locator=shlex.quote(target),
+            )
+        )
+    else:
+        typer.echo(tr("QuestionMe may already read {value}.", value=found["value"]))
 
 
 def _money(value: Decimal | None) -> str | None:
@@ -183,7 +243,10 @@ def collect(base: Path, settings: Any, *, full: bool = False, online: bool = Fal
     state.update(_store_facts(base, settings))
     state["exams_running"] = exams_running(base)
     if full:
-        state.update(_full(base, settings))
+        from questionme.packs.configured import loaded_once
+
+        with loaded_once():
+            state.update(_full(base, settings))
     if online:
         from questionme.onboarding.install import latest_release
 
@@ -319,7 +382,11 @@ def _targets(store: Any, now: datetime) -> tuple[list[dict[str, Any]], list[dict
                 "locator": target.locator,
                 "watch": None
                 if watch is None
-                else {"changes": watch.changes, "weekly": watch.weekly},
+                else {
+                    "changes": watch.changes,
+                    "weekly": watch.weekly,
+                    "min_hours": watch.min_hours,
+                },
                 "open_questions": store.questions.count(
                     target_id=target.id, status=QuestionStatus.OPEN.value
                 ),
@@ -353,22 +420,38 @@ def _short_name(name: str, locator: str) -> str:
 
 
 def _problems(store: Any, now: datetime) -> dict[str, Any]:
-    """What went wrong in the last 24 hours, counted (the doctor and the digest say what)."""
+    """What went wrong in the last 24 hours and is still wrong, counted (the doctor and the
+    digest say what). A failed or missed run of a job that has run well since, and a failed
+    review of something reviewed well since, no longer count: one passing network error
+    would otherwise keep the app's light red for a day."""
     from questionme.schemas import JobRunStatus, ReviewStatus
 
     since = (now - timedelta(days=1)).isoformat(timespec="microseconds")
     counts = {"failed_runs": 0, "missed_runs": 0}
+    good = (JobRunStatus.DONE.value, JobRunStatus.SKIPPED.value)
     for status, key in ((JobRunStatus.FAILED, "failed_runs"), (JobRunStatus.MISSED, "missed_runs")):
         row = store.fetchone(
-            "SELECT COUNT(*) FROM job_runs WHERE status = ? AND slot >= ?",
-            (status.value, since),
+            "SELECT COUNT(*) FROM job_runs AS bad WHERE bad.status = ? AND bad.slot >= ? "
+            "AND NOT EXISTS (SELECT 1 FROM job_runs AS later WHERE later.job = bad.job "
+            "AND later.slot > bad.slot AND later.status IN (?, ?))",
+            (status.value, since, *good),
         )
         counts[key] = int(row[0]) if row else 0
     failed_reviews = 0
-    for review in store.reviews.find(
-        status=ReviewStatus.FAILED.value, order_by="created_at", descending=True, limit=50
-    ):
-        if (review.finished_at or review.created_at) >= now - timedelta(days=1):
+    recent = list(store.reviews.find(order_by="created_at", descending=True, limit=200))
+    for review in recent:
+        if review.status != ReviewStatus.FAILED.value:
+            continue
+        if (review.finished_at or review.created_at) < now - timedelta(days=1):
+            continue
+        when = review.finished_at or review.created_at
+        fixed = any(
+            later.status == ReviewStatus.DONE.value
+            and later.target_id == review.target_id
+            and (later.finished_at or later.created_at) > when
+            for later in recent
+        )
+        if not fixed:
             failed_reviews += 1
     queued = store.reviews.count(status=ReviewStatus.QUEUED.value)
     return {**counts, "failed_reviews": failed_reviews, "reviews_queued": queued}
@@ -472,6 +555,23 @@ def _model_exam_usd(settings: Any, provider: str, model: str, questions: int) ->
         return None
     estimate = exam_estimate(settings, [(choice, questions)])
     return None if estimate is None else f"{estimate:.2f}"
+
+
+def _topics_on(base: Path, settings: Any) -> tuple[int | None, int]:
+    """(topics a review may question now, topics with an exam) for the review models, the
+    settings' own scope applied; ``None`` for the first when no real model is set (the mock
+    takes no exams)."""
+    from questionme.review.preview import topics_standing
+    from questionme.store import Store
+
+    try:
+        if not any(c.provider.value != "mock" for c in settings.review_models()):
+            return None, 0
+        with Store.open(base) as store:
+            on, waiting = topics_standing(store, settings)
+    except Exception:
+        return None, 0
+    return len(on), len(on) + len(waiting)
 
 
 def _exam_todo(base: Path, settings: Any, provider: str, models: list[str]) -> dict[str, int]:
@@ -590,10 +690,16 @@ def _full(base: Path, settings: Any) -> dict[str, Any]:
 
     todo = steps.exams_to_take(settings, base)
     questions = sum(todo.values())
+    on, total = _topics_on(base, settings)
     out["exams"] = {
         "questions_to_take": questions,
         "packs_to_take": len(todo),
         "estimated_usd": _exam_estimate(settings, base) if questions else None,
+        # How many topics a review may question now (every review model passed the exam):
+        # with none on, a review can only ask about missing context, so the app warns
+        # before one is started.
+        "topics_on": on,
+        "topics_total": total,
     }
     out["known_models"] = _known_models(base, settings)
 

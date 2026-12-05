@@ -135,6 +135,8 @@ public struct AppState: Decodable, Equatable, Sendable {
     public struct Watch: Decodable, Equatable, Sendable {
         public var changes: Bool
         public var weekly: Bool
+        /// Least hours between two reviews its changes start (0.25 to 168; 4 unless changed).
+        public var minHours: Double?
     }
 
     public struct LastReview: Decodable, Equatable, Sendable {
@@ -226,6 +228,13 @@ public struct AppState: Decodable, Equatable, Sendable {
         public var questionsToTake: Int
         public var packsToTake: Int
         public var estimatedUsd: String?
+        /// Topics a review may question now (every review model passed the exam); nil
+        /// when no real model is set (the mock takes no exams).
+        public var topicsOn: Int?
+        public var topicsTotal: Int?
+
+        /// No topic is on yet, so a review could only ask about missing context.
+        public var noTopicsYet: Bool { topicsOn == 0 && (topicsTotal ?? 0) > 0 }
     }
 
     public struct Mingstreet: Decodable, Equatable, Sendable {

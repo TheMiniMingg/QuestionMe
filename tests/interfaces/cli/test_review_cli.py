@@ -239,22 +239,27 @@ def test_an_id_part_made_only_of_digits_is_not_taken_for_a_list_number() -> None
 
 
 def test_review_says_when_its_target_is_not_allowed(factory, tmp_path) -> None:
-    from questionme.config.settings import Settings, load_settings, save_settings
+    from questionme.config.settings import load_settings
     from questionme.interfaces.cli.commands.review import unreadable_note
 
     folder = tmp_path / "project"
     folder.mkdir()
     # A new user reviews their own folder. No setting allows reading it, so the review
-    # would see only what was typed: the CLI says so, and which setting to change.
+    # would see only what was typed: the CLI says so, and the one command that allows it
+    # (check finding M5: it used to name a setting to edit by hand).
     result = cli("review", str(folder))
     assert "is not allowed to read" in result.output
-    assert '"files_roots"' in result.output
-    assert '"example.com"' in (unreadable_note("https://example.com/a") or "")
-    assert '"owner/repo"' in (unreadable_note("github:owner/repo@main:src/x.py") or "")
+    assert f"`questionme allow {folder}`" in result.output
+    assert "`questionme allow example.com`" in (unreadable_note("https://example.com/a") or "")
+    assert "`questionme allow owner/repo`" in (
+        unreadable_note("github:owner/repo@main:src/x.py") or ""
+    )
     assert unreadable_note("mingstreet:stock/FAKEA") is None
 
-    data = load_settings().model_dump(mode="json")
-    data["connectors"] = {**(data.get("connectors") or {}), "files_roots": [str(folder)]}
-    save_settings(Settings.model_validate(data))
+    allowed = cli("allow", str(folder))
+    assert allowed.exit_code == 0, allowed.output
+    assert "may now read" in allowed.output
+    assert f"questionme review {folder}" in allowed.output  # as typed, not as file:...
+    assert str(folder) in load_settings().connectors["files_roots"][0]
     assert unreadable_note(f"file:{folder}") is None
     assert "is not allowed to read" not in cli("review", str(folder)).output

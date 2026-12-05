@@ -80,6 +80,57 @@ def plugin_registrars() -> list[tuple[str, Register]]:
     return found
 
 
+#: How ``questionme --help`` groups its commands, the everyday ones first (check finding
+#: L3: modules register alphabetically, which put export, import and bundle at the top).
+#: A command not named here (an add-on's) goes under "More".
+HELP_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "Start here",
+        ("setup", "review", "questions", "respond", "open", "watch", "unwatch", "allow"),
+    ),
+    (
+        "Check and change how it runs",
+        (
+            "doctor", "pause", "resume", "caps", "costs", "models", "exams", "settings",
+            "packs", "thresholds", "schedule", "hook", "trades",
+        ),
+    ),
+    (
+        "What it found and learned",
+        ("reviews", "show", "digest", "problem", "stats", "learning", "replay"),
+    ),
+    (
+        "Your data",
+        ("backup", "export", "import", "bundle", "delete", "info", "uninstall"),
+    ),
+    ("More", ("web", "mcp", "examples", "pr-check")),
+)  # fmt: skip
+
+
+def _arrange_help(app: typer.Typer) -> None:
+    """Order the commands and give each its panel in ``--help`` (see ``HELP_PANELS``)."""
+    order = {name: i for i, (_, names) in enumerate(HELP_PANELS) for name in names}
+    rank = {name: n for n, name in enumerate(n for _, names in HELP_PANELS for n in names)}
+    panel = {name: title for title, names in HELP_PANELS for name in names}
+    last = len(HELP_PANELS)
+
+    def key(name: str | None) -> tuple[int, int]:
+        return (order.get(name or "", last), rank.get(name or "", len(rank)))
+
+    def command_name(info: typer.models.CommandInfo) -> str | None:
+        if info.name:
+            return info.name
+        callback = info.callback
+        return callback.__name__.replace("_", "-") if callback else None
+
+    app.registered_commands.sort(key=lambda info: key(command_name(info)))
+    app.registered_groups.sort(key=lambda info: key(info.name))
+    for info in app.registered_commands:
+        info.rich_help_panel = panel.get(command_name(info) or "", "More")
+    for group in app.registered_groups:
+        group.rich_help_panel = panel.get(group.name or "", "More")
+
+
 def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = True) -> typer.Typer:
     """Create the CLI app with every registered command."""
     app = typer.Typer(
@@ -119,6 +170,7 @@ def build_app(extra: Iterable[tuple[str, Register]] = (), *, plugins: bool = Tru
                 ),
                 err=True,
             )
+    _arrange_help(app)
     return app
 
 

@@ -233,17 +233,23 @@ struct ModelSection: View {
                     Text(examsText).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if (model.details?.exams?.questionsToTake ?? 0) > 0 {
+                if model.examsRunning {
+                    Button(tr("Stop")) { Task { await model.stopExams() } }
+                        .disabled(model.busy != nil)
+                        .help(tr("Exams that finished keep their results; the rest can be taken later."))
+                } else if (model.details?.exams?.questionsToTake ?? 0) > 0 {
                     Button(tr("Take them now")) { confirmExams = true }
-                        .disabled(model.examsRunning || model.busy != nil)
+                        .disabled(model.busy != nil)
                 }
                 Button(tr("Results")) {
                     Task { await model.run(CLI.examsStatus, title: tr("Exam results"), full: false) }
                 }
             }
-            .confirmationDialog(examsQuestion, isPresented: $confirmExams) {
+            .confirmationDialog(model.examsQuestion, isPresented: $confirmExams) {
                 Button(tr("Take the exams")) { model.startExams() }
                 Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
             }
         } header: {
             PartHeader(tr("Model and key"), AppModel.SettingsPart.model.rawValue)
@@ -279,14 +285,6 @@ struct ModelSection: View {
         return tr("{count} questions still to take. Until then, reviews skip those topics.", ["count": count])
     }
 
-    private var examsQuestion: String {
-        let exams = model.details?.exams
-        let count = String(exams?.questionsToTake ?? 0)
-        if let cost = exams?.estimatedUsd {
-            return tr("Take {count} exam questions now, about ${cost}?", ["count": count, "cost": cost])
-        }
-        return tr("Take {count} exam questions now?", ["count": count])
-    }
 }
 
 // MARK: - Spending
@@ -753,10 +751,18 @@ struct AboutSection: View {
             Text(tr("To update, open the new download and drag QuestionMe into Applications again. The app then updates the rest by itself."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Text(tr("Install QuestionMe again, keeping your settings and data."))
+                if model.reinstallWouldDowngrade {
+                    Text(tr("QuestionMe on this Mac is newer than this app, so it is not reinstalled from here: download the newest app instead."))
+                } else {
+                    Text(tr("Install QuestionMe again, keeping your settings and data."))
+                }
                 Spacer()
-                Button(tr("Reinstall")) { Task { await model.reinstall() } }
-                    .disabled(model.busy != nil)
+                if model.reinstallWouldDowngrade {
+                    Button(tr("Download")) { NSWorkspace.shared.open(Links.download) }
+                } else {
+                    Button(tr("Reinstall")) { Task { await model.reinstall() } }
+                        .disabled(model.busy != nil)
+                }
             }
             HStack {
                 Text(tr("Remove the background work, the Claude entries, QuestionMe and this app."))

@@ -67,8 +67,10 @@ def replay(
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Run a past review again on exactly what it read (saved copies), with today's model
-    and packs. Its questions are shown next to the original's and never join yours."""
+    """Run a past review again on what it read, with today's model and packs.
+
+    It uses the saved copies of what the review read. Its questions are shown next to the
+    original's and never join yours."""
     json_in_english(as_json)
     from questionme.config.settings import SettingsError
     from questionme.i18n import term, tr

@@ -11,6 +11,9 @@ final class PageServer: ObservableObject {
     @Published private(set) var problem: String?
     /// Bumped to reload the page (after a language or look change, for example).
     @Published var reloadToken = 0
+    /// Bumped when what the page shows changed (new questions, an answer given in Claude):
+    /// it reloads unless you are typing in it.
+    @Published var freshToken = 0
     private var process: Process?
 
     var isRunning: Bool { process?.isRunning == true }
@@ -83,6 +86,7 @@ final class PageServer: ObservableObject {
 struct PageWebView: NSViewRepresentable {
     let url: URL
     let reloadToken: Int
+    var freshToken = 0
     let onFailure: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -99,6 +103,7 @@ struct PageWebView: NSViewRepresentable {
         view.allowsBackForwardNavigationGestures = true
         context.coordinator.loaded = url
         context.coordinator.token = reloadToken
+        context.coordinator.fresh = freshToken
         view.load(URLRequest(url: url))
         return view
     }
@@ -112,15 +117,39 @@ struct PageWebView: NSViewRepresentable {
             view.load(URLRequest(url: url))
         } else if coordinator.token != reloadToken {
             coordinator.token = reloadToken
+            coordinator.fresh = freshToken
             view.reload()
+        } else if coordinator.fresh != freshToken {
+            coordinator.fresh = freshToken
+            // Never under your hands: an answer being typed stays until you send it (the
+            // page then reloads by itself).
+            view.evaluateJavaScript(Self.typing) { [weak view] result, _ in
+                let typing = (result as? Bool) == true
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        if typing {
+                            AppModel.shared.pageBusy()
+                        } else {
+                            view?.reload()
+                        }
+                    }
+                }
+            }
         }
     }
+
+    /// True while a text box on the page has focus and text in it.
+    static let typing = """
+        (function () { var e = document.activeElement;
+          return !!(e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') && e.value); })()
+        """
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         var parent: PageWebView
         var loaded: URL?
         var token = 0
+        var fresh = 0
         var loggedIn = false
 
         init(_ parent: PageWebView) { self.parent = parent }
@@ -175,6 +204,7 @@ struct PageWebView: NSViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             if let current = webView.url, WebPageLink.isOwnPage(current, page: parent.url) {
                 loggedIn = true
+                AppModel.shared.pageLoaded()
             }
         }
 

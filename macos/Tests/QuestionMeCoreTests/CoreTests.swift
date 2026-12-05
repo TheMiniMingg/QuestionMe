@@ -41,7 +41,8 @@ final class AppStateTests: XCTestCase {
          "scheduler": {"installed": true, "loaded": null},
          "claude": {"code_installed": true, "code_registered": true, "desktop_installed": false,
                     "desktop_registered": false},
-         "exams": {"questions_to_take": 435, "packs_to_take": 30, "estimated_usd": "3.67"},
+         "exams": {"questions_to_take": 435, "packs_to_take": 30, "estimated_usd": "3.67",
+                   "topics_on": 0, "topics_total": 31},
          "mingstreet": {"offered": false, "connected": false, "signed_in": null},
          "a_field_from_a_newer_version": [1, 2, 3]}
         """
@@ -59,6 +60,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.stepModels?.first?.purpose, "review:investigate")
         XCTAssertEqual(state.exams?.questionsToTake, 435)
         XCTAssertEqual(state.exams?.estimatedUsd, "3.67")
+        XCTAssertEqual(state.exams?.noTopicsYet, true)  // a review could only ask about context
         XCTAssertEqual(state.claude?.registeredEverywhere, true)
         XCTAssertEqual(state.mingstreet?.offered, false)
     }
@@ -99,6 +101,24 @@ final class InstallerTests: XCTestCase {
             Installer.need(commandFound: true, state: state("0.9.0", schema: 2), required: needed),
             .newerThanApp("0.9.0")
         )
+    }
+
+    func testNamesTheInstallStepFromInstallShLinesOnly() {
+        XCTAssertNil(Installer.step(in: ["Resolved 40 packages"]))
+        XCTAssertEqual(Installer.step(in: ["questionme-install: using uv at /x/uv", "Downloading cpython"]), .usingUV)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: installing uv, the Python tool"]), .installingUV)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: installing questionme 0.4.0", "Built questionme"]), .installing)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: adding back /x"]), .addOns)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: installed: questionme 0.4.0"]), .installed)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: error: no network"]), .failed)
+        // The setup and PATH notes after the install never take it back to "Installing".
+        XCTAssertEqual(Installer.step(in: [
+            "questionme-install: installing questionme 0.4.0",
+            "questionme-install: installed: questionme 0.4.0",
+            "questionme-install: skipping setup. Run `questionme setup` when you are ready.",
+            "questionme-install: open a new terminal to use `questionme` (it is in /x).",
+        ]), .installed)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: could not look up the latest release, so installing from main"]), .installing)
     }
 
     func testReadsTheVersionFromTheBanner() {
@@ -215,6 +235,18 @@ final class EnvironmentTests: XCTestCase {
         XCTAssertEqual(env["NO_COLOR"], "1")
     }
 
+    func testFindsQuestionMeOnPathAfterUvsFolder() {
+        let env = HostEnvironment(
+            home: URL(fileURLWithPath: "/Users/you"),
+            variables: ["PATH": "/Users/you/.local/bin:/opt/homebrew/bin:relative/bin:/usr/bin"]
+        )
+        XCTAssertEqual(env.commandCandidates.map(\.path), [
+            "/Users/you/.local/bin/questionme",
+            "/opt/homebrew/bin/questionme",
+            "/usr/bin/questionme",
+        ])
+    }
+
     func testFindsTheMarkedPath() {
         XCTAssertEqual(HostEnvironment.between("motd\n__QM_PATH__/a:/b__QM_END__", "__QM_PATH__", "__QM_END__"), "/a:/b")
         XCTAssertNil(HostEnvironment.between("nothing", "__QM_PATH__", "__QM_END__"))
@@ -290,6 +322,7 @@ final class AppLinkTests: XCTestCase {
         XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://review")!), .app(.review))
         XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://watching")!), .app(.watching))
         XCTAssertEqual(ExternalLink.action(for: URL(string: "QuestionMe-App://Settings")!), .app(.settings))
+        XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://exams")!), .app(.exams))
         XCTAssertEqual(ExternalLink.action(for: URL(string: "questionme-app://uninstall")!), .ignore)
     }
 }
@@ -308,7 +341,8 @@ final class WatchingTests: XCTestCase {
          "activity": {"reviews_running": [], "reviews_queued": 0, "failed_runs": 0,
                       "missed_runs": 0, "failed_reviews": 0},
          "targets": [{"id": "tgt_1", "name": "proj", "kind": "document",
-                      "locator": "file:/Users/me/proj", "watch": {"changes": true, "weekly": true},
+                      "locator": "file:/Users/me/proj",
+                      "watch": {"changes": true, "weekly": true, "min_hours": 12},
                       "open_questions": 2, "running": false,
                       "last_review": {"id": "rev_1", "at": "2026-12-05T01:03:22.035603+00:00",
                                       "status": "done", "questions": 3}},
@@ -333,6 +367,7 @@ final class WatchingTests: XCTestCase {
         XCTAssertEqual(state.display?.highContrast, false)
         XCTAssertEqual(state.knownModels?["anthropic"]?.first?.examUsd, "1.83")
         XCTAssertEqual(state.examsRunning, false)
+        XCTAssertEqual(state.targets?.first?.watch?.minHours, 12)
         // A time with fractions of a second.
         XCTAssertNotNil(RunStatus.parseDate(state.targets?.first?.lastReview?.at ?? ""))
     }
@@ -343,7 +378,15 @@ final class WatchingTests: XCTestCase {
         XCTAssertEqual(CLI.review("file:/x", intent: "the tax rate"),
                        ["review", "file:/x", "--yes", "--intent", "the tax rate"])
         XCTAssertEqual(CLI.watch("file:/x"), ["watch", "file:/x"])
+        XCTAssertEqual(
+            CLI.watch("file:/x", changes: false, weekly: true, minHours: 12),
+            ["watch", "file:/x", "--no-changes", "--weekly", "--min-hours", "12"]
+        )
+        XCTAssertEqual(CLI.watch("file:/x", changes: true, weekly: false, minHours: 0.5).suffix(3),
+                       ["--no-weekly", "--min-hours", "0.5"])
+        XCTAssertEqual(WatchHours.argument(1000), "168")
         XCTAssertEqual(CLI.unwatch("tgt_1"), ["unwatch", "tgt_1"])
+        XCTAssertEqual(CLI.examsStop, ["exams", "stop"])
     }
 }
 
@@ -483,7 +526,8 @@ final class SettingsCatalogTests: XCTestCase {
     }
 
     func testCommandsForSettings() {
-        XCTAssertEqual(CLI.appSet("notifications.desktop", "off"), ["app-set", "notifications.desktop", "off"])
+        XCTAssertEqual(CLI.appSet("notifications.desktop", "off"), ["app-set", "--", "notifications.desktop", "off"])
+        XCTAssertEqual(CLI.appSet("postmortem.log_problem_loss_pct", "-30").suffix(2), ["postmortem.log_problem_loss_pct", "-30"])
         XCTAssertEqual(CLI.setThreshold("FIN-CR-007", "required_conditions", "4"),
                        ["thresholds", "set", "FIN-CR-007", "required_conditions", "4"])
         XCTAssertEqual(CLI.resetThreshold("FIN-CR-007", "required_conditions"),

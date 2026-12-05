@@ -35,8 +35,9 @@ def uninstall(
         bool, typer.Option("--yes", "-y", help="Do not ask before removing them.")
     ] = False,
 ) -> None:
-    """Remove the scheduler, scheduled backups and the Claude entries setup added. Your
-    data and keys are kept."""
+    """Remove what setup added; your data and keys are kept.
+
+    That is the scheduler, scheduled backups and the Claude entries."""
     from questionme.config.paths import data_dir
     from questionme.data import schedule as backup_schedule
     from questionme.onboarding import claude

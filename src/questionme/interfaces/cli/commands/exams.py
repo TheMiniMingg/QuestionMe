@@ -15,6 +15,8 @@ checks a file's signature and re-grades every answer in it.
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -345,25 +347,40 @@ def run(
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
     outcome = _Outcome()
+    stopped = False
     with exams_lock(data_dir()) as free:
         if not free:
             # Another run (from setup, the Mac app or another terminal) started meanwhile.
             typer.echo(_already_running())
             return
-        for choice, todo in plan:
-            if len(plan) > 1:
-                typer.echo("\n" + tr("Exams for {model}:", model=choice.label))
-            _take(
-                settings,
-                secret_store,
-                choice,
-                inners[choice.provider],
-                todo,
-                exams,
-                items,
-                run_seed,
-                outcome,
+        try:
+            with _stoppable(data_dir()):
+                for choice, todo in plan:
+                    if len(plan) > 1:
+                        typer.echo("\n" + tr("Exams for {model}:", model=choice.label))
+                    _take(
+                        settings,
+                        secret_store,
+                        choice,
+                        inners[choice.provider],
+                        todo,
+                        exams,
+                        items,
+                        run_seed,
+                        outcome,
+                    )
+        except KeyboardInterrupt:
+            stopped = True
+    if stopped:
+        typer.echo(
+            "\n"
+            + tr(
+                "Stopped. Exams that finished keep their results; `questionme exams run` "
+                "takes the rest later. Spent {cost}.",
+                cost=f"${outcome.spent:.2f}",
             )
+        )
+        raise typer.Exit(code=130)
     typer.echo(
         "\n"
         + (
@@ -401,8 +418,105 @@ def run(
         raise typer.Exit(code=1)
 
 
+#: The process id of the exam run holding the lock, beside it in the data folder, for
+#: ``questionme exams stop`` (and the Mac app's Stop button).
+PID_FILENAME = "exams.pid"
+
+
+@contextlib.contextmanager
+def _stoppable(base: Path) -> Iterator[None]:
+    """While the block runs: its process id is in ``exams.pid``, and ``SIGTERM`` (``exams
+    stop``) stops it as Ctrl+C does, so the exam at work stops and the finished ones keep
+    their results."""
+    import os
+    import signal
+
+    def stop(signum: int, frame: Any) -> None:
+        raise KeyboardInterrupt
+
+    pid_file = base / PID_FILENAME
+    pid_file.write_text(str(os.getpid()), encoding="utf-8")
+    try:
+        previous = signal.signal(signal.SIGTERM, stop)
+    except ValueError:  # not the main thread (tests): Ctrl+C still works
+        previous = None
+    try:
+        yield
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+        pid_file.unlink(missing_ok=True)
+
+
+def _running_pid(base: Path) -> int | None:
+    """The exam run's process id from ``exams.pid``, only while that process is alive and
+    is QuestionMe (a stale file never stops another program)."""
+    import os
+    import subprocess
+
+    try:
+        pid = int((base / PID_FILENAME).read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return None
+    try:
+        command = subprocess.run(  # noqa: S603 - a fixed program and a number
+            ["/bin/ps", "-ww", "-p", str(pid), "-o", "command="],
+            capture_output=True, text=True, timeout=5, check=False,
+        ).stdout  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return None
+    command = command.lower()
+    return pid if "questionme" in command and "exams" in command else None
+
+
+@app.command("stop")
+def stop_cmd() -> None:
+    """Stop the exams running now (started by setup, the Mac app or another terminal).
+
+    The exam at work stops; exams that finished keep their results, and `questionme exams
+    run` takes the rest later."""
+    import os
+    import signal
+    import time
+
+    from questionme.config.paths import data_dir
+    from questionme.exams.running import exams_running
+
+    base = data_dir()
+    if not exams_running(base):
+        typer.echo(tr("No exams are running."))
+        return
+    pid = _running_pid(base)
+    if pid is None:
+        typer.echo(
+            tr(
+                "The exams are running, but from a QuestionMe too old to be stopped this way. "
+                "Press Ctrl+C where they run, or wait for them to finish."
+            ),
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 15
+    while exams_running(base) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    if exams_running(base):
+        typer.echo(tr("Asked the exams to stop; they stop once the question at work returns."))
+        return
+    typer.echo(
+        tr(
+            "Stopped the exams. Exams that finished keep their results; `questionme exams "
+            "run` takes the rest later."
+        )
+    )
+
+
 def _already_running() -> str:
-    return tr("The exams are already running. `questionme exams` shows each result as it finishes.")
+    return tr(
+        "The exams are already running. `questionme exams` shows each result as it finishes; "
+        "`questionme exams stop` stops them."
+    )
 
 
 class _Outcome:
@@ -440,12 +554,6 @@ def _take(
     outcome: _Outcome,
 ) -> None:
     """``choice`` takes ``packs``; each result is saved as it finishes."""
-    import asyncio
-
-    from questionme.exams.framework import NO_ANSWER
-    from questionme.exams.published import exam_rows, settings_endpoint
-    from questionme.exams.runner import ExamRunAborted, run_exam
-    from questionme.exams.standing import standing
     from questionme.models.registry import build_client
     from questionme.schemas import utcnow
     from questionme.store import Store
@@ -453,50 +561,79 @@ def _take(
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
         started = utcnow()
-        for p in packs:
-            gated = _GatedProvider(client, choice.provider, inner)
-            pack_started = utcnow()
-            try:
-                done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
-            except ExamRunAborted as exc:
-                outcome.failed += 1
-                spent = client.ledger.recorded_since(pack_started)
-                typer.echo(
-                    f"  {p.id:<24} "
-                    + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
-                    err=True,
-                )
-                continue
-            result = done.result.model_copy(
-                update={
-                    "cost_record_ids": gated.cost_record_ids,
-                    "endpoint": settings_endpoint(settings, choice.provider.value),
-                }
+        try:
+            _take_each(
+                store, client, settings, choice, inner, packs, exams, items, run_seed, outcome
             )
-            store.exam_results.add(result)
-            outcome.answered.add((choice.model, result.model))
+        finally:
+            # Also when stopped part way (`exams stop`, Ctrl+C): the calls made are paid for.
+            outcome.spent += client.ledger.recorded_since(started)
+
+
+def _take_each(
+    store: Any,
+    client: Any,
+    settings: Any,
+    choice: Any,
+    inner: Any,
+    packs: list[Any],
+    exams: Any,
+    items: int | None,
+    run_seed: int,
+    outcome: _Outcome,
+) -> None:
+    """The exams of :func:`_take`, one by one."""
+    import asyncio
+
+    from questionme.exams.framework import NO_ANSWER
+    from questionme.exams.published import exam_rows, settings_endpoint
+    from questionme.exams.runner import ExamRunAborted, run_exam
+    from questionme.exams.standing import standing
+    from questionme.schemas import utcnow
+
+    for p in packs:
+        gated = _GatedProvider(client, choice.provider, inner)
+        pack_started = utcnow()
+        try:
+            done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
+        except ExamRunAborted as exc:
+            outcome.failed += 1
             spent = client.ledger.recorded_since(pack_started)
-            now = standing(
-                exam_rows(store, choice.provider.value, settings, domain=p.domain),
-                p.domain,
-                choice.model,
-                exam=exams.get(p.domain),
-            )
             typer.echo(
                 f"  {p.id:<24} "
-                + tr(
-                    "{result}. Cost {cost}. {topic}",
-                    result=_result_line(result),
-                    cost=f"${spent:.2f}",
-                    topic=_topic_line(now),
-                )
+                + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
+                err=True,
             )
-            lost = sum(g.detail == NO_ANSWER for g in done.grades)
-            outcome.unreadable += lost
-            outcome.asked += len(done.grades)
-            if lost:
-                typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
-        outcome.spent += client.ledger.recorded_since(started)
+            continue
+        result = done.result.model_copy(
+            update={
+                "cost_record_ids": gated.cost_record_ids,
+                "endpoint": settings_endpoint(settings, choice.provider.value),
+            }
+        )
+        store.exam_results.add(result)
+        outcome.answered.add((choice.model, result.model))
+        spent = client.ledger.recorded_since(pack_started)
+        now = standing(
+            exam_rows(store, choice.provider.value, settings, domain=p.domain),
+            p.domain,
+            choice.model,
+            exam=exams.get(p.domain),
+        )
+        typer.echo(
+            f"  {p.id:<24} "
+            + tr(
+                "{result}. Cost {cost}. {topic}",
+                result=_result_line(result),
+                cost=f"${spent:.2f}",
+                topic=_topic_line(now),
+            )
+        )
+        lost = sum(g.detail == NO_ANSWER for g in done.grades)
+        outcome.unreadable += lost
+        outcome.asked += len(done.grades)
+        if lost:
+            typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
 
 
 def _builtin_exams() -> dict[Any, Any]:

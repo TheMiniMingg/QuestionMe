@@ -114,7 +114,13 @@ def test_full_report_lists_providers_but_never_a_key(monkeypatch: pytest.MonkeyP
         "questions_to_take",
         "packs_to_take",
         "estimated_usd",
+        "topics_on",
+        "topics_total",
     }
+    # Check finding H1: no exam passed yet, so a review could question no topic; the app
+    # warns before one is started.
+    assert data["exams"]["topics_on"] == 0
+    assert data["exams"]["topics_total"] >= 29
     assert data["exams_running"] is False
 
 
@@ -307,13 +313,13 @@ def test_watched_targets_come_first_with_their_last_review_and_running_reviews(t
             rv.model_copy(update={"status": ReviewStatus.RUNNING, "started_at": utcnow()})
         )
         watched = resolve_target(store, str(tmp_path / "b"))
-        watch(store, watched, WatchSettings(weekly=False))
+        watch(store, watched, WatchSettings(weekly=False, min_hours=12))
         resolve_target(store, str(tmp_path / "never"))  # neither reviewed nor watched
     data = state()
     names = [t["name"] for t in data["targets"]]
     assert names == ["b", "a"]  # a folder is named by its last part, not its locator
     first, second = data["targets"]
-    assert first["watch"] == {"changes": True, "weekly": False}
+    assert first["watch"] == {"changes": True, "weekly": False, "min_hours": 12}
     assert first["last_review"] is None
     assert second["watch"] is None
     assert second["running"] is True
@@ -444,3 +450,41 @@ def test_the_report_says_when_background_work_was_turned_on(
     assert when.utcoffset() is not None
     assert when.microsecond == 0
     assert abs(when.timestamp() - plist.stat().st_mtime) < 1
+
+
+def test_a_failure_that_later_runs_fixed_no_longer_counts() -> None:
+    """One passing network error must not keep the app's light red for a day."""
+    from datetime import timedelta
+
+    from questionme.schemas import JobRun, JobRunStatus, ReviewStatus, StopReason, utcnow
+    from questionme.store import Store
+
+    import factories
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    now = utcnow()
+    with Store.open() as store:
+        for job, slot, status in (
+            ("morning_digest", now - timedelta(hours=5), JobRunStatus.FAILED),
+            ("morning_digest", now - timedelta(hours=1), JobRunStatus.DONE),
+            ("change_triggers", now - timedelta(hours=2), JobRunStatus.FAILED),
+        ):
+            error = "network" if status == JobRunStatus.FAILED else None
+            store.job_runs.add(
+                JobRun.for_slot(job, slot, status=status, finished_at=slot, error=error)
+            )
+        fixed = store.targets.add(factories.target())
+        broken = store.targets.add(factories.target("/tmp/other-engine"))
+        for target, statuses in ((fixed, ("failed", "done")), (broken, ("failed",))):
+            for i, status in enumerate(statuses):
+                review = factories.review(target).model_copy(
+                    update={
+                        "status": ReviewStatus(status),
+                        "finished_at": now - timedelta(hours=3 - i),
+                        "stop_reason": StopReason.BUDGET,
+                    }
+                )
+                store.reviews.add(review)
+    activity = state()["activity"]
+    assert activity["failed_runs"] == 1  # change_triggers; the digest ran well since
+    assert activity["failed_reviews"] == 1  # the other one; the first was reviewed well since

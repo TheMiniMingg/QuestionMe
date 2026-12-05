@@ -273,6 +273,46 @@ def _reads(settings: Settings, target: Target) -> tuple[list[str], list[str]]:
     return reads, sorted(set(hosts))
 
 
+def NO_TOPICS_NOTE() -> str:  # a function: read in the language of the moment
+    """Why a review would ask nothing about its subject: no exam is passed yet."""
+    return tr(
+        "No topic's exam is passed for your model yet, so this review can only ask about "
+        "context it is missing. Take the exams once first (`questionme exams run`, or Settings "
+        "in the Mac app)."
+    )
+
+
+def topics_standing(
+    store: Store, settings: Settings, scope: ReviewScope | None = None
+) -> tuple[list[Domain], list[Domain]]:
+    """The topics (domains) a review may question now, because every model it uses passed
+    their exams, and the ones still waiting for an exam, within ``scope`` and the settings'
+    own scope."""
+    from questionme.exams.standing import builtin_exams, on_for_all
+
+    merged = (scope or ReviewScope()).merged(settings.review.scope())
+    models = [(c.provider.value, c.model) for c in settings.review_models()]
+    exams = builtin_exams()
+    passed = on_for_all(store, models, exams, settings) if models else set()
+    in_scope = [d for d in exams if d not in merged.skip_domains]
+    if merged.domains:
+        in_scope = [d for d in in_scope if d in merged.domains]
+    return [d for d in in_scope if d in passed], [d for d in in_scope if d not in passed]
+
+
+def no_topics_note(
+    store: Store, settings: Settings, scope: ReviewScope | None = None
+) -> str | None:
+    """:func:`NO_TOPICS_NOTE` when a review would question no topic because no exam is
+    passed yet for a real model (the mock provider takes no exams), else ``None``."""
+    if settings.default_model is None or not any(
+        c.provider.value != "mock" for c in settings.review_models()
+    ):
+        return None
+    on, waiting = topics_standing(store, settings, scope)
+    return NO_TOPICS_NOTE() if not on and waiting else None
+
+
 def build_preview(
     store: Store,
     settings: Settings,
@@ -285,16 +325,9 @@ def build_preview(
 ) -> Preview:
     """What a review of ``target`` would do now, from the settings and the store (no model
     call, no connector read)."""
-    from questionme.exams.standing import builtin_exams, on_for_all
-
     merged = scope.merged(settings.review.scope())
     models = [(c.provider.value, c.model) for c in settings.review_models()]
-    exams = builtin_exams()
-    passed = on_for_all(store, models, exams, settings) if models else set()
-    in_scope = [d for d in exams if d not in merged.skip_domains]
-    if merged.domains:
-        in_scope = [d for d in in_scope if d in merged.domains]
-    on = [d for d in in_scope if d in passed]
+    on, waiting = topics_standing(store, settings, scope)
     low_q, high_q = DEPTH_QUESTION_RANGE[depth]
     if max_questions is not None:
         high_q = max_questions
@@ -311,6 +344,8 @@ def build_preview(
     notes: list[str] = []
     if month_cap is not None and cap <= 0:
         notes.append(tr("This month's spend cap is used up, so the review would stop at once."))
+    if not on and waiting and any(p != "mock" for p, _ in models):
+        notes.append(NO_TOPICS_NOTE())
     return Preview(
         target_name=target.short_name,
         locator=target.locator,
@@ -318,7 +353,7 @@ def build_preview(
         questions=(low_q, high_q),
         scope=merged,
         topics_on=on,
-        topics_waiting=len([d for d in in_scope if d not in passed]),
+        topics_waiting=len(waiting),
         reads=reads,
         sends_to=hosts,
         models=[f"{p} {m}" for p, m in models],

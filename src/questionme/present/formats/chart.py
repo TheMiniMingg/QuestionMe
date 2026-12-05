@@ -384,12 +384,14 @@ class ChartHandler(FormatHandler):
             if m.kind == "level" and m.y is not None:
                 if s.chart == "histogram":
                     ax.axvline(m.y, color=style.MARK, linewidth=2, linestyle="--")
+                    right_side = _axes_fraction(ax, m.y, None)[0] > 0.6
                     ax.annotate(
                         label,
                         xy=(m.y, 1),
                         xycoords=("data", "axes fraction"),
-                        xytext=(4, -12),
+                        xytext=(-4 if right_side else 4, -12),
                         textcoords="offset points",
+                        ha="right" if right_side else "left",
                         color=style.TEXT,
                         fontsize=9,
                         fontweight="bold",
@@ -419,11 +421,17 @@ class ChartHandler(FormatHandler):
                     zorder=5,
                 )
                 ax.scatter([px], [m.y], s=22, color=style.MARK, zorder=6)
+                # Near the right or top edge the callout goes the other way, so it stays
+                # inside the chart (check finding L6: a last-point callout ran past it).
+                fx, fy = _axes_fraction(ax, px, m.y)
+                left, below = fx > 0.6, fy > 0.85
                 ax.annotate(
                     label,
                     xy=(px, m.y),
-                    xytext=(10, 14),
+                    xytext=(-10 if left else 10, -16 if below else 14),
                     textcoords="offset points",
+                    ha="right" if left else "left",
+                    va="top" if below else "baseline",
                     color=style.TEXT,
                     fontsize=9,
                     fontweight="bold",
@@ -439,12 +447,14 @@ class ChartHandler(FormatHandler):
                 ax.axvspan(x0, x1, color=style.MARK_FILL, zorder=0)
                 ax.axvline(x0, color=style.MARK, linewidth=1)
                 ax.axvline(x1, color=style.MARK, linewidth=1)
+                right_side = _axes_fraction(ax, x0, None)[0] > 0.6
                 ax.annotate(
                     label,
-                    xy=(x0, 1),
+                    xy=(x1 if right_side else x0, 1),
                     xycoords=("data", "axes fraction"),
-                    xytext=(4, -12),
+                    xytext=(-4 if right_side else 4, -12),
                     textcoords="offset points",
+                    ha="right" if right_side else "left",
                     color=style.TEXT,
                     fontsize=9,
                     fontweight="bold",
@@ -505,3 +515,17 @@ def _zh_unpadded(label: str) -> str:
 
 
 register(ChartHandler())
+
+
+def _axes_fraction(ax: Any, x: Any, y: Any) -> tuple[float, float]:
+    """Where a data point sits in the chart, 0 to 1 across and up (0, 0 when unknown; ``y``
+    may be ``None`` for an x position only)."""
+    try:
+        ax.autoscale_view()
+        ylo, yhi = ax.get_ylim()
+        yv = ax.convert_yunits(y) if y is not None else (ylo + yhi) / 2
+        point = ax.transData.transform((ax.convert_xunits(x), yv))
+        fx, fy = ax.transAxes.inverted().transform(point)
+        return float(fx), float(fy)
+    except Exception:  # a picture never fails over where a label goes
+        return 0.0, 0.0

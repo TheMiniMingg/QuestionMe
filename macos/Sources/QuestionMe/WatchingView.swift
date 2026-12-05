@@ -24,6 +24,9 @@ struct WatchingView: View {
                         .controlSize(.large)
                 }
                 .padding(.vertical, 4)
+                if model.noTopicsYet {
+                    NoTopicsNote()
+                }
             }
             Section {
                 if targets.isEmpty {
@@ -86,9 +89,40 @@ struct WatchingView: View {
     }
 }
 
+/// Before anything is spent: a review now would ask only about missing context, because
+/// no topic's exam is passed yet. With the cost of the exams and a button for them.
+struct NoTopicsNote: View {
+    @EnvironmentObject var model: AppModel
+    var onExams: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(model.noTopicsNote)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(tr("Take the exams…")) {
+                if let onExams {
+                    // A sheet closes first: the question comes once it has gone.
+                    onExams()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.askToTakeExams() }
+                } else {
+                    model.askToTakeExams()
+                }
+            }
+            .disabled(model.busy != nil)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.12)))
+    }
+}
+
 struct TargetRow: View {
     @EnvironmentObject var model: AppModel
     let target: AppState.Target
+    @State private var confirmReview = false
+    @State private var showOptions = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -127,9 +161,16 @@ struct TargetRow: View {
                     Text(tr("Reviewing…")).font(.callout).foregroundStyle(.secondary)
                 }
             } else {
-                Button(tr("Review now")) { model.reviewNow(target.locator) }
+                Button(tr("Review now")) {
+                    if model.noTopicsYet { confirmReview = true } else { model.reviewNow(target.locator) }
+                }
+                .disabled(model.busy != nil)
+                .help(reviewHelp)
+            }
+            if target.watch != nil {
+                Button(tr("Options…")) { showOptions = true }
                     .disabled(model.busy != nil)
-                    .help(reviewHelp)
+                    .help(tr("Which reviews it gets, and how often at most"))
             }
             Button(target.watch == nil ? tr("Watch") : tr("Stop watching")) {
                 Task {
@@ -139,6 +180,18 @@ struct TargetRow: View {
             .disabled(model.busy != nil)
         }
         .padding(.vertical, 3)
+        .confirmationDialog(tr("Review it before any exam is passed?"), isPresented: $confirmReview) {
+            Button(tr("Take the exams…")) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { model.askToTakeExams() }
+            }
+            Button(tr("Review anyway")) { model.reviewNow(target.locator) }
+            Button(tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(model.noTopicsNote)
+        }
+        .sheet(isPresented: $showOptions) {
+            WatchOptionsSheet(target: target).environmentObject(model).environment(\.locale, model.lang.locale)
+        }
     }
 
     private var reviewing: Bool { target.running || model.reviewsStarting.contains(target.locator) }
@@ -200,6 +253,9 @@ struct TargetRow: View {
             case (false, true): parts.append(tr("Watched: Saturdays"))
             case (false, false): parts.append(tr("Watched"))
             }
+            if watch.changes, let hours = watch.minHours, hours != 4 {
+                parts.append(WatchOptionsSheet.hoursText(hours))
+            }
         } else {
             parts.append(tr("Not watched"))
         }
@@ -216,6 +272,80 @@ struct TargetRow: View {
             }
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// A watched row's options (`questionme watch --changes/--weekly/--min-hours`): which
+/// reviews it gets, and at most how often its changes start one.
+struct WatchOptionsSheet: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let target: AppState.Target
+    @State private var changes = true
+    @State private var weekly = true
+    @State private var hours: Double = 4
+    @State private var saving = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr("Watch options")).font(.title3.weight(.semibold))
+            Text(verbatim: target.name).foregroundStyle(.secondary)
+            Form {
+                Toggle(isOn: $changes) {
+                    Text(tr("A quick review when it changes"))
+                }
+                Picker(tr("How often"), selection: $hours) {
+                    ForEach(choices, id: \.self) { h in Text(Self.hoursText(h)).tag(h) }
+                }
+                .disabled(!changes)
+                Toggle(isOn: $weekly) {
+                    Text(tr("In the deeper review on Saturdays"))
+                }
+            }
+            .formStyle(.grouped)
+            if !changes && !weekly {
+                Text(tr("Turn on at least one, or use Stop watching."))
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            HStack {
+                Spacer()
+                if saving { ProgressView().controlSize(.small) }
+                Button(tr("Cancel")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(tr("Save")) {
+                    Task {
+                        saving = true
+                        let saved = await model.setWatch(target, changes: changes, weekly: weekly, minHours: hours)
+                        saving = false
+                        if saved { dismiss() }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || (!changes && !weekly))
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+        .onAppear {
+            changes = target.watch?.changes ?? true
+            weekly = target.watch?.weekly ?? true
+            hours = target.watch?.minHours ?? 4
+        }
+    }
+
+    /// The usual choices, plus this row's own value if it is another.
+    private var choices: [Double] {
+        WatchHours.choices.contains(hours) ? WatchHours.choices : (WatchHours.choices + [hours]).sorted()
+    }
+
+    static func hoursText(_ hours: Double) -> String {
+        if hours == 168 { return tr("at most one review a week") }
+        if hours >= 24, hours.truncatingRemainder(dividingBy: 24) == 0 {
+            let days = Int(hours / 24)
+            return days == 1 ? tr("at most one review a day") : tr("at most one review every {count} days", ["count": String(days)])
+        }
+        if hours == 1 { return tr("at most one review an hour") }
+        return tr("at most one review every {count} hours", ["count": WatchHours.argument(hours)])
     }
 }
 
@@ -262,9 +392,27 @@ struct AddSheet: View {
                         Button(tr("Choose…")) { chooseFolder() }
                     }
                 case .github:
-                    TextField(tr("Repository"), text: $address, prompt: Text(verbatim: "owner/repo"))
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField(tr("Repository"), text: $address, prompt: Text(verbatim: "owner/repo"))
+                        HStack(spacing: 4) {
+                            Text(tr("A private repository needs a GitHub token."))
+                            Button(tr("Add one in Settings")) {
+                                dismiss()
+                                model.section = .settings
+                                model.settingsPart = "keys"
+                            }
+                            .buttonStyle(.link)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
                 case .web:
-                    TextField(tr("Address"), text: $address, prompt: Text(verbatim: "https://…"))
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField(tr("Address"), text: $address, prompt: Text(verbatim: "https://…"))
+                        Text(tr("QuestionMe may then read any page on that site, never anything else."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 TextField(
                     tr("What should it focus on? (optional)"), text: $intent,
@@ -283,6 +431,9 @@ struct AddSheet: View {
             .formStyle(.grouped)
             .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
             .frame(minHeight: 260)
+            if reviewNow && model.noTopicsYet {
+                NoTopicsNote(onExams: { dismiss() })
+            }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)

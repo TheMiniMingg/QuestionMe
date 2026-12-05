@@ -31,12 +31,23 @@ final class AppModel: ObservableObject {
     }
 
     @Published var phase: Phase = .starting
-    @Published var section: Section = .questions
+    @Published var section: Section = .questions {
+        didSet {
+            // Back on Questions after something changed meanwhile: show it now.
+            if section == .questions, oldValue != .questions, pageStale { refreshPage() }
+        }
+    }
     /// Settings scrolls to this part (a `SettingsPart` or a group id) when it is set, then
     /// it is cleared.
     @Published var settingsPart: String?
     /// The window to add something and review it is open.
     @Published var showAdd = false
+    /// Asks, with what they cost, whether to take the exams now (a page's or the Watching
+    /// page's "Take the exams…").
+    @Published var askExams = false
+    /// QuestionMe on this Mac is newer than this app (updated in Terminal): Reinstall would
+    /// move it back, so the app offers the download instead.
+    @Published var installedNewer: String?
     /// Targets (by locator) whose review this app started and the report does not show yet.
     @Published var reviewsStarting: Set<String> = []
     /// The short report (waiting questions, pause, spend), refreshed every minute.
@@ -123,6 +134,7 @@ final class AppModel: ObservableObject {
             need = .newerThanApp(found.description)
         }
         if case .newerThanApp(let version) = need {
+            installedNewer = version
             phase = .failed(tr(
                 "QuestionMe {version} on this Mac is newer than this app. Download the newest app from the QuestionMe releases page.",
                 ["version": version]
@@ -150,11 +162,17 @@ final class AppModel: ObservableObject {
         }
         apply(report)
         if let error = report.error {
-            phase = .failed(error)
+            // Its own words are in English (the report is for programs): say in the app's
+            // language what happened first.
+            phase = .failed(tr("QuestionMe could not read its settings or data. What it said:") + "\n\n" + error)
             return
         }
         phase = report.isConfigured ? .ready : .setup
+        installedNewer = nil
         startTimer()
+        // The full report too: whether any topic is on yet (the warning before a review
+        // that could ask nothing), and the exams' cost.
+        if report.isConfigured { Task { await refresh(full: true) } }
         // Start the questions page now: its first start on a new Mac can take a while, and
         // during setup that happens while you type.
         if let command { page.start(command: command, environment: runner.environment) }
@@ -185,7 +203,17 @@ final class AppModel: ObservableObject {
 
     /// Reads the report every minute, and every 10 seconds while something is at work, so
     /// the light changes soon after a review starts or ends.
+    private var activation: NSObjectProtocol?
+
     private func startTimer() {
+        if activation == nil {
+            // Back from another app (where you may have answered in Claude or Terminal).
+            activation = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { _ in
+                Task { @MainActor in await AppModel.shared.refresh() }
+            }
+        }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
             Task { @MainActor in
@@ -213,11 +241,15 @@ final class AppModel: ObservableObject {
         return AppState.decode(result.output)
     }
 
-    func refresh(full: Bool = false) async {
+    func refresh(full: Bool = false, pageJustLoaded: Bool = false) async {
         guard !isDemo, let report = await readState(full: full) else { return }
         lastRefresh = Date()
+        let examsEnded = state?.examsRunning == true && report.examsRunning != true
         apply(report)
         if full { details = report }
+        noticeChanges(report, pageJustLoaded: pageJustLoaded)
+        // Exams just finished: their topics are on now, so read the full report again.
+        if examsEnded && !full { Task { await refresh(full: true) } }
         // A review the report shows (at work, or finished since) is no longer "starting".
         if !reviewsStarting.isEmpty, let targets = report.targets {
             for target in targets where target.running || startedAfterClick(target) {
@@ -227,6 +259,49 @@ final class AppModel: ObservableObject {
     }
 
     private var clicked: [String: Date] = [:]
+
+    // MARK: - Keeping the questions page current
+
+    /// What the page shows, in short: open questions, answers to confirm, and each
+    /// target's last review. When it changes, the page is out of date.
+    private var pageSignature: String?
+    /// Something changed while the page was not in view: it reloads when shown.
+    private(set) var pageStale = false
+
+    static func signature(_ report: AppState) -> String {
+        let reviews = (report.targets ?? []).map { t in
+            "\(t.id):\(t.lastReview?.id ?? "-"):\(t.lastReview?.status ?? "-"):\(t.openQuestions)"
+        }
+        return ([String(report.openQuestions), String(report.waiting?.proposals ?? 0)] + reviews)
+            .joined(separator: "|")
+    }
+
+    private func noticeChanges(_ report: AppState, pageJustLoaded: Bool) {
+        let now = Self.signature(report)
+        defer { pageSignature = now }
+        // The page itself just changed it (you answered there): it shows it already.
+        guard !pageJustLoaded, let before = pageSignature, before != now else { return }
+        if section == .questions, NSApp?.isActive ?? true {
+            refreshPage()
+        } else {
+            pageStale = true
+        }
+    }
+
+    /// Reloads the page unless you are typing in it (`PageWebView` checks).
+    func refreshPage() {
+        pageStale = false
+        page.freshToken += 1
+    }
+
+    /// You were typing on the page when it was due to reload: it waits until shown again.
+    func pageBusy() { pageStale = true }
+
+    /// The page finished loading after a click there (an answer, Accept...): the badge and
+    /// the menu bar follow at once instead of at the next minute.
+    func pageLoaded() {
+        Task { await refresh(pageJustLoaded: true) }
+    }
 
     private func startedAfterClick(_ target: AppState.Target) -> Bool {
         guard let when = clicked[target.locator], let last = target.lastReview,
@@ -291,6 +366,42 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Stops the exams at work (`questionme exams stop`); finished ones keep their results.
+    func stopExams() async {
+        examsLaunched = nil
+        await run(CLI.examsStop, title: tr("Stop the exams"))
+    }
+
+    /// No topic is on for the review model yet, so a review could only ask about context
+    /// it is missing (until the exams are taken, or published results cover the model).
+    var noTopicsYet: Bool { (details?.exams?.noTopicsYet ?? false) && !examsRunning }
+
+    /// Shows the question "Take the exams now, about $…?" (see `askExams`).
+    func askToTakeExams() {
+        guard (details?.exams?.questionsToTake ?? 0) > 0, !examsRunning else {
+            showSettings(.model)
+            return
+        }
+        askExams = true
+    }
+
+    var examsQuestion: String {
+        let exams = details?.exams
+        let count = String(exams?.questionsToTake ?? 0)
+        if let cost = exams?.estimatedUsd {
+            return tr("Take {count} exam questions now, about ${cost}?", ["count": count, "cost": cost])
+        }
+        return tr("Take {count} exam questions now?", ["count": count])
+    }
+
+    /// Why a review now would ask little, and what fixes it, with the cost.
+    var noTopicsNote: String {
+        if let cost = details?.exams?.estimatedUsd {
+            return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing. The exams fix that once, for about ${cost}.", ["cost": cost])
+        }
+        return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing. The exams fix that once.")
+    }
+
     // MARK: - Reviews and what is watched
 
     /// Starts `questionme review <locator> --yes` in the background (it can take minutes),
@@ -341,6 +452,16 @@ final class AppModel: ObservableObject {
         await run(CLI.watch(target.locator), title: tr("Watch it"), full: false)
     }
 
+    /// A watched row's Options…: which reviews it gets, and how often at most.
+    @discardableResult
+    func setWatch(_ target: AppState.Target, changes: Bool, weekly: Bool, minHours: Double) async -> Bool {
+        let result = await run(
+            CLI.watch(target.locator, changes: changes, weekly: weekly, minHours: minHours),
+            title: tr("Watch options"), full: false
+        )
+        return result.succeeded
+    }
+
     /// The `locator` from `app-allow`'s JSON.
     static func locator(in output: String) -> String? {
         json(in: output)?["locator"] as? String
@@ -367,6 +488,7 @@ final class AppModel: ObservableObject {
         case .review: showAdd = true
         case .watching: section = .watching
         case .settings: showSettings()
+        case .exams: askToTakeExams()
         }
     }
 
@@ -483,9 +605,17 @@ final class AppModel: ObservableObject {
     /// switches every window (`languageChanged`).
     func setLanguage(_ new: Lang) async {
         guard new != lang else { return }
-        if state?.isConfigured == true {  // during setup, setup saves it
-            let result = await run(CLI.setLanguage(new.rawValue), title: tr("Change the language"))
-            guard result.succeeded else { return }
+        if state?.isConfigured == true, let runner, let command {  // during setup, setup saves it
+            busy = tr("Change the language")
+            let result = await runner.run(command, CLI.setLanguage(new.rawValue))
+            busy = nil
+            guard result.succeeded else {
+                lastTitle = tr("Change the language")
+                lastResult = result
+                return
+            }
+            // Every window switches now; the report (and the words it carries) follows.
+            Task { await refresh(full: true) }
         }
         lang = new
         lastTitle = tr("Change the language")
@@ -545,8 +675,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Whether Reinstall would move a newer QuestionMe (updated in Terminal) back to this
+    /// app's version: then the app offers its own download instead.
+    var reinstallWouldDowngrade: Bool {
+        if installedNewer != nil { return true }
+        guard let facts, let text = state?.version, let installed = Version(text) else { return false }
+        return facts.engineVersion < installed
+    }
+
     func reinstall() async {
         guard let facts, let runner else { return }
+        if reinstallWouldDowngrade {
+            lastTitle = tr("Reinstall QuestionMe")
+            lastResult = CommandResult(status: -1, output: tr(
+                "QuestionMe {version} on this Mac is newer than this app, so reinstalling would move it back. Download the newest app instead.",
+                ["version": installedNewer ?? state?.version ?? "?"]
+            ))
+            return
+        }
         busy = tr("Reinstalling QuestionMe")
         installLines = []
         let result = await Installer.install(facts, runner: runner, onLine: lineCollector(\.installLines))
@@ -643,7 +789,7 @@ final class AppModel: ObservableObject {
 
     /// The light's button, if it has one.
     enum StatusAction {
-        case start, restart, resume, raiseLimit, seeFailures
+        case start, restart, resume, raiseLimit, seeFailures, stopExams
 
         var title: String {
             switch self {
@@ -652,6 +798,7 @@ final class AppModel: ObservableObject {
             case .resume: return tr("Resume")
             case .raiseLimit: return tr("Raise the limit")
             case .seeFailures: return tr("See what failed")
+            case .stopExams: return tr("Stop the exams")
             }
         }
     }
@@ -664,6 +811,7 @@ final class AppModel: ObservableObject {
         case .paused: return .resume
         case .capped: return .raiseLimit
         case .attention: return .seeFailures
+        case .exams: return state?.examsRunning == true ? .stopExams : nil
         default: return nil
         }
     }
@@ -676,6 +824,7 @@ final class AppModel: ObservableObject {
         case .seeFailures:
             showSettings(.health)
             await showHealth(runs: true)
+        case .stopExams: await stopExams()
         }
     }
 

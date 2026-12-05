@@ -25,8 +25,8 @@ from questionme.interfaces.cli.commands import json_in_english
 
 app = typer.Typer(
     help=(
-        "Language, theme, font, text size and spacing (also on the web page's Settings), "
-        "and the review preview and what reviews leave out."
+        "Language, look, the review preview and what reviews leave out.\n\n"
+        "Language, theme, font, text size and spacing are also on the web page's Settings."
     ),
     no_args_is_help=False,
     invoke_without_command=True,

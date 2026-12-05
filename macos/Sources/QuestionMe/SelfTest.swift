@@ -173,6 +173,12 @@ enum SelfTest {
         try await checkWatching(command: command, runner: runner, run: run, state: { try await state() })
         try await checkSettings(command: command, runner: runner, run: run)
 
+        // The light's Stop the exams, with none running: it says so and changes nothing.
+        let stopped = try await run(CLI.examsStop)
+        try check(stopped.output.contains("No exams are running"), "Stop the exams with none running", stopped.output)
+        // The mock model takes no exams: no warning that a review could ask nothing.
+        try check(report.exams?.noTopicsYet != true, "no exam warning for the mock model", "\(String(describing: report.exams))")
+
         // The exams start in the background, writing to a log.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("qm-selftest-\(getpid()).log")
         try runner.launchDetached(command, ["--version"], logFile: log)
@@ -214,6 +220,13 @@ enum SelfTest {
         var target = report.targets?.first { $0.locator == locator }
         try check(target?.watch?.changes == true, "the folder is watched", "\(report.targets ?? [])")
         try check(report.watchedCount == 1, "the sidebar counts one watched thing")
+        // The row's Options…: Saturdays only, then back, with at most one review in 12 hours.
+        _ = try await run(CLI.watch(locator, changes: false, weekly: true, minHours: 12), nil)
+        report = try await state()
+        target = report.targets?.first { $0.locator == locator }
+        try check(target?.watch?.changes == false && target?.watch?.weekly == true, "Options… keeps it for Saturdays only")
+        try check(target?.watch?.minHours == 12, "Options… saves at most one review in 12 hours")
+        _ = try await run(CLI.watch(locator, changes: true, weekly: true, minHours: 4), nil)
         _ = try await run(CLI.review(locator, intent: "check the tax rate"), nil)
         report = try await state()
         target = report.targets?.first { $0.locator == locator }
@@ -257,6 +270,12 @@ enum SelfTest {
         try check(quiet?.current == .string("23:00"), "quiet hours start at 23:00")
         let sent = try await run(["app-notify-test"], nil)
         try check(object(in: sent.output)["sent"] as? Bool == true, "a test notification is sent while they are on", sent.output)
+
+        // A negative number is a value, not an option (`app-set -- key -30`).
+        _ = try await run(CLI.appSet("postmortem.log_problem_loss_pct", "-30"), nil)
+        found = try await catalog()
+        let loss = found.groups.flatMap(\.items).first { $0.key == "postmortem.log_problem_loss_pct" }
+        try check(loss?.current == .number(-30), "a negative value is saved", "\(String(describing: loss?.current))")
 
         let refused = await runner.run(command, CLI.appSet("digest.max_questions", "99"))
         try check(refused.status == 2 && object(in: refused.output)["error"] != nil, "a value out of range is refused", refused.output)
