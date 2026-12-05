@@ -121,3 +121,58 @@ Round 2 findings:
 On a real Mac the first notification may need permission: macOS lists QuestionMe's notices
 under Script Editor (or terminal-notifier) in System Settings, Notifications. The temporary
 workflow step that printed the pictures into the CI log was removed before merging.
+
+## The independent check of 0.4.0 (main 0786b16): fixes and 2 rounds
+
+A read-only check of main after the redesign found 3 High, 9 Medium and 13 Low issues
+across the app, the web page, the CLI and MCP server, the installer and the docs. All 25
+were fixed in one pull request (exams, their generators and calculations were left alone:
+any change there forces a paid retake):
+
+- **H1** A review before any exam passed could only ask about missing context, and nothing
+  said so. The review preview, `review --yes`, the empty questions page, Watching and the
+  Review something sheet now say it, with what the exams cost once and **Take the exams…**,
+  which still asks first. **Review now** asks too (**Review anyway**).
+- **H2** The Questions page reloads when new questions arrive or an answer is given in
+  Claude or the terminal (never while you type), and the badge follows an answer at once
+  (also L10).
+- **H3** The README says the download is the 0.3.0 app until 0.4.0 is released.
+- **M1** `app-set` takes negative numbers. **M2** Reinstall never moves a newer QuestionMe
+  back; the app offers **Download** instead. **M3** A failure fixed by a later good run no
+  longer keeps the light red for a day. **M4** The README says what a notification click
+  does with and without terminal-notifier. **M5** `questionme allow <target>` is public;
+  `review`, `watch` and MCP `review_target` name it when a target is not allowed (also
+  L12: it refuses missing folders and host names without a dot). **M6** A watched row has
+  **Options…** (changes, Saturdays, how often). **M7** `questionme exams stop` and **Stop
+  the exams** on the light and in Settings. **M8** The page's **Problems and learning** logs
+  problems, links them, and approves or rejects the learning report's proposals. **M9** The
+  language switches as soon as it is saved; `app-state --full` reads the packs once.
+- **Low** The MCP server reports QuestionMe's version; docs name the app's buttons; help
+  is grouped (Start here first) without stray breaks; "where to look" prints a path once;
+  English check titles are left off the Chinese page, and calculation ids are only a
+  tooltip; chart callouts near an edge turn inward; setup's key hint names the Anthropic
+  console; the app finds a `questionme` on PATH; the install screen names its step, and the
+  failure screen says what happened, in the app's language; the GitHub tab says a private
+  repository needs a token.
+
+### Round 1: a fresh read of the whole change
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | `exams stop` reads the run's command line with `ps`, which cuts it at the terminal width: with a long home folder "exams" fell off the end, so a real run was taken for another program and not stopped. | Medium | `ps -ww` (no width limit); the run must name both "questionme" and "exams". A test covers it. |
+| 2 | A run stopped part way said "Spent $0.00": its cost was added only when a model's exams all finished. | Low | Added in a `finally`, so the stopped line shows what the calls cost (test). |
+| 3 | The install screen went back to "Installing QuestionMe…" after the install finished, on install.sh's setup and PATH notes. | Low | Only install lines name a step; later notes keep "Installed." (unit test). |
+| 4 | Settings' "Take the exams?" question lacked the one-time-cost note the other one has. | Low | Same note in both. |
+
+### Round 2: the new screens in both languages, and the new page flows
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | An approved learning change that waits for its exams could only be applied with `questionme learning apply`, so an app-only user could approve it but never apply it. | Medium | The page lists approved changes waiting for their exams, with **Apply the ones whose exams passed**. |
+| 2 | Approving on the page with no model set said "Could not save it", though the approval was saved. | Medium | Approving and applying are reported apart: it says it is approved and waits for its exams. |
+| 3 | `questionme allow` suggested `questionme review file:/…` (or `github:…`) instead of the target as typed. | Low | It repeats what you typed. |
+| 4 | Watch options read "At most: at most one review every 12 hours" (in Chinese too). | Low | The picker is "How often". |
+| 5 | Checked by picture: Watching and Review something with the no-exams note (English and Chinese), Watch options, every light including **Stop the exams**, the install screen with a step, and the Chinese failure screen. | None | |
+
+The temporary workflow step that printed the pictures into the CI log was removed before
+merging.
