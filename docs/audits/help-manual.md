@@ -26,3 +26,19 @@ compile and layout problems, and CI's Mac build was read.
 | 4 | On the web page a search shows only the matching sections, so a link to another section led nowhere. | Low | During a search, section links open the whole manual at that section. |
 | 5 | The Swift and Python readers of the manual were only compared by eye: a difference (a space where Chinese takes none, an item's continuation line) would show the app a different text than the page. | Medium | `gen_help.py` also writes how the Python reader reads each manual (each block's kind and text length); the app's tests read it with the Swift reader and compare. Swift tests also cover links, search, how a line is drawn (a section link stays `#id`, E*TRADE keeps its star), joins, add-ons and tables. |
 | 6 | Checked: every command and option the manual names exists (a test walks the real command tree, nested groups too); both languages have the same sections in the same shape and the same commands; every in-app link names a real part; labels, shortcuts, light states, job times, limits, costs, answers, labels and severities match the code; no Mingstreet words; no exam file changed. | None | |
+
+## Round 2: does it read well in both languages, and look right?
+
+The Chinese manual was read in full against the English one and the app's own Chinese
+labels (ZH.swift, the settings catalog's Chinese); the web page's HTML was read; CI drew the
+Help window at three sizes in light and dark (every part in reach), the language round trip
+(English, Chinese, English again: identical), the manual's pages in both languages, the
+search and the window shown before setup, and those pictures were looked at.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | Before setup (Help in its own window), links into the window ("Settings › Spending") looked like links but did nothing: the window has no Settings yet. | Low | Before setup they are plain text; section links and web links still work. |
+| 2 | The introduction says "pick a section under Contents", but the web page's list of sections had no "Contents" label. | Low | Labelled (目录 in Chinese). |
+| 3 | The English said a fifth of a review's budget is kept for writing its questions; the code keeps a fifth of the money and of the time (the Chinese already said both). | Low | "a fifth of its money and time". |
+| 4 | Scan's line at the bottom now also warns when picks would go over the daily limit of scheduled reviews or what is left of the monthly limit (Scan's own audit); the manual did not say so. | Low | Added, in both languages. |
+| 5 | Checked: Chinese labels match the app's (问题, 关注, 设置, 帮助, 评审内容…, every Settings part, Webull's fields), house terms (评审, 结论, 晨报, 能力测验, 事件, 花费上限; 问题 only for questions), tables wrap inside their columns in both languages, long commands wrap, the sheet's Done button, search results, and that an add-on's text can only link to sections and web pages (file: and other schemes do nothing) and is escaped on the web page. | None | |
