@@ -778,3 +778,16 @@ def test_the_closed_day_warning_works_inside_the_sandbox() -> None:
     warnings = (out.outputs or {}).get("warnings") or []
     assert isinstance(warnings, list)
     assert any("not a trading day (Saturday)" in str(w) for w in warnings)
+
+
+def test_a_checks_answer_is_the_facts_its_finding_and_question_show() -> None:
+    from questionme.packs.loader import builtin_pack_dirs
+    from questionme.review.engine import _shown_facts
+    from questionme.review.packs import PackIndex
+
+    shown = _shown_facts(PackIndex(load_packs(builtin_pack_dirs())))
+    runway = shown("FIN-FA-009")
+    assert "months_of_runway" in runway
+    assert "holding_horizon_months" in runway
+    assert len(runway) == len(set(runway))
+    assert shown("NO-SUCH-CHECK") == ()
