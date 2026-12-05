@@ -3851,4 +3851,34 @@ MESSAGES: dict[str, str] = {
     "Program (Webull)": "程序（Webull）",
     "Plans file": "计划文件",
     "Options (name=value)": "选项（名称=值）",
+    # The Mac app's Settings page: keys and tokens (app_settings.py, app-secret)
+    "Keys and tokens": "密钥和令牌",
+    "Optional keys for data sources, private GitHub repositories, MCP servers and trade "
+    "sources. Each is kept in your keychain, never in a file, and never shown again. A key set "
+    "in an environment variable is used first.": (
+        "数据源、私有 GitHub 仓库、MCP 服务器和交易来源的可选密钥。每个都保存在你的钥匙串里，"
+        "从不写进文件，保存后也不会再显示。设置在环境变量里的密钥优先使用。"
+    ),
+    "Adds metadata, search and past vintages. Free from fred.stlouisfed.org.": (
+        "增加元数据、搜索和历史版本。可在 fred.stlouisfed.org 免费申请。"
+    ),
+    "A higher daily limit. Free from data.bls.gov.": (
+        "提高每日查询上限。可在 data.bls.gov 免费申请。"
+    ),
+    "BEA's own tables (FRED mirrors the main ones without it). Free from apps.bea.gov.": (
+        "BEA 自己的数据表（没有它，FRED 也有主要表格的镜像）。可在 apps.bea.gov 免费申请。"
+    ),
+    "FINRA's query API. The public short-volume and short-interest files need none.": (
+        "FINRA 的查询 API。公开的卖空成交量和空头持仓文件不需要它。"
+    ),
+    "GitHub token": "GitHub 令牌",
+    "Only for private repositories: a fine-grained token that can only read contents.": (
+        "只有私有仓库才需要：一个只能读取内容的细粒度令牌。"
+    ),
+    "Used for GitHub repositories.": "用于 GitHub 仓库。",
+    "Used by the MCP server {name}.": "供 MCP 服务器 {name} 使用。",
+    "Used by the trade source {name}.": "供交易来源 {name} 使用。",
+    "A key goes in on standard input (app-secret), never as an argument.": (
+        "密钥只通过标准输入（app-secret）传入，从不作为参数。"
+    ),
 }

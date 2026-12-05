@@ -10,6 +10,9 @@ public enum Lang: String, CaseIterable, Sendable, Identifiable {
     /// The name shown in the language picker, in its own language.
     public var name: String { self == .en ? "English" : "简体中文" }
 
+    /// For dates, numbers and the system's own words in controls.
+    public var locale: Locale { Locale(identifier: self == .zhCN ? "zh_CN" : "en_US") }
+
     public init?(code: String?) {
         guard let code else { return nil }
         let c = code.replacingOccurrences(of: "_", with: "-").lowercased()

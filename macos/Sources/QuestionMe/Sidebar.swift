@@ -11,19 +11,24 @@ struct AppWindow: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
+                // A new language draws it again from scratch, so no word stays behind.
+                .id(model.lang)
                 .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 320)
         } detail: {
             ZStack {
                 // The page stays loaded while another part is shown, so going back is instant.
+                // It reloads itself in a new language (`reloadToken`).
                 QuestionsPage(page: model.page)
                     .opacity(model.section == .questions ? 1 : 0)
                     .allowsHitTesting(model.section == .questions)
                     .accessibilityHidden(model.section != .questions)
                 if model.section == .watching {
                     WatchingView().background(Color(nsColor: .windowBackgroundColor))
+                        .id(model.lang)
                 }
                 if model.section == .settings {
                     SettingsPage().background(Color(nsColor: .windowBackgroundColor))
+                        .id(model.lang)
                 }
             }
             .navigationTitle(title)
@@ -31,7 +36,7 @@ struct AppWindow: View {
         }
         .modifier(NoSidebarToggle())
         .sheet(isPresented: $model.showAdd) {
-            AddSheet().environmentObject(model)
+            AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
         }
         .onChange(of: columns) { _ in columns = .all }
     }

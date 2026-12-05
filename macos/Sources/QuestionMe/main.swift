@@ -16,8 +16,8 @@ if arguments.contains("--self-test") {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     Task { @MainActor in
-        await Snapshots.run(to: folder)
-        exit(0)
+        let ok = await Snapshots.run(to: folder)
+        exit(ok ? 0 : 1)
     }
     app.run()
 } else {

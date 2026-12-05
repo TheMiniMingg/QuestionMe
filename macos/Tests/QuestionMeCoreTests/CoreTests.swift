@@ -237,6 +237,33 @@ final class LanguageTests: XCTestCase {
         L10n.lang = .en
         XCTAssertEqual(tr("{count} questions waiting", ["count": "3"]), "3 questions waiting")
     }
+
+    /// English, Chinese, English again: every word the app has comes back in English, and
+    /// every one has Chinese in between.
+    func testEveryWordSwitchesBothWays() {
+        defer { L10n.lang = .en }
+        let han = try! NSRegularExpression(pattern: "[\\u4e00-\\u9fff]")
+        func chinese(_ text: String) -> Bool {
+            han.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
+        for (key, _) in ZH {
+            L10n.lang = .en
+            let first = tr(key)
+            L10n.lang = .zhCN
+            let middle = tr(key)
+            L10n.lang = .en
+            let again = tr(key)
+            XCTAssertEqual(first, again, key)
+            XCTAssertEqual(again, key, key)
+            XCTAssertTrue(chinese(middle) || key == middle, key)
+            XCTAssertFalse(chinese(again) && !chinese(key), key)
+        }
+    }
+
+    func testLocaleFollowsTheLanguage() {
+        XCTAssertEqual(Lang.zhCN.locale.identifier, "zh_CN")
+        XCTAssertEqual(Lang.en.locale.identifier, "en_US")
+    }
 }
 
 final class ExternalLinkTests: XCTestCase {

@@ -373,3 +373,84 @@ def test_the_test_notification_goes_the_way_background_work_sends(monkeypatch) -
     assert json.loads(out.output) == {"sent": True, "via": "osascript"}
     assert sent
     assert sent[0][0] == "QuestionMe"
+
+
+# --------------------------------------------------------------------------------------
+# Keys and tokens
+# --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def ring(monkeypatch: pytest.MonkeyPatch):
+    from questionme.config.secrets import SecretStore
+
+    from fakes import MemoryKeyring
+
+    memory = MemoryKeyring()
+    for name in ("GITHUB_TOKEN", "QUESTIONME_GITHUB_TOKEN", "FRED_API_KEY", "MY_MCP_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(
+        app_settings,
+        "_secret_store",
+        lambda: SecretStore(keyring_backend=memory, use_keyring=True),
+    )
+    return memory
+
+
+def test_keys_lists_data_keys_and_the_ones_your_settings_name(ring) -> None:
+    s = load_settings()
+    s.connectors = {
+        "mcp_servers": [
+            {
+                "name": "files",
+                "transport": "stdio",
+                "command": "srv",
+                "env_secrets": {"API_KEY": "MY_MCP_KEY"},
+            }
+        ]
+    }
+    from questionme.config.settings import save_settings
+
+    save_settings(s)
+    group = next(g for g in report()["groups"] if g["id"] == "keys")
+    keys = [i["key"] for i in group["items"]]
+    assert keys[:6] == [
+        "secret.fred_api_key",
+        "secret.bls_api_key",
+        "secret.bea_api_key",
+        "secret.finra_client_id",
+        "secret.finra_client_secret",
+        "secret.github_token",
+    ]
+    assert "secret.MY_MCP_KEY" in keys
+    # Never the model's key or a sign-in: those have their own places.
+    assert not any("anthropic" in k or "mingstreet" in k for k in keys)
+    mine = next(i for i in group["items"] if i["key"] == "secret.MY_MCP_KEY")
+    assert mine["value"] == {"stored": False, "source": None, "env_var": None}
+    assert "files" in mine["help"]
+
+
+def test_a_key_goes_in_on_standard_input_and_out_with_an_empty_one(ring) -> None:
+    out = runner.invoke(build_app(plugins=False), ["app-secret", "fred_api_key"], input="abc123\n")
+    assert out.exit_code == 0, out.output
+    assert json.loads(out.output) == {"key": "secret.fred_api_key", "saved": True}
+    assert ring.data[("questionme", "fred_api_key")] == "abc123"
+    assert items()["secret.fred_api_key"]["value"] == {
+        "stored": True,
+        "source": "keychain",
+        "env_var": None,
+    }
+    assert "abc123" not in json.dumps(report())  # never shown again
+    out = runner.invoke(build_app(plugins=False), ["app-secret", "fred_api_key"], input="")
+    assert json.loads(out.output) == {"key": "secret.fred_api_key", "deleted": True}
+    assert ("questionme", "fred_api_key") not in ring.data
+
+
+def test_keys_are_never_arguments_and_only_listed_ones_are_written(ring) -> None:
+    data = cli("app-set", "secret.fred_api_key", "abc123")
+    assert data.exit_code == 2
+    assert "standard input" in json.loads(data.output)["error"]
+    for name in ("anthropic_api_key", "mingstreet_token", "anything"):
+        out = runner.invoke(build_app(plugins=False), ["app-secret", name], input="x\n")
+        assert out.exit_code == 2, name
+    assert ring.data == {}

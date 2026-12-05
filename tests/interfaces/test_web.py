@@ -4,6 +4,7 @@ form token on every response, no scripts, and responses saved as the user's own.
 from __future__ import annotations
 
 import http.client
+import re
 import threading
 from collections.abc import Iterator
 from urllib.parse import urlencode, urlsplit
@@ -395,3 +396,36 @@ def test_the_browser_settings_page_points_to_the_other_settings(server) -> None:
     _, _, page = client.request("GET", "/settings")
     assert "<code>questionme caps</code>" in page
     assert "questionme-app://" not in page
+
+
+_CJK = re.compile("[　-〿一-鿿＀-￯]")
+
+
+@pytest.mark.parametrize("headers", [{}, APP_UA], ids=["browser", "mac-app"])
+def test_every_word_switches_language_both_ways(server, headers) -> None:
+    """English, then Chinese, then English again (the app's Settings saves the language and
+    reloads the page): the last page has no Chinese left, and the middle one is Chinese."""
+    from questionme.config.display import load_display, save_display
+
+    client, _, url = server
+    client.login(url)
+
+    def pages() -> str:
+        return "".join(client.request("GET", p, headers=headers)[2] for p in ("/", "/reviews"))
+
+    def switch(code: str) -> None:
+        save_display(load_display().model_copy(update={"language": code}))
+
+    first = pages()
+    switch("zh-CN")
+    chinese = pages()
+    switch("en")
+    again = pages()
+    assert not _CJK.search(_without_language_names(first))
+    assert len(_CJK.findall(_without_language_names(chinese))) > 20
+    assert not _CJK.search(_without_language_names(again)), _CJK.findall(again)[:20]
+
+
+def _without_language_names(page: str) -> str:
+    # The language picker names each language in itself ("简体中文"): that stays.
+    return page.replace("简体中文", "")

@@ -109,6 +109,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closing the window keeps the app in the menu bar, like other menu bar apps.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// Coming back to the app reads the report again, so a change made in Terminal (the
+    /// language, a pause) shows at once.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        Task { await AppModel.shared.refresh() }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         AppModel.shared.page.stop()
     }

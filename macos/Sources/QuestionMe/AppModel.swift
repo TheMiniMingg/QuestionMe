@@ -43,8 +43,12 @@ final class AppModel: ObservableObject {
     @Published var state: AppState?
     /// The full report, for Settings.
     @Published var details: AppState?
+    /// The app's language. Changing it redraws every window in it (see `languageChanged`).
     @Published var lang: Lang = .en {
-        didSet { L10n.lang = lang }
+        didSet {
+            L10n.lang = lang
+            if lang != oldValue { languageChanged() }
+        }
     }
     @Published var installLines: [String] = []
     @Published var setupLines: [String] = []
@@ -392,6 +396,21 @@ final class AppModel: ObservableObject {
         return result.succeeded
     }
 
+    /// Saves an optional key from Settings > Keys and tokens on standard input (empty:
+    /// removes the stored one). It is never an argument and never shown again.
+    func setSecret(_ item: SettingsCatalog.Item, _ value: String) async {
+        guard let runner, let command else { return }
+        let name = String(item.key.dropFirst("secret.".count))
+        busy = item.label
+        let result = await runner.run(command, CLI.appSecret(name), input: value)
+        busy = nil
+        lastTitle = item.label
+        lastResult = result.succeeded
+            ? CommandResult(status: 0, output: "")
+            : CommandResult(status: result.status, output: Self.error(in: result.output))
+        await loadCatalog()
+    }
+
     /// A button under a group (Back up now, Send a test notification...).
     func runAction(_ action: SettingsCatalog.Action, group: String) async {
         let result = await run(action.args, title: action.label, full: false)
@@ -459,13 +478,33 @@ final class AppModel: ObservableObject {
         await run(CLI.schedulerOn, title: tr("Turn on background work"))
     }
 
+    /// Saves the language first, so the page and the list of settings are read in it, then
+    /// switches every window (`languageChanged`).
     func setLanguage(_ new: Lang) async {
-        let old = lang
+        guard new != lang else { return }
+        if state?.isConfigured == true {  // during setup, setup saves it
+            let result = await run(CLI.setLanguage(new.rawValue), title: tr("Change the language"))
+            guard result.succeeded else { return }
+        }
         lang = new
-        guard state?.isConfigured == true else { return }  // setup saves it
-        let result = await run(CLI.setLanguage(new.rawValue), title: tr("Change the language"))
-        if !result.succeeded { lang = old }
+        lastTitle = tr("Change the language")
+        lastResult = CommandResult(status: 0, output: "")
+        // Settings is drawn again in the new language: stay where the language was changed.
+        if section == .settings { settingsPart = SettingsPart.display.rawValue }
+    }
+
+    /// Everything shown in words that came from the old language goes: the windows are
+    /// drawn again (`.id(model.lang)`), the page reloads, the list of settings is read again
+    /// in the new language, and a command's old output is cleared.
+    private func languageChanged() {
+        doctorOutput = nil
+        healthTitle = ""
+        actionNote = [:]
+        lastResult = nil
+        updateNote = nil
         page.reloadToken += 1
+        guard !isDemo else { return }
+        Task { await loadCatalog() }
     }
 
     func pause(days: Int?) async {

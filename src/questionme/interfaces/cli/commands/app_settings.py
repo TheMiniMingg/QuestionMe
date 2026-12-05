@@ -39,7 +39,8 @@ SCHEMA = 1
 #: Kinds the app knows how to show. ``lines``: a list of text, one row each; ``paths``: the
 #: same, with a folder picker; ``pairs``: ``NAME=value`` lines (a record field kept as a
 #: dict); ``multi``: some of ``choices``; ``records``: a list of objects whose fields are
-#: items; ``map``: names to values; ``thresholds``: the app's threshold table.
+#: items; ``map``: names to values; ``thresholds``: the app's threshold table; ``secret``: a
+#: key kept in the keychain (its value is whether one is stored, never the key itself).
 KINDS = (
     "bool",
     "choice",
@@ -55,6 +56,7 @@ KINDS = (
     "records",
     "map",
     "thresholds",
+    "secret",
 )
 
 _HHMM = re.compile(r"^(\d{1,2})(?::(\d{2}))?$")
@@ -109,6 +111,7 @@ def register(app: typer.Typer) -> None:
     app.command("app-settings", hidden=True)(app_settings)
     app.command("app-set", hidden=True)(app_set)
     app.command("app-notify-test", hidden=True)(app_notify_test)
+    app.command("app-secret", hidden=True)(app_secret)
 
 
 # --------------------------------------------------------------------------------------
@@ -266,6 +269,80 @@ def _jobs(base: Path | None) -> tuple[Item, ...]:
                 private=job.name in ("decision_sweep", "top_picks"),
             )
         )
+    return tuple(out)
+
+
+#: Optional keys besides the model's: data sources (as ``setup --more-keys`` asks for them)
+#: and a read-only token for private GitHub repositories.
+DATA_KEYS: tuple[tuple[str, str, str], ...] = (
+    (
+        "fred_api_key",
+        N_("FRED key"),
+        N_("Adds metadata, search and past vintages. Free from fred.stlouisfed.org."),
+    ),
+    ("bls_api_key", N_("BLS key"), N_("A higher daily limit. Free from data.bls.gov.")),
+    (
+        "bea_api_key",
+        N_("BEA UserID"),
+        N_("BEA's own tables (FRED mirrors the main ones without it). Free from apps.bea.gov."),
+    ),
+    (
+        "finra_client_id",
+        N_("FINRA client id"),
+        N_("FINRA's query API. The public short-volume and short-interest files need none."),
+    ),
+    ("finra_client_secret", N_("FINRA client secret"), ""),
+    (
+        "github_token",
+        N_("GitHub token"),
+        N_("Only for private repositories: a fine-grained token that can only read contents."),
+    ),
+)
+
+
+def _secret_refs(base: Path | None) -> list[tuple[str, str]]:
+    """Other keys your settings name, with where each is used: the GitHub token's own name,
+    MCP servers' keys and trade sources' keys (in settings order, each name once)."""
+    from questionme.config.secrets import ENV_VARS
+    from questionme.config.settings import load_settings
+
+    known = {n for n, _, _ in DATA_KEYS}
+    for name, variables in ENV_VARS.items():
+        known.add(name.value)
+        known.update(variables)
+    try:
+        settings = load_settings(base)
+        connectors = settings.connector_settings()
+        trades = settings.trade_settings()
+    except Exception:
+        return []
+    found: list[tuple[str, str]] = []
+
+    def add(name: str | None, used_by: str) -> None:
+        if name and name not in known and name.lower() not in known:
+            known.add(name)
+            found.append((name, used_by))
+
+    add(connectors.github_token_secret, tr("Used for GitHub repositories."))
+    for server in connectors.mcp_servers:
+        for secret in [*server.env_secrets.values(), *server.header_secrets.values()]:
+            add(secret, tr("Used by the MCP server {name}.", name=server.name))
+    for source in trades.sources:
+        for secret in (source.key_secret, source.secret_secret):
+            add(secret, tr("Used by the trade source {name}.", name=source.name))
+    return found
+
+
+def _keys(base: Path | None) -> tuple[Item, ...]:
+    out = [
+        Item(f"secret.{name}", "special", ("secret", name), "secret", label, help)
+        for name, label, help in DATA_KEYS
+    ]
+    # A name from your settings is shown as it is (it is not a sentence to translate).
+    out += [
+        Item(f"secret.{name}", "special", ("secret", name), "secret", name, used_by)
+        for name, used_by in _secret_refs(base)
+    ]
     return tuple(out)
 
 
@@ -619,6 +696,16 @@ def catalog(base: Path | None = None) -> list[Group]:
                     optional=True,
                 ),
             ),
+        ),
+        Group(
+            "keys",
+            N_("Keys and tokens"),
+            N_(
+                "Optional keys for data sources, private GitHub repositories, MCP servers and "
+                "trade sources. Each is kept in your keychain, never in a file, and never shown "
+                "again. A key set in an environment variable is used first."
+            ),
+            _keys(base),
         ),
         Group(
             "backups",
@@ -981,7 +1068,37 @@ def _offered(base: Path | None) -> bool:
         return False
 
 
+def _secret_store() -> Any:
+    from questionme.config.secrets import SecretStore
+
+    return SecretStore()
+
+
+def _secret_state(name: str) -> dict[str, Any]:
+    """Whether a key is stored, and where; never the key."""
+    import os
+
+    from questionme.config.secrets import SecretName
+
+    secrets = _secret_store()
+    try:
+        known = SecretName(name)
+    except ValueError:
+        known = None
+    if known is not None:
+        found = secrets.get(known)
+        if found is None:
+            return {"stored": False, "source": None, "env_var": None}
+        return {"stored": True, "source": found.source.value, "env_var": found.env_var}
+    if os.environ.get(name, "").strip():
+        return {"stored": True, "source": "env", "env_var": name}
+    stored = secrets.get_raw(name) is not None
+    return {"stored": stored, "source": "keychain" if stored else None, "env_var": None}
+
+
 def _value(item: Item, settings: Any, schedule: Any) -> Any:
+    if item.kind == "secret":
+        return _secret_state(item.path[1])
     if item.key.startswith("jobs."):
         from questionme.schedule.jobs import all_jobs
 
@@ -1179,6 +1296,8 @@ def _list(text: str) -> list[Any]:
 def parse(item: Item, text: str) -> Any:
     """``text`` as the value ``item`` stores (the models check the rest)."""
     kind = item.kind
+    if kind == "secret":
+        raise Refused(tr("A key goes in on standard input (app-secret), never as an argument."))
     try:
         if kind == "bool":
             return _switch(text)
@@ -1414,6 +1533,47 @@ def app_set(
         typer.echo(json.dumps({"key": key, "error": problems}, ensure_ascii=False))
         raise typer.Exit(2) from exc
     except (Refused, SettingsError, ScheduleSettingsError, ValueError, OSError) as exc:
+        typer.echo(json.dumps({"key": key, "error": str(exc)}, ensure_ascii=False))
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps({"key": key, "saved": True}))
+
+
+def app_secret(
+    name: Annotated[str, typer.Argument(help="The key's name, as app-settings lists it.")],
+) -> None:
+    """Store one optional key read from standard input in the keychain (empty input removes
+    the stored one); prints JSON. Only keys Settings lists, never the model's or a sign-in."""
+    import sys
+
+    from questionme.config.secrets import SecretError, SecretName
+
+    key = f"secret.{name}"
+    try:
+        item = find(key)
+    except Refused as exc:
+        typer.echo(json.dumps({"key": key, "error": str(exc)}, ensure_ascii=False))
+        raise typer.Exit(2) from exc
+    if item.kind != "secret":  # pragma: no cover - only secret items are named secret.*
+        raise typer.Exit(2)
+    value = sys.stdin.read().strip()
+    secrets = _secret_store()
+    try:
+        known = SecretName(name)
+    except ValueError:
+        known = None
+    try:
+        if not value:
+            if known is not None:
+                secrets.delete(known)
+            else:
+                secrets.delete_raw(name)
+            typer.echo(json.dumps({"key": key, "deleted": True}))
+            return
+        if known is not None:
+            secrets.set(known, value)
+        else:
+            secrets.set_raw(name, value)
+    except (SecretError, ValueError) as exc:
         typer.echo(json.dumps({"key": key, "error": str(exc)}, ensure_ascii=False))
         raise typer.Exit(2) from exc
     typer.echo(json.dumps({"key": key, "saved": True}))

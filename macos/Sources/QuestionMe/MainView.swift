@@ -24,6 +24,7 @@ struct MainView: View {
                 FailureView(message: message)
             }
         }
+        .environment(\.locale, model.lang.locale)
         .task { await model.start() }
     }
 }

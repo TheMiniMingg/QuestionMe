@@ -105,6 +105,8 @@ struct CatalogRow: View {
             MapEditor(item: item) { save(.object($0)) }
         case "thresholds":
             ThresholdsEditor(changed: Int(item.current.text) ?? 0)
+        case "secret":
+            SecretRow(item: item)
         default:
             FieldRow(item: item) { save($0) }
         }
@@ -112,6 +114,53 @@ struct CatalogRow: View {
 
     private func save(_ new: JSONValue) {
         Task { await model.setSetting(item, new) }
+    }
+}
+
+/// An optional key: whether one is stored and where, a field to paste a new one, and
+/// Remove. A saved key is never shown again; it goes to QuestionMe on standard input.
+struct SecretRow: View {
+    @EnvironmentObject var model: AppModel
+    let item: SettingsCatalog.Item
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(verbatim: item.label)
+                Spacer()
+                Text(status).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                SecureField(item.label, text: $text, prompt: Text(stored ? tr("Paste a new one to replace it") : tr("Paste the key")))
+                    .labelsHidden()
+                    .onSubmit { save() }
+                Button(tr("Save")) { save() }
+                    .disabled(text.trimmed.isEmpty)
+                if source == "keychain" {
+                    Button(tr("Remove")) { Task { await model.setSecret(item, "") } }
+                }
+            }
+        }
+    }
+
+    private var state: [String: JSONValue] { item.current.object }
+    private var stored: Bool { state["stored"]?.bool ?? false }
+    private var source: String { state["source"]?.text ?? "" }
+
+    private var status: String {
+        guard stored else { return tr("not stored") }
+        if source == "env" {
+            return tr("from the environment variable {name}", ["name": state["env_var"]?.text ?? ""])
+        }
+        return tr("in your keychain")
+    }
+
+    private func save() {
+        let key = text.trimmed
+        guard !key.isEmpty else { return }
+        text = ""
+        Task { await model.setSecret(item, key) }
     }
 }
 

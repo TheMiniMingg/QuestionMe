@@ -171,6 +171,8 @@ let ZH: [String: String] = [
     "Other (setup checks, digests)": "其他（设置检查、晨报）",
     "Pack's value": "知识包原值",
     "Page width": "页面宽度",
+    "Paste a new one to replace it": "粘贴新的密钥即可替换",
+    "Paste the key": "粘贴密钥",
     "Paste your API key.": "请粘贴你的 API 密钥。",
     "Paste your key": "粘贴你的密钥",
     "Pause 1 day": "暂停 1 天",

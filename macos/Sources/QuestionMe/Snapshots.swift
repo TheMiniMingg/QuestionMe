@@ -11,12 +11,16 @@ import SwiftUI
 /// language; otherwise only the app's own parts of the page are.
 @MainActor
 enum Snapshots {
-    static func run(to folder: URL) async {
+    /// Draws every screen, then checks that switching the language and back brings every
+    /// word back. False when that check fails.
+    static func run(to folder: URL) async -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let facts = BundleFacts.from(.main) ?? sampleFacts
+        var catalogs: [Lang: LiveCatalog] = [:]
+        for lang in Lang.allCases { catalogs[lang] = await LiveCatalog.read(lang: lang) }
         for lang in Lang.allCases {
             L10n.lang = lang
-            let live = await LiveCatalog.read(lang: lang)
+            let live = catalogs[lang] ?? LiveCatalog()
             func window(_ kind: Sample, section: AppModel.Section = .watching) -> AppModel {
                 let model = AppModel(facts: facts, demo: state(kind), lang: lang, catalog: live.catalog)
                 model.thresholds = live.thresholds
@@ -56,6 +60,87 @@ enum Snapshots {
                 }
             }
         }
+        var ok = true
+        for section in [AppModel.Section.watching, .settings] {
+            ok = await languageRoundTrip(section, facts: facts, catalogs: catalogs, to: folder) && ok
+        }
+        return ok
+    }
+
+    /// The same window, kept open, in English, then Chinese, then English again (as when you
+    /// switch in Settings and back). The last picture must match the first, and the middle
+    /// one must not: a word that stays in the other language fails the check.
+    static func languageRoundTrip(
+        _ section: AppModel.Section, facts: BundleFacts, catalogs: [Lang: LiveCatalog], to folder: URL
+    ) async -> Bool {
+        L10n.lang = .en
+        let model = AppModel(facts: facts, demo: state(.running), lang: .en, catalog: catalogs[.en]?.catalog)
+        model.thresholds = catalogs[.en]?.thresholds
+        model.section = section
+        let size = windowSize
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled],
+            backing: .buffered, defer: false
+        )
+        let host = NSHostingView(rootView: AnyView(
+            MainView().environmentObject(model).frame(width: size.width, height: size.height)
+        ))
+        host.frame = NSRect(origin: .zero, size: size)
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+
+        func capture(_ name: String) async -> NSBitmapImageRep? {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            host.layoutSubtreeIfNeeded()
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let file = folder.appendingPathComponent("roundtrip-\(section.rawValue)-\(name).png")
+            try? rep.representation(using: .png, properties: [:])?.write(to: file)
+            return rep
+        }
+
+        let first = await capture("1-en")
+        model.catalog = catalogs[.zhCN]?.catalog
+        model.lang = .zhCN
+        let chinese = await capture("2-zh")
+        model.catalog = catalogs[.en]?.catalog
+        model.lang = .en
+        let again = await capture("3-en")
+        guard let first, let chinese, let again else {
+            print("language round trip (\(section.rawValue)): FAIL, nothing was drawn")
+            return false
+        }
+        let back = difference(first, again)
+        let switched = difference(first, chinese)
+        let ok = back < 0.002 && switched > 0.003
+        print(String(
+            format: "language round trip (%@): %@ (English again differs by %.3f%%, Chinese by %.2f%%)",
+            section.rawValue, ok ? "ok" : "FAIL", back * 100, switched * 100
+        ))
+        return ok
+    }
+
+    /// The share of pixels that differ between two pictures of the same size (1 if the
+    /// sizes differ).
+    static func difference(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> Double {
+        guard a.pixelsWide == b.pixelsWide, a.pixelsHigh == b.pixelsHigh,
+              a.bitsPerPixel == b.bitsPerPixel, a.bytesPerRow == b.bytesPerRow,
+              let pa = a.bitmapData, let pb = b.bitmapData
+        else { return 1 }
+        let step = max(1, a.bitsPerPixel / 8)
+        var differ = 0
+        for y in 0..<a.pixelsHigh {
+            let row = y * a.bytesPerRow
+            for x in 0..<a.pixelsWide {
+                let i = row + x * step
+                for c in 0..<min(step, 3) where abs(Int(pa[i + c]) - Int(pb[i + c])) > 16 {
+                    differ += 1
+                    break
+                }
+            }
+        }
+        return Double(differ) / Double(a.pixelsWide * a.pixelsHigh)
     }
 
     /// The real list of settings and thresholds, from an installed `questionme` in one

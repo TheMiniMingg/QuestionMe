@@ -50,6 +50,10 @@ public enum CLI {
     /// Changes one of them: `value` is on/off, text, or JSON for lists and records.
     public static func appSet(_ key: String, _ value: String) -> [String] { ["app-set", key, value] }
 
+    /// Stores an optional key (a data source's, a GitHub token...) given on standard input
+    /// in the keychain; empty input removes it. Never the model's key (that is `setup`).
+    public static func appSecret(_ name: String) -> [String] { ["app-secret", name] }
+
     public static let thresholds = ["thresholds", "list", "--json"]
 
     public static func setThreshold(_ check: String, _ key: String, _ value: String) -> [String] {
