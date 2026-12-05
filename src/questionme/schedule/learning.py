@@ -13,7 +13,9 @@ changes, never makes them:
 
 Each proposal is a :class:`~questionme.schemas.ChangeProposal`. It is applied only after you
 approve it (``questionme learning approve``) and the exams for its domains have passed on
-your configured model within the last 30 days; otherwise it waits as ``blocked``. Applied
+your configured model (on the current version of each exam, as reviews require; a pass does
+not expire, so exams are never taken again just to apply a proposal); otherwise it waits as
+``blocked``. Applied
 changes go to the overrides file (:mod:`questionme.schedule.overrides`) and can be reverted.
 """
 
@@ -48,7 +50,6 @@ from questionme.schemas import (
 )
 from questionme.store import Store
 
-EXAM_FRESHNESS = timedelta(days=30)
 DISMISS_DISABLE = 0.8
 DISMISS_DOWN = 0.6
 HIT_UP = 0.4
@@ -387,7 +388,7 @@ def render_report(store: Store, month: str, proposals: list[ChangeProposal]) -> 
             "",
             tr(
                 "Approved changes apply once the exams for their domains have passed on your "
-                "model in the last 30 days (`questionme learning apply`)."
+                "model (`questionme learning apply`)."
             ),
         ]
     if m["dismiss_reasons"]:
@@ -442,18 +443,16 @@ def exam_gate(
     """(exam result ids that switch the proposal's domains on, domains not switched on).
 
     A domain counts when its exam standing passes (every full run on the current exam
-    pooled, :mod:`questionme.exams.standing`) with its newest counted run within
-    :data:`EXAM_FRESHNESS`, for ``provider``/``model`` and each of ``models`` (every model
-    reviews use). ``exams`` defaults to the installed packs' exams. Published runs that
-    count under ``settings`` are pooled in (:mod:`questionme.exams.published`), under the
-    same freshness rule: an old published run does not stand in for a recent one, so
-    ``questionme exams run <pack>`` (which takes a named exam even when its topic is on)
-    unblocks a proposal. The ids returned may name published runs, which live in the files
-    shipped with that QuestionMe rather than in the store."""
+    pooled, :mod:`questionme.exams.standing`), for ``provider``/``model`` and each of
+    ``models`` (every model reviews use): the rule reviews use, so a proposal never asks for
+    an exam a review would not. A pass does not expire; a changed exam is what makes it stop
+    counting. ``exams`` defaults to the installed packs' exams. Published runs that count
+    under ``settings`` are pooled in (:mod:`questionme.exams.published`). The ids returned
+    may name published runs, which live in the files shipped with that QuestionMe rather
+    than in the store. ``now`` is kept for callers and is not used."""
     from questionme.exams.published import exam_rows
     from questionme.exams.standing import builtin_exams, standing
 
-    now = now or utcnow()
     current = builtin_exams() if exams is None else exams
     first: list[tuple[str, str]] = [(provider, model)] if provider and model else []
     wanted: list[tuple[str, str]] = list(dict.fromkeys([*first, *models]))
@@ -461,27 +460,27 @@ def exam_gate(
         raise ValueError("exam_gate needs a model")
     rows = {pv: exam_rows(store, pv, settings) for pv in {pv for pv, _ in wanted}}
 
-    def fresh(d: Domain) -> list[str] | None:
+    def passed(d: Domain) -> list[str] | None:
         ids: list[str] = []
         for pv, m in wanted:
             s = standing(rows[pv], d, m, exam=current.get(d))
-            if not (s.passed and s.latest is not None and now - s.latest <= EXAM_FRESHNESS):
+            if not s.passed:
                 return None
             ids += s.result_ids
         return ids
 
     if not p.domains:
-        # No domain to examine: some domain must be switched on by a recent run.
+        # No domain to examine: some domain must be switched on.
         taken = {r.domain for found in rows.values() for r in found}
         for d in sorted(taken, key=lambda d: d.value):
-            ids = fresh(d)
+            ids = passed(d)
             if ids:
                 return ids, []
         return [], [Domain.CORE_REASONING]
     out: list[str] = []
     missing: list[Domain] = []
     for d in p.domains:
-        ids = fresh(d)
+        ids = passed(d)
         if ids is None:
             missing.append(d)
         else:
@@ -549,8 +548,8 @@ def apply_approved(
         now = utcnow()
         if missing:
             note = tr(
-                "waiting for passing exams on {domains} for {model} taken in the last 30 days: "
-                "run `questionme exams run {packs}`",
+                "waiting for passing exams on {domains} for {model}: run "
+                "`questionme exams run {packs}`",
                 domains=list_sep().join(d.value for d in missing),
                 model=list_sep().join(m for _, m in models),
                 # Pack ids, which `exams run` takes, even for a topic already on.

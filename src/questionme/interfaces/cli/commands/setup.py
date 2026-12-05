@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 import typer
 
 from questionme.config.settings import ProviderKind
+from questionme.exams.cost import dollars
 from questionme.i18n import LANGUAGES, N_, tr
 
 if TYPE_CHECKING:
@@ -1119,13 +1120,27 @@ def _background_steps(
     elif to_take:
         take = exams
         if take is None and interactive:
+            note = steps.shipped_note(settings)
+            if note:
+                typer.echo(note)
+            estimate = steps.exams_estimate(settings, base)
+            # No by default: exams cost real money (about $25 on Claude Opus 5.5), and most
+            # people never need them because results ship with QuestionMe for their model.
             take = typer.confirm(
                 tr(
+                    "Take the exams now, in the background? {count} questions, one model call "
+                    "each, about ${cost} at your model's prices; your spend caps apply. Until "
+                    "a domain's exam passes, reviews skip it.",
+                    count=to_take,
+                    cost=dollars(estimate),
+                )
+                if estimate
+                else tr(
                     "Take the exams now, in the background? {count} questions, one model call "
                     "each; your spend caps apply. Until a domain's exam passes, reviews skip it.",
                     count=to_take,
                 ),
-                default=True,
+                default=False,
             )
         if take:
             results.append(steps.start_exams_in_background(base))

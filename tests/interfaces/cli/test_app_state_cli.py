@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -97,9 +98,10 @@ def test_full_report_lists_providers_but_never_a_key(monkeypatch: pytest.MonkeyP
     assert data["exams_running"] is False
 
 
-def test_exam_estimate_uses_the_models_price() -> None:
+def test_exam_estimate_uses_the_models_price(tmp_path: Path) -> None:
     from decimal import Decimal
 
+    from questionme.exams.cost import exam_estimate
     from questionme.interfaces.cli.commands.app_state import _exam_estimate
 
     settings = Settings(
@@ -116,11 +118,16 @@ def test_exam_estimate_uses_the_models_price() -> None:
             )
         ],
     )
-    # 267,000 tokens in and 130,000 out for all 435: $1.068 + $2.60.
-    assert _exam_estimate(settings, 435) == "3.67"
-    assert _exam_estimate(settings, 0) is None
+    # 920 tokens in and 2,700 out per question (measured on Opus 5.5, $24.85 for all 435):
+    # $0.00368 + $0.054 a question.
+    choice = settings.default_model
+    assert exam_estimate(settings, [(choice, 435)]) == Decimal("25.0908")
+    assert exam_estimate(settings, [(choice, 0)]) == 0
+    # Nothing taken yet in this data folder: every exam, 435 questions.
+    assert _exam_estimate(settings, tmp_path) == "25.09"
     unpriced = settings.model_copy(update={"prices": []})
-    assert _exam_estimate(unpriced, 435) is None
+    assert exam_estimate(unpriced, [(choice, 435)]) is None
+    assert _exam_estimate(unpriced, tmp_path) is None
 
 
 def test_the_report_stays_in_english_when_the_language_is_chinese() -> None:

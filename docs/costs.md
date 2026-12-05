@@ -11,7 +11,7 @@ without a model.
 | --- | --- | --- |
 | A review you start (`questionme review`, or asking Claude) | when you ask | one review |
 | Scheduled reviews | only when something new happens (below) | one review each |
-| Exams | once per model, then when an exam changes | about 435 short questions per model |
+| Exams | once per model, and never for a model whose results ship with QuestionMe; again only for an exam that changes | 435 short questions per model, each with the model's thinking |
 | The PR check on GitHub | each pull request it is installed on | one review per push, on the key in that repo's secrets |
 | Sweeps, the morning digest, the learning report, the scheduler itself | on their schedule | **none** |
 
@@ -77,16 +77,20 @@ Assumptions:
 * A busy decision source produces about 15 to 50 scheduled reviews a month; 30 is the
   middle guess. With only targets you watch, count one quick review per change and one deep
   review per target each Saturday.
-* The exams are 435 questions in all, about 267,000 tokens read and 130,000 written per
-  model.
+* The exams are 435 questions in all, taken once per model, and not at all for a model
+  whose results ship with QuestionMe ([exams.md](exams.md#published-exam-results)).
+  Measured on Claude Opus 5.5 (December 2026): $24.85, about 400,000 tokens read and
+  1,200,000 written, almost all of it the model's thinking (about 2,700 tokens a question,
+  which Opus 5.5 cannot turn off). The other rows assume the same tokens at their prices; a
+  model that thinks more or less costs more or less.
 * Prompt caching and batch pricing are not used, so none of their discounts apply.
 
-| Review model (price per million tokens in / out) | One review | A month on the default schedule | Exams, once |
+| Review model (price per million tokens in / out) | One review | A month on the default schedule | Exams, once (none if results ship for the model) |
 | --- | --- | --- | --- |
-| Claude Opus 5.5 ($4 / $20) | $0.80 to $2.60 (scheduled ones stop at $1, yours at $2) | about $30 (range $15 to $50) | about $3.70 |
-| Claude Sonnet 5.5 ($2 / $10) | $0.40 to $1.30 (scheduled ones stop at $1) | about $25 (range $6 to $50) | about $1.85 |
-| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.02 to $0.07 | about $1.50 | about $0.10 |
-| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.06 to $0.19 | about $4 (range $1 to $10) | about $0.25 |
+| Claude Opus 5.5 ($4 / $20) | $0.80 to $2.60 (scheduled ones stop at $1, yours at $2) | about $30 (range $15 to $50) | $24.85 (measured) |
+| Claude Sonnet 5.5 ($2 / $10) | $0.40 to $1.30 (scheduled ones stop at $1) | about $25 (range $6 to $50) | about $12.50 |
+| Claude Haiku 5.5 ($0.10 / $0.50, prompts under 100,000 tokens) | $0.02 to $0.07 | about $1.50 | about $0.65 |
+| DeepSeek `deepseek-flash` ($0.30 / $1.20 at peak, half off-peak) | $0.06 to $0.19 | about $4 (range $1 to $10) | about $1.50 |
 
 The top of the Opus and Sonnet ranges is the default $50 monthly cap, not a forecast. On top
 of the schedule, count up to $2 for each review you start yourself and up to $1 for each

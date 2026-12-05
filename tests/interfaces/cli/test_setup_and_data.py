@@ -253,6 +253,47 @@ def test_setup_starts_no_exams_after_a_failed_test_call(
     assert len(started) == 1
 
 
+def test_setup_offers_exams_with_their_cost_and_no_by_default(
+    isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exams are a one-time cost that most people never pay: setup says what they cost before
+    asking, and pressing Enter does not start them."""
+    from questionme.config.settings import ModelChoice, ProviderKind, Settings
+    from questionme.onboarding import steps
+
+    started: list[object] = []
+    asked: list[tuple[str, bool]] = []
+
+    def start(*args: object) -> steps.StepResult:
+        started.append(args)
+        return steps.StepResult("Exams", True, "running in the background")
+
+    def confirm(text: str, default: bool = False, **_: object) -> bool:
+        asked.append((text, default))
+        return default
+
+    monkeypatch.setattr(steps, "start_exams_in_background", start)
+    monkeypatch.setattr(steps, "brew_can_install_notifier", lambda: False)
+    monkeypatch.setattr(setup_cmd.typer, "confirm", confirm)
+    monkeypatch.setattr(
+        steps, "shipped_models", lambda settings: [("anthropic", "claude-haiku-5-5")]
+    )
+    settings = Settings(
+        default_model=ModelChoice(provider=ProviderKind.ANTHROPIC, model="claude-opus-5-5")
+    )
+    setup_cmd._background_steps(
+        settings, isolated_data_dir, claude=False, schedule=False, exams=None, interactive=True
+    )
+    out = capsys.readouterr().out
+    ((question, default),) = asked
+    assert default is False
+    assert started == []
+    # 435 questions at Opus 5.5 prices ($4 / $20), about 2,700 tokens written each.
+    assert "about $25 at your model's prices" in question
+    assert "QuestionMe ships exam results for anthropic claude-haiku-5-5" in out
+    assert "not taken yet: `questionme exams run`" in out
+
+
 # -- data commands ------------------------------------------------------------------------
 
 
