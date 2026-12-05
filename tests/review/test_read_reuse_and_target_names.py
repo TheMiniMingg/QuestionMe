@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
@@ -41,11 +42,10 @@ EXPOSURE = "mcp:mingstreet/get_book_exposure?symbol=AMD"
 TGT = "tgt_" + "0" * 16
 
 
-def mingstreet(**extra: object) -> FakeConnector:
-    items: dict[str, object] = {
+def mingstreet() -> FakeConnector:
+    items: dict[str, str | dict[str, Any] | list[Any]] = {
         loc: {"results": {"symbol": "AMD", "read": loc}} for loc in target_reads(parse_target(AMD))
     }
-    items.update(extra)
     return FakeConnector(prefix="mcp:mingstreet/", items=items, connector_name="mcp:mingstreet")
 
 
@@ -168,7 +168,7 @@ def test_listing_the_target_name_gives_its_reads_without_reading() -> None:
 
 
 def test_a_listing_to_a_larger_limit_answers_a_smaller_one() -> None:
-    items = {f"mcp:x/a/{i}": str(i) for i in range(5)}
+    items: dict[str, str | dict[str, Any] | list[Any]] = {f"mcp:x/a/{i}": str(i) for i in range(5)}
     fake = FakeConnector(prefix="mcp:x/", items=items)
     box = ToolBox([fake], meter=meter())
     wide = asyncio.run(box.list_items("mcp:x/a", limit=4))
