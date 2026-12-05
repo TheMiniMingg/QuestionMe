@@ -731,55 +731,6 @@ def test_a_code_fence_in_a_question_becomes_inline_code() -> None:
     ]
 
 
-# -- L5: an expiry on a day the market is closed is warned about ------------------------------
-
-
-@pytest.mark.parametrize(
-    ("expiry", "holidays", "why"),
-    [
-        ("2026-03-14", [], "Saturday"),
-        ("2026-04-03", [], "Good Friday"),
-        ("2026-03-12", ["2026-03-12"], "a holiday in the inputs"),
-    ],
-)
-def test_an_expiry_on_a_closed_day_is_warned_about(
-    expiry: str, holidays: list[str], why: str
-) -> None:
-    from questionme.calc import registry
-
-    out = registry().get("options.time_to_expiry")(
-        {"valuation_time": "2026-03-06T20:00:00Z", "expiry_date": expiry, "holidays": holidays}
-    )
-    [warning] = [w for w in out.model_dump()["warnings"] if "not a trading day" in w]
-    assert f"({why})" in warning
-
-
-def test_an_expiry_on_a_trading_day_has_no_such_warning() -> None:
-    from calc_examples import EXAMPLES
-    from questionme.calc import registry
-
-    out = registry().get("options.time_to_expiry")(EXAMPLES["options.time_to_expiry"])
-    assert not [w for w in out.model_dump()["warnings"] if "not a trading day" in w]
-
-
-def test_the_closed_day_warning_works_inside_the_sandbox() -> None:
-    from questionme.sandbox.base import CalcRequest
-    from questionme.sandbox.runner import SubprocessSandbox
-
-    out = SubprocessSandbox(plugins=False, startup_allowance_s=30).run(
-        CalcRequest(
-            function="options.time_to_expiry",
-            inputs={"valuation_time": "2026-03-06T20:00:00Z", "expiry_date": "2026-03-14"},
-        )
-    )
-    # Run in the worker process (isolated where the machine offers it), which imports the
-    # market calendar too.
-    assert out.ok, out.error
-    warnings = (out.outputs or {}).get("warnings") or []
-    assert isinstance(warnings, list)
-    assert any("not a trading day (Saturday)" in str(w) for w in warnings)
-
-
 def test_a_checks_answer_is_the_facts_its_finding_and_question_show() -> None:
     from questionme.packs.loader import builtin_pack_dirs
     from questionme.review.engine import _shown_facts

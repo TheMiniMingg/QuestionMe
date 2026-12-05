@@ -1455,18 +1455,6 @@ def _trading_days(start: date, end: date, holidays: set[date]) -> int:
     return n
 
 
-def _closed_day(day: date, holidays: set[date]) -> str | None:
-    """Why the US equity market is closed on ``day`` (a weekend, a holiday passed in, or an
-    NYSE holiday), or ``None`` on a trading day."""
-    from questionme.schedule.calendar import MarketCalendar
-
-    if day.weekday() >= 5:
-        return day.strftime("%A")
-    if day in holidays:
-        return "a holiday in the inputs"
-    return MarketCalendar().holiday_name(day)
-
-
 class TimeToExpiryInput(CalcInput):
     valuation_time: AwareDatetime
     expiry_date: date
@@ -1528,13 +1516,6 @@ def time_to_expiry(inputs: TimeToExpiryInput) -> TimeToExpiryOutput:
         warnings.append(
             "Calendar and trading time differ by more than 15%: theta and IV depend on which "
             "convention the source used."
-        )
-    closed = _closed_day(i.expiry_date, set(i.holidays))
-    if closed:
-        warnings.append(
-            f"The expiry date {i.expiry_date.isoformat()} is not a trading day ({closed}): "
-            "listed options expire on a trading day, usually the session before, so the "
-            "date or the time left may be off by a day or more."
         )
     return TimeToExpiryOutput(
         calendar_days=cal_days,
