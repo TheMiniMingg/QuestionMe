@@ -138,7 +138,7 @@ jobs:
         if: always()
         run: |
           cd "$RUNNER_TEMP/screens"
-          for f in real/real-settings-900x600.png real/real-watching-1180x820-dark.png real/real-questions-1680x1000.png real/real-settings-1180x820-dark.png en-window-watching.png; do
+          for f in real/real-watching-900x600.png real/real-questions-900x600-dark.png real/real-settings-1680x1000.png zh-CN-window-watching.png; do
             [ -f "$f" ] || continue
             sips -Z 1100 "$f" --out /tmp/small.png >/dev/null
             echo "=== $f"

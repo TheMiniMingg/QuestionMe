@@ -107,7 +107,10 @@ def test_bottom_tracker_end_to_end() -> None:
         costs = store.cost_records.find(review_id=review.id)
         assert len(costs) == len(provider.requests) > 0
         assert review.budget_used.cost_usd == sum(c.cost_usd for c in costs)
-        assert review.budget_used.tool_calls == len(toolbox.calls)
+        # A read asked again hands back the copy in hand and is not charged (0.4.1).
+        reused = [c for c in toolbox.calls if c.reused]
+        assert reused, "the investigation reads the tracker's history again"
+        assert review.budget_used.tool_calls == len(toolbox.calls) - len(reused)
 
         # Claims are sourced; the target was snapshotted and the gate is ready.
         claims = store.claims.find(target_id=review.target_id)

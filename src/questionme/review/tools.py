@@ -387,11 +387,12 @@ class ToolBox:
         so nothing is charged."""
         reads = mingstreet.target_reads(target)
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
-        connector = self.connector_for(reads[0])
+        # Any of its reads will do: a user may have left some Mingstreet tools out.
+        connector = next((c for r in reads if (c := self.connector_for(r)) is not None), None)
         if connector is None:
             call.error = (
-                "no Mingstreet connector is set up, so the reads this target stands for "
-                f"cannot be made. {self._unreadable(reads[0])}"
+                "no connector can make the reads this target stands for: Mingstreet is not "
+                f"set up, or none of these tools is allowed. {self._unreadable(reads[0])}"
             )[:2000]
             self.calls.append(call)
             return ToolOutcome(call=call)
@@ -438,8 +439,8 @@ class ToolBox:
         result = ToolOutcome(call=call)
         if connector is None:
             call.error = (
-                f"no Mingstreet connector is set up, so {asked_as} (read as {locator}) cannot "
-                "be read"
+                f"no connector can read {locator}, the read {asked_as} stands for: Mingstreet "
+                "is not set up, or this tool is not allowed. List the name for its other reads"
                 if asked_as
                 else self._unreadable(locator)
             )

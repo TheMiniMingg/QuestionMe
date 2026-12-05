@@ -189,8 +189,17 @@ def test_a_target_name_without_a_mingstreet_connector_says_so() -> None:
     assert not fetched.ok
     assert not listed.ok
     assert fetched.call.asked_as == AMD
-    assert "no Mingstreet connector" in (listed.call.error or "")
-    assert f"no Mingstreet connector is set up, so {AMD}" in (fetched.call.error or "")
+    assert "Mingstreet is not set up" in (listed.call.error or "")
+    assert f"the read {AMD} stands for: Mingstreet is not set up" in (fetched.call.error or "")
+
+
+def test_a_target_name_lists_its_reads_when_some_mingstreet_tools_are_left_out() -> None:
+    # Only the stock read is allowed: the listing still works, through that connector.
+    stock = "mcp:mingstreet/get_stock?ticker=AMD"
+    fake = FakeConnector(prefix=stock, items={stock: {"results": {}}}, connector_name="m")
+    out = asyncio.run(ToolBox([fake]).list_items(AMD))
+    assert out.ok
+    assert out.call.connector == "m"
 
 
 def test_an_unreadable_locator_lists_how_readable_ones_look() -> None:
