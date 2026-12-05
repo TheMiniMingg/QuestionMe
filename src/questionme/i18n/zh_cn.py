@@ -4141,6 +4141,7 @@ MESSAGES: dict[str, str] = {
         "关注其中一项：questionme scan --watch <locator>"
     ),
     "Nothing watched.": "没有关注任何内容。",
+    "Watch them anyway?": "仍然关注它们吗？",
     (
         "QuestionMe may read nothing yet. Let it read a folder, a GitHub repository or a "
         "website with: questionme allow <folder, owner/repo or address>"

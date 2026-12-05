@@ -162,11 +162,15 @@ what to watch instead of adding things one at a time (`questionme scan`):
 Each row says whether it is watched already (no tick box), was reviewed before, or is new,
 and about what one review of it costs: from its own past reviews when it has some, else from
 your recent reviews or a review's typical use at your model's price, never above your limit
-for a scheduled review. As you tick, the button says how many, and the line above it adds up
-about what their Saturday reviews cost a month. **Watch** lets QuestionMe read each pick if
+for a scheduled review. As you tick, the button says how many, and the line beside it adds up
+about what their Saturday reviews cost a month, with a warning in orange when they would
+make more Saturday reviews than your scheduled reviews per day allow (the rest are skipped
+that week) or pass what is left of your monthly limit (both in Settings › Spending). **Watch** lets QuestionMe read each pick if
 it could not (as **Review something…** does) and watches it. Change reviews start after a
 pick's first review: the Saturday one, or **Review now** on its row. **Only this Mac** asks no
 website or service. Scanning makes no model call and changes nothing.
+
+<img src="images/mac-app/scan-sheet.png" alt="Scan: folders and GitHub repositories, each new, reviewed before or watched with about what a review costs, two ticked, and what they cost a month" width="560">
 
 Below the list, **Runs on its own** lists the background jobs that would do something, with
 when each runs next. **Change what runs, and when** opens their settings.

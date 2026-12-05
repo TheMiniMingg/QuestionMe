@@ -1191,7 +1191,9 @@ def item_detail(item: ScanItem, now: datetime | None = None) -> str:
             broker += tr(" ({detail})", detail=tr("paper") if f["paper"] else tr("live"))
         parts.append(broker)
         return SEP.join(parts)
-    if item.state == "watched":
+    if not item.watchable and item.state == "new":
+        pass  # shown for information only (a tool server allowing no tools)
+    elif item.state == "watched":
         parts.append(tr("watched"))
     elif item.state == "reviewed":
         when = item.last_review_at

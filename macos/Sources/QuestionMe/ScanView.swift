@@ -17,6 +17,9 @@ struct ScanSheet: View {
     @State private var picked: Set<String> = []
     @State private var offline = false
     @State private var working = false
+    /// Counts scans started, so only the newest one's answer is shown (switching Only this
+    /// Mac twice quickly starts two).
+    @State private var loads = 0
 
     init(preset: ScanReport? = nil, ticked: Set<String> = []) {
         self.preset = preset
@@ -183,8 +186,11 @@ struct ScanSheet: View {
     }
 
     private func load() async {
+        loads += 1
+        let mine = loads
         scanning = true
         let (found, error) = await model.scan(offline: offline)
+        guard mine == loads else { return }  // a newer scan was started meanwhile
         scanning = false
         if let found {
             report = found

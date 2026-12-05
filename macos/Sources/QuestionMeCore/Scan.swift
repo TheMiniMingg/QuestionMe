@@ -254,6 +254,7 @@ public struct ScanReport: Decodable, Equatable, Sendable {
             return parts.joined(separator: " · ")
         }
         switch item.state {
+        case "new" where !item.watchable: break  // shown for information only
         case "watched": parts.append(tr("watched"))
         case "reviewed":
             if let at = item.lastReviewAt.flatMap(RunStatus.parseDate) {

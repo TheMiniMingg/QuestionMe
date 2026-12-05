@@ -131,3 +131,17 @@ def test_numbers_take_lists_and_ranges() -> None:
     for bad in ("0", "2-1", "4-10", "a", "3-", "-2"):
         with pytest.raises(typer.Exit):
             _numbers(bad, 9)
+
+
+def test_a_limit_warning_asks_before_watching(code: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("questionme.interfaces.cli.commands.scan._asks", lambda: True)
+    assert cli("caps", "set", "reviews-per-day", "1").exit_code == 0
+    out = cli("scan", "--offline", stdin="1 2\nn\n")
+    assert out.exit_code == 0, out.output
+    assert "over your limit of 1 scheduled reviews a day" in out.output
+    assert "Watch them anyway?" in out.output
+    assert "Nothing watched." in out.output
+    assert watched() == []
+    out = cli("scan", "--offline", stdin="1 2\n\n")  # Enter: yes
+    assert "Watching code" in out.output
+    assert len(watched()) == 2

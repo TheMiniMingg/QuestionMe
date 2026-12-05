@@ -83,6 +83,11 @@ def scan_cmd(
         if item not in chosen:
             chosen.append(item)
     typer.echo(sc.picked_month_note(chosen, result.costs))
+    if sc.picked_warnings(chosen, result.costs) and not typer.confirm(
+        tr("Watch them anyway?"), default=True
+    ):
+        typer.echo(tr("Nothing watched."))
+        return
     _watch(base, settings, [i.locator for i in chosen], as_json=False)
 
 

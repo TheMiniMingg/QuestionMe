@@ -137,7 +137,7 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
 
 <img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
 
-<img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
+<img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review something and Scan, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
 
@@ -695,7 +695,7 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 
 <img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
 
-<img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
+<img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“评审内容…”和“扫描…”、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
 

@@ -763,3 +763,10 @@ def test_a_tool_server_allowing_no_tools_cannot_be_picked() -> None:
     assert result.pickable() == []
     (picked,) = sc.watch_picks(data_dir(), cfg, ["mcp:empty"])
     assert picked.error == "'empty' allows no tools, so a review of it reads nothing"
+
+
+def test_a_row_for_information_only_says_no_state() -> None:
+    row = sc.ScanItem(
+        locator="mcp:empty", name="empty", kind="tools", watchable=False, facts={"tools": 0}
+    )
+    assert sc.item_detail(row) == "connected tool server, 0 tool(s) allowed"

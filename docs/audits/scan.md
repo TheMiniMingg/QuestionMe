@@ -61,3 +61,24 @@ Checked and fine: the first Mac build on the runner compiled the new Swift, `swi
 passed, and the self-test scanned, decoded and watched from Scan with the real command line;
 the scan never opens the keychain offline; picking an item reviewed before reuses its target
 (one row, its history kept); the `scan-sheet` picture in English and Chinese.
+
+## Round 3
+
+This round followed each flow end to end (terminal, web page, app, and the private add-on's
+reads against the live site's answers), and read every doc and picture again.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | In the app, switching **Only this Mac** twice quickly started two scans, and the slower one's answer could replace the newer one, so the list no longer matched the box. | Low | Only the newest scan's answer is shown. |
+| 2 | On the terminal, a limit warning was printed and the picks were watched in the same breath, with no chance to stop. | Low | A warning asks "Watch them anyway?" first (Enter is yes; the app shows the warning before **Watch**). |
+| 3 | A row shown for information only (a tool server allowing no tools) still said "new", as if it could be picked. | Low | Such a row says no state. |
+| 4 | docs/mac-app.md did not mention the limit warnings, and showed no picture of the sheet; the README's Watching picture predated **Scan…**. | Low | Both docs say what the warnings mean and where the limits are; the sheet's picture is in the guide and the README picture is redrawn from the real window. |
+
+Checked and fine: the add-on's three reads use tools on its preset allowlist with arguments
+its server takes (`max_items`, `feature_id`/`path`), and the answers' shapes (`results.picks`
+with `total_picks`, `results.by_stock[].trades[].made_by`, the engines' `compare` rows with
+`id`, `name`, `open`, `paused`, `switchedOff`, and a trailing "…N more items" note) are the
+ones the parsers expect; its Top Picks carry a live market check that changes on every read,
+which confirms round 2's Saturday-only default. A GitHub list is at most two requests of 30 s
+each. Nothing is stored by a scan, so upgrading from 0.4.1 needs no migration. The temporary
+CI step that printed the pictures was removed before merging.
