@@ -382,7 +382,7 @@ let ZH: [String: String] = [
     "A quick review when it changes": "有变化时做一次快速评审",
     "Add one in Settings": "在设置中添加",
     "Adding back your add-ons…": "正在重新加入你的附加组件…",
-    "At most": "最多",
+    "How often": "频率",
     "Download the newest app": "下载最新的应用",
     "Exams that finished keep their results; the rest can be taken later.": "已完成的能力测验保留结果；其余的可以以后再测。",
     "In the deeper review on Saturdays": "加入每周六的深度评审",

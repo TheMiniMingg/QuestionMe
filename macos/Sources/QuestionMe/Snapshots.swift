@@ -36,12 +36,19 @@ enum Snapshots {
             let draft = SetupDraft()
             draft.load(from: sampleNew)
             let running = window(.running)
+            // The install screen part way: the step in words, install.sh's lines under Details.
+            let installing = AppModel(facts: facts, demo: sampleNew, lang: lang)
+            installing.installLines = [
+                "questionme-install: using uv at /Users/you/.local/bin/uv",
+                "questionme-install: installing questionme 0.4.0",
+                "Resolved 41 packages in 1.20s",
+            ]
             let screens: [(String, AnyView, CGSize)] = [
                 ("setup-1-welcome", AnyView(SetupWizard(step: .welcome, draft: draft).environmentObject(setup)), wizardSize),
                 ("setup-2-model", AnyView(SetupWizard(step: .model, draft: draft).environmentObject(setup)), wizardSize),
                 ("setup-3-spending", AnyView(SetupWizard(step: .spending, draft: draft).environmentObject(setup)), wizardSize),
                 ("setup-4-background", AnyView(SetupWizard(step: .background, draft: draft).environmentObject(setup)), wizardSize),
-                ("installing", AnyView(InstallView().environmentObject(setup)), wizardSize),
+                ("installing", AnyView(InstallView().environmentObject(installing)), wizardSize),
                 ("failure", AnyView(FailureView(message: tr(
                     "QuestionMe could not be installed. Check your internet connection, then try again."
                 ) + "\n\ncurl: (6) Could not resolve host: astral.sh").environmentObject(running)), wizardSize),

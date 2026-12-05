@@ -294,7 +294,7 @@ struct WatchOptionsSheet: View {
                 Toggle(isOn: $changes) {
                     Text(tr("A quick review when it changes"))
                 }
-                Picker(tr("At most"), selection: $hours) {
+                Picker(tr("How often"), selection: $hours) {
                     ForEach(choices, id: \.self) { h in Text(Self.hoursText(h)).tag(h) }
                 }
                 .disabled(!changes)
