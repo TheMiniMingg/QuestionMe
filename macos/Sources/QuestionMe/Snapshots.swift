@@ -15,6 +15,9 @@ enum Snapshots {
     /// word back. False when that check fails.
     static func run(to folder: URL) async -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // The front app, so its windows (the sidebar, the prominent buttons) look as they do
+        // when you use it, not as a window in the background.
+        NSApp.activate(ignoringOtherApps: true)
         let facts = BundleFacts.from(.main) ?? sampleFacts
         var catalogs: [Lang: LiveCatalog] = [:]
         for lang in Lang.allCases { catalogs[lang] = await LiveCatalog.read(lang: lang) }
@@ -48,7 +51,7 @@ enum Snapshots {
                 ("settings-whole-page", AnyView(SettingsPage().environmentObject(window(.running, section: .settings))),
                  CGSize(width: 860, height: live.catalog == nil ? 3200 : 12000)),
                 ("settings-thresholds", AnyView(Form { Section { ThresholdsEditor(changed: 0, open: true) } }
-                    .formStyle(.grouped).environmentObject(window(.running, section: .settings))),
+                    .formStyle(.grouped).textFieldStyle(.roundedBorder).environmentObject(window(.running, section: .settings))),
                  CGSize(width: 860, height: 900)),
                 ("lights", AnyView(LightsPreview(models: Sample.allCases.map { window($0) })), CGSize(width: 840, height: 640)),
                 ("add-sheet", AnyView(AddSheet().environmentObject(running)), CGSize(width: 560, height: 470)),
@@ -103,7 +106,7 @@ enum Snapshots {
         }
         let view = name == "page"
             ? AnyView(SettingsPage().environmentObject(model))
-            : AnyView(Form { section }.formStyle(.grouped).environmentObject(model))
+            : AnyView(Form { section }.formStyle(.grouped).textFieldStyle(.roundedBorder).environmentObject(model))
         print("part \(name): drawing")
         await render(view, size: CGSize(width: 860, height: 1600), dark: false,
                      to: folder.appendingPathComponent("part-\(name).png"))

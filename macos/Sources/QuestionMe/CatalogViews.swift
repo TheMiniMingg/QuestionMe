@@ -539,6 +539,7 @@ struct RecordSheet: View {
                 ForEach(fields) { field in fieldView(field) }
             }
             .formStyle(.grouped)
+            .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
             .frame(minHeight: 320)
             HStack {
                 Spacer()

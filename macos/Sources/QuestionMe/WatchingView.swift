@@ -63,6 +63,7 @@ struct WatchingView: View {
             }
         }
         .formStyle(.grouped)
+        .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
     }
 
     private var targets: [AppState.Target] { model.state?.targets ?? [] }
@@ -280,6 +281,7 @@ struct AddSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
             .frame(minHeight: 260)
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")

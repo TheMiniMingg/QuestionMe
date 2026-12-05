@@ -104,6 +104,8 @@ final class SetupDraft: ObservableObject {
     @Published var exams = false
     /// Whether a key is already stored for the provider shown (then the field may stay empty).
     @Published var keyStored = false
+    /// The environment variable the key comes from, when it does (it wins over the keychain).
+    @Published var keyFromEnv: String?
     /// Whether Mingstreet may come up in setup: it is connected already, or the private
     /// add-on is installed. Otherwise setup is told to leave it out.
     var mingstreetOffered = false
@@ -115,6 +117,7 @@ final class SetupDraft: ObservableObject {
             model = current.model
             baseURL = current.baseUrl ?? ""
             keyStored = current.key?.stored ?? false
+            keyFromEnv = current.key?.source == "env" ? current.key?.envVar : nil
             let known = state?.knownModels?[service.provider] ?? []
             customModel = !known.isEmpty && !known.contains { $0.id == current.model }
         } else {
@@ -145,7 +148,9 @@ final class SetupDraft: ObservableObject {
         } else {
             model = defaults ?? ""
         }
-        keyStored = state?.model?.provider == new.provider && (state?.model?.key?.stored ?? false)
+        let same = state?.model?.provider == new.provider
+        keyStored = same && (state?.model?.key?.stored ?? false)
+        keyFromEnv = same && state?.model?.key?.source == "env" ? state?.model?.key?.envVar : nil
     }
 
     var needsBaseURL: Bool { service.provider == "openai_compatible" }
@@ -274,7 +279,7 @@ struct ModelForm: View {
         }
         SecureField(
             tr("API key"), text: $draft.key,
-            prompt: Text(draft.keyStored ? tr("Stored in your keychain; leave empty to keep it") : tr("Paste your key"))
+            prompt: Text(keyPrompt)
         )
         HStack(spacing: 12) {
             if let page = draft.service.keyPage {
@@ -286,6 +291,13 @@ struct ModelForm: View {
             Label(warning, systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(.orange)
         }
+    }
+
+    private var keyPrompt: String {
+        if let name = draft.keyFromEnv {
+            return tr("From the environment variable {name}, which is used first", ["name": name])
+        }
+        return draft.keyStored ? tr("Stored in your keychain; leave empty to keep it") : tr("Paste your key")
     }
 
     /// Models QuestionMe has prices for, for the service picked (Anthropic and OpenAI).
@@ -402,6 +414,7 @@ struct SetupWizard: View {
                 .foregroundStyle(.secondary)
             Form { ModelForm(draft: draft) }
                 .formStyle(.grouped)
+                .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
                 .frame(minHeight: 300)
         }
     }
@@ -418,6 +431,7 @@ struct SetupWizard: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .formStyle(.grouped)
+            .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
             Link(tr("What a review and a month usually cost"), destination: Links.costs).font(.callout)
         }
     }
@@ -445,6 +459,7 @@ struct SetupWizard: View {
                 }
             }
             .formStyle(.grouped)
+            .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
         }
     }
 

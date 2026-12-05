@@ -63,3 +63,35 @@ self-test passes from install to the questions page.
 
 A temporary workflow step printed the pictures into the CI log for this audit (artifact
 downloads are blocked here); it was removed before merging.
+
+## The one-window redesign (0.4.0): 2 rounds
+
+After using 0.3.0 the user asked for one window with a running light, a way to point
+QuestionMe at their work, every setting in one place, easy model switching, and working
+notifications, then for 2 audit rounds before merging. They also found that switching the
+language to Chinese and back left the top of the window in Chinese for up to a minute.
+Each round read the Swift sources, the `app-state`/`app-settings` commands, the docs, and
+what the macOS CI showed (unit tests, the self-test that installs QuestionMe through the
+app, and the pictures of every screen).
+
+### Round 1
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | The Settings page crashed as soon as it was drawn: the Thresholds group's header and its one setting had the same id ("thresholds"), and two views with one id in a macOS form crash it ("Index 0 out of bounds"). Found by drawing each part of the page in its own process. | High | Headers get ids of their own (`PartHeader.anchor`). The pictures of the window and of the whole Settings page fail CI if it comes back. |
+| 2 | `Decimal.init(string:)` passed as a function: the app did not compile. | High | A closure. |
+| 3 | Setup's exams switch was on by default, so one click on Continue started a paid run, against the rule that exams are a one-time cost you agree to. | High | Off unless you turn it on; it shows how many questions and about what they cost, and is hidden when none are left. |
+| 4 | Switching the language left words in the old one (the status strip, Settings' list, the page) until the next minute's refresh. | High | A change redraws every view at once, reads Settings' list again in the new language, reloads the page, and the app re-reads the report when it comes to the front. Tests: every app string English → Chinese → English, a drawn window compared before and after the round trip, and the page's words both ways. |
+| 5 | With terminal-notifier installed but hanging or not allowed (as on the CI Mac), the test notification failed after 15 s and background notices were lost the same way. | High | The Mac notifier falls back to macOS's own notifications and says which way the notice went. |
+| 6 | Typing in a record's fields (an MCP server, a trade source) lost what was typed when another field changed. | High | The sheet keeps what you type until Save. |
+| 7 | After the exams ended, the light kept saying "Taking its exams" (and refreshing every 10 s) until the app was reopened. | Medium | The report's lock decides; a run this app just started counts for a minute. |
+| 8 | Background work that was turned on but never ran showed yellow "Starting" forever. | Medium | The report says when it was turned on; after 20 minutes without a check the light is red with Restart. |
+| 9 | Optional keys (FRED, BLS, BEA, FINRA, a GitHub token, keys an MCP server or trade source names) could only be stored in Terminal. | Medium | Settings, Keys and tokens: each says where its key is; a pasted key goes to the keychain on standard input and is never shown again. |
+| 10 | Only the first 200 of the 242 thresholds were listed. | Medium | All of them, searchable, 60 at a time with "Show more". |
+| 11 | Watching something while background work is off did nothing, without saying so. | Medium | The Add window says so, and Watching has a Start button. |
+| 12 | Return in a field saved twice. | Low | One save. |
+| 13 | The model list estimated exam costs one way, setup and Settings another. | Low | One estimate (`exam_estimate`) everywhere. |
+| 14 | A job an add-on brings showed its internal name. | Low | Shown as readable words. |
+| 15 | Settings' text fields had no border, so the examples in them (`node_modules/*`, `owner/repo`, `2026-12-24`, `GITHUB_TOKEN`, an EDGAR name and email) read as saved values. | Medium | Every field in a form has a border, so an example looks like one. |
+| 16 | Model and key showed the API key twice, and said "Stored in your keychain" for a key that comes from an environment variable. | Low | One field, which names the environment variable when that is where the key comes from. |
+| 17 | The pictures of the window showed a blank sidebar (a split view's sidebar is glass, which a picture leaves out), so the language round trip never looked at the sidebar, where the user saw words stay in Chinese. | Medium | Pictures lay the sidebar beside the rest; the round trip now covers it. |

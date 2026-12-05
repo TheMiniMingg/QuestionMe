@@ -103,6 +103,18 @@ enum SelfTest {
         try check(report.spend?.limits.monthly == "20.00", "the monthly limit is $20")
         try check(report.providers?.count == 3, "the full report lists the providers")
 
+        // Settings > Model and key: another model, then back, the way "Save and test" does it.
+        for name in ["mock-other", "mock"] {
+            let switched = SetupRequest(
+                provider: "mock", model: name, claude: false, schedule: false, mingstreet: false, check: true
+            )
+            _ = try await run(switched.arguments)
+            report = try await state(full: true)
+            try check(report.model?.model == name, "the model is now \(name)")
+            try check(report.language == "zh-CN", "switching the model keeps the language")
+            try check(report.spend?.limits.review == "1.50", "switching the model keeps the limits")
+        }
+
         // Settings > Costs.
         _ = try await run(CLI.setCap(.monthly, nil))
         _ = try await run(CLI.setCap(.reviewsPerDay, "3"))
@@ -145,6 +157,16 @@ enum SelfTest {
         try check(!(report.knownModels?["anthropic"] ?? []).isEmpty, "the report lists known Anthropic models with prices")
         try check(report.background != nil, "the report says whether background work runs")
         try check(RunStatus.from(report, examsRunning: false).light == .red, "the light is red while background work is off")
+        // The light's Start, then Turn off in Settings.
+        _ = try await run(CLI.schedulerOn)
+        report = try await state()
+        try check(report.background?.installed == true, "Start turns background work on")
+        let on = RunStatus.from(report, examsRunning: false)
+        try check(on.light != .red, "the light is not red once background work is on", "\(on.kind)")
+        _ = try await run(CLI.schedulerOff)
+        report = try await state(full: true)
+        try check(report.background?.installed == false, "Turn off turns it off")
+        try check(RunStatus.from(report, examsRunning: false).light == .red, "the light is red again")
         try check(report.spend?.byKind?["exams"] != nil, "the report says what the month's money went to")
         try check(report.display?.fontSize != nil, "the report has the page's look")
 

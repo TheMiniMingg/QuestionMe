@@ -30,6 +30,7 @@ struct SettingsPage: View {
                     AboutSection()
                 }
                 .formStyle(.grouped)
+                .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
                 .onChange(of: model.settingsPart) { part in jump(proxy, to: part) }
                 .onAppear { jump(proxy, to: model.settingsPart) }
             }
@@ -204,7 +205,6 @@ struct ModelSection: View {
                 LabeledContent(tr("In use"), value: SetupDraft.Service.label(
                     provider: current.provider, baseURL: current.baseUrl, model: current.model
                 ))
-                LabeledContent(tr("API key"), value: keyText(current.key))
                 if current.priceKnown == false {
                     Text(tr("QuestionMe has no price for this model, so it counts every call at the highest rate. Enter its prices below."))
                         .font(.caption).foregroundStyle(.orange)
@@ -266,15 +266,6 @@ struct ModelSection: View {
         guard let details = model.details, details.model != loadedFrom || loadedFrom == nil else { return }
         loadedFrom = details.model
         draft.load(from: details)
-    }
-
-    private func keyText(_ key: AppState.Key?) -> String {
-        guard let key, key.needed else { return tr("not needed") }
-        guard key.stored else { return tr("not stored") }
-        if key.source == "env" {
-            return tr("from the environment variable {name}", ["name": key.envVar ?? ""])
-        }
-        return tr("in your keychain")
     }
 
     private var examsText: String {
