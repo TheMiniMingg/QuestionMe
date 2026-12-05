@@ -107,6 +107,114 @@ def test_code_tool_refusals_are_recorded_not_raised() -> None:
     assert len(off.calls) == 1
 
 
+class WorkerSandbox(FakeSandbox):
+    """Reports a failure the way the sandbox worker does (``KeyError (line 3): 'moves'``)."""
+
+    def run(self, request: CalcRequest) -> CalcResult:
+        self.requests.append(request)
+        try:
+            outputs = model_code.execute(request.code or "", dict(request.inputs))
+        except Exception as exc:
+            msg = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__}: {exc}"
+            return CalcResult(
+                function=request.function,
+                origin=self.origin,
+                inputs=request.inputs,
+                ok=False,
+                error=msg,
+                sandboxed=True,
+            )
+        return CalcResult(
+            function=request.function,
+            origin=self.origin,
+            inputs=request.inputs,
+            outputs=outputs,
+            ok=True,
+            sandboxed=True,
+        )
+
+
+EXPOSURE = {
+    "symbol": "AMD",
+    "move_pct": [1.2, -0.4],
+    "positions": [{"strike": 150, "delta": 0.31}, {"strike": 160, "delta": 0.22}],
+}
+GUESSES_A_KEY = """
+def compute(inputs):
+    moves = inputs["exposure"]["moves"]
+    return {"biggest_move": max(moves)}
+"""
+
+
+def test_code_that_guesses_a_key_is_told_the_real_ones() -> None:
+    # A review of an AMD position failed on KeyError 'moves': the code guessed a field
+    # name. The error now says the key is not there, the names closest to it, and the
+    # outline of what compute was given, so the next plan uses the real names.
+    box = ToolBox(sandbox=WorkerSandbox(), model_code=True)
+    out = run(box.calc_code(GUESSES_A_KEY, {"exposure": EXPOSURE}))
+    assert not out.ok
+    error = out.call.error or ""
+    assert error.startswith("KeyError (line 3): 'moves'"), error
+    assert "No key 'moves' is anywhere in the inputs; the closest: 'move_pct'." in error
+    assert "The inputs compute was given: inputs{exposure{symbol,move_pct[2],positions[2]" in error
+    assert "{strike,delta}" in error
+    assert "AMD" not in error
+    assert "0.31" not in error
+    # The evidence the next plan sees for this hypothesis carries it.
+    ev = box.evidence_for(
+        out, target_id="tgt_" + "0" * 16, purpose="largest move", snapshot_id=None
+    )
+    assert "'move_pct'" in ev.summary
+    assert "inputs{exposure{" in ev.summary
+
+
+def test_data_passed_by_reference_is_outlined_as_the_code_got_it() -> None:
+    from datetime import UTC, datetime
+
+    from questionme.connectors.base import FetchedItem
+    from questionme.schemas import SourceKind, SourceRef
+
+    box = ToolBox(sandbox=WorkerSandbox(), model_code=True)
+    box.fetched["tool:0001"] = FetchedItem(
+        source=SourceRef(
+            kind=SourceKind.MCP_TOOL,
+            locator="mingstreet/get_book_exposure?symbol=AMD",
+            as_of=datetime.now(UTC),
+        ),
+        data={"exposure": EXPOSURE},
+    )
+    ref = {"from": "tool:0001", "path": "data.exposure"}
+    out = run(box.calc_code(GUESSES_A_KEY, {"exposure": ref}))
+    error = out.call.error or ""
+    # What compute received (the values at the path), not the reference itself.
+    assert "inputs{exposure{symbol,move_pct[2],positions[2]" in error, error
+    assert "from" not in error.split("given:")[1]
+
+
+def test_a_missing_list_item_shows_the_lengths() -> None:
+    code = "def compute(inputs):\n    return {'x': inputs['closes'][5]}\n"
+    box = ToolBox(sandbox=WorkerSandbox(), model_code=True)
+    out = run(box.calc_code(code, {"closes": [1.0, 2.0]}))
+    error = out.call.error or ""
+    assert error.startswith("IndexError (line 2): list index out of range"), error
+    assert "No key" not in error
+    assert error.endswith("The inputs compute was given: inputs{closes[2]}")
+
+
+def test_other_failures_are_left_as_they_are() -> None:
+    code = "def compute(inputs):\n    return {'x': inputs['a'] / 0}\n"
+    box = ToolBox(sandbox=WorkerSandbox(), model_code=True)
+    out = run(box.calc_code(code, {"a": 1}))
+    assert out.call.error == "ZeroDivisionError (line 2): division by zero"
+
+
+def test_the_code_tool_says_references_keep_the_outline_names() -> None:
+    box = ToolBox(sandbox=FakeSandbox(), model_code=True)
+    (spec,) = [s for s in box.catalog() if s.kind is ToolKind.CODE]
+    assert "with the key names the read's outline shows" in spec.description
+    assert "the error lists the inputs' real keys" in spec.description
+
+
 # -- end to end ------------------------------------------------------------------------
 
 MW_REF = re.compile(r'"calc_ref": "(calc:[0-9a-f]+)", "function": "model\.code_[0-9a-f]+"')

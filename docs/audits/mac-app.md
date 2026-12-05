@@ -176,3 +176,96 @@ any change there forces a paid retake):
 
 The temporary workflow step that printed the pictures into the CI log was removed before
 merging.
+
+## First real use of 0.4.0 (0.4.1): layout, navigation and the first live review
+
+The first day on a real Mac (macOS 26) showed:
+
+- **Settings pushed off the right edge, About out of reach, Watching unable to scroll up,
+  text showing through under the title bar.** Once the sidebar was folded away (macOS 26's
+  split view offers that, and the button to fold it was never removed), the detail lost its
+  safe area: it slid under the title bar and past the right edge. The sidebar is now a fixed
+  column (no fold), with a standard toolbar and a hard top edge on macOS 26.
+- **No way back to the main screen.** The window has back and forward arrows (and ⌘[ ⌘]),
+  which remember every place: Questions, Watching, Settings and each page shown on
+  Questions. The page's own swipe-back is off, so there is one history.
+- **Empty margins on a wide window.** At 880 points and wider the Questions page shows the
+  list beside the picked question, like a mail app.
+- **"Last review 12 h ago failed" with no reason.** Rows and the Reviews list say why, and
+  the row's line opens the review.
+- **The first live review (AMD) stopped at its $2 budget** after 1 of 12 topics: 28 model
+  calls, $1.74. It asked to read the target's own name (`mingstreet:position/AMD`) five
+  times and failed each time, read the same items again and again, and listed plain
+  `edgar`. A target's name now reads its main read, a repeat reuses the copy in hand at no
+  cost, an unreadable locator lists the forms that work, and a review that read nothing of
+  its target says "Incomplete". A review may run 30 minutes (was 15); the user raised the
+  per-review limit to $5 in Settings.
+
+A new CI step, `QuestionMe --window-pictures`, opens the real window (real toolbar, real
+sidebar) at 900×600, 1180×820 and 1680×1000, light and dark, on Questions, Watching and
+Settings, and fails unless every view sits inside the window's content area below the
+toolbar and Settings' index and About are in reach.
+
+### Round 1: a fresh read of the whole change
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A finished review with an "Incomplete" note looked like a clean "done" on its Watching row and in the Reviews list. | Medium | Both show the note (`app-state` passes it for finished reviews too). |
+| 2 | The row's "last review …" link took the line's grey, so it did not look like something to click (seen in the CI pictures). | Low | Link-coloured. |
+| 3 | Fetching a target's name with no Mingstreet connector said the name was malformed. | Low | It says no Mingstreet connector is set up. |
+| 4 | A listing asked again with another limit (the frame lists 200, a plan 100) read the source again. | Low | A listing that went at least as far, or came back complete, answers it. |
+| 5 | Going back to a page while a fresh-content reload was pending could reload the page being left and cancel the new one. | Low | Loading the asked page counts as the reload. |
+| 6 | The docs did not say a repeat read is free, that a target's name can be read, or what "Incomplete" means. | Low | `docs/review.md` and `docs/costs.md`. |
+| 7 | Exam fingerprints: no exam spec, generator, calculation, `framework.py` or `runner.EXAM_SYSTEM` changed; the shipped-results guard passes. | None | |
+
+### Round 2: the first live review again, end to end, and the pictures
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | With some Mingstreet tools left out of the allowed list, reading or listing a target's name said Mingstreet was not set up. | Low | Listing uses whichever of its reads a connector allows; both errors name the two causes. |
+| 2 | The end-to-end review test counted every tool call as charged; a re-read is now free. | None | The test checks the scripted review re-reads and is charged only for real reads. |
+| 3 | Checked by picture: Watching at 900×600 (link-coloured last-review lines, the failure reason), Watching in Chinese, Questions in dark mode, Settings at 1680×1000; and the web page at 820 and 1400 points (list beside the picked question, the Reviews list with an "Incomplete" note). | None | |
+| 4 | Full Python suite, pyright and ruff pass; exam fingerprints unchanged. | None | |
+
+The temporary workflow step that printed the pictures into the CI log was removed before
+merging.
+
+### Added after round 2, at the user's asks: review depth and sorting
+
+The user asked whether a review's depth can be changed and what it does, and whether the
+questions can be sorted. Neither could be done in the app. **Review now shows**
+(Quick, Standard, Deep, with what each gives) sits above the rows and in **Review
+something…**, and the questions page has **Sort:** (most serious first, newest first, by
+what it is about, by topic). Checked: the depth reaches `questionme review --depth` (unit
+test) and is remembered; every word has Chinese; the sort order is marked, kept in the list's
+links and in the forms' way back (`safe_back`), an unknown order falls back to the usual one,
+and an unknown `q` is not echoed into the links (tests); pictures of the page sorted by topic
+at 1400 points and newest first at 820.
+
+### Round 3 (asked for by the user): the Mac app's code, navigation and layout again
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A review opened from Watching before the questions page had logged in (just after launch, or while it started again) was dropped: the login went to the home page instead. | Low | The page asked for waits for the login, then opens. |
+| 2 | When the page started again (unused for two hours), it came back on the home page, not the one you were on, and back and forward gained a stray step. | Low | It returns to the page you were on; the detour is not recorded. |
+| 3 | Checked: back and forward through sections and pages (a page left loaded stays loaded, so going back is instant), ⌘[ and ⌘], the 900×600 minimum window, the depth picker's binding and its use by **Review anyway**, every new word in Chinese. | None | |
+
+### Round 4 (asked for by the user): reviews, the web page, Chinese and the docs
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A target whose every item was too large to read was told "every read failed or was refused". | Low | "Nothing of the target could be read: every read failed, was refused or was too large" (Chinese too, and in `docs/review.md`). |
+| 2 | Switching the page's language or look from a sorted list came back unsorted, with the first question picked. | Low | The buttons come back to the same order and question; **Open questions** stays marked. |
+| 3 | Replays of reviews made before 0.4.1 that read one item twice now reuse the first copy, as a new review would; the second copy is only different if the source changed during that review. | None | Accepted: a review now sees one copy of each item. |
+| 4 | Checked: a re-read is free and still cited with its first read time, a target's name, narrowed Mingstreet tools, listings across limits, the "Incomplete" note on rows and in the Reviews list, the sort orders and their links, `safe_back` for the new links, the 30-minute limit in `questionme caps`, Chinese for every new string, and that no exam file changed. | None | |
+
+### Added after round 4, at the user's ask: model-written code that guessed a field name
+
+The AMD review's own calculation failed with `KeyError: 'moves'`: the code the model wrote
+looked up a field its data does not have. The code tool now says a reference arrives with
+the key names the read's outline shows, and a failed lookup (a missing key or item, or a
+wrong type) adds to its error whether that key is anywhere in the inputs, the names closest
+to it and the outline of what the code was given (keys and list lengths only). The error is
+the concern's evidence, so the next plan for it sees the real names. Checked by tests: a
+guessed key (`moves` → `move_pct`), data passed by reference (outlined as resolved, not as
+the reference), a missing list item, and that other errors and values are left out.

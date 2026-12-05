@@ -33,6 +33,9 @@ struct WatchingView: View {
                     Text(tr("Nothing yet. Add a folder, a GitHub repository or a web page above."))
                         .foregroundStyle(.secondary)
                 }
+                if !targets.isEmpty {
+                    DepthPicker()
+                }
                 ForEach(targets) { target in
                     TargetRow(target: target)
                 }
@@ -149,10 +152,25 @@ struct TargetRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(revealHelp)
-                Text(statusLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                FlowLayout(spacing: 4) {
+                    Text(watchLine)
+                    if let last = target.lastReview {
+                        Text(verbatim: "·")
+                        // The review itself: its questions, or why it failed, what it read
+                        // and what it spent.
+                        Button(lastReviewLine(last)) { model.showPage("/reviews/" + last.id) }
+                            .buttonStyle(.link)
+                            // Link-coloured, or it reads as plain grey text (the line's
+                            // secondary style wins over the link style otherwise).
+                            .foregroundStyle(Color.accentColor)
+                            .help(tr("Open this review: its questions, what it read and what it spent"))
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if let last = target.lastReview, FailureLine.applies(to: last) {
+                    FailureLine(review: last)
+                }
             }
             Spacer(minLength: 8)
             if reviewing {
@@ -244,7 +262,7 @@ struct TargetRow: View {
         }
     }
 
-    private var statusLine: String {
+    private var watchLine: String {
         var parts: [String] = []
         if let watch = target.watch {
             switch (watch.changes, watch.weekly) {
@@ -259,19 +277,87 @@ struct TargetRow: View {
         } else {
             parts.append(tr("Not watched"))
         }
-        if let last = target.lastReview {
-            let ago = RunStatus.parseDate(last.at).map { AppModel.ago($0) } ?? last.at
-            switch last.status {
-            case "failed": parts.append(tr("last review {ago} failed", ["ago": ago]))
-            case "queued": parts.append(tr("a review is waiting to run"))
-            case "running": parts.append(tr("reviewing since {ago}", ["ago": ago]))
-            default:
-                parts.append(last.questions == 1
-                    ? tr("last review {ago}: 1 question", ["ago": ago])
-                    : tr("last review {ago}: {count} questions", ["ago": ago, "count": String(last.questions)]))
+        return parts.joined(separator: " · ")
+    }
+
+    private func lastReviewLine(_ last: AppState.LastReview) -> String {
+        let ago = RunStatus.parseDate(last.at).map { AppModel.ago($0) } ?? last.at
+        switch last.status {
+        case "failed": return tr("last review {ago} failed", ["ago": ago])
+        case "queued": return tr("a review is waiting to run")
+        case "running": return tr("reviewing since {ago}", ["ago": ago])
+        default:
+            let line = last.questions == 1
+                ? tr("last review {ago}: 1 question", ["ago": ago])
+                : tr("last review {ago}: {count} questions", ["ago": ago, "count": String(last.questions)])
+            // Problems it settled by itself are on the review's page, not under Questions.
+            switch last.problems ?? 0 {
+            case 0: return line
+            case 1: return line + tr(", 1 problem found")
+            case let n: return line + tr(", {count} problems found", ["count": String(n)])
             }
         }
-        return parts.joined(separator: " · ")
+    }
+}
+
+/// How many questions Review now shows, right beside the reviews it applies to, with what
+/// each depth gives. Every depth looks just as hard and costs the same.
+struct DepthPicker: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(tr("Review now shows")) {
+                Picker(tr("Review now shows"), selection: $model.reviewDepth) {
+                    ForEach(ReviewDepth.allCases) { depth in
+                        Text(depth.label).tag(depth)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help(ReviewDepth.allCases.map { "\($0.label): \($0.explanation)" }.joined(separator: "\n"))
+            }
+            Text(model.reviewDepth.explanation + " " + tr("Every depth looks just as hard and costs the same; it only sets how many of the questions it found you see."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Why a row's last review failed, or what a finished one left undone ("Incomplete: it could
+/// not read the target itself…"), in QuestionMe's words (the review's page, which the line
+/// above opens, has the whole error, what it read and what it spent).
+struct FailureLine: View {
+    let review: AppState.LastReview
+
+    static func applies(to review: AppState.LastReview) -> Bool {
+        review.status == "failed"
+            || (review.status == "done" && !(review.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .imageScale(.small)
+            Text(reason)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .font(.caption)
+    }
+
+    private var reason: String {
+        let text = (review.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return tr("It did not say why. Its page shows what it did.") }
+        let first = text.components(separatedBy: .newlines).first ?? text
+        let shown = first.count > 300 ? String(first.prefix(300)) + "…" : first
+        // A finished review's note already says what it is ("Incomplete: …").
+        return review.status == "failed" ? tr("Why: {reason}", ["reason": shown]) : shown
     }
 }
 
@@ -426,6 +512,9 @@ struct AddSheet: View {
                 Toggle(isOn: $reviewNow) {
                     Text(tr("Review it now"))
                     Text(reviewNote)
+                }
+                if reviewNow {
+                    DepthPicker()
                 }
             }
             .formStyle(.grouped)

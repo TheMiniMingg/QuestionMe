@@ -53,7 +53,7 @@ from questionme.i18n import (
 from questionme.i18n import current as current_language
 from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
-from questionme.schemas import Question, QuestionStatus, ResponseKind
+from questionme.schemas import Question, QuestionStatus, ResponseKind, ReviewStatus
 from questionme.store import Store
 
 #: The QuestionMe Mac app adds this to its web view's user agent. Inside the app the page
@@ -132,6 +132,32 @@ table.list { border-collapse: collapse; width: 100%; font-size: 0.93rem; display
   overflow-x:auto; }
 table.list td, table.list th { border-bottom: 1px solid var(--line); padding: 6px 8px;
   text-align: left; }
+table.list .why { margin-top: 2px; max-width: 32em; }
+.qlist { display: none; }
+nav.sort { font-size: 0.87rem; color: var(--text2); margin: -4px 0 14px; display: flex;
+  flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+nav.sort a { color: var(--text2); text-decoration: none; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid transparent; }
+nav.sort a:hover { color: var(--text); }
+nav.sort a[aria-current="true"] { color: var(--text); border-color: var(--line);
+  background: var(--card); }
+.qg { font-size: 0.8rem; font-weight: 600; color: var(--text2); margin: 8px 2px 0; }
+.qg:first-child { margin-top: 0; }
+a.qi { display: block; text-decoration: none; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+a.qi[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+a.qi .qt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; font-size: 0.93rem; line-height: 1.35; margin-top: 4px; }
+a.qi .qa { display: block; font-size: 0.8rem; color: var(--text2); margin-top: 4px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 880px) {
+  main:has(.split) { max-width: calc(var(--maxw) + 324px); }
+  .split { display: grid; grid-template-columns: minmax(210px, 300px) minmax(0, 1fr);
+    gap: 0 24px; align-items: start; }
+  .qlist { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 12px;
+    max-height: calc(100vh - 24px); overflow-y: auto; padding: 1px; }
+  .qcards > .q:not(.sel) { display: none; }
+}
 """
 
 SETTINGS_STYLE = """
@@ -295,7 +321,8 @@ class WebApp:
 
     def _header(self, d: DisplaySettings, here: str) -> str:
         def current(path: str) -> str:
-            on = here == path or (path == "/reviews" and here.startswith("/reviews/"))
+            page = here.split("?", 1)[0]  # the questions page sorted, or with one picked
+            on = page == path or (path == "/reviews" and here.startswith("/reviews/"))
             return ' aria-current="page"' if on else ""
 
         def pressed(on: bool) -> str:
@@ -468,13 +495,23 @@ class WebApp:
         # Put the forms and details inside the question's own card.
         return block.replace("</section>", f"{detail}{extra}{forms}</section>", 1)
 
-    def home(self, flash: str | None = None) -> str:
+    def home(
+        self, flash: str | None = None, selected: str | None = None, sort: str | None = None
+    ) -> str:
         from questionme.review.service import list_questions
 
         d = self.display()
+        order = sort if sort in SORTS else SORTS[0]
+        here = "/"  # where the language and display buttons come back to
         with self._open_store() as store:
-            qs = list_questions(store, limit=50)
-            body = "".join(self._question_block(store, q, "/", d) for q in qs)
+            qs = list_questions(store, limit=50)  # most serious first, then newest
+            if len(qs) >= 2:
+                chosen = selected if any(q.id == selected for q in qs) else None
+                here = _home_path(chosen, order)
+                groups = _sorted_questions(store, qs, order)
+                body = _sort_bar(order, chosen) + self._split(store, groups, chosen, order, d)
+            else:
+                body = "".join(self._question_block(store, q, "/", d) for q in qs)
             waiting = _proposals_waiting(store)
         if not body:
             body = self._nothing_open()
@@ -488,7 +525,51 @@ class WebApp:
                 f'<a href="/learning">{_e(tr("Approve or reject them"))}</a></p>{body}'
             )
         title = tr("Open questions ({count})", count=len(qs))
-        return self._page(title, body, flash, here="/", d=d)
+        return self._page(title, body, flash, here=here, d=d)
+
+    def _split(
+        self,
+        store: Any,
+        groups: list[tuple[str | None, list[Question]]],
+        selected: str | None,
+        order: str,
+        d: DisplaySettings,
+    ) -> str:
+        """Several questions: on a wide window, a list beside the one picked (the first
+        until you pick another); on a narrow one, every question in full, one under the
+        other, as before. The page has no scripts: the list's links reload it with
+        ``?q=<id>`` (and the order picked), and the CSS shows one layout or the other.
+        Sorted by what it is about or by topic, the list has a heading for each group."""
+        qs = [q for _, group in groups for q in group]
+        picked = next((q for q in qs if q.id == selected), qs[0])
+        items = []
+        cards = []
+        for heading, group in groups:
+            if heading is not None:
+                items.append(f'<div class="qg">{_e(heading)}</div>')
+            for q in group:
+                here = q.id == picked.id
+                target = store.targets.get(q.target_id)
+                about = (
+                    f'<span class="qa">{_e(tr("About: {name}", name=target.short_name))}</span>'
+                    if target and order != "target"
+                    else ""
+                )
+                current = ' aria-current="true"' if here else ""
+                items.append(
+                    f'<a class="qi" href="{_e(_home_path(q.id, order))}"{current}>'
+                    f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}'
+                    f'</span><span class="qt">{_e(q.text)}</span>{about}</a>'
+                )
+                card = self._question_block(store, q, _home_path(q.id, order), d)
+                if here:
+                    card = card.replace('<section class="q"', '<section class="q sel"', 1)
+                cards.append(card)
+        label = _e(tr("Open questions"))
+        return (
+            f'<div class="split"><nav class="qlist" aria-label="{label}">{"".join(items)}</nav>'
+            f'<div class="qcards">{"".join(cards)}</div></div>'
+        )
 
     def _nothing_open(self) -> str:
         """No open questions: what QuestionMe watches, when it next looks, and how to have
@@ -575,9 +656,17 @@ class WebApp:
             for r in store.reviews.find(order_by="created_at", descending=True, limit=50):
                 t = store.targets.get(r.target_id)
                 name = t.short_name if t else r.target_id
+                why = ""
+                if r.status in (ReviewStatus.FAILED, ReviewStatus.DONE) and r.error:
+                    # Why it failed, or what a finished one left undone, on the list itself
+                    # (its page has the whole text).
+                    first = next((ln.strip() for ln in r.error.splitlines() if ln.strip()), "")
+                    if len(first) > 200:
+                        first = first[:199].rstrip() + "…"
+                    why = f'<div class="src why">{_e(first)}</div>' if first else ""
                 rows.append(
                     f'<tr><td><a href="/reviews/{_e(r.id)}">{_e(name)}'
-                    f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}</td>"
+                    f"</a></td><td>{_e(term(r.depth))}</td><td>{_e(term(r.status))}{why}</td>"
                     f"<td>{len(r.question_ids)}</td>"
                     f"<td>{_e(r.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td></tr>"
                 )
@@ -1350,6 +1439,72 @@ def _first_error(exc: ValueError) -> str:
     return tr("that value is not one of the choices")
 
 
+#: How the open questions can be ordered: the first is the default (most serious first,
+#: newest first among equals).
+SORTS = ("serious", "newest", "target", "topic")
+_SORT_LABELS = {
+    "serious": N_("Most serious first"),
+    "newest": N_("Newest first"),
+    "target": N_("By what it is about"),
+    "topic": N_("By topic"),
+}
+
+_PICKED = re.compile(
+    r"/\?(?:q=[a-z]{3}_[0-9a-f]{16,64}(?:&sort=(?:newest|target|topic))?"
+    r"|sort=(?:newest|target|topic))"
+)
+
+
+def _home_path(question_id: str | None, order: str) -> str:
+    """The questions page with ``question_id`` picked and ``order`` kept (the default order
+    is left out of the link)."""
+    parts = ([f"q={question_id}"] if question_id else []) + (
+        [f"sort={order}"] if order != SORTS[0] else []
+    )
+    return "/?" + "&".join(parts) if parts else "/"
+
+
+def _sort_bar(order: str, selected: str | None) -> str:
+    """The orders the list can be shown in, the current one marked."""
+    links = []
+    for key in SORTS:
+        current = ' aria-current="true"' if key == order else ""
+        links.append(
+            f'<a href="{_e(_home_path(selected, key))}"{current}>{_e(tr(_SORT_LABELS[key]))}</a>'
+        )
+    return (
+        f'<nav class="sort" aria-label="{_e(tr("Sort"))}"><span>{_e(tr("Sort:"))}</span>'
+        + "".join(links)
+        + "</nav>"
+    )
+
+
+def _sorted_questions(
+    store: Any, qs: list[Question], order: str
+) -> list[tuple[str | None, list[Question]]]:
+    """``qs`` (already most serious first, then newest) in ``order``, as groups with a
+    heading: one group without a heading for the plain orders, one per target or topic
+    (most serious group first, then by name) for the others."""
+    from questionme.schemas import SEVERITY_RANK
+
+    if order == "newest":
+        return [(None, sorted(qs, key=lambda q: q.created_at, reverse=True))]
+    if order not in ("target", "topic"):
+        return [(None, list(qs))]
+    groups: dict[str, list[Question]] = {}
+    for q in qs:  # keeps most serious first within each group
+        if order == "target":
+            t = store.targets.get(q.target_id)
+            name = t.short_name if t else q.target_id
+        else:
+            name = term(q.domains[0]) if q.domains else tr("Other")
+        groups.setdefault(name, []).append(q)
+    ranked = sorted(
+        groups.items(), key=lambda kv: (SEVERITY_RANK[kv[1][0].severity], kv[0].casefold())
+    )
+    return [(name, group) for name, group in ranked]
+
+
 def safe_back(value: str | None) -> str:
     """A local path to return to after a form; anything else goes home."""
     if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
@@ -1358,6 +1513,8 @@ def safe_back(value: str | None) -> str:
         return "/"  # it becomes a Location header: no line breaks, nothing to encode
     if value == "/" or value.startswith(("/reviews", "/settings")):
         return value
+    if _PICKED.fullmatch(value):
+        return value  # back to the question you were on (the list on a wide window)
     return "/"
 
 
@@ -1452,7 +1609,10 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 return
             path = url.path.rstrip("/") or "/"
             if path == "/":
-                self._send(HTTPStatus.OK, app.home(self._flash()))
+                query = parse_qs(url.query)
+                picked = query.get("q", [None])[0]
+                order = query.get("sort", [None])[0]
+                self._send(HTTPStatus.OK, app.home(self._flash(), selected=picked, sort=order))
             elif path == "/reviews":
                 self._send(HTTPStatus.OK, app.reviews())
             elif path == "/learning":

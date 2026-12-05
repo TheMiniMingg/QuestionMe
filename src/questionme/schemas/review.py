@@ -62,7 +62,7 @@ class ReviewBudget(QMModel):
     """Hard limits enforced by code, not by instructions to the model."""
 
     max_tool_calls: int = Field(default=200, ge=0)
-    max_seconds: int = Field(default=900, ge=1)
+    max_seconds: int = Field(default=1800, ge=1)
     max_cost_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
 
 

@@ -1924,6 +1924,14 @@ MESSAGES: dict[str, str] = {
     "the budget ran out first: {error}": "预算先用完了：{error}",
     "the model wrote no question for it": "模型没有为它写出问题",
     "the model wrote no question": "模型没有写出问题",
+    "it could not read the target itself, so nothing it asks was checked against the "
+    "target's own data": (
+        "它没能读到评审对象本身，所以它提出的问题都没有对照评审对象自己的数据核实过"
+    ),
+    "nothing of the target could be read: every read failed, was refused or was too large "
+    "(see the review's log)": (
+        "评审对象的内容一项也没读到：每次读取都失败了、被拒绝了或内容太大（见这次评审的日志）"
+    ),
     "proposing concerns failed, so parts of the target were not looked at": (
         "提出疑点这一步失败了，所以评审对象有部分内容没有检查到"
     ),
@@ -2516,9 +2524,21 @@ MESSAGES: dict[str, str] = {
         "这次评审没有运行日志：它还没有运行，或者运行时还没有记录日志，或者日志在另一个数据文件夹中。"
     ),
     "Understanding gate": "理解关卡",
+    # The open questions' order (the questions page)
+    "Most serious first": "最严重的在前",
+    "Newest first": "最新的在前",
+    "By what it is about": "按评审对象",
+    "By topic": "按主题",
+    "Sort": "排序",
+    "Sort:": "排序：",
+    "Other": "其他",
     "Tool calls: {count} ({failed} failed); sources: {sources}": (
         "工具调用：{count} 次（{failed} 次失败）；来源：{sources}"
     ),
+    "{count} of them asked again for something already read: the copy in hand was used, at "
+    "no cost.": "其中 {count} 次是再次请求已读过的内容：直接用了手头的副本，没有花费。",
+    "(asked for {name})": "（请求的是 {name}）",
+    "(already read; copy reused)": "（已读过；沿用副本）",
     "Why each question was kept, reworked or dropped:": "每个问题被保留、修改或舍弃的原因：",
     "Held back by the attention budget ({count}):": "因注意力预算而暂缓的问题（{count} 个）：",
     "Could not be answered by any tool:": "没有工具能回答：",

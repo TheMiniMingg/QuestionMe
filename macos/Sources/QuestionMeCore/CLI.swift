@@ -49,8 +49,9 @@ public enum CLI {
     public static func unwatch(_ targetId: String) -> [String] { ["unwatch", targetId] }
 
     /// A review you start, with no preview (the app said what it costs before you clicked).
-    public static func review(_ locator: String, intent: String? = nil) -> [String] {
+    public static func review(_ locator: String, intent: String? = nil, depth: ReviewDepth = .usual) -> [String] {
         var args = ["review", locator, "--yes"]
+        if depth != .usual { args += ["--depth", depth.rawValue] }
         if let intent = intent?.trimmed, !intent.isEmpty { args += ["--intent", intent] }
         return args
     }
@@ -201,6 +202,17 @@ public enum WebPageLink {
     public static func isOwnPage(_ url: URL, page: URL) -> Bool {
         guard let host = url.host, ["127.0.0.1", "localhost"].contains(host) else { return false }
         return url.scheme == "http" && url.port == page.port
+    }
+
+    /// A page of it as back and forward remember it: its path and query (`/reviews/r1`,
+    /// `/?q=q1`), never the login link (its token is used once) and never the port (a
+    /// page started again gets a new one).
+    public static func place(of url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
+        let path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), path != "/login" else { return nil }
+        if let query = components.percentEncodedQuery, !query.isEmpty { return path + "?" + query }
+        return path
     }
 }
 

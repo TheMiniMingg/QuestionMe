@@ -412,7 +412,7 @@ def test_caps_counts_reviews_a_limit_stopped_and_names_the_fix() -> None:
         t = store.targets.add(factories.target())
         sched = ActorKind.SCHEDULER
         _finished(store, t.id, sched, stop=StopReason.BUDGET)  # spend
-        _finished(store, t.id, sched, stop=StopReason.BUDGET, used=BudgetUsage(seconds=800))
+        _finished(store, t.id, sched, stop=StopReason.BUDGET, used=BudgetUsage(seconds=1600))
         _finished(store, t.id, sched, stop=StopReason.BUDGET, used=BudgetUsage(tool_calls=200))
         _finished(store, t.id, sched, stop=StopReason.NO_MATERIAL_CHANGE)
         _finished(store, t.id, sched, stop=StopReason.BUDGET, days_ago=40)  # too old
@@ -424,7 +424,7 @@ def test_caps_counts_reviews_a_limit_stopped_and_names_the_fix() -> None:
     assert "3 of 4 scheduled reviews stopped at a limit" in text
     assert "spend 1, time 1, tool calls 1" in text, out.output
     assert "questionme caps set scheduled-review <dollars>" in text
-    assert "15 minutes and 200 tool calls" in text
+    assert "30 minutes and 200 tool calls" in text
     assert "reviews you started" not in text  # none of those stopped early
 
 

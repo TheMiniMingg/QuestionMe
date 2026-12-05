@@ -124,6 +124,14 @@ costs at most your limit per review. A watched row also has **Options…**: whet
 starts a quick review, whether it is in the Saturday review, and at most how often its
 changes start one (`questionme watch --no-changes`, `--no-weekly`, `--min-hours`).
 
+**Review now shows** (above the rows, and in **Review something…**) picks how many questions
+a review you start shows: **Quick** up to 5, the most important; **Standard** up to 8 (the
+usual); **Deep** up to 30, grouped by topic (`questionme review --depth`). Every depth looks
+just as hard and costs the same; it only sets how many of the questions it found you see.
+The app remembers the choice. Watched targets keep their own: quick when they change, deep
+on Saturdays. The row's last-review line opens that review; a failed one, or one that
+finished but could not do everything, says why under it.
+
 Until your model has passed some topic's exam, a review can only ask about context it is
 missing. Watching and **Review something…** then say so, with what the exams cost once, and
 **Take the exams…** asks before starting them. **Review now** asks too, with **Review

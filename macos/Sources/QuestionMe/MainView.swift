@@ -172,7 +172,10 @@ struct QuestionsPage: View {
     var body: some View {
         Group {
             if let url = page.url {
-                PageWebView(url: url, reloadToken: page.reloadToken, freshToken: page.freshToken) { restart() }
+                PageWebView(
+                    url: url, reloadToken: page.reloadToken, freshToken: page.freshToken,
+                    asked: page.asked
+                ) { restart() }
             } else if let problem = page.problem {
                 Centered {
                     Text(tr("The questions page did not start.")).font(.headline)

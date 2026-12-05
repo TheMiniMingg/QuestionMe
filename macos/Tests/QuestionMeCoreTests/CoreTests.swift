@@ -193,6 +193,44 @@ final class CommandsTests: XCTestCase {
         XCTAssertFalse(WebPageLink.isOwnPage(URL(string: "https://github.com/")!, page: link!))
         XCTAssertNil(WebPageLink.find(in: "no link here"))
     }
+
+    func testBackAndForwardRememberThePageButNeverTheLoginLink() {
+        XCTAssertEqual(WebPageLink.place(of: URL(string: "http://127.0.0.1:52811/reviews/rev_1")!), "/reviews/rev_1")
+        XCTAssertEqual(WebPageLink.place(of: URL(string: "http://127.0.0.1:52811/?q=q_1")!), "/?q=q_1")
+        XCTAssertEqual(WebPageLink.place(of: URL(string: "http://127.0.0.1:52811")!), "/")
+        XCTAssertNil(WebPageLink.place(of: URL(string: "http://127.0.0.1:52811/login?t=Ab_c-9")!))
+    }
+}
+
+final class HistoryTests: XCTestCase {
+    func testGoesBackAndForwardLikeABrowser() {
+        var history = History("questions")
+        XCTAssertFalse(history.canGoBack)
+        history.record("settings")
+        history.record("settings")  // where you are already: not a new place
+        history.record("watching")
+        XCTAssertEqual(history.places, ["questions", "settings", "watching"])
+        XCTAssertEqual(history.back(), "settings")
+        XCTAssertEqual(history.back(), "questions")
+        XCTAssertNil(history.back())
+        XCTAssertTrue(history.canGoForward)
+        XCTAssertEqual(history.forward(), "settings")
+        // Somewhere new drops what was ahead.
+        history.record("questions")
+        XCTAssertEqual(history.places, ["questions", "settings", "questions"])
+        XCTAssertFalse(history.canGoForward)
+        history.replaceCurrent("watching")
+        XCTAssertEqual(history.current, "watching")
+    }
+
+    func testKeepsOnlyTheNewestPlaces() {
+        var history = History(0, limit: 3)
+        for n in 1...5 { history.record(n) }
+        XCTAssertEqual(history.places, [3, 4, 5])
+        XCTAssertEqual(history.back(), 4)
+        XCTAssertEqual(history.back(), 3)
+        XCTAssertNil(history.back())
+    }
 }
 
 final class RunnerTests: XCTestCase {
@@ -377,6 +415,14 @@ final class WatchingTests: XCTestCase {
         XCTAssertEqual(CLI.review("file:/x", intent: "  "), ["review", "file:/x", "--yes"])
         XCTAssertEqual(CLI.review("file:/x", intent: "the tax rate"),
                        ["review", "file:/x", "--yes", "--intent", "the tax rate"])
+        // The usual depth is the CLI's own default, so it is not passed.
+        XCTAssertEqual(CLI.review("file:/x", depth: .standard), ["review", "file:/x", "--yes"])
+        XCTAssertEqual(CLI.review("file:/x", intent: "rates", depth: .deep),
+                       ["review", "file:/x", "--yes", "--depth", "deep", "--intent", "rates"])
+        XCTAssertEqual(CLI.review("file:/x", depth: .quick), ["review", "file:/x", "--yes", "--depth", "quick"])
+        XCTAssertEqual(ReviewDepth(stored: "deep"), .deep)
+        XCTAssertEqual(ReviewDepth(stored: "bottomless"), .standard)
+        XCTAssertEqual(ReviewDepth(stored: nil), .standard)
         XCTAssertEqual(CLI.watch("file:/x"), ["watch", "file:/x"])
         XCTAssertEqual(
             CLI.watch("file:/x", changes: false, weekly: true, minHours: 12),

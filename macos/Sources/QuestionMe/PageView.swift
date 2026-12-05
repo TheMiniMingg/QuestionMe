@@ -14,7 +14,15 @@ final class PageServer: ObservableObject {
     /// Bumped when what the page shows changed (new questions, an answer given in Claude):
     /// it reloads unless you are typing in it.
     @Published var freshToken = 0
+    /// A page of it to show (its path, such as `/reviews/r1`), asked for by back, forward
+    /// or a link in the app; `serial` tells two asks for the same page apart.
+    @Published private(set) var asked: (path: String, serial: Int)?
     private var process: Process?
+
+    /// Shows one page of it (back and forward, a review's details from Watching).
+    func show(_ path: String) {
+        asked = (path, (asked?.serial ?? 0) + 1)
+    }
 
     var isRunning: Bool { process?.isRunning == true }
 
@@ -87,6 +95,8 @@ struct PageWebView: NSViewRepresentable {
     let url: URL
     let reloadToken: Int
     var freshToken = 0
+    /// A page back, forward or a link in the app asked for (`PageServer.show`).
+    var asked: (path: String, serial: Int)?
     let onFailure: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -100,10 +110,16 @@ struct PageWebView: NSViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
-        view.allowsBackForwardNavigationGestures = true
+        // Back and forward are the window's arrows (and ⌘[ ⌘]), which know every place
+        // you have been, in this page and outside it.
+        view.allowsBackForwardNavigationGestures = false
         context.coordinator.loaded = url
         context.coordinator.token = reloadToken
         context.coordinator.fresh = freshToken
+        context.coordinator.asked = asked?.serial ?? 0
+        // A page asked for before the page was up (a review opened from Watching): shown
+        // once the login has gone through.
+        context.coordinator.pending = asked?.path
         view.load(URLRequest(url: url))
         return view
     }
@@ -112,9 +128,29 @@ struct PageWebView: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.parent = self
         if coordinator.loaded != url {
+            // The page started again (on a new port): log in, then back to where you were.
             coordinator.loaded = url
             coordinator.loggedIn = false
+            if let asked, coordinator.asked != asked.serial {
+                coordinator.pending = asked.path
+            } else if let last = coordinator.lastPath, last != "/" {
+                coordinator.pending = last
+            }
+            coordinator.asked = asked?.serial ?? 0
             view.load(URLRequest(url: url))
+        } else if let asked, coordinator.asked != asked.serial {
+            coordinator.asked = asked.serial
+            // Loading it fetches it fresh: a reload asked at the same moment would only
+            // reload the page being left, and could cancel this one.
+            coordinator.token = reloadToken
+            coordinator.fresh = freshToken
+            if !coordinator.loggedIn {
+                coordinator.pending = asked.path  // after the login, which is under way
+            } else if let target = URL(string: asked.path, relativeTo: url)?.absoluteURL,
+               WebPageLink.isOwnPage(target, page: url)
+            {
+                view.load(URLRequest(url: target))
+            }
         } else if coordinator.token != reloadToken {
             coordinator.token = reloadToken
             coordinator.fresh = freshToken
@@ -150,7 +186,13 @@ struct PageWebView: NSViewRepresentable {
         var loaded: URL?
         var token = 0
         var fresh = 0
+        var asked = 0
         var loggedIn = false
+        /// A page to show once logged in (asked for before, or the one you were on when
+        /// the page started again).
+        var pending: String?
+        /// The last page of it shown.
+        var lastPath: String?
 
         init(_ parent: PageWebView) { self.parent = parent }
 
@@ -202,9 +244,24 @@ struct PageWebView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            if let current = webView.url, WebPageLink.isOwnPage(current, page: parent.url) {
-                loggedIn = true
-                AppModel.shared.pageLoaded()
+            guard let current = webView.url, WebPageLink.isOwnPage(current, page: parent.url) else {
+                return
+            }
+            loggedIn = true
+            AppModel.shared.pageLoaded()
+            let path = WebPageLink.place(of: current)
+            if let wanted = pending {
+                pending = nil
+                if wanted != path, let target = URL(string: wanted, relativeTo: parent.url)?.absoluteURL,
+                   WebPageLink.isOwnPage(target, page: parent.url)
+                {
+                    webView.load(URLRequest(url: target))
+                    return  // where it lands is told when that has loaded
+                }
+            }
+            if let path {
+                lastPath = path
+                AppModel.shared.pageNavigated(path)
             }
         }
 

@@ -132,6 +132,8 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - name: The real window at three sizes, light and dark, checked for parts out of reach
+        run: build/QuestionMe.app/Contents/MacOS/QuestionMe --window-pictures "$RUNNER_TEMP/screens/real"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg

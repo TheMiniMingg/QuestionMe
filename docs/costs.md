@@ -110,8 +110,9 @@ kept for that), so you get questions, but some concerns may go unchecked.
 why. To let them finish, either give them more
 (`questionme caps set scheduled-review 3`) or make the busiest step cheaper
 (`questionme models set investigate anthropic claude-sonnet-5-5`, see
-[Ways to spend less](#ways-to-spend-less)). A review also stops at 15 minutes or 200 tool
-calls; those two are fixed.
+[Ways to spend less](#ways-to-spend-less)). A review also stops at 30 minutes or 200 tool
+calls; those two are fixed. Asking again for something the review already read uses the copy
+in hand and does not count.
 
 A cheaper model asks worse questions, and a model has to pass a topic's exam before reviews
 inspect that topic (see [exams.md](exams.md)). A cheap model that fails an exam saves money

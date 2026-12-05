@@ -328,6 +328,77 @@ def test_watched_targets_come_first_with_their_last_review_and_running_reviews(t
     assert [r["target"] for r in running] == ["a"]
 
 
+def test_a_failed_last_review_carries_its_reason_for_the_row(tmp_path) -> None:
+    from questionme.review.service import resolve_target
+    from questionme.schemas import (
+        Finding,
+        HypothesisStatus,
+        ReviewStatus,
+        Severity,
+        StopReason,
+        utcnow,
+    )
+    from questionme.store import Store
+
+    import factories
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    with Store.open() as store:
+        failed = resolve_target(store, str(tmp_path / "a"))
+        rv = store.reviews.add(factories.review(failed))
+        store.reviews.update(
+            rv.model_copy(
+                update={
+                    "status": ReviewStatus.FAILED,
+                    "finished_at": utcnow(),
+                    "error": "\n  ConnectorError: could not read it: sign in again\nTraceback...",
+                }
+            )
+        )
+        done = resolve_target(store, str(tmp_path / "b"))
+        rv = store.reviews.add(factories.review(done))
+        e = store.evidence.add(factories.evidence(done))
+        h = store.hypotheses.add(factories.hypothesis(done))
+        fine = store.findings.add(factories.finding(done, h, e.id))  # checked, not a problem
+        problems = [
+            store.findings.add(
+                factories.finding(done, h, e.id).model_copy(
+                    update={
+                        "id": Finding.make_id(),
+                        "outcome": HypothesisStatus.SUPPORTED,
+                        "severity": severity,
+                    }
+                )
+            )
+            for severity in (Severity.HIGH, Severity.HIGH, Severity.INFO)
+        ]
+        store.reviews.update(
+            rv.model_copy(
+                update={
+                    "status": ReviewStatus.DONE,
+                    "finished_at": utcnow(),
+                    "stop_reason": StopReason.NO_MATERIAL_CHANGE,
+                    "error": "Incomplete: it could not read the target itself.\nMore.",
+                    "finding_ids": [fine.id, *(f.id for f in problems)],
+                }
+            )
+        )
+    by_name = {t["name"]: t["last_review"] for t in state()["targets"]}
+    assert by_name["a"]["status"] == "failed"
+    assert by_name["a"]["error"] == "ConnectorError: could not read it: sign in again"
+    assert by_name["a"]["problems"] == 0
+    # A finished review's note says what it left undone; the row shows it too (0.4.1: a
+    # review that read nothing of its target looked like a clean "done").
+    assert by_name["b"]["status"] == "done"
+    assert by_name["b"]["error"] == "Incomplete: it could not read the target itself."
+    # Two confirmed problems (information only and "checked, fine" do not count): the row
+    # says so, though the review asked no question.
+    assert by_name["b"]["problems"] == 2
+    assert by_name["b"]["questions"] == 0
+
+
 def test_a_review_left_running_for_hours_is_not_shown_as_at_work() -> None:
     from datetime import timedelta
 

@@ -398,10 +398,42 @@ def _targets(store: Any, now: datetime) -> tuple[list[dict[str, Any]], list[dict
                     "at": (last.finished_at or last.started_at or last.created_at).isoformat(),
                     "status": last.status.value,
                     "questions": len(last.question_ids),
+                    # Problems its own tools confirmed (shown as findings, not questions):
+                    # a row that said only "0 questions" hid them.
+                    "problems": _problems_found(store, last.finding_ids),
+                    # Why it failed, or what a finished one left undone ("Incomplete:
+                    # ..."), so the app can say so on the row (the review's page has the
+                    # whole text).
+                    "error": _first_line(last.error, 300)
+                    if last.status in (ReviewStatus.FAILED, ReviewStatus.DONE)
+                    else None,
                 },
             }
         )
     return out, running
+
+
+def _problems_found(store: Any, finding_ids: list[str]) -> int:
+    """How many of a review's findings are problems it confirmed (not "checked, fine",
+    nor information only)."""
+    from questionme.schemas import HypothesisStatus, Severity
+
+    found = (store.findings.get(i) for i in finding_ids)
+    return sum(
+        1
+        for f in found
+        if f is not None
+        and f.outcome is HypothesisStatus.SUPPORTED
+        and f.severity is not Severity.INFO
+    )
+
+
+def _first_line(text: str | None, limit: int) -> str | None:
+    """The first non-empty line of ``text``, cut to ``limit`` characters."""
+    line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
+    if not line:
+        return None
+    return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
 
 
 def _short_name(name: str, locator: str) -> str:

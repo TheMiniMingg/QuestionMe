@@ -63,6 +63,8 @@ def _call_row(call: dict[str, Any]) -> dict[str, Any]:
         "error": clean(str(call["error"]), 1000) if call.get("error") else None,
         "ms": call.get("duration_ms"),
         "code": clean(str(call["code"]), 4000) if call.get("code") else None,
+        "reused": bool(call.get("reused")),
+        "asked_as": clean(str(call["asked_as"]), 1000) if call.get("asked_as") else None,
     }
 
 
@@ -161,6 +163,7 @@ def log_lines(log: dict[str, Any]) -> list[str]:
         )
     calls = log.get("tool_calls") or []
     failed = [c for c in calls if not c["ok"]]
+    reused = [c for c in calls if c.get("reused")]
     out.append(
         tr(
             "Tool calls: {count} ({failed} failed); sources: {sources}",
@@ -169,11 +172,23 @@ def log_lines(log: dict[str, Any]) -> list[str]:
             sources=list_sep().join(log.get("sources") or []) or tr("none"),
         )
     )
+    if reused:
+        out.append(
+            tr(
+                "{count} of them asked again for something already read: the copy in hand "
+                "was used, at no cost.",
+                count=len(reused),
+            )
+        )
     for c in calls:
         mark = "✓" if c["ok"] else "✗"
         where = f"{c['connector']} " if c.get("connector") else ""
         line = f"  {mark} {term(c['kind'])} {where}{_cut(c['what'])}"
-        if c.get("ms") is not None:
+        if c.get("asked_as"):
+            line += " " + tr("(asked for {name})", name=_cut(c["asked_as"]))
+        if c.get("reused"):
+            line += " " + tr("(already read; copy reused)")
+        elif c.get("ms") is not None:
             line += f" ({c['ms']} ms)"
         if c.get("error"):
             line += f": {_cut(c['error'])}"

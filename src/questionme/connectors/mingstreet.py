@@ -164,6 +164,27 @@ def _base_plan(target: MingstreetTarget) -> list[str]:
     return [_call("get_stock", ticker=target.key), health]
 
 
+def target_reads(target: MingstreetTarget) -> list[str]:
+    """Every read a target's name stands for, without lookups: what listing the name gives.
+    For an engine that starts with the engines comparison (its own entry is found there)."""
+    return _base_plan(target)
+
+
+def target_read(target: MingstreetTarget) -> str:
+    """The one read that answers a fetch of a target's name: the target as Mingstreet itself
+    describes it. A review's plan may name the target instead of one of its reads; no
+    connector reads a name, so this is read in its place."""
+    if target.kind == "feature":
+        return _call("get_feature", feature_id=target.key)
+    if target.kind == "engine":
+        return _call("get_feature", feature_id="engines", path="compare")
+    if target.kind == "top_pick":
+        return _call("get_top_picks", symbol=target.key)
+    if target.kind == "position":
+        return _call("get_book_exposure", symbol=target.key)
+    return _call("get_stock", ticker=target.key)
+
+
 def read_plan(locator: str) -> list[str]:
     """MCP locators to read first for a Mingstreet target that needs no lookup.
 
