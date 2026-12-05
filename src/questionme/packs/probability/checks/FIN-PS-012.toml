@@ -19,12 +19,14 @@ description = "Whether the regression uses levels rather than returns or differe
 [[context_needed]]
 fact = "residual_adf_pvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Unit-root test p-value on the regression residuals, using Engle-Granger critical values."
 
 [[context_needed]]
 fact = "r_squared"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "R-squared of the levels regression."
 

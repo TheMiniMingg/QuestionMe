@@ -13,6 +13,7 @@ target_tags = ["research", "stock", "risk"]
 [[context_needed]]
 fact = "top1_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest customer's share of revenue."
 

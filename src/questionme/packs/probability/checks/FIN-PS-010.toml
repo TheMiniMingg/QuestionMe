@@ -13,6 +13,7 @@ target_tags = ["dashboard", "report", "track_record", "chart"]
 [[context_needed]]
 fact = "lie_factor"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Size of the effect as drawn divided by size of the effect in the data (1.0 is faithful), measured from the chart spec or rendered output."
 

@@ -13,12 +13,14 @@ target_tags = ["pricing", "options", "model", "code"]
 [[context_needed]]
 fact = "price_change_on_doubling"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Absolute price change when the number of steps (and grid points) is doubled."
 
 [[context_needed]]
 fact = "tolerance"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Half the quoted tick size of the contract, or the precision the consumer needs."
 

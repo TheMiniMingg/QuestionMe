@@ -13,6 +13,7 @@ target_tags = ["options", "pricing", "risk", "code"]
 [[context_needed]]
 fact = "greek_bump_spread"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative spread of the Greek across bump sizes of 1e-2, 1e-3 and 1e-4 of the input."
 

@@ -19,6 +19,7 @@ description = "Whether a short option is still open on its expiration day."
 [[context_needed]]
 fact = "distance_in_expected_moves"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Distance from the underlying to the nearest short strike, divided by the one-standard-deviation move to the expiry close from implied volatility (the expected-move calculation given only the short strikes and the time to that close)."
 

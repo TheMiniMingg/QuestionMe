@@ -25,6 +25,7 @@ description = "Whether the plan or backtest fills stops at the next available pr
 [[context_needed]]
 fact = "worst_gap_through_stop"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest historical fill shortfall beyond the stop price, as a fraction of price, when prices gapped through it."
 

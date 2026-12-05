@@ -25,6 +25,7 @@ description = "Number of return observations used to estimate it."
 [[context_needed]]
 fact = "condition_number"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Ratio of the largest to the smallest eigenvalue."
 

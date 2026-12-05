@@ -25,6 +25,7 @@ description = "Outcomes available to compare stated confidence with (the calibra
 [[context_needed]]
 fact = "expected_calibration_error"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected calibration error of stated confidence against those outcomes (calibration_table's expected_calibration_error)."
 

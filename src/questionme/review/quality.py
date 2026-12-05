@@ -32,12 +32,13 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import Field
 
-from questionme.config.priorities import Priority, floor, touched
+from questionme.config.priorities import Priority, raise_one_step, touched
 from questionme.i18n import CJK, text_units, word_count
 from questionme.review.base import ReviewContext
 from questionme.review.gate import GateAssessment
 from questionme.review.untrusted import copied_span, looks_like_instructions
 from questionme.schemas import (
+    SEVERITY_RANK,
     CheckedItem,
     Domain,
     Hypothesis,
@@ -213,10 +214,26 @@ def numbers_in(text: str, *, years: bool = False) -> list[str]:
     quantity (a percentage, a multiple or an amount of money). A bare 1900 to 2099 reads as a
     year, so a question may name one freely; the numbers a source shows keep them
     (``years=True``), since there "paths":2000 is a count a question may quote as 2,000."""
+    return [n for n, _ in numbers_with_units(text, years=years)]
+
+
+#: What a number is written in, from the word or sign after it: "5%", "5 percent",
+#: "5 pct", "5 percentage points" and "5个百分点" are percent; "50 bp", "50 bps" and
+#: "50 basis points" are basis points.
+_UNIT_AFTER = re.compile(
+    r"\s*(?:(?P<pct>%|percent(?:age points?)?\b|per cent\b|pct\b|个百分点|百分点)"
+    r"|(?P<bp>bps?\b|basis points?\b|个基点|基点))",
+    re.IGNORECASE,
+)
+
+
+def numbers_with_units(text: str, *, years: bool = False) -> list[tuple[str, str | None]]:
+    """The numbers :func:`numbers_in` finds, each with the unit it is shown in: "percent"
+    (5%, 5 percent, 百分之五), "bp" (50 bp) or None for a plain number."""
     text = _JSON_VALUE.sub('": ', text.translate(_FULL_WIDTH))
     stripped = _TIME.sub(" ", _DATE.sub(" ", text))
     stripped = _ZH_CLOCK.sub(" ", _ZH_DATE.sub(" ", stripped))
-    found: list[str] = []
+    found: list[tuple[str, str | None]] = []
     for match in _NUMBER.finditer(stripped):
         token = match.group(0)
         # "In 2026, the..." ends its token with the sentence's comma: still a year.
@@ -224,12 +241,19 @@ def numbers_in(text: str, *, years: bool = False) -> list[str]:
         if not years and re.fullmatch(r"(19|20)\d\d", bare):  # a year
             continue
         norm = _norm_number(token)
-        if norm is not None:
-            found.append(norm)
+        if norm is None:
+            continue
+        unit: str | None = None
+        if token.endswith("%"):
+            unit = "percent"
+        elif after := _UNIT_AFTER.match(stripped, match.end()):
+            unit = "percent" if after.group("pct") else "bp"
+        found.append((norm, unit))
     for match in _ZH_NUMBER.finditer(stripped):
         value = _zh_value(match.group("pct") or match.group("num"))
         if value is not None:
-            found.append(format(value.normalize(), "f"))
+            pct = match.group("pct") is not None or match.group(0).endswith("个百分点")
+            found.append((format(value.normalize(), "f"), "percent" if pct else None))
     return found
 
 
@@ -259,6 +283,52 @@ def output_numbers(outputs: Mapping[str, object]) -> set[str]:
     return _allowed_numbers(forms)
 
 
+#: The question fields a person reads as its wording.
+_WORDING = ("text", "why_it_matters", "what_would_resolve", "hypothetical_premise")
+_FENCE = re.compile(r"`{3,}")
+
+
+def stray_numbers(texts: Iterable[str], allowed: set[str]) -> list[str]:
+    """Numbers ``texts`` show that ``allowed`` does not, signed or unsigned.
+
+    A percentage may write an allowed fraction (a calculation's 0.0912 as "9.12%", or
+    rounded to "9.1%"): prompts ask for numbers as the tools give them, but a model often
+    converts, and dropping the whole question for it loses the concern."""
+    stray: list[str] = []
+    for text in texts:
+        for n, unit in numbers_with_units(text):
+            if n in allowed or n.lstrip("-") in allowed:
+                continue
+            if unit == "percent" and _percent_of_allowed(n, allowed):
+                continue
+            stray.append(n)
+    return stray
+
+
+def _percent_of_allowed(shown: str, allowed: set[str]) -> bool:
+    """Whether the percentage ``shown`` is an allowed fraction times 100, exactly or rounded
+    to the places ``shown`` gives. Rounding counts only with two significant digits or more,
+    so a bare "5%" is not matched by whichever fraction rounds to it."""
+    try:
+        p = abs(Decimal(shown))
+    except InvalidOperation:
+        return False
+    exact = format((p / 100).normalize(), "f")
+    if exact in allowed or f"-{exact}" in allowed:
+        return True
+    if p.is_zero() or len(p.normalize().as_tuple().digits) < 2:
+        return False
+    places = Decimal(1).scaleb(min(0, p.as_tuple().exponent))  # type: ignore[arg-type]
+    for a in allowed:
+        try:
+            value = abs(Decimal(a)) * 100
+        except InvalidOperation:
+            continue
+        if value.quantize(places) == p:
+            return True
+    return False
+
+
 def _text_problem(q: Question, untrusted: Sequence[str], allowed: set[str]) -> str | None:
     """Why the untrusted-text or numbers gate would drop ``q``'s wording, if it would."""
     fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
@@ -266,8 +336,7 @@ def _text_problem(q: Question, untrusted: Sequence[str], allowed: set[str]) -> s
     found = looks_like_instructions(joined) or copied_span(joined, untrusted)
     if found:
         return f"instruction-like or copied fetched text: {found!r}"
-    shown = [n for f in fields for n in numbers_in(f)]
-    stray = [n for n in shown if n not in allowed and n.lstrip("-") not in allowed]
+    stray = stray_numbers(fields, allowed)
     if stray:
         return f"numbers no tested calculation or cited source produced: {stray[:5]}"
     return None
@@ -486,8 +555,14 @@ class QualityGates:
                 if kept != q.domains:
                     q = q.model_copy(update={"domains": kept})
             # priority (the user's own weights; before materiality, which reads severity) --
+            # One step from the severity it came in with, however often it is screened, and
+            # none when its hypothesis already took the step (its severity starts there).
+            base = q.severity
+            spent = hyp is not None and bool(
+                touched(self.priorities, domains=hyp.domains, texts=[hyp.statement, hyp.stake])
+            )
             if self.priorities:
-                q = self._apply_priorities(q, log)
+                q = self._apply_priorities(q, log, base, spent)
             # materiality --------------------------------------------------------------
             if q.severity is Severity.INFO or (
                 hyp is not None and hyp.stake_severity is Severity.INFO
@@ -508,7 +583,8 @@ class QualityGates:
 
                 sharpened = await self._sharpen(ctx, hyp, q, log, text_problem)
                 if sharpened is not q and self.priorities:
-                    sharpened = self._apply_priorities(sharpened, log)  # may name one now
+                    # It may name one now.
+                    sharpened = self._apply_priorities(sharpened, log, base, spent)
                 q = sharpened
             # grounding (before the text checks, so they also screen the premise it adds) -
             if q.kind is not QuestionKind.CLARIFYING:
@@ -541,6 +617,14 @@ class QualityGates:
                 if update:
                     q = Question.model_validate({**q.model_dump(), **update})
             # untrusted text -----------------------------------------------------------
+            if any("```" in (getattr(q, f) or "") for f in _WORDING):
+                # A code fence has no place in a question (code goes in its code-excerpt
+                # format) and can hide a block of fetched text: it becomes inline code, and
+                # the question is kept rather than dropped for it.
+                q = q.model_copy(
+                    update={f: _FENCE.sub("`", getattr(q, f)) for f in _WORDING if getattr(q, f)}
+                )
+                log(QualityGate.UNTRUSTED_TEXT, GateAction.REWORKED, q, "code fence made inline")
             fields = [q.text, q.why_it_matters, q.what_would_resolve, q.hypothetical_premise or ""]
             joined = "\n".join(fields)
             phrase = looks_like_instructions(joined)
@@ -555,8 +639,7 @@ class QualityGates:
                 continue
             # numbers ------------------------------------------------------------------
             allowed = context_numbers | self._numbers_for(q, hyp, ctx)
-            shown = [n for f in fields for n in numbers_in(f)]
-            stray = [n for n in shown if n not in allowed and n.lstrip("-") not in allowed]
+            stray = stray_numbers(fields, allowed)
             if stray:
                 log(
                     QualityGate.NUMBERS,
@@ -667,8 +750,14 @@ class QualityGates:
         return better
 
     def _apply_priorities(
-        self, q: Question, log: Callable[[QualityGate, GateAction, Question, str], None]
+        self,
+        q: Question,
+        log: Callable[[QualityGate, GateAction, Question, str], None],
+        base: Severity,
+        spent: bool = False,
     ) -> Question:
+        """Name the priorities ``q`` touches and raise it one step from ``base`` (the user's
+        rule: one step only), unless ``spent``: its hypothesis was raised already."""
         hits = touched(
             self.priorities,
             domains=q.domains,
@@ -679,9 +768,9 @@ class QualityGates:
             return q
         # A rewrite is screened again: keep what the first look found too.
         names = list(dict.fromkeys([*q.priorities, *(p.name for p in hits)]))
-        raised = floor(q.severity, hits)
+        raised = base if spent else raise_one_step(base, hits)
         update: dict[str, object] = {"priorities": names}
-        if raised is not q.severity:
+        if SEVERITY_RANK[raised] < SEVERITY_RANK[q.severity]:
             update["severity"] = raised
             q = q.model_copy(update=update)
             log(
@@ -722,12 +811,7 @@ class QualityGates:
         for ev in ctx.evidence:
             if ev.id in p.evidence_ids:
                 shown_ok |= _allowed_numbers(s.excerpt or "" for s in ev.sources)
-        stray = [
-            n
-            for t in labels
-            for n in numbers_in(t)
-            if n not in shown_ok and n.lstrip("-") not in shown_ok
-        ]
+        stray = stray_numbers(labels, shown_ok)
         if stray:
             return f"presentation labels show numbers its data does not: {stray[:5]}"
         return None
@@ -735,10 +819,22 @@ class QualityGates:
     def _earlier_same(self, ctx: ReviewContext, q: Question, key: str) -> Question | None:
         if self.store is None:
             return None
+        from questionme.memory.similarity import review_instances
+
+        instance = ctx.review.instance
+        instance_of = review_instances(self.store)
         for old in self.store.questions.find(target_id=ctx.target.id):
             if old.review_id == ctx.review.id:
                 continue
             if normalize_text(old.text) != key:
+                continue
+            if (
+                instance is not None
+                and q.provenance.check_id
+                and instance_of(old.review_id) != instance
+            ):
+                # A pack check's words for another trade: memory asks it again if the
+                # check's answer changed, which the words alone may not show.
                 continue
             if old.status is QuestionStatus.OPEN:
                 return old

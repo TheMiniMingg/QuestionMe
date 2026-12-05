@@ -19,6 +19,7 @@ description = "Whether the process compares or mixes prices from the two markets
 [[context_needed]]
 fact = "share_of_home_session_with_foreign_closed"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the US session (the calculation's home session) in which the company's home market (its foreign session) is closed."
 

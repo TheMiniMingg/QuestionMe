@@ -13,12 +13,14 @@ target_tags = ["decision", "model", "pricing"]
 [[context_needed]]
 fact = "claimed_edge"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Model probability minus the probability the plan compares it with."
 
 [[context_needed]]
 fact = "ev_at_offered_odds"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Model probability x offered decimal odds - 1."
 

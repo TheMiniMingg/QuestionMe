@@ -19,6 +19,7 @@ description = "Whether size uses the point estimate of edge without shrinkage or
 [[context_needed]]
 fact = "edge_lower_bound"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Lower end of the 95% interval for the per-trade edge, computed in the sandbox."
 

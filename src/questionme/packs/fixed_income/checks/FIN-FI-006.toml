@@ -19,12 +19,14 @@ description = "Whether projected interest expense reprices maturing debt at curr
 [[context_needed]]
 fact = "coupon_gap_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "Current market yield for the company's debt minus the average coupon on the debt maturing, in basis points."
 
 [[context_needed]]
 fact = "coverage_after_refinancing"
 type = "float"
+unit = "number"
 source = "tool"
 description = "EBIT divided by interest expense after the maturing debt is refinanced at current yields."
 

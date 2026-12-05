@@ -19,6 +19,7 @@ description = "Whether the plan or record includes parlays."
 [[context_needed]]
 fact = "house_edge"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "1 - fair probability x offered parlay odds, from margin-free leg probabilities."
 

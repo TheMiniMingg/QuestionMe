@@ -19,6 +19,7 @@ description = "How fills are priced in the record: mid, last, model, touch (bid 
 [[context_needed]]
 fact = "median_spread_pct_of_mid"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Median quoted spread as a fraction of mid for the contracts traded, at decision time."
 

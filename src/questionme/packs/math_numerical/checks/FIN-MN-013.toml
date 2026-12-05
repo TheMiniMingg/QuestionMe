@@ -13,12 +13,14 @@ target_tags = ["options", "model", "forecast", "pricing"]
 [[context_needed]]
 fact = "density_integral"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Numerical integral of the density over its support."
 
 [[context_needed]]
 fact = "min_density_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Lowest density value on the grid divided by the peak density, so rounding noise near zero does not count."
 

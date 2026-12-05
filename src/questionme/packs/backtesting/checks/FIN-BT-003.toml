@@ -13,6 +13,7 @@ target_tags = ["backtest", "options", "engine"]
 [[context_needed]]
 fact = "model_priced_fill_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of simulated fills (0 to 1) priced by a model rather than a recorded quote."
 

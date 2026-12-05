@@ -19,6 +19,7 @@ description = "Whether a lockup expiry falls before the planned exit."
 [[context_needed]]
 fact = "shock_share_of_float"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Shares freed by the expiry as a share of the current float (supply_demand_shock's shock_share_of_float)."
 

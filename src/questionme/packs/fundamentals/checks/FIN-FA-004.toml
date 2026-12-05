@@ -19,6 +19,7 @@ description = "Number of excluded charge categories that appear in three or more
 [[context_needed]]
 fact = "recurring_adjustment_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of all upward adjustments that come from recurring categories."
 

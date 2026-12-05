@@ -19,12 +19,14 @@ description = "Whether the sale relies on the broker's default (first in, first 
 [[context_needed]]
 fact = "tax_saved_vs_fifo"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Tax saved by the best lot method against first in, first out."
 
 [[context_needed]]
 fact = "sale_tax_fifo"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Tax on the sale under first in, first out."
 

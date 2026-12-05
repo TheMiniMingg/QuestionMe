@@ -19,6 +19,7 @@ description = "Whether the plan values the exit at the fund's stated net asset v
 [[context_needed]]
 fact = "worst_discount_to_nav"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest discount of market price to NAV in the fund's history (or a close peer's), as a positive fraction."
 

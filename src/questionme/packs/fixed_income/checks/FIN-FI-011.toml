@@ -13,12 +13,14 @@ target_tags = ["rates", "bonds", "forecast"]
 [[context_needed]]
 fact = "breakeven_yield_rise_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "Rise in yield over the holding period, in basis points, that would wipe out the carry and roll-down."
 
 [[context_needed]]
 fact = "yield_move_1sd_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "One standard deviation of the yield's change over the holding period, from recent history, in basis points."
 

@@ -13,6 +13,7 @@ target_tags = ["risk", "sizing", "position", "engine"]
 [[context_needed]]
 fact = "arch_lm_pvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Engle's ARCH LM test p-value on the return series."
 
@@ -25,6 +26,7 @@ description = "Whether the target updates volatility with recent data (EWMA, GAR
 [[context_needed]]
 fact = "recent_to_longrun_vol"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Recent 20-day realised volatility divided by the long-run figure the target uses."
 

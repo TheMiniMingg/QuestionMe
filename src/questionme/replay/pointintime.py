@@ -16,9 +16,13 @@ A replay pretends it is a past moment (the *cutoff*). Every read goes through
   checked. Anything later than the cutoff, outside the keys a rule marks as forward-looking
   by nature (an option expiry, a scheduled report), refuses the whole item and names where
   the date was. Dates are found as ISO values (``2026-11-24``, ``2026-11-24T20:33:00Z``),
-  inside longer strings too, as US short dates (``11/24/26``) and with month names
-  (``Nov 24, 2026``, ``24 November 2026``). Epoch numbers, compact digits (``20261124``) and
-  dates without a year are not dates to the scan; a rule must drop fields that hold them.
+  inside longer strings too; as numeric dates (``11/24/26`` month first as US data writes
+  it, ``24/11/2026`` day first when the first number cannot be a month, ``24.11.2026`` and
+  ``24-11-2026`` day first, ``2026/11/24``); as compact digits (``20261124``) and ISO weeks
+  (``2026-W48``); in Chinese (``2026年11月24日``); and with month names (``Nov 24, 2026``,
+  ``Nov-24-2026``, ``24th of November, 2026``), a month alone counting from its first day
+  (``December 2026``). Epoch numbers and dates without a year are not dates to the scan; a
+  rule must drop fields that hold them.
 * **Refusals do not repeat what they refuse.** The reason the review sees never quotes the
   later value or names the later date; the full detail is kept for the report only.
 
@@ -78,6 +82,13 @@ _ISO = re.compile(
     r"(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?(?![0-9])"
 )
 _US_SHORT = re.compile(r"(?<![0-9/])(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})(?![0-9/])")
+#: Day and month in either order with a four-digit year: 24.11.2026, 24-11-2026.
+_NUMERIC_DMY = re.compile(r"(?<![0-9./-])(\d{1,2})([.-])(\d{1,2})\2((?:19|20)\d{2})(?![0-9./-])")
+#: Year first with slashes or dots: 2026/11/24, 2026.11.24.
+_YEAR_FIRST = re.compile(r"(?<![0-9./])((?:19|20)\d{2})([/.])(\d{1,2})\2(\d{1,2})(?![0-9./])")
+_COMPACT = re.compile(r"(?<![0-9])((?:19|20)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?![0-9])")
+_ISO_WEEK = re.compile(r"(?<![0-9A-Za-z])((?:19|20)\d{2})-?W(\d{2})(?:-?([1-7]))?(?![0-9])")
+_ZH = re.compile(r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*[日号])?")
 _MONTHS = {
     name: i + 1
     for i, names in enumerate(
@@ -100,12 +111,18 @@ _MONTHS = {
 }
 _MONTH = "|".join(sorted(_MONTHS, key=len, reverse=True))
 _MONTH_FIRST = re.compile(
-    rf"(?<![A-Za-z])({_MONTH})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+((?:19|20)\d{{2}})(?![0-9])",
+    rf"(?<![A-Za-z])({_MONTH})\.?(?:\s+|-)(\d{{1,2}})(?:st|nd|rd|th)?,?(?:\s+|-)"
+    rf"((?:19|20)\d{{2}})(?![0-9])",
     re.IGNORECASE,
 )
 _DAY_FIRST = re.compile(
-    rf"(?<![0-9])(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})\.?,?\s+((?:19|20)\d{{2}})(?![0-9])",
+    rf"(?<![0-9])(\d{{1,2}})(?:st|nd|rd|th)?(?:\s+of)?(?:\s+|-)({_MONTH})\.?,?(?:\s+|-)"
+    rf"((?:19|20)\d{{2}})(?![0-9])",
     re.IGNORECASE,
+)
+#: A month and year with no day ("December 2026"): it counts from the month's first day.
+_MONTH_YEAR = re.compile(
+    rf"(?<![A-Za-z])({_MONTH})\.?,?\s+((?:19|20)\d{{2}})(?![0-9])", re.IGNORECASE
 )
 
 
@@ -171,23 +188,72 @@ def dates_in(text: str, tz: tzinfo = UTC) -> list[tuple[datetime, bool]]:
         parsed = _iso_match(m, tz)
         if parsed is not None:
             found.append(parsed)
+    days: list[date] = []
     for m in _US_SHORT.finditer(text):
-        month, day, year = (int(g) for g in m.groups())
+        first, second, year = (int(g) for g in m.groups())
         year = year + 2000 if year < 100 else year
+        # Month first, as US data writes it (Mingstreet's trade ids: 12/02/26), unless the
+        # first number cannot be a month (26/11/2026 is day first).
+        days += _real_days(*_one_reading((year, first, second), (year, second, first)))
+    for m in _NUMERIC_DMY.finditer(text):
+        first, _, second, year = m.groups()
+        # Dots and dashes are day first (24.11.2026), unless the second cannot be a month.
+        y, a, b = int(year), int(first), int(second)
+        days += _real_days(*_one_reading((y, b, a), (y, a, b)))
+    for m in _YEAR_FIRST.finditer(text):
+        year, _, month, day = m.groups()
+        days += _real_days((int(year), int(month), int(day)))
+    for m in _COMPACT.finditer(text):
+        days += _real_days(tuple(int(g) for g in m.groups()))  # type: ignore[arg-type]
+    for m in _ISO_WEEK.finditer(text):
+        year, week, weekday = m.groups()
         try:
-            found.append((_day(date(year, month, day), tz), False))
+            days.append(date.fromisocalendar(int(year), int(week), int(weekday or 1)))
         except ValueError:
             continue
+    for m in _ZH.finditer(text):
+        year, month, day = m.groups()
+        days += _real_days((int(year), int(month), int(day or 1)))
+    full: list[tuple[int, int]] = []
     for pattern, order in ((_MONTH_FIRST, (0, 1, 2)), (_DAY_FIRST, (1, 0, 2))):
         for m in pattern.finditer(text):
             groups = m.groups()
             month_name, day_text, year_text = (groups[i] for i in order)
-            try:
-                d = date(int(year_text), _MONTHS[month_name.lower()], int(day_text))
-            except (KeyError, ValueError):
-                continue
-            found.append((_day(d, tz), False))
+            month = _MONTHS.get(month_name.lower())
+            if month is not None:
+                days += _real_days((int(year_text), month, int(day_text)))
+                full.append(m.span())
+    for m in _MONTH_YEAR.finditer(text):
+        if any(start < m.end() and m.start() < end for start, end in full):
+            continue  # the month and year of a full date read above
+        month_name, year_text = m.groups()
+        if month_name == "may":
+            continue  # the word, not the month ("it may 2027..." is not a date)
+        month = _MONTHS.get(month_name.lower())
+        if month is not None:
+            days += _real_days((int(year_text), month, 1))
+    found += [(_day(d, tz), False) for d in days]
     return found
+
+
+def _one_reading(
+    usual: tuple[int, int, int], other: tuple[int, int, int]
+) -> list[tuple[int, int, int]]:
+    """The usual (year, month, day) reading when it is a real date, else the other one."""
+    return [usual] if _real_days(usual) else [other]
+
+
+def _real_days(*readings: tuple[int, int, int]) -> list[date]:
+    """The readings (year, month, day) that are real dates, each once."""
+    out: list[date] = []
+    for year, month, day in readings:
+        try:
+            d = date(year, month, day)
+        except ValueError:
+            continue
+        if d not in out:
+            out.append(d)
+    return out
 
 
 def is_after(moment: datetime, has_time: bool, cutoff: datetime) -> bool:

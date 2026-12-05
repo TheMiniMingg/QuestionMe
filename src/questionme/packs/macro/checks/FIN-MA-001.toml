@@ -19,6 +19,7 @@ description = "Whether each historical date uses the data vintage available on t
 [[context_needed]]
 fact = "sign_change_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of historical dates where the signal computed from first-release data differs from the signal on today's revised data (vintage comparison run on values minus the rule's threshold)."
 

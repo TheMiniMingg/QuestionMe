@@ -13,12 +13,14 @@ target_tags = ["execution", "sizing", "options"]
 [[context_needed]]
 fact = "size_vs_displayed"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Order size divided by the size displayed at the best price at decision time."
 
 [[context_needed]]
 fact = "size_vs_open_interest"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "For options, order size divided by open interest (0 for stocks)."
 

@@ -13,6 +13,7 @@ target_tags = ["model", "signal", "engine", "research", "forecast"]
 [[context_needed]]
 fact = "positive_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of rows where the event happened."
 

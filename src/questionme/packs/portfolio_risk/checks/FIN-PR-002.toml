@@ -13,6 +13,7 @@ target_tags = ["portfolio", "book", "options"]
 [[context_needed]]
 fact = "book_decay_share_per_day"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Time decay the whole book pays per day as a share of equity (0.002 = 0.2% a day)."
 

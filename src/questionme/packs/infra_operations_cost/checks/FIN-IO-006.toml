@@ -13,12 +13,14 @@ target_tags = ["pipeline", "data", "system"]
 [[context_needed]]
 fact = "minute_utilization"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Peak calls per minute / per-minute limit."
 
 [[context_needed]]
 fact = "day_utilization"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Calls per day / daily limit."
 

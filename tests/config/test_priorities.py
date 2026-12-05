@@ -1,11 +1,17 @@
-"""The user's priorities: recognising them, the severity floor and settings validation."""
+"""The user's priorities: recognising them, the one-step raise and settings validation."""
 
 from __future__ import annotations
 
 import pytest
 from pydantic import ValidationError
 
-from questionme.config.priorities import MAX_PRIORITIES, Priority, floor, prompt_block, touched
+from questionme.config.priorities import (
+    MAX_PRIORITIES,
+    Priority,
+    prompt_block,
+    raise_one_step,
+    touched,
+)
 from questionme.config.settings import Settings, load_settings, save_settings
 from questionme.schemas import Domain, QuestionCategory, Severity
 
@@ -45,12 +51,23 @@ def test_domains_and_categories_are_recognised() -> None:
     assert [p.name for p in touched([DATA, TRADES], texts=["a trade"])] == ["Trade decisions"]
 
 
-def test_floor_raises_never_lowers_and_leaves_info_alone() -> None:
-    assert floor(Severity.LOW, [TRADES]) is Severity.HIGH
-    assert floor(Severity.LOW, [BUDGET, TRADES]) is Severity.HIGH  # the highest floor wins
-    assert floor(Severity.CRITICAL, [TRADES]) is Severity.CRITICAL
-    assert floor(Severity.INFO, [TRADES]) is Severity.INFO
-    assert floor(Severity.MEDIUM, []) is Severity.MEDIUM
+def test_a_priority_raises_one_step_never_lowers_and_leaves_info_alone() -> None:
+    """The user's rule (2026-12-05): "Raise by one step only"."""
+    assert raise_one_step(Severity.LOW, [TRADES]) is Severity.MEDIUM
+    assert raise_one_step(Severity.MEDIUM, [TRADES]) is Severity.HIGH
+    assert raise_one_step(Severity.LOW, [BUDGET, TRADES]) is Severity.MEDIUM
+    assert raise_one_step(Severity.MEDIUM, [BUDGET]) is Severity.MEDIUM  # its ceiling
+    assert raise_one_step(Severity.HIGH, [TRADES]) is Severity.HIGH
+    assert raise_one_step(Severity.CRITICAL, [TRADES]) is Severity.CRITICAL
+    assert raise_one_step(Severity.INFO, [TRADES]) is Severity.INFO
+    assert raise_one_step(Severity.MEDIUM, []) is Severity.MEDIUM
+
+
+def test_a_priority_never_raises_a_question_to_critical() -> None:
+    urgent = Priority(name="Urgent", keywords=["outage"], min_severity=Severity.CRITICAL)
+    assert raise_one_step(Severity.HIGH, [urgent]) is Severity.HIGH
+    assert raise_one_step(Severity.MEDIUM, [urgent]) is Severity.HIGH
+    assert "(up to high)" in prompt_block([urgent])
 
 
 def test_a_priority_must_be_recognisable_and_matter() -> None:
@@ -66,7 +83,7 @@ def test_a_priority_must_be_recognisable_and_matter() -> None:
 def test_prompt_block_names_each_priority_and_how_it_is_recognised() -> None:
     assert prompt_block([]) == ""
     block = prompt_block([DATA, TRADES])
-    assert "- Data (at least high): Data that feeds the engines' decisions." in block
+    assert "- Data (up to high): Data that feeds the engines' decisions." in block
     assert "data_systems_integrity" in block
     assert "'take-profit'" in block
 

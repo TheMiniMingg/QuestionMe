@@ -19,6 +19,7 @@ description = "Whether the model divides by basic shares."
 [[context_needed]]
 fact = "dilution_effect"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Value per diluted share over value per basic share, minus one."
 

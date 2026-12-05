@@ -19,6 +19,7 @@ description = "Whether two or more legs come from one game or event."
 [[context_needed]]
 fact = "pearson"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Historical correlation between the legs' outcomes (Pearson, on the two outcome series)."
 

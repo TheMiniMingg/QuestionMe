@@ -19,12 +19,14 @@ description = "Whether the trade was entered after the news was public."
 [[context_needed]]
 fact = "pre_announcement_move_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the total abnormal move (pre-announcement window through entry) that happened before the official announcement."
 
 [[context_needed]]
 fact = "post_entry_abnormal_return"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average abnormal return after entry in past similar announcements, as a fraction."
 

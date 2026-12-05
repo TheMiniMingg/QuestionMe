@@ -25,12 +25,14 @@ description = "Training runs (different random seeds or data splits) behind each
 [[context_needed]]
 fact = "score_gap"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The chosen model's score minus the best alternative's, in the score's own units (averages over runs if there are several)."
 
 [[context_needed]]
 fact = "run_spread"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Standard deviation of the chosen model's score across its own training runs, in the same units as score_gap."
 

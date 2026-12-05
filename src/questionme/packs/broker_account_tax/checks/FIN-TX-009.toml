@@ -19,6 +19,7 @@ description = "Whether the plan or the screen calls the puts cash-secured."
 [[context_needed]]
 fact = "coverage"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Cash / cash needed if every put is assigned."
 

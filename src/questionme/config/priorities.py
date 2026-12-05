@@ -1,19 +1,21 @@
 """The user's priorities: what matters most to them, and how that sets severity.
 
 Different users care about different things. For a trading system's owner, anything that
-touches its data, its engines' trade decisions or its budget is high severity; for someone
+touches its data, its engines' trade decisions or its budget matters more; for someone
 else those may be routine. A priority names what matters in plain words and how to spot it
-(domains, question categories, keywords), and the lowest severity a question touching it
-may have.
+(domains, question categories, keywords), and how far it may raise a question touching it.
 
 Priorities are used in two ways:
 
-* **The model is told them** when it proposes hypotheses and writes questions, so it weighs
-  stakes the way the user does.
-* **Code enforces the floor.** A hypothesis or question that touches a priority is raised to
-  at least its ``min_severity``, and the question records which priorities it touches, so
-  it can say why its severity is what it is. A priority never lowers a severity, and never
-  raises an ``info`` question (one whose answer would change nothing).
+* **The model is told them** when it proposes hypotheses and writes questions, so it knows
+  what the user cares about (it rates severity on the merits; code applies the raise).
+* **Code raises by one step.** A concern that touches a priority is raised one severity
+  step (low to medium, medium to high), never past the priority's ``min_severity`` and
+  never to critical, which always shows past the attention limit (the user's rule,
+  2026-12-05: "Raise by one step only"; keywords alone had pushed 17 of 29 eval questions
+  to high). The question records which priorities it touches, so it can say why its
+  severity is what it is. A priority never lowers a severity, and never raises an ``info``
+  question (one whose answer would change nothing).
 
 Priorities live in ``settings.json`` (``priorities``), next to everything else the user
 configured, and like every setting they are never written inside a git working tree.
@@ -52,7 +54,8 @@ class Priority(QMModel):
     """Words or phrases matched as whole words, ignoring case, plurals included (``trade``
     also finds "trades"; ``take-profit``)."""
     min_severity: Severity = Severity.HIGH
-    """A question touching this priority is shown at this severity or higher."""
+    """How far a question touching this priority may be raised: one step, up to this
+    severity (and never past high)."""
 
     @field_validator("keywords")
     @classmethod
@@ -127,13 +130,28 @@ def touched(
     return [p for p in priorities if p.touched_by(domains=ds, categories=cs, texts=ts)]
 
 
-def floor(severity: Severity, hits: Sequence[Priority]) -> Severity:
-    """``severity`` raised to the highest ``min_severity`` among ``hits`` (never lowered;
-    ``info`` stays ``info``: a priority does not make an immaterial answer matter)."""
+#: The highest severity a priority can raise a question to: a critical question always
+#: shows past the attention limit, so only the review's own judgement makes one.
+HIGHEST_RAISE = Severity.HIGH
+
+
+def raise_one_step(severity: Severity, hits: Sequence[Priority]) -> Severity:
+    """``severity`` raised one step toward the highest ``min_severity`` among ``hits``,
+    never past :data:`HIGHEST_RAISE` (never lowered; ``info`` stays ``info``: a priority
+    does not make an immaterial answer matter)."""
     if severity is Severity.INFO or not hits:
         return severity
-    best = min((p.min_severity for p in hits), key=lambda s: SEVERITY_RANK[s])
-    return best if SEVERITY_RANK[best] < SEVERITY_RANK[severity] else severity
+    best = min((SEVERITY_RANK[p.min_severity] for p in hits), default=SEVERITY_RANK[severity])
+    ceiling = max(best, SEVERITY_RANK[HIGHEST_RAISE])
+    rank = SEVERITY_RANK[severity]
+    if rank <= ceiling:
+        return severity
+    by_rank = {r: s for s, r in SEVERITY_RANK.items()}
+    return by_rank[rank - 1]
+
+
+floor = raise_one_step
+"""The older name (it set a minimum before 2026-12-05), kept for add-ons that import it."""
 
 
 def prompt_block(priorities: Sequence[Priority]) -> str:
@@ -141,8 +159,9 @@ def prompt_block(priorities: Sequence[Priority]) -> str:
     if not priorities:
         return ""
     lines = [
-        "The user's priorities (what matters most to them; something that touches one is at "
-        "least the severity shown, and say in why_it_matters what it would do to it):"
+        "The user's priorities (what matters most to them). Rate severity on the merits; "
+        "QuestionMe raises something that touches one by a step itself, up to the severity "
+        "shown. Say in why_it_matters what it would do to it:"
     ]
     for p in priorities:
         spotted = [
@@ -150,7 +169,8 @@ def prompt_block(priorities: Sequence[Priority]) -> str:
             *(c.value for c in p.categories),
             *(repr(k) for k in p.keywords),
         ]
-        line = f"- {p.name} (at least {p.min_severity.value})"
+        top = max(p.min_severity, HIGHEST_RAISE, key=lambda s: SEVERITY_RANK[s])
+        line = f"- {p.name} (up to {top.value})"
         if p.about:
             line += f": {' '.join(p.about.split())}"
         line += f" [recognised by: {', '.join(spotted[:12])}]"

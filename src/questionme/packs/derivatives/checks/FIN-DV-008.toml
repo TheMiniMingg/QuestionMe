@@ -13,18 +13,21 @@ target_tags = ["options", "engine", "data"]
 [[context_needed]]
 fact = "quote_age_seconds"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Age of the option quote used, at the time of the calculation."
 
 [[context_needed]]
 fact = "spread_pct_of_mid"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Bid-ask spread as a fraction of the mid price for the quote used."
 
 [[context_needed]]
 fact = "underlying_time_gap_seconds"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Gap between the time of the option quote and the time of the underlying price used with it, in seconds (an option quote at 4:15 p.m. paired with a 4:00 p.m. close is 900)."
 

@@ -25,6 +25,7 @@ description = "Longest planned or actual holding period of those positions, in t
 [[context_needed]]
 fact = "decay_vs_target"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Replayed fund return minus leverage x index return over a comparable past holding period (decimal)."
 

@@ -25,6 +25,7 @@ description = "Positions with no defined maximum loss (no stop, no defined-risk 
 [[context_needed]]
 fact = "largest_position_loss_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest single position's worst plausible loss (stop with a gap, or max loss for defined-risk) as a share of equity."
 

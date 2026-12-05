@@ -211,9 +211,12 @@ class JobContext:
         angle: str | None = None,
         max_questions: int | None = None,
         max_cost_usd: Decimal | None = None,
+        instance: str | None = None,
     ) -> Review | None:
         """Queue a review the scheduler starts in the background. ``None`` when today's
-        scheduled-review cap is reached (the item still shows up in the next digest)."""
+        scheduled-review cap is reached (the item still shows up in the next digest).
+        ``instance`` names the trade, pick or events a reused target is reviewed for, so a
+        new one gets its own questions (:attr:`Review.instance`)."""
         from questionme.review.service import create_review, get_engine_factory
 
         if self.job.needs_reviews:
@@ -239,6 +242,7 @@ class JobContext:
             angle=angle,
             max_questions=max_questions,
             budget=budget,
+            instance=instance,
         )
         self.queued.append(review.id)
         return review

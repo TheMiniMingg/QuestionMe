@@ -379,6 +379,6 @@ def test_a_replay_uses_the_users_priorities() -> None:
     )
     assert run.status == ReviewStatus.DONE.value, run.error
     [q] = run.questions
-    assert q.severity == Severity.CRITICAL.value
+    assert q.severity == Severity.HIGH.value  # one step at most, never to critical
     assert q.priorities == ["Trade decisions"]
-    assert all("Trade decisions (at least critical)" in p for p in provider.prompts("ask"))
+    assert all("Trade decisions (up to high)" in p for p in provider.prompts("ask"))

@@ -19,6 +19,7 @@ description = "Whether the position is net long premium ('long') or net short pr
 [[context_needed]]
 fact = "implied_to_historical_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The options' implied event move, as an expected absolute move, divided by the mean absolute move on past event days (historical_event_moves' implied_to_historical_ratio). The implied move must be the expected absolute move (implied_event_move's event_move_expected_abs, or the at-the-money straddle price over spot), not the standard deviation, which is about 1.25 times larger."
 

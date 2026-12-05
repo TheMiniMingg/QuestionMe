@@ -19,12 +19,14 @@ description = "Whether the change is labelled as a percent change."
 [[context_needed]]
 fact = "shown_change"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "The change as displayed, decimal."
 
 [[context_needed]]
 fact = "relative_change"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "After / before - 1."
 

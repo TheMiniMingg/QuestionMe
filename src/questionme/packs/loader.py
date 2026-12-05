@@ -93,6 +93,11 @@ SOURCE_KINDS = ("paper", "book", "regulator", "exchange", "docs", "guide")
 # tools can answer: a missing "tool" fact sends the review back to
 # investigation; only a missing "user" fact may become a context question.
 FACT_SOURCES = ("tool", "user")
+# How a number fact is written. A "fraction" fact holds 0.05 for 5%: read from evidence
+# that shows "5%" or "500 bp", it is stored as 0.05. "percent" holds 5 for 5% (or 5
+# percentage points), "bp" holds basis points, and "number" anything else (a ratio, a
+# count of days, money). Every float fact in a built-in pack says which.
+FACT_UNITS = ("fraction", "percent", "bp", "number")
 REOPEN_CHANGES = ("relative", "absolute", "any")
 
 
@@ -131,6 +136,8 @@ class Fact:
     type: str
     description: str
     source: str = "tool"
+    unit: str | None = None
+    """For a number: how it is written (``FACT_UNITS``). None when the pack does not say."""
 
 
 @dataclass(frozen=True)
@@ -523,7 +530,14 @@ def _load_check(
         fsource = _str(fr, "source", fw, problems)
         if fsource and fsource not in FACT_SOURCES:
             problems.append(f"{fw}: source must be one of {FACT_SOURCES}")
-        facts.append(Fact(name, ftype, desc, fsource))
+        unit = fr.get("unit")
+        if unit is not None and (not isinstance(unit, str) or unit not in FACT_UNITS):
+            problems.append(f"{fw}: unit must be one of {FACT_UNITS}")
+            unit = None
+        elif unit is not None and ftype not in ("int", "float"):
+            problems.append(f"{fw}: only a number fact (int or float) has a unit")
+            unit = None
+        facts.append(Fact(name, ftype, desc, fsource, unit))
     declared = {f.name: f for f in facts}
     if len(declared) != len(facts):
         problems.append(f"{where}: duplicate fact names in context_needed")

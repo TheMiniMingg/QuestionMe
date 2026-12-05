@@ -25,6 +25,7 @@ description = "Which duration the analysis uses: 'modified', 'macaulay' or 'effe
 [[context_needed]]
 fact = "effective_convexity"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Effective convexity from repricing the bond with its option after shifting the curve up and down."
 

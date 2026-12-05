@@ -13,6 +13,7 @@ target_tags = ["data", "pipeline", "system"]
 [[context_needed]]
 fact = "duplicate_key_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of stored records that share a natural key with another (0 to 1)."
 

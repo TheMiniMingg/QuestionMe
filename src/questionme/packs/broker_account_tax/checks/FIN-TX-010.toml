@@ -13,12 +13,14 @@ target_tags = ["options", "sizing", "risk"]
 [[context_needed]]
 fact = "capital_assumed"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Capital the plan assumes the short options tie up."
 
 [[context_needed]]
 fact = "total_requirement"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Margin the uncovered short options require under the rule."
 

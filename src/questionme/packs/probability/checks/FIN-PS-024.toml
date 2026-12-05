@@ -13,12 +13,14 @@ target_tags = ["sizing", "strategy", "decision", "position"]
 [[context_needed]]
 fact = "expected_value"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected return per bet at the planned size, from the outcome distribution."
 
 [[context_needed]]
 fact = "expected_log_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected log growth of capital per bet at the planned size."
 
@@ -31,6 +33,7 @@ description = "Whether some outcome loses all the capital at the planned size (l
 [[context_needed]]
 fact = "prob_breach_loss_limit"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Simulated probability that capital falls below the stated loss limit within a year of bets."
 

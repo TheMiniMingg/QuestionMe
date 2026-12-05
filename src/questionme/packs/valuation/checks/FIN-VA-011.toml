@@ -13,12 +13,14 @@ target_tags = ["valuation", "model"]
 [[context_needed]]
 fact = "terminal_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Perpetual growth rate in the model, or the rate an exit multiple implies."
 
 [[context_needed]]
 fact = "growth_paid_for"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Terminal reinvestment rate times the return on new capital the model assumes (dcf_value). The reinvestment rate is net capital spending plus the rise in working capital over after-tax operating profit, from the final forecast year if the model does not state it; the return is the company's recent return on invested capital if the model does not say."
 

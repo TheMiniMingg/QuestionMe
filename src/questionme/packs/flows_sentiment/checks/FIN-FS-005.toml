@@ -19,6 +19,7 @@ description = "Whether the strategy trades in the last half hour or at the close
 [[context_needed]]
 fact = "days_of_volume"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Leveraged and inverse ETF rebalancing on a typical large-move day, in days of average volume."
 

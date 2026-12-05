@@ -13,18 +13,21 @@ target_tags = ["simulation", "model", "pricing", "risk", "decision"]
 [[context_needed]]
 fact = "mc_estimate"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The simulated value as used."
 
 [[context_needed]]
 fact = "mc_standard_error"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Standard error of the estimate from the path results, or across seeds."
 
 [[context_needed]]
 fact = "decision_threshold"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The value the estimate is compared with to decide."
 

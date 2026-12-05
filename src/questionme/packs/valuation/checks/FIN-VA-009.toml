@@ -13,12 +13,14 @@ target_tags = ["valuation", "model"]
 [[context_needed]]
 fact = "book_minus_market"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "WACC on book weights minus WACC on market weights."
 
 [[context_needed]]
 fact = "beta_standard_error"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Standard error of the beta estimate used."
 

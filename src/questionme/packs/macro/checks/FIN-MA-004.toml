@@ -13,6 +13,7 @@ target_tags = ["macro", "liquidity", "rates"]
 [[context_needed]]
 fact = "reserve_change_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Projected change in bank reserves over the horizon, as a share of current reserves, from the Treasury's cash target, reverse repo usage and the Fed's balance sheet plan."
 

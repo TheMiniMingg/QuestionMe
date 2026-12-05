@@ -14,12 +14,14 @@ target_tags = ["equity", "credit", "valuation", "capital_structure"]
 [[context_needed]]
 fact = "bond_spread_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "Spread of the company's senior unsecured bonds over Treasuries of the same maturity, in basis points (the widest if there are several): yield to maturity, or yield to worst for a callable bond, minus the Treasury yield."
 
 [[context_needed]]
 fact = "distance_to_default"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Merton-model distance to default from equity value, equity volatility and debt."
 

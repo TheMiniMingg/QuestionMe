@@ -13,12 +13,14 @@ target_tags = ["macro", "rates", "forecast"]
 [[context_needed]]
 fact = "assumed_effect_lag_months"
 type = "float"
+unit = "number"
 source = "tool"
 description = "How many months the analysis assumes before the policy change shows up in the economy."
 
 [[context_needed]]
 fact = "position_horizon_months"
 type = "float"
+unit = "number"
 source = "tool"
 description = "How long the position can be held, in months."
 

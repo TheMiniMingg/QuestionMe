@@ -19,6 +19,7 @@ description = "Whether the company's margins have moved with an industry cycle."
 [[context_needed]]
 fact = "percentile"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of past margins at or below the current one."
 

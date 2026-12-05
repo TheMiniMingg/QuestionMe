@@ -19,12 +19,14 @@ description = "Whether the figure the thesis or valuation uses adds back stock-b
 [[context_needed]]
 fact = "sbc_share_of_fcf"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Stock-based pay over free cash flow across the window."
 
 [[context_needed]]
 fact = "net_dilution_per_year"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average yearly change in diluted shares (positive = dilution)."
 

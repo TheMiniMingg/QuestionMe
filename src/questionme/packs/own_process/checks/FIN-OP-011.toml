@@ -19,18 +19,21 @@ description = "Resolved calls with a stated probability (the calibration table's
 [[context_needed]]
 fact = "mean_stated_probability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average stated probability that the call is right."
 
 [[context_needed]]
 fact = "base_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of those calls that were right (brier_score's base_rate)."
 
 [[context_needed]]
 fact = "upper"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Upper end of the 95% Wilson interval for the hit rate (wilson_interval's upper, with the right calls as successes and n as trials)."
 

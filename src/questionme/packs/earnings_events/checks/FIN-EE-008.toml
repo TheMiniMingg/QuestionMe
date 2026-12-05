@@ -19,12 +19,14 @@ description = "Trading days until the next monthly option expiry."
 [[context_needed]]
 fact = "distance_to_max_oi_strike"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Absolute distance from spot to the strike with the most open interest, as a share of spot."
 
 [[context_needed]]
 fact = "max_oi_strike_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "That strike's share of the expiry's total open interest."
 

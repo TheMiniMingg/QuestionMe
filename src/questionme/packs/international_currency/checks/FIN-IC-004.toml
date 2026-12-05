@@ -13,6 +13,7 @@ target_tags = ["research", "stock", "risk"]
 [[context_needed]]
 fact = "operating_income_change"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative change in operating income if the reporting currency strengthens 10% (reporting_currency_move = 0.1)."
 

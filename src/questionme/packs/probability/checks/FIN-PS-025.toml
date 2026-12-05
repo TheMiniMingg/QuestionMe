@@ -19,6 +19,7 @@ description = "Whether the sizing code or the trade log shows size increasing af
 [[context_needed]]
 fact = "max_loss_streak_cost"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Capital needed to follow the rule through the longest losing streak in the data plus two more losses, as a share of account equity."
 

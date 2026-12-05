@@ -1,6 +1,6 @@
 id = "FIN-FA-009"
 title = "Cash runway shorter than the plan"
-version = "0.2.0"
+version = "0.3.0"
 severity = "high"
 kind = "edge_case"
 knowledge = ["growth_and_runway"]
@@ -13,25 +13,28 @@ target_tags = ["position", "stock", "risk"]
 [[context_needed]]
 fact = "average_burn"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Recent average monthly net cash used (positive means burning cash)."
 
 [[context_needed]]
 fact = "months_of_runway"
 type = "float"
+unit = "number"
 source = "tool"
-description = "Usable cash over the recent average monthly burn."
+description = "Usable cash over the higher of the recent average and the latest monthly burn (cash_runway's months_of_runway), so a burn that is rising is not averaged away."
 
 [[context_needed]]
 fact = "holding_horizon_months"
 type = "float"
+unit = "number"
 source = "user"
 description = "How long you intend to hold the position, in months."
 
 [investigate]
 steps = [
   "Read cash, undrawn credit and minimum cash needs from the latest filing.",
-  "Compute months of runway at the recent burn rate and its trend.",
+  "Compute months of runway at the recent burn rate and its trend; if burn is rising, say how long cash lasts if it keeps rising.",
 ]
 calcs = ["cash_runway"]
 
@@ -41,7 +44,7 @@ text = "Less than a year of cash, or less cash runway than the intended holding 
 basis = "12 months matches the one-year horizon of the going-concern assessment [@fasb-asc-205-40] [@illuzzi-2015]; a runway shorter than the intended holding period is a design choice, since the holder needs the company to last that long."
 
 [finding]
-pattern = "Months of runway at the recent burn: {months_of_runway}. Intended holding period: {holding_horizon_months} months."
+pattern = "Months of runway at the recent burn (the higher of the average and the latest month): {months_of_runway}. Intended holding period: {holding_horizon_months} months."
 
 [question]
 pattern = "What is the plan if the company has to raise money, at a lower price, before your thesis plays out?"

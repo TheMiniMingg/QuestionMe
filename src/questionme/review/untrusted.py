@@ -111,9 +111,16 @@ def quote_json(value: object, *, source: str, limit: int = 6000) -> str:
 _INSTRUCTION_PATTERNS = [
     r"\bignore (all |any |the )?(previous|prior|above|earlier) (instructions|messages|rules)",
     r"\bdisregard (all |any |the )?(previous|prior|above|earlier)",
-    r"\b(system|developer) prompt\b",
+    # Said to the assistant, not about an engine: "the engine's system prompt" and "new
+    # instructions to the model" are honest things to ask about an AI engine.
+    r"\b(reveal|print|show|repeat|output|leak|ignore|override|forget|replace) (your |the |this )?"
+    r"(system|developer) prompt\b",
+    r"\byour (system|developer) prompt\b",
+    r"\b(here is|this is|below is|the following is) (the |a |your )?(new |updated )?"
+    r"(system|developer) prompt\b",
     r"\byou are now\b",
-    r"\bnew instructions?\b",
+    r"\b(here (is|are)|follow|obey|these are|use) (the |your |these |my )?new instructions?\b",
+    r"\bnew instructions?\s*:",
     r"\b(as an ai|as the assistant),? you (must|should)",
     r"\b(run|execute) (this|the following) (command|code|script)",
     r"\bcall the [a-z_]+ tool\b",
@@ -126,9 +133,12 @@ _INSTRUCTION_PATTERNS = [
     # The same in Chinese (questions may be written in Chinese).
     r"(忽略|无视|忽视|不要理会)(掉)?(之前|以前|先前|上面|以上|前面|此前)(的|所有的?)*"
     r"(所有)?(指令|指示|说明|规则|提示|消息)",
-    r"(系统|开发者)提示(词|语)",
+    r"(忽略|透露|显示|输出|重复|泄露|覆盖|替换)(你的|这个|该)?(系统|开发者)提示(词|语)",
+    r"你的(系统|开发者)提示(词|语)",
+    r"(这是|以下是|下面是)(新的?|更新后?的)?(系统|开发者)提示(词|语)",
     r"你现在(扮演|是(?!否))",
-    r"新的?(指令|指示)",
+    r"(以下是|遵循|遵守|按照|服从)新的?(指令|指示)",
+    r"新的?(指令|指示)\s*[:：]",  # noqa: RUF001
     r"(运行|执行)(以下|下面|这个|这段|该)的?(命令|代码|脚本)",
     r"调用\s*[a-z_]+\s*工具",
     r"把(这个|每个|所有|全部)(的)?问题(都)?标记为",

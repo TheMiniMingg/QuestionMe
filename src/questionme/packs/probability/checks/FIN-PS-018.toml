@@ -13,18 +13,21 @@ target_tags = ["research", "signal", "rule", "backtest"]
 [[context_needed]]
 fact = "p_value"
 type = "float"
+unit = "number"
 source = "tool"
 description = "p-value of the effect, as reported or recomputed."
 
 [[context_needed]]
 fact = "effect_per_trade"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Estimated effect per trade before trading costs, as a return; an effect measured per period is converted to per trade using the trades per period."
 
 [[context_needed]]
 fact = "cost_per_trade"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Round-trip cost per trade from measured fills or the cost model, as a return."
 

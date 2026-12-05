@@ -19,6 +19,7 @@ description = "Calls one run waits on before it can finish."
 [[context_needed]]
 fact = "share_of_runs_over_deadline"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Measured or simulated share of runs that finish after their deadline, from per-call latency history."
 

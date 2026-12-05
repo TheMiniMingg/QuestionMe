@@ -269,17 +269,21 @@ def create_review(
     max_questions: int | None = None,
     budget: ReviewBudget | None = None,
     scope: ReviewScope | None = None,
+    instance: str | None = None,
 ) -> Review:
     """A queued review. The job runner picks it up; nothing runs here.
 
     ``budget`` defaults to :class:`ReviewBudget`'s own; a review the user starts passes
-    :func:`user_review_budget`, a scheduled one the scheduled-review budget."""
+    :func:`user_review_budget`, a scheduled one the scheduled-review budget. ``instance``
+    names the one trade, pick or set of events a reused target is reviewed for
+    (:attr:`Review.instance`)."""
     review = Review(
         id=Review.make_id(),
         target_id=target.id,
         requested_by=requested_by,
         depth=depth,
         angle=angle,
+        instance=instance[:200] if instance else None,
         max_questions=max_questions,
         budget=budget or ReviewBudget(),
         scope=scope or ReviewScope(),

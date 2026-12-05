@@ -13,12 +13,14 @@ target_tags = ["portfolio", "account", "risk"]
 [[context_needed]]
 fact = "gross_exposure_multiple"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Gross exposure (sum of absolute notional or delta dollars) / equity."
 
 [[context_needed]]
 fact = "beta_adjusted_net_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Beta-adjusted net dollar delta / equity (1.0 = fully long the market)."
 

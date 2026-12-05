@@ -19,6 +19,7 @@ description = "Decision points that use one sampled model answer."
 [[context_needed]]
 fact = "measured_disagreement_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of repeated runs on the same input that give a different decision (measured by re-running a sample)."
 

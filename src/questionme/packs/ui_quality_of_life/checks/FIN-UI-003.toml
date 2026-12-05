@@ -13,6 +13,7 @@ target_tags = ["dashboard", "system"]
 [[context_needed]]
 fact = "min_text_contrast"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Lowest contrast ratio between normal-size text and its background, across themes."
 

@@ -25,6 +25,7 @@ description = "Whether the analysis treats it as the real-world chance of defaul
 [[context_needed]]
 fact = "implied_to_historical_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Spread-implied default probability divided by the historical default rate for the same rating and horizon."
 

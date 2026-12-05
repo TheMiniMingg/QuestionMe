@@ -13,12 +13,14 @@ target_tags = ["research", "signal", "report"]
 [[context_needed]]
 fact = "receivables_minus_revenue_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Receivables growth minus revenue growth over the window."
 
 [[context_needed]]
 fact = "inventory_minus_cogs_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Inventory growth minus cost-of-sales growth over the window."
 

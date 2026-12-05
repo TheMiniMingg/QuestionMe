@@ -13,6 +13,7 @@ target_tags = ["portfolio", "sizing", "engine"]
 [[context_needed]]
 fact = "weight_change_under_noise"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average total absolute weight change when expected returns are perturbed by one standard error, over 200 resamples."
 

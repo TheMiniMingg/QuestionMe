@@ -19,6 +19,7 @@ description = "Whether colour is the only cue (no sign, arrow, icon or text)."
 [[context_needed]]
 fact = "ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Contrast ratio between the two status colours."
 

@@ -19,12 +19,14 @@ description = "Whether the book has meaningful cross-sectional momentum exposure
 [[context_needed]]
 fact = "market_return_24m"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Market return over the past 24 months, as a fraction."
 
 [[context_needed]]
 fact = "market_vol_annual"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Current annualised market volatility forecast."
 

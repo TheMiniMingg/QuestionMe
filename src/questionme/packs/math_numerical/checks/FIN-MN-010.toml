@@ -25,6 +25,7 @@ description = "Whether the code states how values beyond the data are set (flat,
 [[context_needed]]
 fact = "fit_overshoot"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest overshoot of the fitted curve between data points, relative to the data range (0 for shape-preserving schemes)."
 

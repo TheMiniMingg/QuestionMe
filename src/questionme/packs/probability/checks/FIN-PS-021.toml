@@ -19,12 +19,14 @@ description = "Days the realised loss exceeded the VaR forecast."
 [[context_needed]]
 fact = "expected_exceedances"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Exceedances expected at the stated confidence: days with both a forecast and a realised P/L, times one minus the level."
 
 [[context_needed]]
 fact = "kupiec_pvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Kupiec proportion-of-failures test p-value."
 

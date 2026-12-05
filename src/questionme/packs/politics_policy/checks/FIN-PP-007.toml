@@ -19,12 +19,14 @@ description = "Whether the antitrust agency has issued a second request (or open
 [[context_needed]]
 fact = "assumed_days_to_close"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Days to closing the analysis assumes when it annualises the spread."
 
 [[context_needed]]
 fact = "implied_completion_probability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Probability of closing implied by the current price, the offer value and the price the target would fall back to."
 

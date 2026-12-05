@@ -13,12 +13,14 @@ target_tags = ["research", "valuation", "signal"]
 [[context_needed]]
 fact = "latest_accruals_ratio"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "(net income - operating cash flow) / average total assets, latest year."
 
 [[context_needed]]
 fact = "latest_cash_conversion"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Operating cash flow / net income, latest year (absent when net income is not positive)."
 

@@ -13,6 +13,7 @@ target_tags = ["execution", "automation", "agent"]
 [[context_needed]]
 fact = "quote_to_order_seconds"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Typical time between the quote used to price an order and the order reaching the broker (from logs)."
 

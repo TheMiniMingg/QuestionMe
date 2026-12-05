@@ -19,12 +19,14 @@ description = "'long' or 'short'."
 [[context_needed]]
 fact = "net_signal"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Mean trend signal across standard lookbacks, -1 to +1."
 
 [[context_needed]]
 fact = "nearest_flip_distance"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Smallest move (as a decimal) that flips a lookback's signal tomorrow."
 

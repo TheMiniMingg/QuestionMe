@@ -19,6 +19,7 @@ description = "Whether the tax estimate deducts the loss."
 [[context_needed]]
 fact = "disallowed_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the loss disallowed by buys of the same security within 30 days, in any account."
 

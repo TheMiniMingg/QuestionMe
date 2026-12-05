@@ -25,6 +25,7 @@ description = "Whether each label uses only data up to that date (filtered proba
 [[context_needed]]
 fact = "label_disagreement_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of dates where the real-time (filtered) label differs from the full-sample (smoothed) label."
 

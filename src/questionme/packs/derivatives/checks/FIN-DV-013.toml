@@ -19,12 +19,14 @@ description = "Whether one volatility (at-the-money or historical) is used for a
 [[context_needed]]
 fact = "max_strike_offset_pct"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest distance of a priced strike from the forward, as a fraction of the forward (|K/F - 1|, close to the distance from spot for near expiries)."
 
 [[context_needed]]
 fact = "skew_iv_gap"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Difference in implied volatility between the farthest priced strike and at-the-money, from the chain (absolute, in volatility points as a fraction)."
 

@@ -19,6 +19,7 @@ description = "Overrides with the rule's result recorded."
 [[context_needed]]
 fact = "value_added_upper"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Upper end of the 95% interval for mean (override result - rule result) per override."
 

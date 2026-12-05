@@ -19,12 +19,14 @@ description = "Whether the solver reported success on the latest run."
 [[context_needed]]
 fact = "max_constraint_violation"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Largest violation of any constraint by the returned solution."
 
 [[context_needed]]
 fact = "objective_spread_across_starts"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative spread of the best objective value found from 10 random starts (0 when all agree)."
 

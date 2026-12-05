@@ -13,12 +13,14 @@ target_tags = ["trade", "events", "risk"]
 [[context_needed]]
 fact = "loss_at_largest_past_move"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Position loss if the underlying repeats its largest past event-day move in the adverse direction, as a share of equity."
 
 [[context_needed]]
 fact = "position_loss_limit"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Configured maximum loss per position as a share of equity."
 

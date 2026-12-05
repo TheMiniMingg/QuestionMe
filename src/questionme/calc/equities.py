@@ -524,27 +524,49 @@ class CashRunwayOutput(CalcOutput):
     burn_trend_per_month: float | None
     """Slope of burn over time (positive = burning faster)."""
     months_of_runway: float | None
-    """(cash - minimum cash) / average burn (None when not burning)."""
+    """(cash - minimum cash) / the higher of the average and the latest month's burn: the
+    shorter runway, so a burn that is rising is not averaged away (None when not burning)."""
+    months_of_runway_average: float | None
+    """(cash - minimum cash) / average burn."""
     months_of_runway_latest: float | None
+    """(cash - minimum cash) / the latest month's burn."""
+    months_of_runway_trend: float | None
+    """Months until cash runs out if burn keeps rising at ``burn_trend_per_month`` from the
+    latest month (None unless burn is rising)."""
     months_with_credit: float | None
+    """Like ``months_of_runway``, with the undrawn credit added to the cash."""
 
 
 @calc("fundamentals.cash_runway")
 def cash_runway(inputs: CashRunwayInput) -> CashRunwayOutput:
-    """Months of cash left at the recent burn rate, with and without undrawn credit."""
+    """Months of cash left at the recent burn rate (the higher of the average and the latest
+    month), with and without undrawn credit, and when burn keeps rising."""
     b = arr(inputs.monthly_net_burn, "monthly_net_burn")
     avg = float(b.mean())
     last = float(b[-1])
     usable = inputs.cash - inputs.minimum_cash
     slope = float(np.polyfit(np.arange(b.size), b, 1)[0]) if b.size >= 3 else None
+    burn = max(avg, last)
+    trend: float | None = None
+    warnings = ["Usable cash is already below the minimum."] if usable < 0 else []
+    if slope is not None and slope > 0 and last > 0 and usable > 0:
+        # Burn starts at the latest month and grows by `slope` a month: the cash spent by
+        # month t is last * t + slope * t**2 / 2.
+        trend = (-last + math.sqrt(last * last + 2 * slope * usable)) / slope
+        warnings.append(
+            f"Burn is rising by about {slope:.4g} a month. If it keeps rising, usable cash "
+            f"lasts about {trend:.1f} months, not {usable / burn:.1f}."
+        )
     return CashRunwayOutput(
         average_burn=avg,
         latest_burn=last,
         burn_trend_per_month=slope,
-        months_of_runway=usable / avg if avg > 0 else None,
+        months_of_runway=usable / burn if burn > 0 else None,
+        months_of_runway_average=usable / avg if avg > 0 else None,
         months_of_runway_latest=usable / last if last > 0 else None,
-        months_with_credit=(usable + inputs.undrawn_credit) / avg if avg > 0 else None,
-        warnings=(["Usable cash is already below the minimum."] if usable < 0 else []),
+        months_of_runway_trend=trend,
+        months_with_credit=(usable + inputs.undrawn_credit) / burn if burn > 0 else None,
+        warnings=warnings,
     )
 
 

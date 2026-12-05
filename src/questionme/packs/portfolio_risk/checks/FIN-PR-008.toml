@@ -13,12 +13,14 @@ target_tags = ["portfolio", "allocation", "risk"]
 [[context_needed]]
 fact = "max_risk_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest single position's share of portfolio volatility (Euler risk contribution)."
 
 [[context_needed]]
 fact = "capital_share_of_max_risk"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "That position's share of capital."
 

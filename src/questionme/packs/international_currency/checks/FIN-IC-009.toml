@@ -19,6 +19,7 @@ description = "Whether the plan quotes the gross dividend yield."
 [[context_needed]]
 fact = "share_of_yield_lost_after_credit"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the gross yield lost for good: withholding the account cannot credit (all of it in a tax-advantaged account or on a hold too short for the credit, anything above the treaty rate elsewhere) plus depositary fees."
 

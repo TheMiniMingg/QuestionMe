@@ -19,6 +19,7 @@ description = "Whether the expected return leaves funding out."
 [[context_needed]]
 fact = "annualized_cost_to_side"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Funding the position's side has paid recently, annualised (negative if it earned)."
 

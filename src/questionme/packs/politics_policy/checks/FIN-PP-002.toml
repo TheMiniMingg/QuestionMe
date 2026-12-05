@@ -13,6 +13,7 @@ target_tags = ["policy", "event", "risk", "sizing"]
 [[context_needed]]
 fact = "outcome_probability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Probability of the outcome the position needs, from prediction markets, polls aggregators or the market's own pricing."
 
@@ -25,6 +26,7 @@ description = "Whether the plan has no case for the other outcome."
 [[context_needed]]
 fact = "loss_if_wrong_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Loss if the other outcome happens, as a share of the account."
 

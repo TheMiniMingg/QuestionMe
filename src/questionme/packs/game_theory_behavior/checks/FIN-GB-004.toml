@@ -19,6 +19,7 @@ description = "Stops, targets or exits examined."
 [[context_needed]]
 fact = "share_at_entry"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of those levels within half a percent of the position's entry price."
 

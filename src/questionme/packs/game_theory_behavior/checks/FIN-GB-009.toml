@@ -13,12 +13,14 @@ target_tags = ["trade", "exits", "execution", "behavior"]
 [[context_needed]]
 fact = "share_at_round_numbers"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of stop levels within tolerance of a round number."
 
 [[context_needed]]
 fact = "expected_share_by_chance"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share expected by chance at the same tolerance."
 

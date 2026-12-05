@@ -13,6 +13,7 @@ target_tags = ["dashboard", "data", "report", "pipeline"]
 [[context_needed]]
 fact = "carried_value_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of displayed values (0 to 1) that are carried forward or cached rather than updated in the latest run."
 

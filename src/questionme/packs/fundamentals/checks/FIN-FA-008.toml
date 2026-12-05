@@ -19,6 +19,7 @@ description = "Whether the company is a bank, insurer or other financial firm (f
 [[context_needed]]
 fact = "m_score"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Beneish eight-variable M-score from the last two annual reports."
 

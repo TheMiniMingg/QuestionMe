@@ -32,8 +32,20 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from questionme.memory.reopen import OPEN_LIKE, Action, Decision, ReopenCheck, decide
-from questionme.memory.similarity import SAME_QUESTION, fingerprint, question_similarity
+from questionme.memory.reopen import (
+    OPEN_LIKE,
+    Action,
+    Decision,
+    ReopenCheck,
+    changed_facts,
+    decide,
+)
+from questionme.memory.similarity import (
+    SAME_QUESTION,
+    fingerprint,
+    question_similarity,
+    review_instances,
+)
 from questionme.memory.staleness import StaleReport, changed_items, propagate
 from questionme.memory.writing import writing_notes
 from questionme.review.base import AnsweredBefore, ReviewContext
@@ -47,6 +59,7 @@ from questionme.schemas import (
     Hypothesis,
     HypothesisStatus,
     Question,
+    QuestionKind,
     QuestionStatus,
     Reopen,
     Snapshot,
@@ -70,6 +83,9 @@ FactsFor = Callable[[str], Mapping[str, Any] | None]
 """Hypothesis id -> facts a pack check established for it in this run."""
 ReopenRuleFor = Callable[[str], ReopenCheck | None]
 """Check id -> that check's ``should_reopen``, when it has reopen thresholds."""
+
+ShownFactsFor = Callable[[str], Sequence[str]]
+"""Check id -> the facts its finding and question show (its answer)."""
 
 
 @dataclass
@@ -138,12 +154,14 @@ class MemoryHooks:
         *,
         facts_for: FactsFor | None = None,
         reopen_rule_for: ReopenRuleFor | None = None,
+        shown_facts_for: ShownFactsFor | None = None,
         threshold: float = SAME_QUESTION,
         allowed: Callable[[Sequence[str]], bool] | None = None,
     ) -> None:
         self.store = store
         self.facts_for = facts_for or (lambda _hid: None)
         self.reopen_rule_for = reopen_rule_for or (lambda _cid: None)
+        self.shown_facts_for = shown_facts_for or (lambda _cid: ())
         self.threshold = threshold
         self.allowed = allowed
         """Whether content from these sources may reach this review's model (the user's
@@ -339,6 +357,8 @@ class MemoryHooks:
     def dedupe(self, ctx: ReviewContext, candidates: Sequence[Question]) -> MemoryPlan:
         plan = MemoryPlan()
         hyps = {h.id: h for h in ctx.hypotheses}
+        instance = ctx.review.instance
+        instance_of = review_instances(self.store)
         priors = [
             q
             for q in self.store.questions.find(target_id=ctx.target.id)
@@ -354,37 +374,82 @@ class MemoryHooks:
                 prior_hyps[q.hypothesis_id] = self.store.hypotheses.get(q.hypothesis_id)
             return prior_hyps[q.hypothesis_id]
 
+        def same_instance(q: Question) -> bool:
+            # A review tied to no instance (one the user started) is about the whole target.
+            return instance is None or instance_of(q.review_id) == instance
+
         for cand in candidates:
             hyp = hyps.get(cand.hypothesis_id or "")
             cand = cand.model_copy(update={"fingerprint": fingerprint(cand, hyp)})
+            # Closest first; among equals, one about this same instance (trade), then the
+            # latest, so a new trade is compared with what was asked last.
             scored = sorted(
                 (
-                    (question_similarity(cand, prior, hyp, prior_hyp(prior)), prior)
+                    (
+                        question_similarity(cand, prior, hyp, prior_hyp(prior)),
+                        same_instance(prior),
+                        prior,
+                    )
                     for prior in priors
                 ),
-                key=lambda pair: (pair[0], pair[1].created_at),
+                key=lambda t: (t[0], t[1], t[2].created_at),
                 reverse=True,
             )
-            matches = [prior for score, prior in scored if score >= self.threshold]
+            matches = [(prior, same) for score, same, prior in scored if score >= self.threshold]
             if not matches:
                 plan.kept.append(cand)
                 continue
-            best = next((p for p in matches if p.id not in claimed), None)
-            if best is None:
+            found = next(((p, same) for p, same in matches if p.id not in claimed), None)
+            if found is None:
                 # Every earlier question it resembles is taken by a closer match in this
                 # review, so it is a different concern: ask it. (Exact repeats within one
                 # review are already dropped by the quality gates.)
                 self._note(cand, Decision(Action.ASK, "new: its look-alikes are taken"))
                 plan.kept.append(cand)
                 continue
+            best, same = found
             claimed.add(best.id)
-            decision = self._decide(ctx, best, cand, prior_hyp(best))
+            decision = None if same else self._new_answer(ctx, best, cand, prior_hyp(best))
+            decision = decision or self._decide(ctx, best, cand, prior_hyp(best))
             self._note(cand, decision)
             if decision.action is Action.ASK:
                 plan.kept.append(cand)
             else:
                 plan.placed.append(Placed(cand, decision))
         return plan
+
+    def _new_answer(
+        self, ctx: ReviewContext, prior: Question, cand: Question, prior_h: Hypothesis | None
+    ) -> Decision | None:
+        """For a review of another instance (a new trade on the same stock): ask a pack
+        check's question again when the check's answer changed (a number its finding or
+        question shows moved, however little next to its reopen threshold). ``None``: the
+        same answer, or nothing to compare, so the usual rules decide.
+
+        A question the user dismissed as a bad question stays dismissed by the usual rules,
+        whichever trade it was about. A clarifying question asks for the same missing fact
+        whatever the trade, so it is not asked again either."""
+        check_id = cand.provenance.check_id
+        if (
+            not check_id
+            or prior.provenance.check_id != check_id
+            or cand.kind is QuestionKind.CLARIFYING
+            or prior.status is QuestionStatus.DISMISSED
+        ):
+            return None
+        new = self.facts_for(cand.hypothesis_id or "")
+        old = prior_h.facts if prior_h is not None else None
+        if not new or not old:
+            return None
+        moved = changed_facts(_json_safe(old), _json_safe(new), self.shown_facts_for(check_id))
+        if not moved:
+            return None
+        what = ctx.review.instance or "this review"
+        return Decision(
+            Action.ASK,
+            f"new for {what}: {check_id}'s answer differs from {prior.id} ({', '.join(moved[:5])})",
+            prior,
+        )
 
     def _note(self, cand: Question, decision: Decision) -> None:
         self.log.decisions.append(

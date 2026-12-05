@@ -13,6 +13,7 @@ target_tags = ["dashboard", "report", "portfolio"]
 [[context_needed]]
 fact = "off_by"
 type = "float"
+unit = "percent"
 source = "tool"
 description = "Sum of the shares as displayed minus 100."
 

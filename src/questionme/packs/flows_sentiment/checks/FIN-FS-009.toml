@@ -19,6 +19,7 @@ description = "Whether the thesis treats the authorisation as buying that will h
 [[context_needed]]
 fact = "executed_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of past authorisations the company actually spent within their stated period."
 

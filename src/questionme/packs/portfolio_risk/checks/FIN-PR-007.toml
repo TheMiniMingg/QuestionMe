@@ -13,18 +13,21 @@ target_tags = ["portfolio", "options", "risk", "engine"]
 [[context_needed]]
 fact = "short_premium_share_of_risk"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the book's risk (stress loss or risk contribution) from short options or short volatility."
 
 [[context_needed]]
 fact = "worst_pnl"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Worst profit or loss of the current book along a replayed crash path (a large gap down with a volatility spike), in account currency; negative is a loss (stress_replay's worst_pnl)."
 
 [[context_needed]]
 fact = "average_monthly_profit"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The book's average monthly profit over its record, in account currency (zero or negative if it has not made money)."
 

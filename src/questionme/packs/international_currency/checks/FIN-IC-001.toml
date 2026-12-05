@@ -19,6 +19,7 @@ description = "Whether returns or targets are tracked in the local currency."
 [[context_needed]]
 fact = "currency_contribution"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Home-currency return minus local return over the holding period."
 

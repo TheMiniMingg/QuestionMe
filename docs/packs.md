@@ -60,7 +60,7 @@ Each check follows the roadmap policy format:
 |---|---|
 | `id`, `title`, `version`, `severity`, `kind` | Stable id (for example `FIN-BT-001`), semver, `critical`/`high`/`medium`/`low`, and a label: `logic_flaw`, `edge_case`, `assumption`, `data_quality`, `missing_context` or `alternative` |
 | `[applies_when]` | When the check applies (`text`) and the target tags it matches |
-| `[[context_needed]]` | Named facts the trigger uses, each with `type` (`bool`, `int`, `float`, `str`) and `source` |
+| `[[context_needed]]` | Named facts the trigger uses, each with `type` (`bool`, `int`, `float`, `str`) and `source`. A number fact also gives its `unit`: `fraction` (0.05 for 5%), `percent` (5 for 5%), `bp` (basis points) or `number` (anything else: a ratio, days, money). A fact read from evidence that shows "5%" or "500 bp" is stored in its own unit, so a `fraction` threshold such as `< 0.03` works whichever way the source writes it. Every `float` fact in a built-in pack says its unit |
 | `[investigate]` | Steps the tools take, and the calculation capabilities (`calcs`) they need |
 | `[trigger]` | `expr`, a boolean expression over the facts, a plain `text`, and `basis`: where its thresholds come from (see below) |
 | `[finding]` | What the tools established, stated as a finding, never a question |

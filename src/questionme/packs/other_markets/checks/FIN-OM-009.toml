@@ -13,6 +13,7 @@ target_tags = ["position", "risk", "sizing"]
 [[context_needed]]
 fact = "touch_probability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Chance the price touches the liquidation level within the planned holding period."
 

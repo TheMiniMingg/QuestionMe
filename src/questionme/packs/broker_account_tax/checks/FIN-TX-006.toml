@@ -13,12 +13,14 @@ target_tags = ["position", "risk", "sizing"]
 [[context_needed]]
 fact = "drop_to_call"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Call price / price - 1 at the broker's requirement: negative is the fall to a call, positive means already in one."
 
 [[context_needed]]
 fact = "monthly_volatility"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "One-month standard deviation of the stock's return, decimal."
 

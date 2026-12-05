@@ -19,12 +19,14 @@ description = "Places where events from different clocks are ordered or compared
 [[context_needed]]
 fact = "max_clock_skew_seconds"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Largest measured or documented skew between those clocks, in seconds."
 
 [[context_needed]]
 fact = "smallest_ordering_gap_seconds"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Smallest time gap the logic relies on to decide which came first, in seconds."
 

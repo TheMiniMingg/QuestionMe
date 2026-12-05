@@ -13,18 +13,21 @@ target_tags = ["credit", "bonds", "risk"]
 [[context_needed]]
 fact = "recovery_assumed"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Recovery rate the analysis assumes, as a fraction of face value."
 
 [[context_needed]]
 fact = "historical_recovery_for_seniority"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Historical average recovery for debt of the same seniority and security, as a fraction of face."
 
 [[context_needed]]
 fact = "loss_change_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative change in expected loss when the historical recovery replaces the assumed one."
 

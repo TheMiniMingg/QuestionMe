@@ -19,6 +19,7 @@ description = "Whether the record or plan claims the model beats the market."
 [[context_needed]]
 fact = "mean_clv"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Mean of taken odds / closing odds - 1 across the bets."
 

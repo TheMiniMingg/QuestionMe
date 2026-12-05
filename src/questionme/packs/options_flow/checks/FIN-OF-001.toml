@@ -19,6 +19,7 @@ description = "Whether the idea reads the cited prints as directional buying or 
 [[context_needed]]
 fact = "share_classified"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the cited volume whose side the quote rule or tick test could settle (0 to 1)."
 

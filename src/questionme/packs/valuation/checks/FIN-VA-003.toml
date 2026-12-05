@@ -13,6 +13,7 @@ target_tags = ["valuation", "position", "risk"]
 [[context_needed]]
 fact = "change_rate_up"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative change in value if the discount rate rises one point (the calculation's default rate_bump 0.01)."
 

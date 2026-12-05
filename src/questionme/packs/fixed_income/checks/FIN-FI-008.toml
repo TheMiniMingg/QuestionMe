@@ -13,12 +13,14 @@ target_tags = ["equity", "capital_structure", "risk"]
 [[context_needed]]
 fact = "pledged_share_of_float"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Pledged insider shares as a fraction of the public float, from the latest proxy statement."
 
 [[context_needed]]
 fact = "days_of_volume_to_sell"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Days of average daily volume it would take to sell the pledged shares at 20% participation."
 

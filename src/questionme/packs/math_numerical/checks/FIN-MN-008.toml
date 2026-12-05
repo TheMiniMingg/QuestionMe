@@ -19,6 +19,7 @@ description = "Count of == or != comparisons between computed floats found by a 
 [[context_needed]]
 fact = "reconciliation_error_cents"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Largest gap between a float total and an exact decimal recomputation of the same ledger, in cents."
 

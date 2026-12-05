@@ -13,6 +13,7 @@ target_tags = ["macro", "rates", "forecast"]
 [[context_needed]]
 fact = "prescription_range_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "Range of the rule's prescription, in basis points, across plausible estimates of the neutral real rate, the output gap and the inflation measure."
 

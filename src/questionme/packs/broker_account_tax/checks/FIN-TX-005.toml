@@ -25,6 +25,7 @@ description = "Whether the contract is on a single stock, an ETF or a narrow-bas
 [[context_needed]]
 fact = "difference"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Tax as short-term minus tax as a 60/40 contract on the expected gain."
 

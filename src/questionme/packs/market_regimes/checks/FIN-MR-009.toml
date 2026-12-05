@@ -19,6 +19,7 @@ description = "Whether the expected edge used for sizing averages the whole hist
 [[context_needed]]
 fact = "post_publication_edge_ratio"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average edge after the signal became public (publication or wide adoption) divided by the edge before."
 
