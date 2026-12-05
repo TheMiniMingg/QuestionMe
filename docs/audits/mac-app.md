@@ -217,3 +217,15 @@ toolbar and Settings' index and About are in reach.
 | 5 | Going back to a page while a fresh-content reload was pending could reload the page being left and cancel the new one. | Low | Loading the asked page counts as the reload. |
 | 6 | The docs did not say a repeat read is free, that a target's name can be read, or what "Incomplete" means. | Low | `docs/review.md` and `docs/costs.md`. |
 | 7 | Exam fingerprints: no exam spec, generator, calculation, `framework.py` or `runner.EXAM_SYSTEM` changed; the shipped-results guard passes. | None | |
+
+### Round 2: the first live review again, end to end, and the pictures
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | With some Mingstreet tools left out of the allowed list, reading or listing a target's name said Mingstreet was not set up. | Low | Listing uses whichever of its reads a connector allows; both errors name the two causes. |
+| 2 | The end-to-end review test counted every tool call as charged; a re-read is now free. | None | The test checks the scripted review re-reads and is charged only for real reads. |
+| 3 | Checked by picture: Watching at 900×600 (link-coloured last-review lines, the failure reason), Watching in Chinese, Questions in dark mode, Settings at 1680×1000; and the web page at 820 and 1400 points (list beside the picked question, the Reviews list with an "Incomplete" note). | None | |
+| 4 | Full Python suite, pyright and ruff pass; exam fingerprints unchanged. | None | |
+
+The temporary workflow step that printed the pictures into the CI log was removed before
+merging.
