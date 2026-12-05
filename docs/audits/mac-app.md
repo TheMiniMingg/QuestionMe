@@ -269,3 +269,21 @@ to it and the outline of what the code was given (keys and list lengths only). T
 the concern's evidence, so the next plan for it sees the real names. Checked by tests: a
 guessed key (`moves` → `move_pct`), data passed by reference (outlined as resolved, not as
 the reference), a missing list item, and that other errors and values are left out.
+
+## Follow-up to 0.4.1: README pictures, Webull set up in the app, paper trading keys
+
+Asked by the user after their first Webull sign-in failed with HTTP 401 "Invalid
+credentials": enter the keys in the app, explain the 401, add paper trading, and audit it
+afterwards. Webull's own pages were read again for the facts it rests on: a paper trading
+(sandbox) application is approved by itself in minutes and has no 2FA step, the sandbox and
+production are fully isolated (a key works only in its own), and Reset on a paper account
+gives every paper account a new id. Webull's MCP server calls its sandbox `uat`.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | The app's Add sheet turns every on/off field on, so a Webull source added in the app read as paper, while `trades enable` and the docs say live is the default. | High | A record field can say what a new record starts with; **Paper trading keys (Webull)** starts off. |
+| 2 | `trades enable NAME --paper` (or `--live`), which the 401 explanation suggests, rebuilt the source: its region, accounts, key names and first-read days went back to defaults, and without `--kind` it became a file source. | Medium | Running `enable` again for a source of the same kind changes only what is passed; the kind defaults to the source's own. |
+| 3 | A failed **Sign in to Webull** in the app showed its explanation only behind Details. | Medium | The last lines (the explanation) show under the button. |
+| 4 | A paper source with **Accounts to read** stops reading after a sandbox Reset (new account ids). | Low | Docs: leave it empty for a paper source. |
+| 5 | The README said `--paper` reads Alpaca's paper account "instead"; Alpaca reads paper by default. | Low | EN and ZH say so, and name the app's switch. |
+| 6 | Checked: live sources saved before the option stay live (`webull_paper` is its own field; Alpaca's `paper` was saved true on every source); paper sign-in and reads use Webull's test environment with their own token folder; the same six read tools and zero order limits in both; app keys go to the keychain and are never shown back; one key id per Form (no crash); `trades keys` only in a terminal; Chinese for every new string; no exam file changed. | None | |
