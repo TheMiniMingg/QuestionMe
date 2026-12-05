@@ -92,7 +92,18 @@ def question_view(
         "review_id": q.review_id,
         "target_id": q.target_id,
     }
-    if q.provenance.check_id:
+    from questionme.review.source_marks import source_issue
+
+    issue = source_issue(q)
+    if issue is not None:
+        # Raised before the review asked any model: a source it needed could not be used.
+        # what_would_resolve says how to fix it.
+        view["check"] = {
+            "id": q.provenance.check_id,
+            "title": "source check before the review (no model)",
+        }
+        view["source_issue"] = issue
+    elif q.provenance.check_id:
         from questionme.packs.loader import check_title
 
         title = check_title(q.provenance.check_id)
@@ -189,6 +200,24 @@ def review_view(
         view["progress"] = tr("{done} iteration(s) finished; check again shortly", done=done)
     if not review.scope.empty:
         view["scope"] = review.scope.model_dump(mode="json", exclude_defaults=True)
+    if review.source_problems:
+        # Sources it needed and could not use as it should (each also a question, first).
+        view["source_problems"] = [
+            {
+                "issue": p.issue.value,
+                "source": p.source,
+                "label": clean(p.label),
+                "reason": p.reason or p.issue.value,
+                "unchecked": clean(p.unchecked),
+                "fix": clean(p.fix, 2000),
+                "severity": p.severity.value,
+                "whole_target": p.whole_target,
+                "question_id": p.question_id,
+            }
+            for p in review.source_problems
+        ]
+    if review.sources_read:
+        view["sources_read"] = list(review.sources_read)
     if review.coverage is not None:
         view["coverage"] = coverage_line(review.coverage)
         if review.coverage.not_examined:

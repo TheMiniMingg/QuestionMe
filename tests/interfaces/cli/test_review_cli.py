@@ -262,4 +262,6 @@ def test_review_says_when_its_target_is_not_allowed(factory, tmp_path) -> None:
     assert f"questionme review {folder}" in allowed.output  # as typed, not as file:...
     assert str(folder) in load_settings().connectors["files_roots"][0]
     assert unreadable_note(f"file:{folder}") is None
-    assert "is not allowed to read" not in cli("review", str(folder)).output
+    # The CLI's own note is gone (this test's fake engine still has no file reader, so its
+    # source check stops the review and says why).
+    assert "Note: QuestionMe is not allowed" not in cli("review", str(folder)).output

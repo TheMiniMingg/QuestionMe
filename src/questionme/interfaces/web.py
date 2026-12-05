@@ -28,7 +28,7 @@ import secrets
 import socketserver
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -54,7 +54,13 @@ from questionme.i18n import (
 from questionme.i18n import current as current_language
 from questionme.present.html import STYLE, question_fragment, where_fragment
 from questionme.present.theme import page_css, preview_css, root_attrs
-from questionme.schemas import Question, QuestionStatus, ResponseKind, ReviewStatus
+from questionme.schemas import (
+    Question,
+    QuestionStatus,
+    ResponseKind,
+    ReviewStatus,
+    SourceProblem,
+)
 from questionme.store import Store
 
 #: The QuestionMe Mac app adds this to its web view's user agent. Inside the app the page
@@ -556,6 +562,8 @@ class WebApp:
         other, as before. The page has no scripts: the list's links reload it with
         ``?q=<id>`` (and the order picked), and the CSS shows one layout or the other.
         Sorted by what it is about or by topic, the list has a heading for each group."""
+        from questionme.review.source_marks import issue_label, source_issue
+
         qs = [q for _, group in groups for q in group]
         picked = next((q for q in qs if q.id == selected), qs[0])
         items = []
@@ -572,10 +580,16 @@ class WebApp:
                     else ""
                 )
                 current = ' aria-current="true"' if here else ""
+                issue = source_issue(q)
+                marker = (
+                    f'<span class="chip srcchk">{_e(issue_label(issue))}</span>'
+                    if issue is not None
+                    else ""
+                )
                 items.append(
                     f'<a class="qi" href="{_e(_home_path(q.id, order))}"{current}>'
-                    f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}'
-                    f'</span><span class="qt">{_e(q.text)}</span>{about}</a>'
+                    f'{marker}<span class="chip sev-{_e(q.severity.value)}">'
+                    f'{_e(term(q.severity))}</span><span class="qt">{_e(q.text)}</span>{about}</a>'
                 )
                 card = self._question_block(store, q, _home_path(q.id, order), d)
                 if here:
@@ -701,6 +715,7 @@ class WebApp:
         from questionme.i18n.findings import shown_finding
         from questionme.review.attention import coverage_line
         from questionme.review.render import EXAMS_HINT, finding_view
+        from questionme.review.source_marks import source_first
 
         d = self.display()
         with self._open_store() as store:
@@ -709,8 +724,12 @@ class WebApp:
                 return None
             t = store.targets.get(r.target_id)
             back = f"/reviews/{r.id}"
-            ids = [*r.question_ids, *r.reopened_question_ids]
+            # Source questions first, including one asked by an earlier review and still
+            # open (carried): it says what this review could not check either.
+            carried = [p.question_id for p in r.source_problems if p.question_id]
+            ids = list(dict.fromkeys([*carried, *r.question_ids, *r.reopened_question_ids]))
             qs = [q for q in (store.questions.get(i) for i in ids) if q is not None]
+            qs.sort(key=source_first)
             findings = [f for f in (store.findings.get(i) for i in r.finding_ids) if f]
             sub = tr("{depth} review · {status}", depth=term(r.depth), status=term(r.status))
             if r.stop_reason:
@@ -720,6 +739,8 @@ class WebApp:
                 parts.append(f'<p class="sub">{_e(lead(tr("Angle:")))}{_e(r.angle)}</p>')
             if r.error:
                 parts.append(f'<p class="flash">{_e(lead(tr("Error:")))}{_e(r.error)}</p>')
+            if r.source_problems:
+                parts.append(_sources_block(r.source_problems))
             if findings:
                 items = "".join(
                     f'<li><span class="chip sev-{_e(v["severity"])}">{_e(term(v["severity"]))}'
@@ -1737,12 +1758,35 @@ def _sort_bar(order: str, selected: str | None) -> str:
     )
 
 
+def _sources_block(problems: Sequence[SourceProblem]) -> str:
+    """The sources a review could not use as it should, each with what went unchecked and
+    a link to its question (which says how to fix it)."""
+    from questionme.review.source_marks import issue_label
+
+    items = []
+    for p in problems:
+        what = labelled(p.label, tr(p.reason) if p.reason else issue_label(p.issue.value))
+        unchecked = tr("Unchecked: {what}", what=p.unchecked)
+        link = (
+            f' <a href="#{_e(p.question_id)}">{_e(tr("Its question, with the fix"))}</a>'
+            if p.question_id
+            else ""
+        )
+        items.append(
+            f'<li><span class="chip srcchk">{_e(issue_label(p.issue.value))}</span> '
+            f"{_e(what)}. {_e(unchecked)}.{link}</li>"
+        )
+    heading = _e(tr("Sources it could not use as it should ({count})", count=len(problems)))
+    return f'<h2>{heading}</h2><ul class="q">{"".join(items)}</ul>'
+
+
 def _sorted_questions(
     store: Any, qs: list[Question], order: str
 ) -> list[tuple[str | None, list[Question]]]:
     """``qs`` (already most serious first, then newest) in ``order``, as groups with a
     heading: one group without a heading for the plain orders, one per target or topic
     (most serious group first, then by name) for the others."""
+    from questionme.review.source_marks import source_first
     from questionme.schemas import SEVERITY_RANK
 
     if order == "newest":
@@ -1757,8 +1801,14 @@ def _sorted_questions(
         else:
             name = term(q.domains[0]) if q.domains else tr("Other")
         groups.setdefault(name, []).append(q)
+    # A group holding a source the reviews could not use comes first, like its question.
     ranked = sorted(
-        groups.items(), key=lambda kv: (SEVERITY_RANK[kv[1][0].severity], kv[0].casefold())
+        groups.items(),
+        key=lambda kv: (
+            min(source_first(q) for q in kv[1]),
+            SEVERITY_RANK[kv[1][0].severity],
+            kv[0].casefold(),
+        ),
     )
     return [(name, group) for name, group in ranked]
 

@@ -551,4 +551,10 @@ def test_the_job_leaves_out_a_source_whose_read_failed(
             settings=ScheduleSettings(),
         )
         assert "0 question(s) asked" in (run.summary or ""), run.summary
-        assert store.questions.count() == 0
+        # No trade question (its trades wait for a read that works); the only question is
+        # the source check's: the key is not stored, so new trades went unchecked.
+        (q,) = store.questions.find()
+        assert q.provenance.model == "source-check"
+        assert q.fingerprint == "source:key:trade-source:webull"
+        assert "trade source webull" in q.text and "its key is not stored" in q.text
+        assert "`questionme trades keys webull`" in q.what_would_resolve

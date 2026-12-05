@@ -595,9 +595,10 @@ MESSAGES: dict[str, str] = {
         "已提问或已查明：{questioned}。已核查，无实质性问题：{clear}。未检查或未完成：{missing}。"
     ),
     "{done} iteration(s) finished; check again shortly": "已完成 {done} 轮；请稍后再查看",
-    "Note: QuestionMe is not allowed to read {locator}, so this review sees only what you "
-    "typed. To let it, run `questionme allow {value}`, then review again.": (
-        "注意：QuestionMe 无权读取 {locator}，所以这次评审只能看到你输入的内容。"
+    "Note: QuestionMe is not allowed to read {locator}, so this review has nothing to check "
+    "and stops before asking any model. To let it, run `questionme allow {value}`, then review "
+    "again.": (
+        "注意：QuestionMe 无权读取 {locator}，所以这次评审没有可检查的内容，会在询问任何模型之前停止。"
         "如需允许，请运行 `questionme allow {value}`，然后重新评审。"
     ),
     "No topic's exam is passed for your model yet, so this review can only ask about "
@@ -609,9 +610,9 @@ MESSAGES: dict[str, str] = {
         "请先完成测验（`questionme exams run`，或在 Mac 应用的设置中）。"
     ),
     "Not allowed: {why}": "未能允许：{why}",
-    "Note: QuestionMe is not allowed to read it, so its reviews would see only its name. To "
-    "let it, run `questionme allow {value}`.": (
-        "注意：QuestionMe 无权读取它，所以它的评审只能看到名称。如需允许，请运行 "
+    "Note: QuestionMe is not allowed to read it, so its reviews would stop before asking any "
+    "model. To let it, run `questionme allow {value}`.": (
+        "注意：QuestionMe 无权读取它，所以它的评审会在询问任何模型之前停止。如需允许，请运行 "
         "`questionme allow {value}`。"
     ),
     "QuestionMe may now read {value} (connectors > {setting}). Review it with: questionme "
@@ -4264,4 +4265,263 @@ MESSAGES: dict[str, str] = {
     "reviewed {ago}": "{ago}评审过",
     "reviewed before": "以前评审过",
     "live": "实盘",
+    # -- Source check (questionme.review.sources, connectors/health.py) --------------------
+    "A trade source could not be read": "有一个交易来源无法读取",
+    "its sign-in expired": "登录已过期",
+    "it did not answer in time": "没有及时响应",
+    "it could not be reached": "无法连接",
+    "it is not there (moved or deleted?)": "找不到它（被移走或删除了？）",
+    "it answered the read with an error": "读取时返回了错误",
+    "it refused the read": "拒绝了读取",
+    "it failed the read": "读取失败",
+    "its key is not stored": "没有存入密钥",
+    "it refused the key or sign-in": "不接受密钥或登录",
+    "it needs a key for this read": "这次读取需要密钥",
+    "it is limiting requests": "正在限制请求频率",
+    "it answered with a server error": "返回了服务器错误",
+    "the pick itself": "这条精选本身",
+    "the stock's research file": "这只股票的研究资料",
+    "the picks' track record": "精选的历史表现",
+    "the events ahead": "即将到来的事件",
+    "the position in the book": "账本中的这个持仓",
+    "the earnings setup": "财报前的布局",
+    "the event desk's card": "事件台的卡片",
+    "Mingstreet's own data-health check": "Mingstreet 自己的数据健康检查",
+    "the page itself": "这个页面本身",
+    "Unchecked: {what}": "未检查：{what}",
+    "Sources it could not use as it should ({count}):": "未能正常使用的数据源（{count} 个）：",
+    "source check, before any model was asked: {what} ({id})": (
+        "数据源检查，在询问任何模型之前：{what}（{id}）"
+    ),
+    "Sources it could not use as it should ({count})": "未能正常使用的数据源（{count} 个）",
+    "Its question, with the fix": "对应的问题和解决办法",
+    "From the source check, before any model was asked ({id})": (
+        "来自数据源检查，在询问任何模型之前（{id}）"
+    ),
+    (
+        "It could not read the target itself, so no model was asked anything: {sources}. "
+        "The first question says how to fix it; then review again."
+    ): (
+        "无法读取评审对象本身，所以没有询问任何模型：{sources}。第一个问题说明了怎么修复；"
+        "修复后请再评审一次。"
+    ),
+    "{count} source(s) it needed could not be used as they should: {sources}": (
+        "{count} 个需要的数据源未能正常使用：{sources}"
+    ),
+    "Also: {sources}.": "另外：{sources}。",
+    "Incomplete: {sources}. The first question says how to fix it.": (
+        "不完整：{sources}。第一个问题说明了怎么修复。"
+    ),
+    "Source could not be read": "数据源无法读取",
+    "Source data is old": "数据源的数据过旧",
+    "Source not allowed": "数据源未获允许",
+    "Source key or sign-in": "数据源密钥或登录",
+    "your files": "你的文件",
+    "the git repository": "git 仓库",
+    "the website": "网站",
+    "the Federal Register": "美国联邦公报",
+    "Is it working again, or does it need fixing?": "它已经恢复了，还是需要修复？",
+    (
+        "{source} is having trouble ({reason}). Review again later; if it keeps happening, "
+        "check {source} and its settings, or tell whoever runs it."
+    ): (
+        "{source} 出了故障（{reason}）。请稍后再评审；如果一直这样，请检查 {source} 和它的设置，"
+        "或告诉它的维护者。"
+    ),
+    "what this review tried to read from it ({reads})": "这次评审想从中读取的内容（{reads}）",
+    "{source} could not be used as this review needed: {reason}.": (
+        "{source} 没能按这次评审的需要使用：{reason}。"
+    ),
+    "QuestionMe tried it itself before reviewing. Only you can enter a key or sign in.": (
+        "QuestionMe 在评审前已自己试过。只有你能输入密钥或登录。"
+    ),
+    "QuestionMe tried it itself before reviewing. Only you can decide what it may read.": (
+        "QuestionMe 在评审前已自己试过。只有你能决定它可以读取什么。"
+    ),
+    (
+        "QuestionMe tried it itself before reviewing. Only you can check the source and its "
+        "settings, or ask whoever runs it."
+    ): "QuestionMe 在评审前已自己试过。只有你能检查这个数据源和它的设置，或去问它的维护者。",
+    "the {name} MCP server": "MCP 服务器 {name}",
+    "trade source {name}": "交易来源 {name}",
+    "Can you fix the key or sign-in so it can be read next time?": (
+        "能否修复密钥或登录，让下次可以读取？"
+    ),
+    "Should QuestionMe be allowed to read it?": "要允许 QuestionMe 读取它吗？",
+    (
+        "Read its trades by hand to see the whole error: `questionme trades sync --source "
+        "{name}`. If it keeps failing, check the source's settings (`questionme trades list`)."
+    ): (
+        "手动读取它的交易，查看完整的错误信息：`questionme trades sync --source {name}`。"
+        "如果一直失败，请检查这个来源的设置（`questionme trades list`）。"
+    ),
+    (
+        "Check that {source} is still updating: its newest data is from {as_of}. Review "
+        "again after it updates."
+    ): "请检查 {source} 是否还在更新：它最新的数据来自 {as_of}。更新后请再评审一次。",
+    "Check the key or sign-in for {source} (Settings, Keys and tokens), then review again.": (
+        "请检查 {source} 的密钥或登录（“设置”›“密钥和令牌”），然后再评审一次。"
+    ),
+    "Let QuestionMe read it in Settings, What QuestionMe may read.": (
+        "请在“设置”›“QuestionMe 可以读取的内容”中允许 QuestionMe 读取它。"
+    ),
+    (
+        "Check this computer's internet connection and {source}'s address in settings. "
+        "If {source} itself is down, review again once it is back."
+    ): (
+        "请检查这台电脑的网络连接，以及设置中 {source} 的地址。如果是 {source} 本身宕机，"
+        "请等它恢复后再评审。"
+    ),
+    (
+        "It is not where the review looked. If it moved, review it at its new place "
+        "(`questionme review <new place>`); if it is gone, stop watching it "
+        "(`questionme unwatch <name>`, or Watching in the Mac app)."
+    ): (
+        "评审要找的位置没有它。如果它被移走了，请在新位置评审它"
+        "（`questionme review <new place>`）；如果它已不存在，请取消关注"
+        "（`questionme unwatch <name>`，或在 Mac 应用的“关注”中操作）。"
+    ),
+    "everything about {name}": "{name} 的全部内容",
+    "its new trades and how they compare with their plans": "它的新交易，以及它们和计划的对比",
+    (
+        "Old data hides what changed since: a price, position or event after it is missing, "
+        "so a problem may not show and one already fixed may still look open."
+    ): (
+        "过旧的数据会掩盖之后的变化：之后的价格、持仓或事件都缺失了，所以数据异常可能显示不出来，"
+        "已经修复的情况也可能看起来还没解决。"
+    ),
+    "I couldn't read {source} ({reason}), so {unchecked} went unchecked. {ask}": (
+        "我无法读取 {source}（{reason}），所以 {unchecked} 没有得到检查。{ask}"
+    ),
+    "Trade check: reading trades from {source} (no model).": (
+        "交易检查：从 {source} 读取交易（不使用模型）。"
+    ),
+    (
+        "Enter its keys again: `questionme trades keys {name}` (or Settings, Trade reading in "
+        "the Mac app), then read trades again with `questionme trades sync --source {name}`."
+    ): (
+        "请重新输入它的密钥：`questionme trades keys {name}`（或在 Mac 应用的“设置”›“读取交易”中），"
+        "然后用 `questionme trades sync --source {name}` 重新读取交易。"
+    ),
+    "{source} says its own data is stale. Check that its updates are running, then review again.": (
+        "{source} 自己说它的数据已过时。请检查它的更新是否在运行，然后再评审一次。"
+    ),
+    (
+        "Sign in to Mingstreet again: in the Mac app, Settings, Background work, Sign in; or "
+        "run `questionme setup` in Terminal. Then review again."
+    ): (
+        "请重新登录 Mingstreet：在 Mac 应用的“设置”›“后台任务”中点“登录”，或在终端中运行 "
+        "`questionme setup`。然后再评审一次。"
+    ),
+    "Sign in again or store a working key for {source}: run `questionme setup`. Then review again.": (
+        "请重新登录，或为 {source} 存入有效的密钥：运行 `questionme setup`。然后再评审一次。"
+    ),
+    (
+        "Store a GitHub token that can read it: Settings, Keys and tokens, or "
+        "`questionme setup --more-keys`. Then review again."
+    ): (
+        "请存入能读取它的 GitHub 令牌：“设置”›“密钥和令牌”，或 `questionme setup --more-keys`。"
+        "然后再评审一次。"
+    ),
+    (
+        "Store a free key for {source}: run `questionme setup --more-keys` (or Settings, Keys "
+        "and tokens). If one is stored, it may be wrong or revoked: enter it again. Then review "
+        "again."
+    ): (
+        "请为 {source} 存入免费的密钥：运行 `questionme setup --more-keys`（或“设置”›“密钥和令牌”）。"
+        "如果已经存过，它可能有误或已被吊销：请重新输入。然后再评审一次。"
+    ),
+    (
+        "Let QuestionMe read it: `questionme allow {value}` (or Settings, What QuestionMe may "
+        "read). Then review again."
+    ): (
+        "允许 QuestionMe 读取它：`questionme allow {value}`（或“设置”›“QuestionMe 可以读取的内容”）。"
+        "然后再评审一次。"
+    ),
+    (
+        "Allow the tool {tool} for {source}: Settings, What QuestionMe may read, MCP servers, "
+        "Tools it may call. Or leave it off, and {unchecked} stays unchecked."
+    ): (
+        "为 {source} 允许工具 {tool}：“设置”›“QuestionMe 可以读取的内容”›“MCP 服务器”›“可调用的工具”。"
+        "也可以不开启，那么 {unchecked} 会一直得不到检查。"
+    ),
+    (
+        "A source policy in your settings keeps {source} from the model this review uses "
+        "(Settings, What QuestionMe may read, Which models may see a source). Change it there, "
+        "or review with a model it allows."
+    ): (
+        "你设置中的数据源规则不让这次评审使用的模型看到 {source}（“设置”›“QuestionMe 可以读取的内容”›"
+        "“哪些模型可以看到某个来源”）。请在那里修改，或改用规则允许的模型评审。"
+    ),
+    (
+        "Connect Mingstreet: in the Mac app, Settings, Background work, Connect and sign in; "
+        "or run `questionme setup` in Terminal."
+    ): (
+        "请连接 Mingstreet：在 Mac 应用的“设置”›“后台任务”中点“连接并登录”，或在终端中运行 "
+        "`questionme setup`。"
+    ),
+    "Set up the MCP server {name}: Settings, What QuestionMe may read, MCP servers.": (
+        "请设置 MCP 服务器 {name}：“设置”›“QuestionMe 可以读取的内容”›“MCP 服务器”。"
+    ),
+    (
+        "Set it up in Settings, What QuestionMe may read, or run `questionme setup "
+        "--more-keys` (it asks for what {source} needs). Then review again."
+    ): (
+        "请在“设置”›“QuestionMe 可以读取的内容”中设置，或运行 `questionme setup --more-keys`"
+        "（它会询问 {source} 需要的信息）。然后再评审一次。"
+    ),
+    (
+        "It is turned off in Settings, What QuestionMe may read, Free public data sources "
+        "turned off. Turn it back on to let reviews read it, or leave it off."
+    ): (
+        "它在“设置”›“QuestionMe 可以读取的内容”›“已关闭的免费公开数据源”中被关闭了。"
+        "重新开启后评审就能读取它，也可以继续关闭。"
+    ),
+    "QuestionMe is not allowed to read it": "QuestionMe 未获允许读取它",
+    "{parts} for {name}": "{name} 的{parts}",
+    (
+        "{source}'s data was from {as_of} when I read it, {sessions} full trading session(s) "
+        "old, so {unchecked} was checked against old data. Is it still updating?"
+    ): (
+        "我读取时，{source} 的数据来自 {as_of}，已经过了 {sessions} 个完整的交易时段，"
+        "所以 {unchecked} 是对照旧数据检查的。它还在更新吗？"
+    ),
+    (
+        "{source} says its own data is stale, so {unchecked} was checked against old data. "
+        "Is it still updating?"
+    ): "{source} 自己说数据已过时，所以 {unchecked} 是对照旧数据检查的。它还在更新吗？",
+    (
+        "Nothing of it could be read, so the review stopped before asking any model: it had "
+        "nothing to check. Until this is fixed, every review of it stops here."
+    ): (
+        "它的内容一点都读不到，所以评审在询问任何模型之前就停止了：没有可检查的东西。"
+        "修复之前，每次评审它都会停在这里。"
+    ),
+    (
+        "The rest of this review's questions rest only on what it could read. A problem in "
+        "what it could not read would go unseen, while the review looks complete."
+    ): (
+        "这次评审的其他问题只基于能读到的内容。读不到的部分即使有数据异常也看不见，"
+        "而评审看起来却是完整的。"
+    ),
+    "Trades from {source}": "来自 {source} 的交易",
+    (
+        "Store its key: run `questionme setup`, or set the secret its settings name (Settings, "
+        "What QuestionMe may read, MCP servers). Then review again."
+    ): (
+        "请存入它的密钥：运行 `questionme setup`，或设置它的设置中指定的密钥"
+        "（“设置”›“QuestionMe 可以读取的内容”›“MCP 服务器”）。然后再评审一次。"
+    ),
+    "a source policy keeps it from this model": "数据源规则不让这个模型看到它",
+    "it is not set up": "尚未设置",
+    "its data is older than it should be": "数据比应有的旧",
+    "Source check before the review (no model): {source}: {detail}. Reads: {reads}.": (
+        "评审前的数据源检查（不使用模型）：{source}：{detail}。读取：{reads}。"
+    ),
+    "a tool it needs is not allowed": "需要的工具未获允许",
+    "it is turned off": "已被关闭",
+    "it says its data is stale": "它说自己的数据已过时",
+    "the reads this review needed from {source}": "这次评审需要从 {source} 读取的内容",
+    "Read {locator}: {detail}": "读取 {locator}：{detail}",
+    "Tried to read {source}": "尝试读取 {source}",
 }

@@ -12,9 +12,11 @@ cap on scheduled reviews. New questions go out as one notification once the run 
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
+from typing import Any
 
-from questionme.i18n import N_, labelled, list_sep, tr
+from questionme.i18n import N_, labelled, list_sep, tr, use_language
 from questionme.schedule.cadence import daily
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.jobs import Job, JobContext, JobResult
@@ -23,6 +25,8 @@ from questionme.schemas import Actor, JobRunStatus
 JOB_NAME = "trade_check"
 TIMES = ("12:45", "16:45")
 CHECK_ACTOR = Actor.system("questionme-trade-check")
+
+log = logging.getLogger(__name__)
 
 
 async def run_trade_check(ctx: JobContext) -> JobResult:
@@ -44,7 +48,9 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
             )
         for w in r.warnings[:3]:
             ctx.note(labelled(r.source, w))
+    source_reviews = _source_questions(ctx, settings, trade, runs)
     if not trade.active_plans():
+        _deliver(ctx, source_reviews, [])
         return JobResult(
             status=JobRunStatus.SKIPPED,
             summary=tr(
@@ -64,14 +70,7 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
     for w in result.warnings[:5]:
         ctx.note(w)
     report = result.report
-    if report.asked:
-        ctx.deliver_when_done(
-            report.review_ids,
-            title=tr("Trades that differ from their plans"),
-            max_questions=3,
-            due_in=timedelta(minutes=5),
-            details={"trade_check": True},
-        )
+    _deliver(ctx, source_reviews, report.review_ids if report.asked else [])
     summary = tr(
         "{added} new fill(s); {positions} position(s) checked against {plans}: {asked} "
         "question(s) asked, {already} already asked, {held} held for a later run",
@@ -86,6 +85,59 @@ async def run_trade_check(ctx: JobContext) -> JobResult:
         summary=summary,
         details={"added": added, "asked": len(report.asked), "review_ids": report.review_ids},
     )
+
+
+def _deliver(ctx: JobContext, source_reviews: list[str], trade_reviews: list[str]) -> None:
+    """One notification for the run: a source that could not be read comes first."""
+    if not (source_reviews or trade_reviews):
+        return
+    ctx.deliver_when_done(
+        [*source_reviews, *trade_reviews],
+        title=tr("Trades that differ from their plans")
+        if trade_reviews
+        else tr("A trade source could not be read"),
+        max_questions=3,
+        due_in=timedelta(minutes=5),
+        details={"trade_check": True},
+    )
+
+
+def _source_questions(ctx: JobContext, settings: Any, trade: Any, runs: Any) -> list[str]:
+    """Each source whose read failed becomes a question (``I couldn't read ...``), asked once
+    and carried while open, like a review's source problem; one that read fine settles its
+    open ones. Returns the reviews that asked something new."""
+    from questionme.brokers.adapters.webull_mcp import signin_failure_hint
+    from questionme.review.sources import record_trade_source, trade_source_read
+
+    configs = {c.name: c for c in trade.active_sources()}
+    reviews: list[str] = []
+    for r in runs:
+        try:
+            if not r.error:
+                trade_source_read(ctx.store, r.source, now=ctx.now)
+                continue
+            cfg = configs.get(r.source)
+            fix = None
+            if cfg is not None and cfg.kind == "webull_mcp":
+                with use_language(settings.display.questions_in()):
+                    fix = signin_failure_hint(
+                        r.error, name=r.source, region=cfg.region, paper=cfg.webull_paper
+                    )
+            review_id, _ = record_trade_source(
+                ctx.store,
+                r.source,
+                r.error,
+                requested_by=CHECK_ACTOR,
+                fix=fix,
+                last_ok=r.last_ok,
+                language=settings.display.questions_in(),
+                now=ctx.now,
+            )
+            if review_id:
+                reviews.append(review_id)
+        except Exception:  # never lose the trade check over its own source question
+            log.exception("could not raise the trade source question for %s", r.source)
+    return reviews
 
 
 TRADE_CHECK = Job(

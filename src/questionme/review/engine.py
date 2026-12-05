@@ -44,6 +44,7 @@ from questionme.review.llm import ModelClient, StepRoute
 from questionme.review.loop import ExamPolicy, LoopSettings, ReviewEngine
 from questionme.review.packs import PackCheckGenerator, PackEvaluator, PackIndex, RoutingEvaluator
 from questionme.review.scope import ScopeGuard, has_paths
+from questionme.review.sources import SourceCheck
 from questionme.review.steps import (
     ModelAsker,
     ModelClarifier,
@@ -107,6 +108,10 @@ class EngineConfig:
     keep_copies: bool = True
     """Keep a copy of each item read in the data folder's ``blobs/`` (deduplicated), so
     ``questionme replay`` can run the review again on exactly what it saw."""
+    check_sources: bool = True
+    """Check the sources the review needs before any model call and raise each gap as a
+    question shown first (``review/sources.py``). Replays turn it off: they read saved
+    copies, not the sources."""
 
 
 def build_engine(
@@ -118,7 +123,8 @@ def build_engine(
 ) -> ReviewEngine:
     """A fresh engine for one review run (components hold per-run state)."""
     meter = BudgetMeter(review.budget)
-    connectors: Sequence[Connector] = config.connectors
+    configured: Sequence[Connector] = config.connectors
+    connectors: Sequence[Connector] = configured
     scope = review.scope.merged(config.scope_defaults) if config.scope_defaults else review.scope
     target_sources: list[str] = []
     allowed: Callable[[Sequence[str]], bool] | None = None
@@ -245,6 +251,8 @@ def build_engine(
         priorities=config.priorities,
         question_style=config.question_style,
         scope=scope,
+        source_check=SourceCheck(toolbox, configured) if config.check_sources else None,
+        language=config.question_language,
     )
 
 

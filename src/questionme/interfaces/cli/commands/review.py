@@ -88,6 +88,17 @@ def _print_review(view: dict[str, Any]) -> None:
     )
     if view.get("error"):
         typer.echo("  " + tr("error: {error}", error=view["error"]))
+    problems = view.get("source_problems") or []
+    if problems:
+        from questionme.review.source_marks import issue_label
+
+        typer.echo(
+            "  " + tr("Sources it could not use as it should ({count}):", count=len(problems))
+        )
+        for p in problems:
+            what = labelled(p["label"], tr(p["reason"]))
+            unchecked = tr("Unchecked: {what}", what=p["unchecked"])
+            typer.echo(f"    [{issue_label(p['issue'])}] {what}. {unchecked}.")
     if view.get("progress"):
         typer.echo(f"  {view['progress']}")
     if view.get("stop_reason"):
@@ -165,9 +176,9 @@ def allowlist_entry(locator: str) -> tuple[str, str] | None:
 def unreadable_note(locator: str) -> str | None:
     """A note when no connector the settings allow can read ``locator``.
 
-    Such a review sees only what was typed (its intent and angle), so it asks for context
-    instead of reviewing. The user is told before it runs, with the command that allows it
-    (`questionme allow`).
+    Such a review has nothing to check: its source check stops it before any model is asked
+    (``questionme.review.sources``). The user is told before it runs, with the command that
+    allows it (`questionme allow`).
     """
     if allowlist_entry(locator) is None:
         return None
@@ -187,8 +198,9 @@ def unreadable_note(locator: str) -> str | None:
     from questionme.i18n import tr
 
     return tr(
-        "Note: QuestionMe is not allowed to read {locator}, so this review sees only what "
-        "you typed. To let it, run `questionme allow {value}`, then review again.",
+        "Note: QuestionMe is not allowed to read {locator}, so this review has nothing to "
+        "check and stops before asking any model. To let it, run `questionme allow {value}`, "
+        "then review again.",
         locator=locator,
         value=value,
     )
@@ -284,7 +296,18 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
     if parts:
         typer.echo("    " + " · ".join(parts))
     check = q.get("check")
-    if check:
+    if q.get("source_issue"):
+        from questionme.review.source_marks import issue_label
+
+        typer.echo(
+            "    "
+            + tr(
+                "source check, before any model was asked: {what} ({id})",
+                what=issue_label(q["source_issue"]),
+                id=(check or {}).get("id") or "",
+            )
+        )
+    elif check:
         from questionme.i18n import shows_pack_text
 
         title = check.get("title") if shows_pack_text() else None
