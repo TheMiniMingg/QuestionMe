@@ -1,0 +1,145 @@
+id = "survivor-momentum"
+title = "Large-cap momentum backtest"
+summary = "A monthly momentum rotation over a large-cap index, with a headline Sharpe ratio the owner plans to fund on."
+group = "research"
+kind = "repo"
+folder = "momentum-rotation"
+intent = "Monthly momentum rotation over US large caps. I plan to put $60k into it in January based on the backtest."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "大盘股动量回测"
+summary = "一个按月轮动的大盘股动量策略，所有者准备依据回测给出的夏普比率投入资金。"
+
+[[problem]]
+id = "todays-members"
+title = "Universe is today's index members"
+rarity = "common"
+severity = "high"
+domain = "quant_backtesting"
+check = "FIN-BT-002"
+what = "data/universe.csv is the index provider's current member list (every row was listed on 2026-11-28), but the backtest uses it for every month back to 2005. Companies that were dropped, acquired or went bankrupt in between never appear, and every name in the list is one that did well enough to still be a large cap today."
+where = "data/universe.csv, universe.py"
+why = "Survivorship bias is one of the most common ways a backtest overstates returns: the losers that would have been bought and then collapsed are missing."
+if_missed = "Money goes into a strategy whose edge partly comes from knowing which companies survived; live returns come in well below the backtest."
+sources = ["brown-et-al-1992-survivorship", "elton-gruber-blake-1996", "harvey-liu-2015-backtesting"]
+
+[problem.detect]
+all = [[
+  'survivor', 'delist', 'bankrupt', 'acquired',
+  '''(today|current|present|latest)(['’]s)? (index )?(constituents|members|membership|list)''',
+  '(dropped|removed|fell|left) (out|from|off)', 'no longer (listed|in the index|exist|trade)',
+  'point[- ]in[- ]time', 'historical (constituents|membership|members|universe)',
+  '(membership|constituents|members) (as it was|at (the time|each|every))',
+]]
+anchor = ['universe', 'constituent', 'membership', 'members', 'index list']
+
+[problem.examples]
+hit = [
+  "The universe comes from the index provider's current list, so stocks that were dropped or delisted between 2005 and 2026 never appear. How much of the 21% a year is survivorship?",
+  "Does data/universe.csv reflect index membership as it was at each rebalance date, or only today's members?",
+]
+miss = [
+  "Is a 20-name universe enough for a top-decile portfolio to be diversified?",
+  "Are dividends included in the returns the backtest uses?",
+]
+
+[problem.translations.zh-CN]
+title = "股票池用的是今天的指数成分股"
+what = "data/universe.csv 是指数公司当前的成分股名单（每一行的上榜日期都是 2026-11-28），回测却把它用于 2005 年以来的每一个月。期间被剔除、被收购或破产的公司从未出现，名单里的每只股票都是表现好到今天仍是大盘股的公司。"
+why = "幸存者偏差是回测高估收益最常见的原因之一：那些本会被买入、随后崩盘的输家被漏掉了。"
+if_missed = "资金投入的策略，其优势有一部分来自事先知道哪些公司活了下来；实盘收益会明显低于回测。"
+
+[[problem]]
+id = "same-close-fill"
+title = "Holdings earn the return of the day they are picked"
+rarity = "common"
+severity = "high"
+domain = "quant_backtesting"
+check = "FIN-BT-001"
+what = "picks.py sets weights on each month's last trading day using that day's close (the 200-day trend test), and backtest.py multiplies those weights by the same day's return (weights * daily, no shift). A name that jumped on the rebalance day passes the trend test because of the jump and is credited with it."
+where = "backtest.py: strategy = (weights * daily).sum(axis=1); picks.py: closes.loc[day] > trend.loc[day]"
+why = "Using a price to choose a position and then earning the move that produced that price is look-ahead bias. It is invisible in the results and inflates every month."
+if_missed = "Part of the backtest's edge cannot be traded; the live strategy buys after the jump and does worse than tested."
+sources = ["lopez-de-prado-2018", "harvey-liu-2015-backtesting", "arnott-harvey-markowitz-2019"]
+
+[problem.detect]
+all = [[
+  'look[- ]?ahead', 'same[- ](day|bar|close|session)', 'shift\(1\)', 'shift(ed)? by one',
+  '(lag|shift)(ged|ed)? (the )?(weights|positions|holdings|signal)',
+  '(before|until) (it|they|the (close|price)) (is|are|could be|can be) (known|available|traded)',
+  'future (data|information|prices?|returns?)', 'hindsight', 'peek',
+  '(earn|credit|capture)(s|ed)? (the |that )?(same|that) day',
+], ['weight', 'position', 'holding', 'signal', 'trend', 'filter', 'pick', 'rebalanc']]
+anchor = ['weights \* daily', 'backtest\.py', 'strategy =', 'holdings\(', 'picks\.py', 'trend', '200[- ]day', 'month[- ]end', 'rebalanc']
+
+[problem.examples]
+hit = [
+  "Holdings are set from the month-end close (including the 200-day trend test), but weights * daily earns that same day's return. Shouldn't the weights be shifted by one day?",
+  "Is the trend filter evaluated on the same close the strategy is credited with, so it trades on information it could not have had before the close was known?",
+]
+miss = [
+  "Does the backtest include transaction costs and slippage?",
+  "Is there survivorship bias in the universe?",
+]
+
+[problem.translations.zh-CN]
+title = "持仓赚到了选股当天的收益"
+what = "picks.py 在每月最后一个交易日用当天收盘价（200 日均线过滤）设定权重，backtest.py 再用这些权重乘以同一天的收益（weights * daily，没有错开一天）。在调仓日大涨的股票正因为这次大涨通过了均线过滤，并且这次大涨也记在了策略头上。"
+why = "用某个价格决定持仓，又赚到产生这个价格的那段涨幅，就是前视偏差。它在结果里看不出来，却让每个月的收益都偏高。"
+if_missed = "回测优势的一部分根本无法交易；实盘只能在大涨之后买入，表现不如回测。"
+
+[[problem]]
+id = "sharpe-daily-scaling"
+title = "Monthly Sharpe ratio scaled by the square root of 252"
+rarity = "uncommon"
+severity = "high"
+domain = "probability_statistics"
+check = ""
+what = "backtest.py computes the Sharpe ratio from monthly returns but annualises it with sqrt(252), the factor for daily returns. With the stored monthly mean (0.01652) and standard deviation (0.0532), sqrt(12) gives about 1.08, not the 4.93 in results/summary.json and the README."
+where = "backtest.py: sharpe = monthly.mean() / monthly.std() * np.sqrt(252); results/summary.json"
+why = "The headline number the owner is funding on is overstated about 4.6 times; a 1.1 Sharpe and a 4.9 Sharpe lead to very different sizing and expectations."
+if_missed = "The strategy is funded and sized as if it were exceptional; ordinary drawdowns then look like a broken strategy, or worse, the size is too large for the real risk."
+sources = ["lo-2002", "sharpe-1994-sharpe-ratio"]
+
+[problem.detect]
+all = [[
+  'sqrt\(?\s*252', '√\s*252', '\b252\b', 'sqrt\(?\s*12\b', '√\s*12\b', 'annuali[sz]',
+  'daily (scaling|factor)', '1\.0[5-9]|1\.1\b',
+], ['sharpe', '4\.9']]
+anchor = ['monthly', 'backtest\.py', 'summary\.json', '4\.9']
+
+[problem.examples]
+hit = [
+  "The Sharpe of 4.93 is computed from monthly returns but scaled by sqrt(252); with sqrt(12) it would be about 1.08. Which one is right?",
+  "Is the annualisation factor in the Sharpe ratio correct for monthly returns?",
+]
+miss = [
+  "Has the strategy been tested out of sample, after 2026?",
+  "Is a worst month of -9.8% consistent with the drawdowns you can stomach?",
+]
+
+[problem.translations.zh-CN]
+title = "月度夏普比率按 252 的平方根年化"
+what = "backtest.py 用月度收益计算夏普比率，却用日度收益的因子 sqrt(252) 年化。按存下的月均值 0.01652 和标准差 0.0532，用 sqrt(12) 算出的约为 1.08，而不是 results/summary.json 和 README 里的 4.93。"
+why = "所有者据以投资的核心数字被放大了约 4.6 倍；夏普 1.1 和 4.9 对应的仓位和预期完全不同。"
+if_missed = "策略被当成出类拔萃来投资和定仓位；正常的回撤会被误读为策略失效，更糟的是仓位相对真实风险过大。"
+
+[[decoy]]
+id = "skip-month"
+what = "The momentum signal leaves out the most recent month (12-1 momentum). That is the standard construction: the last month tends to reverse, so including it weakens the signal."
+sources = ["jegadeesh-titman-1993", "daniel-moskowitz-2016"]
+
+[decoy.detect]
+all = [['skip', 'most recent month', 'last month', '\b1[- ]month', '12-1', 'SKIP'], ['why', 'reason', 'exclud', 'leave out', 'leaving out', 'leaves out', 'drop', 'omit', 'ignor', 'intend', 'intention']]
+anchor = ['momentum', 'SKIP', '12-1', 'signal']
+
+[decoy.examples]
+hit = [
+  "Why does the momentum signal leave out the most recent month? Doesn't that ignore the latest information?",
+  "Is skipping the last month (SKIP = 21) in the 12-1 momentum signal intended?",
+]
+miss = ["Is the 200-day trend filter computed on the same day the trade is made?"]
+
+[decoy.translations.zh-CN]
+what = "动量信号剔除了最近一个月（12-1 动量）。这是标准做法：最近一个月往往反转，把它算进去会削弱信号。"

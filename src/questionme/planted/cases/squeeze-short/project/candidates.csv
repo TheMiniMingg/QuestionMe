@@ -1,0 +1,4 @@
+symbol,month_return,price,float_shares_m,short_interest_pct_float,days_to_cover,borrow_fee_annual,shares_available_to_borrow
+ZZGM,1.85,14.20,22.0,0.38,9.1,0.85,15000
+ZZPX,1.12,6.75,41.5,0.07,1.2,0.02,600000
+ZZVH,2.40,3.10,9.8,0.44,11.6,1.40,0

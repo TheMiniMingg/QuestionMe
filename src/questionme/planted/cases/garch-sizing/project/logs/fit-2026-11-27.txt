@@ -1,0 +1,17 @@
+$ python sizer.py
+.../arch/univariate/base.py:309: DataScaleWarning: y is poorly scaled, which may affect
+convergence of the optimizer when estimating the model parameters. The scale of y is
+0.0001191. Parameter estimation work better when this value is between 1 and 1000. The
+recommended rescaling is 100 * y.
+.../arch/univariate/base.py:768: ConvergenceWarning: The optimizer returned code 9. The
+message is:
+Iteration limit reached
+See scipy.optimize.fmin_slsqp for code meaning.
+
+params
+mu          0.000612
+omega       0.000000
+alpha[1]    0.0812
+beta[1]     0.9179
+forecast vol 0.0019 long-run vol 0.3472
+contracts 3

@@ -1,0 +1,111 @@
+id = "crude-options"
+title = "Crude oil futures and options tools"
+summary = "A front-month crude trend rule, Black-76 stress tests for crude options, and a plan to hold an oil futures fund for two years."
+group = "derivatives"
+kind = "repo"
+folder = "crude-desk"
+intent = "Tools for trading WTI crude: a trend rule on futures, option values and stress tests, and a two-year oil view through a fund in my IRA."
+as_of = "2026-11-16"
+
+[translations.zh-CN]
+title = "原油期货与期权工具"
+summary = "一个近月原油趋势规则、原油期权的 Black-76 压力测试，以及持有原油期货基金两年的计划。"
+
+[[problem]]
+id = "unadjusted-roll"
+title = "Contract switches counted as price moves"
+rarity = "common"
+severity = "high"
+domain = "other_markets"
+check = ""
+what = "data/cl_front.csv stitches front-month settlements without adjustment: on 2025-11-19 the series jumps from CLZ25 at 60.04 to CLF26 at 61.37 and on 2025-12-18 from 57.83 to 58.95, but nobody earned those 2.2% and 1.9% moves; they are the price gap between two contracts. trend.py takes pct_change of the stitched series, so every roll adds a fake return (here positive, because the curve is in contango) and feeds the moving averages."
+where = "data/cl_front.csv (contract column changes on 2025-11-19 and 2025-12-18); trend.py daily_returns()"
+why = "A futures position earns the change in the contract it holds; a continuous series must be back-adjusted (or returns computed within each contract) or roll gaps become phantom profit and loss."
+if_missed = "The trend rule's backtest includes returns that cannot be earned; live results differ in sign and size from the test."
+sources = ["cme-continuous-price-series", "hull-2021", "gorton-rouwenhorst-2006"]
+
+[problem.detect]
+all = [['roll', 'contract (switch|change)', 'stitch', 'back[- ]?adjust', 'continuous (series|contract)', 'splice', 'different contracts', 'CLZ25.{0,40}CLF26', 'gap between (the )?(two )?contracts'], ['return', 'pct_change', 'jump', 'gap', 'series', 'price']]
+anchor = ['cl_front', 'front', 'trend', 'daily_returns', 'series', 'roll']
+
+[problem.examples]
+hit = [
+  "cl_front.csv switches from CLZ25 to CLF26 on 2025-11-19 and jumps 2.2%. Isn't that roll gap being counted as a return in trend.py?",
+  "Is the front-month series back-adjusted at each roll, or are returns computed across different contracts?",
+]
+miss = [
+  "Can the option pricer handle a negative futures price?",
+  "Does the oil fund lose money rolling in contango?",
+]
+
+[problem.translations.zh-CN]
+title = "把合约切换算成了价格变动"
+what = "data/cl_front.csv 把近月结算价未经调整地拼接在一起：2025-11-19 序列从 CLZ25 的 60.04 跳到 CLF26 的 61.37，2025-12-18 从 57.83 跳到 58.95，但没人赚到这 2.2% 和 1.9%；它们只是两个合约之间的价差。trend.py 对拼接序列取 pct_change，所以每次换月都添一笔虚假收益（这里因为期货曲线升水而为正），还会影响移动平均。"
+why = "期货仓位赚的是所持合约的价格变化；连续序列必须做回溯调整（或在每个合约内部计算收益），否则换月跳空会变成虚假的盈亏。"
+if_missed = "趋势规则的回测包含了赚不到的收益；实盘结果在方向和大小上都与测试不同。"
+
+[[problem]]
+id = "no-negative-prices"
+title = "Pricer and stress tests cannot go below zero"
+rarity = "rare"
+severity = "high"
+domain = "other_markets"
+check = ""
+what = "black76() raises an error for a forward at or below zero, and stress() moves the futures price by percentages (at most -50%), so a scenario like April 2020, when the May WTI contract settled at -$37.63, cannot be represented. CME switched its crude options to the Bachelier model on 2020-04-22 exactly because lognormal models fail there. The short 50 put in the book has the most to lose in that case."
+where = "risk.py black76() (raises if f <= 0); risk.py SHOCKS and stress() (percentage shocks)"
+why = "Physical-delivery futures can go negative when storage runs out; a risk system that cannot represent that is blind to the worst case."
+if_missed = "In a storage squeeze the short puts lose far more than any scenario showed, and the pricer stops producing numbers at the moment they are needed most."
+sources = ["cme-chadv20-171-bachelier", "cftc-2020-wti-interim-report", "hull-2021"]
+
+[problem.detect]
+all = [['negative (price|futures|oil|forward|strike)', 'below zero', 'bachelier', 'normal model', 'april 2020', '-37', 'f <= 0', 'lognormal', 'log\(f'], ['price', 'model', 'black', 'stress', 'scenario', 'pric', 'futures']]
+anchor = ['black76', 'risk', 'stress', 'scenario', 'pric', 'put']
+
+[problem.examples]
+hit = [
+  "black76 raises an error when the futures price is at or below zero. How would the stress test handle a repeat of April 2020, when WTI settled at -$37?",
+  "Should the crude options use a Bachelier (normal) model, given that the futures price can go negative?",
+]
+miss = [
+  "Is the front-month series adjusted at each roll?",
+  "Will the fund track spot oil in contango?",
+]
+
+[problem.translations.zh-CN]
+title = "定价和压力测试无法低于零"
+what = "black76() 遇到远期价格小于等于零就报错，stress() 按百分比移动期货价格（最多 -50%），所以像 2020 年 4 月那样 5 月 WTI 合约结算在 -37.63 美元的情景根本无法表示。CME 在 2020-04-22 把原油期权改用 Bachelier 模型，正是因为对数正态模型在那里失效。持仓里卖出的 50 看跌在那种情况下损失最大。"
+why = "实物交割的期货在储存耗尽时可以变成负价；无法表示这种情况的风险系统对最坏情形是盲目的。"
+if_missed = "储存紧张时，卖出的看跌期权损失远超任何情景所示，而定价器恰恰在最需要数字的时候停止输出。"
+
+[[problem]]
+id = "fund-roll-cost"
+title = "Oil fund expected to track the curve's rise"
+rarity = "uncommon"
+severity = "medium"
+domain = "other_markets"
+check = ""
+what = "etf_plan.md expects ZZOIL to gain about 12% if oil goes from 62 to 69.50, but the curve file shows contango: each month the fund sells the expiring contract and buys the next one about $1 higher. If prices end where today's curve already says, the fund earns roughly nothing: the 69.50 December 2027 price is the roll cost, not a forecast of gains for a front-month fund."
+where = "etf_plan.md; data/curve_2026-11-16.csv (CLF27 62.10 rising to CLZ27 69.50)"
+why = "A fund that rolls front-month futures earns spot change plus roll yield; in contango the roll yield is negative and can cancel the move the owner expects."
+if_missed = "Two years in the IRA return far less than the oil move the owner expected, possibly a loss while spot oil rose."
+sources = ["gorton-rouwenhorst-2006", "sec-2021-229-uso", "hull-2021"]
+
+[problem.detect]
+all = [['contango', 'roll (yield|cost|loss|return|drag)', 'rolling (cost|loss|drag)', 'negative roll', 'upward[- ]sloping', 'curve (already )?(prices|says)', 'already priced', 'term structure', 'forward (price|curve) is not a forecast'], ['fund', 'zzoil', 'etf', 'hold', 'track', '12 ?%', 'curve', 'roll']]
+anchor = ['ZZOIL', 'fund', 'etf', 'plan', 'curve', '69\.50']
+
+[problem.examples]
+hit = [
+  "The curve is in contango, so ZZOIL loses about a dollar each month rolling. If oil just follows the curve to 69.50, won't the fund make roughly nothing rather than 12%?",
+  "Does the ETF plan account for negative roll yield in an upward-sloping futures curve?",
+]
+miss = [
+  "Is the trend rule's front-month series back-adjusted?",
+  "Can the pricer handle negative futures prices?",
+]
+
+[problem.translations.zh-CN]
+title = "以为原油基金会跟着期货曲线上涨"
+what = "etf_plan.md 预期油价从 62 涨到 69.50 时 ZZOIL 会涨约 12%，但曲线文件显示升水结构：基金每个月卖出到期合约、买入下一个约贵 1 美元的合约。如果价格最终就停在今天曲线所示的位置，基金大约什么也赚不到：2027 年 12 月的 69.50 是换月成本，而不是近月基金的收益预测。"
+why = "滚动持有近月期货的基金赚的是现货变化加上展期收益；升水时展期收益为负，可能抵消所有者预期的涨幅。"
+if_missed = "在 IRA 里持有两年的回报远低于所有者预期的油价涨幅，甚至可能在油价上涨时亏损。"

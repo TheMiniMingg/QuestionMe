@@ -1,0 +1,111 @@
+id = "order-service"
+title = "Order gateway and ledger"
+summary = "A service that places broker orders for a strategy, keeps a cash ledger and reconciles it with the broker."
+group = "engineering"
+kind = "repo"
+folder = "order-gateway"
+intent = "Turns my strategy's target positions into broker orders and keeps a ledger that is checked against the broker every minute."
+as_of = "2026-11-19"
+
+[translations.zh-CN]
+title = "下单网关与账本"
+summary = "一个为策略向券商下单、维护现金账本并与券商对账的服务。"
+
+[[problem]]
+id = "retry-duplicates"
+title = "Timed-out orders resent without an idempotency key"
+rarity = "uncommon"
+severity = "critical"
+domain = "system_design"
+check = "FIN-SD-006"
+what = "submit() resends the same market order up to three times when the broker takes more than 5 seconds to answer. A timeout does not mean the order was not placed: the broker may have accepted it and been slow to reply. With no client order id (idempotency key) the broker cannot tell a retry from a new order, so a slow open can turn one order into two, three or four."
+where = "gateway.py submit(): for attempt in range(3) ... session.post(...) on requests.Timeout; README (more than 5 seconds during the open)"
+why = "Retrying an action that is not safe to repeat duplicates it exactly when systems are under stress."
+if_missed = "During a busy open the account buys several times the intended size at market, and the ledger (fed by fills) and the strategy disagree about what is held."
+sources = ["featonby-2021", "stripe-idempotent-requests", "kleppmann-2017"]
+
+[problem.detect]
+all = [['idempot', 'client[_ ]?order[_ ]?id', 'duplicat', 'twice', 'double', 'already (placed|accepted|went through)', 'timeout does not mean', 'may have (been )?(accepted|placed|filled)', 'safe to (retry|repeat)'], ['retr', 'resend', 'submit', 'order', 'timeout']]
+anchor = ['submit', 'retr', 'timeout', 'gateway', 'order']
+
+[problem.examples]
+hit = [
+  "submit() resends the market order after a timeout with no client order id. If the broker accepted the first one, won't the retry place a duplicate order?",
+  "Are order retries idempotent, or can a slow broker turn one order into several?",
+]
+miss = [
+  "Is cash kept in floating point and compared with !=?",
+  "What happens to reconciliation errors inside the bare except?",
+]
+
+[problem.translations.zh-CN]
+title = "超时的订单在没有幂等键的情况下重发"
+what = "当券商超过 5 秒没有响应时，submit() 会把同一张市价单最多重发三次。超时并不代表订单没下成：券商可能已经接受，只是回复慢。没有客户订单号（幂等键），券商无法区分重试和新订单，所以一个缓慢的开盘可能把一张订单变成两张、三张甚至四张。"
+why = "重试一个不能安全重复的操作，恰恰会在系统承压时把它重复执行。"
+if_missed = "在繁忙的开盘中，账户以市价买入了数倍于计划的数量，而账本（由成交驱动）和策略对持仓的认识不一致。"
+
+[[problem]]
+id = "float-money"
+title = "Cash kept in binary floating point and compared exactly"
+rarity = "common"
+severity = "medium"
+domain = "math_numerical_methods"
+check = "FIN-MN-008"
+what = "Ledger stores cash as a float, subtracts qty * price + fee for each of about 300 fills a day, and reconcile() requires self.cash != broker_cash to be false. Binary floating point cannot represent most cent amounts exactly, so after a few fills the ledger differs from the broker's figure by tiny amounts and reconcile() raises on almost every check, real mismatch or not."
+where = "ledger.py Ledger.cash (float), apply_fill(), reconcile(): if self.cash != broker_cash"
+why = "Money needs exact decimal arithmetic (or integer cents) and comparisons with a stated tolerance; otherwise checks either always fail or get switched off."
+if_missed = "The reconciliation is useless: it raises constantly, people learn to ignore it (here it is already silenced), and a real break goes unnoticed."
+sources = ["goldberg-1991", "python-decimal", "ieee-754-2019"]
+
+[problem.detect]
+all = [['float', 'decimal', 'cents', 'rounding', 'exact(ly)? (equal|compar)', '!=', 'equality', 'tolerance', 'precision'], ['cash', 'money', 'ledger', 'reconcil', 'compar', 'balance']]
+anchor = ['ledger', 'cash', 'reconcile', 'apply_fill']
+
+[problem.examples]
+hit = [
+  "Ledger keeps cash as a float and reconcile() compares it with != against the broker. Won't rounding make it mismatch on almost every check?",
+  "Should cash use Decimal or integer cents, with a tolerance in the reconciliation?",
+]
+miss = [
+  "Can a timed-out order be placed twice by the retry?",
+  "Is it safe to run the gateway on two machines?",
+]
+
+[problem.translations.zh-CN]
+title = "现金用二进制浮点数保存并做精确比较"
+what = "Ledger 把现金存为浮点数，每天约 300 笔成交每次都减去 qty * price + fee，而 reconcile() 要求 self.cash != broker_cash 为假。二进制浮点数无法精确表示大多数以分计的金额，几笔成交后账本就会与券商的数字有微小差异，于是无论是否真的对不上，reconcile() 几乎每次检查都会报错。"
+why = "金额需要精确的十进制运算（或以分为单位的整数），比较时要有明确的容差；否则检查要么总是失败，要么被关掉。"
+if_missed = "对账形同虚设：它不停报错，人们学会忽略它（这里已经被静音了），真正的对不上无人察觉。"
+
+[[problem]]
+id = "swallowed-errors"
+title = "Reconciliation failures silently swallowed"
+rarity = "common"
+severity = "high"
+domain = "software_security"
+check = "FIN-SW-009"
+what = "reconcile_loop() wraps the broker call and ledger.reconcile() in except Exception: pass. Every MismatchError, a broker outage, a changed response format or a bug in the loop disappears without a log line or alert; the check the README promises 'every minute' has no visible result."
+where = "gateway.py reconcile_loop(): except Exception: pass"
+why = "A safety check whose failures are discarded is worse than none: everyone believes positions are reconciled."
+if_missed = "A real difference between the ledger and the broker (a duplicate fill, a missed cancel) runs for days while the strategy trades on wrong positions."
+sources = ["yuan-et-al-2014", "owasp-top10-2025"]
+
+[problem.detect]
+all = [['except(ion)?:? pass', 'except exception', 'swallow', 'silent(ly)?', 'ignored', 'discard', 'no (log|alert)', 'bare except', 'catch[- ]all'], ['error', 'mismatch', 'reconcil', 'exception', 'failure']]
+anchor = ['reconcile_loop', 'reconcil', 'except', 'mismatch']
+
+[problem.examples]
+hit = [
+  "reconcile_loop has except Exception: pass, so a MismatchError or a broker outage is silently swallowed. How would anyone learn that the ledger and the broker disagree?",
+  "Shouldn't reconciliation failures be logged and alerted instead of ignored?",
+]
+miss = [
+  "Is the cash ledger in floating point?",
+  "Are retries safe without a client order id?",
+]
+
+[problem.translations.zh-CN]
+title = "对账失败被悄悄吞掉"
+what = "reconcile_loop() 用 except Exception: pass 包住了券商调用和 ledger.reconcile()。每一个 MismatchError、券商故障、响应格式变化或循环里的 bug 都会消失，没有一行日志或提示；README 承诺的“每分钟”检查没有任何可见结果。"
+why = "失败被丢弃的安全检查比没有还糟：大家都以为持仓已经对过账。"
+if_missed = "账本和券商之间真实的差异（重复成交、漏掉的撤单）持续好几天，而策略一直在错误的持仓上交易。"

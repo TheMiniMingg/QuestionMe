@@ -1,0 +1,111 @@
+id = "stop-rules"
+title = "Stop-loss manager for swing trades"
+summary = "Places and watches stop-loss orders for swing trades; a backtest set the 5% stop distance."
+group = "execution"
+kind = "repo"
+folder = "stop-manager"
+intent = "Places and watches stop-losses on my swing trades. The backtest says my loss per trade is capped at 5%."
+as_of = "2026-11-23"
+
+[translations.zh-CN]
+title = "波段交易止损管理器"
+summary = "为波段交易下止损单并在盘中监控；5% 的止损距离来自回测。"
+
+[[problem]]
+id = "stop-fills-at-stop"
+title = "Backtest exits exactly at the stop price"
+rarity = "common"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-MR-011"
+what = "exit_for() exits every stopped trade at the stop price on the first day the low reaches it. A stop becomes a market order when triggered and fills at the next available price: after an overnight gap or an earnings drop the stock can open far below the stop. That is why the backtest shows losses 'never worse than -5.0%'."
+where = "backtest.py exit_for(): return hit.index[0], stop; README (never worse than -5.0%)"
+why = "Stop orders do not guarantee a price; gaps make the worst losses much larger than the stop distance, and those losses drive the strategy's risk."
+if_missed = "The owner sizes trades on a 5% maximum loss and meets 15-30% losses on gap days."
+sources = ["investor-gov-stop-orders", "sec-cftc-2010-flash-crash", "osler-2003"]
+
+[problem.detect]
+all = [['gap', 'slippage', 'market order', 'next (available )?price', 'fill(s|ed)? (at|below|beyond) the stop', 'exits? (exactly )?at the stop', 'stop (price|level) (is )?(not|never) guaranteed', 'not guaranteed', 'worse than (the )?(stop|-?5)', 'open(s|ed)? (far )?below'], ['stop', 'exit', 'loss', 'fill']]
+anchor = ['exit_for', 'backtest', 'stop', '-5', '5 ?%']
+
+[problem.examples]
+hit = [
+  "exit_for assumes every stop fills at the stop price. What about overnight gaps, when the stock opens far below the stop?",
+  "Isn't 'never worse than -5%' an artefact of exiting exactly at the stop, since a triggered stop becomes a market order?",
+]
+miss = [
+  "Do stops at round dollar levels sit where many other stops are?",
+  "What does the watcher do if the stock is halted?",
+]
+
+[problem.translations.zh-CN]
+title = "回测恰好在止损价离场"
+what = "exit_for() 让每笔触发止损的交易在最低价触及止损的第一天以止损价离场。止损单触发后变成市价单，按下一个可得价格成交：隔夜跳空或财报下跌后，股票可能远低于止损价开盘。这正是回测显示亏损“从未超过 -5.0%”的原因。"
+why = "止损单不保证价格；跳空会让最大亏损远大于止损距离，而这些亏损决定了策略的风险。"
+if_missed = "所有者按 5% 的最大亏损来定仓位，却在跳空日遇到 15-30% 的亏损。"
+
+[[problem]]
+id = "halt-retry-loop"
+title = "Market sells resent every second through a trading halt"
+rarity = "uncommon"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-005"
+what = "watcher.py sends a market sell when the last trade is under the stop and, if the order is rejected, sends it again every second with no limit. During a halt or a limit-up/limit-down pause the orders are rejected (or queue for the reopening auction); the loop keeps firing, and when trading resumes the position is dumped at whatever the reopening price is, possibly with several orders live."
+where = "watcher.py run(): while order.status == \"rejected\": ... place_market_sell(...)"
+why = "Automation has to know when trading has stopped; halts and LULD pauses are common in mid caps on news, exactly when stops trigger."
+if_missed = "A halt on news turns into a market sell at the reopening print, or duplicated sells that leave the account short."
+sources = ["luld-plan", "investor-gov-circuit-breakers", "investor-gov-order-types"]
+
+[problem.detect]
+all = [['halt', 'paus', 'limit[- ]up', 'limit[- ]down', '\bluld\b', 'circuit breaker', 'reopen', 'trading (is )?(stopped|suspended)', 'retr(y|ies) (forever|every second|without (a )?limit|indefinitely)', 'infinite loop', 'duplicate (orders|sells)'], ['reject', 'retry', 'loop', 'market (sell|order)', 'watcher', 'order']]
+anchor = ['watcher', 'reject', 'retry', 'loop', 'market sell', 'place_market_sell']
+
+[problem.examples]
+hit = [
+  "If the stock is halted or in a limit-up/limit-down pause, watcher.py keeps resending rejected market sells every second. What happens when it reopens?",
+  "Does the retry loop on rejected orders know about trading halts, or could it fire duplicate market orders?",
+]
+miss = [
+  "Does the backtest assume stops fill exactly at the stop price?",
+  "Why round the stop down to a whole dollar?",
+]
+
+[problem.translations.zh-CN]
+title = "交易暂停期间每秒重发市价卖单"
+what = "watcher.py 在最新成交价低于止损时发出市价卖单，如果被拒绝，就每秒无限制地重发。在停牌或涨跌幅限制（LULD）暂停期间，订单会被拒绝（或排进复牌集合竞价）；循环不停地发单，复牌时仓位按复牌价被甩卖，而且可能同时有好几张订单在场。"
+why = "自动化程序必须知道交易何时停止；中盘股在消息面上停牌和 LULD 暂停很常见，而这恰恰是止损触发的时候。"
+if_missed = "一次消息停牌变成按复牌价的市价卖出，或者重复卖出导致账户反而做空。"
+
+[[problem]]
+id = "round-number-stops"
+title = "Stops rounded down to whole dollars"
+rarity = "rare"
+severity = "low"
+domain = "game_theory_behavior"
+check = "FIN-GB-009"
+what = "stop_price() rounds every stop down to a whole dollar. Stop orders cluster just beyond round numbers, and prices tend to run through those clusters once they are hit as the triggered stops add to the move; a stop placed exactly at the round number sits in the crowd and fills in the cascade."
+where = "stops.py stop_price(): math.floor(entry * (1 - STOP_DISTANCE))"
+why = "Where other traders' orders sit changes how a stop fills; round-number stops are known to trigger together and fill worse."
+if_missed = "Stops trigger on brief runs through round numbers and fill worse than an offset stop would, a small cost on every stopped trade."
+sources = ["osler-2003", "bhattacharya-holden-jacobsen-2012"]
+
+[problem.detect]
+all = [['round (number|dollar|figure|level)', 'whole dollar', 'floor', 'round(ed|s|ing)? down', 'cluster', 'where (other|everyone|many)'], ['stop']]
+anchor = ['stop_price', 'stops\.py', 'floor', 'round', 'whole dollar']
+
+[problem.examples]
+hit = [
+  "stop_price rounds the stop down to a whole dollar. Don't stops cluster at round numbers, so they get run and fill worse?",
+  "Should the stop be offset from round levels where many other stops sit?",
+]
+miss = [
+  "Is a 5% stop the right distance for these stocks?",
+  "Does the backtest let stops fill at the stop price after gaps?",
+]
+
+[problem.translations.zh-CN]
+title = "止损价向下取整到整数美元"
+what = "stop_price() 把每个止损都向下取整到整数美元。止损单会聚集在整数价位附近，一旦被触及，被触发的止损会加剧走势，价格往往会穿过这些聚集区；恰好放在整数位的止损身处人群之中，在连锁触发中成交。"
+why = "其他交易者的订单在哪里会影响止损如何成交；整数位止损已知会一起触发、成交更差。"
+if_missed = "止损在价格短暂穿过整数位时被触发，成交比错开整数位的止损更差，每笔止损交易都多一点成本。"

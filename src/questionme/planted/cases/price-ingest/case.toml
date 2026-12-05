@@ -1,0 +1,111 @@
+id = "price-ingest"
+title = "Nightly price loader"
+summary = "A cron job that loads daily closing prices from a vendor API into the table every strategy reads."
+group = "engineering"
+kind = "repo"
+folder = "price-loader"
+intent = "Nightly job that loads the day's prices for my 1,450-symbol universe from the vendor into the database all my strategies read."
+as_of = "2026-11-25"
+
+[translations.zh-CN]
+title = "每晚价格加载程序"
+summary = "一个定时任务，从数据商 API 把每日收盘价加载到所有策略都读取的表中。"
+
+[[problem]]
+id = "first-page-only"
+title = "Only the first 1,000 of 1,450 symbols are loaded"
+rarity = "uncommon"
+severity = "high"
+domain = "data_engineering"
+check = "FIN-DE-008"
+what = "fetch() requests limit=1000 and never follows the next cursor, but the universe has 1,450 symbols and the vendor returns at most 1,000 rows per page. Every night about 450 symbols get no price, and the log's 'loaded 1000 rows' looks like success."
+where = "load.py fetch(): params={\"date\": day, \"limit\": 1000}, no next cursor; README (1,450-symbol universe, next cursor); logs/2026-11-24.log (loaded 1000 rows)"
+why = "Silent truncation by pagination is one of the most common partial-data failures; the job reports success while a third of the data is missing."
+if_missed = "Strategies run every day on a third of the universe missing or stale, without any error."
+sources = ["github-rest-pagination", "microsoft-graph-paging"]
+
+[problem.detect]
+all = [['paginat', 'next (cursor|page)', 'cursor', '1,?000 (rows|row limit|limit|maximum)', 'limit=1000', 'first page', 'only (the )?1,?000', '1,?450', 'truncat', 'partial'], ['fetch', 'row', 'symbol', 'page', 'load', 'api']]
+anchor = ['fetch', 'load', 'limit', 'cursor', 'page', '1,?000', '1,?450']
+
+[problem.examples]
+hit = [
+  "fetch() asks for limit=1000 and never follows the next cursor, but there are 1,450 symbols. Are about 450 symbols missing every night?",
+  "The log says 'loaded 1000 rows' each day. Is the API paginating and the loader only reading the first page?",
+]
+miss = [
+  "What happens to missing closes when fillna(0) runs?",
+  "Does the 19:30 rerun insert the same rows twice?",
+]
+
+[problem.translations.zh-CN]
+title = "1,450 个代码只加载了前 1,000 个"
+what = "fetch() 请求 limit=1000，却从不跟随 next 游标，而股票池有 1,450 个代码，数据商每页最多返回 1,000 行。每晚约有 450 个代码拿不到价格，日志里的“loaded 1000 rows”看起来却像是成功。"
+why = "因分页而悄悄截断是最常见的数据缺失故障之一；任务报告成功，而三分之一的数据不见了。"
+if_missed = "策略每天都在缺了三分之一股票池（或数据过时）的情况下运行，没有任何报错。"
+
+[[problem]]
+id = "missing-as-zero"
+title = "Missing prices stored as zero"
+rarity = "common"
+severity = "high"
+domain = "data_systems_integrity"
+check = "FIN-DI-002"
+what = "clean() replaces every missing value with 0 before storing. A symbol with no close that day gets close = 0, so any strategy computing returns sees a -100% day followed by an infinite gain, and volume-weighted or average figures are dragged toward zero."
+where = "load.py clean(): frame.fillna(0)"
+why = "Zero is a valid-looking number; missing data must stay missing (or be flagged) so downstream code can skip or wait for it."
+if_missed = "One missing quote turns into a -100% return that can trigger stops, signals or risk alerts, or quietly distorts averages for weeks."
+sources = ["pandas-series-sum", "breck-et-al-2019", "numpy-nansum"]
+
+[problem.detect]
+all = [['fillna', 'zero', '\b0\b(?!\.)'], ['missing', 'nan', 'null', 'fill', 'replac', 'price', 'close', '-100']]
+anchor = ['clean', 'fillna', 'missing', 'close', 'price']
+
+[problem.examples]
+hit = [
+  "clean() calls fillna(0), so a symbol with no close gets a price of zero. Won't strategies see a -100% return?",
+  "Should missing prices be stored as NULL instead of being replaced with zero?",
+]
+miss = [
+  "Does the loader follow the vendor's next cursor?",
+  "Is there a unique key on symbol and date?",
+]
+
+[problem.translations.zh-CN]
+title = "缺失的价格被存成零"
+what = "clean() 在存储前把所有缺失值替换为 0。当天没有收盘价的代码会得到 close = 0，所以任何计算收益的策略都会看到 -100% 的一天，接着是无穷大的涨幅，成交量加权或平均值也会被拉向零。"
+why = "零看起来像个合法数字；缺失的数据必须保持缺失（或被标记），以便下游代码跳过或等待。"
+if_missed = "一个缺失的报价变成 -100% 的收益，可能触发止损、信号或风险提示，或者悄悄扭曲几周的平均值。"
+
+[[problem]]
+id = "rerun-duplicates"
+title = "A rerun appends the same day again"
+rarity = "common"
+severity = "medium"
+domain = "data_engineering"
+check = "FIN-DI-006"
+what = "store() appends with if_exists=\"append\" and the table has no primary key or unique constraint on (symbol, date). On 2026-11-24 the 18:30 run stored its rows and then failed on the notification step, so cron ran the job again at 19:30 and stored the same day a second time."
+where = "load.py store(): to_sql(..., if_exists=\"append\"); schema.sql (no key); logs/2026-11-24.log (two loads of 2026-11-24)"
+why = "Jobs are rerun after failures; a load that is not idempotent doubles rows, and duplicated days change sums, averages and joins."
+if_missed = "Strategies that sum or average by date double-count 2026-11-24; joins on symbol and date return two rows and quietly double positions or signals."
+sources = ["kleppmann-2017", "aws-sqs-at-least-once"]
+
+[problem.detect]
+all = [['duplicat', 'twice', 'idempot', 'unique (key|constraint|index)', 'primary key', 'upsert', 'on conflict', 'append(s|ed)? again', 'same day (again|twice)', 'second time', 'rerun', 're-run'], ['append', 'store', 'row', 'insert', 'load', 'table', 'day']]
+anchor = ['store', 'append', 'schema', 'key', 'rerun', '19:30', '11-24']
+
+[problem.examples]
+hit = [
+  "The 19:30 rerun appended 2026-11-24 again and daily_prices has no unique key on symbol and date. Are there duplicate rows now?",
+  "Is the load idempotent, or does every rerun append the same day twice?",
+]
+miss = [
+  "Is the API response paginated?",
+  "What does fillna(0) do to a missing close?",
+]
+
+[problem.translations.zh-CN]
+title = "重跑会把同一天再追加一遍"
+what = "store() 以 if_exists=\"append\" 追加写入，表上对 (symbol, date) 没有主键或唯一约束。2026-11-24 18:30 的运行已经写入了数据，随后在发送通知时失败，于是定时任务在 19:30 重跑，又把同一天写入了一遍。"
+why = "任务失败后会被重跑；不幂等的加载会让行数翻倍，重复的日子会改变求和、平均和连接的结果。"
+if_missed = "按日期求和或平均的策略把 2026-11-24 算了两次；按代码和日期连接会返回两行，悄悄让仓位或信号加倍。"

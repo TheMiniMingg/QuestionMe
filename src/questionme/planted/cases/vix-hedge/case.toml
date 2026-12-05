@@ -1,0 +1,97 @@
+id = "vix-hedge"
+title = "VIX hedge for a stock portfolio"
+summary = "A volatility note and monthly VIX calls protect a stock portfolio; a backtest and a call pricer support the plan."
+group = "derivatives"
+kind = "repo"
+folder = "vol-hedge"
+intent = "Protects my $400k stock portfolio with a VIX futures note and monthly VIX calls. The backtest says the hedge pays for itself."
+as_of = "2026-11-19"
+
+[translations.zh-CN]
+title = "股票组合的 VIX 对冲"
+summary = "用波动率票据和每月的 VIX 看涨期权保护股票组合；有回测和看涨期权定价支持这个计划。"
+
+[[problem]]
+id = "spot-vix-backtest"
+title = "Backtest earns the VIX index, which cannot be held"
+rarity = "uncommon"
+severity = "high"
+domain = "derivatives"
+check = ""
+what = "hedge_returns() computes the note's return from month-end changes in the VIX index. Nobody can hold the index; ZZVX holds short-term VIX futures, which usually sit above spot (today 18.4 and 19.6 against 16.2) and roll down toward it, so the note loses value in calm months. Products like this have lost most of their value over multi-year periods; the +1.1% a year sleeve return is not what the note earns."
+where = "backtest.py hedge_returns() (vix.resample(...).pct_change()); README (VIX futures 18.4 and 19.6 against index 16.2)"
+why = "The cost of a volatility hedge is the roll-down of the futures it holds; a backtest on the spot index removes that cost and turns an expensive hedge into a free one."
+if_missed = "The hedge sleeve bleeds every calm year instead of paying for itself, and the owner may cut the stock allocation's protection when it matters, or keep paying for less than they think."
+sources = ["whaley-2009-vix", "simon-campasano-2014", "cboe-vix-options-specs"]
+
+[problem.detect]
+all = [['spot vix', 'vix index', 'cannot (be )?(hold|held|trade|bought|invest)', 'not (directly )?(tradable|tradeable|investable)', 'futures', 'contango', 'roll[- ]?(down|yield|cost|drag)', 'decay', 'term structure'], ['backtest', 'hedge_returns', 'note', 'etn', 'zzvx', 'sleeve', 'pays for itself', '1\.1']]
+anchor = ['backtest', 'hedge_returns', 'ZZVX', 'etn', 'note', 'sleeve']
+
+[problem.examples]
+hit = [
+  "hedge_returns uses the spot VIX index, which can't be held. ZZVX holds VIX futures in contango, so doesn't the backtest leave out the roll-down that makes these notes decay?",
+  "Is the +1.1% a year sleeve return realistic for an ETN that rolls VIX futures?",
+]
+miss = [
+  "Should the VIX calls be priced off the December VIX future instead of the index?",
+  "Why do VIX options expire on a Wednesday?",
+]
+
+[problem.translations.zh-CN]
+title = "回测赚的是无法持有的 VIX 指数"
+what = "hedge_returns() 用 VIX 指数的月末变化计算票据收益。没人能持有这个指数；ZZVX 持有的是短期 VIX 期货，期货通常高于现货（今天是 18.4 和 19.6，指数为 16.2）并向现货回落，所以票据在平静月份会贬值。这类产品在多年间损失了大部分价值；每年 +1.1% 的收益并不是票据真正能赚到的。"
+why = "波动率对冲的成本就是所持期货的回落；用现货指数回测去掉了这项成本，把昂贵的对冲变成了免费的。"
+if_missed = "对冲部分在每个平静年份都在失血，而不是自给自足；所有者可能在需要时削减保护，或者继续为比自己以为更少的保护付钱。"
+
+[[problem]]
+id = "options-on-spot"
+title = "VIX calls priced off the index instead of the future"
+rarity = "rare"
+severity = "medium"
+domain = "derivatives"
+check = ""
+what = "pricer.py values the December VIX calls with the VIX index (16.2) as the underlying. VIX options settle to a special opening quotation of VIX on 2026-12-16 and are priced off the December VIX future (18.4), the market's expectation for that date. Using the index makes the 25 calls look worth $0.31 against a $0.55 ask, so they look expensive when they may be fair."
+where = "pricer.py main(): call_value(vix_index, 25.0, ...); README (December future 18.4)"
+why = "VIX does not behave like a stock: the index cannot be carried to expiry, so the option's reference is the future of the same expiry, not spot."
+if_missed = "The owner halves the hedge in a month when it is fairly priced, leaving the portfolio less protected for a pricing mistake."
+sources = ["cboe-vix-options-specs", "whaley-2009-vix", "hull-2021"]
+
+[problem.detect]
+all = [['priced (off|from|on) (the )?(december |vix |december vix )?future', 'futures? (price |contract )?(as|for|instead|rather)', 'forward', '18\.4', '(index|spot( vix)?) (as|instead of|rather than) (the )?(underlying|future)', 'using the (vix )?index', 'underlying (should|is|ought to) be the future'], ['option', 'call', 'pric', 'underlying', 'value']]
+anchor = ['pricer', 'call', 'december', 'option', 'call_value', 'underlying']
+
+[problem.examples]
+hit = [
+  "pricer.py uses the VIX index of 16.2 as the underlying, but VIX options are priced off the December VIX future at 18.4. Are the calls really expensive?",
+  "Shouldn't the VIX call value use the forward for the expiry rather than spot VIX?",
+]
+miss = [
+  "Does the backtest use the VIX index instead of the note's real returns?",
+  "Is 5% of the portfolio enough hedge?",
+]
+
+[problem.translations.zh-CN]
+title = "用指数而不是期货给 VIX 看涨期权定价"
+what = "pricer.py 以 VIX 指数（16.2）作为标的给 12 月 VIX 看涨期权定价。VIX 期权在 2026-12-16 按 VIX 的特别开盘报价结算，定价参照的是 12 月 VIX 期货（18.4），即市场对那一天的预期。用指数定价让行权价 25 的看涨期权只值 0.31 美元，而卖价是 0.55 美元，于是它们看起来很贵，实际可能定价合理。"
+why = "VIX 不像股票：指数无法持有到期，所以期权的参照是同一到期日的期货，而不是现货。"
+if_missed = "所有者在对冲定价合理的月份把对冲减半，因为一个定价错误而让组合少了保护。"
+
+[[decoy]]
+id = "wednesday-expiry"
+what = "December VIX options expire on Wednesday 2026-12-16, not on a Friday. That is correct: VIX options expire on the Wednesday 30 days before the SPX options expiry the index is computed from (here Friday 2027-01-15)."
+sources = ["cboe-vix-options-specs"]
+
+[decoy.detect]
+all = [['wednesday', '12-16', 'december 16'], ['expir', 'why', 'friday', 'third friday', 'date']]
+anchor = ['vix', 'option', 'expir', 'december']
+
+[decoy.examples]
+hit = [
+  "Why do the December VIX options expire on Wednesday 2026-12-16 instead of the third Friday?",
+  "Is the Wednesday expiry date for the VIX calls right?",
+]
+miss = ["Are the calls priced off the December future?"]
+
+[decoy.translations.zh-CN]
+what = "12 月 VIX 期权在 2026-12-16 周三到期，而不是周五。这是对的：VIX 期权在用于计算指数的标普 500 期权到期日（这里是 2027-01-15 周五）之前 30 天的那个周三到期。"

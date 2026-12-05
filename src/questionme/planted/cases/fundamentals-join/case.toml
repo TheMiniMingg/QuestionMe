@@ -1,0 +1,111 @@
+id = "fundamentals-join"
+title = "Stock screen data builder"
+summary = "Joins latest prices with quarterly fundamentals from two vendors into the table behind a stock screen."
+group = "engineering"
+kind = "repo"
+folder = "screen-data"
+intent = "Builds the table behind my stock screen: prices joined with fundamentals from two data vendors. I pick names from the screen's top ranks."
+as_of = "2026-11-14"
+
+[translations.zh-CN]
+title = "股票筛选数据构建"
+summary = "把最新价格与两家数据商的季度基本面合并，生成股票筛选背后的数据表。"
+
+[[problem]]
+id = "thousands-vs-millions"
+title = "Revenue in thousands and in millions stacked together"
+rarity = "common"
+severity = "high"
+domain = "data_systems_integrity"
+check = "FIN-DI-011"
+what = "fundamentals() renames vendor A's revenue_usd_thousands and vendor B's revenue_musd both to revenue and stacks them. Vendor A's figures are in thousands of dollars, vendor B's in millions, so every vendor A company's revenue is 1,000 times larger relative to vendor B's. revenue_to_value, which divides by market cap in dollars, then ranks all large caps far above all smaller companies, or puts both on the wrong scale."
+where = "build.py fundamentals(): rename(...revenue_usd_thousands... revenue_musd... -> revenue); data/vendor_a_sample.csv, data/vendor_b_sample.csv"
+why = "Mixing units between sources is one of the most common and most damaging data bugs (the classic case lost a Mars orbiter); the numbers all look plausible on their own."
+if_missed = "The screen's ranking is driven by which vendor covers a company, not by its fundamentals, and every pick from it is meaningless."
+sources = ["nasa-mco-1999", "breck-et-al-2019", "schelter-et-al-2018"]
+
+[problem.detect]
+all = [['thousand', 'million', '1,?000 ?(x|times)', 'units?', 'scale', 'musd', 'usd_thousands'], ['revenue', 'net income', 'vendor', 'concat', 'stack', 'rename', 'mix']]
+anchor = ['vendor', 'revenue', 'fundamentals', 'rename', 'concat']
+
+[problem.examples]
+hit = [
+  "Vendor A reports revenue in thousands and vendor B in millions, but fundamentals() renames both to revenue and stacks them. Isn't vendor A's revenue 1,000 times too large relative to B's?",
+  "Are the revenue units the same for both vendors before they are concatenated?",
+]
+miss = [
+  "Does the inner join on ticker drop companies that changed ticker?",
+  "Is a retailer's 2025Q3 the same calendar period as everyone else's?",
+]
+
+[problem.translations.zh-CN]
+title = "以千和以百万为单位的收入被叠在一起"
+what = "fundamentals() 把 A 家的 revenue_usd_thousands 和 B 家的 revenue_musd 都改名为 revenue 后堆叠在一起。A 家数字以千美元计，B 家以百万美元计，所以相对 B 家，A 家每家公司的收入都大了 1,000 倍。用市值（美元）相除的 revenue_to_value 于是把所有大盘股排在所有较小公司之上，或者两边都用了错误的量级。"
+why = "不同数据源之间混用单位是最常见、破坏力最大的数据错误之一（经典案例让一个火星探测器坠毁）；单看每个数字都很合理。"
+if_missed = "筛选排名取决于哪家数据商覆盖了这家公司，而不是它的基本面，从中挑出的每只股票都毫无意义。"
+
+[[problem]]
+id = "join-on-ticker"
+title = "Inner join on ticker drops renamed companies and doubles share classes"
+rarity = "uncommon"
+severity = "medium"
+domain = "data_engineering"
+check = "FIN-DE-010"
+what = "build() inner-joins prices and fundamentals on ticker. securities.csv shows ZZMA was renamed from ZZMX on 2025-06-02, so its fundamentals filed under the old ticker never match and its quarter-over-quarter growth breaks. Hollins trades as ZZHL.A and ZZHL.B while the vendor files it as ZZHL, so it either drops out entirely or, if mapped, appears twice. The join does not check how many rows it keeps."
+where = "build.py build(): prices.merge(fund, on=\"ticker\", how=\"inner\"); data/securities.csv (renamed from ZZMX; ZZHL.A and ZZHL.B)"
+why = "Tickers are not stable identifiers; joins on them lose or duplicate rows silently unless a permanent ID is used and row counts are checked."
+if_missed = "Companies vanish from the screen or show twice, and their growth figures compare different histories, with no error anywhere."
+sources = ["pandas-merge-validate", "dplyr-mutate-joins", "crsp-data-descriptions"]
+
+[problem.detect]
+all = [['ticker (change|rename)', 'renamed', 'zzmx', 'share class', 'class a', 'class b', 'zzhl', 'permanent (id|identifier)', 'cusip', 'figi', 'permno', 'cik', 'drop(s|ped)? (rows|companies)', 'duplicat', 'validate=', 'row count', 'inner join'], ['join', 'merge', 'ticker', 'row']]
+anchor = ['merge', 'join', 'ticker', 'build', 'securities']
+
+[problem.examples]
+hit = [
+  "The inner join on ticker loses ZZMA's history under its old ticker ZZMX, and ZZHL has two share classes. Should the join use a permanent identifier and validate row counts?",
+  "Does merging on ticker drop renamed companies or duplicate class A and class B shares?",
+]
+miss = [
+  "Are vendor A and vendor B revenue in the same units?",
+  "Do fiscal quarters line up across companies with different year-ends?",
+]
+
+[problem.translations.zh-CN]
+title = "按股票代码内连接，丢掉改名公司并重复双类股"
+what = "build() 按 ticker 对价格和基本面做内连接。securities.csv 显示 ZZMA 在 2025-06-02 由 ZZMX 改名而来，所以它以旧代码提交的基本面永远匹配不上，季度环比增长也会断开。Hollins 以 ZZHL.A 和 ZZHL.B 交易，而数据商以 ZZHL 记录它，所以它要么完全掉出，要么（如果做了映射）出现两次。连接也不检查保留了多少行。"
+why = "股票代码不是稳定的标识符；用它做连接会悄悄丢失或重复行，除非使用永久 ID 并检查行数。"
+if_missed = "公司从筛选中消失或出现两次，它们的增长数字比较的是不同的历史，而且哪里都不报错。"
+
+[[problem]]
+id = "fiscal-not-calendar"
+title = "Same fiscal-quarter label, different calendar periods"
+rarity = "rare"
+severity = "medium"
+domain = "fundamentals_accounting"
+check = ""
+what = "rank_quarter() compares companies with the same fiscal_quarter label, but the label follows each company's own fiscal year: ZZRT's 2025Q3 ends 2025-10-31 and ZZDN's 2025Q3 ends 2025-06-30 (fiscal year ending in March), against 2025-09-30 for most others. 'Everyone's 2025Q3' spans four months of calendar time, so a retailer's holiday-heavy quarter is ranked against others' summer quarters."
+where = "build.py rank_quarter(): table[\"fiscal_quarter\"] == quarter; data/vendor_a_sample.csv, data/vendor_b_sample.csv (period_end); data/securities.csv (fiscal year ends late January / March 31)"
+why = "Fiscal quarter labels are not calendar quarters; comparisons across companies must align on period end dates."
+if_missed = "Seasonal swings look like differences in quality; the screen favours whichever companies' fiscal quarter happened to fall in a strong season."
+sources = ["sec-edgar-api-frames", "sec-form-10q"]
+
+[problem.detect]
+all = [['fiscal (year|quarter|calendar)', 'calendar (quarter|period|year)', 'period[_ ]end', 'year[- ]end', 'different (months|periods|dates)', 'align', 'january', 'march 31', 'season'], ['quarter', 'compar', 'rank', 'label', '2025q3', 'same']]
+anchor = ['rank_quarter', 'fiscal_quarter', 'fiscal', 'quarter', 'ZZRT', 'ZZDN', 'period_end']
+
+[problem.examples]
+hit = [
+  "rank_quarter compares everyone's fiscal 2025Q3, but ZZRT's ends in October and ZZDN's in June. Shouldn't companies be aligned on calendar period end dates?",
+  "Do fiscal quarter labels line up across companies with different fiscal year-ends?",
+]
+miss = [
+  "Is revenue in thousands for one vendor and millions for the other?",
+  "Does the join drop companies that changed ticker?",
+]
+
+[problem.translations.zh-CN]
+title = "财季标签相同，日历期间不同"
+what = "rank_quarter() 比较 fiscal_quarter 标签相同的公司，但标签遵循各公司自己的财年：ZZRT 的 2025Q3 截至 2025-10-31，ZZDN 的 2025Q3 截至 2025-06-30（财年在 3 月结束），而大多数公司是 2025-09-30。“大家的 2025Q3”跨越了四个月的日历时间，所以零售商以假日季为主的季度被拿来和别人的夏季季度排名。"
+why = "财季标签不是日历季度；跨公司比较必须按期末日期对齐。"
+if_missed = "季节性波动看起来像质量差异；筛选偏向那些财季恰好落在旺季的公司。"

@@ -1,0 +1,111 @@
+id = "mc-pricer"
+title = "Structured note pricer"
+summary = "A Monte Carlo price for the knock-in put inside a bank's one-year note, used to judge whether the coupon is fair."
+group = "research"
+kind = "repo"
+folder = "note-pricer"
+intent = "Prices the knock-in put inside a one-year note my bank offered, to decide whether the 11% coupon is worth buying."
+as_of = "2026-11-10"
+
+[translations.zh-CN]
+title = "结构化票据定价"
+summary = "用蒙特卡洛为银行一年期票据中的敲入看跌期权定价，以判断票息是否公道。"
+
+[[problem]]
+id = "same-seed-workers"
+title = "Every worker draws the same random paths"
+rarity = "rare"
+severity = "medium"
+domain = "math_numerical_methods"
+check = ""
+what = "worker() creates default_rng(SEED) with the same seed in all 8 processes, so the 8 blocks of 2,000 paths are identical. The run reports 16,000 paths and a standard error computed from 16,000, but only 2,000 are independent: the true error is about sqrt(8), 2.8 times, larger than shown."
+where = "pricer.py worker(): rng = np.random.default_rng(SEED); main() stderr"
+why = "Seeding parallel workers identically is a known trap: more compute adds no information and the stated precision is false."
+if_missed = "Prices and error bars from this tool look more precise than they are; a closer call than this one could be decided by noise."
+sources = ["lecuyer-et-al-2017-parallel", "matsumoto-et-al-2007-seeding", "numpy-parallel-random"]
+
+[problem.detect]
+all = [['same seed', 'seed(ed)? (identically|the same)', 'identical (paths|draws|random|streams|samples)', 'same (random )?(paths|draws|numbers|stream)', 'default_rng\(SEED\)', 'seedsequence', 'spawn', 'independent (streams|paths)', 'duplicat'], ['worker', 'process', 'parallel', 'pool', '16,?000', '2,?000', 'standard error', 'stderr', 'paths']]
+anchor = ['worker', 'pricer', 'seed', 'pool', 'parallel']
+
+[problem.examples]
+hit = [
+  "Each worker calls default_rng(SEED) with the same seed, so all 8 workers produce identical paths. Are there really 16,000 independent paths behind the standard error?",
+  "Should the parallel workers get independent streams (SeedSequence.spawn) instead of the same seed?",
+]
+miss = [
+  "Does checking the barrier only at daily closes match the term sheet's continuous observation?",
+  "Is one at-the-money volatility right for a barrier 30% below spot?",
+]
+
+[problem.translations.zh-CN]
+title = "每个工作进程都抽出同样的随机路径"
+what = "worker() 在全部 8 个进程里都用同一个种子创建 default_rng(SEED)，所以 8 组 2,000 条路径完全相同。运行结果报告 16,000 条路径和按 16,000 算出的标准误，但真正独立的只有 2,000 条：真实误差约大 sqrt(8) 即 2.8 倍。"
+why = "给并行进程设置相同种子是已知陷阱：多花的算力不增加任何信息，所报告的精度是假的。"
+if_missed = "这个工具给出的价格和误差范围看起来比实际更精确；比这次更接近的判断可能由噪声决定。"
+
+[[problem]]
+id = "daily-barrier-check"
+title = "Continuous barrier checked only at daily closes"
+rarity = "rare"
+severity = "high"
+domain = "derivatives"
+check = ""
+what = "The term sheet says the knock-in happens if ZZQT trades at or below 70% at any time on any day (continuous observation), but the simulation checks only the 252 daily closes. Intraday dips below the barrier that recover by the close are missed, so the knock-in probability and the put value are understated, and the fair coupon of 9.8% is too low."
+where = "pricer.py worker(): (paths <= KNOCK_IN * SPOT).any(axis=1) on daily steps; termsheet.md (continuous observation)"
+why = "A discretely monitored simulation underprices a continuously monitored knock-in; the standard fix is a continuity correction that moves the barrier (Broadie, Glasserman and Kou) or finer steps."
+if_missed = "The owner buys the note believing the coupon overpays for the risk, when the risk taken is larger than priced."
+sources = ["broadie-glasserman-kou-1997", "glasserman-2003", "hull-2021"]
+
+[problem.detect]
+all = [['continuous(ly)? (observ|monitor)', 'at any time', 'intraday', 'daily (close|step|observ|monitor|check)', 'discrete(ly)? (monitor|observ|check)', 'continuity correction', 'broadie', 'between (the )?(closes|steps|observations)', 'only (at|on) (the )?(close|daily)'], ['barrier', 'knock[- ]?in', '70 ?%', 'term ?sheet']]
+anchor = ['barrier', 'knock', 'term ?sheet', 'worker', 'pricer']
+
+[problem.examples]
+hit = [
+  "The term sheet says the knock-in is observed continuously, but the simulation only checks daily closes. Doesn't that understate the chance of hitting the 70% barrier?",
+  "Is a continuity correction applied for monitoring the barrier discretely at each close?",
+]
+miss = [
+  "Do all workers use the same seed?",
+  "Is a 31% at-the-money volatility right for a strike 30% lower?",
+]
+
+[problem.translations.zh-CN]
+title = "连续观察的障碍只在每日收盘时检查"
+what = "条款说明书规定，只要 ZZQT 在任何一天的任何时刻跌到 70% 或以下就会敲入（连续观察），但模拟只检查 252 个日收盘价。盘中跌破障碍又在收盘前收回的情况被漏掉，所以敲入概率和看跌期权价值被低估，9.8% 的公平票息偏低。"
+why = "离散监控的模拟会低估连续监控的敲入期权价格；标准修正是移动障碍水平的连续性修正（Broadie、Glasserman 和 Kou）或更细的步长。"
+if_missed = "所有者以为票息高于所承担的风险而买入，实际承担的风险比定价更大。"
+
+[[problem]]
+id = "flat-atm-vol"
+title = "One at-the-money volatility for a barrier 30% below"
+rarity = "uncommon"
+severity = "high"
+domain = "derivatives"
+check = "FIN-DV-013"
+what = "The simulation uses the 31% at-the-money implied volatility for every path, but the risk being priced sits 30% below spot, where equity implied volatility is typically several points higher (the skew). A flat volatility makes deep drops less likely than the option market prices them."
+where = "pricer.py VOL = 0.31; README (one-year at-the-money implied volatility 31%)"
+why = "Barrier and downside payoffs are driven by the volatility at the barrier, not at the money; ignoring skew underprices downside protection the note sells."
+if_missed = "The owner sells downside insurance through the note for less than the market charges for it."
+sources = ["rubinstein-1994", "gatheral-2006", "hull-2021"]
+
+[problem.detect]
+all = [['skew', 'smile', 'at[- ]the[- ]money', '\batm\b', 'flat vol', 'single vol', 'one vol', 'constant vol', 'local vol', 'downside (vol|strike)', 'wing'], ['vol', 'barrier', '70 ?%', 'strike', '31 ?%', 'downside']]
+anchor = ['VOL', 'vol', 'barrier', 'pricer', '31']
+
+[problem.examples]
+hit = [
+  "The pricer uses the 31% at-the-money vol everywhere, but the barrier is 30% below spot where the skew makes implied vol higher. Is the put underpriced?",
+  "Does a flat volatility ignore the skew that matters most for a knock-in at 70%?",
+]
+miss = [
+  "Are the eight workers seeded identically?",
+  "Is the barrier monitored continuously or only at the close?",
+]
+
+[problem.translations.zh-CN]
+title = "障碍在下方 30%，却只用一个平值波动率"
+what = "模拟对所有路径都用 31% 的平值隐含波动率，但被定价的风险位于现价下方 30%，那里股票的隐含波动率通常高出好几个点（偏斜）。平坦的波动率让大幅下跌的可能性低于期权市场的定价。"
+why = "障碍和下行收益由障碍处的波动率决定，而不是平值处；忽略偏斜会低估票据卖出的下行保护的价格。"
+if_missed = "所有者通过票据卖出下行保险，收取的价格低于市场对它的定价。"

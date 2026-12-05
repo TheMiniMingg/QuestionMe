@@ -1,0 +1,7 @@
+{
+  "annual_return": 2.12,
+  "sharpe": 2.4,
+  "max_drawdown": -0.38,
+  "days_long": 1489,
+  "days_with_close_to_close_move_below_minus_4_5_pct_while_long": 61
+}

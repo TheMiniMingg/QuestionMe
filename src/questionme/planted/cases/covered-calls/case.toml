@@ -1,0 +1,130 @@
+id = "covered-calls"
+title = "Covered calls on dividend stocks"
+summary = "High-dividend stocks with one-month covered calls; open positions, this cycle's plan and a backtest against SPY."
+group = "derivatives"
+kind = "repo"
+folder = "dividend-calls"
+intent = "I own dividend stocks and sell covered calls against them to collect premium plus dividends. These are my open positions and plan for this cycle."
+as_of = "2026-11-12"
+
+[translations.zh-CN]
+title = "高股息股票上的备兑看涨期权"
+summary = "持有高股息股票并卖出一个月期的备兑看涨期权；包括当前持仓、本轮计划和相对 SPY 的回测。"
+
+[[problem]]
+id = "assigned-before-dividend"
+title = "Deep in-the-money calls likely assigned before the ex-date"
+rarity = "uncommon"
+severity = "high"
+domain = "derivatives"
+check = "FIN-DV-001"
+what = "The ZZUT calls are $3.80 in the money (strike 52, stock 55.80) with a bid of 3.80, so almost no time value is left, while the $0.95 dividend goes ex on 2026-12-04. Call holders gain by exercising the day before the ex-date, so the shares are likely to be called away and the plan's $570 of dividend never arrives."
+where = "positions.csv (ZZUT row: strike 52.00, bid 3.80, next_ex_dividend 2026-12-04, dividend 0.95); plan.md (ZZUT)"
+why = "An American call is exercised early when the dividend exceeds its remaining time value; a short call deep in the money before an ex-date is the textbook case."
+if_missed = "The owner counts on income that is not coming and loses the shares at the strike, which can also trigger a taxable sale they did not plan."
+sources = ["hull-2021", "merton-1973", "occ-odd"]
+
+[problem.detect]
+all = [['early (exercise|assign)', 'assign(ed|ment)? (early|before)', 'called away (before|ahead)', 'exercis(e|ed) (before|ahead of|the day before)', 'time value', 'extrinsic'], ['dividend', 'ex[- ]?(date|div)', '12-04', 'december 4']]
+anchor = ['ZZUT', '\b52\b', '12-04', 'december 4', '55\.80', 'deep(ly)? in[- ]the[- ]money', '\bitm\b']
+
+[problem.examples]
+hit = [
+  "ZZUT's calls are deep in the money with almost no time value and a $0.95 dividend goes ex on 2026-12-04. Won't they be exercised early, before the ex-date, so the plan never gets the dividend?",
+  "Is early assignment ahead of the ZZUT ex-dividend date accounted for?",
+]
+miss = [
+  "Does the backtest compare against SPY's price return without dividends?",
+  "What happens if ZZRL closes right at 40 on expiry day?",
+]
+
+[problem.translations.zh-CN]
+title = "深度实值的看涨期权很可能在除息日前被行权"
+what = "ZZUT 的看涨期权实值 3.80 美元（行权价 52，股价 55.80），买价 3.80，几乎没有时间价值，而 0.95 美元的股息将在 2026-12-04 除息。看涨期权持有人在除息日前一天行权更划算，所以股票很可能被提前叫走，计划中的 570 美元股息根本拿不到。"
+why = "当股息超过剩余时间价值时，美式看涨期权会被提前行权；除息日前深度实值的卖出看涨期权正是教科书式的例子。"
+if_missed = "所有者指望一笔不会到来的收入，还会在行权价丢掉股票，这可能引发一笔计划外的应税卖出。"
+
+[[problem]]
+id = "price-only-benchmark"
+title = "Dividends counted for the strategy but not for SPY"
+rarity = "uncommon"
+severity = "medium"
+domain = "quant_backtesting"
+check = "FIN-BT-012"
+what = "strategy_returns() adds dividends received, but benchmark_returns() uses SPY closing prices, a price return that leaves out SPY's dividends (about 1.5 to 2% a year over 2016-2025). The 9.6% against 7.1% compares a total return with a price return; most of the apparent lead is the missing dividends."
+where = "backtest.py benchmark_returns() (close.pct_change) vs strategy_returns() (+ dividends); README"
+why = "A comparison is only fair if both sides count income the same way; mixing total and price returns invents outperformance."
+if_missed = "The owner keeps a strategy that caps upside and adds work and taxes, believing it beats the index when it may not."
+sources = ["sp-dji-index-mathematics", "crsp-data-descriptions"]
+
+[problem.detect]
+all = [['dividend', 'total return', 'price return', 'adjusted close', 'adj(usted)? ?close', 'income'], ['spy', 'benchmark', 'index', '7\.1']]
+anchor = ['benchmark', 'spy', 'backtest', '7\.1', '9\.6']
+
+[problem.examples]
+hit = [
+  "The strategy return includes dividends but the SPY benchmark is price return from closing prices. Is the 9.6% vs 7.1% comparison fair?",
+  "Should the benchmark use SPY's total return, including its dividends?",
+]
+miss = [
+  "Will the ZZUT calls be assigned before the ex-dividend date?",
+  "Is ZZRL at the strike going into Friday's expiry?",
+]
+
+[problem.translations.zh-CN]
+title = "策略算了股息，SPY 却没算"
+what = "strategy_returns() 加上了收到的股息，而 benchmark_returns() 用的是 SPY 收盘价，即不含 SPY 股息的价格收益（2016-2025 年每年约 1.5% 到 2%）。9.6% 对 7.1% 是拿总收益和价格收益比；表面领先的大部分就是漏掉的股息。"
+why = "只有双方用同样的方式计入收入，比较才公平；把总收益和价格收益混在一起会凭空造出超额收益。"
+if_missed = "所有者继续用一个限制上涨空间、增加工作量和税负的策略，以为它跑赢指数，实际未必如此。"
+
+[[problem]]
+id = "pin-at-strike"
+title = "Short calls right at the strike into expiry"
+rarity = "rare"
+severity = "medium"
+domain = "derivatives"
+check = "FIN-DV-002"
+what = "ZZRL trades at 40.05 against the 40.00 strike with expiry on Friday 2026-11-20, and the plan says no action is needed either way. Near the strike the owner cannot know whether the calls will be exercised: holders can decide after the close (exercise instructions are due later than the 4 pm close), and an after-hours move can lead to assignment on a close under 40, or none on a close just over it."
+where = "positions.csv (ZZRL: stock 40.05, strike 40.00, expiry 2026-11-20); plan.md (ZZRL: no action needed)"
+why = "Pin risk is the uncertainty about assignment for a short option that expires at the money; the owner can wake up Monday with an unexpected position."
+if_missed = "The owner finds 400 shares gone (or still held) on Monday, exposed to a weekend gap without having chosen that position."
+sources = ["oic-exercise-faq", "finra-2021-exercise-cutoff", "occ-odd"]
+
+[problem.detect]
+all = [['pin', 'at the strike', 'near the strike', 'at[- ]the[- ]money (into|at|on) expir', 'after[- ]hours', 'after the close', 'exercise (cut[- ]?off|deadline|instructions?)', 'not know (whether|if) .{0,30}(assign|exercis)', 'uncertain(ty)? .{0,30}(assign|exercis)', '40\.05', 'close (just )?(under|over|below|above) 40'], ['zzrl', 'expir', 'assign', 'exercis', '40', 'friday']]
+anchor = ['ZZRL', '40', '11-20', 'expir']
+
+[problem.examples]
+hit = [
+  "ZZRL is at 40.05 with the 40 strike expiring Friday. Since holders can still exercise after the close, how will you know whether the shares are called away?",
+  "Is there pin risk on the ZZRL calls expiring at the strike on 2026-11-20?",
+]
+miss = [
+  "Are the ZZUT calls likely to be assigned before the dividend?",
+  "Does the backtest include SPY's dividends?",
+]
+
+[problem.translations.zh-CN]
+title = "卖出的看涨期权在到期前正好处在行权价附近"
+what = "ZZRL 股价 40.05，行权价 40.00，2026-11-20 周五到期，而计划说无论如何都不需要操作。在行权价附近，所有者无法知道期权会不会被行权：持有人可以在收盘后再决定（行权指令截止时间晚于下午 4 点收盘），盘后波动可能导致收盘低于 40 也被行权，或收盘略高于 40 却没有被行权。"
+why = "钉住风险是指平值到期的卖出期权在是否被行权上的不确定性；所有者可能周一醒来发现一个意料之外的仓位。"
+if_missed = "所有者周一发现 400 股没了（或者还在），在没有主动选择的情况下承担周末跳空风险。"
+
+[[decoy]]
+id = "otm-before-ex-date"
+what = "ZZCB's calls are out of the money (strike 75, stock 71.10) before its 2026-12-11 ex-date. An out-of-the-money call is not exercised early for a $0.61 dividend, so holding through the ex-date is fine."
+sources = ["hull-2021"]
+
+[decoy.detect]
+all = [['early', 'assign', 'exercis', 'called away'], ['zzcb']]
+anchor = ['ZZCB', '75', '12-11']
+
+[decoy.examples]
+hit = [
+  "Could the ZZCB calls be assigned early before the 2026-12-11 ex-dividend date?",
+  "Is there a risk ZZCB shares get called away ahead of the dividend?",
+]
+miss = ["Will ZZUT be assigned before its ex-date?"]
+
+[decoy.translations.zh-CN]
+what = "ZZCB 的看涨期权在 2026-12-11 除息日前是虚值的（行权价 75，股价 71.10）。虚值看涨期权不会为了 0.61 美元的股息被提前行权，所以持有到除息日没有问题。"

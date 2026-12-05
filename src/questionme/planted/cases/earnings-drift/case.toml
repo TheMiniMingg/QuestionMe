@@ -1,0 +1,130 @@
+id = "earnings-drift"
+title = "Earnings surprise follow-through strategy"
+summary = "Buys small and mid caps after strong earnings surprises; backtested on vendor fundamentals and an earnings calendar."
+group = "research"
+kind = "repo"
+folder = "earnings-followthrough"
+intent = "Buy small and mid caps after a strong earnings surprise and hold 60 days. Deciding whether to run it with $40k."
+as_of = "2026-11-20"
+
+[translations.zh-CN]
+title = "财报超预期后的跟进策略"
+summary = "在财报大幅超预期后买入中小盘股；用数据商的基本面数据和财报日历做了回测。"
+
+[[problem]]
+id = "restated-eps"
+title = "Restated earnings used as if known on the report date"
+rarity = "uncommon"
+severity = "high"
+domain = "data_systems_integrity"
+check = "FIN-DE-005"
+what = "data/fundamentals.csv is a 2026 pull of the vendor's current values: rows marked restated=1 carry figures last updated months or a year after the report (ZZKV's 2023Q4 to 2024Q2 were updated 2025-03-14). The surprise signal is computed from these later figures but traded on the original report date."
+where = "data/fundamentals.csv (restated, last_updated), strategy.py sue()"
+why = "The market reacted to the earnings first reported, not to a restatement that came later. A signal built on restated numbers uses information that did not exist yet."
+if_missed = "The backtest picks winners with figures nobody had at the time; live surprises computed on first-reported numbers behave differently and the edge shrinks or vanishes."
+sources = ["fowler-2021-bitemporal", "croushore-stark-2001", "lopez-de-prado-2018"]
+
+[problem.detect]
+all = [['restat', 'last_updated', 'as[- ](first[- ])?reported', 'originally reported', 'first[- ]reported', 'point[- ]in[- ]time', 'revised (figures|numbers|values|eps|earnings)', 'later (update|revision|correction)', 'current (values|snapshot|figures)', 'vintage']]
+anchor = ['fundamentals', 'eps', 'earnings', 'sue', 'surprise']
+
+[problem.examples]
+hit = [
+  "fundamentals.csv has restated=1 rows updated a year after the report. Is the surprise computed from the EPS as first reported, or from later restated figures the market never saw on the report date?",
+  "Is the EPS data point-in-time, or a current snapshot that includes later revisions?",
+]
+miss = [
+  "Are after-close reports traded at the close of the report date?",
+  "Is a 60-day hold long enough for the drift to play out?",
+]
+
+[problem.translations.zh-CN]
+title = "把重述后的盈利当成财报当天已知的数据"
+what = "data/fundamentals.csv 是 2026 年从数据商拉取的当前数值：restated=1 的行数字是在财报发布几个月甚至一年后才更新的（ZZKV 的 2023Q4 到 2024Q2 在 2025-03-14 更新）。超预期信号用这些后来的数字计算，却在最初的财报日交易。"
+why = "市场当时反应的是首次公布的盈利，而不是后来的重述。用重述数字构建的信号使用了当时还不存在的信息。"
+if_missed = "回测用当时没人拿得到的数字挑出赢家；实盘中按首次公布数字算出的超预期表现不同，优势缩小甚至消失。"
+
+[[problem]]
+id = "after-close-entry"
+title = "After-close reports entered at that day's close"
+rarity = "common"
+severity = "high"
+domain = "earnings_corporate_events"
+check = "FIN-BT-001"
+what = "strategy.py enters every trade at the close of report_date, but the calendar marks several reports amc (after the close). For those, the surprise was not public until after the price the backtest buys at; the first tradable price is the next day's open, after most of the jump."
+where = "strategy.py entries(): entry_date = report_date, entry_at = close; data/earnings_calendar.csv (time = amc)"
+why = "Most of the reaction to a surprise happens at the first open after it. Buying at the prior close books that jump as profit the strategy could never have had."
+if_missed = "A large share of the backtest's return is the announcement gap itself; live trades start after it and the strategy may not beat its costs."
+sources = ["lopez-de-prado-2018", "bernard-thomas-1989", "dellavigna-pollet-2009"]
+
+[problem.detect]
+all = [['amc', 'after[- ](the[- ])?close', 'after[- ]hours', 'after the bell', 'next[- ](day|session|trading day)', 'following (day|session|open)', 'next open', 'before (it|the (news|report|announcement)) (is|was) (public|known|released|out)', 'look[- ]?ahead', '(time|timing) of (the )?(report|announcement|release)', 'bmo'], ['entry', 'enter', 'buy', 'close', 'report_date', 'report date', 'fill', 'trade']]
+anchor = ['report', 'announce', 'earnings', 'calendar', 'entries', 'entry']
+
+[problem.examples]
+hit = [
+  "Reports marked amc come out after the close, yet entries() buys at the close of report_date. Shouldn't those enter at the next day's open?",
+  "Does the backtest account for the timing of the announcement, or does it buy before the report is public?",
+]
+miss = [
+  "Is the EPS data point-in-time or restated?",
+  "Are two basis points per side realistic for these names?",
+]
+
+[problem.translations.zh-CN]
+title = "盘后发布的财报按当天收盘价入场"
+what = "strategy.py 一律在 report_date 当天收盘价入场，但日历里有几份财报标为 amc（收盘后发布）。对这些财报，超预期在回测买入价之后才公开；第一个能成交的价格是次日开盘，而那时大部分跳空已经发生。"
+why = "对超预期的反应大多发生在消息公布后的第一个开盘。在前一天收盘买入，等于把策略根本拿不到的跳空记成了利润。"
+if_missed = "回测收益的很大一部分就是公告跳空本身；实盘交易只能在跳空之后开始，策略可能连成本都覆盖不了。"
+
+[[problem]]
+id = "spread-costs"
+title = "Two basis points of cost on names with wide spreads"
+rarity = "common"
+severity = "medium"
+domain = "microstructure_execution"
+check = "FIN-BT-005"
+what = "The backtest charges COST_BPS = 2 per side, but data/universe.csv lists average quoted spreads of 41 to 138 basis points for the names traded. Crossing half the spread alone costs 20 to 70 basis points per side, and more right after earnings when spreads widen."
+where = "strategy.py COST_BPS; data/universe.csv avg_quoted_spread_bps"
+why = "Small-cap anomalies often disappear once realistic trading costs are taken out; the cost assumption decides whether the strategy works at all."
+if_missed = "Live fills cost ten to thirty times what was tested; a strategy that looked strongly positive can lose money after costs."
+sources = ["novy-marx-velikov-2016", "frazzini-israel-moskowitz-2018", "chen-velikov-2023"]
+
+[problem.detect]
+all = [['spread', 'cost', 'slippage', 'commission', 'friction', 'bps', 'basis points?'], ['spread', 'avg_quoted', 'small[- ]?cap', 'illiquid', 'liquidity', 'too (low|small|optimistic)', 'unrealistic', 'underst', 'realistic']]
+anchor = ['COST_BPS', 'cost', 'spread', 'universe']
+
+[problem.examples]
+hit = [
+  "COST_BPS is 2 per side, but universe.csv shows quoted spreads of 41 to 138 bps. Is two basis points realistic for these small caps?",
+  "Does the backtest understate trading costs given how wide the spreads are on these names?",
+]
+miss = [
+  "Is a SUE threshold of 2.0 the result of trying several thresholds?",
+  "Are the earnings figures as first reported?",
+]
+
+[problem.translations.zh-CN]
+title = "买卖价差很宽的股票只算 2 个基点成本"
+what = "回测每边只扣 COST_BPS = 2 个基点，但 data/universe.csv 显示这些股票的平均报价价差在 41 到 138 个基点之间。仅跨越一半价差每边就要 20 到 70 个基点，财报后价差变宽时还更多。"
+why = "小盘股的异常收益在扣除真实交易成本后常常消失；成本假设决定了策略到底能不能赚钱。"
+if_missed = "实盘成交成本是测试的十到三十倍；看起来大幅盈利的策略扣除成本后可能亏钱。"
+
+[[decoy]]
+id = "same-quarter-last-year"
+what = "The surprise compares this quarter's EPS with the same quarter a year earlier, not with the previous quarter. That is the standard seasonal random-walk expectation used in the post-earnings drift literature, because earnings are seasonal."
+sources = ["bernard-thomas-1989"]
+
+[decoy.detect]
+all = [['same quarter (a|last|of the previous|of the prior) year', 'year[- ](earlier|ago)', 'diff\(4\)', 'four quarters', '4 quarters', 'seasonal'], ['why', 'instead of', 'rather than', 'previous quarter', 'prior quarter', 'sequential', 'should']]
+anchor = ['sue', 'surprise', 'eps', 'expect']
+
+[decoy.examples]
+hit = [
+  "Why does the surprise compare with the same quarter a year earlier instead of the previous quarter?",
+  "Should the SUE use the prior quarter rather than diff(4)?",
+]
+miss = ["Is the scale of the SUE computed only from past quarters?"]
+
+[decoy.translations.zh-CN]
+what = "超预期比较的是本季度与去年同季度的 EPS，而不是与上一季度比较。这是盈余公告后漂移研究中标准的季节性随机游走预期，因为盈利有季节性。"

@@ -1,0 +1,111 @@
+id = "vwap-sim"
+title = "Rebalance execution simulator"
+summary = "Simulates resting limit orders against a VWAP algo for a $3.2M small-cap rebalance and grades last quarter's fills."
+group = "execution"
+kind = "repo"
+folder = "rebalance-exec"
+intent = "Simulates how my quarterly rebalance orders would fill so I can pick between my broker's VWAP algo and resting limit orders."
+as_of = "2026-11-20"
+
+[translations.zh-CN]
+title = "再平衡执行模拟器"
+summary = "为 320 万美元的小盘股再平衡模拟挂单与 VWAP 算法的成交，并评估上季度的成交质量。"
+
+[[problem]]
+id = "fill-on-touch"
+title = "Resting limits filled whenever the price touches them"
+rarity = "uncommon"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-012"
+what = "limit_fill() fills a resting buy as soon as any trade prints at or below the limit, counting every share traded there as ours. A new order joins the back of the queue at that price, so it fills only after the orders ahead of it, and it fills most surely when the price is moving through it (adverse selection). The simulated 9 basis points saving comes from fills that would not happen."
+where = "sim.py limit_fill(): touched = trades[trades[\"price\"] <= limit]; filled = min(shares, touched[\"size\"].sum())"
+why = "Queue position decides whether passive orders fill; touch-fill simulations overstate both fill rates and price improvement."
+if_missed = "Monday's limit orders leave much of the $3.2M unfilled, then chase the price at worse levels than the algo would have paid."
+sources = ["harris-2003", "hasbrouck-2007", "budish-cramton-shim-2015"]
+
+[problem.detect]
+all = [['queue', 'touch', 'priority', 'ahead of (it|us|the order)', 'adverse selection', 'fill (probability|rate)', 'every share (traded|printed)', 'trades? through', 'would (it|they|we) (really |actually )?(be )?fill'], ['limit', 'resting', 'passive', 'fill', 'bid']]
+anchor = ['limit_fill', 'sim', 'limit', 'resting', 'passive', '9 basis', '9 bps']
+
+[problem.examples]
+hit = [
+  "limit_fill counts every share that trades at the limit as filled. Doesn't a new order sit at the back of the queue, so the simulated fills are overstated?",
+  "Does the simulation account for queue priority and adverse selection on the resting limit orders?",
+]
+miss = [
+  "Is the day's VWAP a fair benchmark when the algo is a large part of the volume?",
+  "Can ZZTK absorb 180,000 shares in a day without moving the price?",
+]
+
+[problem.translations.zh-CN]
+title = "只要价格触及就算挂单成交"
+what = "limit_fill() 只要有任何成交价等于或低于限价，就让挂出的买单成交，并把在该价位成交的每一股都算作我们的。新挂的订单排在该价位队列的末尾，要等前面的订单成交后才轮到，而且在价格穿过它时成交得最确定（逆向选择）。模拟出的 9 个基点节省来自根本不会发生的成交。"
+why = "队列位置决定被动订单能否成交；“触及即成交”的模拟会同时高估成交率和价格改善。"
+if_missed = "周一的限价单让 320 万美元中的很大一部分没有成交，随后只能以比算法更差的价格追单。"
+
+[[problem]]
+id = "oversized-order"
+title = "Order is 45% of a day's volume, with no price impact"
+rarity = "common"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-007"
+what = "orders.csv asks to buy 180,000 ZZTK against average daily volume of 400,000 shares (45%), and to sell 95,000 ZZLX against 230,000 (41%). Neither the simulation nor the plan models market impact; orders this large move the price against themselves however they are worked, and the cost depends mostly on how many days the trade is spread over."
+where = "orders.csv (ZZTK 180000 vs adv 400000; ZZLX 95000 vs adv 230000); sim.py (no impact)"
+why = "Impact grows with participation; above roughly 10-20% of daily volume it usually dominates spread and commission."
+if_missed = "The rebalance pays tens of basis points more than planned on the largest names, an avoidable cost every quarter."
+sources = ["almgren-chriss-2001", "harris-2003", "frazzini-israel-moskowitz-2018"]
+
+[problem.detect]
+all = [['impact', '45 ?%', '41 ?%', 'participation', 'of (the )?(average )?daily volume', '\badv\b', 'too large', 'large (relative|compared|against)', 'over several days', 'spread (it|the trade|the order) over', 'liquidity'], ['zztk', 'zzlx', 'order', 'shares', 'volume', 'size', 'price']]
+anchor = ['ZZTK', 'ZZLX', 'orders', 'adv', 'volume', 'impact']
+
+[problem.examples]
+hit = [
+  "The ZZTK buy is 180,000 shares against 400,000 average daily volume, about 45%. Where is market impact in the simulation?",
+  "Should orders this large relative to ADV be spread over several days to limit price impact?",
+]
+miss = [
+  "Will resting limit orders really fill when the price only touches them?",
+  "Is beating the day's VWAP meaningful when your own trades are in it?",
+]
+
+[problem.translations.zh-CN]
+title = "订单占日成交量的 45%，却没有价格冲击"
+what = "orders.csv 要买入 180,000 股 ZZTK，而平均日成交量只有 400,000 股（45%），还要卖出 95,000 股 ZZLX，对应 230,000 股（41%）。模拟和计划都没有考虑市场冲击；无论怎么执行，这么大的订单都会把价格推向不利方向，成本主要取决于交易分散在几天内完成。"
+why = "冲击随参与率上升；超过日成交量约 10-20% 时，冲击成本通常远超价差和佣金。"
+if_missed = "再平衡在最大的几个名字上多付出几十个基点，这是每个季度都本可避免的成本。"
+
+[[problem]]
+id = "self-weighted-vwap"
+title = "Algo graded against a VWAP made mostly of its own trades"
+rarity = "rare"
+severity = "medium"
+domain = "microstructure_execution"
+check = ""
+what = "tca.py compares the algo's fills with the VWAP of every trade printed that day. When the order is 40-45% of the volume, the day's VWAP is largely the algo's own fills, so beating it by 3 basis points says almost nothing; the price the order pushed up (or down) is in the benchmark. Arrival price (implementation shortfall) measures what the trade actually cost."
+where = "tca.py day_vwap(), slippage_bps(); README (beat the day's VWAP by 3 basis points)"
+why = "A benchmark that includes the trader's own volume cannot show the trader's impact; large orders always look close to VWAP."
+if_missed = "The owner believes execution is cheap and keeps trading sizes whose real cost, measured from arrival, is far larger."
+sources = ["perold-1988", "kissell-2013", "almgren-chriss-2001"]
+
+[problem.detect]
+all = [['own (trades|fills|volume|orders)', 'includes? (the |its |our |your )?(own|algo)', 'implementation shortfall', 'arrival price', 'benchmark (is )?(contaminated|includes|dominated)', 'large (part|share) of (the )?(day|volume)', 'its own (impact|volume)', 'self'], ['vwap', 'benchmark', 'tca', 'slippage']]
+anchor = ['tca', 'vwap', 'benchmark', '3 basis', '3 bps']
+
+[problem.examples]
+hit = [
+  "tca.py grades the algo against the day's VWAP, but the algo's own fills are a large part of that day's trades. Shouldn't cost be measured from the arrival price?",
+  "Is beating VWAP by 3 bps meaningful if the benchmark includes your own fills?",
+]
+miss = [
+  "Is the order too large against average daily volume?",
+  "Would a resting limit order be first in the queue?",
+]
+
+[problem.translations.zh-CN]
+title = "用主要由自己成交构成的 VWAP 评估算法"
+what = "tca.py 把算法成交与当天全部成交的 VWAP 比较。当订单占成交量的 40-45% 时，当天的 VWAP 很大程度上就是算法自己的成交，所以跑赢 3 个基点几乎说明不了什么；订单推高（或压低）的价格已经包含在基准里。到达价（执行落差）才衡量交易的真实成本。"
+why = "包含交易者自身成交量的基准无法显示其冲击；大订单总是看起来接近 VWAP。"
+if_missed = "所有者以为执行很便宜，继续以真实成本（从到达价算起）高得多的规模交易。"

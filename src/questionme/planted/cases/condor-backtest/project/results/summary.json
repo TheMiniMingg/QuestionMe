@@ -1,0 +1,9 @@
+{
+  "period": "2017-01 to 2019-12",
+  "trades": 36,
+  "winners": 33,
+  "win_rate": 0.917,
+  "average_credit": 1.85,
+  "worst_loss_in_credits": 1.2,
+  "max_loss_per_condor": 23.15
+}

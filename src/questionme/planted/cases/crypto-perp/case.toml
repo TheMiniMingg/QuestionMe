@@ -1,0 +1,111 @@
+id = "crypto-perp"
+title = "Leveraged BTC perpetual trend rule"
+summary = "A 20x long BTC perpetual futures trend rule, backtested on spot closes."
+group = "execution"
+kind = "repo"
+folder = "btc-perp-trend"
+intent = "Long BTC perpetual futures at 20x when the trend is up, flat otherwise. The spot backtest makes 212% a year and I'm putting $20k of margin on it."
+as_of = "2026-11-27"
+
+[translations.zh-CN]
+title = "加杠杆的 BTC 永续合约趋势规则"
+summary = "一个以 20 倍杠杆做多 BTC 永续合约的趋势规则，用现货收盘价回测。"
+
+[[problem]]
+id = "funding-left-out"
+title = "Perpetual funding left out of a long-only backtest"
+rarity = "common"
+severity = "high"
+domain = "other_markets"
+check = "FIN-OM-008"
+what = "The backtest earns 20 times BTC's spot return and pays nothing else. A perpetual future charges funding every few hours, and longs usually pay it in uptrends, exactly when this rule is long; at 20x, a funding rate of 10-30% a year on the position is 200-600% a year on the margin."
+where = "backtest.py run(): pnl = (LEVERAGE * ret).where(long, 0.0); README (backtest on spot closes)"
+why = "Funding is the price of holding a perpetual; for leveraged longs in bull phases it can exceed the return the trend captures."
+if_missed = "Live funding payments drain the margin steadily; the strategy can lose money in the very trends it was built to ride."
+sources = ["he-manela-ross-vonwachter-2022", "schmeling-schrimpf-todorov-2023", "ackerer-hugonnier-jermann-2026"]
+
+[problem.detect]
+all = [['funding']]
+anchor = ['backtest', 'perp', 'long', 'leverage', 'pnl', 'spot']
+
+[problem.examples]
+hit = [
+  "The backtest uses spot returns times 20 and never charges funding. Longs pay funding in uptrends; what does that do at 20x?",
+  "Is the perpetual funding rate included in the P&L?",
+]
+miss = [
+  "Will a 4.5% move against the position liquidate it?",
+  "Is the Sharpe annualised with 252 days for a market that trades every day?",
+]
+
+[problem.translations.zh-CN]
+title = "只做多的回测漏掉了永续合约资金费率"
+what = "回测赚取 BTC 现货收益的 20 倍，除此之外什么也不付。永续合约每隔几个小时收取一次资金费，上涨趋势中通常是多头支付，而这正是本规则持有多头的时候；在 20 倍杠杆下，仓位上每年 10-30% 的资金费率相当于保证金每年 200-600%。"
+why = "资金费是持有永续合约的价格；对牛市中的加杠杆多头，它可能超过趋势带来的收益。"
+if_missed = "实盘的资金费持续消耗保证金；策略可能恰恰在它要搭的趋势里亏钱。"
+
+[[problem]]
+id = "liquidation-inside-normal-move"
+title = "Liquidation sits inside an ordinary day's move"
+rarity = "uncommon"
+severity = "critical"
+domain = "other_markets"
+check = "FIN-OM-009"
+what = "At 20x the position is liquidated by a move of about 4.5% against it, and results/backtest.json counts 61 days while long when BTC closed more than 4.5% down, before counting intraday swings, which are larger. The backtest has no liquidation at all: it lets equity fall 38% and recover, while the exchange would have closed the position and taken the margin many times."
+where = "README (liquidated at about 4.5%); results/backtest.json (61 days below -4.5% while long); backtest.py (no liquidation)"
+why = "Leverage that puts liquidation within one normal day's range turns volatility into certain loss of the margin, however good the signal."
+if_missed = "The $20k margin is liquidated on one of the many ordinary down days, probably within the first weeks."
+sources = ["he-manela-ross-vonwachter-2022", "makarov-schoar-2020"]
+
+[problem.detect]
+all = [['liquidat', 'margin call', 'maintenance margin', '4\.5 ?%', 'wiped out', 'blow(n)? up'], ['20 ?x', 'leverage', 'move', 'day', 'margin', 'backtest', 'drawdown']]
+anchor = ['liquidat', '4\.5', '20 ?x', 'leverage', 'backtest', 'margin']
+
+[problem.examples]
+hit = [
+  "At 20x a 4.5% move liquidates the position, and BTC closed down more than that on 61 days while long. Why does the backtest never liquidate?",
+  "How can the backtest show a -38% drawdown at 20x leverage when the exchange would liquidate well before that?",
+]
+miss = [
+  "Does the P&L include funding payments?",
+  "Is sqrt(252) right for a market that trades 365 days a year?",
+]
+
+[problem.translations.zh-CN]
+title = "强平线就在普通一天的波动范围内"
+what = "在 20 倍杠杆下，约 4.5% 的反向波动就会触发强平，而 results/backtest.json 统计出持仓期间有 61 天 BTC 收盘下跌超过 4.5%，这还没算更大的日内波动。回测完全没有强平：它让净值下跌 38% 再回升，而交易所早就多次平掉仓位、拿走保证金了。"
+why = "让强平线落在一天正常波动之内的杠杆，无论信号多好，都会把波动变成保证金必然的损失。"
+if_missed = "2 万美元保证金会在许多普通下跌日中的某一天被强平，很可能就在头几周。"
+
+[[problem]]
+id = "seven-day-market-scaling"
+title = "A 365-day market annualised with 252 days"
+rarity = "rare"
+severity = "low"
+domain = "probability_statistics"
+check = ""
+what = "BTC trades every day of the year and the backtest itself counts years as 365 days, but the Sharpe ratio is annualised with sqrt(252). For daily returns from a market open 365 days, sqrt(365) is the right factor; mixing the two conventions makes the risk-adjusted figure inconsistent with the return figure next to it (the stated 2.4 corresponds to about 2.9 on a 365-day basis, or the return was compounded on the wrong count)."
+where = "backtest.py run(): years = len(pnl) / 365 and np.sqrt(252)"
+why = "Annualisation must match how often the market trades; conventions copied from stock code give wrong numbers for 24/7 markets."
+if_missed = "Comparisons with other strategies use an inconsistent number; small on its own, but it signals that equity-market conventions were carried over without checking."
+sources = ["lo-2002", "sharpe-1994-sharpe-ratio"]
+
+[problem.detect]
+all = [['252', '365', '24/7', 'every day', 'seven days', '7 days', 'weekends?'], ['annuali', 'sharpe', 'sqrt', 'trading days', 'calendar']]
+anchor = ['sharpe', 'backtest', 'sqrt', 'annuali', 'year']
+
+[problem.examples]
+hit = [
+  "BTC trades 365 days a year and the backtest counts years as 365 days, yet the Sharpe uses sqrt(252). Which annualisation is right?",
+  "Should the Sharpe ratio for a 24/7 market be annualised with 365 days rather than 252 trading days?",
+]
+miss = [
+  "Does the backtest charge perpetual funding?",
+  "Is the liquidation price inside a normal daily move?",
+]
+
+[problem.translations.zh-CN]
+title = "365 天交易的市场按 252 天年化"
+what = "BTC 全年每天交易，回测本身也按 365 天计年，但夏普比率用 sqrt(252) 年化。对一年开市 365 天的市场的日收益，正确的因子是 sqrt(365)；混用两种惯例让风险调整后的数字与旁边的收益数字不一致（按 365 天计，所报告的 2.4 约为 2.9，或者收益按错误的天数复利了）。"
+why = "年化必须与市场的交易频率一致；从股票代码里照搬的惯例会给 24/7 市场算出错误的数字。"
+if_missed = "与其他策略的比较用了不一致的数字；单看影响不大，但它说明股票市场的惯例被未经检查地照搬了过来。"
