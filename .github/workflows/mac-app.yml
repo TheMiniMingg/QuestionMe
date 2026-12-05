@@ -135,6 +135,10 @@ jobs:
       - name: TEMPORARY print screens for the docs
         if: always()
         run: |
+          for part in model spending background display app health about notifications digest jobs reviews packs thresholds sources keys backups claude_hook trades followups page; do
+            build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshot-part "$part" "$RUNNER_TEMP/parts" 2>&1 | tail -3 || true
+            echo "part $part: exit ${PIPESTATUS[0]}"
+          done
           cd "$RUNNER_TEMP/screens" || exit 0
           for f in en-window-watching en-window-settings en-lights en-add-sheet en-setup-2-model zh-CN-window-watching zh-CN-window-settings zh-CN-setup-2-model en-window-new en-menu zh-CN-lights roundtrip-watching-2-zh roundtrip-watching-3-en roundtrip-settings-2-zh roundtrip-settings-3-en; do
             [ -f "$f.png" ] || continue

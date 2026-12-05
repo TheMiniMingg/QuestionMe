@@ -55,6 +55,7 @@ enum Snapshots {
             for (name, view, size) in screens {
                 for dark in [false, true] where !dark || darkToo.contains(name) {
                     let file = folder.appendingPathComponent("\(lang.rawValue)-\(name)\(dark ? "-dark" : "").png")
+                    print("snapshots: drawing \(file.lastPathComponent)")
                     await render(view, size: size, dark: dark, to: file)
                 }
             }
@@ -64,6 +65,45 @@ enum Snapshots {
             ok = await languageRoundTrip(section, facts: facts, catalogs: catalogs, to: folder) && ok
         }
         return ok
+    }
+
+    /// One part of the Settings page on its own, in English (CI, when a picture of the
+    /// whole page fails: each part is drawn by its own process, so one that crashes names
+    /// itself). A part is an app section (model, spending...), a group id, or `page`.
+    static func part(_ name: String, to folder: URL) async -> Bool {
+        L10n.lang = .en
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let live = await LiveCatalog.read(lang: .en)
+        let model = AppModel(facts: BundleFacts.from(.main) ?? sampleFacts, demo: state(.running), lang: .en, catalog: live.catalog)
+        model.thresholds = live.thresholds
+        model.section = .settings
+        model.doctorOutput = sampleDoctorEN
+        model.healthTitle = tr("Checks")
+        let section: AnyView
+        switch name {
+        case "model": section = AnyView(ModelSection())
+        case "spending": section = AnyView(SpendingSection())
+        case "background": section = AnyView(BackgroundSection())
+        case "display": section = AnyView(DisplaySection())
+        case "app": section = AnyView(AppSection())
+        case "health": section = AnyView(HealthSection())
+        case "about": section = AnyView(AboutSection())
+        case "page": section = AnyView(EmptyView())
+        default:
+            guard let group = live.catalog?.group(name) else {
+                print("part \(name): not in the list of settings")
+                return false
+            }
+            section = AnyView(CatalogGroupSection(group: group))
+        }
+        let view = name == "page"
+            ? AnyView(SettingsPage().environmentObject(model))
+            : AnyView(Form { section }.formStyle(.grouped).environmentObject(model))
+        print("part \(name): drawing")
+        await render(view, size: CGSize(width: 860, height: 1600), dark: false,
+                     to: folder.appendingPathComponent("part-\(name).png"))
+        print("part \(name): ok")
+        return true
     }
 
     /// The same window, kept open, in English, then Chinese, then English again (as when you
