@@ -95,12 +95,26 @@ on **Read my trades**, then press **Sign in to Webull** and **Read trades now**.
 To type the key and secret again (a mistake, or a new key after **Reset Key**), paste them
 there again, or run `questionme trades keys webull`.
 
-If the sign-in says `401` and "Invalid credentials", Webull does not know the key in its
-production (live) service, which is the one QuestionMe reads. Most often the key is a test
-(sandbox) key, the API application is not approved yet (Webull says 1 to 2 business days,
-and there is no production key until then), the key was typed with a mistake, or **Reset
-Key** was pressed after it was stored. "x-signature is invalid" means the key is known but
-the secret is wrong. The sign-in prints these itself.
+**Paper trading keys.** Webull gives paper trading keys (the paperTrade part of its
+Developer Console) apart from live ones, and each works only in its own environment: paper
+keys in Webull's test environment, live keys in production. Add `--paper` for a paper key:
+
+```sh
+questionme trades enable webull-paper --kind webull_mcp --paper
+questionme trades webull-signin webull-paper   # no approval in the Webull app is needed
+```
+
+In the app, turn on **Paper trading keys (Webull)** on the source. Live is the default, and
+a source saved before this option stays live. Each environment keeps its own sign-in token,
+so switching a source never hands Webull the other one. Reading stays read-only the same
+way in both (the six read tools, zero order limits).
+
+If the sign-in says `401` and "Invalid credentials ... ensure you are connecting to the
+correct environment", Webull does not know the key in the environment the source reads:
+usually a paper key on a live source or the other way round (turn Paper on or off), an API
+application not approved yet (Webull says 1 to 2 business days; there is no live key until
+then), a typo, or **Reset Key** pressed after the key was stored. "x-signature is invalid"
+means the key is known but the secret is wrong. The sign-in prints these itself.
 
 The sign-in token lasts 15 days and renews when used; it is kept in QuestionMe's data folder
 (`trades/webull-token/`), which `forget` deletes. The server runs through `uvx`, so
@@ -108,12 +122,14 @@ The sign-in token lasts 15 days and renews when used; it is kept in QuestionMe's
 it (1.2.9), not whatever is newest: the server holds your Webull key, which can trade, so a
 new release is run only after its read tools, order limits and answers have been checked.
 
-**Alpaca.** `questionme trades enable alpaca --kind alpaca_api` (add `--live` for the live
-account).
+**Alpaca.** `questionme trades enable alpaca --kind alpaca_api` reads the paper account
+(add `--live` for the live account).
 
 **Interactive Brokers.** In Client Portal, create an Activity Flex Query (Trades section,
 Execution level, XML) and turn on the Flex Web Service to get a token. Then
-`questionme trades enable ibkr --kind ibkr_flex --query-id 123456`. Any of Flex's date
+`questionme trades enable ibkr --kind ibkr_flex --query-id 123456`. For a paper account,
+make the query and token while logged in to the paper account: Flex reads whichever account
+they belong to. Any of Flex's date
 formats is read. With a slash date format the file's own dates settle month/day or
 day/month (a day above 12); a file whose every date could be either is refused, so choose
 `yyyyMMdd` if you can.

@@ -541,7 +541,10 @@ questionme trades check
 questionme trades disable          # off again; `questionme trades forget` deletes what it read
 ```
 
-It never places, changes or cancels an order. Trades stay in your data folder. See
+It never places, changes or cancels an order. Trades stay in your data folder. A
+connection can read a paper account instead (`--paper`: Alpaca's paper account, or a Webull
+paper trading key). In the Mac app it is all under Settings, Trade reading: the source, its
+key and secret, **Sign in to Webull** and **Read trades now**. See
 [docs/brokers.md](docs/brokers.md).
 
 ## Topic packs
@@ -829,7 +832,7 @@ questionme trades check
 questionme trades disable          # 重新关闭；`questionme trades forget` 删除已读取的内容
 ```
 
-它从不下单、改单或撤单，交易数据只保存在你的数据文件夹里。详见 [docs/brokers.md](docs/brokers.md)（英文）。
+它从不下单、改单或撤单，交易数据只保存在你的数据文件夹里。连接也可以改为读取模拟账户（加 `--paper`：Alpaca 的模拟账户，或 Webull 的模拟交易密钥）。在 Mac 应用里，这些都在“设置”›“读取交易”中完成：添加来源、填入它的密钥和口令、“登录 Webull”和“立即读取交易”。详见 [docs/brokers.md](docs/brokers.md)（英文）。
 
 ### 数据和隐私
 

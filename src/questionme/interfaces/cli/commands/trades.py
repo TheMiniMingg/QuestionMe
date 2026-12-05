@@ -114,8 +114,13 @@ def enable_cmd(
         ),
     ] = None,
     paper: Annotated[
-        bool, typer.Option("--paper/--live", help="alpaca_api: paper or live account.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--paper/--live",
+            help="alpaca_api: the paper or live account (default paper). webull_mcp: paper "
+            "trading keys, read in Webull's test environment, or live keys (default live).",
+        ),
+    ] = None,
     query_id: Annotated[str | None, typer.Option(help="ibkr_flex: the Flex Query id.")] = None,
     region: Annotated[str, typer.Option(help="webull_mcp: us, hk, jp, sg or th.")] = "us",
     account_id: Annotated[
@@ -157,7 +162,8 @@ def enable_cmd(
             mapping=mapping.expanduser().resolve() if mapping else None,
             key_secret=key_secret,
             secret_secret=secret_secret,
-            paper=paper,
+            paper=True if paper is None else paper,
+            webull_paper=kind == "webull_mcp" and bool(paper),
             query_id=query_id,
             region=region,
             account_ids=list(account_id or []),
@@ -384,7 +390,7 @@ def webull_signin_cmd(
             2,
         )
         return
-    folder = token_dir(trades_dir(), name, create=True)
+    folder = token_dir(trades_dir(), name, create=True, paper=cfg.webull_paper)
     argv, env = signin_command(
         key=key,
         secret=secret,
@@ -392,14 +398,25 @@ def webull_signin_cmd(
         token_dir=folder,
         command=cfg.command,
         args=cfg.args or None,
+        paper=cfg.webull_paper,
     )
-    typer.echo(
-        tr(
-            "Starting Webull's sign-in. When it asks, approve the request in the Webull app (it "
-            "waits up to {minutes} minutes). The token is kept in QuestionMe's data folder.",
-            minutes=5,
+    if cfg.webull_paper:
+        typer.echo(
+            tr(
+                "Starting Webull's sign-in with your paper trading key, in Webull's test "
+                "environment: it needs no approval in the Webull app. The token is kept in "
+                "QuestionMe's data folder."
+            )
         )
-    )
+    else:
+        typer.echo(
+            tr(
+                "Starting Webull's sign-in. When it asks, approve the request in the Webull app "
+                "(it waits up to {minutes} minutes). The token is kept in QuestionMe's data "
+                "folder.",
+                minutes=5,
+            )
+        )
     said: list[str] = []
     try:
         # What it prints is shown as it comes and kept, to explain a failure (a 401).
@@ -436,7 +453,7 @@ def webull_signin_cmd(
             )
         )
         raise typer.Exit(0)
-    hint = signin_failure_hint(output, name=name, region=cfg.region)
+    hint = signin_failure_hint(output, name=name, region=cfg.region, paper=cfg.webull_paper)
     if hint:
         typer.echo("")
         typer.echo(hint, err=True)
@@ -486,7 +503,7 @@ def status_cmd(
             + tr(
                 "{name} ({kind}): {state}, {stored} fill(s) stored, agreed {day}",
                 name=s["name"],
-                kind=s["kind"],
+                kind=s["kind"] + (", " + tr("paper") if s.get("paper") else ""),
                 state=on(s["enabled"]),
                 stored=s["stored"],
                 day=s["consented_at"][:10],

@@ -338,6 +338,14 @@ def test_a_webull_source_added_in_the_app_gets_webulls_key_names_and_a_sign_in(
     ]
     assert signin["args"] == ["trades", "webull-signin"]
     assert "Webull app" in signin["help"]
+    # Paper trading keys: a switch on the source, read in Webull's test environment.
+    fields = {f["key"]: f for f in trade_items["trades.sources"]["fields"]}
+    assert fields["webull_paper"]["label"] == "Paper trading keys (Webull)"
+    setting(
+        "trades.sources",
+        json.dumps([{"name": "webull", "kind": "webull_mcp", "webull_paper": True}]),
+    )
+    assert load_settings().trade_settings().sources[0].webull_paper
     # Names you chose are kept.
     setting(
         "trades.sources",

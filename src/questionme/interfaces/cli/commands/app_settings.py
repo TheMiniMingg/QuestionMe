@@ -866,6 +866,15 @@ def catalog(base: Path | None = None) -> list[Group]:
                         ),
                         _f("paper", "bool", N_("Paper account (Alpaca)")),
                         _f(
+                            "webull_paper",
+                            "bool",
+                            N_("Paper trading keys (Webull)"),
+                            N_(
+                                "On: the key is a paper trading key, read in Webull's test "
+                                "environment. Off: a live key. Each works only in its own."
+                            ),
+                        ),
+                        _f(
                             "query_id",
                             "text",
                             N_("Flex Query id (Interactive Brokers)"),

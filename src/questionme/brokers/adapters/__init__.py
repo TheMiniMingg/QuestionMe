@@ -72,9 +72,10 @@ def build_adapter(
             key_secret=cfg.key_secret,
             secret_secret=cfg.secret_secret,
             region=cfg.region,
-            token_dir=token_dir(trades_folder, cfg.name, create=True),
+            token_dir=token_dir(trades_folder, cfg.name, create=True, paper=cfg.webull_paper),
             command=cfg.command,
             args=cfg.args or None,
+            paper=cfg.webull_paper,
         )
         connector = McpConnector(server, secrets=secrets, session_factory=session_factory)
         return WebullMcpAdapter(connector, options=options, account_ids=cfg.account_ids)

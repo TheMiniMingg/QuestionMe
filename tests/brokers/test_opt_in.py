@@ -378,12 +378,17 @@ def test_a_webull_401_says_what_it_most_likely_means() -> None:
         "correct environment, RequestID: 5d9f9cb1"
     )
     hint = signin_failure_hint(said, name="webull", region="us") or ""
-    assert "production (live) service" in hint
-    assert "test (sandbox) key" in hint
+    assert "in its live environment" in hint
+    assert "a paper trading key" in hint
+    assert "`questionme trades enable webull --kind webull_mcp --paper`" in hint
     assert "not approved yet" in hint
-    assert "(this source's region: us)" in hint
+    assert "This source's region: us." in hint
     assert "`questionme trades keys webull`" in hint
     assert "`questionme trades webull-signin webull` again" in hint
+    paper = signin_failure_hint(said, name="webull", region="us", paper=True) or ""
+    assert "in its test environment" in paper
+    assert "a live key needs Paper off" in paper
+    assert "--live`" in paper
     secret = signin_failure_hint("Header x-signature is invalid", name="wb", region="us") or ""
     assert "the app secret is wrong" in secret
     assert signin_failure_hint("something else", name="wb", region="us") is None
@@ -418,7 +423,7 @@ def test_a_failed_webull_sign_in_prints_the_hint(monkeypatch: pytest.MonkeyPatch
     assert result.exit_code == 1
     assert "Waiting for approval" in result.output
     assert "Signed in" not in result.output
-    assert "test (sandbox) key" in result.output
+    assert "a paper trading key" in result.output
 
 
 def test_keys_are_asked_again_in_a_terminal_only() -> None:
@@ -454,3 +459,96 @@ def test_keys_replace_the_stored_ones(monkeypatch: pytest.MonkeyPatch) -> None:
     (cfg,) = load_trade_settings().sources
     trades_cmd._offer_secrets(cfg, interactive=True, replace=True)
     assert stored == {"WEBULL_APP_KEY": "NEWKEY123456"}  # the secret left empty: kept
+
+
+def test_webull_paper_keys_are_read_in_webulls_test_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A paper trading key works only in Webull's test environment (uat), a live key only in
+    prod; the server picks uat when it is not told, so it is always told."""
+    import subprocess
+
+    from questionme.brokers.adapters import build_adapter
+    from questionme.brokers.adapters.webull_mcp import server_config, signin_command, token_dir
+
+    folder = trades_dir()
+    live = server_config(
+        key_secret="WB_KEY", secret_secret="WB_SECRET", region="us", token_dir=folder
+    )
+    paper = server_config(
+        key_secret="WB_KEY", secret_secret="WB_SECRET", region="us", token_dir=folder, paper=True
+    )
+    assert live.env["WEBULL_ENVIRONMENT"] == "prod"
+    assert paper.env["WEBULL_ENVIRONMENT"] == "uat"
+    # The read-only guards are the same in both.
+    assert paper.allowed_tools == live.allowed_tools
+    assert paper.env["WEBULL_MAX_ORDER_QUANTITY"] == "0"
+    _, env = signin_command(key="k", secret="s", region="us", token_dir=folder, paper=True)
+    assert env["WEBULL_ENVIRONMENT"] == "uat"
+    # Each environment keeps its own token, so switching never hands Webull the other one.
+    assert token_dir(folder, "wb", paper=True) == token_dir(folder, "wb") / "paper"
+
+    monkeypatch.setenv("WEBULL_APP_KEY", "k" * 12)
+    monkeypatch.setenv("WEBULL_APP_SECRET", "s" * 12)
+    on = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--paper", "--yes"])
+    assert on.exit_code == 0, on.output
+    (cfg,) = service.load_trade_settings().sources
+    assert cfg.webull_paper
+    adapter = build_adapter(cfg, secrets=lambda n: "x", trades_folder=folder)
+    server = adapter._connector.config  # type: ignore[attr-defined]
+    assert server.env["WEBULL_ENVIRONMENT"] == "uat"
+    assert server.cwd == token_dir(folder, "wb", paper=True)
+    status = runner.invoke(app, ["trades", "status"])
+    assert "wb (webull_mcp, paper): on" in status.output
+
+    seen: dict[str, Any] = {}
+    real = subprocess.Popen
+
+    class Auth:
+        def __init__(self, argv: list[str], **kw: Any) -> None:
+            seen.update(kw["env"])
+            self.stdout = iter(["ok\n"])
+
+        def wait(self) -> int:
+            return 0
+
+    def popen(argv: list[str], **kw: Any) -> Any:
+        return Auth(argv, **kw) if argv[0] == "uvx" else real(argv, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    signin = runner.invoke(app, ["trades", "webull-signin", "wb"])
+    assert signin.exit_code == 0, signin.output
+    assert "it needs no approval in the Webull app" in signin.output
+    assert seen["WEBULL_ENVIRONMENT"] == "uat"
+    assert seen["WEBULL_TOKEN_DIR"] == str(token_dir(folder, "wb", paper=True))
+
+    # --live (or no flag) is a live key again.
+    again = runner.invoke(
+        app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--live", "--yes"]
+    )
+    assert again.exit_code == 0, again.output
+    assert not service.load_trade_settings().sources[0].webull_paper
+
+
+def test_webull_sources_saved_before_the_paper_option_stay_live() -> None:
+    """Every source was saved with Alpaca's `paper: true`; that must not move a live
+    Webull source to the test environment."""
+    old = TradeSourceConfig.model_validate(
+        {
+            "name": "webull",
+            "kind": "webull_mcp",
+            "consented_at": utcnow().isoformat(),
+            "key_secret": "WEBULL_APP_KEY",
+            "secret_secret": "WEBULL_APP_SECRET",
+            "paper": True,
+        }
+    )
+    assert old.webull_paper is False
+    default = runner.invoke(app, ["trades", "enable", "wb", "--kind", "webull_mcp", "--yes"])
+    assert default.exit_code == 0, default.output
+    assert not service.load_trade_settings().sources[0].webull_paper
+    alpaca = runner.invoke(app, ["trades", "enable", "al", "--kind", "alpaca_api", "--yes"])
+    assert alpaca.exit_code == 0, alpaca.output
+    al = next(s for s in service.load_trade_settings().sources if s.name == "al")
+    assert al.paper  # Alpaca's default is still its paper account
+    assert not al.webull_paper

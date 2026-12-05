@@ -3267,18 +3267,29 @@ MESSAGES: dict[str, str] = {
         "Webull 拒绝了这台电脑的时间：请把时钟设为自动更新（“系统设置”›“通用”›“日期与时间”），"
         "然后重新登录。"
     ),
-    "Webull does not know this app key in its production (live) service, the one QuestionMe "
-    "reads from. Most often: the key is a test (sandbox) key, which works only in Webull's "
-    "sandbox; your API application is not approved yet (Webull says 1 to 2 business days), so "
-    "there is no production key; the key was typed with a mistake; or Reset Key was pressed "
-    "since it was stored, which stops the old key at once. Take the production key and secret "
-    "from API Keys Management on Webull's developer site for your region (this source's "
-    "region: {region}).": (
-        "Webull 的正式（实盘）服务不认得这个应用密钥，而 QuestionMe 读取的正是正式服务。最常见的"
-        "原因：这是测试（沙盒）密钥，只能在 Webull 的沙盒里用；你的 API 申请还没有通过（Webull "
-        "说需要 1 到 2 个工作日），所以还没有正式密钥；密钥输错了；或者存入之后在 Webull 上点了 "
-        "Reset Key，旧密钥会立即失效。请在你所在地区的 Webull 开发者网站的 API Keys Management "
-        "页面取得正式的密钥和口令（这个来源的地区：{region}）。"
+    "Webull does not know this app key in its test environment, the one this source reads "
+    "because Paper is on. Each key works only in its own environment: a live key needs Paper "
+    "off (`questionme trades enable {name} --kind webull_mcp --live`, or turn off Paper "
+    "trading keys in the Mac app). Otherwise the key was typed with a mistake, or it was reset "
+    "since it was stored. This source's region: {region}.": (
+        "Webull 的测试环境不认得这个应用密钥；这个来源开着“模拟交易”，所以读取的是测试环境。"
+        "每个密钥只能在它自己的环境里用：实盘密钥需要关掉“模拟交易”（`questionme trades enable "
+        "{name} --kind webull_mcp --live`，或在 Mac 应用里关掉“模拟交易密钥”）。否则就是密钥"
+        "输错了，或者存入之后被重置过。这个来源的地区：{region}。"
+    ),
+    "Webull does not know this app key in its live environment, the one this source reads "
+    "(Paper is off). Each key works only in its own environment: a paper trading key (from "
+    "the paperTrade part of Webull's Developer Console) needs Paper on (`questionme trades "
+    "enable {name} --kind webull_mcp --paper`, or Paper trading keys in the Mac app). "
+    "Otherwise: your API application is not approved yet (Webull says 1 to 2 business days), "
+    "so there is no live key; the key was typed with a mistake; or Reset Key was pressed since "
+    "it was stored, which stops the old key at once. This source's region: {region}.": (
+        "Webull 的实盘环境不认得这个应用密钥；这个来源没有开“模拟交易”，读取的是实盘环境。每个"
+        "密钥只能在它自己的环境里用：模拟交易密钥（在 Webull 开发者控制台的 paperTrade 部分）"
+        "需要打开“模拟交易”（`questionme trades enable {name} --kind webull_mcp --paper`，或在 "
+        "Mac 应用里打开“模拟交易密钥”）。否则可能是：你的 API 申请还没有通过（Webull 说需要 1 "
+        "到 2 个工作日），所以还没有实盘密钥；密钥输错了；或者存入之后在 Webull 上点了 Reset "
+        "Key，旧密钥会立即失效。这个来源的地区：{region}。"
     ),
     "Log in to the Webull mobile app with the account the API key belongs to, finish its "
     "device registration, then run `questionme trades webull-signin {name}` again.": (
@@ -4066,6 +4077,18 @@ MESSAGES: dict[str, str] = {
     "Column mapping file (any broker's CSV)": "列映射文件（适用于任何券商的 CSV）",
     "First read looks back (days)": "第一次读取回看（天）",
     "Paper account (Alpaca)": "模拟账户（Alpaca）",
+    "Paper trading keys (Webull)": "模拟交易密钥（Webull）",
+    "On: the key is a paper trading key, read in Webull's test environment. Off: a live key. "
+    "Each works only in its own.": (
+        "打开：这是模拟交易密钥，在 Webull 的测试环境里读取。关闭：实盘密钥。两种密钥都只能在各自的"
+        "环境里用。"
+    ),
+    "paper": "模拟交易",
+    "Starting Webull's sign-in with your paper trading key, in Webull's test environment: it "
+    "needs no approval in the Webull app. The token is kept in QuestionMe's data folder.": (
+        "正在用你的模拟交易密钥在 Webull 的测试环境里登录：不需要在 Webull App 中批准。令牌保存在"
+        " QuestionMe 的数据文件夹中。"
+    ),
     "Flex Query id (Interactive Brokers)": "Flex Query id（盈透证券）",
     "Region (Webull)": "地区（Webull）",
     "Accounts to read (Webull; empty: all)": "要读取的账户（Webull；留空：全部）",
