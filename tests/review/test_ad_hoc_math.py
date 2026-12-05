@@ -7,6 +7,7 @@ with that calculation in view."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import re
 from collections.abc import Sequence
@@ -815,3 +816,85 @@ def test_the_digest_keeps_the_label_when_it_shortens_one() -> None:
         assert len(shown) <= 80
         assert "…" in shown
     assert _figure_label("short", 80) == "short"
+
+
+def test_a_narrow_picture_wraps_its_ad_hoc_caption() -> None:
+    """Audit round 3: a one-column table is under 3 inches wide, and its "computed ad hoc"
+    caption ran off the edge. The caption now breaks into lines that fit, at spaces or
+    between Chinese characters, and the picture grows to hold them."""
+    from questionme.i18n import width
+    from questionme.present import style
+
+    for language in ("en", ZH_CN):
+        with use_language(language):
+            text = render.ad_hoc_caption()
+        lines = style.caption_lines(text, 2.7)
+        assert len(lines) > 1
+        columns = int(2.7 * 72 / (style.CAPTION_SIZE * 0.55))
+        assert all(width(line) <= columns for line in lines), lines
+        joiner = "" if language == ZH_CN else " "
+        assert joiner.join(lines) == text
+    assert style.caption_lines("short", 8.0) == ["short"]
+
+    _, toolbox, _, _ = setup()
+    code = "def compute(inputs):\n    return {'rows': [{'day': 1}, {'day': 2}]}\n"
+    outcome = asyncio.run(toolbox.calc_code(code, {}))
+    assert outcome.calc is not None
+    out = PresentationOut(
+        format="table",
+        title="Days",
+        request={
+            "ref": outcome.calc.ref,
+            "path": "outputs.rows",
+            "columns": ["day"],
+            "highlight": [{"row": 1}],
+        },
+    )
+    p = build_presentation(out, DataSources(calcs=toolbox.calc_results, fetched={}))
+    assert p.ad_hoc
+    plain = p.model_copy(
+        update={"sources": [s.model_copy(update={"ad_hoc": False}) for s in p.sources]}
+    )
+    drawn, tested = render.svg(p), render.svg(plain)
+    assert drawn is not None
+    assert tested is not None
+    assert "these numbers come" in drawn  # svg keeps text as text
+    assert "these numbers come" not in tested
+    heights = [re.search(r'<svg[^>]* height="([0-9.]+)pt"', svg) for svg in (drawn, tested)]
+    assert heights[0] is not None
+    assert heights[1] is not None
+    assert float(heights[0].group(1)) > float(heights[1].group(1))
+
+
+def test_the_page_shows_the_caption_once() -> None:
+    """Audit round 3: the question page showed the caption as text and again inside the
+    picture under it. A picture on a page leaves its title and caption to the page; a
+    picture on its own (a notification, a file) still carries both."""
+    _, toolbox, _, _ = setup()
+    code = "def compute(inputs):\n    return {'equity': inputs['equity']}\n"
+    outcome = asyncio.run(toolbox.calc_code(code, {"equity": [100, 120, 90, 110]}))
+    assert outcome.calc is not None
+    p = build_presentation(
+        PresentationOut(
+            format="chart",
+            title="Equity",
+            request={
+                "chart": "line",
+                "x_label": "day",
+                "y_label": "equity",
+                "series": [{"name": "equity", "ref": outcome.calc.ref, "y": "outputs.equity"}],
+                "marks": [{"kind": "point", "label": "lowest", "at": "min"}],
+            },
+        ),
+        DataSources(calcs=toolbox.calc_results, fetched={}),
+    )
+    q = factories.question(factories.target()).model_copy(update={"presentation": p})
+    page = visual_fragment(q)
+    pictures = re.findall(r'src="data:image/svg\+xml;base64,([^"]+)"', page)
+    assert len(pictures) == 1
+    drawn = base64.b64decode(pictures[0]).decode("utf-8")
+    assert "these numbers come" not in drawn
+    assert page.count("these numbers come from code this review wrote") == 1
+    alone = render.svg(p)
+    assert alone is not None
+    assert "these numbers come" in alone

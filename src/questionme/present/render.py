@@ -87,8 +87,16 @@ def _figure(p: Presentation, *, titled: bool = True) -> Any:
     assert handler is not None
     spec = handler.parse_spec(p.spec)
     width, height = handler.size(spec)
+    # An untitled picture sits on a page that shows the title and the caption as text.
+    caption = style.caption_lines(ad_hoc_caption(), width - 0.2) if p.ad_hoc and titled else []
     fig = Figure(
-        figsize=(width, height + (0.4 if titled else 0.1)),
+        figsize=(
+            width,
+            height
+            + (0.4 if titled else 0.1)
+            + style.CAPTION_LINE * len(caption)
+            + (0.1 if caption else 0),
+        ),
         dpi=DPI,
         facecolor=style.SURFACE,
         layout="constrained",
@@ -96,8 +104,8 @@ def _figure(p: Presentation, *, titled: bool = True) -> Any:
     handler.draw(spec, fig)
     if titled:
         style.title(fig, style.short(p.title, 90))
-    if p.ad_hoc:
-        style.caption(fig, ad_hoc_caption())
+    if caption:
+        style.caption(fig, caption)
     return fig
 
 

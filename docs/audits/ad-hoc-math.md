@@ -66,3 +66,34 @@ cites (sandbox sources carry no excerpt, and `_tested_numbers` leaves code resul
 the code tool is described only when it is offered; the monthly spend cap raised during the
 second plan keeps the first plan, whose tool calls cost nothing, and the next model call
 stops the review as before; places ("where to look") never list a calculation.
+
+## Round 3
+
+Looked at what the user actually sees: drew every picture format that can carry numbers
+from code (chart, comparison, table, worked example) as a standalone picture and on the
+question page, in English and Chinese, and took screenshots of the page in headless Chrome
+(`/mnt/project-files/questionme/ui-screenshots/ad-hoc-math/`). Then the robustness of the
+second plan (odd plans, the settings switch off, replays) and the remaining user-facing
+wording.
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| 1 | Medium | A narrow picture (a one-column table is under 3 inches wide) cut its "computed ad hoc" caption off mid-sentence. | The caption breaks into lines that fit, at spaces or between Chinese characters, and the picture grows to hold them. |
+| 2 | Low | The question page showed the caption twice: as text above the picture and drawn inside it. | A picture on a page leaves its title and caption to the page; a picture on its own (notifications, files, MCP) still carries both. |
+
+Checked and fine: the second plan is capped like the first (`max_calls`), happens once per
+concern, and a concern's later plans show the offered calculations' schemas; with
+`sandbox.model_code` off neither the code tool nor the second plan appears; replays build
+the same engine; the remaining "model-written" wording is in sandbox errors and code
+comments, which the model or a developer reads, not the user; the Mac app shows questions
+through the same page, so it carries the label too.
+
+Accepted: the review preview says reviews may write their own calculations whenever the
+setting is on, even on a computer whose sandbox cannot run them (it then falls back to
+tested calculations only). This predates the PR and is harmless; the run log shows what
+actually ran.
+
+## Result
+
+15 findings over three rounds (1 High, 6 Medium, 8 Low), all fixed with a test; round 3
+found no High or new class of problem. No exam fingerprint changed.
