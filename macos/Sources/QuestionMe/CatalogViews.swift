@@ -603,10 +603,10 @@ struct RecordSheet: View {
     }
 }
 
-/// Every threshold: search, type your own value, or go back to the pack's. Folded under a
-/// plain button with plain stacks: a DisclosureGroup or a lazy stack inside the Settings
-/// form crashed it on macOS ("Index 0 out of bounds"). The list shows 60 rows at a time,
-/// with a button for the next 60, so every threshold can be reached.
+/// Every threshold: search, type your own value, or go back to the pack's. The list shows
+/// 60 rows at a time, with a button for the next 60, so every threshold can be reached
+/// without laying out all 242 text fields at once (and with plain stacks: a lazy one inside
+/// a form row is not dependable on macOS).
 struct ThresholdsEditor: View {
     @EnvironmentObject var model: AppModel
     let changed: Int

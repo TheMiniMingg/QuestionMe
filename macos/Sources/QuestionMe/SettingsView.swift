@@ -66,7 +66,7 @@ struct SettingsPage: View {
 
     private func jump(_ proxy: ScrollViewProxy, to part: String?) {
         guard let part else { return }
-        withAnimation { proxy.scrollTo(part, anchor: .top) }
+        withAnimation { proxy.scrollTo(PartHeader.anchor(part), anchor: .top) }
         if part == AppModel.SettingsPart.health.rawValue, model.doctorOutput == nil, !model.isDemo {
             Task { await model.runDoctor() }
         }
@@ -141,8 +141,13 @@ struct PartHeader: View {
     }
 
     var body: some View {
-        Text(title).font(.title3.weight(.semibold)).id(id)
+        Text(title).font(.title3.weight(.semibold)).id(Self.anchor(id))
     }
+
+    /// The header's own id, which the index scrolls to. It must differ from every row's id
+    /// in the form: the Thresholds group and its one setting are both named "thresholds",
+    /// and two views with one id in a form crash it on macOS ("Index 0 out of bounds").
+    static func anchor(_ id: String) -> String { "part:" + id }
 }
 
 /// What the last change printed, and whether it worked.

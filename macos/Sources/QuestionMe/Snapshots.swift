@@ -92,6 +92,8 @@ enum Snapshots {
         case "health": section = AnyView(HealthSection())
         case "about": section = AnyView(AboutSection())
         case "page": section = AnyView(EmptyView())
+        case "thresholds-open": section = AnyView(Section { ThresholdsEditor(changed: 0, open: true) })
+        case "thresholds-closed": section = AnyView(Section { ThresholdsEditor(changed: 0) })
         default:
             guard let group = live.catalog?.group(name) else {
                 print("part \(name): not in the list of settings")

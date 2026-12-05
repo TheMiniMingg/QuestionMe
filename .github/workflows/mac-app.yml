@@ -135,7 +135,7 @@ jobs:
       - name: TEMPORARY print screens for the docs
         if: always()
         run: |
-          for part in thresholds page; do
+          for part in thresholds-closed thresholds-open thresholds page; do
             build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshot-part "$part" "$RUNNER_TEMP/parts" 2>&1 | tail -3 || true
             echo "part $part: exit ${PIPESTATUS[0]}"
           done
