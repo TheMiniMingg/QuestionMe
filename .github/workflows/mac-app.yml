@@ -132,6 +132,13 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - name: TEMPORARY print the scan pictures (removed before merge)
+        run: |
+          for f in en-scan-sheet zh-CN-scan-sheet en-window-watching; do
+            p="$RUNNER_TEMP/screens/$f.png"
+            if [ -f "$p" ]; then echo "BEGIN $f"; base64 -i "$p" | tr -d '\n'; echo; echo "END $f"; fi
+          done
+          ls "$RUNNER_TEMP/screens" | head -80
       - name: The real window at three sizes, light and dark, checked for parts out of reach
         run: build/QuestionMe.app/Contents/MacOS/QuestionMe --window-pictures "$RUNNER_TEMP/screens/real"
       # Not on a release: its disk image must not wait on the README's pictures.
