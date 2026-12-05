@@ -556,5 +556,6 @@ def test_the_job_leaves_out_a_source_whose_read_failed(
         (q,) = store.questions.find()
         assert q.provenance.model == "source-check"
         assert q.fingerprint == "source:key:trade-source:webull"
-        assert "trade source webull" in q.text and "its key is not stored" in q.text
+        assert "trade source webull" in q.text
+        assert "its key is not stored" in q.text
         assert "`questionme trades keys webull`" in q.what_would_resolve

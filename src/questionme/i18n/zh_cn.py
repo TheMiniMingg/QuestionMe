@@ -598,7 +598,8 @@ MESSAGES: dict[str, str] = {
     "Note: QuestionMe is not allowed to read {locator}, so this review has nothing to check "
     "and stops before asking any model. To let it, run `questionme allow {value}`, then review "
     "again.": (
-        "注意：QuestionMe 无权读取 {locator}，所以这次评审没有可检查的内容，会在询问任何模型之前停止。"
+        "注意：QuestionMe 无权读取 {locator}，所以这次评审没有可检查的内容，"
+        "会在询问任何模型之前停止。"
         "如需允许，请运行 `questionme allow {value}`，然后重新评审。"
     ),
     "No topic's exam is passed for your model yet, so this review can only ask about "
@@ -4400,7 +4401,8 @@ MESSAGES: dict[str, str] = {
         "Enter its keys again: `questionme trades keys {name}` (or Settings, Trade reading in "
         "the Mac app), then read trades again with `questionme trades sync --source {name}`."
     ): (
-        "请重新输入它的密钥：`questionme trades keys {name}`（或在 Mac 应用的“设置”›“读取交易”中），"
+        "请重新输入它的密钥：`questionme trades keys {name}`"
+        "（或在 Mac 应用的“设置”›“读取交易”中），"
         "然后用 `questionme trades sync --source {name}` 重新读取交易。"
     ),
     "{source} says its own data is stale. Check that its updates are running, then review again.": (
@@ -4413,9 +4415,10 @@ MESSAGES: dict[str, str] = {
         "请重新登录 Mingstreet：在 Mac 应用的“设置”›“后台任务”中点“登录”，或在终端中运行 "
         "`questionme setup`。然后再评审一次。"
     ),
-    "Sign in again or store a working key for {source}: run `questionme setup`. Then review again.": (
-        "请重新登录，或为 {source} 存入有效的密钥：运行 `questionme setup`。然后再评审一次。"
-    ),
+    (
+        "Sign in again or store a working key for {source}: run `questionme setup`. Then "
+        "review again."
+    ): ("请重新登录，或为 {source} 存入有效的密钥：运行 `questionme setup`。然后再评审一次。"),
     (
         "Store a GitHub token that can read it: Settings, Keys and tokens, or "
         "`questionme setup --more-keys`. Then review again."
@@ -4428,21 +4431,24 @@ MESSAGES: dict[str, str] = {
         "and tokens). If one is stored, it may be wrong or revoked: enter it again. Then review "
         "again."
     ): (
-        "请为 {source} 存入免费的密钥：运行 `questionme setup --more-keys`（或“设置”›“密钥和令牌”）。"
+        "请为 {source} 存入免费的密钥：运行 `questionme setup --more-keys`"
+        "（或“设置”›“密钥和令牌”）。"
         "如果已经存过，它可能有误或已被吊销：请重新输入。然后再评审一次。"
     ),
     (
         "Let QuestionMe read it: `questionme allow {value}` (or Settings, What QuestionMe may "
         "read). Then review again."
     ): (
-        "允许 QuestionMe 读取它：`questionme allow {value}`（或“设置”›“QuestionMe 可以读取的内容”）。"
+        "允许 QuestionMe 读取它：`questionme allow {value}`"
+        "（或“设置”›“QuestionMe 可以读取的内容”）。"
         "然后再评审一次。"
     ),
     (
         "Allow the tool {tool} for {source}: Settings, What QuestionMe may read, MCP servers, "
         "Tools it may call. Or leave it off, and {unchecked} stays unchecked."
     ): (
-        "为 {source} 允许工具 {tool}：“设置”›“QuestionMe 可以读取的内容”›“MCP 服务器”›“可调用的工具”。"
+        "为 {source} 允许工具 {tool}："
+        "“设置”›“QuestionMe 可以读取的内容”›“MCP 服务器”›“可调用的工具”。"
         "也可以不开启，那么 {unchecked} 会一直得不到检查。"
     ),
     (
@@ -4450,7 +4456,8 @@ MESSAGES: dict[str, str] = {
         "(Settings, What QuestionMe may read, Which models may see a source). Change it there, "
         "or review with a model it allows."
     ): (
-        "你设置中的数据源规则不让这次评审使用的模型看到 {source}（“设置”›“QuestionMe 可以读取的内容”›"
+        "你设置中的数据源规则不让这次评审使用的模型看到 {source}"
+        "（“设置”›“QuestionMe 可以读取的内容”›"
         "“哪些模型可以看到某个来源”）。请在那里修改，或改用规则允许的模型评审。"
     ),
     (

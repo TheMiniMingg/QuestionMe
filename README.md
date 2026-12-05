@@ -43,6 +43,10 @@ https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
 - **Checks first, asks second.** It checks everything it can with its own tools and tested
   calculations, and only asks you what it cannot answer itself. Its numbers come from
   tested code or cited sources, never from the model.
+- **Says what it could not read.** Before any model is asked, a free check tries every source
+  the review needs. A sign-in that expired, a wrong key, a server that is down or data that
+  stopped updating becomes the first question ("I couldn't read X, so Y went unchecked"),
+  with the fix, so a gap never hides behind a review that looks complete.
 - **Points at the exact place.** Every question says where to look: the file and line, the
   page or the data series it is about. On the local web page each place opens with the
   lines around it, as the review read them, and a link that opens your editor at the line.
@@ -809,6 +813,8 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 每个问题都会写明“去哪里看”：先是代码片段标出的那几行，然后是问题提到的地方、图里用到的数据，最后是证据的来源。这些位置只来自 QuestionMe 自己读过的内容。命令行会打印 `path:line` 或链接；在本机网页上，每个位置都能打开一个上下文页面，显示那几行前后的内容（按评审读到的版本重新读取），并附上网页链接和能在编辑器里直接跳到那一行的链接。
 
 QuestionMe 能自己核实的事，会记为结论，不会问你真假，只问留给你判断的部分。它用自己的工具就能回答的问题，会回到调查环节，而不是推给你。
+
+在询问任何模型之前，一项免费的数据源检查会先试读评审需要的每个数据源。登录过期、密钥不对、服务器宕机，或者数据停止更新，都会成为第一个问题（“我无法读取 X，所以 Y 没有得到检查”），并附上修复方法，不会让漏掉的部分藏在一个看起来完整的评审后面。
 
 ### 中文界面
 

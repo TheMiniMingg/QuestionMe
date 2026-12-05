@@ -124,7 +124,8 @@ def test_a_never_policy_keeps_that_content_away_from_every_model() -> None:
         # The source check finds the target refused before the framer, so the review stops
         # with that reason and asks how to fix it as its first question.
         assert "source policy keeps it from this model" in (done.error or "")
-        assert done.source_problems and done.source_problems[0].question_id
+        assert done.source_problems
+        assert done.source_problems[0].question_id
         assert done.question_ids[:1] == [done.source_problems[0].question_id]
 
 

@@ -82,6 +82,54 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
 7. **Respond and remember.** Responses are stored from the first question. Only your own
    taps change a question; anything an assistant sends is a proposal.
 
+## The source check, before any model
+
+A review that could not read part of what it reviews still finishes and still asks, so the
+gap would be silent: a sign-in that expired, a key for the other environment, a server that
+is down or a feed that stopped updating would leave whole parts unchecked while the result
+looks complete. So before step 1, the source check (`review/sources.py`) tries what the
+review needs, **with no model and at no cost**, and raises each gap as the review's
+**first question**: "I couldn't read X (why), so Y went unchecked", with the fix in
+*What would resolve it*.
+
+- **What it reads.** The target's own reads, through the review's toolbox (so the framer
+  reuses them and nothing is read or paid twice): a Mingstreet target's read plan, a folder's
+  listing, a file, a repository. A locator no connector reads is explained from the
+  connectors as configured: not allowed (with the `questionme allow` value), a tool not on an
+  MCP server's allowed list, an MCP server or a free data source not set up or turned off,
+  or a source policy that keeps it from this review's model.
+- **What counts.** Four kinds, each with its check id: `QM-SRC-UNREADABLE` (cannot be
+  reached, timed out, rate-limited, a server error, or the item is gone),
+  `QM-SRC-KEY` (sign-in expired, key not stored or refused), `QM-SRC-BLOCKED` (settings
+  do not let QuestionMe read it) and `QM-SRC-STALE` (the source's own `STALE` warning, or
+  daily Mingstreet data that missed a full trading session: a session counts once it closed
+  6 hours before the read; 3 or more is high severity). Failures are sorted by
+  `connectors/health.py` from the connector's own words, never from a server's untrusted
+  error text. A safety refusal (a file that looks like it holds secrets), a scope you set and
+  a wrong locator the model planned are never source problems.
+- **When nothing of the target can be read**, the review stops there with status `failed`
+  and a note, before any model is asked: the model would only be paid to say it has nothing
+  to look at.
+- **Halfway.** A failure that says the whole source is down or refused the key marks it down
+  for the rest of the review: later reads of it are not tried (no waiting on a timeout
+  again), and the gap is raised when the review finishes, with what it tried to read.
+- **Asked once.** Each question has the fingerprint `source:<issue>:<source>` on its target.
+  Still open: carried, not asked again. Answered: asked again only after the source read
+  fine in a later review and broke again (`Review.sources_read`). An open one whose source
+  reads fine again is marked stale, so it reads as possibly settled; only your tap closes it.
+- **Trade sources.** The scheduled trade check (`brokers/job.py`, also model-free) raises a
+  trade source whose read failed the same way, on its own target `trade-source:<name>`, with
+  the broker's own fix when QuestionMe recognises it (a Webull paper key used on a live
+  source, or the other way round). Its "read fine since" is the trades database's last good
+  read of that source.
+- **Where it shows.** First in every question list (the web page, the Mac app's Questions,
+  `questionme questions`, the digest within its group and notifications), with a chip naming
+  the kind (*Source key or sign-in*), and on the review: `source_problems` in
+  `questionme reviews <id> --json` and the MCP `get_review`, a *Sources it could not use*
+  list on its web page, and the note on its Watching row ("Incomplete: …"). Turn it off for
+  an engine with `EngineConfig.check_sources=False` (replays do, since they read saved
+  copies).
+
 ## What the model sees of what it read
 
 A model step only understands what fits in its prompt, and a fetched record is often far
