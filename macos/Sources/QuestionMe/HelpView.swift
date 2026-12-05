@@ -27,6 +27,7 @@ struct HelpView: View {
                 ScrollView {
                     HelpPage(manual: manual, query: query) { model.helpTarget = $0 }
                         .environment(\.locale, lang.locale)
+                        .environment(\.helpAppLinks, model.phase == .ready)
                         .padding(.horizontal, 28)
                         .padding(.vertical, 22)
                         .frame(maxWidth: 820, alignment: .leading)
@@ -183,19 +184,20 @@ struct HelpBlocks: View {
 
 struct HelpBlockView: View {
     let block: HelpManual.Block
+    @Environment(\.helpAppLinks) private var appLinks
 
     var body: some View {
         switch block {
         case .heading(let text):
-            Text(HelpInline.text(text))
+            Text(HelpInline.text(text, appLinks: appLinks))
                 .font(.title3.weight(.semibold))
                 .padding(.top, 8)
         case .paragraph(let text):
-            Text(HelpInline.text(text))
+            Text(HelpInline.text(text, appLinks: appLinks))
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(Selectable(markdown: text))
         case .note(let text):
-            Text(HelpInline.text(text))
+            Text(HelpInline.text(text, appLinks: appLinks))
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(Selectable(markdown: text))
                 .padding(10)
@@ -222,6 +224,7 @@ struct HelpBlockView: View {
 struct HelpList: View {
     let items: [String]
     let numbered: Bool
+    @Environment(\.helpAppLinks) private var appLinks
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -231,7 +234,7 @@ struct HelpList: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .frame(minWidth: numbered ? 18 : 10, alignment: .trailing)
-                    Text(HelpInline.text(item))
+                    Text(HelpInline.text(item, appLinks: appLinks))
                         .fixedSize(horizontal: false, vertical: true)
                         .modifier(Selectable(markdown: item))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,6 +249,7 @@ struct HelpList: View {
 /// so long text wraps inside its column at any window width.
 struct HelpTable: View {
     let rows: [[String]]
+    @Environment(\.helpAppLinks) private var appLinks
 
     var body: some View {
         let weights = HelpManual.columnWeights(rows).map { CGFloat($0) }
@@ -254,7 +258,7 @@ struct HelpTable: View {
                 if index > 0 { Divider() }
                 HelpRowLayout(weights: weights) {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                        Text(HelpInline.text(cell))
+                        Text(HelpInline.text(cell, appLinks: appLinks))
                             .font(index == 0 ? .callout.weight(.semibold) : .callout)
                             .fixedSize(horizontal: false, vertical: true)
                             .modifier(Selectable(markdown: cell))
@@ -320,10 +324,24 @@ struct Selectable: ViewModifier {
     }
 }
 
+/// Whether links into the window (Watching, Settings) are links: not before setup, when the
+/// window has none of those parts yet.
+private struct HelpAppLinksKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var helpAppLinks: Bool {
+        get { self[HelpAppLinksKey.self] }
+        set { self[HelpAppLinksKey.self] = newValue }
+    }
+}
+
 /// A line of the manual as styled text: bold, code and links (which the Help view follows).
 enum HelpInline {
-    static func text(_ markdown: String) -> AttributedString {
-        let safe = HelpManual.inlineMarkdown(markdown)
+    static func text(_ markdown: String, appLinks: Bool = true) -> AttributedString {
+        let source = appLinks ? markdown : HelpManual.withoutAppLinks(markdown)
+        let safe = HelpManual.inlineMarkdown(source)
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )

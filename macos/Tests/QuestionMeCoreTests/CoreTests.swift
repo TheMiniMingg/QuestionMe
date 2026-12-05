@@ -664,6 +664,13 @@ final class HelpManualTests: XCTestCase {
         XCTAssertEqual(links.first.flatMap { ManualLink($0) }, .section("costs"))
     }
 
+    func testBeforeSetupLinksIntoTheWindowArePlainLabels() {
+        XCTAssertEqual(
+            HelpManual.withoutAppLinks("Open [Settings › Spending](questionme-app://settings/spending), see [Costs](#costs) or [x](https://a.b) [y]"),
+            "Open Settings › Spending, see [Costs](#costs) or [x](https://a.b) [y]"
+        )
+    }
+
     func testLinesJoinWithASpaceExceptNextToChinese() {
         XCTAssertEqual(HelpManual.joinLines(["one ", "  two"]), "one two")
         XCTAssertEqual(HelpManual.joinLines(["中文", "继续"]), "中文继续")

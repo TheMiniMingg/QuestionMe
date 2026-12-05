@@ -256,6 +256,34 @@ public struct HelpManual: Equatable, Sendable {
         return out.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
     }
 
+    /// The Markdown with each link into the app (`questionme-app://`) as its plain label:
+    /// before setup the window has no Watching or Settings to go to, so those are not links.
+    public static func withoutAppLinks(_ markdown: String) -> String {
+        var out = ""
+        var rest = Substring(markdown)
+        while let open = rest.firstIndex(of: "[") {
+            out += rest[..<open]
+            let after = rest[rest.index(after: open)...]
+            if let close = after.firstIndex(of: "]"),
+               after[close...].dropFirst().hasPrefix("("),
+               let end = after[close...].firstIndex(of: ")")
+            {
+                let target = after[after.index(close, offsetBy: 2)..<end]
+                if target.lowercased().hasPrefix("questionme-app:") {
+                    out += after[..<close]
+                } else {
+                    out += rest[open...end]
+                }
+                rest = after[after.index(after: end)...]
+            } else {
+                out += "["
+                rest = after
+            }
+        }
+        out += rest
+        return out
+    }
+
     /// The Markdown made safe for an inline Markdown reader: a single `*` outside code (as in
     /// E*TRADE) is escaped, so it never pairs with another one into italics. `**` stays bold.
     public static func inlineMarkdown(_ markdown: String) -> String {
