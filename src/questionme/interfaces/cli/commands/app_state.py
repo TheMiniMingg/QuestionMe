@@ -190,6 +190,8 @@ def allow_cmd(
     Adds it to the right list under "connectors" in settings.json. QuestionMe only reads
     what is listed there, and never changes it. A website is allowed as a whole site.
     """
+    import shlex
+
     from questionme.i18n import tr
 
     try:
@@ -205,7 +207,8 @@ def allow_cmd(
                 "Review it with: questionme review {locator}",
                 value=found["value"],
                 setting=found["setting"],
-                locator=found["locator"],
+                # As typed (`file:` and `github:` locators work too, but read oddly).
+                locator=shlex.quote(target),
             )
         )
     else:

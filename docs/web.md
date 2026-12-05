@@ -39,9 +39,11 @@ line does for the success measures:
   proposed link** accepts one Claude proposed. `questionme stats` counts them.
 - **Changes the monthly learning report proposes** (`questionme learning approve` and
   `reject`): approve or reject each, with an optional reason. An approved change applies at
-  once when its topics' exams have passed on your model, otherwise as soon as they have
-  (`questionme learning apply`). **Decided earlier** lists past decisions, with **Undo** for
-  an applied change (`questionme learning revert`). The home page says when some wait.
+  once when its topics' exams have passed on your model; otherwise it waits under
+  **Approved, waiting for their exams**, and **Apply the ones whose exams passed** applies it
+  once they have (`questionme learning apply`). **Decided earlier** lists past decisions,
+  with **Undo** for an applied change (`questionme learning revert`). The home page says
+  when some wait.
 
 When the review model has passed no topic's exam yet, the empty home page says that reviews
 can only ask about missing context until the exams are taken (`questionme exams run`).

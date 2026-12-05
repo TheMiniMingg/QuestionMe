@@ -259,6 +259,7 @@ def test_review_says_when_its_target_is_not_allowed(factory, tmp_path) -> None:
     allowed = cli("allow", str(folder))
     assert allowed.exit_code == 0, allowed.output
     assert "may now read" in allowed.output
+    assert f"questionme review {folder}" in allowed.output  # as typed, not as file:...
     assert str(folder) in load_settings().connectors["files_roots"][0]
     assert unreadable_note(f"file:{folder}") is None
     assert "is not allowed to read" not in cli("review", str(folder)).output

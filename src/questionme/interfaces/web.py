@@ -1033,10 +1033,13 @@ class WebApp:
             waiting = store.proposals.find(
                 status=ProposalStatus.PROPOSED.value, order_by="created_at", limit=50
             )
+            recent = list(store.proposals.find(order_by="updated_at", descending=True, limit=60))
+            # Approved, and waiting for their topics' exams to pass before they apply.
+            pending = [p for p in recent if p.status in _WAITING_FOR_EXAMS]
             decided = [
                 p
-                for p in store.proposals.find(order_by="updated_at", descending=True, limit=30)
-                if p.status is not ProposalStatus.PROPOSED
+                for p in recent
+                if p.status is not ProposalStatus.PROPOSED and p.status not in _WAITING_FOR_EXAMS
             ][:10]
             problems = [
                 problem_view(store, p)
@@ -1066,6 +1069,19 @@ class WebApp:
                 f'<button name="decision" value="approve">{_e(tr("Approve"))}</button>'
                 f'<button name="decision" value="reject">{_e(tr("Reject"))}</button>'
                 "</form></section>"
+            )
+        if pending:
+            items = "".join(
+                f"<li>{_e(term(p.kind))}: {_e(p.subject)}"
+                + (f' <span class="src">{_e(p.note)}</span>' if p.note else "")
+                + "</li>"
+                for p in pending
+            )
+            parts.append(
+                f"<h2>{_e(tr('Approved, waiting for their exams'))}</h2><ul>{items}</ul>"
+                f'<form class="inline" method="post" action="/learning/decide">{csrf}'
+                f'<button name="decision" value="apply">'
+                f"{_e(tr('Apply the ones whose exams passed'))}</button></form>"
             )
         if decided:
             rows = "".join(
@@ -1159,7 +1175,20 @@ class WebApp:
         decision = form.get("decision", "")
         note = (form.get("note") or "").strip()[:1000] or None
         user = Actor.user(os_user())
+        waiting = tr(
+            "Approved. Once its exams pass, apply it with the button under "
+            '"Approved, waiting for their exams".'
+        )
         with self._open_store() as store:
+            if decision == "apply":
+                try:
+                    ran = apply_approved(store, base=self._base)
+                except LearningError as exc:
+                    return tr("Not applied: {error}", error=exc)
+                count = sum(p.status is ProposalStatus.APPLIED for p in ran)
+                if count:
+                    return tr("Applied {count} change(s).", count=count)
+                return tr("None applied yet: their exams have not passed on your model.")
             try:
                 if decision == "revert":
                     revert(store, pid, user=user)
@@ -1167,18 +1196,20 @@ class WebApp:
                 if decision not in ("approve", "reject"):
                     return tr("Unknown response.")
                 decide(store, pid, user=user, approve=decision == "approve", note=note)
-                if decision == "reject":
-                    return tr("Rejected.")
-                # Applied at once when its exams have passed; otherwise it waits for them.
-                applied = {p.id: p for p in apply_approved(store, base=self._base)}
             except (LearningError, ValueError) as exc:
                 return tr("Could not save it: {error}", error=exc)
+            if decision == "reject":
+                return tr("Rejected.")
+            # The approval is saved. It applies at once when its exams have passed;
+            # otherwise it waits for them.
+            try:
+                applied = {p.id: p for p in apply_approved(store, base=self._base)}
+            except LearningError:
+                return waiting
         done = applied.get(pid)
         if done is not None and done.status is ProposalStatus.APPLIED:
             return tr("Approved and applied.")
-        if done is not None and done.note:
-            return tr("Approved. It applies once its exams pass: {detail}", detail=done.note)
-        return tr("Approved. It applies once its exams pass.")
+        return waiting
 
     def log_problem(self, form: dict[str, str]) -> str:
         from questionme.memory.problems import ProblemError, log_problem
@@ -1280,6 +1311,10 @@ form.problem input, form.problem select { font: inherit; font-size: 0.93rem; pad
 form.problem button { font: inherit; padding: 6px 14px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--accent); background: var(--accent); color: #fff; justify-self: start; }
 """
+
+
+#: Approved proposals that apply once their topics' exams pass (see ``apply_approved``).
+_WAITING_FOR_EXAMS = frozenset({"approved", "blocked"})
 
 
 def _proposals_waiting(store: Any) -> int:

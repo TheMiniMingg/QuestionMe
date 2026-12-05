@@ -282,8 +282,15 @@ MESSAGES: dict[str, str] = {
     "Rejected.": "已拒绝。",
     "Could not save it: {error}": "无法保存：{error}",
     "Approved and applied.": "已批准并应用。",
-    "Approved. It applies once its exams pass: {detail}": "已批准。通过能力测验后生效：{detail}",
-    "Approved. It applies once its exams pass.": "已批准。通过能力测验后生效。",
+    'Approved. Once its exams pass, apply it with the button under "Approved, waiting for '
+    'their exams".': "已批准。相关能力测验通过后，用“已批准，等待能力测验”下面的按钮应用它。",
+    "Approved, waiting for their exams": "已批准，等待能力测验",
+    "Apply the ones whose exams passed": "应用能力测验已通过的修改",
+    "Applied {count} change(s).": "已应用 {count} 项修改。",
+    "Not applied: {error}": "没有应用：{error}",
+    "None applied yet: their exams have not passed on your model.": (
+        "还没有可应用的：你的模型还没有通过相关能力测验。"
+    ),
     "Say briefly what went wrong.": "请简要说明发生了什么。",
     "Logged. Did one of the earlier questions below name it?": (
         "已记录。下面哪个更早的问题指出过它吗？"

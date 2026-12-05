@@ -441,6 +441,8 @@ def test_the_learning_report_can_be_approved_or_rejected_on_the_page(server) -> 
         {"csrf": app.csrf, "proposal_id": keep.id, "decision": "approve"},
     )  # fmt: skip
     assert status == 303
+    # Saved, and said so (it once said "Could not save it" when it could not apply yet).
+    assert "Approved. Once its exams pass" in client.request("GET", "/learning")[2]
     with Store.open() as store:
         assert store.proposals.require(drop.id).status is ProposalStatus.REJECTED
         assert store.proposals.require(drop.id).note == "too soon"
@@ -451,6 +453,19 @@ def test_the_learning_report_can_be_approved_or_rejected_on_the_page(server) -> 
     _, _, page = client.request("GET", "/learning")
     assert 'value="approve"' not in page
     assert "Decided earlier" in page
+    with Store.open() as store:
+        kept = store.proposals.require(keep.id).status
+    if kept is not ProposalStatus.APPLIED:
+        # Audit: approved but waiting for its exams, it is listed with a button that applies
+        # it once they pass (`questionme learning apply`), so the page needs no terminal.
+        assert "Approved, waiting for their exams" in page
+        status, _, _ = client.request(
+            "POST", "/learning/decide", {"csrf": app.csrf, "decision": "apply"}
+        )
+        assert status == 303
+        _, _, page = client.request("GET", "/learning")
+        # The mock is set up with no model here, so nothing can gate it: it says why.
+        assert "Not applied: no model is configured" in page
     _, _, home = client.request("GET", "/")
     assert "proposes" not in home
     # Without the form's token nothing changes.
