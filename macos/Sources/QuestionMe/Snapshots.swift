@@ -42,11 +42,14 @@ enum Snapshots {
                 ("failure", AnyView(FailureView(message: tr(
                     "QuestionMe could not be installed. Check your internet connection, then try again."
                 ) + "\n\ncurl: (6) Could not resolve host: astral.sh").environmentObject(running)), wizardSize),
-                ("window-watching", AnyView(AppWindow().environmentObject(running)), windowSize),
-                ("window-new", AnyView(AppWindow().environmentObject(window(.off, section: .watching))), windowSize),
-                ("window-settings", AnyView(AppWindow().environmentObject(window(.running, section: .settings))), windowSize),
+                ("window-watching", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(running)), windowSize),
+                ("window-new", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(window(.off, section: .watching))), windowSize),
+                ("window-settings", AnyView(AppWindow().environment(\.drawnFlat, true).environmentObject(window(.running, section: .settings))), windowSize),
                 ("settings-whole-page", AnyView(SettingsPage().environmentObject(window(.running, section: .settings))),
                  CGSize(width: 860, height: live.catalog == nil ? 3200 : 12000)),
+                ("settings-thresholds", AnyView(Form { Section { ThresholdsEditor(changed: 0, open: true) } }
+                    .formStyle(.grouped).environmentObject(window(.running, section: .settings))),
+                 CGSize(width: 860, height: 900)),
                 ("lights", AnyView(LightsPreview(models: Sample.allCases.map { window($0) })), CGSize(width: 840, height: 640)),
                 ("add-sheet", AnyView(AddSheet().environmentObject(running)), CGSize(width: 560, height: 470)),
                 ("menu", AnyView(MenuPreview().environmentObject(running)), CGSize(width: 340, height: 300)),
@@ -122,7 +125,8 @@ enum Snapshots {
             backing: .buffered, defer: false
         )
         let host = NSHostingView(rootView: AnyView(
-            MainView().environmentObject(model).frame(width: size.width, height: size.height)
+            MainView().environment(\.drawnFlat, true).environmentObject(model)
+                .frame(width: size.width, height: size.height)
         ))
         host.frame = NSRect(origin: .zero, size: size)
         window.contentView = host
@@ -242,6 +246,7 @@ enum Snapshots {
         host.frame = NSRect(origin: .zero, size: size)
         window.contentView = host
         window.orderFrontRegardless()
+        window.makeKey()  // buttons drawn as in the window you use, not a background one
         // Let SwiftUI lay out and run its .task blocks (they do nothing in demo mode).
         try? await Task.sleep(nanoseconds: 800_000_000)
         host.layoutSubtreeIfNeeded()

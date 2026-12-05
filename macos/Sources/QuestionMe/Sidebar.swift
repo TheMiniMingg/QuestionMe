@@ -6,39 +6,67 @@ import SwiftUI
 /// then Questions, Watching and Settings) and the part you picked beside it.
 struct AppWindow: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.drawnFlat) private var drawnFlat
     @State private var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
+        if drawnFlat {
+            // Pictures (`--snapshots`): a split view's sidebar is glass, which a picture of
+            // the window leaves blank, so the same parts are laid side by side.
+            HStack(spacing: 0) {
+                Sidebar().id(model.lang).frame(width: 250)
+                    .background(Color(nsColor: .underPageBackgroundColor))
+                Divider()
+                VStack(spacing: 0) {
+                    Text(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20).padding(.vertical, 12)
+                    Divider()
+                    detail
+                }
+            }
+            .sheet(isPresented: $model.showAdd) {
+                AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
+            }
+        } else {
+            split
+        }
+    }
+
+    private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
                 // A new language draws it again from scratch, so no word stays behind.
                 .id(model.lang)
                 .navigationSplitViewColumnWidth(min: 230, ideal: 250, max: 320)
         } detail: {
-            ZStack {
-                // The page stays loaded while another part is shown, so going back is instant.
-                // It reloads itself in a new language (`reloadToken`).
-                QuestionsPage(page: model.page)
-                    .opacity(model.section == .questions ? 1 : 0)
-                    .allowsHitTesting(model.section == .questions)
-                    .accessibilityHidden(model.section != .questions)
-                if model.section == .watching {
-                    WatchingView().background(Color(nsColor: .windowBackgroundColor))
-                        .id(model.lang)
-                }
-                if model.section == .settings {
-                    SettingsPage().background(Color(nsColor: .windowBackgroundColor))
-                        .id(model.lang)
-                }
-            }
-            .navigationTitle(title)
-            .toolbar { toolbar }
+            detail
+                .navigationTitle(title)
+                .toolbar { toolbar }
         }
         .modifier(NoSidebarToggle())
         .sheet(isPresented: $model.showAdd) {
             AddSheet().environmentObject(model).environment(\.locale, model.lang.locale)
         }
         .onChange(of: columns) { _ in columns = .all }
+    }
+
+    private var detail: some View {
+        ZStack {
+            // The page stays loaded while another part is shown, so going back is instant.
+            // It reloads itself in a new language (`reloadToken`).
+            QuestionsPage(page: model.page)
+                .opacity(model.section == .questions ? 1 : 0)
+                .allowsHitTesting(model.section == .questions)
+                .accessibilityHidden(model.section != .questions)
+            if model.section == .watching {
+                WatchingView().background(Color(nsColor: .windowBackgroundColor))
+                    .id(model.lang)
+            }
+            if model.section == .settings {
+                SettingsPage().background(Color(nsColor: .windowBackgroundColor))
+                    .id(model.lang)
+            }
+        }
     }
 
     private var title: String {
@@ -84,6 +112,19 @@ struct NoSidebarToggle: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Pictures of the window (`--snapshots`) lay the sidebar beside the rest instead of in a
+/// split view, whose glass sidebar a picture leaves blank.
+private struct DrawnFlatKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var drawnFlat: Bool {
+        get { self[DrawnFlatKey.self] }
+        set { self[DrawnFlatKey.self] = newValue }
     }
 }
 

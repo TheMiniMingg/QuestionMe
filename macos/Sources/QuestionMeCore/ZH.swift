@@ -257,6 +257,7 @@ let ZH: [String: String] = [
     "Settings…": "设置…",
     "Setup did not finish.": "设置没有完成。",
     "Show QuestionMe in the menu bar": "在菜单栏显示 QuestionMe",
+    "Show {count} more": "再显示 {count} 个",
     "Show in Finder": "在访达中显示",
     "Show my questions": "查看我的问题",
     "Sign in to Mingstreet": "登录 Mingstreet",

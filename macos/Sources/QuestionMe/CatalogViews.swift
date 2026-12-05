@@ -603,40 +603,68 @@ struct RecordSheet: View {
     }
 }
 
-/// Every threshold: search, type your own value, or go back to the pack's.
+/// Every threshold: search, type your own value, or go back to the pack's. Folded under a
+/// plain button with plain stacks: a DisclosureGroup or a lazy stack inside the Settings
+/// form crashed it on macOS ("Index 0 out of bounds"). The list shows 60 rows at a time,
+/// with a button for the next 60, so every threshold can be reached.
 struct ThresholdsEditor: View {
     @EnvironmentObject var model: AppModel
     let changed: Int
     @State private var open = false
     @State private var search = ""
     @State private var onlyChanged = false
+    @State private var limit = ThresholdsEditor.page
+
+    static let page = 60
+
+    init(changed: Int, open: Bool = false) {
+        self.changed = changed
+        _open = State(initialValue: open)
+    }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $open) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { open.toggle() } label: {
                 HStack {
-                    TextField(tr("Search by check, pack or name"), text: $search)
-                    Toggle(tr("Only mine"), isOn: $onlyChanged).toggleStyle(.checkbox)
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                    Text(tr("Thresholds"))
+                    Spacer()
+                    Text(changed == 0 ? tr("all as the packs set them") : tr("{count} changed by you", ["count": String(changed)]))
+                        .foregroundStyle(.secondary)
                 }
-                if let rows = model.thresholds {
-                    let shown = rows.filter { $0.matches(search) && (!onlyChanged || $0.yours != nil) }
-                    Text(tr("{shown} of {count}", ["shown": String(shown.count), "count": String(rows.count)]))
-                        .font(.caption).foregroundStyle(.secondary)
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(shown) { row in ThresholdRow(row: row) }
-                    }
-                } else {
-                    ProgressView().controlSize(.small)
-                }
+                .contentShape(Rectangle())
             }
-            .padding(.leading, 12)
-            .task { if model.thresholds == nil { await model.loadThresholds() } }
-        } label: {
-            HStack {
-                Text(tr("Thresholds"))
-                Spacer()
-                Text(changed == 0 ? tr("all as the packs set them") : tr("{count} changed by you", ["count": String(changed)]))
-                    .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            if open {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        TextField(tr("Search by check, pack or name"), text: $search)
+                        Toggle(tr("Only mine"), isOn: $onlyChanged).toggleStyle(.checkbox)
+                    }
+                    if let rows = model.thresholds {
+                        let shown = rows.filter { $0.matches(search) && (!onlyChanged || $0.yours != nil) }
+                        Text(tr("{shown} of {count}", ["shown": String(shown.count), "count": String(rows.count)]))
+                            .font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(shown.prefix(limit)) { row in ThresholdRow(row: row) }
+                        }
+                        if shown.count > limit {
+                            Button(tr("Show {count} more", ["count": String(min(Self.page, shown.count - limit))])) {
+                                limit += Self.page
+                            }
+                            .buttonStyle(.link)
+                        }
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .padding(.leading, 20)
+                .onChange(of: search) { _ in limit = Self.page }
+                .onChange(of: onlyChanged) { _ in limit = Self.page }
+                .task { if model.thresholds == nil { await model.loadThresholds() } }
             }
         }
     }
