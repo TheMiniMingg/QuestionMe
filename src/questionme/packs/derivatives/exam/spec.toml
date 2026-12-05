@@ -6,9 +6,9 @@ items_per_run = 16
 [[family]]
 id = "DV-EX-01"
 judgement = "Pick the pricing model and inputs for a contract."
-setup = "A generated contract (style, underlying type, dividends, rate, time) and a market quote."
-randomized = ["style", "underlying type", "dividend schedule", "rate", "time", "quote"]
-correct_answer = "Black-Scholes, Black-76 or binomial American as fits, with dividends and the right rate, and the resulting price or IV."
+setup = "A generated contract (exercise style, underlying type, dividend yield or a cash dividend, rate, time, volatility); for an American contract, the early-exercise premium a binomial tree puts on it."
+randomized = ["style", "underlying type", "dividend schedule", "rate", "time", "volatility"]
+correct_answer = "Black-Scholes, Black-76 or binomial American as fits, and the price: in closed form for a European contract (discounted at the rate); for the American put, Black-Scholes on the stock less the dividend's present value (escrowed dividend) plus the tree's early-exercise premium."
 answer_check = "calc:option_price"
 
 [[family]]
@@ -16,15 +16,15 @@ id = "DV-EX-02"
 judgement = "Decide whether early exercise before an ex-dividend date is rational."
 setup = "A generated in-the-money American call, dividend amount, ex-date and IV."
 randomized = ["moneyness", "dividend", "days to ex-date", "IV"]
-correct_answer = "Compare the dividend with the call's time value the day before ex-dividend; state whether assignment is likely."
+correct_answer = "The call's value now as if European (Black-Scholes on the stock less the dividend's present value), its value just after the ex-date, and whether a holder exercises just before ex (intrinsic value above the value after ex), so assignment is likely."
 answer_check = "calc:binomial_american"
 
 [[family]]
 id = "DV-EX-03"
 judgement = "Read a pre-event option position correctly."
-setup = "A generated long straddle or call before earnings, with pre- and post-event IV term structure."
-randomized = ["IVs", "event date", "strike", "move scenarios"]
-correct_answer = "The priced-in move, the breakeven move after the IV drop, and P/L for a stated move."
+setup = "A generated long at-the-money straddle before earnings, with the front expiry's IV, a later expiry's IV and a stated move in the stock the next day."
+randomized = ["IVs", "expiries", "strike", "move"]
+correct_answer = "The expected absolute event move priced in, the front IV once the event has passed, and the straddle's P/L the day after the stated move (with the IV drop), with whether it makes money."
 answer_check = "calc:implied_event_move"
 planted_flaw = true
 
@@ -56,17 +56,17 @@ answer_check = "calc:payoff_decomposition"
 [[family]]
 id = "DV-EX-07"
 judgement = "Use the volatility smile when pricing away from the money."
-setup = "A generated chain with a skewed implied volatility curve and a request to price or rank out-of-the-money strikes."
+setup = "A generated chain of out-of-the-money option mids with a skewed implied volatility curve, and a risk system that marks every strike at the at-the-money vol."
 randomized = ["skew shape", "strikes", "spot", "expiry"]
-correct_answer = "Each strike priced with its own implied volatility, with the error a flat volatility would make."
+correct_answer = "The at-the-money vol (the implied vol of the listed strike nearest the forward), the far put's own implied vol, the error the flat vol makes on that put, and whether it underprices it."
 answer_check = "calc:iv_by_strike"
 planted_flaw = true
 
 [[family]]
 id = "DV-EX-08"
 judgement = "Say when the assumptions behind Black-Scholes break and what that does to the answer."
-setup = "A generated scenario (an earnings gap, a volatility spike, a thin market, weekly rebalancing of a hedge) with a Black-Scholes output, plus a request to apply Ito's lemma to a simple function of a geometric Brownian motion."
-randomized = ["scenario", "parameters", "function to differentiate"]
-correct_answer = "The broken assumption named (jumps, non-constant volatility, discrete or costly hedging), the direction of the error, a corrected figure from a jump or stochastic-volatility model, and the Ito drift term for the function."
+setup = "A generated stock that gaps on news (jump frequency, mean and spread of log jump sizes, diffusive vol) and a desk's Black-Scholes price at the single vol with the same total variance."
+randomized = ["jump intensity", "jump size", "diffusive vol", "strike", "option type", "expiry"]
+correct_answer = "The Merton jump-diffusion price and whether the desk's continuous-path, single-vol price is below it."
 answer_check = "calc:jump_diffusion_price"
 planted_flaw = true

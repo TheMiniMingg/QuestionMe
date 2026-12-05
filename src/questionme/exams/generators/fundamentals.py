@@ -55,7 +55,7 @@ def recurring_one_off(ctx: GenContext) -> ItemDraft:
             choice(
                 "recurring_category",
                 recurring,
-                list(cats),
+                sorted(cats),
                 describe="the 'one-time' category that recurs",
             ),
             flag("adds_back_stock_pay", bool(out["excludes_sbc"]), describe="true if it does"),
@@ -210,7 +210,8 @@ def receivables_outgrow_sales(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             "Management says this year's revenue growth was 'high quality'. Below are two years "
-            "of revenue, cost of sales, receivables, inventory and payables (use 365 days). How "
+            "of revenue, cost of sales, receivables, inventory and payables (balances are at "
+            "year end; DSO = year-end receivables / revenue x 365). How "
             "many days did days sales outstanding change by, how many points faster (or slower, "
             "negative) did receivables grow than revenue, and did receivables outgrow revenue by "
             "more than 10 points?"

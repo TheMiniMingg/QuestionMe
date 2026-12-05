@@ -77,10 +77,19 @@ def same_bet_across_engines(ctx: GenContext) -> ItemDraft:
 def leveraged_etf_hold(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     lev = rng.choice([2, 3, -1, -2, -3])
-    n = rng.randint(10, 40)
-    r = returns_path(rng, n, rng.uniform(0.01, 0.03), rng.uniform(-0.002, 0.002), places=4)
+    # 10-20 days: a product of that many daily factors is hand work.
+    n = rng.randint(10, 20)
+    r = returns_path(rng, n, rng.uniform(0.012, 0.03), rng.uniform(-0.002, 0.002), places=4)
     out = ctx.calc("portfolio.leveraged_etf_decay", {"underlying_returns": r, "leverage": lev})
-    require(out["fund_return"] > -1, "fund not wiped out")
+    fund = float(out["fund_return"])
+    require(fund > -1, "fund not wiped out")
+    # The fund must miss or beat leverage x the index by twice fund_return's tolerance
+    # (2% relative, 0.002 absolute): then leverage x the index fails that key, and a fund
+    # return inside its tolerance cannot flip the below-expectation call.
+    require(
+        abs(float(out["decay_vs_target"])) > max(0.04 * abs(fund), 0.004),
+        "fund too close to leverage x index",
+    )
     return ItemDraft(
         prompt=(
             f"A trader holds a daily-reset {lev}x exchange-traded fund for {n} trading days, "
@@ -154,16 +163,31 @@ def risk_not_capital(ctx: GenContext) -> ItemDraft:
 @generator("PR-EX-04")
 def drawdown_limit(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    n = rng.randint(120, 220)
+    n = rng.randint(60, 120)
     r = returns_path(rng, n, rng.uniform(0.006, 0.015), 0.0006)
-    start = rng.randint(20, n - 40)
-    for i in range(start, start + rng.randint(10, 35)):
+    start = rng.randint(10, n // 2 - 5)
+    end = start + rng.randint(8, 25)
+    for i in range(start, end):
         r[i] = round(r[i] - rng.uniform(0.002, 0.012), 5)
+    # Mostly the account recovers to new highs after the slump, so the overall high comes
+    # after the low and (highest - lowest) / highest is not the drawdown: the order of the
+    # peak and the trough matters.
+    recovers = rng.random() < 0.75
+    if recovers:
+        for i in range(end, n):
+            r[i] = round(r[i] + rng.uniform(0.002, 0.006), 5)
     equity = equity_curve(r)
-    limit = round(rng.uniform(0.08, 0.3), 2)
     out = ctx.calc("risk.drawdown", {"values": equity, "kind": "equity"})
     dd = out["max_drawdown"]
+    # A limit below the drawdown about half the time, so the stop triggers in about half
+    # the items.
+    hit = rng.random() < 0.5
+    limit = round(float(dd) * (rng.uniform(0.55, 0.9) if hit else rng.uniform(1.1, 1.8)), 2)
+    require(0.04 <= limit <= 0.4, "limit out of range")
     require(abs(dd - limit) > 0.01, "not on the boundary")
+    if recovers:
+        hi, lo = max(equity), min(equity)
+        require(abs((hi - lo) / hi - float(dd)) > 0.1 * float(dd), "order-blind range matches")
     return ItemDraft(
         prompt=(
             f"A strategy will stop trading if it ever falls {limit:.0%} below its peak. Replay "
@@ -189,7 +213,10 @@ def kelly_uncertain_edge(ctx: GenContext) -> ItemDraft:
     b = round(rng.uniform(0.8, 2.5), 2)
     p = round(rng.uniform(0.42, 0.66), 3)
     require(p * b - (1 - p) > 0.03, "has an edge at the point estimate")
-    lower = round(p - rng.uniform(0.03, 0.15), 3)
+    # Bounds 0.05-0.22 below the estimate (a test of roughly 15-300 trades): with 0.03-0.15
+    # the edge survived at the bound in four items of five, so "yes" was a safe guess; now
+    # about three in five.
+    lower = round(p - rng.uniform(0.05, 0.22), 3)
     out = ctx.calc(
         "optimize.kelly_fraction",
         {

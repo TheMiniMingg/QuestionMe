@@ -10,7 +10,7 @@ tests use :class:`~questionme.models.mock.MockProvider`.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from questionme.exams.framework import PackExam, answer_schema, grade_answer
@@ -47,11 +47,30 @@ class ExamRun:
 
 class ExamRunAborted(RuntimeError):
     """The run stopped part-way. ``cost_records`` holds a record for every call already
-    made, so spend that really happened is still recorded."""
+    made, so spend that really happened is still recorded, and ``answers`` every answer
+    already paid for (with ``versions``, the model versions that gave them), so the run can
+    be resumed with the same seed instead of asked again."""
 
-    def __init__(self, message: str, cost_records: list[CostRecord]) -> None:
+    def __init__(
+        self,
+        message: str,
+        cost_records: list[CostRecord],
+        answers: Sequence[ExamAnswer] = (),
+        versions: Iterable[str] = (),
+        *,
+        version_changed: bool = False,
+    ) -> None:
         super().__init__(message)
         self.cost_records = cost_records
+        self.answers = list(answers)
+        self.versions = sorted(set(versions))
+        self.version_changed = version_changed
+        """True when a resumed run's model now answers as another version: the kept answers
+        can never join this run, so the exam has to start again."""
+
+
+class _VersionChangedError(RuntimeError):
+    pass
 
 
 def _check_held_out(exam: PackExam, items: Sequence[ExamItem]) -> None:
@@ -69,20 +88,47 @@ def _check_held_out(exam: PackExam, items: Sequence[ExamItem]) -> None:
                 raise ValueError(f"held-out item {item.id!r}: answer {name!r} is malformed")
 
 
-def parse_answer(text: str) -> dict[str, object] | None:
-    """The JSON object in a reply (allowing a fenced block or surrounding prose)."""
+def _no_constant(name: str) -> object:
+    # NaN and Infinity are not JSON, and never a gradable answer.
+    raise ValueError(f"{name} is not a JSON number")
+
+
+def _loads(s: str) -> object:
+    return json.loads(s, parse_constant=_no_constant)
+
+
+def parse_answer(text: str, keys: Iterable[str] = ()) -> dict[str, object] | None:
+    """The JSON object in a reply (allowing a fenced block or surrounding prose).
+
+    The whole reply is tried first. Otherwise every top-level JSON object in the text is
+    read, and the answer is the last one holding any of ``keys`` (the answer's names), or
+    the last one when none does: a model that corrects itself ends with its final answer,
+    and a data object it echoes earlier is not mistaken for the answer."""
     s = text.strip()
-    if s.startswith("```"):
-        s = s.strip("`")
-        s = s.split("\n", 1)[1] if "\n" in s else s
-    start, end = s.find("{"), s.rfind("}")
-    if start < 0 or end <= start:
-        return None
     try:
-        value = json.loads(s[start : end + 1])
+        whole = _loads(s)
     except (ValueError, RecursionError):  # JSONDecodeError, int-digit limit, deep nesting
-        return None
-    return value if isinstance(value, dict) else None
+        whole = None
+    if isinstance(whole, dict):
+        return whole
+    decoder = json.JSONDecoder(parse_constant=_no_constant)
+    found: list[dict[str, object]] = []
+    start = s.find("{")
+    while start >= 0:
+        try:
+            value, end = decoder.raw_decode(s, start)
+        except (ValueError, RecursionError):
+            value, end = None, start + 1
+        if isinstance(value, dict):
+            found.append(value)
+            start = s.find("{", end)  # past this object: its inner objects are not answers
+        else:
+            start = s.find("{", start + 1)
+    wanted = set(keys)
+    with_keys = [v for v in found if wanted & set(v)]
+    if with_keys:
+        return with_keys[-1]
+    return found[-1] if found else None
 
 
 async def run_exam(
@@ -94,6 +140,9 @@ async def run_exam(
     n: int | None = None,
     items: Sequence[ExamItem] | None = None,
     max_tokens: int = EXAM_MAX_TOKENS,
+    resume: Sequence[ExamAnswer] = (),
+    resume_versions: Iterable[str] = (),
+    on_answer: Callable[[list[ExamAnswer], list[str]], None] | None = None,
 ) -> ExamRun:
     """Generate (or take) items, ask the model, grade, and build the ExamResult, which keeps
     every answer and its grade (so the run can be re-graded from its seed).
@@ -104,6 +153,13 @@ async def run_exam(
     shorter than the exam's ``items_per_run`` is recorded but cannot pass. The result
     records the exam's fingerprint, so it stops counting once the exam changes
     (:mod:`questionme.exams.standing`).
+
+    ``resume`` holds the answers an aborted run of the same exam, seed and length already
+    paid for (:attr:`ExamRunAborted.answers`), with the model versions that gave them in
+    ``resume_versions``. They are re-graded against the regenerated items and not asked
+    again; they must be the first items of the run, in order. ``on_answer`` is called with
+    every answer so far (and the model versions) after each new one, so a caller can keep
+    them on disk in case the run is stopped (:mod:`questionme.exams.partial`).
     """
     held_out = items is not None
     if items is not None:
@@ -114,9 +170,17 @@ async def run_exam(
     grades: list[ExamGrade] = []
     answers: list[ExamAnswer] = []
     costs: list[CostRecord] = []
-    versions: set[str] = set()
+    versions: set[str] = set(resume_versions)
+    kept_versions = frozenset(versions)
+    if len(resume) > len(batch) or any(
+        a.item_id != item.id for a, item in zip(resume, batch, strict=False)
+    ):
+        raise ValueError("the answers to resume are not the first items of this run")
+    for kept, item in zip(resume, batch, strict=False):
+        grades.append(grade_answer(item, kept.answer))
+        answers.append(kept.model_copy(update={"correct": grades[-1].correct}))
     try:
-        for item in batch:
+        for item in batch[len(resume) :]:
             request = ModelRequest(
                 model=model,
                 purpose="exam",
@@ -129,6 +193,12 @@ async def run_exam(
             response = await provider.complete(request)
             versions.add(response.model)
             costs.append(cost_record_for(provider, request, response))
+            if kept_versions and response.model not in kept_versions:
+                # Stop at once rather than pay for the rest of a run that cannot count.
+                raise _VersionChangedError(
+                    f"{model} now answers as {response.model}, not {sorted(kept_versions)[0]} "
+                    "as when the kept answers were given"
+                )
             if response.stop_reason in TRUNCATED and response.parsed is None:
                 # Thinking counts against max_tokens: one more try with room to finish, so a
                 # long think is not graded as a wrong answer.
@@ -137,7 +207,7 @@ async def run_exam(
                 versions.add(response.model)
                 costs.append(cost_record_for(provider, request, response))
             parsed = response.parsed
-            answer = parsed if parsed is not None else parse_answer(response.text)
+            answer = parsed if parsed is not None else parse_answer(response.text, item.expected)
             grade = grade_answer(item, answer)
             grades.append(grade)
             answers.append(
@@ -151,11 +221,19 @@ async def run_exam(
                     ),
                     correct=grade.correct,
                     text=None if isinstance(answer, dict) else (response.text or "")[:1000],
+                    stop_reason=(response.stop_reason or "")[:100] or None,
                 )
             )
+            if on_answer is not None:
+                on_answer(list(answers), sorted(versions))
+    except _VersionChangedError as exc:
+        raise ExamRunAborted(str(exc), costs, versions=versions, version_changed=True) from exc
     except Exception as exc:
-        raise ExamRunAborted(f"exam run stopped after {len(costs)} calls: {exc}", costs) from exc
+        raise ExamRunAborted(
+            f"exam run stopped after {len(costs)} calls: {exc}", costs, answers, versions
+        ) from exc
     if len(versions) != 1:
+        # Never resumable: a pass must belong to one exact model version.
         raise ExamRunAborted(f"exam answered by several model versions: {sorted(versions)}", costs)
     correct = sum(g.correct for g in grades)
     total = len(grades)

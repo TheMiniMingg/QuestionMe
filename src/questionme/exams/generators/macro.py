@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from questionme.exams import GenContext, ItemDraft, flag, generator, number, pick
 from questionme.exams.framework import ExamGenerationError
+from questionme.exams.generators._common import require
 
 
 def _month_label(start_year: int, k: int) -> str:
@@ -85,7 +86,9 @@ def vintages(ctx: GenContext) -> ItemDraft:
 @generator("MA-EX-02")
 def surprise(ctx: GenContext) -> ItemDraft:
     scale = ctx.rng.choice([1, 10, 50])
-    hist = [round(ctx.rng.gauss(0, scale), 1) for _ in range(ctx.rng.randint(24, 48))]
+    # A short history (12 to 20 values) keeps the standard deviation a hand calculation, and
+    # its sample and population versions apart by more than the 2% tolerance.
+    hist = [round(ctx.rng.gauss(0, scale), 1) for _ in range(ctx.rng.randint(12, 20))]
     consensus = round(ctx.rng.uniform(1, 5) * scale * 10, 1)
     actual = round(consensus + ctx.rng.gauss(0, 1.3 * scale), 1)
     revisions = [round(ctx.rng.gauss(0, scale), 1) for _ in range(2)]
@@ -98,6 +101,16 @@ def surprise(ctx: GenContext) -> ItemDraft:
             "surprise_history": hist,
         },
     )
+    # Every input has one decimal, so the two sizes differ by 0.1 or more unless they tie;
+    # a tie ("larger in size" is false) can come out either way in floating point.
+    require(
+        abs(abs(float(out["net_prior_revision"])) - abs(float(out["headline_surprise"]))) > 0.05,
+        "net revision and surprise the same size",
+    )
+    # Dividing by the population standard deviation moves the answer by 2.6% or more with at
+    # most 20 values: outside the 1% tolerance, and outside the absolute one once the
+    # standardised surprise is at least 0.1 in size.
+    require(abs(float(out["standardized_surprise"])) > 0.1, "a surprise worth standardising")
     return ItemDraft(
         prompt=(
             f"A monthly release came in at {actual} against a consensus of {consensus}. The "
@@ -117,8 +130,8 @@ def surprise(ctx: GenContext) -> ItemDraft:
             number(
                 "standardized_surprise",
                 out["standardized_surprise"],
-                rel_tol=0.02,
-                abs_tol=0.01,
+                rel_tol=0.01,
+                abs_tol=0.002,
                 describe="surprise over the standard deviation of past ones",
             ),
             number(
@@ -148,12 +161,17 @@ def net_liquidity(ctx: GenContext) -> ItemDraft:
         "other_liabilities": round(ctx.rng.uniform(100, 400)),
         "asset_change": round(-ctx.rng.uniform(0, 600)),
         "tga_change": round(ctx.rng.uniform(-200, 300)),
-        "reverse_repo_change": round(ctx.rng.uniform(-300, 100)),
-        "currency_change": round(ctx.rng.uniform(0, 60)),
     }
+    # The reverse repo balance cannot go below zero: a larger planned drain would leave a
+    # solver who floors it at zero with a different projection.
+    rrp = inputs["reverse_repo"]
+    inputs["reverse_repo_change"] = round(ctx.rng.uniform(-min(300, rrp), 100))
+    inputs["currency_change"] = round(ctx.rng.uniform(0, 60))
     out = ctx.calc("macro.net_liquidity", inputs)
     if float(out["reserves_now"]) <= 0:
         raise ExamGenerationError("negative reserves; draw again")
+    # Reserves cannot go negative either; keep the projection clearly above zero.
+    require(float(out["reserves_projected"]) > 100, "reserves stay positive")
     return ItemDraft(
         prompt=(
             "Using the central bank balance sheet identity, reserves = total assets - "
@@ -191,8 +209,16 @@ def lead_times(ctx: GenContext) -> ItemDraft:
         events.append(ev)
         lead_days = round(ctx.rng.uniform(5, 24) * 30.4)
         signals.append(ev - timedelta(days=lead_days))
-    # A false signal well after the last event, with no event following it.
-    signals.append(date(year + ctx.rng.randint(4, 6), ctx.rng.randint(1, 12), 1))
+    # One or two false signals, so the answer is not always "the last date". One kind comes
+    # well after the last event, with no event following it. The other comes 3 to 18 months
+    # after an earlier event: events are at least 61 months apart, so the next event is 43 or
+    # more months away, well past the 36-month window (and before that event's own signal).
+    kinds = ctx.rng.choice([("late",), ("early",), ("late", "early")])
+    if "late" in kinds:
+        signals.append(date(year + ctx.rng.randint(4, 6), ctx.rng.randint(1, 12), 1))
+    if "early" in kinds:
+        after = events[ctx.rng.randrange(len(events) - 1)]
+        signals.append(after + timedelta(days=round(ctx.rng.uniform(3, 18) * 30.4)))
     signals = sorted({date(s.year, s.month, 1) for s in signals})
     out = ctx.calc(
         "macro.signal_lead_times",
@@ -204,6 +230,12 @@ def lead_times(ctx: GenContext) -> ItemDraft:
     )
     if not out["leads"]:
         raise ExamGenerationError("no matched signals; draw again")
+    # Every lead is well inside the window and every false signal well outside it.
+    month = 365.25 / 12
+    for s in signals:
+        nxt = [e for e in events if e >= s]
+        lead = (nxt[0] - s).days / month if nxt else math.inf
+        require(lead <= 30 or lead >= 42, "a signal near the 36-month cut-off")
     opts = [s.isoformat() for s in signals]
     false = [str(d) for d in out["false_signals"]]
     return ItemDraft(
@@ -228,7 +260,8 @@ def lead_times(ctx: GenContext) -> ItemDraft:
 @generator("MA-EX-05")
 def futures_path(ctx: GenContext) -> ItemDraft:
     r0 = round(ctx.rng.uniform(0.5, 5.5) * 4) / 400  # on a 25bp grid
-    move = ctx.rng.choice([-0.0025, 0.0, 0.0025])
+    # Mostly a priced hike or cut; a no-change meeting (every key trivial) only now and then.
+    move = 0.0 if ctx.rng.random() < 0.1 else ctx.rng.choice([-0.0025, 0.0025])
     prob = ctx.rng.uniform(0.15, 0.95)
     days = ctx.rng.choice([28, 30, 31])
     day = ctx.rng.randint(5, days - 8)
@@ -283,13 +316,26 @@ def base_effect(ctx: GenContext) -> ItemDraft:
     monthly = ctx.rng.uniform(0.001, 0.004)
     levels = [100.0]
     planted = ctx.rng.random() < 0.65
-    spike_at = 13  # the month that drops out of the latest annual rate
+    # levels[k] / levels[k - 1] is month k's change. The latest annual rate is
+    # levels[24] / levels[12] and the one before it levels[23] / levels[11], so the month
+    # dropping out of the window is month 12 (levels[12] / levels[11]).
+    spike_at = 12
     for k in range(1, 25):
         step = monthly + ctx.rng.gauss(0, 0.001)
         if planted and k == spike_at:
             step += ctx.rng.uniform(0.008, 0.02)
+        if not planted and k == 24:
+            # No base effect: the annual rate falls because prices fell this month.
+            step = -ctx.rng.uniform(0.002, 0.006)
         levels.append(round(levels[-1] * math.exp(step), 3))
     out = ctx.calc("macro.base_effects", {"index_levels": levels})
+    share = float(out["base_effect_share"])
+    # The note's premise: the annual rate did fall this month.
+    require(
+        float(out["previous_yoy"]) - float(out["latest_yoy"]) > 0.0005,
+        "the annual rate fell",
+    )
+    require(abs(share - 0.5) > 0.03, "clearly mostly one month or the other")
     return ItemDraft(
         prompt=(
             "Below are 25 months of a price index, oldest first. A note says the drop in the "
@@ -336,8 +382,9 @@ def base_effect(ctx: GenContext) -> ItemDraft:
             ),
             flag(
                 "mostly_base_effect",
-                bool(out["base_effect_share"] > 0.5),
-                describe="true if most of the move comes from the month dropping out",
+                share > 0.5,
+                describe="true if base_effect_share is above 0.5 (most of the move comes "
+                "from the month dropping out)",
             ),
         ],
     )
@@ -365,6 +412,11 @@ def seasonal(ctx: GenContext) -> ItemDraft:
     vals = [round(100 * v, 2) for v in vals]
     out = ctx.calc("macro.seasonal_check", {"values": vals, "first_month": first_month})
     latest = MONTHS[int(out["latest_month"]) - 1]
+    seasonal_share = out["seasonal_share_of_change"]
+    require(
+        seasonal_share is not None and abs(float(seasonal_share) - 0.5) > 0.04,
+        "clearly more or less than half the change",
+    )
     # A negative share is a seasonal move against the change: it explains none of it.
     explained = bool((out["seasonal_share_of_change"] or 0) > 0.5)
     return ItemDraft(
@@ -452,10 +504,11 @@ def taylor(ctx: GenContext) -> ItemDraft:
     infl = round(ctx.rng.uniform(0.0, 0.07), 4)
     gap = round(ctx.rng.uniform(-0.04, 0.03), 4)
     r_lo = round(ctx.rng.uniform(-0.005, 0.01), 4)
-    r_hi = round(r_lo + ctx.rng.uniform(0.001, 0.008), 4)
+    # Ranges sized so the prescription's spread lands above 50bp in about half the items.
+    r_hi = round(r_lo + ctx.rng.uniform(0.001, 0.005), 4)
     r_mid = round((r_lo + r_hi) / 2, 4)
-    g_lo = round(gap - ctx.rng.uniform(0.0005, 0.004), 4)
-    g_hi = round(gap + ctx.rng.uniform(0.0005, 0.004), 4)
+    g_lo = round(gap - ctx.rng.uniform(0.0005, 0.0023), 4)
+    g_hi = round(gap + ctx.rng.uniform(0.0005, 0.0023), 4)
     wg = ctx.rng.choice([0.5, 1.0])
     inputs = {
         "inflation": infl,
@@ -468,6 +521,10 @@ def taylor(ctx: GenContext) -> ItemDraft:
         "output_gap_range": [g_lo, g_hi],
     }
     out = ctx.calc("macro.taylor_rule", inputs)
+    # Inputs have four decimals, so the range sits on a 0.5bp grid and can land exactly on
+    # 50bp, where floating point decides "more than 50bp" either way. Keep 48.5bp or less, or
+    # 51.5bp or more (1.25 sits between grid points, so rounding cannot move the cut).
+    require(abs(float(out["prescription_range_bp"]) - 50) > 1.25, "range clearly off 50bp")
     rule = "Taylor (1993)" if wg == 0.5 else "balanced-approach"
     return ItemDraft(
         prompt=(

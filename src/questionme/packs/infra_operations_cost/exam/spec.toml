@@ -5,8 +5,8 @@ items_per_run = 10
 [[family]]
 id = "IO-EX-01"
 judgement = "Replay a UTC schedule against the market close."
-setup = "A generated job time in UTC, a year of dates and the exchange holidays, with a note that says the job always runs after the close."
-randomized = ["run time", "year", "data delay"]
+setup = "A generated job time in UTC, a range of 2026 dates that spans a daylight-saving change, a data delay and the exchange holidays, with a note that says the job always runs after the data is ready."
+randomized = ["run time", "date range", "data delay"]
 correct_answer = "Runs before the data is ready and runs on closed days."
 answer_check = "calc:schedule_audit"
 planted_flaw = true
@@ -14,7 +14,7 @@ planted_flaw = true
 [[family]]
 id = "IO-EX-02"
 judgement = "Size retry amplification across layers."
-setup = "Generated failure rate, retries per layer, layers and call rate."
+setup = "Generated failure rate, retries per layer, layers and call rate; every call fails independently."
 randomized = ["failure rate", "retries", "layers", "rate"]
 correct_answer = "Expected and worst-case load multipliers and the call rate at the bottom."
 answer_check = "calc:retry_amplification"
@@ -33,7 +33,7 @@ id = "IO-EX-04"
 judgement = "Project costs that grow at different rates."
 setup = "Generated cost items with monthly growth and a budget."
 randomized = ["items", "costs", "growth", "budget"]
-correct_answer = "The first month over budget, the final month's cost and the largest item."
+correct_answer = "The first month over budget, the final month's total cost and the largest item in that month."
 answer_check = "calc:cost_projection"
 
 [[family]]

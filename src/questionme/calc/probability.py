@@ -307,14 +307,18 @@ def power_analysis(inputs: PowerInput) -> PowerOutput:
         )
 
     pw = power_at(i.effect_size) if i.effect_size is not None else None
-    mde_std = _scalar(
-        eng.solve_power(
-            effect_size=None,
-            **{nk: i.n},
-            alpha=i.alpha,
-            power=i.target_power,
-            alternative=alt,
-            **kw,
+    # The solver can land on the mirror (negative) root of a two-sided test; the smallest
+    # detectable effect is a size, so report its magnitude.
+    mde_std = abs(
+        _scalar(
+            eng.solve_power(
+                effect_size=None,
+                **{nk: i.n},
+                alpha=i.alpha,
+                power=i.target_power,
+                alternative=alt,
+                **kw,
+            )
         )
     )
     if i.test == "proportion":

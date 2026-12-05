@@ -794,9 +794,10 @@ MESSAGES: dict[str, str] = {
         "能力测验已经在运行。`questionme exams` 会在每项测验完成时显示结果；"
         "`questionme exams stop` 可以停止它们。"
     ),
-    "Stopped. Exams that finished keep their results; `questionme exams run` takes the rest "
-    "later. Spent {cost}.": (
-        "已停止。已完成的测验保留结果；之后用 `questionme exams run` 完成其余的。已花费 {cost}。"
+    "Stopped. Exams that finished keep their results and the one at work keeps the answers "
+    "it paid for; `questionme exams run` takes the rest later. Spent {cost}.": (
+        "已停止。已完成的测验保留结果，进行中的测验保留已付费的回答；之后用 "
+        "`questionme exams run` 完成其余的。已花费 {cost}。"
     ),
     "No exams are running.": "没有正在运行的能力测验。",
     "The exams are running, but from a QuestionMe too old to be stopped this way. Press "
@@ -1963,6 +1964,27 @@ MESSAGES: dict[str, str] = {
     ),
     " Each exam's cost is shown as it finishes.": "每项测验完成时会显示它的花费。",
     "stopped: {error}. Cost {cost}": "已停止：{error}。花费 {cost}",
+    "resuming a stopped run (seed {seed}): {count} answer(s) already paid for are kept": (
+        "接着上次停下的测验继续（随机种子 {seed}）：已付费的 {count} 个回答会保留"
+    ),
+    "the model now answers as another version than the kept answers did, so they no longer "
+    "count and this exam starts again": (
+        "模型现在以另一个版本作答，与保留的回答不同，所以这些回答不再计入，这场测验重新开始"
+    ),
+    "Could not keep the answers so far ({error}); the run goes on.": (
+        "无法保存目前的回答（{error}）；测验继续进行。"
+    ),
+    "{count} answer(s) kept: the next `questionme exams run` resumes this exam instead of "
+    "asking them again.": (
+        "已保留 {count} 个回答：下次运行 `questionme exams run` 会接着这场测验继续，不会重新提问。"
+    ),
+    "{count} answer(s) from stopped runs are kept and not asked again.": (
+        "之前停下的测验中有 {count} 个回答已保留，不会再问一遍。"
+    ),
+    "The cost is not known: QuestionMe has no prices for this model. Check the provider's "
+    "prices before you start.": (
+        "费用未知：QuestionMe 没有这个模型的价格。开始前请先查看服务商的价格。"
+    ),
     "{result}. Cost {cost}. {topic}": "{result}。花费 {cost}。{topic}",
     "Spent {cost}. Seed {seed}. Reviews inspect the topics marked on.": (
         "共花费 {cost}。随机种子 {seed}。评审会检查标为开启的领域。"
@@ -3593,11 +3615,19 @@ MESSAGES: dict[str, str] = {
         "{public}"
     ),
     "To ship a file, add it to src/questionme/exams/published_runs/ (and the signer to "
-    "TRUSTED_SIGNERS, once), then run `questionme exams verify` (docs/exams.md).": (
+    "TRUSTED_SIGNERS, once) and its report folder to docs/exam-results/, then run "
+    "`questionme exams verify` (docs/exams.md).": (
         "要随 QuestionMe 发布文件，把它放进 src/questionme/exams/published_runs/"
-        "（第一次还要把签名者加入 TRUSTED_SIGNERS），然后运行 `questionme exams verify`"
-        "（见 docs/exams.md）。"
+        "（第一次还要把签名者加入 TRUSTED_SIGNERS），把它的报告文件夹放进 docs/exam-results/，"
+        "然后运行 `questionme exams verify`（见 docs/exams.md）。"
     ),
+    "{model}: no run on the current exams to report on yet (`questionme exams run`).": (
+        "{model}：当前的能力测验还没有可以报告的记录（`questionme exams run`）。"
+    ),
+    "{model}: wrote a report of {runs} run(s) to {path}": (
+        "{model}：已把 {runs} 次测验的报告写入 {path}"
+    ),
+    "A readable report of these runs: {path}": "这些测验的可读报告：{path}",
     "No published exam files ship with this QuestionMe yet.": (
         "这个版本的 QuestionMe 还没有随附已发布的能力测验文件。"
     ),

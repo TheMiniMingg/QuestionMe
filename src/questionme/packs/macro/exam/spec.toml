@@ -8,7 +8,7 @@ id = "MA-EX-01"
 judgement = "Decide whether a signal backtested on revised data survives on real-time vintages."
 setup = "A generated series with first releases and later revisions, and a threshold rule."
 randomized = ["series path", "revision sizes", "threshold"]
-correct_answer = "The revision statistics, and the dates where the signal differs between first-release and revised data."
+correct_answer = "The mean revision, the count and dates of months where the signal differs between first-release and revised data, and whether the backtest used signals not known in real time."
 answer_check = "calc:vintage_comparison"
 planted_flaw = true
 
@@ -23,32 +23,32 @@ answer_check = "calc:release_surprise"
 [[family]]
 id = "MA-EX-03"
 judgement = "Project bank reserves from the Treasury's cash plans and the Fed's balance sheet."
-setup = "Generated Fed assets, Treasury General Account, reverse repo balances and planned changes."
-randomized = ["balances", "Treasury cash target", "planned balance-sheet change (runoff or bill purchases)", "reverse repo change"]
-correct_answer = "Reserves now and at the horizon, and the change as a share of current reserves."
+setup = "Generated Fed assets, currency, Treasury General Account, reverse repo and other liabilities, with their planned changes over the next quarter (the reverse repo balance stays at or above zero)."
+randomized = ["balances", "Treasury General Account change", "planned balance-sheet runoff", "reverse repo change", "currency growth"]
+correct_answer = "Reserves now and after the planned changes, and the change as a share of current reserves."
 answer_check = "calc:net_liquidity"
 
 [[family]]
 id = "MA-EX-04"
 judgement = "Turn a recession signal's history into lead times."
-setup = "Generated signal dates and recession start dates, including a false signal."
+setup = "Generated signal dates and recession start dates, including one or two false signals: one long after the last recession, one soon after an earlier recession, or both."
 randomized = ["signal dates", "recession dates"]
-correct_answer = "Lead time for each matched signal, the minimum, median and maximum, and the false signals."
+correct_answer = "The minimum, median and maximum lead times of the matched signals, and the false signals."
 answer_check = "calc:signal_lead_times"
 
 [[family]]
 id = "MA-EX-05"
 judgement = "Read what fed funds futures price for a meeting."
-setup = "Generated futures prices for the meeting month and the month before, the meeting day and the current rate."
-randomized = ["futures prices", "meeting day", "current rate"]
+setup = "Generated futures prices for the meeting month and the month before (which gives the current rate), and the meeting day."
+randomized = ["current rate", "priced move (mostly a hike or a cut)", "probability priced", "meeting day", "days in month"]
 correct_answer = "The implied rate after the meeting, the implied change, and the implied probability of a 25bp move."
 answer_check = "calc:futures_implied_path"
 
 [[family]]
 id = "MA-EX-06"
 judgement = "Separate a base effect from current momentum."
-setup = "A generated 25-month price index with a spike a year ago."
-randomized = ["index path", "spike size and month"]
+setup = "A generated 25-month price index whose annual rate fell this month, usually because of a spike in the month dropping out of the window, and a note reading the fall as easing price pressure."
+randomized = ["index path", "spike size", "whether the fall comes from the month dropping out or the new month"]
 correct_answer = "The year-over-year rates, the share of the change from the month dropping out, and annualised three- and six-month rates."
 answer_check = "calc:base_effects"
 planted_flaw = true
@@ -75,5 +75,5 @@ id = "MA-EX-09"
 judgement = "Compute a Taylor-rule prescription and its sensitivity to inputs."
 setup = "Generated inflation, output gap, ranges of neutral-rate and output-gap estimates, and rule weights."
 randomized = ["inflation", "output gap", "neutral rate range", "weights"]
-correct_answer = "The prescription at the central inputs, and the lowest and highest across the ranges."
+correct_answer = "The prescription at the central inputs, the lowest and highest across the ranges, and whether the ranges move it by more than 50bp."
 answer_check = "calc:taylor_rule"

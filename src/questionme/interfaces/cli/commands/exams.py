@@ -307,7 +307,28 @@ def run(
         plan.append((choice, todo))
     if not plan:
         return
-    total = sum(items or p.exam().items_per_run for _, todo in plan for p in todo)
+    from questionme.exams.partial import partial_path
+
+    # Answers a stopped run already paid for are kept and not asked (or paid for) again.
+    kept = {
+        (choice.label, p.id): len(k.answers)
+        for choice, todo in plan
+        for p in todo
+        if (
+            k := resumable(
+                partial_path(data_dir(), p.id, choice.provider.value, choice.model),
+                p.exam(),
+                choice,
+                items,
+                seed,
+            )
+        )
+    }
+    total = sum(
+        (items or p.exam().items_per_run) - kept.get((choice.label, p.id), 0)
+        for choice, todo in plan
+        for p in todo
+    )
     to = (
         plan[0][0].label
         if len(plan) == 1
@@ -324,16 +345,39 @@ def run(
             model=to,
         )
     )
+    if kept:
+        typer.echo(
+            tr(
+                "{count} answer(s) from stopped runs are kept and not asked again.",
+                count=sum(kept.values()),
+            )
+        )
     estimate = exam_estimate(
         settings,
-        [(choice, sum(items or p.exam().items_per_run for p in todo)) for choice, todo in plan],
+        [
+            (
+                choice,
+                sum(
+                    (items or p.exam().items_per_run) - kept.get((choice.label, p.id), 0)
+                    for p in todo
+                ),
+            )
+            for choice, todo in plan
+        ],
     )
-    if estimate:
+    if estimate is not None:
         typer.echo(
             tr(
                 "About ${cost} at the model's prices: about 2,700 tokens written per question, "
                 "most of it the model's thinking (measured on Claude Opus 5.5).",
                 cost=dollars(estimate),
+            )
+        )
+    else:
+        typer.echo(
+            tr(
+                "The cost is not known: QuestionMe has no prices for this model. Check the "
+                "provider's prices before you start."
             )
         )
     typer.echo(_month_line(settings) + tr(" Each exam's cost is shown as it finishes."))
@@ -343,7 +387,8 @@ def run(
     inners = {
         choice.provider: _provider_or_exit(choice, settings, secret_store) for choice, _ in plan
     }
-    if not yes and not typer.confirm(tr("Start?"), default=True):
+    # Exams are paid for: starting takes a plain yes, never just Enter.
+    if not yes and not typer.confirm(tr("Start?"), default=False):
         raise typer.Exit(code=1)
     run_seed = seed if seed is not None else _random.randbelow(2**31)
     outcome = _Outcome()
@@ -368,6 +413,7 @@ def run(
                         items,
                         run_seed,
                         outcome,
+                        seed,
                     )
         except KeyboardInterrupt:
             stopped = True
@@ -375,8 +421,9 @@ def run(
         typer.echo(
             "\n"
             + tr(
-                "Stopped. Exams that finished keep their results; `questionme exams run` "
-                "takes the rest later. Spent {cost}.",
+                "Stopped. Exams that finished keep their results and the one at work keeps "
+                "the answers it paid for; `questionme exams run` takes the rest later. Spent "
+                "{cost}.",
                 cost=f"${outcome.spent:.2f}",
             )
         )
@@ -542,6 +589,83 @@ def _provider_or_exit(choice: Any, settings: Any, secret_store: Any) -> Any:
         raise typer.Exit(code=2) from exc
 
 
+def resumable(
+    path: Path, exam: Any, choice: Any, items: int | None, seed: int | None = None
+) -> Any:
+    """The kept answers of ``choice``'s stopped run of ``exam``, when they can be resumed:
+    same exam (fingerprint), same length, one model version, the items they answered still
+    the first of the run, and the seed asked for (if one was). Kept answers that cannot be
+    resumed are removed, so they are never mixed into another run."""
+    from questionme.exams.partial import clear_partial, load_partial
+    from questionme.exams.standing import exam_version
+
+    kept = load_partial(path)
+    if kept is None:
+        clear_partial(path)
+        return None
+    if seed is not None and seed != kept.seed:
+        # An explicit --seed asks for other questions: these are replaced by that run.
+        return None
+    ok = (
+        kept.pack_ref == exam.pack_ref
+        and kept.exam_version == exam_version(exam)
+        and kept.provider == choice.provider.value
+        and kept.model == choice.model
+        and (kept.items or exam.items_per_run) == (items or exam.items_per_run)
+        and len(kept.versions) <= 1
+        and len(kept.answers) > 0
+    )
+    if ok:
+        batch = exam.generate(kept.seed, items)
+        # All of them too: the run may have stopped after its last answer, before the
+        # result was stored.
+        ok = len(kept.answers) <= len(batch) and all(
+            a.item_id == it.id for a, it in zip(kept.answers, batch, strict=False)
+        )
+    if not ok:
+        clear_partial(path)
+        return None
+    return kept
+
+
+def _keep_answers(
+    path: Path,
+    exam: Any,
+    choice: Any,
+    items: int | None,
+    seed: int,
+    versions: list[str],
+    answers: list[Any],
+    prior: list[str],
+    gated: Any,
+) -> None:
+    """Write the answers paid for so far (:mod:`questionme.exams.partial`). A failed write
+    is reported, never allowed to stop a run that is being paid for."""
+    from questionme.exams.partial import PartialRun, save_partial
+    from questionme.exams.standing import exam_version
+
+    try:
+        save_partial(
+            path,
+            PartialRun(
+                pack_ref=exam.pack_ref,
+                exam_version=exam_version(exam) or "",
+                provider=choice.provider.value,
+                model=choice.model,
+                seed=seed,
+                items=items,
+                versions=versions,
+                answers=answers,
+                cost_record_ids=prior + gated.cost_record_ids,
+            ),
+        )
+    except OSError as exc:
+        typer.echo(
+            tr("Could not keep the answers so far ({error}); the run goes on.", error=exc),
+            err=True,
+        )
+
+
 def _take(
     settings: Any,
     secret_store: Any,
@@ -552,6 +676,7 @@ def _take(
     items: int | None,
     run_seed: int,
     outcome: _Outcome,
+    seed_given: int | None = None,
 ) -> None:
     """``choice`` takes ``packs``; each result is saved as it finishes."""
     from questionme.models.registry import build_client
@@ -563,7 +688,17 @@ def _take(
         started = utcnow()
         try:
             _take_each(
-                store, client, settings, choice, inner, packs, exams, items, run_seed, outcome
+                store,
+                client,
+                settings,
+                choice,
+                inner,
+                packs,
+                exams,
+                items,
+                run_seed,
+                outcome,
+                seed_given,
             )
         finally:
             # Also when stopped part way (`exams stop`, Ctrl+C): the calls made are paid for.
@@ -581,37 +716,129 @@ def _take_each(
     items: int | None,
     run_seed: int,
     outcome: _Outcome,
+    seed_given: int | None = None,
 ) -> None:
-    """The exams of :func:`_take`, one by one."""
+    """The exams of :func:`_take`, one by one. An exam this model stopped part-way before
+    resumes with its kept answers (:mod:`questionme.exams.partial`)."""
     import asyncio
 
+    from questionme.config.paths import data_dir
     from questionme.exams.framework import NO_ANSWER
+    from questionme.exams.partial import clear_partial, partial_path
     from questionme.exams.published import exam_rows, settings_endpoint
     from questionme.exams.runner import ExamRunAborted, run_exam
     from questionme.exams.standing import standing
     from questionme.schemas import utcnow
 
     for p in packs:
-        gated = _GatedProvider(client, choice.provider, inner)
         pack_started = utcnow()
-        try:
-            done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
-        except ExamRunAborted as exc:
-            outcome.failed += 1
-            spent = client.ledger.recorded_since(pack_started)
+        exam = p.exam()
+        path = partial_path(data_dir(), p.id, choice.provider.value, choice.model)
+        kept = resumable(path, exam, choice, items, seed_given)
+        if kept:
             typer.echo(
                 f"  {p.id:<24} "
-                + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
-                err=True,
+                + tr(
+                    "resuming a stopped run (seed {seed}): {count} answer(s) already paid "
+                    "for are kept",
+                    seed=kept.seed,
+                    count=len(kept.answers),
+                )
             )
+        done = None
+        while True:
+            gated = _GatedProvider(client, choice.provider, inner)
+            seed = kept.seed if kept else run_seed
+            prior = list(kept.cost_record_ids) if kept else []
+
+            def keep(
+                answers: list[Any],
+                versions: list[str],
+                *,
+                _path: Path = path,
+                _exam: Any = exam,
+                _seed: int = seed,
+                _prior: list[str] = prior,
+                _gated: Any = gated,
+            ) -> None:
+                # After every answer: a run stopped by a cap, the network or a quit
+                # keeps what it paid for, and the next run resumes from here.
+                _keep_answers(_path, _exam, choice, items, _seed, versions, answers, _prior, _gated)
+
+            try:
+                done = asyncio.run(
+                    run_exam(
+                        exam,
+                        gated,
+                        choice.model,
+                        seed=seed,
+                        n=items,
+                        resume=kept.answers if kept else (),
+                        resume_versions=kept.versions if kept else (),
+                        on_answer=keep,
+                    )
+                )
+            except ExamRunAborted as exc:
+                if exc.version_changed and kept is not None:
+                    # The kept answers came from another version of the model: they
+                    # can never count with new ones, so the exam starts again now.
+                    clear_partial(path)
+                    typer.echo(
+                        f"  {p.id:<24} "
+                        + tr(
+                            "the model now answers as another version than the kept "
+                            "answers did, so they no longer count and this exam starts "
+                            "again"
+                        ),
+                        err=True,
+                    )
+                    kept = None
+                    continue
+                outcome.failed += 1
+                spent = client.ledger.recorded_since(pack_started)
+                typer.echo(
+                    f"  {p.id:<24} "
+                    + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
+                    err=True,
+                )
+                if len(exc.versions) > 1 or not exc.answers:
+                    # Answers from two model versions can never make one run.
+                    clear_partial(path)
+                else:
+                    # Saved again: a call paid for after the last answer (a cut-off
+                    # reply whose retry was refused) is cited when the run resumes.
+                    _keep_answers(
+                        path,
+                        exam,
+                        choice,
+                        items,
+                        seed,
+                        exc.versions,
+                        exc.answers,
+                        prior,
+                        gated,
+                    )
+                    typer.echo(
+                        f"  {'':<24} "
+                        + tr(
+                            "{count} answer(s) kept: the next `questionme exams run` "
+                            "resumes this exam instead of asking them again.",
+                            count=len(exc.answers),
+                        ),
+                        err=True,
+                    )
+            break
+        if done is None:
             continue
         result = done.result.model_copy(
             update={
-                "cost_record_ids": gated.cost_record_ids,
+                "cost_record_ids": prior + gated.cost_record_ids,
                 "endpoint": settings_endpoint(settings, choice.provider.value),
             }
         )
         store.exam_results.add(result)
+        # Only once the result is stored: until then the kept answers are the record.
+        clear_partial(path)
         outcome.answered.add((choice.model, result.model))
         spent = client.ledger.recorded_since(pack_started)
         now = standing(
@@ -664,6 +891,81 @@ def _infos(built_in: dict[Any, Any]) -> dict[Any, Any]:
         )
         for d, e in built_in.items()
     }
+
+
+@app.command("report")
+def report(
+    pack: Annotated[
+        list[str] | None,
+        typer.Argument(help="Pack ids to report on (default: every exam)."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out",
+            help="Folder to write into (default: exam-reports/ in QuestionMe's data folder).",
+        ),
+    ] = None,
+) -> None:
+    """Write a readable report of each review model's exam runs: every question as asked,
+    the answer key and how close a number had to be, what the model answered, and why each
+    answer was graded right or wrong."""
+    from questionme.config.paths import data_dir
+    from questionme.exams.published import exam_rows
+    from questionme.exams.report import write_report
+    from questionme.exams.standing import current_exams
+    from questionme.review.loop import is_version_of
+    from questionme.store import Store
+
+    settings, choices = _review_models()
+    packs = _exam_packs(pack)
+    exams = current_exams(packs)
+    built = {p.domain: p.exam() for p in packs}
+    for choice in choices:
+        with Store.open() as store:
+            rows = exam_rows(store, choice.provider.value, settings)
+        runs = [
+            r
+            for p in packs
+            for r in rows
+            if r.domain == p.domain
+            and not r.held_out
+            and is_version_of(r.model, choice.model)
+            and (info := exams.get(p.domain)) is not None
+            and r.exam_version == info.version
+        ]
+        if not runs:
+            typer.echo(
+                tr(
+                    "{model}: no run on the current exams to report on yet "
+                    "(`questionme exams run`).",
+                    model=choice.label,
+                )
+            )
+            continue
+        folder = (out or data_dir() / "exam-reports") / _report_folder(choice)
+        index = write_report(
+            folder,
+            runs,
+            built,
+            packs,
+            title=f"Exam results: {choice.provider.value} {choice.model}",
+        )
+        typer.echo(
+            tr(
+                "{model}: wrote a report of {runs} run(s) to {path}",
+                model=choice.label,
+                runs=len(runs),
+                path=index,
+            )
+        )
+
+
+def _report_folder(choice: Any) -> str:
+    """A folder name for ``choice``'s report: its provider and model, safe in a path."""
+    import re
+
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", f"{choice.provider.value}--{choice.model}")
 
 
 @app.command("publish")
@@ -854,6 +1156,18 @@ def publish(
             continue
         path = out / file_name(kind_name, choice.model)
         path.write_text(text, encoding="utf-8")
+        # The same runs as pages anyone can read: docs/exam-results/ in the repository.
+        from questionme.exams.report import write_report
+        from questionme.packs.configured import exam_packs
+        from questionme.packs.loader import load_packs
+
+        index = write_report(
+            out / path.stem,
+            loaded.bundle.runs,
+            built_in,
+            exam_packs(load_packs()),
+            title=f"Exam results: {kind_name} {choice.model}",
+        )
         on = [d for d, s in standings(picked.runs, choice.model, infos).items() if s.passed]
         answers = sum(len(r.answers) for r in picked.runs)
         typer.echo(
@@ -868,6 +1182,7 @@ def publish(
                 total=len(infos),
             )
         )
+        typer.echo("  " + tr("A readable report of these runs: {path}", path=index))
         if left_text:
             typer.echo("  " + tr("Left out: {runs}.", runs=left_text))
         if made:
@@ -886,7 +1201,8 @@ def publish(
     typer.echo(
         tr(
             "To ship a file, add it to src/questionme/exams/published_runs/ (and the signer to "
-            "TRUSTED_SIGNERS, once), then run `questionme exams verify` (docs/exams.md)."
+            "TRUSTED_SIGNERS, once) and its report folder to docs/exam-results/, then run "
+            "`questionme exams verify` (docs/exams.md)."
         )
     )
 

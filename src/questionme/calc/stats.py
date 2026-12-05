@@ -914,7 +914,10 @@ def _bins(p: FloatArray, bins: int, binning: str) -> list[tuple[float, float, np
     if binning == "quantile":
         edges = np.unique(np.quantile(p, np.linspace(0, 1, bins + 1)))
     else:
-        edges = np.linspace(0, 1, bins + 1)
+        # Each edge is k/bins correctly rounded, so a forecast of exactly k/bins lands in the
+        # bin that starts there: np.linspace gives 0.6000000000000001 for the 0.6 edge, which
+        # put a forecast of exactly 0.60 in the bin below.
+        edges = np.arange(bins + 1) / bins
     out = []
     for k in range(len(edges) - 1):
         lo, hi = edges[k], edges[k + 1]

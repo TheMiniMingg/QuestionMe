@@ -5,9 +5,9 @@ items_per_run = 15
 [[family]]
 id = "MO-EX-01"
 judgement = "Find the assumption that decides the result."
-setup = "A generated option or strategy decision with several assumed inputs and their plausible ranges."
+setup = "A generated long-call decision with its entry premium, a base case and plausible ranges for the price move, holding period and volatility change."
 randomized = ["inputs", "ranges", "which input is decisive"]
-correct_answer = "The assumption whose range alone flips the decision, and the value where it flips."
+correct_answer = "The base-case P/L and every assumption whose range alone, with the others at base, can make the P/L zero or negative."
 answer_check = "calc:scenario_grid"
 planted_flaw = true
 
@@ -16,7 +16,7 @@ id = "MO-EX-02"
 judgement = "Judge whether a simulated result is reproducible."
 setup = "Generated results from several seeds of the same simulation and a decision threshold."
 randomized = ["paths", "seed spread", "threshold"]
-correct_answer = "The standard error across seeds and whether the decision is stable."
+correct_answer = "The standard deviation of the estimates across seeds and whether simulation noise could flip the decision."
 answer_check = "calc:monte_carlo_error"
 
 [[family]]
@@ -24,16 +24,16 @@ id = "MO-EX-03"
 judgement = "Find the use outside the model's range."
 setup = "Generated fitting data ranges for a model and a list of current uses with their inputs."
 randomized = ["fitted ranges", "uses", "which use is out of range"]
-correct_answer = "The out-of-range use and the input that is outside."
+correct_answer = "Every use with an input outside the fitted range."
 answer_check = "calc:extrapolation_scan"
 planted_flaw = true
 
 [[family]]
 id = "MO-EX-04"
 judgement = "Score a model's past forecasts against outcomes."
-setup = "Generated probability forecasts and outcomes for a model and a challenger."
+setup = "Calibration tables (count, mean forecast and events in each of 10 equal-width bins) for a model and a challenger forecasting the same events."
 randomized = ["forecast quality", "sample size"]
-correct_answer = "Both models' calibration and which forecasts better."
+correct_answer = "Each one's count-weighted expected calibration error and which is better calibrated."
 answer_check = "calc:calibration_table"
 
 [[family]]

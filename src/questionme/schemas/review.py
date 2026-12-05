@@ -228,6 +228,10 @@ class ExamAnswer(QMModel):
     correct: bool
     text: str | None = Field(default=None, max_length=1000)
     """The start of the reply when no answer could be read from it (to see why)."""
+    stop_reason: str | None = Field(default=None, max_length=100)
+    """Why the model stopped writing (``end_turn``, ``max_tokens`` ...), so an answer cut off
+    at the output limit is told apart from a wrong one. ``None`` on runs recorded before it
+    was kept."""
 
 
 class ExamResult(Record):

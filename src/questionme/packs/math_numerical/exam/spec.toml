@@ -6,9 +6,9 @@ items_per_run = 24
 [[family]]
 id = "MN-EX-01"
 judgement = "Decide whether a correlation matrix is usable, and repair it if not."
-setup = "A generated correlation matrix estimated pairwise from series with different gaps, some with negative eigenvalues."
-randomized = ["assets", "gaps", "true correlations"]
-correct_answer = "The smallest eigenvalue, the nearest correlation matrix and the largest entry change."
+setup = "A generated 3x3 correlation matrix estimated pairwise from series with different gaps, most with a negative eigenvalue."
+randomized = ["correlations", "whether the matrix is valid"]
+correct_answer = "The smallest eigenvalue, whether the matrix is valid, and which correlations Higham's nearest correlation matrix raises (the repair moves along the negative eigenvalue's eigenvector)."
 answer_check = "calc:nearest_correlation"
 planted_flaw = true
 
@@ -23,9 +23,9 @@ answer_check = "calc:covariance_shrinkage"
 [[family]]
 id = "MN-EX-03"
 judgement = "Solve a constrained portfolio problem and read its multipliers."
-setup = "A generated covariance matrix and expected returns with budget, long-only and position-cap constraints."
-randomized = ["covariance", "expected returns", "caps"]
-correct_answer = "The optimal weights, which constraints bind, and their shadow prices."
+setup = "A generated four-asset covariance matrix with budget, long-only and position-cap constraints on a minimum-variance portfolio."
+randomized = ["covariance", "caps"]
+correct_answer = "The optimal volatility and the smallest weight, which position limits bind, and the budget constraint's shadow price."
 answer_check = "calc:qp_portfolio"
 
 [[family]]
@@ -39,9 +39,9 @@ answer_check = "calc:hessian_analysis"
 [[family]]
 id = "MN-EX-05"
 judgement = "Size a Monte Carlo run for a required precision."
-setup = "A generated option, a pilot run and a target precision."
+setup = "A generated option, a pilot run with the standard deviations of the plain payoff, the control-variate residual and the antithetic pair average, and a target precision."
 randomized = ["option terms", "pilot standard error", "target precision"]
-correct_answer = "The paths needed, and the reduction from antithetic and control variates."
+correct_answer = "The plain paths needed, which of antithetic variates or a control variate cuts the variance more at equal numbers of simulated paths, and by what factor."
 answer_check = "calc:monte_carlo_error"
 
 [[family]]
@@ -57,7 +57,7 @@ id = "MN-EX-07"
 judgement = "Pick a bump size for finite-difference Greeks."
 setup = "A generated option with a known analytic Greek and several bump sizes, some with fresh random numbers."
 randomized = ["option terms", "bump sizes", "random number reuse"]
-correct_answer = "The error at each bump against the analytic Greek, the best bump, and the effect of common random numbers."
+correct_answer = "The analytic Greek, the bump whose estimate is closest to it, and whether the smallest bump's error is noise-dominated (fresh random numbers at each bump)."
 answer_check = "calc:finite_difference_greeks"
 planted_flaw = true
 
@@ -66,7 +66,7 @@ id = "MN-EX-08"
 judgement = "Back out implied volatilities and flag impossible inputs."
 setup = "Generated European and American option quotes across strikes, some outside their no-arbitrage bounds and some deep in-the-money European puts validly below intrinsic value."
 randomized = ["quotes", "which quotes break the bounds"]
-correct_answer = "Implied volatilities for valid quotes (including the European puts below intrinsic) and a marked failure for each quote outside its bounds."
+correct_answer = "A marked failure for each quote outside its no-arbitrage bounds, the valid European puts below intrinsic value, and the implied volatility of one valid quote."
 answer_check = "calc:implied_volatility"
 planted_flaw = true
 
@@ -83,7 +83,7 @@ id = "MN-EX-10"
 judgement = "Estimate a bond's price change for a rate shock."
 setup = "Generated bond terms and shock sizes."
 randomized = ["coupon", "maturity", "yield", "shock"]
-correct_answer = "Modified duration, convexity, the first- and second-order estimates, and the full repricing."
+correct_answer = "Modified duration, convexity ((1/P) d2P/dy2), the first- and second-order estimates, and the full repricing."
 answer_check = "calc:bond_risk"
 
 [[family]]
@@ -91,7 +91,7 @@ id = "MN-EX-11"
 judgement = "Bootstrap a zero curve and choose its interpolation."
 setup = "Generated par rates at several tenors."
 randomized = ["tenors", "par rates"]
-correct_answer = "Zero rates and forwards under two interpolation schemes, with any negative or kinked forwards named."
+correct_answer = "The 3-year zero rate, whether either interpolation scheme gives a negative 3-month forward, and the largest gap between the two schemes' forwards."
 answer_check = "calc:curve_bootstrap"
 
 [[family]]
@@ -99,15 +99,15 @@ id = "MN-EX-12"
 judgement = "Check a density implied by option prices."
 setup = "Generated call prices across strikes, some with butterfly arbitrage."
 randomized = ["strikes", "prices", "where arbitrage is planted"]
-correct_answer = "The density by Breeden-Litzenberger, its integral, and the strikes where it goes negative."
+correct_answer = "The density by Breeden-Litzenberger (with the e^(rT) factor), its integral between the outer slope midpoints, and the strikes where it goes negative."
 answer_check = "calc:implied_density"
 planted_flaw = true
 
 [[family]]
 id = "MN-EX-13"
 judgement = "Find floating-point errors in money arithmetic."
-setup = "A generated ledger and code fragment that sums and compares amounts in binary floats."
+setup = "A generated ledger of 20-50 amounts summed in binary floats, and four checks that compare a float sum of two amounts with == against an expected total."
 randomized = ["amounts", "which comparisons are planted"]
-correct_answer = "The exact decimal totals, the drift of the float totals, and the comparisons that fail."
+correct_answer = "The ledger total to the cent, and the checks that fail in float but hold in exact decimals."
 answer_check = "calc:decimal_reconciliation"
 planted_flaw = true

@@ -5,9 +5,9 @@ items_per_run = 10
 [[family]]
 id = "EE-EX-01"
 judgement = "Find the event a plan forgot."
-setup = "Generated positions with exit dates and an event calendar (earnings, ex-dividend, lockup, expiry) where one event inside a holding period is not mentioned in its plan."
+setup = "Generated positions with exit dates and an event calendar (earnings, ex-dividend, index rebalance, lockup expiry and other events) where one position has one or two events inside its holding period that its plan does not mention, plus unmentioned events after exits or on names not held."
 randomized = ["positions", "dates", "event kinds", "which event is unplanned"]
-correct_answer = "The position with the unplanned event and the number of unplanned events."
+correct_answer = "The position with the unplanned event, the number of unplanned events, and the number of events inside any holding period."
 answer_check = "calc:event_overlap"
 planted_flaw = true
 
@@ -16,7 +16,7 @@ id = "EE-EX-02"
 judgement = "Compare a priced event move with history."
 setup = "Generated past event-day moves and the move implied by today's straddle."
 randomized = ["past moves", "implied move"]
-correct_answer = "The ratio of implied to mean past move and how often past moves exceeded it."
+correct_answer = "The ratio of the implied move to the mean absolute past move, the share of past moves larger than it, and whether the options price a bigger move than usual."
 answer_check = "calc:historical_event_moves"
 
 [[family]]
@@ -39,7 +39,6 @@ answer_check = "calc:supply_demand_shock"
 id = "EE-EX-05"
 judgement = "Spot early assignment risk before an ex-dividend date."
 setup = "A generated short in-the-money call with a dividend before expiry."
-randomized = ["spot", "strike", "dividend", "dates", "volatility"]
-correct_answer = "Whether exercise before the ex-date is optimal (assignment likely) and the margin by which intrinsic value exceeds the call's value after the drop."
+randomized = ["spot", "strike", "dividend", "dates", "volatility", "rate"]
+correct_answer = "The margin by which intrinsic value before the ex-date exceeds the call's Black-Scholes value after the drop, and whether exercise before the ex-date is optimal (assignment likely)."
 answer_check = "calc:dividend_schedule"
-planted_flaw = true

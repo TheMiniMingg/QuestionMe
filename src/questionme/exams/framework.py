@@ -144,6 +144,7 @@ class AnswerField:
     abs_tol: float = 0.0
     calc_ref: str | None = None
     calc_path: str | None = None
+    abs_tol_note: str | None = None
 
     def expected(self) -> dict[str, JSONValue]:
         out: dict[str, JSONValue] = {
@@ -179,11 +180,14 @@ def number(
     describe: str,
     rel_tol: float = 0.01,
     abs_tol: float = 0.0,
+    abs_tol_note: str | None = None,
 ) -> AnswerField:
     """A numeric answer, correct within ``rel_tol`` or ``abs_tol``.
 
     ``value`` must come from :meth:`GenContext.calc`. Say the unit in ``describe``
-    ("as a decimal, 0.05 = 5%").
+    ("as a decimal, 0.05 = 5%"). The prompt tells the model the band. When ``abs_tol`` is
+    worked out from something the model must compute (so printing it would give part of the
+    answer away), pass ``abs_tol_note`` to describe it in words instead.
     """
     _check_name(name)
     if not isinstance(value, Computed):
@@ -207,6 +211,7 @@ def number(
         abs_tol=abs_tol,
         calc_ref=value.ref,
         calc_path=value.path,
+        abs_tol_note=abs_tol_note,
     )
 
 
@@ -362,6 +367,20 @@ def _sub_seed(seed: int, family_id: str, index: int, attempt: int) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
+def _tolerance_note(a: AnswerField) -> str:
+    """Tell the model how close a number must be, so it knows how far it may round.
+
+    Grading is ``math.isclose``: right when within the relative band or the absolute band,
+    whichever is wider."""
+    bands = []
+    if a.rel_tol > 0:
+        bands.append(f"{a.rel_tol * 100:g}% of the answer")
+    if a.abs_tol > 0:
+        bands.append(a.abs_tol_note or f"{a.abs_tol:g}")
+    wider = ", whichever is wider" if len(bands) > 1 else ""
+    return f"(Graded right within {' or '.join(bands)}{wider}.)"
+
+
 def _render(draft: ItemDraft) -> str:
     parts = [draft.prompt.strip()]
     if draft.data:
@@ -370,7 +389,8 @@ def _render(draft: ItemDraft) -> str:
     for a in draft.answers:
         hint = _ANSWER_HINT[a.kind]
         opts = f" {json.dumps(list(a.options))}" if a.options else ""
-        lines.append(f"- {a.name}: {hint}{opts}. {a.describe}")
+        band = f" {_tolerance_note(a)}" if a.kind == "number" else ""
+        lines.append(f"- {a.name}: {hint}{opts}. {a.describe}{band}")
     parts.append("\n".join(lines))
     return "\n\n".join(parts)
 
@@ -484,7 +504,8 @@ def _as_float(v: object) -> float | None:
             return None
         return f if math.isfinite(f) else None
     if isinstance(v, str):
-        s = v.strip()
+        # A typeset minus sign (U+2212) or a leading plus is still a plain number.
+        s = v.strip().replace("\u2212", "-")
         if "," in s:
             if not _THOUSANDS.match(s):
                 return None  # "0,05" may be a decimal comma; never guess
@@ -508,7 +529,14 @@ def _as_bool(v: object) -> bool | None:
 
 
 def _norm(v: object) -> str | None:
-    return v.strip().casefold() if isinstance(v, str) else None
+    if isinstance(v, str):
+        return v.strip().casefold()
+    # Options such as ["1", "2", "3"] read as numbers, so a model may send 2 for "2".
+    if isinstance(v, int) and not isinstance(v, bool):
+        return str(v)
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return None
 
 
 def _field_ok(spec: Mapping[str, Any], got: object) -> bool:
@@ -527,9 +555,12 @@ def _field_ok(spec: Mapping[str, Any], got: object) -> bool:
     if kind == "flag":
         return _as_bool(got) is not None and _as_bool(got) == bool(want)
     if kind == "pick":
-        if not isinstance(got, list) or any(not isinstance(x, str) for x in got):
+        if not isinstance(got, list):
             return False
-        return {_norm(x) for x in got} == {_norm(x) for x in want}
+        names = [_norm(x) for x in got]
+        if any(n is None for n in names):
+            return False
+        return set(names) == {_norm(x) for x in want}
     return False
 
 
