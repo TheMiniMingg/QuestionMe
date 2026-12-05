@@ -1564,10 +1564,9 @@ MESSAGES: dict[str, str] = {
     "Approve: `questionme learning approve {id}` · reject: `questionme learning reject {id}`": (
         "批准：`questionme learning approve {id}` · 拒绝：`questionme learning reject {id}`"
     ),
-    "Approved changes apply once the exams for their domains have passed on your model in the "
-    "last 30 days (`questionme learning apply`).": (
-        "已批准的改动要等你的模型在最近 30 天内通过相关领域的能力测验后才会生效（`questionme "
-        "learning apply`）。"
+    "Approved changes apply once the exams for their domains have passed on your model "
+    "(`questionme learning apply`).": (
+        "已批准的改动要等你的模型通过相关领域的能力测验后才会生效（`questionme learning apply`）。"
     ),
     "Your dismiss reasons (latest)": "你的驳回理由（最近）",
     "only the user approves or rejects a proposal": "只有用户本人可以批准或拒绝建议",
@@ -1576,10 +1575,8 @@ MESSAGES: dict[str, str] = {
     "no model is configured, so exams cannot gate a change; run `questionme setup`": (
         "没有配置模型，所以无法用能力测验把关改动；请运行 `questionme setup`"
     ),
-    "waiting for passing exams on {domains} for {model} taken in the last 30 days: run "
-    "`questionme exams run {packs}`": (
-        "等待 {model} 在最近 30 天内通过 {domains} 领域的能力测验：请运行 "
-        "`questionme exams run {packs}`"
+    "waiting for passing exams on {domains} for {model}: run `questionme exams run {packs}`": (
+        "等待 {model} 通过 {domains} 领域的能力测验：请运行 `questionme exams run {packs}`"
     ),
     "only the user reverts a change": "只有用户本人可以撤销改动",
     "{id} is not an applied proposal": "{id} 不是已应用的建议",
@@ -3520,5 +3517,39 @@ MESSAGES: dict[str, str] = {
     "the exams through it).": (
         "{model}：没有 QuestionMe 能匹配的服务器地址（设置不带查询参数的 `base_url`，"
         "再通过它参加能力测验）。"
+    ),
+    # One-time exam cost: estimates, shipped results, refreshing only changed exams.
+    "About ${cost} at the model's prices: about 2,700 tokens written per question, most of it "
+    "the model's thinking (measured on Claude Opus 5.5).": (
+        "按该模型的价格约 ${cost}：每道题约写出 2,700 个 token，大部分是模型的思考过程"
+        "（在 Claude Opus 5.5 上实测）。"
+    ),
+    "{model}: keeping {count} run(s) from the results that ship with this QuestionMe.": (
+        "{model}：保留本版 QuestionMe 自带结果中的 {count} 次测验。"
+    ),
+    "No run on the current version of {count} exam(s), so for those topics this file counts "
+    "for nothing. Take just those again and publish: `questionme exams run {packs}`, then "
+    "`questionme exams publish --provider {provider} --model {model}`.": (
+        "有 {count} 项能力测验在当前版本上没有测验记录，所以这个文件对这些领域不算数。只需重新进行"
+        "这几项并重新发布：`questionme exams run {packs}`，然后 "
+        "`questionme exams publish --provider {provider} --model {model}`。"
+    ),
+    "Take the exams now, in the background? {count} questions, one model call each, about "
+    "${cost} at your model's prices; your spend caps apply. Until a domain's exam passes, "
+    "reviews skip it.": (
+        "现在在后台进行能力测验吗？共 {count} 道题，每道题调用一次模型，按你的模型价格约 ${cost}，"
+        "受你的花费上限约束。某个领域的测验通过之前，评审会跳过该领域。"
+    ),
+    "QuestionMe ships exam results for {models}. With one of them as your review model, no "
+    "exams are needed: `questionme models set review <provider> <model>`.": (
+        "QuestionMe 自带以下模型的能力测验结果：{models}。把其中一个设为评审模型，就不需要进行"
+        "能力测验：`questionme models set review <provider> <model>`。"
+    ),
+    "QuestionMe ships exam results for your model. The exams still to take are ones it did "
+    "not pass there, or that changed after those results were made (a QuestionMe update brings "
+    "new results for those).": (
+        "QuestionMe 自带你所用模型的能力测验结果。还需要进行的测验，"
+        "要么是该模型在这些结果里没有通过的，"
+        "要么是这些结果做出之后又改动过的（QuestionMe 的更新会为后者带来新的结果）。"
     ),
 }

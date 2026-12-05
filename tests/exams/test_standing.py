@@ -277,17 +277,23 @@ def test_the_pr_check_keeps_failed_runs_for_pooling(tmp_path: Path) -> None:
     assert [r.id for r in load_exam_results(config)] == [r.id for r in rows]  # type: ignore[arg-type]
 
 
-def test_a_learning_proposal_needs_a_recent_pooled_pass(packs: dict[str, Any]) -> None:
-    from questionme.schedule.learning import EXAM_FRESHNESS, exam_gate
+def test_a_learning_proposal_needs_a_pooled_pass_however_old(packs: dict[str, Any]) -> None:
+    """Exams are a one-time cost: applying a proposal never asks for an exam again just
+    because the pass is old, only when the exam itself changed."""
+    from questionme.schedule.learning import exam_gate
 
     exams = current_exams([packs["derivatives"]])
     now = exams[Domain.DERIVATIVES].version
     proposal = SimpleNamespace(domains=[Domain.DERIVATIVES])
-    old = EXAM_FRESHNESS.days + 1
     with Store.open() as store:
-        store.exam_results.add(_run(10, version=now, days_ago=old))
+        store.exam_results.add(_run(10, version="0" * 16))  # an earlier exam: does not count
         ids, missing = exam_gate(store, proposal, provider="mock", model=MODEL, exams=exams)  # type: ignore[arg-type]
         assert missing == [Domain.DERIVATIVES]
+        old = _run(10, version=now, days_ago=400)
+        store.exam_results.add(old)
+        ids, missing = exam_gate(store, proposal, provider="mock", model=MODEL, exams=exams)  # type: ignore[arg-type]
+        assert missing == []
+        assert ids == [old.id]
         fresh = _run(9, version=now)
         store.exam_results.add(fresh)
         ids, missing = exam_gate(store, proposal, provider="mock", model=MODEL, exams=exams)  # type: ignore[arg-type]

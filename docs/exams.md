@@ -150,7 +150,21 @@ calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier ke
 The exams are the same for everyone with the same QuestionMe, so a popular model needs to
 take them only once. Maintainers take them on their own key and ship the results, signed, in
 `src/questionme/exams/published_runs/`. A run there counts exactly like a run of your own,
-and setup then has no exams for you to take. It counts only when all of these hold:
+and setup then has no exams for you to take.
+
+**Exams are a one-time cost.** They are not cheap: Claude Opus 5.5 spent $24.85 on all 435
+questions, almost all of it on its thinking ([costs.md](costs.md#what-it-is-likely-to-cost)). So:
+
+- nothing takes exams on its own. Setup asks, says the estimated cost first, and the answer
+  is no unless you say yes; the Mac app takes them only when you press its button; the
+  scheduler and updates never take them;
+- a pass does not expire. A topic is taken again only when its exam itself changes, and
+  then only that topic (`questionme exams run` with no pack ids takes just the exams not
+  passed yet, and says what they will cost before it starts);
+- the test suite fails on any change that would stop the shipped results counting for an
+  exam, unless that change is marked as meant (below).
+
+A published run counts only when all of these hold:
 
 - **Signed by a trusted key.** The file's Ed25519 signature must check against a key listed
   in `TRUSTED_SIGNERS` (`src/questionme/exams/published.py`). Changing anything in a signed
@@ -174,8 +188,8 @@ and setup then has no exams for you to take. It counts only when all of these ho
 
 Published runs are pooled with yours. `questionme exams` marks them ("published with
 QuestionMe"); the doctor's "your model took N exams" counts only your own. Learning
-proposals ([schedule.md](schedule.md#learning-report)) ask for a run within 30 days, which a published run
-on the current exam stands in for. To count only your own runs:
+proposals ([schedule.md](schedule.md#learning-report)) apply once their topics' exams have
+passed, published or your own, with no time limit. To count only your own runs:
 
 ```bash
 questionme settings set published-exams off
@@ -202,7 +216,30 @@ graded on. The PR check counts published runs for its own model and server too
    `questionme exams verify`. A file someone else signed can be checked before its key is
    trusted with `questionme exams verify --any-signer <file>`.
 
-When an update changes an exam, its published runs stop counting until a maintainer takes
-that exam again and publishes a new file; `questionme exams verify` lists the runs that are
-on an earlier version of their exam.
+### Keeping the shipped results current
+
+An exam is made of its spec, its generators, the calculations they call, the exam framework
+and the exam prompt; a change to any of those gives the exam a new fingerprint, and the
+shipped runs of it stop counting. People on the shipped models would then be asked to take
+it. To keep that from happening by accident, a test
+(`test_shipped_results_still_count_for_every_built_in_exam`) fails when any built-in exam
+has no run on its current version in a shipped file. When it fails:
+
+- if the change was not meant to change the exam (a refactor or reformatting of a
+  calculation an exam calls, say), undo that part;
+- if it was meant, or a new exam was added, add the pack id and the reason to
+  `CHANGED_SINCE_PUBLISHED` in `src/questionme/exams/published.py`, and tell the maintainer.
+
+The maintainer then takes only those exams, on each shipped model, and publishes again:
+
+1. `questionme exams verify` names, for each file, the exams with no current run and the
+   two commands to run. Make the model the review model
+   (`questionme models set review <provider> <model>`), then
+   `questionme exams run <pack ids>`. It says what those questions will cost before it
+   starts.
+2. `questionme exams publish --provider <provider> --model <model>` writes a new file with
+   the new runs and keeps every run that already ships for that model (it says how many),
+   so the other topics are never taken again, even on another computer.
+3. Replace the file in `src/questionme/exams/published_runs/` and take the pack ids off
+   `CHANGED_SINCE_PUBLISHED` (the test fails while a listed exam is covered everywhere).
 

@@ -262,6 +262,7 @@ def run(
 
     from questionme.config.paths import data_dir
     from questionme.config.secrets import SecretStore
+    from questionme.exams.cost import dollars, exam_estimate
     from questionme.exams.running import exams_lock, exams_running
     from questionme.exams.standing import current_exams
 
@@ -321,6 +322,18 @@ def run(
             model=to,
         )
     )
+    estimate = exam_estimate(
+        settings,
+        [(choice, sum(items or p.exam().items_per_run for p in todo)) for choice, todo in plan],
+    )
+    if estimate:
+        typer.echo(
+            tr(
+                "About ${cost} at the model's prices: about 2,700 tokens written per question, "
+                "most of it the model's thinking (measured on Claude Opus 5.5).",
+                cost=dollars(estimate),
+            )
+        )
     typer.echo(_month_line(settings) + tr(" Each exam's cost is shown as it finishes."))
     secret_store = SecretStore()
     # Every model's provider is built before anything is spent, so a missing key for the
@@ -542,6 +555,7 @@ def publish(
         TrustedSigner,
         file_name,
         is_local_endpoint,
+        load_published,
         make_file,
         public_raw,
         read_bundle,
@@ -552,7 +566,7 @@ def publish(
         signing_key,
     )
     from questionme.exams.standing import standings
-    from questionme.schemas import utcnow
+    from questionme.schemas import ExamResult, utcnow
     from questionme.store import Store
 
     if (provider is None) != (model is None):
@@ -609,7 +623,26 @@ def publish(
             continue
         with Store.open() as store:
             rows = store.exam_results.find(provider=kind_name, order_by="created_at")
-        picked = select_runs(rows, choice.model, infos, endpoint)
+        # The runs that already ship for this model are kept too (they were checked when they
+        # shipped), so after an exam changes only that exam is taken again, even on another
+        # computer.
+        own = {r.id for r in rows}
+        kept = [
+            ExamResult.model_validate(r.model_dump())
+            for r in load_published().runs_for(kind_name, endpoint)
+            if r.id not in own
+        ]
+        picked = select_runs([*rows, *kept], choice.model, infos, endpoint)
+        carried = len({r.id for r in kept} & {r.id for r in picked.runs})
+        if carried:
+            typer.echo(
+                tr(
+                    "{model}: keeping {count} run(s) from the results that ship with this "
+                    "QuestionMe.",
+                    model=choice.label,
+                    count=carried,
+                )
+            )
         left_text = item_sep().join(
             text
             for n, text in (
@@ -822,6 +855,23 @@ def verify(
                     "{count} run(s) are on an earlier version of their exam: they no longer "
                     "count and were not re-graded.",
                     count=stale,
+                )
+            )
+        have = {(r.domain, r.exam_version) for r in b.runs}
+        uncovered = sorted(i.pack_id for d, i in infos.items() if (d, i.version) not in have)
+        if uncovered:
+            # Only these need taking again: every other topic's runs still count.
+            typer.echo(
+                "  "
+                + tr(
+                    "No run on the current version of {count} exam(s), so for those topics "
+                    "this file counts for nothing. Take just those again and publish: "
+                    "`questionme exams run {packs}`, then `questionme exams publish "
+                    "--provider {provider} --model {model}`.",
+                    count=len(uncovered),
+                    packs=" ".join(uncovered),
+                    provider=b.provider,
+                    model=b.model,
                 )
             )
         for problem in problems:

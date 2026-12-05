@@ -620,6 +620,56 @@ def test_publish_signs_every_full_answered_run_and_verify_accepts_it(
     assert "Made a signing key" not in _plain(again.output)
 
 
+def test_publish_keeps_the_runs_that_already_ship(
+    exam: PackExam,
+    maintainer: Ed25519PrivateKey,
+    shipped: Path,
+    keychain: MemoryKeyring,
+    tmp_path: Path,
+) -> None:
+    """After an exam changes only that exam is taken again: the runs that ship for the model
+    go into the new file even when this computer's store no longer has them."""
+    save_settings(settings_for())
+    shipping = answered_run(exam, seed=8)
+    _ship(shipped, signed(maintainer, [shipping]))
+    with Store.open() as store:
+        fresh = answered_run(exam, seed=9)
+        store.exam_results.add(fresh)
+    out = tmp_path / "out"
+    out.mkdir()
+    result = _cli(
+        "exams", "publish", "--out", str(out), "--provider", "anthropic", "--model", MODEL
+    )
+    assert result.exit_code == 0, _plain(result.output)
+    assert "keeping 1 run(s) from the results that ship" in _plain(result.output)
+    (path,) = out.glob("*.json")
+    loaded = pub.read_bundle(path.read_text(), allow_untrusted=True)
+    assert {r.id for r in loaded.bundle.runs} == {shipping.id, fresh.id}
+    # A run both stored and shipped goes in once, and is not called "kept".
+    with Store.open() as store:
+        store.exam_results.add(shipping)
+    again = _cli("exams", "publish", "--out", str(out), "--provider", "anthropic", "--model", MODEL)
+    assert "keeping" not in _plain(again.output)
+    loaded = pub.read_bundle(path.read_text(), allow_untrusted=True)
+    assert sorted(r.id for r in loaded.bundle.runs) == sorted([shipping.id, fresh.id])
+
+
+def test_verify_names_only_the_exams_to_take_again(
+    exam: PackExam, maintainer: Ed25519PrivateKey, shipped: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "questionme.interfaces.cli.commands.exams._builtin_exams", lambda: {exam.domain: exam}
+    )
+    _ship(shipped, signed(maintainer, [answered_run(exam)]))
+    assert "No run on the current version" not in _plain(_cli("exams", "verify").output)
+    stale = answered_run(exam).model_copy(update={"exam_version": "0" * 16})
+    _ship(shipped, signed(maintainer, [ExamResult.model_validate(stale.model_dump())]))
+    text = _plain(_cli("exams", "verify").output)
+    assert "No run on the current version of 1 exam(s)" in text
+    assert f"`questionme exams run {exam.pack.id}`" in text
+    assert f"--provider anthropic --model {MODEL}" in text
+
+
 def test_publish_refuses_the_mock_and_local_servers(shipped: Path, keychain: MemoryKeyring) -> None:
     save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock-1")))
     result = _cli("exams", "publish")
@@ -739,10 +789,66 @@ def test_every_shipped_file_counts_and_re_grades() -> None:
             assert g.ok, (loaded.name, run.id, g.problems)
 
 
+def test_shipped_results_still_count_for_every_built_in_exam() -> None:
+    """Exams are a one-time cost that only the maintainer pays: the results that ship must
+    cover every built-in exam as it is now. A change to what an exam is made of (its spec,
+    generators, the calculations they call, the exam framework, the exam prompt) or a new
+    exam makes them stop counting for that topic, and people on those models would have to
+    take it. Such a change fails here unless it is listed, on purpose, in
+    ``CHANGED_SINCE_PUBLISHED``."""
+    from questionme.exams.standing import current_exams
+    from questionme.packs.configured import exam_packs
+    from questionme.packs.loader import load_packs
+
+    pub.reset_cache()
+    found = pub.load_published()
+    current = current_exams([p for p in exam_packs(load_packs()) if isinstance(p.exam(), PackExam)])
+    stale = pub.out_of_date(found, current)
+    unlisted = [
+        f"{name}: {pack_id}"
+        for name, pack_id in stale
+        if pack_id not in pub.CHANGED_SINCE_PUBLISHED
+    ]
+    assert not unlisted, (
+        "These exams changed (or are new) since the shipped results were made, so those "
+        "results stop counting for them and new users on those models would have to take "
+        "them: " + ", ".join(unlisted) + ". If the change was not meant to touch the exam "
+        "(a refactor or reformat of a calculation an exam calls, for example), undo that part. "
+        "If it was meant, add each pack id with the reason to CHANGED_SINCE_PUBLISHED in "
+        "src/questionme/exams/published.py and tell the maintainer, who re-runs only those "
+        "exams (docs/exams.md, 'Keeping the shipped results current')."
+    )
+    known = {info.pack_id for info in current.values()}
+    still_stale = {pack_id for _, pack_id in stale}
+    for pack_id in pub.CHANGED_SINCE_PUBLISHED:
+        assert pack_id in known, f"CHANGED_SINCE_PUBLISHED names {pack_id}: no such exam"
+        assert pack_id in still_stale, (
+            f"every shipped file covers {pack_id} again: remove it from CHANGED_SINCE_PUBLISHED"
+        )
+
+
+def test_out_of_date_names_changed_and_new_exams(
+    exam: PackExam, maintainer: Ed25519PrivateKey, shipped: Path
+) -> None:
+    from dataclasses import replace
+
+    _ship(shipped, signed(maintainer, [answered_run(exam)]))
+    found = pub.load_published()
+    now = info_of(exam)
+    assert pub.out_of_date(found, now) == []
+    # The exam changed: its fingerprint moved, so the shipped run no longer counts.
+    changed = {d: replace(i, version="0" * 16) for d, i in now.items()}
+    assert pub.out_of_date(found, changed) == [(found.bundles[0].name, exam.pack.id)]
+    # A new exam no file has a run of.
+    other = next(d for d in Domain if d not in now)
+    added = {**now, other: replace(next(iter(now.values())), pack_id="new-pack")}
+    assert pub.out_of_date(found, added) == [(found.bundles[0].name, "new-pack")]
+
+
 # -- the review's other users ------------------------------------------------------------
 
 
-def test_learning_changes_count_recent_published_runs_only(
+def test_learning_changes_count_published_runs_and_passes_do_not_expire(
     exam: PackExam, maintainer: Ed25519PrivateKey, shipped: Path
 ) -> None:
     from questionme.schedule.learning import exam_gate
@@ -764,8 +870,12 @@ def test_learning_changes_count_recent_published_runs_only(
     assert missing == []
     assert len(ids) == 1
     assert gate(settings_for(published=False))[1] == [exam.domain]
-    # An old published run is no more recent evidence than an old run of your own.
-    _ship(shipped, signed(maintainer, [answered_run(exam, days_ago=90)]))
+    # Exams are a one-time cost: a pass on the current exam counts however old it is, as it
+    # does for reviews, so applying a proposal never asks for the exam again.
+    _ship(shipped, signed(maintainer, [answered_run(exam, days_ago=400)]))
+    assert gate(settings_for())[1] == []
+    # A failing run still does not count.
+    _ship(shipped, signed(maintainer, [answered_run(exam, wrong=exam.items_per_run)]))
     assert gate(settings_for())[1] == [exam.domain]
 
 
@@ -778,6 +888,26 @@ def test_the_doctor_does_not_say_you_took_published_exams(
     save_settings(settings_for())
     lines = [c.line() for c in run_checks(Context())]
     assert not any("took" in line and "exam" in line for line in lines)
+
+
+def test_setup_names_the_models_results_ship_for(
+    exam: PackExam, maintainer: Ed25519PrivateKey, shipped: Path
+) -> None:
+    from questionme.onboarding import steps
+
+    assert steps.shipped_note(settings_for()) is None
+    _ship(shipped, signed(maintainer, [answered_run(exam)]))
+    assert steps.shipped_models(settings_for()) == [("anthropic", MODEL)]
+    other = steps.shipped_note(settings_for("claude-haiku-5-5"))
+    assert other is not None
+    assert f"ships exam results for anthropic {MODEL}" in other
+    # Your model has shipped results; what is still to take failed there or changed since.
+    mine = steps.shipped_note(settings_for())
+    assert mine is not None
+    assert "ships exam results for your model" in mine
+    # Another server, or the setting off: none of them count, so none are named.
+    assert steps.shipped_models(settings_for(base_url="https://gateway.example.com")) == []
+    assert steps.shipped_note(settings_for(published=False)) is None
 
 
 def test_setup_says_published_runs_spare_the_exams(

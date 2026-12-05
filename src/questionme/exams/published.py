@@ -96,6 +96,15 @@ class TrustedSigner:
 TRUSTED_SIGNERS: dict[str, TrustedSigner] = {}
 
 
+#: Built-in exams changed on purpose since the shipped results were made: pack id to why.
+#: The shipped results stop counting for these topics until the maintainer re-runs just those
+#: exams on each shipped model and publishes again, so until then people on those models are
+#: asked to take them. A test fails when an exam changes (or a new one appears) and is not
+#: listed here, so no change makes the shipped results stale by accident; and when a listed
+#: exam is covered by every shipped file again, so the list stays short.
+CHANGED_SINCE_PUBLISHED: dict[str, str] = {}
+
+
 class PublishedRun(ExamResult):
     """An exam run shipped with QuestionMe (see the module notes). It counts like a run of
     your own; only how it is shown differs."""
@@ -379,6 +388,23 @@ class PublishedSet:
                 if run.id not in out:
                     out[run.id] = PublishedRun.model_validate(run.model_dump())
         return sorted(out.values(), key=lambda r: r.created_at)
+
+
+def out_of_date(found: PublishedSet, current: Mapping[Domain, Any]) -> list[tuple[str, str]]:
+    """``(file name, pack id)`` for each exam in ``current`` (domain to
+    :class:`~questionme.exams.standing.ExamInfo`) that a trusted file has no run of on the
+    exam's current version: for that topic the file counts for nothing, so people on its
+    model would be asked to take the exam. Re-running just those exams and publishing again
+    brings the file up to date."""
+    out: list[tuple[str, str]] = []
+    for loaded in found.bundles:
+        if not loaded.trusted:
+            continue
+        have = {(r.domain, r.exam_version) for r in loaded.bundle.runs}
+        for d, info in sorted(current.items(), key=lambda kv: kv[1].pack_id):
+            if (d, info.version) not in have:
+                out.append((loaded.name, info.pack_id))
+    return out
 
 
 @cache
@@ -692,6 +718,7 @@ def file_name(provider: str, model: str) -> str:
 
 
 __all__ = [
+    "CHANGED_SINCE_PUBLISHED",
     "FILE_FORMAT",
     "PUBLISHABLE",
     "RUNS_DIR",
@@ -714,6 +741,7 @@ __all__ = [
     "load_published",
     "make_file",
     "merged",
+    "out_of_date",
     "public_raw",
     "published_count",
     "published_for",

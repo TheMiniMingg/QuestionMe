@@ -27,11 +27,6 @@ from questionme.interfaces.cli.commands import json_in_english
 #: Raised when a field changes meaning or goes away (the app checks it; adding fields is fine).
 SCHEMA = 1
 
-#: Tokens one exam question reads and writes, on average: the 435 questions took about
-#: 267,000 tokens in and 130,000 out per model when measured (docs/costs.md, "Exams").
-EXAM_TOKENS_IN = Decimal(267_000) / 435
-EXAM_TOKENS_OUT = Decimal(130_000) / 435
-
 
 def register(app: typer.Typer) -> None:
     app.command("app-state", hidden=True)(app_state)
@@ -192,24 +187,13 @@ def _store_facts(base: Path, settings: Any) -> dict[str, Any]:
     }
 
 
-def _exam_estimate(settings: Any, questions: int) -> str | None:
-    """About what ``questions`` exam questions cost on the review model (None: no price)."""
-    from questionme.models.client import price_table_from
+def _exam_estimate(settings: Any, base: Path) -> str | None:
+    """About what the exams still to take cost at each review model's prices, in dollars
+    (None: nothing to take, or a price is not known). See :mod:`questionme.exams.cost`."""
+    from questionme.onboarding import steps
 
-    model = settings.default_model
-    if model is None or not questions:
-        return None
-    base_url = settings.provider_config(model.provider).base_url
-    price = price_table_from(settings).lookup(
-        model.provider.value, model.model, base_url=None if base_url is None else str(base_url)
-    )
-    if price is None:
-        return None
-    rate = price.base  # an exam question is far below every long-context tier
-    per_question = (
-        EXAM_TOKENS_IN * rate.input_per_mtok + EXAM_TOKENS_OUT * rate.output_per_mtok
-    ) / Decimal(1_000_000)
-    return f"{per_question * questions:.2f}"
+    estimate = steps.exams_estimate(settings, base)
+    return None if not estimate else f"{estimate:.2f}"
 
 
 def _full(base: Path, settings: Any) -> dict[str, Any]:
@@ -281,7 +265,7 @@ def _full(base: Path, settings: Any) -> dict[str, Any]:
     out["exams"] = {
         "questions_to_take": questions,
         "packs_to_take": len(todo),
-        "estimated_usd": _exam_estimate(settings, questions),
+        "estimated_usd": _exam_estimate(settings, base) if questions else None,
     }
 
     from questionme.onboarding import mingstreet as ms

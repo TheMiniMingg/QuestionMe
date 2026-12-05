@@ -160,8 +160,8 @@ questionme learning revert prp_...
 ```
 
 An approved change applies only when each of its domains has a passing exam on your
-configured model in the last 30 days; otherwise it is `blocked` with a note naming the
-exams to run. Applied changes live in `learning/overrides.json` in the data folder and
+configured model, on the current version of the exam (the rule reviews use; a pass does not
+expire); otherwise it is `blocked` with a note naming the exams to run. Applied changes live in `learning/overrides.json` in the data folder and
 affect ranking in reviews and digests. A critical, evidence-backed question is never held
 back or pushed down by them.
 
