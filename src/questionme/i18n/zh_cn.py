@@ -592,10 +592,12 @@ MESSAGES: dict[str, str] = {
         "如需允许，请运行 `questionme allow {value}`，然后重新评审。"
     ),
     "No topic's exam is passed for your model yet, so this review can only ask about "
-    "context it is missing. Take the exams once first (`questionme exams run`, or Settings "
-    "in the Mac app).": (
-        "你的模型还没有通过任何领域的能力测验，所以这次评审只能就缺少的背景提问。"
-        "请先完成一次能力测验（`questionme exams run`，或在 Mac 应用的设置中）。"
+    "context it is missing, not about the math and logic in your work. The exams check "
+    "once that your model gets each topic right: take them first (`questionme exams run`, "
+    "or Settings in the Mac app).": (
+        "你的模型还没有通过任何领域的能力测验，所以这次评审只能就缺少的背景提问，"
+        "不能就你工作中的计算和逻辑提问。能力测验会一次性检查你的模型能否把每个领域做对："
+        "请先完成测验（`questionme exams run`，或在 Mac 应用的设置中）。"
     ),
     "Not allowed: {why}": "未能允许：{why}",
     "Note: QuestionMe is not allowed to read it, so its reviews would see only its name. To "
@@ -1298,6 +1300,15 @@ MESSAGES: dict[str, str] = {
         "之后与预埋的缺陷对照：questionme examples answers {name}"
     ),
     # Exams
+    "Why take them: each exam checks, against answers worked out by tested code, that "
+    "your model gets one topic's math and logic right. Reviews question your work only in "
+    "topics it passed, so a model that would get a topic wrong stays quiet there instead "
+    "of asking you wrong questions. With none passed, a review can only ask about context "
+    "it is missing.": (
+        "为什么要参加：每项能力测验都用经过测试的代码算出的答案，检查你的模型能否把一个领域的"
+        "计算和逻辑做对。评审只会在模型通过的领域里对你的工作提问，所以会在某个领域出错的模型"
+        "在那里不会提问，而不是向你提出错误的问题。一个领域都没通过时，评审只能就缺少的背景提问。"
+    ),
     "{exams} exam(s), {total} questions, one model call each, to {model}.": (
         "{exams} 项能力测验，共 {total} 道题，每题调用一次模型，发送给 {model}。"
     ),

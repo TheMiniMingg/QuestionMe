@@ -1122,6 +1122,7 @@ def _background_steps(
     elif to_take:
         take = exams
         if take is None and interactive:
+            typer.echo(steps.exams_why())
             note = steps.shipped_note(settings)
             if note:
                 typer.echo(note)

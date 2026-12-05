@@ -397,9 +397,9 @@ final class AppModel: ObservableObject {
     /// Why a review now would ask little, and what fixes it, with the cost.
     var noTopicsNote: String {
         if let cost = details?.exams?.estimatedUsd {
-            return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing. The exams fix that once, for about ${cost}.", ["cost": cost])
+            return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing, not about the math and logic in your work. The exams, taken once for about ${cost}, check your model on each topic and turn on the ones it passes.", ["cost": cost])
         }
-        return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing. The exams fix that once.")
+        return tr("Your model has not passed any topic's exam yet, so a review can only ask about context it is missing, not about the math and logic in your work. The exams, taken once, check your model on each topic and turn on the ones it passes.")
     }
 
     // MARK: - Reviews and what is watched

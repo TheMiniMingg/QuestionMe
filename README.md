@@ -74,12 +74,22 @@ questionme respond 1 up       # answer with one tap: up, down, good or dismiss
 questionme examples answers backtest-repo    # what was planted, to compare
 ```
 
-A review asks only about topics whose exam your model has passed. When QuestionMe ships
-exam results for your model, there is nothing to take. For another model, setup offers to
-take the exams in the background and says what they will cost first (a one-time cost: about
-$25 on Claude Opus 5.5, most of it the model's thinking); the answer is no unless you say
-yes. `questionme exams` shows where they stand, and a review names the topics it skipped for
-that reason.
+A review asks only about topics whose exam your model has passed. **On Claude Opus 5.5,
+Sonnet 5.5 or Haiku 5.5 through Anthropic's API, you take no exams:** the maintainer took
+them once, and the signed results ship with QuestionMe and count as yours (every question and
+answer is in [docs/exam-results/](docs/exam-results/)). Sonnet 5.5 missed one topic, sector
+and industry, so setup offers that one exam (10 questions, about $0.30), or you can leave
+that topic off.
+
+On any other model, take the exams once. **Why:** each topic's exam checks, against answers
+worked out by tested code, that your model gets that topic's math and logic right (pricing an
+option, a backtest's returns, a valuation). Reviews question your work only in topics it
+passed, so a model that would get a topic wrong stays quiet there instead of asking you
+wrong questions. With no exam passed, a review can only ask about context it is missing.
+Setup offers to take them in the background and says what they will cost first (a one-time
+cost: about $25 on a model priced like Claude Opus 5.5, most of it the model's thinking); the
+answer is no unless you say yes, and a pass never expires. `questionme exams` shows where
+they stand, and a review names the topics it skipped for that reason.
 
 For your own work, ask Claude to review it with QuestionMe, or run
 `questionme review <folder | owner/repo | URL>`. The first time, it tells you to let it
@@ -347,9 +357,9 @@ Things worth knowing:
 - **Structured answers.** QuestionMe asks every model to answer in a set JSON format. When a
   service refuses that request (DeepSeek's API does), QuestionMe switches to that service's
   JSON mode and puts the format in the prompt instead.
-- **Each model takes the exams.** A model may ask questions only in the topics whose exam it
-  has passed (`questionme exams run`), so a weaker or smaller model asks about fewer topics
-  rather than asking wrong questions. All its full runs of an exam are scored together,
+- **Each model takes the exams, unless its results ship.** A model may ask questions only in
+  the topics whose exam it has passed (`questionme exams run`), so a weaker or smaller model
+  asks about fewer topics rather than asking wrong questions. All its full runs of an exam are scored together,
   and when an update changes a topic's exam only that topic is taken again. Exams are a
   one-time cost: a pass never expires, and nothing takes them without your yes. They count
   toward your monthly spend cap, and `exams run` shows their estimated cost and the month's
@@ -357,7 +367,8 @@ Things worth knowing:
   server, they count as if you took them and setup skips those exams; every answer in them
   can be re-graded with `questionme exams verify`
   ([docs/exams.md](docs/exams.md#published-exam-results)). Results ship for Claude Opus 5.5,
-  Sonnet 5.5 and Haiku 5.5 through Anthropic's API; every question, key and answer is in
+  Sonnet 5.5 and Haiku 5.5 through Anthropic's API, so on those you take no exams (Sonnet
+  5.5: every topic but sector and industry); every question, key and answer is in
   [docs/exam-results/](docs/exam-results/).
 - **Local models need a big enough context.** Ollama gives models only 4k tokens of
   context on computers with less than 24 GiB of GPU memory, too little for a review; start
@@ -693,7 +704,9 @@ questionme respond 1 up                      # 一键回答：up、down、good �
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
 
-评审只会在模型已通过能力测验的领域里提问。如果 QuestionMe 自带了你所用模型的测验结果，就什么都不用测。换成其他模型时，设置会先说明预计花费（一次性：Claude Opus 5.5 约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始。`questionme exams` 可以查看进度。如果 QuestionMe 随附了针对你所用模型和服务器的签名测验结果，它们会像你自己参加的测验一样计入，设置时就不用再测；其中每个答案都可以用 `questionme exams verify` 重新评分（目前随附 Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5 通过 Anthropic API 的结果，每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文）。
+评审只会在模型已通过能力测验的领域里提问。**如果你通过 Anthropic API 使用 Claude Opus 5.5、Sonnet 5.5 或 Haiku 5.5，就不用参加任何能力测验：**维护者已经测过一次，签名的测验结果随 QuestionMe 一起发布，会像你自己参加的测验一样计入（每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文；每个答案都可以用 `questionme exams verify` 重新评分）。Sonnet 5.5 有一个领域（行业与板块）没有通过，设置时会提供这一项测验（10 道题，约 0.30 美元），你也可以让这个领域保持关闭。
+
+用其他模型时，需要参加一次能力测验。**为什么：**每个领域的能力测验都用经过测试的代码算出的答案，检查你的模型能否把这个领域的计算和逻辑做对（比如期权定价、回测收益、估值）。评审只会在模型通过的领域里对你的工作提问，所以会在某个领域出错的模型在那里不会提问，而不是向你提出错误的问题。一个领域都没通过时，评审只能就缺少的背景提问。设置会先说明预计花费（一次性：价格和 Claude Opus 5.5 相当的模型约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始，而且通过后永不过期。`questionme exams` 可以查看进度。
 
 ### 用在你自己的项目上
 
@@ -786,7 +799,7 @@ questionme exams          # 每个领域是否已通过
 questionme exams run      # 参加还没通过的测验（每道题调用一次模型）
 ```
 
-全部测验约 435 道题，计入每月花费上限。能力测验是一次性花费：通过后不会过期，只有测验本身改动时才需要重做那一项；没有你的同意，任何功能都不会自动开始测验。`questionme exams run` 开始前会先显示预计花费（Claude Opus 5.5 全部测验实测约 25 美元，大部分是模型的思考过程）。如果 QuestionMe 自带了你所用模型的测验结果，就完全不用参加。`questionme packs list` 列出所有知识包和检查项，`questionme packs off <知识包或检查项>` 可以关掉不需要的，`questionme packs add-folder <文件夹>` 可以加入你自己的知识包。
+全部测验约 435 道题，计入每月花费上限。能力测验是一次性花费：通过后不会过期，只有测验本身改动时才需要重做那一项；没有你的同意，任何功能都不会自动开始测验。`questionme exams run` 开始前会先显示预计花费（Claude Opus 5.5 全部测验实测约 25 美元，大部分是模型的思考过程）。如果 QuestionMe 自带了你所用模型的测验结果，就完全不用参加：目前随附 Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5（通过 Anthropic API）的结果，Sonnet 5.5 只差行业与板块一个领域。`questionme packs list` 列出所有知识包和检查项，`questionme packs off <知识包或检查项>` 可以关掉不需要的，`questionme packs add-folder <文件夹>` 可以加入你自己的知识包。
 
 ### 你的真实交易（需要你主动开启）
 

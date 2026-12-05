@@ -475,9 +475,9 @@ struct SetupWizard: View {
 
     private var examsOffer: String {
         if let left = examsLeft, let usd = left.usd {
-            return tr("Off unless you turn it on. Your model answers {count} short questions once, about ${cost} at its prices, so reviews can cover every topic. Until a topic's exam passes, reviews skip it.", ["count": String(left.questions), "cost": usd])
+            return tr("Off unless you turn it on. Your model answers {count} short questions once, about ${cost} at its prices. Each exam checks that it gets one topic's math and logic right before it may question your work there. Until a topic's exam passes, reviews skip it rather than risk asking you wrong questions.", ["count": String(left.questions), "cost": usd])
         }
-        return tr("Off unless you turn it on. Your model answers a few hundred short questions once, one model call each, so reviews can cover every topic. Until a topic's exam passes, reviews skip it. Your spend limits apply.")
+        return tr("Off unless you turn it on. Your model answers a few hundred short questions once, one model call each. Each exam checks that it gets one topic's math and logic right before it may question your work there. Until a topic's exam passes, reviews skip it rather than risk asking you wrong questions. Your spend limits apply.")
     }
 
     private var running: some View {

@@ -15,7 +15,7 @@ struct AppWindow: View {
                 Button(tr("Take the exams")) { model.startExams() }
                 Button(tr("Cancel"), role: .cancel) {}
             } message: {
-                Text(tr("A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
+                Text(tr("Each exam checks that your model gets one topic's math and logic right before it may question your work there. A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
             }
     }
 

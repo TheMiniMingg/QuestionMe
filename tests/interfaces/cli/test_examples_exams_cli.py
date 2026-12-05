@@ -67,6 +67,8 @@ def test_exams_run_and_status_with_the_mock_model() -> None:
 
     ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
     assert ran.exit_code == 0, ran.output
+    # --yes (what the Mac app runs) asks nothing, so it does not argue for the exams either.
+    assert "Why take them:" not in ran.output
     assert "own_process" in ran.output
     # Exams count toward the monthly cap, so the run says where the month stands and what
     # each exam cost (the mock's made-up price rounds to $0.00).
@@ -114,6 +116,8 @@ def test_exams_run_rejects_unknown_packs_and_can_be_declined() -> None:
     assert "no exam for no_such_pack" in bad.output
     declined = invoke("exams", "run", "own_process", "--items", "1", input="n\n")
     assert declined.exit_code == 1
+    # Asked, it says why the exams are worth taking.
+    assert "Why take them:" in declined.output
     with Store.open() as store:
         assert store.exam_results.find(provider="mock") == []
 

@@ -337,6 +337,10 @@ def run(
             for choice, todo in plan
         )
     )
+    if not yes:
+        from questionme.onboarding.steps import exams_why
+
+        typer.echo(exams_why())
     typer.echo(
         tr(
             "{exams} exam(s), {total} questions, one model call each, to {model}.",

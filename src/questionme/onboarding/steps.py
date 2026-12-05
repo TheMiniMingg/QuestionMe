@@ -209,6 +209,18 @@ def exams_estimate(settings: Any, base: Path | None = None) -> Decimal | None:
     )
 
 
+def exams_why() -> str:
+    """Why someone whose model has no shipped results should take the exams, said wherever
+    they are offered (setup, ``exams run``; the Mac app says the same)."""
+    return tr(
+        "Why take them: each exam checks, against answers worked out by tested code, that "
+        "your model gets one topic's math and logic right. Reviews question your work only in "
+        "topics it passed, so a model that would get a topic wrong stays quiet there instead "
+        "of asking you wrong questions. With none passed, a review can only ask about context "
+        "it is missing."
+    )
+
+
 def shipped_models(settings: Any) -> list[tuple[str, str]]:
     """``(provider, model)`` of each model QuestionMe ships trusted exam results for, through
     the servers in ``settings``: with one of them, no exams are needed."""

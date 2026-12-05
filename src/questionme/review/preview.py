@@ -302,8 +302,9 @@ def NO_TOPICS_NOTE() -> str:  # a function: read in the language of the moment
     """Why a review would ask nothing about its subject: no exam is passed yet."""
     return tr(
         "No topic's exam is passed for your model yet, so this review can only ask about "
-        "context it is missing. Take the exams once first (`questionme exams run`, or Settings "
-        "in the Mac app)."
+        "context it is missing, not about the math and logic in your work. The exams check "
+        "once that your model gets each topic right: take them first (`questionme exams run`, "
+        "or Settings in the Mac app)."
     )
 
 

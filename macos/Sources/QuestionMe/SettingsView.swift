@@ -249,7 +249,7 @@ struct ModelSection: View {
                 Button(tr("Take the exams")) { model.startExams() }
                 Button(tr("Cancel"), role: .cancel) {}
             } message: {
-                Text(tr("A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
+                Text(tr("Each exam checks that your model gets one topic's math and logic right before it may question your work there. A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
             }
         } header: {
             PartHeader(tr("Model and key"), AppModel.SettingsPart.model.rawValue)
@@ -280,9 +280,9 @@ struct ModelSection: View {
         if exams.questionsToTake == 0 { return tr("Every topic's exam is passed, so reviews cover every topic.") }
         let count = String(exams.questionsToTake)
         if let cost = exams.estimatedUsd {
-            return tr("{count} questions still to take, about ${cost} once. Until then, reviews skip those topics.", ["count": count, "cost": cost])
+            return tr("{count} questions still to take, about ${cost} once. Each exam checks that your model gets one topic's math and logic right; until it passes, reviews skip that topic rather than risk asking you wrong questions.", ["count": count, "cost": cost])
         }
-        return tr("{count} questions still to take. Until then, reviews skip those topics.", ["count": count])
+        return tr("{count} questions still to take. Each exam checks that your model gets one topic's math and logic right; until it passes, reviews skip that topic rather than risk asking you wrong questions.", ["count": count])
     }
 
 }
