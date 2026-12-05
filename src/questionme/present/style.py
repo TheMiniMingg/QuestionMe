@@ -76,6 +76,11 @@ def title(fig: Any, text: str) -> None:
     fig.suptitle(text, x=0.01, ha="left", fontsize=12, color=TEXT, fontweight="bold")
 
 
+def caption(fig: Any, text: str) -> None:
+    """A note under the picture, such as the "computed ad hoc" label."""
+    fig.supxlabel(text, x=0.01, ha="left", fontsize=9, color=TEXT_2, fontstyle="italic")
+
+
 def short(text: str, limit: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"

@@ -31,9 +31,10 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import EN
 from questionme.packs.base import Pack
 from questionme.packs.triggers import ExpressionError
-from questionme.review import prompts
+from questionme.review import adhoc, prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.quality import numbers_with_units
@@ -569,8 +570,9 @@ class PackEvaluator:
         self.fact_evidence: dict[str, dict[str, str]] = {}
         """Hypothesis id -> fact name -> evidence id that established it."""
         self.model_written_facts: dict[str, set[str]] = {}
-        """Hypothesis id -> facts that came from a model-written calculation, so a finding
-        that rests on one says so (tested calculations are not labelled)."""
+        """Hypothesis id -> facts that came from a calculation the review's own code made, so
+        a finding that rests on one says they were computed ad hoc (tested calculations are
+        not labelled)."""
         self.unquoted_facts: dict[str, set[str]] = {}
         """Hypothesis id -> yes/no facts and zero counts the model read from evidence. No
         quote can show a "no" or a zero, only what was looked at, so a check that clears on
@@ -672,7 +674,7 @@ class PackEvaluator:
                 summary += f" (rests on the model's reading of the evidence: {shown})"
             from_code = sorted(n for n in model_written if n in facts)
             if from_code:
-                summary += f" (from a model-written calculation: {', '.join(from_code)})"
+                summary += adhoc.finding_note(from_code, EN)
             return Verdict(
                 hypothesis_id=hypothesis.id,
                 status=status,

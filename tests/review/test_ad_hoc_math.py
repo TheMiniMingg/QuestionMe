@@ -1,0 +1,495 @@
+"""Ad hoc math in reviews: when no tested calculation fits, a review's own code computes the
+number, and everything shown from it says "computed ad hoc" (figures, charts and tables,
+findings, the "Already checked" line and the run log, in English and Chinese). Tested
+calculations come first: code that a tested calculation could replace is planned again once
+with that calculation in view."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from questionme.calc import registry
+from questionme.i18n import ZH_CN, use_language
+from questionme.models.base import ModelError
+from questionme.models.mock import MockProvider
+from questionme.present import DataSources, PresentationOut, build_presentation, render
+from questionme.present.html import visual_fragment
+from questionme.review import adhoc
+from questionme.review.base import ReviewContext
+from questionme.review.budget import BudgetMeter
+from questionme.review.llm import ModelClient
+from questionme.review.steps import (
+    ModelEvaluator,
+    ToolInvestigator,
+    checked_line,
+)
+from questionme.review.tools import ToolBox, ToolKind
+from questionme.review.transparency import log_lines
+from questionme.sandbox import model_code
+from questionme.sandbox.base import CalcRequest, CalcResult, CodeOrigin
+from questionme.schemas import (
+    Domain,
+    Evidence,
+    Hypothesis,
+    HypothesisKind,
+    HypothesisStatus,
+    ReviewBudget,
+    Severity,
+    SourceKind,
+    SourceRef,
+    Verification,
+    VerificationMethod,
+)
+
+import factories
+
+DRAWDOWN_CODE = """
+def compute(inputs):
+    equity = inputs["equity"]
+    peak, worst = equity[0], 0.0
+    for value in equity:
+        peak = max(peak, value)
+        worst = min(worst, value / peak - 1)
+    return {"max_drawdown": worst}
+"""
+GAPS_CODE = """
+def compute(inputs):
+    days = inputs["gaps"]
+    return {"max_gap_days": max(days), "mean_gap_days": sum(days) / len(days)}
+"""
+
+
+class Sandbox:
+    """Runs tested functions in-process and model code through its own executor, as the
+    OS-isolated runner would (it accepts model code)."""
+
+    accepts_model_code = True
+
+    def __init__(self) -> None:
+        self.requests: list[CalcRequest] = []
+        self.calcs = registry()
+
+    def run(self, request: CalcRequest) -> CalcResult:
+        self.requests.append(request)
+        if request.origin is CodeOrigin.MODEL_WRITTEN:
+            outputs = model_code.execute(request.code or "", dict(request.inputs))
+        else:
+            fn = self.calcs.get(request.function)
+            outputs = json.loads(
+                fn(fn.input_model.model_validate(request.inputs)).model_dump_json()
+            )
+        return CalcResult(
+            function=request.function,
+            origin=request.origin,
+            inputs=request.inputs,
+            outputs=outputs,
+            ok=True,
+            sandboxed=True,
+        )
+
+
+class Recorder:
+    def __init__(self, plans: list[Any] | None = None, verdict: dict[str, Any] | None = None):
+        self.prompts: dict[str, list[str]] = {}
+        self.plans = list(plans or [])
+        self.verdict = verdict
+
+    def __call__(self, request: Any) -> dict[str, Any]:
+        self.prompts.setdefault(request.purpose, []).append(request.messages[-1].content)
+        if request.purpose == "investigate":
+            plan = self.plans.pop(0) if self.plans else {"calls": []}
+            if isinstance(plan, Exception):
+                raise plan
+            return plan
+        if request.purpose == "evaluate" and self.verdict is not None:
+            return self.verdict
+        return {}
+
+
+def setup(
+    plans: list[Any] | None = None,
+    *,
+    model_code: bool = True,
+    verdict: dict[str, Any] | None = None,
+    budget: ReviewBudget | None = None,
+) -> tuple[Recorder, ToolBox, ModelClient, Sandbox]:
+    rec = Recorder(plans, verdict)
+    meter = BudgetMeter(budget or ReviewBudget())
+    sandbox = Sandbox()
+    toolbox = ToolBox([], calc=registry(), sandbox=sandbox, meter=meter, model_code=model_code)
+    client = ModelClient(MockProvider(responder=rec), "mock-1", meter=meter)
+    return rec, toolbox, client, sandbox
+
+
+def context() -> ReviewContext:
+    t = factories.target()
+    return ReviewContext(review=factories.review(t), target=t)
+
+
+def hypothesis(statement: str = "The strategy's worst loss may be understated") -> Hypothesis:
+    return Hypothesis(
+        id=Hypothesis.make_id(),
+        target_id=factories.target().id,
+        kind=HypothesisKind.FAILURE_MODE,
+        statement=statement,
+        stake="Position sizes would be too large",
+        stake_severity=Severity.HIGH,
+        domains=[Domain.QUANT_BACKTESTING],
+    )
+
+
+def code_plan(code: str, why: str, inputs: dict[str, Any]) -> dict[str, Any]:
+    return {"calls": [{"tool": "code", "code": code, "inputs": json.dumps(inputs), "why": why}]}
+
+
+EQUITY = {"equity": [100.0, 120.0, 90.0, 110.0]}
+
+
+# -- tested first ------------------------------------------------------------------------
+
+
+def test_names_match_what_code_computes() -> None:
+    names = registry().names()
+
+    def match(text: str) -> list[str]:
+        return adhoc.matching_tested_calcs(names, adhoc.words_of(text))
+
+    assert match("max drawdown of the equity curve " + DRAWDOWN_CODE) == ["risk.drawdown"]
+    assert match("price the call with Black-Scholes; d1 = ...") == ["options.black_scholes"]
+    assert match("callPrice = blackScholes(spot, strike)") == ["options.black_scholes"]
+    assert match("wilsonInterval for the win rate") == ["stats.wilson_interval"]
+    assert match("kelly fraction for this edge") == ["optimize.kelly_fraction"]
+    # Common words alone match nothing: a variable called strike, rate, gap or test.
+    assert match("how far the strike is from spot: strike / spot - 1") == []
+    assert match("measure the feed gaps " + GAPS_CODE) == []
+    assert match("t test of the rate gap") == []
+    assert len(match("implied volatility, black scholes, kelly fraction, max drawdown")) == (
+        adhoc.MAX_OFFERED
+    )
+    # A calculation the plan was already shown with its inputs is not offered again.
+    assert adhoc.matching_tested_calcs(names, adhoc.words_of("drawdown"), {"risk.drawdown"}) == []
+
+
+def test_code_a_tested_calculation_covers_is_planned_again_with_it_in_view() -> None:
+    first = code_plan(DRAWDOWN_CODE, "max drawdown of the equity curve", EQUITY)
+    second = {
+        "calls": [
+            {
+                "tool": "calc",
+                "function": "risk.drawdown",
+                "inputs": json.dumps({"values": EQUITY["equity"], "kind": "equity"}),
+                "why": "max drawdown with the tested function",
+            }
+        ]
+    }
+    rec, toolbox, client, sandbox = setup([first, second])
+    inv = ToolInvestigator(client, toolbox)
+    h = hypothesis()
+    evidence = asyncio.run(inv.investigate(context(), h))
+    first_prompt, again = rec.prompts["investigate"]
+    assert "Your first plan wrote code" not in first_prompt
+    assert "- call 1 (max drawdown of the equity curve): risk.drawdown" in again
+    assert '"name": "risk.drawdown"' in again
+    assert '"input_schema"' in again
+    # The tested function ran; the code did not.
+    assert [c.kind for c in toolbox.calls] == [ToolKind.CALC]
+    assert [r.origin for r in sandbox.requests] == [CodeOrigin.TESTED]
+    assert inv.tested_first[h.id] == "offered risk.drawdown; used risk.drawdown"
+    assert evidence
+    assert not adhoc.is_ad_hoc(evidence[0])
+    # Its schema is shown whenever this concern is planned again, and it is not offered twice.
+    asyncio.run(inv.investigate(context(), h))
+    assert len(rec.prompts["investigate"]) == 3
+    assert "risk.drawdown" in inv.schema_shortlist(h, [])
+
+
+def test_the_model_may_keep_its_code_when_no_tested_calculation_fits() -> None:
+    plan = code_plan(DRAWDOWN_CODE, "max drawdown of the equity curve", EQUITY)
+    kept = code_plan(
+        DRAWDOWN_CODE,
+        "drawdown measured from the first close only; risk.drawdown measures it from every peak",
+        EQUITY,
+    )
+    _rec, toolbox, client, _sandbox = setup([plan, kept])
+    inv = ToolInvestigator(client, toolbox)
+    h = hypothesis()
+    (ev,) = asyncio.run(inv.investigate(context(), h))
+    assert [c.kind for c in toolbox.calls] == [ToolKind.CODE]
+    assert inv.tested_first[h.id] == "offered risk.drawdown; used none of them, kept 1 code call(s)"
+    assert adhoc.is_ad_hoc(ev)
+    assert ev.summary.startswith("Computed ad hoc: code this review wrote, model.code_")
+    assert "not a tested function" in ev.summary
+
+
+def test_code_with_no_tested_match_runs_without_a_second_plan() -> None:
+    rec, toolbox, client, _ = setup([code_plan(GAPS_CODE, "feed gaps", {"gaps": [1, 4]})])
+    inv = ToolInvestigator(client, toolbox)
+    h = hypothesis()
+    asyncio.run(inv.investigate(context(), h))
+    assert len(rec.prompts["investigate"]) == 1
+    assert [c.kind for c in toolbox.calls] == [ToolKind.CODE]
+    assert h.id not in inv.tested_first
+
+
+def test_a_failed_or_empty_second_plan_keeps_the_first() -> None:
+    plan = code_plan(DRAWDOWN_CODE, "max drawdown of the equity curve", EQUITY)
+    for second, said in (
+        (ModelError("provider down"), "the second plan failed"),
+        ({"calls": []}, "the second plan had no calls"),
+    ):
+        _rec, toolbox, client, _ = setup([plan, second])
+        inv = ToolInvestigator(client, toolbox)
+        h = hypothesis()
+        asyncio.run(inv.investigate(context(), h))
+        assert [c.kind for c in toolbox.calls] == [ToolKind.CODE]
+        assert said in inv.tested_first[h.id]
+
+
+def test_no_second_plan_once_the_investigation_budget_is_spent() -> None:
+    plan = code_plan(DRAWDOWN_CODE, "max drawdown of the equity curve", EQUITY)
+    rec, toolbox, client, _ = setup([plan], budget=ReviewBudget(max_cost_usd=Decimal("1")))
+    assert toolbox.meter is not None
+    toolbox.meter.charge_cost(Decimal("0.9"))  # only the share kept for asking is left
+    inv = ToolInvestigator(client, toolbox)
+    asyncio.run(inv.investigate(context(), hypothesis()))
+    assert len(rec.prompts["investigate"]) == 1
+
+
+def test_no_second_plan_when_code_is_off() -> None:
+    plan = code_plan(DRAWDOWN_CODE, "max drawdown of the equity curve", EQUITY)
+    rec, toolbox, client, _ = setup([plan], model_code=False)
+    inv = ToolInvestigator(client, toolbox)
+    asyncio.run(inv.investigate(context(), hypothesis()))
+    assert len(rec.prompts["investigate"]) == 1
+    assert not toolbox.calls  # a code call is not run when code is off
+
+
+# -- the label ---------------------------------------------------------------------------
+
+
+def _ad_hoc_evidence(toolbox: ToolBox) -> tuple[Evidence, CalcResult]:
+    outcome = asyncio.run(toolbox.calc_code(GAPS_CODE, {"gaps": [0, 2, 3]}))
+    assert outcome.ok
+    assert outcome.calc is not None
+    ev = toolbox.evidence_for(
+        outcome, target_id=factories.target().id, purpose="feed gaps", snapshot_id=None
+    )
+    return ev, outcome.calc
+
+
+def test_already_checked_lines_say_computed_ad_hoc() -> None:
+    _, toolbox, _, _ = setup()
+    ev, calc = _ad_hoc_evidence(toolbox)
+    line = checked_line(ev)
+    assert line.startswith("Computed ad hoc: code this review wrote, model.code_")
+    assert "outputs" not in line  # the figures show the numbers
+    zh = checked_line(ev, ZH_CN)
+    assert zh == f"临时计算：运行了本次评审自己编写的代码 {calc.function}（不是经过测试的函数）。"
+    # Evidence stored by reviews before the label changed still reads the same way.
+    old = ev.model_copy(
+        update={
+            "summary": ev.summary.replace(
+                f"Computed ad hoc: code this review wrote, {calc.function}",
+                f"Model-written calculation {calc.function}",
+            ),
+            "sources": [
+                ev.sources[0].model_copy(update={"title": f"{calc.function} (model-written)"})
+            ],
+        }
+    )
+    assert adhoc.is_ad_hoc(old)
+    assert checked_line(old, ZH_CN) == zh
+
+
+def test_a_finding_resting_on_code_says_it_was_computed_ad_hoc() -> None:
+    for language, note in (
+        ("en", " (computed ad hoc: {name})"),
+        (ZH_CN, "（临时计算：{name}）"),
+    ):
+        _, toolbox, client, _ = setup()
+        ev, calc = _ad_hoc_evidence(toolbox)
+        rec = Recorder(
+            verdict={
+                "status": "supported",
+                "note": "The gaps are long.",
+                "evidence_ids": [ev.id],
+                "finding_summary": "The feed went quiet for three days.",
+            }
+        )
+        client = ModelClient(MockProvider(responder=rec), "mock-1")
+        verdict = asyncio.run(
+            ModelEvaluator(client, language=language).evaluate(context(), hypothesis(), [ev])
+        )
+        assert verdict.finding is not None
+        assert verdict.finding.summary == "The feed went quiet for three days." + note.format(
+            name=calc.function
+        )
+
+
+def test_a_finding_from_tested_calculations_has_no_note() -> None:
+    ev = Evidence(
+        id=Evidence.make_id(),
+        target_id=factories.target().id,
+        summary="Calculation stats.wilson_interval (sandboxed) for: win rate.",
+        verification=Verification(
+            method=VerificationMethod.SANDBOX, check_ref="calc:abc", scope="tested"
+        ),
+        sources=[
+            SourceRef(
+                kind=SourceKind.SANDBOX,
+                locator="calc:abc",
+                title="stats.wilson_interval",
+                untrusted=False,
+            )
+        ],
+    )
+    rec = Recorder(
+        verdict={
+            "status": "supported",
+            "note": "n",
+            "evidence_ids": [ev.id],
+            "finding_summary": "s",
+        }
+    )
+    client = ModelClient(MockProvider(responder=rec), "mock-1")
+    verdict = asyncio.run(ModelEvaluator(client).evaluate(context(), hypothesis(), [ev]))
+    assert verdict.finding is not None
+    assert verdict.finding.summary == "s"
+    assert verdict.status is HypothesisStatus.SUPPORTED
+
+
+def _comparison(toolbox: ToolBox, evidence: Sequence[Evidence] = ()) -> Any:
+    """Two results of this review side by side (the first two it computed)."""
+    left, right = list(toolbox.calc_results)[:2]
+    out = PresentationOut(
+        format="comparison",
+        title="Before and after",
+        request={
+            "left": {"label": "before", "ref": left, "path": "outputs"},
+            "right": {"label": "after", "ref": right, "path": "outputs"},
+        },
+    )
+    return build_presentation(
+        out, DataSources(calcs=toolbox.calc_results, fetched={}, evidence=list(evidence))
+    )
+
+
+def test_charts_and_tables_of_ad_hoc_numbers_say_so() -> None:
+    _, toolbox, _, _ = setup()
+    ev, calc = _ad_hoc_evidence(toolbox)
+    asyncio.run(toolbox.calc_code(GAPS_CODE, {"gaps": [1, 5]}))
+    p = _comparison(toolbox, [ev])
+    assert p.ad_hoc
+    assert all(s.ad_hoc for s in p.sources)
+    text = render.describe(p)
+    assert render.ad_hoc_caption() in text
+    assert f"{calc.function} ({calc.ref}, computed ad hoc)" in text
+    q = factories.question(factories.target()).model_copy(update={"presentation": p})
+    page = visual_fragment(q)
+    assert "Computed ad hoc: these numbers come from code this review wrote" in page
+    assert " (computed ad hoc)" in page
+    picture = render.svg(p)
+    if picture is not None:  # matplotlib draws the caption into the picture itself
+        assert "Computed ad hoc" in picture
+    with use_language(ZH_CN):
+        assert "临时计算：这些数字来自本次评审自己编写的代码" in render.describe(p)
+        assert "（临时计算）" in visual_fragment(q)
+
+
+def test_charts_of_tested_numbers_carry_no_label() -> None:
+    _, toolbox, _, _ = setup()
+    asyncio.run(toolbox.calc("stats.wilson_interval", {"successes": 7, "trials": 12}))
+    asyncio.run(toolbox.calc("stats.wilson_interval", {"successes": 9, "trials": 12}))
+    p = _comparison(toolbox)
+    assert not p.ad_hoc
+    assert "computed ad hoc" not in render.describe(p).lower()
+    q = factories.question(factories.target()).model_copy(update={"presentation": p})
+    assert "computed ad hoc" not in visual_fragment(q).lower()
+
+
+def test_figures_from_code_are_labelled_in_the_question_language() -> None:
+    assert adhoc.figure_suffix() == " (computed ad hoc)"
+    assert adhoc.figure_suffix(ZH_CN) == "（临时计算）"
+
+
+def test_the_run_log_names_code_and_tested_first_offers() -> None:
+    log = {
+        "log_found": True,
+        "model_calls": [],
+        "model_cost_usd": "0",
+        "tool_calls": [
+            {
+                "kind": "code",
+                "connector": None,
+                "what": "model.code_abc",
+                "ok": True,
+                "ms": 900,
+            }
+        ],
+        "sources": ["code computed ad hoc"],
+        "tested_first": {"hyp_1": "offered risk.drawdown; used risk.drawdown"},
+    }
+    text = "\n".join(log_lines(log))
+    assert "sources: code computed ad hoc" in text
+    assert "✓ computed ad hoc model.code_abc (900 ms)" in text
+    assert "Tested calculations offered in place of code a plan wrote" in text
+    assert "hyp_1: offered risk.drawdown; used risk.drawdown" in text
+    with use_language(ZH_CN):
+        zh = "\n".join(log_lines(log))
+    assert "临时计算的代码" in zh
+    assert "✓ 临时计算 model.code_abc" in zh
+    assert "代码片段" not in zh  # the code-excerpt format's name, not a tool call's
+
+
+@pytest.mark.parametrize("language", ["en", ZH_CN])
+def test_the_code_tool_and_prompts_say_tested_first(language: str) -> None:
+    from questionme.review import prompts
+
+    _, toolbox, _, _ = setup()
+    (spec,) = [s for s in toolbox.catalog() if s.kind is ToolKind.CODE]
+    assert spec.description.startswith("Only when no tested calculation fits")
+    assert "labelled computed ad hoc" in spec.description
+    assert "Tested functions come\nfirst" in prompts.INVESTIGATE
+    assert "computed ad hoc" in prompts.in_language(prompts.EVALUATE, language)
+
+
+def test_pr_comments_keep_ad_hoc_figures_apart_from_tested_ones() -> None:
+    from questionme.prcheck.comment import _question_block
+    from questionme.schemas import Figure
+
+    q = factories.question(factories.target())
+    q = q.model_copy(
+        update={
+            "figures": [
+                Figure(label="fill gap", value="-18%", calc_ref="calc:0123abcd"),
+                Figure(
+                    label="largest feed gap (days)" + adhoc.figure_suffix(),
+                    value="3",
+                    calc_ref="calc:4567abcd",
+                ),
+            ]
+        }
+    )
+    # Markdown brackets in a label are escaped in a PR comment.
+    text = "\n".join(_question_block(1, q)).replace("\\(", "(").replace("\\)", ")")
+    assert "Computed by tested code: fill gap = -18%" in text
+    assert (
+        "Computed ad hoc (code the review wrote, not a tested function): "
+        "largest feed gap (days) = 3"
+    ) in text
+    assert "largest feed gap (days) (computed ad hoc)" not in text
+
+
+def test_every_figure_suffix_is_recognised() -> None:
+    for language in ("en", ZH_CN):
+        label = "gap" + adhoc.figure_suffix(language)
+        assert adhoc.is_ad_hoc_figure(label)
+        assert adhoc.without_figure_suffix(label) == "gap"
+    assert adhoc.is_ad_hoc_figure("gap (model-written calculation)")
+    assert not adhoc.is_ad_hoc_figure("gap (days)")

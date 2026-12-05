@@ -30,10 +30,11 @@ from questionme.present import (
     build_presentation,
     formats_prompt,
 )
-from questionme.review import prompts
+from questionme.review import adhoc, prompts
 from questionme.review.base import ReviewContext, Verdict, WritingNotes
+from questionme.review.budget import BudgetExhaustedError
 from questionme.review.gate import GateAssessment
-from questionme.review.llm import ModelClient, StepOutput
+from questionme.review.llm import ModelClient, StepError, StepOutput
 from questionme.review.loop import DefaultClarifier
 from questionme.review.tools import ToolBox, ToolKind, ToolSpec, evidence_excerpt, item_text
 from questionme.review.untrusted import clean, quote, quote_json
@@ -1158,6 +1159,11 @@ class ToolInvestigator:
         self.tried: dict[str, set[str]] = {}
         """Hypothesis id -> the calculations already called for it (their schemas are shown
         next time, so a call that failed on its inputs can be put right)."""
+        self.tested_first: dict[str, str] = {}
+        """Hypothesis id -> the tested calculations offered in place of code its plan wrote,
+        and what the next plan did (for the run log). Offered once per hypothesis; their
+        schemas are shown every time it is planned after that."""
+        self._offered: dict[str, set[str]] = {}
 
     def schema_shortlist(self, hypothesis: Hypothesis, steps: Sequence[str]) -> set[str]:
         """The calculations shown with their input schema when planning for ``hypothesis``:
@@ -1172,6 +1178,7 @@ class ToolInvestigator:
         names = self.toolbox.calc_names()
         chosen = {n for n in names if any(n in s for s in steps)}
         chosen |= self.tried.get(hypothesis.id, set()) & set(names)
+        chosen |= self._offered.get(hypothesis.id, set()) & set(names)
         text = " ".join(
             [hypothesis.statement, hypothesis.stake, *(d.value for d in hypothesis.domains)]
         )
@@ -1213,6 +1220,7 @@ class ToolInvestigator:
         plan = await self.client.structured(
             "investigate", system=prompts.INVESTIGATE, prompt=prompt, output=PlanOut
         )
+        plan = await self._tested_first(hypothesis, prompt, plan, shown=with_schema)
         if not plan.calls and plan.cannot_investigate_reason:
             self.notes[hypothesis.id] = clean(plan.cannot_investigate_reason, 1000)
         evidence: list[Evidence] = []
@@ -1240,6 +1248,78 @@ class ToolInvestigator:
                 )
             )
         return evidence
+
+    async def _tested_first(
+        self, hypothesis: Hypothesis, prompt: str, plan: PlanOut, *, shown: Collection[str]
+    ) -> PlanOut:
+        """Tested calculations come first: when the plan writes code where a tested
+        calculation the model was not shown with its inputs may compute the same thing,
+        plan once more with that calculation's schema in view. The model may keep its code
+        when none fits; a failed or refused second plan keeps the first."""
+        meter = self.toolbox.meter
+        if (
+            hypothesis.id in self.tested_first
+            or not self.toolbox.model_code_enabled
+            or (meter is not None and meter.loop_exhausted)
+        ):
+            return plan
+        names = self.toolbox.calc_names()
+        offers: list[tuple[int, CallOut, list[str]]] = []
+        for n, call in enumerate(plan.calls[: self.max_calls], start=1):
+            if call.tool != "code" or not call.code:
+                continue
+            found = adhoc.matching_tested_calcs(
+                names, adhoc.words_of(f"{call.why} {call.code}"), exclude=shown
+            )
+            if found:
+                offers.append((n, call, found))
+        if not offers:
+            return plan
+        offered = list(dict.fromkeys(name for _, _, found in offers for name in found))
+        self._offered[hypothesis.id] = set(offered)
+        lines = [
+            f"- call {n} ({clean(call.why, 200) or 'no reason given'}): " + ", ".join(found)
+            for n, call, found in offers
+        ]
+        catalog = tool_listing(
+            [s for s in self.toolbox.catalog(schemas_for=set(offered)) if s.name in offered]
+        )
+        again_prompt = (
+            f"{prompt}\n\nYour first plan wrote code where a tested calculation may compute "
+            "the same thing:\n"
+            + "\n".join(lines)
+            + "\nTheir input schemas:\n"
+            + catalog
+            + "\nPlan again. Where one of them computes what the code would, call it with "
+            'tool "calc" instead. Keep a "code" call only where none does, and say in its '
+            '"why" which of them you ruled out and why.'
+        )
+        try:
+            again = await self.client.structured(
+                "investigate", system=prompts.INVESTIGATE, prompt=again_prompt, output=PlanOut
+            )
+        except (StepError, BudgetExhaustedError) as exc:
+            self.tested_first[hypothesis.id] = clean(
+                f"offered {', '.join(offered)}; the second plan failed ({exc}), so the first "
+                "plan ran",
+                1000,
+            )
+            return plan
+        if not again.calls:
+            self.tested_first[hypothesis.id] = clean(
+                f"offered {', '.join(offered)}; the second plan had no calls, so the first ran",
+                1000,
+            )
+            return plan
+        used = [c.function for c in again.calls if c.tool == "calc" and c.function in offered]
+        kept = sum(1 for c in again.calls if c.tool == "code")
+        self.tested_first[hypothesis.id] = clean(
+            f"offered {', '.join(offered)}; "
+            + (f"used {', '.join(dict.fromkeys(used))}" if used else "used none of them")
+            + (f", kept {kept} code call(s)" if kept else ""),
+            1000,
+        )
+        return again
 
 
 # --------------------------------------------------------------------------------------
@@ -1312,13 +1392,24 @@ class ModelEvaluator:
         cited = [i for i in out.evidence_ids if i in valid]
         finding: Finding | None = None
         if status in (HypothesisStatus.SUPPORTED, HypothesisStatus.REFUTED) and cited:
+            summary = clean(out.finding_summary or note, 2000)
+            # A conclusion resting on code the review wrote says so, with that code's names:
+            # its numbers are untested (computed ad hoc).
+            ad_hoc = [
+                adhoc.source_name(e.sources[0].title) or e.sources[0].locator
+                for e in evidence
+                if e.id in cited and e.verification is not None and adhoc.is_ad_hoc(e) and e.sources
+            ]
+            if ad_hoc:
+                note_text = adhoc.finding_note(ad_hoc, self.language)
+                summary = summary[: 2000 - len(note_text)] + note_text
             finding = Finding(
                 id=Finding.make_id(),
                 target_id=ctx.target.id,
                 review_id=ctx.review.id,
                 hypothesis_id=hypothesis.id,
                 outcome=status,
-                summary=clean(out.finding_summary or note, 2000),
+                summary=summary,
                 severity=hypothesis.stake_severity,
                 domains=hypothesis.domains,
                 evidence_ids=cited,
@@ -1568,11 +1659,11 @@ def checked_line(ev: Evidence, language: str = EN) -> str:
         return summary
     v, src = ev.verification, (ev.sources[0] if ev.sources else None)
     if v is not None and v.method is VerificationMethod.SANDBOX and src is not None:
-        name = (src.title or "").removesuffix(" (model-written)") or src.locator
+        name = adhoc.source_name(src.title) or src.locator
         if src.untrusted:
             return tr_in(
                 language,
-                "Ran a model-written calculation {name} (not a tested function).",
+                "Computed ad hoc: ran code this review wrote, {name} (not a tested function).",
                 name=name,
             )
         return tr_in(language, "Ran the tested calculation {name}.", name=name)
@@ -1580,7 +1671,7 @@ def checked_line(ev: Evidence, language: str = EN) -> str:
         if (src.title or "").startswith("listing by"):
             return tr_in(language, "Listed {locator}.", locator=src.locator)
         return tr_in(language, "Read {locator}.", locator=src.locator)
-    if summary.startswith(("Could not read", "Calculation", "Model-written calculation")):
+    if summary.startswith(("Could not read", "Calculation", *adhoc.EVIDENCE_PREFIXES)):
         return tr_in(language, "A call it made failed (its log has the details).")
     return summary
 
@@ -1756,7 +1847,7 @@ class ModelAsker:
                     continue
                 label = clean(f.label, 160) or f.output_key
                 if result.origin is CodeOrigin.MODEL_WRITTEN:
-                    label += tr_in(self.language, " (model-written calculation)")
+                    label += adhoc.figure_suffix(self.language)
                 figures.append(
                     Figure(
                         label=label,

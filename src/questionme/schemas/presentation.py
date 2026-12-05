@@ -44,6 +44,9 @@ class PresentationSource(QMModel):
     """Calculation function or fetched locator, for display."""
     untrusted: bool = True
     """Fetched content is untrusted: shown as quoted data, never followed."""
+    ad_hoc: bool = False
+    """A calculation the review's own code made, not a tested function: everything shown
+    from it is labelled "computed ad hoc"."""
 
 
 class Presentation(QMModel):
@@ -61,6 +64,11 @@ class Presentation(QMModel):
     sources: list[PresentationSource] = Field(default_factory=list)
     evidence_ids: list[RecordId] = Field(default_factory=list)
     """Evidence it rests on (for a diagram, the evidence its structure was drawn from)."""
+
+    @property
+    def ad_hoc(self) -> bool:
+        """Whether anything it shows was computed ad hoc (by code the review wrote)."""
+        return any(s.ad_hoc for s in self.sources)
 
     @model_validator(mode="after")
     def _grounded(self) -> Self:

@@ -36,14 +36,26 @@ def format_name(fmt: str) -> str:
     return _FORMAT_NAMES.get(fmt, fmt.replace("_", " "))
 
 
+def ad_hoc_caption() -> str:
+    """The line under a picture or table whose numbers were computed ad hoc."""
+    return tr(
+        "Computed ad hoc: these numbers come from code this review wrote, not from a tested "
+        "calculation."
+    )
+
+
 def describe(p: Presentation) -> str:
     """Plain-text form: title, the description and where the data came from."""
     lines = [f"[{format_name(p.format)}] {p.title}", p.description]
+    if p.ad_hoc:
+        lines.insert(1, ad_hoc_caption())
     if p.sources:
         sources = item_sep().join(
             tr(
                 N_("{title} ({ref}, quoted from a fetched source)")
                 if s.untrusted
+                else N_("{title} ({ref}, computed ad hoc)")
+                if s.ad_hoc
                 else N_("{title} ({ref})"),
                 title=s.title or s.ref,
                 ref=s.ref,
@@ -84,6 +96,8 @@ def _figure(p: Presentation, *, titled: bool = True) -> Any:
     handler.draw(spec, fig)
     if titled:
         style.title(fig, style.short(p.title, 90))
+    if p.ad_hoc:
+        style.caption(fig, ad_hoc_caption())
     return fig
 
 

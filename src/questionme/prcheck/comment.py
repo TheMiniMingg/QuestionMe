@@ -20,6 +20,7 @@ from questionme.prcheck.payload import (
     block,
     fit,
 )
+from questionme.review.adhoc import is_ad_hoc_figure, without_figure_suffix
 from questionme.review.untrusted import clean
 from questionme.schemas import DOMAIN_INFO, Domain, Question, Severity
 
@@ -74,9 +75,17 @@ def _question_block(n: int, q: Question, compact: bool = False) -> list[str]:
     lines.append(f"   _{_labels(q)}_")
     lines.append(f"   Why it matters: {safe_text(q.why_it_matters, 600 // k)}")
     lines.append(f"   What would settle it: {safe_text(q.what_would_resolve, 400 // k)}")
-    if q.figures:
-        figs = "; ".join(f"{safe_text(f.label, 80)} = {safe_text(f.value, 40)}" for f in q.figures)
+    tested = [f for f in q.figures if not is_ad_hoc_figure(f.label)]
+    ad_hoc = [f for f in q.figures if is_ad_hoc_figure(f.label)]
+    if tested:
+        figs = "; ".join(f"{safe_text(f.label, 80)} = {safe_text(f.value, 40)}" for f in tested)
         lines.append(f"   Computed by tested code: {figs}")
+    if ad_hoc:
+        figs = "; ".join(
+            f"{safe_text(without_figure_suffix(f.label), 80)} = {safe_text(f.value, 40)}"
+            for f in ad_hoc
+        )
+        lines.append(f"   Computed ad hoc (code the review wrote, not a tested function): {figs}")
     if q.checked and not compact:
         checked = "; ".join(safe_text(c.what, 160) for c in q.checked[:4])
         lines.append(f"   Already checked: {checked}")
