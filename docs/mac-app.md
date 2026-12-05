@@ -142,6 +142,7 @@ at the bottom says whether it worked, and **Details** shows what the command pri
 | Topics and checks | Packs turned off, folders with packs of your own | `settings.json` `packs` |
 | Thresholds | All of them, searchable: your own value for any check, or back to the pack's | `questionme thresholds` |
 | What QuestionMe may read | Folders, Git repositories, GitHub repositories, websites, MCP servers (every field), which models may see a source, free public data sources, SEC EDGAR contact | `settings.json` `connectors` |
+| Keys and tokens | Optional keys for free data sources (FRED, BLS, BEA, FINRA), a GitHub token, and any secret an MCP server or trade source you added asks for. Each says whether it is stored in your keychain, set by an environment variable, or not stored; you paste a key in and it goes straight to the keychain | `QUESTIONME_*` environment variables |
 | Backups | Folder, how often, how many to keep; back up now, on a schedule, or stop | `questionme backup` |
 | Claude Code hook | On or off, which repositories and files | `questionme hook` |
 | Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades | `questionme trades` |
@@ -158,13 +159,20 @@ they cost. Exam results are kept per model: switching away and back again keeps 
 model's results, so its exams are never paid for twice. Models with published results need no
 exams at all.
 
+### Language
+
+Pick English or 简体中文 under Display. The whole window switches at once: the sidebar, the
+light, Watching, every Settings label, the Questions page and the menu bar. Switch back and
+everything is back in English straight away.
+
 ### Notifications
 
 With **Desktop notifications** on, a new critical question or follow-up pops up on your Mac,
 except during quiet hours (unless you let critical ones through). With it off, nothing pops
 up; every question still waits under Questions. **Send a test notification** shows one now.
 If nothing appears, open System Settings, Notifications, and allow **Script Editor**: macOS
-lists QuestionMe's notifications under it (or under terminal-notifier, if you installed it).
+lists QuestionMe's notifications under it (or under terminal-notifier, if you installed it;
+if terminal-notifier fails or hangs, QuestionMe falls back to macOS's own notifications).
 
 ## The menu bar
 

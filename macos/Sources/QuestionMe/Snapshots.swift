@@ -25,7 +25,6 @@ enum Snapshots {
                 let model = AppModel(facts: facts, demo: state(kind), lang: lang, catalog: live.catalog)
                 model.thresholds = live.thresholds
                 model.section = section
-                model.examsStarted = kind == .exams
                 model.doctorOutput = lang == .zhCN ? sampleDoctorZH : sampleDoctorEN
                 model.healthTitle = tr("Checks")
                 return model

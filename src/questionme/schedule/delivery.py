@@ -128,6 +128,8 @@ class MacNotifier:
             if terminal_notifier is not None
             else shutil.which("terminal-notifier")
         )  # "" turns it off
+        self.last_via: str | None = None
+        """How the last notice went out: ``terminal-notifier`` or ``osascript``."""
 
     def send(
         self,
@@ -158,8 +160,17 @@ class MacNotifier:
             elif open_path is not None:
                 # A report or notice: a click opens that file.
                 argv += ["-open", open_path.resolve().as_uri()]
-            _run(argv)
-            return
+            try:
+                _run(argv)
+            except NotifyError as exc:
+                # A terminal-notifier that hangs or fails (an old copy, not allowed to
+                # notify): macOS's own notifications still work, so the notice is not lost.
+                # It is not tried again by this notifier.
+                log.warning("terminal-notifier failed, using osascript: %s", exc)
+                self.terminal_notifier = ""
+            else:
+                self.last_via = "terminal-notifier"
+                return
         script = (
             "on run argv\n"
             "display notification (item 2 of argv) with title (item 1 of argv) "
@@ -167,6 +178,7 @@ class MacNotifier:
             "end run"
         )
         _run(["/usr/bin/osascript", "-e", script, title, message or " ", sub])
+        self.last_via = "osascript"
 
 
 class LinuxNotifier:

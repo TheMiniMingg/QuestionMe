@@ -221,6 +221,33 @@ def test_mac_notifier_passes_text_as_arguments_never_as_script(monkeypatch) -> N
     assert Path("/tmp/x.md").resolve().as_uri() in calls[0]  # /private/tmp on macOS
 
 
+def test_a_failing_terminal_notifier_falls_back_to_macos_notifications(monkeypatch) -> None:
+    """A terminal-notifier that hangs (an old copy, no permission) must not lose the notice."""
+    calls: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    def run(argv, **kw):
+        calls.append(argv)
+        if argv[0].endswith("terminal-notifier"):
+            raise dl.subprocess.TimeoutExpired(argv, 15)
+        return Done()
+
+    monkeypatch.setattr(dl.subprocess, "run", run)
+    notifier = MacNotifier(terminal_notifier="/opt/homebrew/bin/terminal-notifier")
+    notifier.send("t", "m")
+    assert [argv[0] for argv in calls] == [
+        "/opt/homebrew/bin/terminal-notifier",
+        "/usr/bin/osascript",
+    ]
+    assert notifier.last_via == "osascript"
+    calls.clear()
+    notifier.send("t", "m")  # not waited for again
+    assert [argv[0] for argv in calls] == ["/usr/bin/osascript"]
+
+
 def test_linux_notifier_escapes_markup_in_the_body(monkeypatch) -> None:
     # sweep2: notify-send bodies are markup to most notification servers, so question text
     # such as <a href=...> became a clickable link in the notice.

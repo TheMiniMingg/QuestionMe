@@ -423,3 +423,24 @@ def test_app_allow_refuses_what_no_connector_reads() -> None:
     assert out.exit_code == 2
     assert json.loads(out.output)["error"]
     assert "app-allow" not in cli("--help").output
+
+
+def test_the_report_says_when_background_work_was_turned_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no check since, the app's light can tell "starting" from "stuck"."""
+    from datetime import datetime
+
+    from questionme.schedule import install
+
+    save_settings(Settings(default_model=ModelChoice(provider=ProviderKind.MOCK, model="mock")))
+    assert state()["background"]["installed_at"] is None
+    plist = tmp_path / "app.questionme.scheduler.plist"
+    plist.write_text("<plist/>", encoding="utf-8")
+    monkeypatch.setattr(install, "installed", lambda **_: plist)
+    background = state()["background"]
+    assert background["installed"] is True
+    when = datetime.fromisoformat(background["installed_at"])
+    assert when.utcoffset() is not None
+    assert when.microsecond == 0
+    assert abs(when.timestamp() - plist.stat().st_mtime) < 1

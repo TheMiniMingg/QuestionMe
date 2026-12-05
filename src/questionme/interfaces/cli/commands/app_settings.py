@@ -1594,7 +1594,6 @@ def app_notify_test() -> None:
         why = "off" if not settings.desktop else "unsupported"
         typer.echo(json.dumps({"sent": False, "why": why}))
         return
-    via = getattr(notifier, "terminal_notifier", None) and "terminal-notifier"
     try:
         notifier.send(
             "QuestionMe",
@@ -1604,7 +1603,8 @@ def app_notify_test() -> None:
     except NotifyError as exc:
         typer.echo(json.dumps({"sent": False, "error": str(exc)}, ensure_ascii=False))
         raise typer.Exit(1) from exc
-    typer.echo(json.dumps({"sent": True, "via": via or "osascript"}))
+    via = getattr(notifier, "last_via", None) or "osascript"
+    typer.echo(json.dumps({"sent": True, "via": via}))
 
 
 __all__ = ["KINDS", "Action", "Group", "Item", "apply", "catalog", "find", "parse", "report"]

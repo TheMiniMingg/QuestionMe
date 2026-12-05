@@ -15,8 +15,9 @@ Code and launchd), and ``--online`` asks GitHub for the newest release.
 
 from __future__ import annotations
 
+import contextlib
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
@@ -416,8 +417,17 @@ def _background(store: Any, base: Path, settings: Any, now: datetime) -> dict[st
                 }
             )
     upcoming = sorted(j["next"] for j in jobs if j["active"] and j["next"])
+    plist = installed()
+    installed_at = None
+    if plist is not None:
+        with contextlib.suppress(OSError):
+            mtime = datetime.fromtimestamp(plist.stat().st_mtime, tz=UTC)
+            installed_at = mtime.replace(microsecond=0).isoformat()
     return {
-        "installed": installed() is not None,
+        "installed": plist is not None,
+        # When background work was turned on: with no check since, the light says it is
+        # starting for a while, then that it has stopped.
+        "installed_at": installed_at,
         "last_tick": None if last_tick is None else last_tick.isoformat(),
         "late": last_tick is None or now - last_tick > TICK_LATE,
         "next": upcoming[0] if upcoming else None,

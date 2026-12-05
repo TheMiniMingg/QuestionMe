@@ -60,7 +60,13 @@ public struct RunStatus: Equatable, Sendable {
             return RunStatus(kind: .capped)
         }
         let lastTick = background.lastTick.flatMap(parseDate)
-        if lastTick == nil { return RunStatus(kind: .starting) }
+        if lastTick == nil {
+            // Turned on a while ago and never checked anything: it is not starting, it is stuck.
+            if let on = background.installedAt.flatMap(parseDate), now.timeIntervalSince(on) > 20 * 60 {
+                return RunStatus(kind: .stopped(lastTick: nil))
+            }
+            return RunStatus(kind: .starting)
+        }
         if background.late { return RunStatus(kind: .stopped(lastTick: lastTick)) }
         let failures = (state.activity?.failedRuns ?? 0) + (state.activity?.failedReviews ?? 0)
         if failures > 0 { return RunStatus(kind: .attention(failures: failures)) }

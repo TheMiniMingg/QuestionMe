@@ -87,6 +87,8 @@ public struct AppState: Decodable, Equatable, Sendable {
 
     public struct Background: Decodable, Equatable, Sendable {
         public var installed: Bool
+        /// When background work was turned on (older QuestionMe: nil).
+        public var installedAt: String?
         /// When the scheduler last woke up (every 5 minutes while it runs).
         public var lastTick: String?
         /// It has not woken up for 20 minutes, or never.

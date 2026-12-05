@@ -383,13 +383,23 @@ final class LightTests: XCTestCase {
     }
 
     func testYellowWhileStartingOrPaused() {
-        let fresh = #""background": {"installed": true, "last_tick": null, "late": true, "next": null}"#
-        XCTAssertEqual(RunStatus.from(state("\(fresh), \(quiet)"), examsRunning: false).kind, .starting)
+        let fresh = #""background": {"installed": true, "installed_at": "2026-12-05T00:55:00+00:00", "last_tick": null, "late": true, "next": null}"#
+        XCTAssertEqual(RunStatus.from(state("\(fresh), \(quiet)"), examsRunning: false, now: now).kind, .starting)
         let paused = AppState.decode("""
             {"schema": 1, "pause": {"paused": true, "until": null}, \(ticking), \(quiet)}
             """)!
         XCTAssertEqual(RunStatus.from(paused, examsRunning: false).kind, .paused(until: nil))
         XCTAssertEqual(RunStatus.from(paused, examsRunning: false).light, .yellow)
+    }
+
+    func testRedWhenItWasTurnedOnLongAgoAndNeverChecked() {
+        let stuck = #""background": {"installed": true, "installed_at": "2026-12-04T22:00:00+00:00", "last_tick": null, "late": true, "next": null}"#
+        let status = RunStatus.from(state("\(stuck), \(quiet)"), examsRunning: false, now: now)
+        XCTAssertEqual(status.kind, .stopped(lastTick: nil))
+        XCTAssertEqual(status.light, .red)
+        // An older QuestionMe does not say when it was turned on: still "starting".
+        let older = #""background": {"installed": true, "last_tick": null, "late": true, "next": null}"#
+        XCTAssertEqual(RunStatus.from(state("\(older), \(quiet)"), examsRunning: false, now: now).kind, .starting)
     }
 
     func testRedAtTheMonthlyLimitAndAfterFailures() {

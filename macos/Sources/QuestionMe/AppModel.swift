@@ -284,6 +284,7 @@ final class AppModel: ObservableObject {
         do {
             try runner.launchDetached(command, CLI.examsRun, logFile: log)
             examsStarted = true
+            examsLaunched = Date()
         } catch {
             lastTitle = tr("Take the exams")
             lastResult = CommandResult(status: -1, output: error.localizedDescription)
@@ -572,9 +573,18 @@ final class AppModel: ObservableObject {
 
     // MARK: - Shown everywhere
 
-    /// Exams are running: started from this app, or found running (setup, a terminal, or
-    /// this app before it was reopened).
-    var examsRunning: Bool { examsStarted || state?.examsRunning == true }
+    /// When this app last started the exams. Until the report shows the run (it holds a
+    /// lock while it runs), it counts as running for a minute.
+    private var examsLaunched: Date?
+
+    /// Exams are running: the report says so (started here, in setup, in a terminal, or by
+    /// this app before it was reopened), or this app started them a moment ago. Once they
+    /// end, the light goes back to what it was.
+    var examsRunning: Bool {
+        if state?.examsRunning == true { return true }
+        guard let at = examsLaunched else { return false }
+        return Date().timeIntervalSince(at) < 60
+    }
 
     /// The light: running, paused, off, or what needs you.
     var status: RunStatus { RunStatus.from(state, examsRunning: examsRunning) }
@@ -605,7 +615,7 @@ final class AppModel: ObservableObject {
         case .off:
             return tr("Background work is off, so nothing is checked on its own. Reviews you start still run.")
         case .stopped(let lastTick):
-            guard let lastTick else { return tr("Background work has not checked anything yet.") }
+            guard let lastTick else { return tr("Background work was turned on a while ago but has not checked anything since. Restart it.") }
             return tr("Its last check was {ago}, so it has stopped.", ["ago": Self.ago(lastTick)])
         case .starting: return tr("Background work is on. Its first check is a few minutes away.")
         case .paused(let until):
