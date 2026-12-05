@@ -291,6 +291,9 @@ def test_setup_offers_exams_with_their_cost_and_no_by_default(
     # 435 questions at Opus 5.5 prices ($4 / $20), about 2,700 tokens written each.
     assert "about $25 at your model's prices" in question
     assert "QuestionMe ships exam results for anthropic claude-haiku-5-5" in out
+    # It says why they are worth taking before it asks.
+    assert steps.exams_why() in out
+    assert out.index(steps.exams_why()) < out.index("QuestionMe ships exam results")
     assert "not taken yet: `questionme exams run`" in out
 
 
