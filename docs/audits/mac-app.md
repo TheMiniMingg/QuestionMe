@@ -229,3 +229,15 @@ toolbar and Settings' index and About are in reach.
 
 The temporary workflow step that printed the pictures into the CI log was removed before
 merging.
+
+### Added after round 2, at the user's asks: review depth and sorting
+
+The user asked whether a review's depth can be changed and what it does, and whether the
+questions can be sorted. Neither could be done in the app. **Review now shows**
+(Quick, Standard, Deep, with what each gives) sits above the rows and in **Review
+something…**, and the questions page has **Sort:** (most serious first, newest first, by
+what it is about, by topic). Checked: the depth reaches `questionme review --depth` (unit
+test) and is remembered; every word has Chinese; the sort order is marked, kept in the list's
+links and in the forms' way back (`safe_back`), an unknown order falls back to the usual one,
+and an unknown `q` is not echoed into the links (tests); pictures of the page sorted by topic
+at 1400 points and newest first at 820.
