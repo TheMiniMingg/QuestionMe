@@ -185,8 +185,8 @@ struct StatusCard: View {
                 Label(line, systemImage: "desktopcomputer")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let action = model.statusAction {
                 Button(action.title) { Task { await model.perform(action) } }
