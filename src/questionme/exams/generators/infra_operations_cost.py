@@ -49,25 +49,39 @@ def utc_schedule(ctx: GenContext) -> ItemDraft:
     }
     out = ctx.calc("ops.schedule_audit", inputs)
     require(out["runs_before_data_ready"] > 0, "the planted claim is wrong")
+    # Some trading-day runs are on time (the daylight-saving part of the range), so reading
+    # every run at UTC-5 does not give the same count.
+    require(
+        out["runs_before_data_ready"] < out["runs"] - out["runs_on_closed_days"],
+        "daylight saving changes the count",
+    )
     return ItemDraft(
         prompt=(
             f"A job runs every weekday at {hour} UTC from {start.isoformat()} to "
-            f"{end.isoformat()}. It needs the New York close (4:00 p.m. New York time) plus "
-            f"{delay} minutes for the data to settle. A note says it always runs after the data "
-            "is ready. Using the exchange holidays below, how many runs fire on a trading day "
-            "before the data is ready, and how many fire on a day the market is shut?"
+            f"{end.isoformat()} (both dates included). It needs the New York close (4:00 p.m. "
+            f"New York time) plus {delay} minutes for the data to settle; a run exactly at that "
+            "time counts as on time, not before. New York daylight saving time in 2026 runs "
+            "from 2026-03-08 to 2026-11-01. A note says it always runs after the data is "
+            "ready. Using the exchange holidays below, and taking every weekday that is not "
+            "one of them as a full trading day closing at 4:00 p.m. New York time (ignore "
+            "early-close days), how many runs fire on a trading day before the data is ready, "
+            "and how many fire on a day the market is shut?"
         ),
         data=inputs,
         answers=[
+            # Exact counts: at 1% a count of 100 or more would pass one run off (an end date
+            # left out, or a run at the ready time counted as early).
             number(
                 "runs_before_data_ready",
                 out["runs_before_data_ready"],
+                rel_tol=0.0,
                 abs_tol=0.4,
                 describe="count of runs",
             ),
             number(
                 "runs_on_closed_days",
                 out["runs_on_closed_days"],
+                rel_tol=0.0,
                 abs_tol=0.4,
                 describe="count of runs",
             ),
@@ -86,11 +100,13 @@ def retries(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("ops.retry_amplification", inputs)
     return ItemDraft(
         prompt=(
-            f"Requests pass through {layers} service layer(s); each layer retries a failed call "
-            f"to the one below up to {r} time(s). Each attempt fails independently with "
-            f"probability {p}. {base} requests a second arrive at the top. What is the expected "
-            "number of attempts reaching the bottom per top-level request, the worst case when "
-            "every attempt fails, and the expected request rate at the bottom?"
+            f"Requests pass through {layers} service layer(s); each layer calls the one below "
+            "it, and the last layer calls the bottom service. Each call a layer makes fails with "
+            f"probability {p}, independently of every other call and of what happens in the "
+            f"layers below, and each failed call is retried up to {r} time(s). {base} requests "
+            "a second arrive at the top. What is the expected number of attempts reaching the "
+            "bottom service per top-level request (retries included), the worst case when every "
+            "attempt fails, and the expected request rate at the bottom?"
         ),
         data=inputs,
         answers=[
@@ -136,14 +152,13 @@ def availability(ctx: GenContext) -> ItemDraft:
     each = sorted(1 - (1 - c["availability"]) ** c["replicas"] for c in comps)
     require(each[1] - each[0] > 0.0004, "one clearly weakest component")
     require(abs(out["availability"] - target) > 0.0005, "clearly above or below target")
-    weakest_alone = each[0]
     return ItemDraft(
         prompt=(
             "Every run needs all the components below; a component with several copies is up "
             "if any copy is (copies fail independently). A note gives the system's availability "
-            f"as that of its weakest component, {weakest_alone:.4%}. What is the system's "
-            "availability, its expected downtime in minutes per 30-day month, its weakest "
-            f"component, and does it meet the {target:.1%} target?"
+            "as that of its weakest component. What is the system's availability, its expected "
+            "downtime in minutes per 30-day month, its weakest component, and does it meet the "
+            f"{target:.1%} target?"
         ),
         data={"components": comps, "target": target},
         answers=[
@@ -193,6 +208,12 @@ def cost_growth(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("ops.cost_projection", inputs)
     first = out["first_month_over_budget"]
     require(first is not None, "the budget is passed")
+    totals, k = out["month_totals"], int(first) - 1
+    # Neither the crossing month nor the month before it sits within 1% of the budget.
+    require(
+        k >= 1 and totals[k] >= 1.01 * budget and totals[k - 1] <= 0.99 * budget,
+        "a clear crossing month",
+    )
     finals = sorted(i["monthly_cost"] * (1 + i["monthly_growth"]) ** (months - 1) for i in items)
     require(finals[-1] - finals[-2] > 0.05 * finals[-1], "a clear largest item")
     return ItemDraft(

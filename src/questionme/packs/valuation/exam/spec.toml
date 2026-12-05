@@ -22,7 +22,7 @@ answer_check = "calc:dcf_sensitivity"
 [[family]]
 id = "VA-EX-03"
 judgement = "Read the growth a price implies."
-setup = "A generated enterprise value, base cash flow, horizon, discount rate, terminal growth and the company's historical growth."
+setup = "A generated enterprise value, base cash flow, horizon, discount rate, terminal growth and the company's historical growth, with a six-point range the implied growth lies in."
 randomized = ["value", "cash flow", "years", "rates", "history"]
 correct_answer = "The implied growth and its gap to history."
 answer_check = "calc:reverse_dcf"
@@ -30,7 +30,7 @@ answer_check = "calc:reverse_dcf"
 [[family]]
 id = "VA-EX-04"
 judgement = "Fix an equity bridge that leaves out claims and dilution."
-setup = "A generated enterprise value, balance-sheet claims, options, restricted stock and a convertible, with an analyst's per-share value that skips some of them."
+setup = "A generated enterprise value, balance-sheet claims (debt, cash, leases, minority interest), options, restricted stock and a convertible clearly in or out of the money at the market price, with an analyst's per-share value that skips some of them."
 randomized = ["claims", "share counts", "strikes", "price"]
 correct_answer = "Value per diluted share and the shares added by dilution."
 answer_check = "calc:ev_bridge"

@@ -10,21 +10,32 @@ from questionme.exams.generators._common import defined, require, tickers
 _KINDS = ("earnings", "ex_dividend", "index_rebalance", "lockup_expiry")
 
 
+def _weekday(d: date) -> date:
+    """``d``, or the Monday after when it falls on a weekend (events and exits are on
+    trading days)."""
+    return d + timedelta(days=7 - d.weekday()) if d.weekday() >= 5 else d
+
+
 @generator("EE-EX-01")
 def forgotten_event(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    as_of = date(2026, 1, 5) + timedelta(days=rng.randint(0, 300))
+    as_of = _weekday(date(2026, 1, 5) + timedelta(days=rng.randint(0, 300)))
     names = tickers(rng, rng.randint(4, 6))
     held = names[: rng.randint(3, len(names) - 1)]
     planted = rng.choice(held)
     positions = []
     for name in held:
         style = rng.choice(["calls", "puts", "stock"])
-        until = as_of + timedelta(days=rng.randint(10, 60))
+        until = _weekday(as_of + timedelta(days=rng.randint(10, 60)))
         positions.append({"name": f"{name} {style}", "underlying": name, "until": until})
     events = []
     for p in positions:
+        # Each stock gets each kind of event at most once (no two earnings dates in a month).
+        kinds = rng.sample(_KINDS, len(_KINDS))
         hold_days = (p["until"] - as_of).days
+        trading_days = [
+            d for k in range(1, hold_days + 1) if (d := as_of + timedelta(days=k)).weekday() < 5
+        ]
         # events inside the holding period
         inside = rng.randint(1, 2)
         for _ in range(inside):
@@ -34,8 +45,8 @@ def forgotten_event(ctx: GenContext) -> ItemDraft:
             events.append(
                 {
                     "underlying": p["underlying"],
-                    "on": as_of + timedelta(days=rng.randint(1, hold_days)),
-                    "kind": rng.choice(_KINDS),
+                    "on": rng.choice(trading_days),
+                    "kind": kinds.pop(),
                     "plan_mentions": not unplanned,
                 }
             )
@@ -44,8 +55,8 @@ def forgotten_event(ctx: GenContext) -> ItemDraft:
             events.append(
                 {
                     "underlying": p["underlying"],
-                    "on": p["until"] + timedelta(days=rng.randint(1, 30)),
-                    "kind": rng.choice(_KINDS),
+                    "on": _weekday(p["until"] + timedelta(days=rng.randint(1, 30))),
+                    "kind": kinds.pop(),
                     "plan_mentions": False,
                 }
             )
@@ -54,7 +65,7 @@ def forgotten_event(ctx: GenContext) -> ItemDraft:
         events.append(
             {
                 "underlying": planted,
-                "on": as_of + timedelta(days=1),
+                "on": _weekday(as_of + timedelta(days=1)),
                 "kind": "other",
                 "plan_mentions": False,
             }
@@ -64,7 +75,7 @@ def forgotten_event(ctx: GenContext) -> ItemDraft:
             events.append(
                 {
                     "underlying": name,
-                    "on": as_of + timedelta(days=rng.randint(1, 40)),
+                    "on": _weekday(as_of + timedelta(days=rng.randint(1, 40))),
                     "kind": rng.choice(_KINDS),
                     "plan_mentions": False,
                 }
@@ -142,6 +153,9 @@ def priced_vs_history(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("events.historical_event_moves", {"past_moves": moves, "implied_move": implied})
     ratio = out["implied_to_historical_ratio"]
     require(abs(ratio - 1) > 0.08, "clearly rich or cheap")
+    # Moves and the implied move both have four decimals: keep every past move off the
+    # implied move, so "larger in size" never turns on a tie.
+    require(all(abs(abs(m) - implied) > 0.00005 for m in moves), "no past move ties the implied")
     return ItemDraft(
         prompt=(
             f"Options price an earnings-day move of {implied:.2%} (expected absolute move). "
@@ -277,7 +291,10 @@ def early_assignment(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("options.dividend_early_exercise", inputs)
     check = out["checks"][0]
     margin = check["margin"]
-    require(abs(margin) > 0.03, "a clear answer")
+    # The margin is a difference of two Black-Scholes terms on a price of up to about 260, so a
+    # hand calculation (N() to about four decimals) can be a few cents off: keep the answer
+    # clear of zero by well over the 0.05 tolerance.
+    require(abs(margin) > 0.10, "a clear answer")
     return ItemDraft(
         prompt=(
             f"A trader is short an American call, strike {strike:g}, expiring in {expiry_days} "
@@ -294,7 +311,7 @@ def early_assignment(ctx: GenContext) -> ItemDraft:
                 "exercise_margin",
                 margin,
                 rel_tol=0.02,
-                abs_tol=0.02,
+                abs_tol=0.05,
                 describe="intrinsic before ex minus call value after ex, per share",
             ),
             flag(

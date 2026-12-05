@@ -16,15 +16,15 @@ id = "TX-EX-02"
 judgement = "Value waiting for the long-term rate."
 setup = "Generated purchase and sale dates, gain and rates."
 randomized = ["dates", "gain", "rates"]
-correct_answer = "Days to long-term, the tax saved by waiting and the gain drop that would cancel it."
+correct_answer = "Whether the sale is long-term, the days until it would be, and the tax waiting would save on the same gain."
 answer_check = "calc:after_tax_return"
 
 [[family]]
 id = "TX-EX-03"
 judgement = "Apply the qualified dividend holding test."
-setup = "Generated ex-dividend, purchase and sale dates, with a note that counts the purchase day."
-randomized = ["dates"]
-correct_answer = "Days held in the window, whether it qualifies and the earliest qualifying sale."
+setup = "Generated ex-dividend, purchase and sale dates (in some items the purchase comes before the 121-day window opens or the sale after it closes), with a note that counts every day from purchase to sale, the purchase day included."
+randomized = ["dates", "whether the holding runs past either end of the window"]
+correct_answer = "The days held within the window and whether the dividend is qualified."
 answer_check = "calc:qualified_dividend_test"
 planted_flaw = true
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from questionme.exams import GenContext, ItemDraft, choice, flag, generator, number
 from questionme.exams.framework import ExamGenerationError
+from questionme.exams.generators._common import require
 
 SEGMENTS = ["domestic retail", "exports to Asia", "government contracts", "software", "services"]
 
@@ -37,6 +38,13 @@ def exposure(ctx: GenContext) -> ItemDraft:
         )
     out = ctx.calc("policy.exposure_scenario", {"segments": segments, "scenarios": scenarios})
     by = {s["name"]: s for s in out["scenarios"]}
+    changes = [
+        float(by[k]["operating_profit_change"]) for k in ("tariffs imposed", "subsidy repealed")
+    ]
+    require(
+        abs(changes[0] - changes[1]) > 0.02 * max(abs(c) for c in changes),
+        "one outcome clearly worse",
+    )
     return ItemDraft(
         prompt=(
             "A company reports revenue and operating margin by segment. Two policy outcomes "
@@ -97,6 +105,8 @@ def event_position(ctx: GenContext) -> ItemDraft:
         if planted
         else "The plan shows the payoff and the account loss under both outcomes."
     )
+    # The flag turns on "more than 2% of the account": keep the loss share clearly off 2%.
+    require(abs(float(out["loss_if_wrong_share"]) - 0.02) > 0.002, "loss share clearly off 2%")
     ignores = planted and bool(out["loss_if_wrong_share"] > 0.02)
     return ItemDraft(
         prompt=(
@@ -196,14 +206,14 @@ def event_study(ctx: GenContext) -> ItemDraft:
     n = 160
     ann = 140
     beta = round(ctx.rng.uniform(0.6, 1.5), 2)
-    mkt = [round(ctx.rng.gauss(0.0003, 0.01), 5) for _ in range(n)]
-    asset = [round(0.0001 + beta * m + ctx.rng.gauss(0, 0.008), 5) for m in mkt]
+    mkt = [round(ctx.rng.gauss(0.0003, 0.01), 4) for _ in range(n)]
+    asset = [round(0.0001 + beta * m + ctx.rng.gauss(0, 0.008), 4) for m in mkt]
     planted = ctx.rng.random() < 0.65
     total = ctx.rng.uniform(0.04, 0.1)
     pre_share = ctx.rng.uniform(0.6, 0.9) if planted else ctx.rng.uniform(0.0, 0.3)
     for k in range(ann - 5, ann):
-        asset[k] = round(asset[k] + total * pre_share / 5, 5)
-    asset[ann] = round(asset[ann] + total * (1 - pre_share), 5)
+        asset[k] = round(asset[k] + total * pre_share / 5, 4)
+    asset[ann] = round(asset[ann] + total * (1 - pre_share), 4)
     entry = ann + ctx.rng.randint(0, 2)
     out = ctx.calc(
         "policy.event_study",
@@ -220,18 +230,30 @@ def event_study(ctx: GenContext) -> ItemDraft:
     share = out["pre_announcement_move_share"]
     if share is None:
         raise ExamGenerationError("no move to the announcement; draw again")
+    to_close = float(out["car_pre"]) + float(out["car_event_day"])
+    require(abs(to_close) > 0.01, "a move to the announcement close big enough to split")
+    require(abs(share - 0.5) > 0.05, "clearly more or less than half before the announcement")
     priced = bool(share > 0.5)
+    # The fit runs on 120 days of returns, too long to redo by hand: show the fitted model
+    # (enough digits that rounding moves no abnormal-return sum by more than 1e-5) and the
+    # event window's returns.
+    alpha_shown = round(float(out["alpha"]), 6)
+    beta_shown = round(float(out["beta"]), 4)
+    lo, hi = ann - 10, ann + 10
+    window = [
+        {"day": k, "stock_return": asset[k], "market_return": mkt[k]} for k in range(lo, hi + 1)
+    ]
     return ItemDraft(
         prompt=(
-            f"Daily stock and market returns are listed (index 0 first). A policy was "
-            f"announced on day {ann}. A trader bought at the close of day {entry}, saying the "
-            "news was not yet priced. Fit the market model by OLS on days 10 to 129 (the 120 "
-            "days ending the day before the pre-window). The pre-window is days 130 to 139, the "
-            "post-window days 141 to 150. Abnormal return = return - alpha - beta x market."
+            f"Daily stock and market returns around a policy announcement are listed. The policy "
+            f"was announced on day {ann}. A trader bought at the close of day {entry}, saying "
+            "the news was not yet priced. The market model, fitted by OLS on days 10 to 129 (the "
+            "120 days ending the day before the pre-window), gives the alpha and beta below. The "
+            f"pre-window is days {lo} to {ann - 1}, the post-window days {ann + 1} to {hi}. "
+            "Abnormal return = return - alpha - beta x market return."
         ),
-        data={"asset_returns": asset, "market_returns": mkt},
+        data={"alpha": alpha_shown, "beta": beta_shown, "returns": window},
         answers=[
-            number("beta", out["beta"], rel_tol=0.01, describe="market-model beta"),
             number(
                 "car_pre",
                 out["car_pre"],
@@ -258,7 +280,7 @@ def event_study(ctx: GenContext) -> ItemDraft:
                 out["post_entry_abnormal_return"],
                 rel_tol=0.05,
                 abs_tol=0.002,
-                describe="sum of abnormal returns from the day after entry to day 150",
+                describe=f"sum of abnormal returns from the day after entry to day {hi}",
             ),
             flag(
                 "mostly_priced_before",

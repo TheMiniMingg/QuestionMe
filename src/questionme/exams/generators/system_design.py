@@ -13,6 +13,7 @@ from questionme.exams import (
     generator,
     pick,
 )
+from questionme.exams.generators._common import require
 
 _FEEDS = ["quotes_feed", "chain_feed", "news_feed", "filings_feed", "rates_feed", "fills_feed"]
 _JOBS = ["fetch_job", "score_job", "rank_job", "publish_job", "notify_job"]
@@ -20,7 +21,7 @@ _HOSTS = ["host_a", "host_b", "host_c"]
 _CREDS = ["data_key", "broker_token", "mail_token"]
 
 
-def _stops_output(output: str, needs: dict[str, list[list[str]]], removed: str) -> bool:
+def _stops_output(output: str, needs: dict[str, list[list[list[str]]]], removed: str) -> bool:
     """True if removing ``removed`` leaves some requirement of ``output`` with no provider."""
     return any(all(removed in alt for alt in alts) for alts in needs[output])
 
@@ -32,18 +33,22 @@ def single_points(ctx: GenContext) -> ItemDraft:
     components += [rng.choice(_CREDS)]
     outputs = ["picks_page", "morning_digest", "risk_alert"]
     critical = sorted(rng.sample(outputs, 2))
-    needs: dict[str, list[list[str]]] = {}
+    needs: dict[str, list[list[list[str]]]] = {}
     for out in outputs:
-        reqs: list[list[str]] = []
+        reqs: list[list[list[str]]] = []
         for _ in range(rng.randint(2, 3)):
             # A requirement is met by any one of its alternatives; an alternative may need
             # several components at once (a job on a host).
             n_alts = rng.choice([1, 1, 2])
-            alts = []
+            alts: list[list[str]] = []
             for _ in range(n_alts):
                 size = rng.choice([1, 2])
-                alts.append(sorted(rng.sample(components, size)))
-            reqs.append(alts)
+                alt = sorted(rng.sample(components, size))
+                if alt not in alts:  # no "host_a OR host_a"
+                    alts.append(alt)
+            alts.sort()
+            if alts not in reqs:  # no requirement listed twice
+                reqs.append(alts)
         needs[out] = reqs
     spof = sorted(c for c in components if any(_stops_output(o, needs, c) for o in critical))
     described = {
@@ -153,6 +158,7 @@ def loop_polarity(ctx: GenContext) -> ItemDraft:
         loops[name] = links
         polarity[name] = "reinforcing" if sign > 0 else "balancing"
         # A linear loop x_{t+1} = (sign * gain) x_t settles after a shock iff |gain| < 1.
+        require(abs(gain - 1.0) > 0.03, "loop gain clearly above or below 1")
         settles[name] = gain < 1.0
     return ItemDraft(
         prompt=(
@@ -220,7 +226,7 @@ def _write(table: list[dict[str, object]], rows: list[dict[str, object]], mode: 
 @generator("SD-EX-04")
 def repeat_unsafe(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    tickers = rng.sample(["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG"], 4)
+    tickers = rng.sample(["AB1", "CD2", "EF3", "GH4", "JK5", "LM6", "NP7"], 4)
     actions = ["write_scores", "record_alerts", "store_snapshot", "log_orders"]
     period = f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
     modes = {a: rng.choice(list(_WRITES)) for a in actions}

@@ -23,9 +23,9 @@ planted_flaw = true
 [[family]]
 id = "AI-EX-03"
 judgement = "Read a calibration table for a model's stated confidence."
-setup = "Generated stated confidences and outcomes."
+setup = "A generated table of answers and correct answers by stated confidence, from a model whose calibration curve crosses the diagonal."
 randomized = ["confidence pattern", "outcome rates", "sample size"]
-correct_answer = "The calibration error, whether the model is over- or underconfident, and whether 90% can be read as 90%."
+correct_answer = "The expected calibration error over the five stated bins and whether the model is over- or underconfident on average."
 answer_check = "calc:calibration_table"
 
 [[family]]

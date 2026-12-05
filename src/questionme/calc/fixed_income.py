@@ -675,7 +675,33 @@ class RatingGapInput(CalcInput):
 class RatingGapOutput(CalcOutput):
     market_implied_rating: str
     implied_rating_gap_notches: int
-    """Notches from the agency rating to the market-implied one; positive = market worse."""
+    """Notches from the agency rating to the market-implied one; positive = market worse.
+
+    Counted on the agencies' notch scale (BBB to B is six notches: BBB-, BB+, BB, BB-, B+,
+    B), whatever rows the table happens to list. Only when a rating is not on that scale
+    does it fall back to rows of the table, with a warning."""
+
+
+# The agencies' notch scales, best first. S&P and Fitch share one; Moody's uses its own
+# names for the same steps. AAA/Aaa has no plus or minus; below CCC- (Caa3) come CC (Ca)
+# and C.
+_SP_NOTCHES = [
+    "AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-", "BB+", "BB", "BB-",
+    "B+", "B", "B-", "CCC+", "CCC", "CCC-", "CC", "C",
+]  # fmt: skip
+_MOODYS_NOTCHES = [
+    "Aaa", "Aa1", "Aa2", "Aa3", "A1", "A2", "A3", "Baa1", "Baa2", "Baa3", "Ba1", "Ba2", "Ba3",
+    "B1", "B2", "B3", "Caa1", "Caa2", "Caa3", "Ca", "C",
+]  # fmt: skip
+
+
+def _notch(rating: str) -> int | None:
+    r = rating.strip()
+    for scale in (_SP_NOTCHES, _MOODYS_NOTCHES):
+        if r in scale:
+            return scale.index(r)
+    up = r.upper()
+    return _SP_NOTCHES.index(up) if up in _SP_NOTCHES else None
 
 
 @calc("credit.spread_rating_gap")
@@ -685,8 +711,16 @@ def spread_rating_gap(inputs: RatingGapInput) -> RatingGapOutput:
     logs = [abs(math.log(i.spread_bp / r.median_spread_bp)) for r in i.rating_table]
     k = int(np.argmin(logs))
     names = [r.rating for r in i.rating_table]
-    gap = k - names.index(i.agency_rating)
     warnings = []
+    implied, agency = _notch(names[k]), _notch(i.agency_rating)
+    if implied is not None and agency is not None:
+        gap = implied - agency
+    else:
+        gap = k - names.index(i.agency_rating)
+        warnings.append(
+            "A rating is not on the agencies' notch scale, so the gap counts rows of the "
+            "table rather than notches."
+        )
     if gap >= 3:
         warnings.append("The market prices the issuer three or more notches below its rating.")
     return RatingGapOutput(

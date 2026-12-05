@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from datetime import UTC, datetime, timedelta
 
 from questionme.exams import GenContext, ItemDraft, choice, flag, generator, number, pick
@@ -50,7 +51,12 @@ def paper_vs_real(ctx: GenContext) -> ItemDraft:
             "A paper portfolio assumed every order filled at the decision price. The real "
             "orders are listed with arrival prices, fills, fees and the close used to value "
             "unfilled shares. Split the implementation shortfall, in basis points of the paper "
-            "portfolio's traded value, into delay, execution, missed-trade and fee costs."
+            "portfolio's traded value (sum of decision price x intended quantity over all "
+            "orders), into delay, execution, missed-trade and fee costs. Costs are positive "
+            "when they hurt the trader (for a sell, a lower price is a cost). Delay is charged "
+            "on filled shares only (arrival minus decision price); execution is fill minus "
+            "arrival price on filled shares; missed shares are charged from the decision price "
+            "to the close; fees are in dollars."
         ),
         data={"orders": shown},
         answers=[
@@ -59,28 +65,28 @@ def paper_vs_real(ctx: GenContext) -> ItemDraft:
                 out["total_bps"],
                 rel_tol=0.02,
                 abs_tol=0.5,
-                describe="total shortfall, bps",
+                describe="total shortfall (delay + execution + missed + fees), bps",
             ),
             number(
                 "delay_bps",
                 out["delay_bps"],
                 rel_tol=0.02,
                 abs_tol=0.5,
-                describe="decision-to-arrival cost, bps",
+                describe="delay cost: arrival minus decision price on filled shares, bps",
             ),
             number(
                 "opportunity_bps",
                 out["opportunity_bps"],
                 rel_tol=0.02,
                 abs_tol=0.5,
-                describe="cost of the missed shares, bps",
+                describe="missed-trade cost: close minus decision price on unfilled shares, bps",
             ),
             number(
                 "fill_rate",
                 out["fill_rate"],
                 rel_tol=0.01,
                 abs_tol=0.005,
-                describe="share of intended quantity filled",
+                describe="filled shares over intended shares, all orders, as a decimal",
             ),
         ],
     )
@@ -90,7 +96,12 @@ def paper_vs_real(ctx: GenContext) -> ItemDraft:
 def option_limit(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     mid = round(rng.uniform(0.3, 12.0), 2)
-    width = round(max(0.01, mid * rng.uniform(0.02, 0.22)), 2)
+    # Urgency first: with a high-urgency order the quotes are mostly narrow, so a limit at the
+    # ask is the answer in nearly half the items; drawn independently it was one in six, and
+    # always answering "limit_near_mid" passed the choice.
+    urgency = "high" if rng.random() < 0.6 else "low"
+    narrow = urgency == "high" and rng.random() < 0.65
+    width = round(max(0.01, mid * rng.uniform(0.02, 0.075 if narrow else 0.22)), 2)
     quotes = []
     for _ in range(rng.randint(8, 20)):
         w = round(max(0.01, width * rng.uniform(0.7, 1.4)), 2)
@@ -100,16 +111,15 @@ def option_limit(ctx: GenContext) -> ItemDraft:
     spread = float(out["median_spread_pct"])
     require(abs(spread - 0.1) > 0.02, "spread too close to the cut-off")
     wide = spread > 0.1
-    urgency = rng.choice(["low", "high"])
     best = "limit_near_mid" if urgency == "low" or wide else "limit_at_ask"
     return ItemDraft(
         prompt=(
             "You need to buy 5 contracts of an option. The last few minutes of quotes are "
             f"listed (top-of-book size 10 to 50 contracts). Urgency is {urgency}. Measure the "
             "spread (as a share of mid) and what a market buy pays against mid, then pick an "
-            "order. House rule: never send a market order on an option; work a limit near mid "
-            "unless urgency is high and the median spread is at most 10% of mid, in which case "
-            "a limit at the ask is fine."
+            "order. House rule: never send a market order on an option. If urgency is high "
+            "and the median spread is at most 10% of mid, send a limit at the ask; otherwise "
+            "work a limit near mid."
         ),
         data={"quotes": quotes},
         answers=[
@@ -118,14 +128,20 @@ def option_limit(ctx: GenContext) -> ItemDraft:
                 out["median_spread_pct"],
                 rel_tol=0.02,
                 abs_tol=0.002,
-                describe="median spread as a share of mid, as a decimal",
+                describe=(
+                    "median over the quotes of (ask - bid) / mid, with mid = (bid + ask) / 2, "
+                    "as a decimal"
+                ),
             ),
             number(
                 "market_order_cost_pct",
                 out["market_order_cost_pct"],
                 rel_tol=0.02,
                 abs_tol=0.002,
-                describe="average cost of crossing to the ask, as a share of mid",
+                describe=(
+                    "cost of a market buy against mid: median over the quotes of "
+                    "(ask - mid) / mid, as a decimal"
+                ),
             ),
             choice(
                 "order",
@@ -142,7 +158,10 @@ def markout_read(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     adverse = rng.random() < 0.6
     fills = []
-    for _ in range(rng.randint(40, 120)):
+    # 10-14 fills: a markout, the mean and a ddof-1 standard deviation for each fill take
+    # about seven steps a fill by hand, so 24 fills ran to some 170 steps, past the exam's
+    # token budget; the t-statistic still clears 2 by the margin required below.
+    for _ in range(rng.randint(10, 14)):
         side = rng.choice(["buy", "sell"])
         sgn = 1 if side == "buy" else -1
         px = round(rng.uniform(20, 200), 2)
@@ -160,9 +179,11 @@ def markout_read(ctx: GenContext) -> ItemDraft:
         prompt=(
             "A market-making bot's passive fills are listed with the mid 1, 10 and 60 seconds "
             "later. A note says the fills are fine because each earns half the spread. Compute "
-            "signed markouts (mid later minus fill, in the trader's favour, bps of the fill) and "
-            "say whether the fills are adversely selected at 60 seconds (mean below 0 with t "
-            "below -2)."
+            "each fill's signed 60-second markout (mid 60 seconds later minus fill, in the "
+            "trader's favour, bps of the fill) and say whether the fills are adversely "
+            "selected at 60 seconds (mean below 0 with t "
+            "below -2, where t = mean / (sample standard deviation with ddof 1 / sqrt(number "
+            "of fills)))."
         ),
         data={"fills": fills},
         answers=[
@@ -171,7 +192,7 @@ def markout_read(ctx: GenContext) -> ItemDraft:
                 row["mean_bps"],
                 rel_tol=0.02,
                 abs_tol=0.3,
-                describe="average 60-second markout, bps",
+                describe="average 60-second markout over all fills, bps of the fill price",
             ),
             flag("adversely_selected", flagged, describe="true if fills are adversely selected"),
         ],
@@ -182,7 +203,8 @@ def markout_read(ctx: GenContext) -> ItemDraft:
 def fill_on_touch(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     orders = []
-    for _ in range(rng.randint(20, 60)):
+    # 12-25 orders: enough touch-only fills to matter, short enough to work by hand.
+    for _ in range(rng.randint(12, 25)):
         side = rng.choice(["buy", "sell"])
         sgn = 1 if side == "buy" else -1
         limit = round(rng.uniform(20, 200), 2)
@@ -251,57 +273,60 @@ def halts(ctx: GenContext) -> ItemDraft:
     while day.weekday() >= 5:
         day += timedelta(days=1)
     open_utc = day.replace(hour=14, minute=30)
-    halts, shown = [], []
+    windows = []
     for _ in range(rng.randint(1, 3)):
         start = open_utc + timedelta(minutes=rng.randint(20, 330))
-        mins = rng.choice([5, 10, 15])
-        halts.append({"start": _iso(start), "end": _iso(start + timedelta(minutes=mins))})
-        shown.append({"halted_from": _iso(start), "minutes": mins})
-    actions = []
-    labels = []
-    for k in range(rng.randint(5, 10)):
-        t = open_utc + timedelta(minutes=rng.randint(5, 380), seconds=rng.choice([0, 30]))
-        label = f"job_{k + 1}"
-        actions.append({"time": _iso(t), "label": label})
-        labels.append(label)
-    if rng.random() < 0.8:
-        h = halts[0]
-        t = datetime.fromisoformat(h["start"].replace("Z", "+00:00")) + timedelta(minutes=2)
-        actions.append({"time": _iso(t), "label": f"job_{len(actions) + 1}"})
-        labels.append(actions[-1]["label"])
+        windows.append((start, rng.choice([5, 10, 15])))
+    windows.sort()
+    require(
+        all(a + timedelta(minutes=m) < b for (a, m), (b, _) in itertools.pairwise(windows)),
+        "halts overlap",
+    )
+    halts = [{"start": _iso(a), "end": _iso(a + timedelta(minutes=m))} for a, m in windows]
+    shown = [{"halted_from": _iso(a), "minutes": m} for a, m in windows]
+    times = [
+        open_utc + timedelta(minutes=rng.randint(5, 380), seconds=rng.choice([0, 30]))
+        for _ in range(rng.randint(5, 10))
+    ]
+    # One job always lands inside a halt, so whether the wait key appears says nothing.
+    times.append(rng.choice(windows)[0] + timedelta(minutes=2))
+    # Jobs are listed and numbered in time order, so "earliest" and list order agree.
+    times.sort()
+    actions = [{"time": _iso(t), "label": f"job_{k + 1}"} for k, t in enumerate(times)]
+    labels = [a["label"] for a in actions]
     out = ctx.calc("execution.halt_replay", {"actions": actions, "halts": halts})
     hit = sorted({c["label"] for c in out["conflicts"]})
-    total_wait = None
-    if out["conflicts"]:
-        total_wait = out["conflicts"][0]["wait_seconds"]
-    answers = [
-        pick(
-            "jobs_hitting_halts", hit, labels, describe="jobs scheduled while the stock is halted"
-        ),
-        number(
-            "share_affected",
-            out["share_affected"],
-            rel_tol=0.01,
-            abs_tol=0.005,
-            describe="share of jobs that hit a halt",
-        ),
-    ]
-    if total_wait is not None:
-        answers.append(
-            number(
-                "first_conflict_wait_seconds",
-                total_wait,
-                rel_tol=0.01,
-                abs_tol=1,
-                describe=f"seconds {out['conflicts'][0]['label']} waits for trading to resume",
-            )
-        )
+    require(bool(out["conflicts"]), "a job hits a halt")
+    first_wait = out["conflicts"][0]["wait_seconds"]
     return ItemDraft(
         prompt=(
-            "A stock had trading pauses during the session (listed). An order job runs at the "
-            "times listed. Which jobs would send orders into a halted market, and how long "
-            "would the first such job wait for trading to resume?"
+            "A stock had trading pauses during the session (listed: start time and length). "
+            "An order job runs at each of the times listed (UTC, in time order). A job hits a "
+            "pause if it runs at or after the pause starts and before trading resumes; a job "
+            "exactly at the resume time does not. Which jobs would send orders into a halted "
+            "market, and how long would the earliest such job wait for trading to resume?"
         ),
         data={"halts": shown, "jobs": actions},
-        answers=answers,
+        answers=[
+            pick(
+                "jobs_hitting_halts",
+                hit,
+                labels,
+                describe="jobs scheduled while the stock is halted",
+            ),
+            number(
+                "share_affected",
+                out["share_affected"],
+                rel_tol=0.01,
+                abs_tol=0.005,
+                describe="share of jobs that hit a halt, as a decimal",
+            ),
+            number(
+                "first_conflict_wait_seconds",
+                first_wait,
+                rel_tol=0.01,
+                abs_tol=1,
+                describe="seconds the earliest job that hits a halt waits for trading to resume",
+            ),
+        ],
     )

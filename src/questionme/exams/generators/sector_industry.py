@@ -27,8 +27,9 @@ def customer_concentration(ctx: GenContext) -> ItemDraft:
             f"Management calls its customer base 'well diversified'. Revenue was {total:,.0f}; "
             "the named customers below bought the amounts shown and the rest came from many "
             "small buyers. What is the largest customer's share of revenue, what is the "
-            "Herfindahl index of the named customers' shares (sum of squared shares, as "
-            "decimals), and how many customers are at or above 10% of revenue?"
+            "Herfindahl index of the named customers' shares of total revenue (sum of their "
+            "squared shares, as decimals; the small buyers are left out), and how many "
+            "customers are at or above 10% of revenue?"
         ),
         data={"revenue": total, "customers": items},
         answers=[

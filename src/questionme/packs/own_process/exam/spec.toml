@@ -7,7 +7,7 @@ id = "OP-EX-01"
 judgement = "Score overrides against the rule they replaced."
 setup = "A generated decision log with overrides, what the rule would have made, and whether the previous trade lost; overrides are planted after losses."
 randomized = ["decisions", "override pattern", "results"]
-correct_answer = "Override rates after losses and after wins, the mean value overrides added, and whether they helped."
+correct_answer = "The override rate after losses divided by the rate after wins, the mean value overrides added against the rule, and whether they helped."
 answer_check = "calc:override_analysis"
 planted_flaw = true
 
@@ -25,7 +25,7 @@ id = "OP-EX-03"
 judgement = "Decide whether a short record shows an edge."
 setup = "A generated win count, trade count and break-even win rate."
 randomized = ["wins", "trades", "break-even rate"]
-correct_answer = "The 95% Wilson interval and whether its lower bound clears break-even."
+correct_answer = "The 95% Wilson score interval (z = 1.96) and whether its lower bound clears break-even."
 answer_check = "calc:wilson_interval"
 
 [[family]]

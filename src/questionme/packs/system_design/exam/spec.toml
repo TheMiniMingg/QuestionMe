@@ -23,9 +23,9 @@ planted_flaw = true
 [[family]]
 id = "SD-EX-03"
 judgement = "Classify feedback loops as reinforcing or balancing and say whether they settle."
-setup = "A generated causal-loop description with signed links and a shock; a short simulation trace."
-randomized = ["link signs", "delays", "damping factor"]
-correct_answer = "Each loop's polarity and whether the simulated shock grows or decays."
+setup = "Generated feedback loops, each a cycle of two to four signed links with strengths, treated as linear."
+randomized = ["link signs", "link strengths", "loop length"]
+correct_answer = "Each loop's polarity and which loops a one-off shock dies away in (product of the strengths below 1)."
 answer_check = "rubric:loop_polarity"
 
 [[family]]

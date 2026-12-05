@@ -5,27 +5,27 @@ items_per_run = 15
 [[family]]
 id = "ML-EX-01"
 judgement = "Find the leaky split."
-setup = "Generated fold definitions with dates and label horizons; some folds overlap or train on the future."
+setup = "A generated test block and training row ranges with a label horizon and embargo; the training rows are fully purged, purged only before the test block, or not purged."
 randomized = ["fold boundaries", "label horizon", "embargo"]
-correct_answer = "The folds that leak and the purge and embargo that fix them."
+correct_answer = "Whether the split is clean, the training rows within the label horizon of the test block on either side, and the training rows inside the embargo."
 answer_check = "calc:purged_split_check"
 planted_flaw = true
 
 [[family]]
 id = "ML-EX-02"
 judgement = "Compare shuffled and time-ordered cross-validation."
-setup = "A generated autocorrelated series with a weak predictor."
-randomized = ["autocorrelation", "signal strength", "fold count"]
-correct_answer = "Both scores and that the shuffled one is optimistic."
+setup = "A generated autocorrelated series with a weak predictor, scored by shuffled 5-fold and walk-forward cross-validation; each scored fold's size, SSE and SST are given."
+randomized = ["series", "fold assignment", "sample size"]
+correct_answer = "Both fold-size-weighted out-of-sample R-squared scores and that the shuffled one is optimistic."
 answer_check = "calc:cross_validation"
 planted_flaw = true
 
 [[family]]
 id = "ML-EX-03"
 judgement = "Read a calibration table for a classifier."
-setup = "Generated scores and outcomes from an over- or underconfident classifier."
-randomized = ["distortion", "sample size", "bins"]
-correct_answer = "The calibration error and the direction of miscalibration."
+setup = "A calibration table (count, mean score and positives in each of 10 equal-width bins) from an over- or underconfident classifier."
+randomized = ["distortion", "sample size", "scores"]
+correct_answer = "The count-weighted expected calibration error and the direction of miscalibration on the high-score half."
 answer_check = "calc:calibration_table"
 
 [[family]]
@@ -33,7 +33,7 @@ id = "ML-EX-04"
 judgement = "Judge a rare-event classifier."
 setup = "A generated confusion matrix and base rate where accuracy looks high."
 randomized = ["base rate", "precision", "recall"]
-correct_answer = "The majority-class baseline, precision and recall, and whether the model adds anything."
+correct_answer = "The base rate of large moves, the precision of the flags, and whether flagged days move more often than unflagged days."
 answer_check = "calc:conditional_vs_base_rate"
 planted_flaw = true
 

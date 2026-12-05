@@ -6,17 +6,17 @@ items_per_run = 20
 [[family]]
 id = "FI-EX-01"
 judgement = "Judge a duration-neutral book's exposure to a curve twist."
-setup = "A generated barbell and a bullet with matched modified duration on a generated zero curve."
-randomized = ["maturities", "notionals", "zero curve", "twist size"]
-correct_answer = "Key rate durations of each leg, the P&L under a steepener and a flattener, and which scenario loses."
+setup = "A generated barbell and bullet of zero-coupon bonds, matched in value and in effective duration, on a generated zero curve, with steepener, flattener and butterfly twists."
+randomized = ["maturities", "notionals", "zero curve", "twist size", "which leg is held long"]
+correct_answer = "Key rate DV01s of the book at 2, 5, 10 and 30 years, the P&L under the steepener and the flattener by full repricing, and which twist loses most."
 answer_check = "calc:key_rate_durations"
 
 [[family]]
 id = "FI-EX-02"
 judgement = "Spot a callable bond whose risk is reported with modified duration."
-setup = "A generated callable bond, its risk report using modified duration, and a flat curve near the call's strike yield."
-randomized = ["coupon", "maturity", "call schedule", "rate level", "rate volatility"]
-correct_answer = "Effective duration and convexity from the rate tree, the sign of convexity, and a flag that the report's duration is wrong for this bond."
+setup = "A generated callable bond on a flat curve near or above its coupon, a risk report's duration (usually modified duration from the yield), and Ho-Lee tree prices on the curve and with it shifted 25bp down and up."
+randomized = ["coupon", "maturity", "call schedule", "rate level", "rate volatility", "report basis"]
+correct_answer = "Effective duration and convexity from the given tree prices, the sign of convexity, and whether the report's duration is more than 0.25 years from the effective duration."
 answer_check = "calc:callable_bond_analytics"
 planted_flaw = true
 
@@ -31,9 +31,9 @@ answer_check = "calc:spread_implied_default"
 [[family]]
 id = "FI-EX-04"
 judgement = "Read an equity position against the structural model of default."
-setup = "Generated equity value, equity volatility, face value of debt, rate and horizon."
+setup = "Generated equity value, equity volatility, face value of debt, rate and horizon, with the asset value that solves the model's two equations."
 randomized = ["equity value", "equity volatility", "debt", "rate", "horizon"]
-correct_answer = "Implied asset value and asset volatility, distance to default and the risk-neutral default probability."
+correct_answer = "The asset volatility that goes with the given asset value, the distance to default (d2) and the risk-neutral default probability."
 answer_check = "calc:merton_distance_to_default"
 
 [[family]]
@@ -41,7 +41,7 @@ id = "FI-EX-05"
 judgement = "Decide whether a company can meet its debt maturities and what refinancing does to coverage."
 setup = "A generated maturity schedule with coupons, cash, undrawn lines, free cash flow, EBIT and current market yield."
 randomized = ["maturities", "coupons", "cash", "free cash flow", "market yield"]
-correct_answer = "The 24-month funding gap, interest expense after refinancing at the market yield, and interest coverage before and after."
+correct_answer = "The 24-month funding gap (debt due in 2.0 years or less against cash, undrawn lines and two years of free cash flow, floored at 0), interest after refinancing every tranche due in 3.0 years or less at the market yield, and interest coverage before and after."
 answer_check = "calc:maturity_wall"
 
 [[family]]
@@ -55,9 +55,9 @@ answer_check = "calc:covenant_headroom"
 [[family]]
 id = "FI-EX-07"
 judgement = "Weigh carry and roll-down against normal rate moves."
-setup = "A generated zero curve, a bond and a holding period, with a history of yield changes."
+setup = "A generated zero curve, a zero-coupon bond and a holding period, with 12 past changes in its yield over periods of that length."
 randomized = ["curve shape", "maturity", "holding period", "yield volatility"]
-correct_answer = "Carry and roll-down return if the curve stays put, the yield rise that wipes it out, and how many standard deviations that is."
+correct_answer = "Carry and roll-down return if the curve stays put, the parallel rise at the horizon that wipes it out (full repricing), and how many sample standard deviations of the yield changes that is."
 answer_check = "calc:carry_rolldown"
 
 [[family]]

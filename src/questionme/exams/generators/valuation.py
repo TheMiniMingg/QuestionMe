@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from questionme.exams.framework import GenContext, ItemDraft, choice, flag, generator, number
 from questionme.exams.generators._common import defined, require, tickers
 
@@ -34,6 +36,9 @@ def terminal_share(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("valuation.dcf", {"cash_flows": cfs, "discount_rate": r, "terminal_growth": g})
     share = defined(out["terminal_share"], "positive value")
     require(abs(share - 0.85) > 0.02, "clearly on one side of 85%")
+    # Leaving (1 + g) out of the terminal value moves the value by share x g / (1 + g); keep
+    # that well outside the value's 0.3% tolerance (the shown numbers give it exactly).
+    require(share * g / (1 + g) > 0.0045, "dropping (1 + g) visibly changes the value")
     return ItemDraft(
         prompt=(
             f"An analyst's note says the {years}-year forecast 'carries the value' of this "
@@ -44,7 +49,7 @@ def terminal_share(ctx: GenContext) -> ItemDraft:
         ),
         data={"free_cash_flows": cfs, "discount_rate": r, "terminal_growth": g},
         answers=[
-            number("enterprise_value", out["enterprise_value"], rel_tol=0.01, describe="value"),
+            number("enterprise_value", out["enterprise_value"], rel_tol=0.003, describe="value"),
             number(
                 "terminal_share",
                 share,
@@ -118,13 +123,18 @@ def implied_growth(ctx: GenContext) -> ItemDraft:
         },
     )
     gap = defined(out["gap_to_history"], "a history")
+    # Solving for g takes trial values; a six-point bracket with g at least a point inside each
+    # end cuts the search to a few evaluations (the tolerance is far narrower than the bracket).
+    implied = float(out["implied_growth"])
+    lo = math.floor((implied - rng.uniform(0.01, 0.04)) * 100) / 100
+    hi = lo + 0.06
     return ItemDraft(
         prompt=(
             f"A company's enterprise value is {target:,.0f}. Its free cash flow this year is "
             f"{cf0}. Assume cash flow grows at a constant rate g for {years} years, then at "
             f"{gt:.1%} forever, discounted at {r:.1%} (end-of-year). What g does the value "
-            f"imply, and how far is it above (or below, negative) the company's historical "
-            f"growth of {hist:.1%}?"
+            f"imply (it lies between {lo:.0%} and {hi:.0%}), and how far is it above (or "
+            f"below, negative) the company's historical growth of {hist:.1%}?"
         ),
         data={
             "enterprise_value": target,
@@ -166,6 +176,9 @@ def equity_bridge(ctx: GenContext) -> ItemDraft:
     price = round((ev - debt + cash) / basic * rng.uniform(0.7, 1.2), 2)
     conv_price = round(price * rng.uniform(0.7, 1.3), 2)
     conv_shares = round(conv_face / conv_price, 2)
+    # Keep the conversion test clear: the shares at the market price at least 3% above or
+    # below the face value.
+    require(abs(conv_shares * price / conv_face - 1) >= 0.03, "convertible clearly in or out")
     options = [
         {
             "count": round(basic * rng.uniform(0.01, 0.05), 2),
@@ -196,13 +209,16 @@ def equity_bridge(ctx: GenContext) -> ItemDraft:
         prompt=(
             f"An analyst values a company at {analyst} a share: enterprise value {ev:,.0f}, "
             f"minus debt of {debt:,.0f}, plus cash of {cash:,.0f}, over {basic} million basic "
-            "shares. The balance sheet also shows lease liabilities and a minority interest, "
-            "and there are options, restricted stock units and a convertible bond (its face "
+            "shares. The balance sheet also shows lease liabilities and a minority interest. The "
+            "enterprise value covers the whole consolidated business, including the part minority "
+            "holders own, and treats leases as financing, like debt. There are also options, "
+            "restricted stock units and a convertible bond (its face "
             f"value is part of the debt). The stock trades at {price}. Use the treasury stock "
             "method for options at the market price, count every RSU, and treat the convertible "
             "as converted (adding its shares and removing its face value from debt) only if its "
-            "shares are worth more than its face value. What is the value per diluted share, "
-            "and how many shares (millions) do options, RSUs and the convertible add?"
+            "shares, at the market price, are worth more than its face value. What is the value "
+            "per diluted share, and how many shares (millions) do options, RSUs and the "
+            "convertible add?"
         ),
         data={**inputs, "analyst_value_per_share": analyst, "units": "millions"},
         answers=[
@@ -228,19 +244,27 @@ def justified_pe(ctx: GenContext) -> ItemDraft:
     names = tickers(rng, rng.randint(3, 5))
     k = round(rng.uniform(0.08, 0.11), 3)
     peers = []
+    fair = []
     for n in names:
         roe = round(rng.uniform(0.08, 0.35), 3)
         g = round(rng.uniform(0.0, min(k - 0.02, roe * 0.6)), 3)
-        payout = 1 - g / roe
-        fair = payout / (k - g)
-        peers.append(
-            {
-                "name": n,
-                "roe": roe,
-                "growth": g,
-                "observed_pe": round(fair * rng.uniform(0.6, 1.5), 1),
-            }
-        )
+        fair.append((1 - g / roe) / (k - g))
+        peers.append({"name": n, "roe": roe, "growth": g})
+    # Left to chance, the lowest P/E is also the cheapest on observed / justified in about five
+    # items in six, so naming the lowest P/E twice would pass. Draw the observed multiples
+    # until the two answers agree or differ as chosen here (about half and half), each with
+    # a clear margin. These local multiples only steer the draw; the keys come from the calc.
+    differ = rng.random() < 0.5
+    for _ in range(100):
+        pes = [round(j * rng.uniform(0.6, 1.5), 1) for j in fair]
+        ratios = [p / j for p, j in zip(pes, fair, strict=True)]
+        low = min(range(len(pes)), key=pes.__getitem__)
+        cheap = min(range(len(pes)), key=ratios.__getitem__)
+        rs, ps = sorted(ratios), sorted(pes)
+        if (low != cheap) == differ and rs[1] - rs[0] > 0.06 and ps[1] - ps[0] >= 0.6:
+            break
+    for peer, pe in zip(peers, pes, strict=True):
+        peer["observed_pe"] = pe
     out = ctx.calc("valuation.justified_multiple", {"peers": peers, "cost_of_equity": k})
     cheap_j = out["cheapest_on_justified"]
     require(cheap_j is not None, "every peer has a justified multiple")

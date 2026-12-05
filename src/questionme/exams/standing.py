@@ -11,8 +11,9 @@ Two parts:
   pack audit corrects an answer key, say), runs on the old exam stop counting and only that
   topic's exam has to be taken again. The fingerprint reads source text, so it is the same
   on every computer with the same QuestionMe, and a comment-only edit to one of those
-  files also asks for a new run. A calculation's own helpers and its input and output models are
-  not included.
+  files also asks for a new run. Each calculation is read with everything it uses from the
+  calculation modules: its helpers, constants and input and output models, and theirs in
+  turn, so fixing a helper that an answer key depends on asks for a new run too.
 * **Every model a review uses.** A review whose steps use several models
   (``review:<step>`` in ``step_models``) inspects a topic only when each of them has it on
   (:func:`on_for_all`); each model's runs are pooled on their own.
@@ -47,7 +48,7 @@ from questionme.schemas import Domain, ExamResult
 
 #: Changing how the fingerprint is made changes every fingerprint, so every exam is taken
 #: again: bump only for a deliberate change.
-FINGERPRINT_FORMAT = "1"
+FINGERPRINT_FORMAT = "2"
 
 _CALC_CALL = re.compile(r"""\bcalc\(\s*["']([A-Za-z0-9_]+\.[A-Za-z0-9_]+)["']""")
 _CACHE: dict[tuple[Any, ...], str] = {}
@@ -68,6 +69,116 @@ def _text(obj: Any) -> str:
 
 def _name(fn: Any) -> str | None:
     return getattr(fn, "__qualname__", None)
+
+
+_CALC_PACKAGE = "questionme.calc"
+#: Per calculation module: its top-level definitions' source by name, and the names it
+#: imports from other calculation modules (local name -> (module, name), or (module, None)
+#: for a module imported whole).
+_MODULE_INDEX: dict[str, tuple[dict[str, str], dict[str, tuple[str, str | None]]]] = {}
+
+
+def _module_index(
+    modname: str,
+) -> tuple[dict[str, str], dict[str, tuple[str, str | None]]]:
+    found = _MODULE_INDEX.get(modname)
+    if found is not None:
+        return found
+    import ast
+    import importlib
+
+    defs: dict[str, str] = {}
+    imports: dict[str, tuple[str, str | None]] = {}
+    try:
+        source = _text(importlib.import_module(modname))
+        tree = ast.parse(source)
+    except (ImportError, SyntaxError):
+        _MODULE_INDEX[modname] = (defs, imports)
+        return defs, imports
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            defs[node.name] = ast.get_source_segment(source, node) or node.name
+        elif isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            text = ast.get_source_segment(source, node) or ""
+            for t in targets:
+                for n in ast.walk(t):
+                    if isinstance(n, ast.Name):
+                        defs[n.id] = text
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = modname.split(".")
+                base = ".".join(parts[: len(parts) - node.level] + ([base] if base else []))
+            for alias in node.names:
+                local = alias.asname or alias.name
+                if base.startswith(_CALC_PACKAGE):
+                    target = f"{base}.{alias.name}"
+                    if target.startswith(_CALC_PACKAGE + ".") and _is_module(target):
+                        imports[local] = (target, None)
+                    else:
+                        imports[local] = (base, alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith(_CALC_PACKAGE + "."):
+                    imports[alias.asname or alias.name] = (alias.name, None)
+    _MODULE_INDEX[modname] = (defs, imports)
+    return defs, imports
+
+
+def _is_module(name: str) -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _calc_sources(fn: Any) -> str:
+    """The source of a calculation function and of everything it uses from the calculation
+    modules (helpers, constants, input and output models), followed transitively. Names are
+    matched by their text, so a local variable that shares a helper's name adds that helper
+    too: harmless, the fingerprint only gets wider."""
+    import ast
+
+    start_mod = getattr(fn, "__module__", "") or ""
+    start = getattr(fn, "__name__", "") or ""
+    if not start_mod.startswith(_CALC_PACKAGE):
+        return _text(fn)
+    seen: dict[tuple[str, str], str] = {}
+    todo: list[tuple[str, str]] = [(start_mod, start)]
+    while todo:
+        mod, name = todo.pop()
+        if (mod, name) in seen:
+            continue
+        defs, imports = _module_index(mod)
+        if name in defs:
+            # The function itself is read like every other source in the fingerprint.
+            src = _text(fn) if (mod, name) == (start_mod, start) else defs[name]
+            seen[(mod, name)] = src
+            try:
+                tree = ast.parse(src)
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Name):
+                    ref = node.id
+                    if ref in defs and (mod, ref) not in seen:
+                        todo.append((mod, ref))
+                    elif ref in imports:
+                        tmod, tname = imports[ref]
+                        if tname is not None:
+                            todo.append((tmod, tname))
+                elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                    imp = imports.get(node.value.id)
+                    if imp is not None and imp[1] is None:
+                        todo.append((imp[0], node.attr))
+        elif name in imports and imports[name][1] is not None:
+            todo.append(imports[name])  # type: ignore[arg-type]
+        else:
+            seen[(mod, name)] = ""
+    return "\n".join(f"# {mod}.{name}\n{src}" for (mod, name), src in sorted(seen.items()) if src)
 
 
 def _modules_of(generator: Any) -> list[types.ModuleType]:
@@ -186,9 +297,9 @@ def _fingerprint(exam: Any, gens: Mapping[str, Any]) -> str:
         if found is None:
             parts.append((f"calc:{name}", "<missing>"))
             continue
-        # The function itself (its input and output models are left out: finding a class's
-        # source parses its whole module, which made this take seconds).
-        parts.append((f"calc:{name}", _text(type(found)._fn)))
+        # The function and everything it uses from the calculation modules (each module is
+        # parsed once and cached, so this stays fast).
+        parts.append((f"calc:{name}", _calc_sources(type(found)._fn)))
     parts.append(("system", runner.EXAM_SYSTEM))
     for name, raw in _own_pack_files(exam.pack):
         parts.append((f"own-pack:{name}", raw.decode("utf-8", errors="replace")))

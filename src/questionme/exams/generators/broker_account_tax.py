@@ -128,30 +128,45 @@ def wait_for_long_term(ctx: GenContext) -> ItemDraft:
 def qualified_dividend(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     ex = _day(ctx, date(2026, 2, 1), 280)
-    buy = ex - timedelta(days=rng.randint(1, 50))
-    sell = buy + timedelta(days=rng.randint(30, 90))
+    # Days from the purchase to the ex-date and from the ex-date to the sale (bought before
+    # the ex-date and held through it, so the dividend is received). In about four items in
+    # ten the holding runs past an end of the 121-day window, so the window has to be applied:
+    # the purchase falls before the window opens or the sale after it closes.
+    if rng.random() < 0.6:
+        total = rng.randint(30, 75)
+        before = rng.randint(max(1, total - 60), min(60, total - 1))
+        after = total - before
+    else:
+        while True:
+            before, after = rng.randint(1, 120), rng.randint(1, 110)
+            if before > 61 or after > 60:
+                break
+    buy = ex - timedelta(days=before)
+    sell = ex + timedelta(days=after)
     inputs = {
         "ex_dividend_date": ex.isoformat(),
         "buy_date": buy.isoformat(),
         "sell_date": sell.isoformat(),
     }
     out = ctx.calc("tax.qualified_dividend", inputs)
-    ws, we = date.fromisoformat(out["window_start"]), date.fromisoformat(out["window_end"])
-    naive = (min(sell, we) - max(buy, ws)).days + 1
+    # The note's count: every calendar day from purchase to sale, both ends included, with
+    # no window applied.
+    naive = (sell - buy).days + 1
     return ItemDraft(
         prompt=(
             f"A stock goes ex-dividend on {ex.isoformat()}. It was bought on {buy.isoformat()} "
-            f"and is to be sold on {sell.isoformat()}. A note counts {naive} days held, "
-            "including the purchase day. Using the rule for common stock (more than 60 days "
-            "held in the 121-day period starting 60 days before the ex-dividend date; the "
-            "purchase day does not count, the sale day does), how many days count, and is the "
-            "dividend qualified?"
+            f"and is to be sold on {sell.isoformat()}. A note counts {naive} days held: every "
+            "day from purchase to sale, the purchase day included. Using the rule for common "
+            "stock (more than 60 days held in the 121-day period starting 60 days before the "
+            "ex-dividend date; the purchase day does not count, the sale day does), how many "
+            "days count, and is the dividend qualified?"
         ),
         data=inputs,
         answers=[
             number(
                 "days_held_in_window",
                 out["held_days_in_window"],
+                rel_tol=0.0,  # exact: a count of 100 or more must not pass one day off
                 abs_tol=0.4,
                 describe="days",
             ),

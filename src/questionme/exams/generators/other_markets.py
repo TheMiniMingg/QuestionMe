@@ -155,8 +155,10 @@ def liquidation(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             f"A {side} perpetual futures position opens at {entry} with {lev}x leverage on "
-            f"isolated margin; the maintenance margin rate is {mmr:.1%} of position value (fees "
-            f"and funding aside). A note says it survives any move smaller than {1 / lev:.1%}. "
+            f"isolated margin (initial margin = entry value / leverage). It is liquidated when "
+            "its margin (initial margin plus unrealised profit or loss) falls to the maintenance "
+            f"margin, {mmr:.1%} of the position's value at the liquidation price (fees and "
+            f"funding aside). A note says it survives any move smaller than {1 / lev:.1%}. "
             f"Daily volatility is {vol:.1%}. What is the liquidation price, its distance from "
             f"entry (liquidation / entry - 1), and the chance of touching it within {horizon} "
             "days, using 2 x N(-|ln(liquidation / entry)| / (daily volatility x sqrt(days)))?"

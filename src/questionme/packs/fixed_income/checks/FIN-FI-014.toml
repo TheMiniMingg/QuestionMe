@@ -53,7 +53,7 @@ threshold = 2
 [[fixtures]]
 name = "BBB trading like B"
 expect = "triggered"
-facts = { rating_only = true, implied_rating_gap_notches = 5 }
+facts = { rating_only = true, implied_rating_gap_notches = 6 }
 
 [[fixtures]]
 name = "spread in line with rating"
@@ -63,7 +63,7 @@ facts = { rating_only = true, implied_rating_gap_notches = 0 }
 [[fixtures]]
 name = "market signal already used"
 expect = "clear"
-facts = { rating_only = false, implied_rating_gap_notches = 5 }
+facts = { rating_only = false, implied_rating_gap_notches = 6 }
 
 [[fixtures]]
 name = "spread not found"

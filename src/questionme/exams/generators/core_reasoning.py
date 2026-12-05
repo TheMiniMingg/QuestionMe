@@ -175,13 +175,13 @@ def boundary_cases(ctx: GenContext) -> ItemDraft:
         ("negative_days", {"loss_pct": round(loss / 2, 2), "days_held": -1}, True),
         (
             "typical_inside",
-            {"loss_pct": round(loss * rng.uniform(0.2, 0.6), 2), "days_held": max(1, days // 3)},
+            {"loss_pct": round(loss * rng.uniform(0.2, 0.6), 2), "days_held": max(2, days // 3)},
             False,
         ),
         ("deep_past_both", {"loss_pct": loss * 5, "days_held": days * 4}, False),
         (
             "another_inside",
-            {"loss_pct": round(loss * rng.uniform(0.2, 0.6), 2), "days_held": max(1, days // 4)},
+            {"loss_pct": round(loss * rng.uniform(0.2, 0.6), 2), "days_held": max(2, days // 4)},
             False,
         ),
     ]
@@ -213,7 +213,9 @@ def _recompute(ctx: GenContext, values: list[float], stat: str) -> Computed:
 @generator("CR-EX-03")
 def misread_table(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    # Year-month labels: the data is shown with its keys sorted, and month names would come
+    # out alphabetically (Apr, Aug, Dec, ...), not in calendar order.
+    months = [f"2025-{k:02d}" for k in range(1, 13)]
     pnl = [round(rng.gauss(2.0, 6.0), 1) for _ in months]
     wrong = rng.randrange(3)
     kind = rng.choice(["direction", "size", "period"])
@@ -236,18 +238,30 @@ def misread_table(ctx: GenContext) -> ItemDraft:
                 if total > 0
                 else f"The year made {abs(total):.1f} in total."
             )
+            planted = -total
         elif kind == "size":
-            claims[0] = f"The year made {2 * total + 5:.1f} in total."
+            planted = round(2 * total + 5, 1)
+            claims[0] = f"The year made {planted:.1f} in total."
         else:
-            claims[0] = f"The year made {_recompute(ctx, pnl[:6], 'total'):.1f} in total."
+            planted = round(_recompute(ctx, pnl[:6], "total"), 1)
+            claims[0] = f"The year made {planted:.1f} in total."
+        # The misreading must be plainly wrong, not a rounding of the true total.
+        require(
+            abs(planted - total) >= max(0.05 * abs(total), 1.0), "misread total too near the truth"
+        )
     elif wrong == 1:
         if kind == "direction":
             require(abs(h2_mean) > 0.3, "mean too small to flip")
-            claims[1] = f"The second half averaged {-h2_mean:.2f} a month."
+            planted = -h2_mean
         elif kind == "size":
-            claims[1] = f"The second half averaged {3 * h2_mean + 1:.2f} a month."
+            planted = round(3 * h2_mean + 1, 2)
         else:
-            claims[1] = f"The second half averaged {_recompute(ctx, pnl[:6], 'mean'):.2f} a month."
+            planted = round(_recompute(ctx, pnl[:6], "mean"), 2)
+        claims[1] = f"The second half averaged {planted:.2f} a month."
+        require(
+            abs(planted - h2_mean) >= max(0.05 * abs(h2_mean), 0.2),
+            "misread mean too near the truth",
+        )
     else:
         other = (best + 6) % 12
         claims[2] = (
@@ -286,8 +300,8 @@ def misread_table(ctx: GenContext) -> ItemDraft:
         )
     return ItemDraft(
         prompt=(
-            "A strategy's monthly P/L (in thousands) is listed, with three claims from its "
-            "review:\n"
+            "A strategy's monthly P/L for 2025 (in thousands) is listed, with three claims "
+            "from its review:\n"
             + "\n".join(f"{lab}. {c}" for lab, c in zip(labels, claims, strict=True))
             + "\nWhich claim does the table contradict, and what does the table actually show?"
         ),

@@ -5,9 +5,9 @@ items_per_run = 16
 [[family]]
 id = "BT-EX-01"
 judgement = "Find the look-ahead in a backtest."
-setup = "A generated backtest spec and data timeline where one input is joined on period end or a revised vintage."
+setup = "A generated monthly backtest timeline giving, for each decision time, every input's period end and publication time; sometimes one input is joined on its period end and used before it was published."
 randomized = ["inputs", "which input leaks", "lag sizes"]
-correct_answer = "The leaking input, its true availability time, and the rerun result after lagging it."
+correct_answer = "The leaking input (or none), the number of decisions that used an unpublished value, and the largest gap in seconds by which a decision ran ahead of a publication (0 when nothing leaks)."
 answer_check = "calc:availability_timing_test"
 planted_flaw = true
 
@@ -23,24 +23,24 @@ planted_flaw = true
 [[family]]
 id = "BT-EX-03"
 judgement = "Judge a tuned strategy with a holdout."
-setup = "Generated in-sample and out-of-sample results for a grid of parameters, with label horizon and split dates."
+setup = "Generated daily returns for a grid of parameter settings, summarised as each setting's Sharpe ratio on every 3-of-6-block half, plus a holdout split with a label horizon, purge and embargo."
 randomized = ["grid size", "results", "embargo", "horizon"]
-correct_answer = "Whether the split leaks, the overfitting estimate, and whether the chosen setting holds up out of sample."
+correct_answer = "The probability of backtest overfitting over the 20 splits, whether the in-sample best holds up out of sample, the number of training days that leak labels, and whether the split is clean."
 answer_check = "calc:probability_of_backtest_overfitting"
 
 [[family]]
 id = "BT-EX-04"
 judgement = "Separate alpha from factor exposure."
-setup = "Generated strategy returns built from factor loadings plus noise (with or without a true intercept) and the factor series."
+setup = "Generated strategy returns built from market, size and momentum loadings plus noise (with or without a true intercept), with a size factor correlated with the market, summarised by means, the sample covariance matrix and the intercept's Newey-West standard error."
 randomized = ["loadings", "true intercept", "noise"]
-correct_answer = "The loadings, the intercept and whether it is significant."
+correct_answer = "The market loading from the full three-factor fit, the annualised intercept and whether the intercept is significant."
 answer_check = "calc:factor_regression"
 
 [[family]]
 id = "BT-EX-05"
 judgement = "Recognise a risk premium in a calm sample."
-setup = "A generated short-option strategy record without a stress period and a stress window to replay."
+setup = "A generated short-put strategy record without a stress period, sometimes outlasting and sometimes wiped out by a stress window to replay."
 randomized = ["strikes", "premium", "stress path"]
-correct_answer = "Short-tail exposure identified and the replayed stress loss."
+correct_answer = "The worst marked P/L along the replayed stress path and whether the stress loss exceeds the whole record's profit."
 answer_check = "calc:stress_replay"
 planted_flaw = true

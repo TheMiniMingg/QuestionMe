@@ -65,14 +65,20 @@ Answer kinds:
 
 | Builder | Model returns | Graded as |
 |---|---|---|
-| `number(name, computed, rel_tol=, abs_tol=)` | a number (or numeric string; commas only as thousands separators) | within tolerance; a key at or near zero needs `abs_tol` |
-| `choice(name, value, options)` | one option | case-insensitive match |
+| `number(name, computed, rel_tol=, abs_tol=)` | a number (or numeric string; commas only as thousands separators; a typeset minus counts) | within tolerance; a key at or near zero needs `abs_tol` |
+| `choice(name, value, options)` | one option (for options such as `"5"`, the number 5 counts) | case-insensitive match |
 | `flag(name, value)` | `true`/`false` (or `"yes"`/`"no"`) | must match |
 | `pick(name, values, options)` | a list of options | exact set |
 
 An item is correct only when every key is right. Say units in `describe` ("as a decimal,
 0.05 = 5%"). A generator that raises `ExamGenerationError` (for example, a degenerate
-random draw the calculation rejects) is retried with a new draw, up to five times.
+random draw the calculation rejects) is retried with a new draw, up to 20 times.
+
+Every numeric key's line in the question ends with its band, for example "(Graded right
+within 1% of the answer or 0.01, whichever is wider.)", so the model knows how far it may
+round. When `abs_tol` is worked out from something the model has to compute (printing it
+would give part of the answer away), the generator passes `abs_tol_note` and the band is
+described in words instead ("or 2% of the largest key-rate DV01 in size").
 
 `Pack.exam()` returns the exam once every family in the spec has a generator, and `None`
 until then. `tests/exams/test_pack_exams.py` requires a generator for every family of every
@@ -96,9 +102,16 @@ Each item goes to the model once at temperature 0 (where the model takes one; Op
 reasoning models do not) with a JSON answer schema and 8,192 tokens of output room. Current
 models think before they answer and the thinking counts against that room, so a reply cut
 off at the limit is asked once more with twice the room (both calls are recorded). A reply
-that still cannot be parsed grades as wrong. If the run stops part-way (a provider error, or
-answers from more than one model version), `ExamRunAborted.cost_records` still holds a
-record for every call made. Held-out items are checked first: each must belong to one of
+that still cannot be parsed grades as wrong; each answer keeps the model's stop reason, so a
+reply cut off at the limit is told apart from a wrong one. The reply is read as one JSON
+object (with surrounding prose or a fenced block allowed: when the text holds several, the
+last one with any of the answer's keys counts, so a model that corrects itself is graded on
+its final answer and an echoed data object is not taken for it; `NaN` and `Infinity` are
+not numbers). If the run stops part-way (a provider error, a spend cap, or answers from more
+than one model version), `ExamRunAborted.cost_records` still holds a record for every call
+made and `ExamRunAborted.answers` every answer already paid for. `run_exam(...,
+resume=answers)` re-grades those against the items rebuilt from the same seed and asks only
+the rest. Held-out items are checked first: each must belong to one of
 the pack's families and carry a well-formed answer key. Exams on a
 real model run on the user's own machine with their own key; tests use the mock provider.
 
@@ -108,6 +121,25 @@ items come back from the run's seed, so the run can be graded again later
 (`questionme exams verify`, below). `questionme exams run` also records the server the
 calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier kept neither.
 
+**A stopped run resumes.** `questionme exams run` keeps each exam's answers in the data
+folder (`exams/partial/`) after every question. If the run stops (a spend cap, the network,
+Ctrl-C, the Mac app pausing it), the next `questionme exams run` of that exam on the same
+model says how many answers it kept, leaves them out of the cost estimate, rebuilds the same
+questions from the same seed and asks only the rest. Kept answers are dropped, never mixed
+in, when the exam has changed since, when a different `--items` or `--seed` is asked for, or
+when the model now answers as another version (that exam then starts again at once, after
+one call). The kept file is removed only once the finished result is stored. Starting a run asks for a plain yes (Enter alone
+does not start it), and when QuestionMe has no price for the model it says the cost is not
+known.
+
+**A readable report.** `questionme exams report [PACK...] [--out FOLDER]` writes, for each
+review model, an `index.md` with each exam's score and one page per exam: the score by
+question type, then every question exactly as asked, the answer key, the band each number
+was graded with, what the model answered and whether each key was right, plus any reply
+that could not be read or was cut off. The questions are rebuilt from each run's seed, so
+only runs on the current exams are shown. `questionme exams publish` writes the same pages
+next to the file it signs; the shipped results' pages live in `docs/exam-results/`.
+
 ## Which topics are on
 
 `questionme.exams.standing` holds the one rule that reviews, setup, the doctor,
@@ -116,13 +148,13 @@ calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier ke
 - **A run counts only for the exam it was taken on.** Each `ExamResult` stores
   `exam_version`, a fingerprint of the exam built from its spec (families, answer checks,
   pass mark, length), the generator modules and the helper modules they import, the source
-  of every calculation they call by name or that a `calc:` answer check names, the exam
-  framework and the exam prompt. Change any of these, for example to fix an answer key in a
+  of every calculation they call by name or that a `calc:` answer check names (with every
+  helper, constant and input or output model it uses from the calculation modules,
+  followed through), the exam framework and the exam prompt. Change any of these, for example to fix an answer key in a
   generator or in a calculation, and that topic's earlier runs stop counting: setup and
   `questionme exams` show it as due again, and only it needs a new run. The fingerprint
   reads source text, so it is the same on every computer with the same QuestionMe; a
-  comment-only edit to one of those files also asks for a new run. A calculation's own
-  helpers and its input and output models are not part of it. For a pack from your own
+  comment-only edit to one of those files also asks for a new run. For a pack from your own
   folders ([packs.md](packs.md#turning-packs-on-or-off-and-packs-of-your-own)) the
   fingerprint also covers every file of the pack, so editing its knowledge or checks asks
   for a new run too.
@@ -141,8 +173,9 @@ calls went to (`ExamResult.endpoint`). Runs from QuestionMe 0.2.0 and earlier ke
   exams for each of them, each model only the ones it has not passed.
 - **One run at a time, and it can be stopped.** A second `exams run` while one works says
   so and takes nothing. `questionme exams stop` (the Mac app's **Stop the exams**) stops the
-  run at work, wherever it was started: the exam being taken stops, and exams that finished
-  keep their results, so a later `exams run` takes only the rest.
+  run at work, wherever it was started: the exam being taken stops and keeps the answers it
+  paid for, and exams that finished keep their results, so a later `exams run` takes only
+  the rest (it resumes the stopped exam where it was).
 - Results recorded before exams had a fingerprint have none, and no longer count.
 - **Published runs count too.** Runs shipped with QuestionMe for the same provider, model,
   server and exam are pooled with your own (next section). Every place above reads runs

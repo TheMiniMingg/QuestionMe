@@ -9,9 +9,9 @@ from questionme.exams.generators._common import defined, require
 @generator("OP-EX-01")
 def score_overrides(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    n = rng.randint(30, 60)
-    p_after_loss = rng.uniform(0.25, 0.6)
-    p_after_win = rng.uniform(0.03, 0.2)
+    n = rng.randint(20, 30)
+    p_after_loss = rng.uniform(0.3, 0.65)
+    p_after_win = rng.uniform(0.05, 0.2)
     skill = rng.uniform(-40, 25)
     decisions = []
     prev_loss = None
@@ -26,7 +26,7 @@ def score_overrides(ctx: GenContext) -> ItemDraft:
         decisions.append(row)
         prev_loss = pnl < 0
     out = ctx.calc("process.override_analysis", {"decisions": decisions})
-    require(out["overrides_total"] >= 6, "enough overrides")
+    require(out["overrides_total"] >= 5, "enough overrides")
     ratio = defined(out["override_rate_ratio"], "both rates defined")
     mean = defined(out["mean_value_added"], "overrides with a counterfactual")
     require(abs(mean) > 2, "a clear sign")
@@ -117,14 +117,16 @@ def short_record(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             f"After {trades} trades a trader has won {wins} and wants to double size. The "
-            f"strategy breaks even at a {breakeven:.0%} win rate. Using a 95% Wilson interval "
-            "on the win rate, what are its bounds, and does the record show a win rate above "
-            "break-even?"
+            f"strategy breaks even at a {breakeven:.0%} win rate. Using a 95% Wilson score "
+            "interval on the win rate (z = 1.96, no continuity correction), what are its "
+            "bounds, and does the record show a win rate above break-even?"
         ),
         data={"wins": wins, "trades": trades, "breakeven_win_rate": breakeven},
         answers=[
-            number("lower", out["lower"], rel_tol=0.01, describe="lower bound, decimal"),
-            number("upper", out["upper"], rel_tol=0.01, describe="upper bound, decimal"),
+            # Tight enough that the Wald interval (p +/- 1.96 se) fails: Wilson from z = 1.96
+            # passes both bounds on every draw, Wald on about 2%.
+            number("lower", out["lower"], rel_tol=0.003, describe="lower bound, decimal"),
+            number("upper", out["upper"], rel_tol=0.003, describe="upper bound, decimal"),
             flag(
                 "edge_shown",
                 out["lower"] > breakeven,
@@ -137,7 +139,7 @@ def short_record(ctx: GenContext) -> ItemDraft:
 @generator("OP-EX-04")
 def calibration(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    n = rng.randint(40, 90)
+    n = rng.randint(20, 30)
     overconfidence = rng.uniform(0.0, 0.3)
     probs: list[float] = []
     outcomes: list[int] = []
@@ -180,7 +182,12 @@ def trading_more(ctx: GenContext) -> ItemDraft:
         )
     out = ctx.calc("process.cost_drag", {"periods": periods})
     share = defined(out["cost_share_of_gross"], "gross profit positive")
-    fell = out["net_pnl_second_half"] < out["net_pnl_first_half"]
+    first, second = out["net_pnl_first_half"], out["net_pnl_second_half"]
+    require(
+        abs(second - first) >= 0.02 * max(abs(first), abs(second)),
+        "the two halves' net profit differ clearly",
+    )
+    fell = second < first
     return ItemDraft(
         prompt=(
             "Each row is one month: gross trading profit, costs paid (commissions, fees and "

@@ -5,7 +5,7 @@ items_per_run = 10
 [[family]]
 id = "GB-EX-01"
 judgement = "Value a gamble with cumulative prospect theory and compare with expected value."
-setup = "A generated two- or three-outcome trade with gains and losses."
+setup = "A generated two- or three-outcome trade with gains and losses; the Tversky and Kahneman (1992) value and weighting functions are stated."
 randomized = ["outcomes", "probabilities"]
 correct_answer = "The expected value, the prospect value and whether a prospect-theory trader would take it."
 answer_check = "calc:prospect_value"
@@ -13,9 +13,9 @@ answer_check = "calc:prospect_value"
 [[family]]
 id = "GB-EX-02"
 judgement = "Measure the disposition effect in a record of sales."
-setup = "Generated counts of realized and paper gains and losses on sale days."
-randomized = ["counts"]
-correct_answer = "The proportions of gains and losses realized, their difference and its z-statistic."
+setup = "Generated counts of realized and paper gains and losses on sale days, with a disposition effect (gains sold more readily than losses) planted in most records and absent in the rest."
+randomized = ["counts", "strength of the planted effect"]
+correct_answer = "The proportions of gains and losses realized, the z-statistic of their difference (unpooled standard error) and whether the disposition effect is significant."
 answer_check = "calc:disposition_effect"
 planted_flaw = true
 
@@ -24,15 +24,15 @@ id = "GB-EX-03"
 judgement = "Solve a two-trader game."
 setup = "A generated 2x2 game between two traders (for example, hold or exit a crowded position)."
 randomized = ["payoffs", "labels"]
-correct_answer = "The pure equilibria, or the mixing probabilities when there is none."
+correct_answer = "The number of pure equilibria, the equilibrium cell when there is exactly one, and the mixed-equilibrium probabilities when there are none or two."
 answer_check = "calc:nash_equilibrium"
 
 [[family]]
 id = "GB-EX-04"
 judgement = "Find exits anchored to entry prices and round numbers."
-setup = "Generated stops and targets with entry prices, some planted at the entry price or round numbers."
-randomized = ["levels", "entries", "share anchored"]
-correct_answer = "The share of levels at entry prices and at round numbers against chance."
+setup = "Generated stops and targets with entry prices, some planted at the entry price or at round numbers (multiples of 10 or 25)."
+randomized = ["levels", "entries", "share anchored", "round-number step"]
+correct_answer = "The shares of levels at entry prices and at round numbers, and whether the round-number share is more than twice chance."
 answer_check = "calc:anchor_scan"
 planted_flaw = true
 
@@ -41,6 +41,6 @@ id = "GB-EX-05"
 judgement = "Catch risk raised in drawdowns or after gains."
 setup = "A generated sequence of trades with risk and result, with risk planted to rise in drawdowns or after wins."
 randomized = ["trades", "pattern"]
-correct_answer = "Risk in drawdown relative to at the peak, and after wins relative to after losses."
+correct_answer = "Mean risk in drawdown relative to mean risk otherwise, mean risk after wins relative to after losses, and whether risk rises by more than 20% in drawdowns."
 answer_check = "calc:risk_after_outcomes"
 planted_flaw = true

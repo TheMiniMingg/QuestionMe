@@ -5,9 +5,9 @@ items_per_run = 16
 [[family]]
 id = "EX-EX-01"
 judgement = "Measure the gap between paper and real fills."
-setup = "Generated decisions with decision-time quotes, paper fills at mid and real fills, some missed."
-randomized = ["quotes", "fills", "missed orders"]
-correct_answer = "Shortfall per trade and in total, split into spread, delay and missed trades."
+setup = "Generated buy and sell orders with decision and arrival prices, real fills (some orders missed entirely), fees and closing prices, against a paper portfolio that filled everything at the decision price."
+randomized = ["prices", "sides", "fills", "missed orders"]
+correct_answer = "Total implementation shortfall in bps of the paper portfolio's traded value, its delay and missed-trade parts, and the fill rate."
 answer_check = "calc:implementation_shortfall"
 
 [[family]]
@@ -31,15 +31,15 @@ planted_flaw = true
 id = "EX-EX-04"
 judgement = "Spot an unrealistic simulator fill rule."
 setup = "A generated backtest log with limit orders, touches and trade-throughs."
-randomized = ["prices", "touch counts", "queue sizes"]
-correct_answer = "Fill-on-touch identified and the result under trade-through fills."
+randomized = ["prices", "sides", "how far price reached", "exit prices"]
+correct_answer = "Fill-on-touch identified: the fills lost when an order fills only if price trades through its limit by a tick, the P/L under that rule, and how much fill-on-touch overstated it."
 answer_check = "calc:fill_rule_sensitivity"
 planted_flaw = true
 
 [[family]]
 id = "EX-EX-05"
-judgement = "Handle halts and early closes."
-setup = "A generated day with a single-stock pause or market-wide halt, or an early close, and a set of stops and scheduled jobs."
-randomized = ["halt times", "decline size", "stop levels", "job times"]
-correct_answer = "Which halts trigger under the published thresholds, which orders cannot execute, and which jobs run after the close."
+judgement = "Handle trading halts in scheduled order jobs."
+setup = "A generated session with one to three single-stock trading pauses (start time and length) and a list of scheduled order jobs."
+randomized = ["halt times", "halt lengths", "job times"]
+correct_answer = "Which jobs would send orders while the stock is halted, the share of jobs affected, and how long the earliest such job waits for trading to resume."
 answer_check = "calc:halt_replay"

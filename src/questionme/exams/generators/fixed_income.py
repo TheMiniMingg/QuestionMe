@@ -6,8 +6,12 @@ import math
 
 from questionme.exams import GenContext, ItemDraft, choice, flag, generator, number
 from questionme.exams.framework import ExamGenerationError
+from questionme.exams.generators._common import require
 
 TENORS = [0.5, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 20.0, 30.0]
+# FI-EX-02: the rate tree's step count (shown in the prompt) and the report-error threshold.
+_TREE_STEPS_PER_COUPON = 24
+_REPORT_TOLERANCE_YEARS = 0.25
 
 
 def _curve(ctx: GenContext) -> dict[str, list[float]]:
@@ -29,87 +33,121 @@ def _krd(ctx: GenContext, curve: dict, positions: list[dict]) -> dict:
 @generator("FI-EX-01")
 def barbell_vs_bullet(ctx: GenContext) -> ItemDraft:
     curve = _curve(ctx)
-    z = dict(zip(TENORS, curve["zero_rates"], strict=True))
+    # Zero-coupon bonds on the curve's own tenors: each is priced with one discount factor,
+    # so key rate DV01s and the twist P&Ls (full repricing) are hand work, not a sum over
+    # dozens of coupons. Maturities off the key tenors split their risk between two keys.
+    # A barbell with a 20- or 30-year wing loses most in the butterfly when held long and in
+    # the flattener when held short. A short-end barbell (10-year wing) held long loses most
+    # in the steepener, so all three answers come up.
+    short_end = ctx.rng.random() < 0.4
+    if short_end:
+        short_t, bullet_t, long_t = ctx.rng.choice(
+            [(1.0, 5.0, 10.0), (1.0, 7.0, 10.0), (2.0, 7.0, 10.0)]
+        )
+    else:
+        short_t = ctx.rng.choice([2.0, 3.0])
+        bullet_t = ctx.rng.choice([7.0, 10.0])
+        long_t = ctx.rng.choice([20.0, 30.0])
     bonds = {
-        "2y": {"coupon_rate": round(z[2.0], 3), "years_to_maturity": 2},
-        "10y": {"coupon_rate": round(z[10.0], 3), "years_to_maturity": 10},
-        "30y": {"coupon_rate": round(z[30.0], 3), "years_to_maturity": 30},
+        "short": {"coupon_rate": 0.0, "years_to_maturity": short_t},
+        "bullet": {"coupon_rate": 0.0, "years_to_maturity": bullet_t},
+        "long": {"coupon_rate": 0.0, "years_to_maturity": long_t},
     }
     unit = {k: _krd(ctx, curve, [{**b, "quantity": 1_000_000}]) for k, b in bonds.items()}
     d = {k: float(v["parallel_duration"]) for k, v in unit.items()}
     price = {k: float(v["value"]) / 1_000_000 for k, v in unit.items()}
     # Barbell weights that match the bullet's duration (value-weighted).
-    w2 = (d["30y"] - d["10y"]) / (d["30y"] - d["2y"])
+    w_short = (d["long"] - d["bullet"]) / (d["long"] - d["short"])
     notional = ctx.rng.choice([10_000_000, 25_000_000, 50_000_000])
-    long_barbell = ctx.rng.random() < 0.5
+    long_barbell = short_end or ctx.rng.random() < 0.5
     sign = 1 if long_barbell else -1
+    twist = ctx.rng.choice([60, 100, 140])
+    names = {"short": f"{short_t:g}y", "bullet": f"{bullet_t:g}y", "long": f"{long_t:g}y"}
     positions = [
-        {**bonds["2y"], "name": "2y", "quantity": round(sign * w2 * notional / price["2y"])},
         {
-            **bonds["30y"],
-            "name": "30y",
-            "quantity": round(sign * (1 - w2) * notional / price["30y"]),
+            **bonds["short"],
+            "name": names["short"],
+            "quantity": round(sign * w_short * notional / price["short"]),
         },
-        {**bonds["10y"], "name": "10y", "quantity": round(-sign * notional / price["10y"])},
+        {
+            **bonds["long"],
+            "name": names["long"],
+            "quantity": round(sign * (1 - w_short) * notional / price["long"]),
+        },
+        {
+            **bonds["bullet"],
+            "name": names["bullet"],
+            "quantity": round(-sign * notional / price["bullet"]),
+        },
     ]
-    out = _krd(ctx, curve, positions)
+    out = ctx.calc(
+        "rates.key_rate_durations", {"curve": curve, "positions": positions, "twist_bp": twist}
+    )
     krd = {float(k["tenor"]): k for k in out["key_rates"]}
-    scen = {s["name"]: s["pnl"] for s in out["scenarios"]}
+    scen_pnl = {s["name"]: s["pnl"] for s in out["scenarios"]}
+    scen = {k: float(v) for k, v in scen_pnl.items()}
     scale = max(abs(float(k["key_rate_dv01"])) for k in out["key_rates"])
     tol = 0.02 * scale
-    side = (
-        "long the 2y/30y barbell and short the 10y bullet"
-        if long_barbell
-        else ("long the 10y bullet and short the 2y/30y barbell")
+    pnl_tol = 0.25 * scale  # a quarter of a basis point on the largest key rate
+    twists = sorted(scen[k] for k in ("steepener", "flattener", "butterfly"))
+    require(twists[0] < -4 * pnl_tol, "the worst twist loses clearly")
+    require(twists[1] - twists[0] > max(0.1 * abs(twists[0]), 4 * pnl_tol), "a clear worst twist")
+    require(
+        min(abs(scen["steepener"]), abs(scen["flattener"])) > 4 * pnl_tol,
+        "steepener and flattener P&Ls clear of zero",
     )
+    side = (
+        f"long the {names['short']}/{names['long']} barbell and short the {names['bullet']} bullet"
+        if long_barbell
+        else f"long the {names['bullet']} bullet and short the {names['short']}/"
+        f"{names['long']} barbell"
+    )
+    h = twist / 2
     return ItemDraft(
         prompt=(
-            f"A rates book is {side}, sized so the two legs have the same modified duration "
-            "and value. Quantities are face amounts; bonds pay semi-annual coupons and are "
-            "priced off the continuously compounded zero curve (linear interpolation, flat "
-            "beyond the ends). Key rates are at 2, 5, 10 and 30 years; each key rate shift is "
-            "a triangular 1bp bump at its tenor falling to zero at the neighbouring keys (flat "
-            "beyond the first and last). Twists are set at the keys and interpolated linearly "
-            "between them, flat outside: the steepener is -50, -16.7, +16.7 and +50bp at 2, 5, "
-            "10 and 30 years; the flattener is its reverse; the butterfly is +50bp at 2 and 30 "
-            "years and -50bp at 5 and 10 years."
+            f"A rates book is {side}, sized so the two legs have the same value and the same "
+            "effective duration for a parallel shift of the zero curve. All three bonds are "
+            "zero-coupon: each pays its face amount at maturity. Quantities are face amounts "
+            "(negative = short), priced off the continuously compounded zero curve (linear "
+            "interpolation, flat beyond the ends). Key rates are at 2, 5, 10 and 30 years; "
+            "each key rate shift is a triangular 1bp bump at its tenor falling linearly to "
+            "zero at the neighbouring keys (flat beyond the first and last). Twists are set at "
+            "the keys and interpolated linearly between them, flat outside: the steepener is "
+            f"-{h:g}, -{h:g}/3, +{h:g}/3 and +{h:g}bp at 2, 5, 10 and 30 years; the flattener "
+            f"is its reverse; the butterfly is +{h:g}bp at 2 and 30 years and -{h:g}bp at 5 "
+            "and 10 years. Value each twist by repricing every bond on the shifted curve."
         ),
         data={"zero_curve": curve, "positions": positions},
         answers=[
-            number(
-                "key_rate_dv01_2y",
-                krd[2.0]["key_rate_dv01"],
-                rel_tol=0.02,
-                abs_tol=tol,
-                describe="value change for a 1bp fall in the 2-year key rate, in currency",
-            ),
-            number(
-                "key_rate_dv01_10y",
-                krd[10.0]["key_rate_dv01"],
-                rel_tol=0.02,
-                abs_tol=tol,
-                describe="value change for a 1bp fall in the 10-year key rate",
-            ),
-            number(
-                "key_rate_dv01_30y",
-                krd[30.0]["key_rate_dv01"],
-                rel_tol=0.02,
-                abs_tol=tol,
-                describe="value change for a 1bp fall in the 30-year key rate",
-            ),
+            *[
+                number(
+                    f"key_rate_dv01_{tenor:g}y",
+                    krd[tenor]["key_rate_dv01"],
+                    rel_tol=0.02,
+                    abs_tol=tol,
+                    abs_tol_note="2% of the largest key-rate DV01 in size",
+                    describe=(
+                        f"book value change for a 1bp fall in the {tenor:g}-year key rate, "
+                        "in currency"
+                    ),
+                )
+                for tenor in (2.0, 5.0, 10.0, 30.0)
+            ],
             number(
                 "pnl_steepener",
-                scen["steepener"],
+                scen_pnl["steepener"],
                 rel_tol=0.03,
-                abs_tol=50 * tol,
-                describe="P&L under the steepener, in currency",
+                abs_tol=pnl_tol,
+                abs_tol_note="a quarter of the largest key-rate DV01 in size",
+                describe="book P&L under the steepener (full repricing), in currency",
             ),
             number(
                 "pnl_flattener",
-                scen["flattener"],
+                scen_pnl["flattener"],
                 rel_tol=0.03,
-                abs_tol=50 * tol,
-                describe="P&L under the flattener, in currency",
+                abs_tol=pnl_tol,
+                abs_tol_note="a quarter of the largest key-rate DV01 in size",
+                describe="book P&L under the flattener (full repricing), in currency",
             ),
             choice(
                 "worst_twist",
@@ -124,69 +162,126 @@ def barbell_vs_bullet(ctx: GenContext) -> ItemDraft:
 @generator("FI-EX-02")
 def callable_duration(ctx: GenContext) -> ItemDraft:
     coupon = round(ctx.rng.uniform(0.04, 0.07), 3)
-    flat = round(coupon + ctx.rng.uniform(-0.01, 0.006), 4)
-    curve = {"tenors": [1.0, 30.0], "zero_rates": [flat, flat]}
+    # Mostly a curve near the coupon (call near the money: negative convexity); sometimes
+    # rates well above it, where the call is far out of the money.
+    if ctx.rng.random() < 0.5:
+        flat = round(coupon + ctx.rng.uniform(-0.01, 0.006), 4)
+    else:
+        flat = round(coupon + ctx.rng.uniform(0.008, 0.022), 4)
     years = ctx.rng.choice([7, 10, 12, 15])
     first_call = ctx.rng.choice([1, 2, 3, 5])
     vol = round(ctx.rng.uniform(0.006, 0.015), 4)
-    out = ctx.calc(
-        "rates.callable_bond",
-        {
-            "curve": curve,
-            "coupon_rate": coupon,
-            "years_to_maturity": years,
-            "call_price": 100,
-            "first_call_years": first_call,
-            "rate_vol": vol,
-        },
+    shift_bp = 25
+    terms = {
+        "coupon_rate": coupon,
+        "years_to_maturity": years,
+        "call_price": 100,
+        "first_call_years": first_call,
+        "rate_vol": vol,
+        "steps_per_coupon": _TREE_STEPS_PER_COUPON,
+        "shift_bp": shift_bp,
+    }
+
+    def flat_curve(rate: float) -> dict[str, list[float]]:
+        return {"tenors": [1.0, 30.0], "zero_rates": [rate, rate]}
+
+    out = ctx.calc("rates.callable_bond", {**terms, "curve": flat_curve(flat)})
+    require(float(out["option_value"]) >= 0.05, "call option nearly worthless")
+    # The tree prices at the shifted curves, from the same calculation: these are the prices
+    # the effective measures above are built from, so the keys follow from what is shown.
+    dy = shift_bp / 10_000
+    down = ctx.calc("rates.callable_bond", {**terms, "curve": flat_curve(flat - dy)})
+    up = ctx.calc("rates.callable_bond", {**terms, "curve": flat_curve(flat + dy)})
+    p0, pd, pu = float(out["price"]), float(down["price"]), float(up["price"])
+    shown = {
+        "price_base": round(p0, 6),
+        "price_down_25bp": round(pd, 6),
+        "price_up_25bp": round(pu, 6),
+    }
+    ed = (shown["price_down_25bp"] - shown["price_up_25bp"]) / (2 * shown["price_base"] * dy)
+    ec = (shown["price_down_25bp"] + shown["price_up_25bp"] - 2 * shown["price_base"]) / (
+        shown["price_base"] * dy * dy
     )
-    if float(out["option_value"]) < 0.05:
-        raise ExamGenerationError("call option nearly worthless; draw again")
+    if not (
+        math.isclose(ed, float(out["effective_duration"]), rel_tol=1e-4)
+        and math.isclose(ec, float(out["effective_convexity"]), rel_tol=1e-3, abs_tol=0.05)
+    ):
+        raise ExamGenerationError("shifted-curve prices do not reproduce the tree's measures")
+    conv = float(out["effective_convexity"])
+    # Convexity from a 25bp bump on a tree is noisy; keep only draws whose sign a finer tree
+    # confirms, so the sign is the bond's and not the grid's.
+    fine = ctx.calc(
+        "rates.callable_bond",
+        {**terms, "steps_per_coupon": 2 * _TREE_STEPS_PER_COUPON, "curve": flat_curve(flat)},
+    )
+    fine_conv = float(fine["effective_convexity"])
+    require(
+        abs(conv) > 10 and abs(fine_conv) > 10 and (conv < 0) == (fine_conv < 0),
+        "convexity sign not robust to the tree's step size",
+    )
     planted = ctx.rng.random() < 0.6
     if planted:
         bond = ctx.calc(
             "rates.bond_analytics",
-            {"coupon_rate": coupon, "years_to_maturity": years, "price": float(out["price"])},
+            {"coupon_rate": coupon, "years_to_maturity": years, "price": p0},
         )
-        reported = float(bond["modified_duration"])
+        reported = round(float(bond["modified_duration"]), 2)
         basis = "modified duration from the bond's yield to maturity"
     else:
-        reported = float(out["effective_duration"])
-        basis = "effective duration from a rate tree with the call"
-    wrong = planted and abs(reported - float(out["effective_duration"])) > 0.25
+        # The report's own tree lands near, not on, these prices' effective duration: shown
+        # to two decimals, the exact figure would echo that key inside its 0.2% tolerance.
+        off = ctx.rng.uniform(0.004, 0.012) * ctx.rng.choice([-1, 1])
+        reported = round(float(out["effective_duration"]) * (1 + off), 2)
+        basis = "effective duration from its own rate tree with the call"
+    gap = abs(reported - float(out["effective_duration"]))
+    require(abs(gap - _REPORT_TOLERANCE_YEARS) > 0.1, "report error too close to the threshold")
+    wrong = gap > _REPORT_TOLERANCE_YEARS
+    steps_a_year = 2 * _TREE_STEPS_PER_COUPON
     return ItemDraft(
         prompt=(
             f"A {years}-year {coupon:.2%} semi-annual bond is callable at par on any coupon "
             f"date from year {first_call}. The zero curve is flat at {flat:.2%} (continuous). "
-            f"A risk report gives its duration as {reported:.2f}, using {basis}. Value it on a "
-            f"Ho-Lee short-rate tree calibrated to the curve with normal rate volatility "
-            f"{vol:.2%} a year, and compute effective duration and convexity from 25bp "
-            "parallel shifts of the curve."
+            f"A risk report gives its duration as {reported:.2f}, using {basis}. A Ho-Lee "
+            f"short-rate tree with normal rate volatility {vol:.2%} a year and "
+            f"{steps_a_year} steps a year ({_TREE_STEPS_PER_COUPON} per coupon period), "
+            "calibrated to the curve, with the issuer calling after a coupon whenever the "
+            "bond is worth more than par, gives the prices listed: on today's curve and with "
+            f"the whole curve shifted down and up by {shift_bp}bp (recalibrated each time). "
+            "Compute effective duration and convexity from these prices. Treat the report's "
+            f"duration as wrong if it differs from the effective duration by more than "
+            f"{_REPORT_TOLERANCE_YEARS} years."
         ),
+        data={"tree_prices_per_100": shown},
         answers=[
             number(
                 "effective_duration",
                 out["effective_duration"],
-                rel_tol=0.05,
+                # The shown prices give it to about 1e-5. A one-sided difference (down or up
+                # shift only) is off by |convexity| x 0.0025 / 2 relative to the duration,
+                # which fails this tolerance unless |convexity| < 1.6 x duration.
+                rel_tol=0.002,
                 describe="effective duration in years",
             ),
             number(
                 "effective_convexity",
                 out["effective_convexity"],
-                rel_tol=0.15,
-                abs_tol=5,
+                rel_tol=0.05,
+                abs_tol=2,
                 describe="effective convexity in years squared",
             ),
             choice(
                 "convexity_sign",
-                "negative" if out["effective_convexity"] < 0 else "positive",
+                "negative" if conv < 0 else "positive",
                 ["negative", "positive"],
                 describe="sign of effective convexity",
             ),
             flag(
                 "report_duration_wrong",
                 wrong,
-                describe="true if the report's duration misstates this bond's rate risk",
+                describe=(
+                    f"true if the report's duration is more than {_REPORT_TOLERANCE_YEARS} "
+                    "years from the effective duration"
+                ),
             ),
         ],
     )
@@ -255,16 +350,27 @@ def merton(ctx: GenContext) -> ItemDraft:
             "horizon_years": t,
         },
     )
+    # Keep the default probability well above its 0.002 abs tolerance, so 0 is never right.
+    require(float(out["risk_neutral_default_probability"]) > 0.01, "default probability too small")
+    # Solving the two Merton equations together takes nested iterations, so the prompt gives
+    # the asset value that solves them (4 decimals: rounding moves the asset vol by under
+    # 0.1%). The asset vol still has to come from the model; keep the shortcut that sets
+    # N(d1) = 1 (equity vol x equity / assets) three tolerances away.
+    v = round(float(out["asset_value"]), 4)
+    naive = vol * e / v
+    require(abs(naive / float(out["asset_vol"]) - 1) > 0.06, "N(d1) too close to 1")
     return ItemDraft(
         prompt=(
             f"A company's equity is worth {e} (millions) with {vol:.0%} annual volatility. "
             f"It owes {debt} (face) in {t} years as zero-coupon debt. The continuously "
-            f"compounded risk-free rate is {r:.1%}. Use the Merton model: equity is a call on "
-            "the assets, and equity volatility = N(d1) x asset value / equity value x asset "
-            "volatility."
+            f"compounded risk-free rate is {r:.1%}. Use the Merton model: equity is a "
+            "European call on the firm's assets struck at the debt's face value, and equity "
+            "volatility = N(d1) x asset value / equity value x asset volatility. Solving the "
+            f"two equations together puts the asset value at {v} (millions). Find the asset "
+            "volatility that goes with it, the distance to default and the default "
+            "probability."
         ),
         answers=[
-            number("asset_value", out["asset_value"], rel_tol=0.01, describe="in millions"),
             number("asset_vol", out["asset_vol"], rel_tol=0.02, describe="as a decimal"),
             number(
                 "distance_to_default",
@@ -286,33 +392,62 @@ def merton(ctx: GenContext) -> ItemDraft:
 
 @generator("FI-EX-05")
 def maturity_wall(ctx: GenContext) -> ItemDraft:
-    tranches = []
-    for _ in range(ctx.rng.randint(3, 5)):
-        tranches.append(
-            {
-                "years": round(ctx.rng.uniform(0.3, 8), 1),
-                "amount": round(ctx.rng.uniform(100, 600)),
-                "coupon_rate": round(ctx.rng.uniform(0.02, 0.06), 4),
-            }
-        )
-    if not any(t["years"] <= 2 for t in tranches):
-        tranches[0]["years"] = round(ctx.rng.uniform(0.3, 2), 1)
+    rng = ctx.rng
+
+    def tranche(lo: float, hi: float) -> dict:
+        return {
+            "years": round(rng.uniform(lo, hi), 1),
+            "amount": round(rng.uniform(100, 600)),
+            "coupon_rate": round(rng.uniform(0.02, 0.06), 4),
+        }
+
+    # One tranche due within 24 months and one maturing between 2 and 3 years, so both
+    # windows (due in 2.0 years or less, refinanced in 3.0 years or less) matter.
+    tranches = [tranche(0.3, 2.0), tranche(2.1, 3.0)]
+    tranches += [tranche(0.3, 8) for _ in range(rng.randint(1, 3))]
+    rng.shuffle(tranches)
     total = sum(t["amount"] for t in tranches)
+    due = sum(t["amount"] for t in tranches if t["years"] <= 2.0)
+    # Liquidity (sized against the debt due) short of it about two times in three, ample
+    # otherwise, so a funding gap of 0 is the answer only about a third of the time.
+    if rng.random() < 0.65:
+        cash = round(due * rng.uniform(0.05, 0.3))
+        undrawn = round(due * rng.uniform(0, 0.2))
+        fcf = round(due * rng.uniform(-0.05, 0.12))
+    else:
+        cash = round(due * rng.uniform(0.6, 1.2))
+        undrawn = round(due * rng.uniform(0.1, 0.4))
+        fcf = round(due * rng.uniform(0.0, 0.15))
     inputs = {
         "tranches": tranches,
-        "cash": round(total * ctx.rng.uniform(0.03, 0.2)),
-        "undrawn_committed": round(total * ctx.rng.uniform(0, 0.15)),
-        "annual_free_cash_flow": round(total * ctx.rng.uniform(-0.02, 0.08)),
-        "ebit": round(total * ctx.rng.uniform(0.05, 0.2)),
-        "market_yield": round(ctx.rng.uniform(0.05, 0.11), 4),
+        "cash": cash,
+        "undrawn_committed": undrawn,
+        "annual_free_cash_flow": fcf,
+        "ebit": round(total * rng.uniform(0.05, 0.2)),
+        "market_yield": round(rng.uniform(0.05, 0.11), 4),
     }
     out = ctx.calc("credit.maturity_wall", inputs)
+    sources = float(out["liquidity_sources_24m"])
+    # A clear gap or a clear surplus: the floor at 0 never decides the answer by a hair.
+    require(abs(due - sources) > max(10, 0.05 * due), "debt due too close to liquidity")
+    # Refinancing the 2-3 year tranches must move interest by several tolerances, so the
+    # reading that refinances only what is due within 24 months fails.
+    late = sum(
+        t["amount"] * (inputs["market_yield"] - t["coupon_rate"])
+        for t in tranches
+        if 2.0 < t["years"] <= 3.0
+    )
+    require(
+        abs(late) > 0.04 * float(out["interest_after_refinancing"]), "2-3 year window immaterial"
+    )
     return ItemDraft(
         prompt=(
-            "A company's debt is listed below. Liquidity sources over the next 24 months are "
-            "cash, undrawn committed lines and two years of free cash flow (negative free cash "
-            "flow reduces them). Assume every tranche maturing within three years is "
-            "refinanced at today's market yield."
+            "A company's debt is listed below (years = years until the tranche matures). "
+            "Liquidity sources over the next 24 months are cash, undrawn committed lines and "
+            "two years of free cash flow (negative free cash flow reduces them). Debt due "
+            "within 24 months is every tranche maturing in 2.0 years or less (on or before "
+            "month 24). Assume every tranche maturing in 3.0 years or less (on or before year "
+            "3) is refinanced at today's market yield."
         ),
         data=inputs,
         answers=[
@@ -321,7 +456,7 @@ def maturity_wall(ctx: GenContext) -> ItemDraft:
                 out["funding_gap"],
                 rel_tol=0.01,
                 abs_tol=1,
-                describe="debt due within 24 months minus liquidity sources, floored at 0",
+                describe=("debt due in 2.0 years or less minus liquidity sources, floored at 0"),
             ),
             number(
                 "interest_after_refinancing",
@@ -360,6 +495,14 @@ def covenants(ctx: GenContext) -> ItemDraft:
     out = ctx.calc("credit.covenant_headroom", inputs)
     if float(out["ebitda_decline_to_breach"]) <= 0:
         raise ExamGenerationError("already in breach; draw again")
+    # Both decisions compare declines graded with abs_tol 0.002: keep each gap at 0.01 or
+    # more, so neither the binding covenant nor the stress breach flips within tolerance.
+    lev, cov = float(out["decline_to_breach_leverage"]), float(out["decline_to_breach_coverage"])
+    require(abs(lev - cov) > 0.01, "the two covenants breach at nearly the same decline")
+    require(
+        abs(inputs["stress_ebitda_decline"] - min(lev, cov)) > 0.01,
+        "stress decline too close to the breach point",
+    )
     return ItemDraft(
         prompt=(
             "A loan has a maximum net leverage (net debt / EBITDA) and a minimum interest "
@@ -399,51 +542,63 @@ def covenants(ctx: GenContext) -> ItemDraft:
 @generator("FI-EX-07")
 def carry(ctx: GenContext) -> ItemDraft:
     curve = _curve(ctx)
-    years = ctx.rng.choice([3, 5, 7, 10])
-    z = float(sum(curve["zero_rates"]) / len(curve["zero_rates"]))
-    coupon = round(z, 3)
-    horizon = ctx.rng.choice([0.25, 0.5, 1.0])
+    # A zero-coupon bond: its price today and at the horizon are each one discount factor
+    # off the curve, and the breakeven rise has a closed form, so the item is hand work
+    # (a coupon bond needs two repricings of up to 20 cash flows and a root search).
+    years = ctx.rng.choice([5, 7, 10])
+    horizon = ctx.rng.choice([1.0, 2.0])
     vol = ctx.rng.uniform(50, 120) * math.sqrt(horizon)
-    changes = [round(ctx.rng.gauss(0, vol), 1) for _ in range(60)]
+    # Twelve past changes: few enough to work the sample standard deviation by hand, and
+    # the ddof 1 / ddof 0 ratio (4.4%) is well outside breakeven_in_sd's tolerance.
+    changes = [round(ctx.rng.gauss(0, vol), 1) for _ in range(12)]
     out = ctx.calc(
         "rates.carry_rolldown",
         {
             "curve": curve,
-            "coupon_rate": coupon,
+            "coupon_rate": 0.0,
             "years_to_maturity": years,
             "horizon_years": horizon,
             "yield_changes_bp": changes,
         },
     )
+    # The exact breakeven is the log return over the life left; a duration estimate (simple
+    # return / duration) is off by about half the log return. Keep that difference at three
+    # times the breakeven's 0.5% tolerance, so full repricing and the estimate part.
+    log_return = math.log(1 + float(out["carry_rolldown_return"]))
+    require(log_return / 2 > 0.015, "duration estimate too close to the exact breakeven")
     return ItemDraft(
         prompt=(
-            f"Hold a {years}-year {coupon:.2%} semi-annual bond for {horizon} years. Price it "
-            "off the continuously compounded zero curve (linear interpolation). If the curve "
-            "is unchanged, the bond rolls down it. The history lists past changes in the bond's "
-            f"yield over {horizon}-year periods, in bp."
+            f"Hold a {years}-year zero-coupon bond (it pays 100 at maturity and nothing "
+            f"before) for {horizon:g} year{'s' if horizon != 1 else ''}. Price it off the "
+            "continuously compounded zero curve (linear interpolation between tenors). If the "
+            "curve is unchanged, the bond rolls down it. The breakeven is the parallel rise in "
+            "the whole zero curve at the horizon that makes the total return over the hold "
+            "zero (reprice the bond on the shifted curve). The history lists 12 past changes in "
+            "the bond's yield over "
+            f"{horizon:g}-year periods, in bp; use their sample standard deviation (ddof 1)."
         ),
         data={"zero_curve": curve, "yield_changes_bp": changes},
         answers=[
             number(
                 "carry_rolldown_return",
                 out["carry_rolldown_return"],
-                rel_tol=0.03,
-                abs_tol=0.0005,
-                describe="return over the horizon with coupons, as a decimal",
+                rel_tol=0.01,
+                abs_tol=0.0002,
+                describe="return over the hold if the curve is unchanged, as a decimal",
             ),
             number(
                 "breakeven_yield_rise_bp",
                 out["breakeven_yield_rise_bp"],
-                rel_tol=0.05,
-                abs_tol=1,
-                describe="parallel yield rise at the horizon that wipes it out",
+                rel_tol=0.005,
+                abs_tol=0.2,
+                describe="parallel rise in the zero curve at the horizon that wipes it out, bp",
             ),
             number(
                 "breakeven_in_sd",
                 out["breakeven_in_sd"],
-                rel_tol=0.05,
-                abs_tol=0.03,
-                describe="breakeven rise over the standard deviation of the yield changes",
+                rel_tol=0.015,
+                abs_tol=0.005,
+                describe="breakeven rise over the sample standard deviation of the yield changes",
             ),
         ],
     )
@@ -469,10 +624,15 @@ def fund_recovery(ctx: GenContext) -> ItemDraft:
             "claimed_recovery_years": claim,
         },
     )
+    # The claim is rounded to 0.1 years: keep it clear of the recovery time (graded at 2%),
+    # so the flag cannot flip within the months' tolerance.
+    months = float(out["months_to_recover_value"])
+    require(abs(12 * claim - months) > 0.05 * months, "claimed date too close to recovery")
     return ItemDraft(
         prompt=(
             f"A bond fund keeps its duration at {dur} years by rolling its holdings. Its yield "
-            f"is {y0:.2%} (continuous) when rates jump {shock}bp in parallel and stay there. "
+            f"is {y0:.2%} (continuous) just before rates jump {shock}bp in parallel and stay "
+            "there. "
             f"A plan says the fund will be back to its pre-shock value after {claim} years. "
             "Treat the fund's value as following exp(-D x dy) at the shock and then growing at "
             "the new yield."
@@ -620,8 +780,9 @@ def rating_gap(ctx: GenContext) -> ItemDraft:
         prompt=(
             f"A bond rated {agency} trades at {spread}bp. The table gives median spreads by "
             "rating, best first. Map the spread to the rating whose median is closest on a "
-            "log scale; count notches as steps in this table (positive = worse than the "
-            "agency rating)."
+            "log scale, then give the gap in notches on the agencies' scale (AAA, AA+, AA, "
+            "AA-, A+, A, A-, BBB+, BBB, BBB-, BB+, ... CCC+, CCC, CCC-), not in rows of the "
+            "table (positive = worse than the agency rating)."
         ),
         data={"rating_table": table},
         answers=[
@@ -635,7 +796,7 @@ def rating_gap(ctx: GenContext) -> ItemDraft:
                 "implied_rating_gap_notches",
                 out["implied_rating_gap_notches"],
                 abs_tol=0.5,
-                describe="implied minus agency, in table steps",
+                describe="implied minus agency, in notches",
             ),
         ],
     )

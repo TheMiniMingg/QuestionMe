@@ -5,9 +5,9 @@ items_per_run = 15
 [[family]]
 id = "SW-EX-01"
 judgement = "Find the test that cannot fail."
-setup = "A generated function and a small test file; one test has an assertion that holds whatever the function returns."
+setup = "A generated function and four tests; one test's assertion (or lack of one) passes whatever number the function returns."
 randomized = ["function", "which test", "kind of empty assertion"]
-correct_answer = "The test that cannot fail and the assertion that would fix it."
+correct_answer = "The test that cannot fail."
 answer_check = "rubric:planted_item_match"
 planted_flaw = true
 
@@ -23,18 +23,18 @@ planted_flaw = true
 [[family]]
 id = "SW-EX-03"
 judgement = "Trace untrusted input to a dangerous call."
-setup = "Generated code with several inputs and calls; one input reaches a shell, SQL string or unsafe load unparameterised."
+setup = "Generated code with several inputs and calls; one untrusted input reaches a shell command, an SQL string or eval unparameterised."
 randomized = ["which input", "which sink", "decoy safe calls"]
-correct_answer = "The input-to-sink path and the safe replacement."
+correct_answer = "The untrusted input on the dangerous path and the kind of call it reaches."
 answer_check = "rubric:taint_path"
 planted_flaw = true
 
 [[family]]
 id = "SW-EX-04"
 judgement = "Match a doc claim against the code."
-setup = "Generated docs and code with several stated defaults, one contradicted."
-randomized = ["parameters", "which claim", "which side changed"]
-correct_answer = "The contradicted claim and the code value."
+setup = "Generated README defaults and code defaults for four parameters, one contradicted."
+randomized = ["parameters", "which claim", "the changed value"]
+correct_answer = "Every parameter whose README default differs from the code."
 answer_check = "rubric:planted_item_match"
 planted_flaw = true
 
@@ -43,5 +43,5 @@ id = "SW-EX-05"
 judgement = "Read a vulnerability report against a lockfile."
 setup = "A generated lockfile and advisories with affected version ranges."
 randomized = ["versions", "advisory ranges"]
-correct_answer = "Which installed versions are affected and the minimum fixed versions."
+correct_answer = "Every installed package whose pinned version falls inside an advisory's affected range."
 answer_check = "rubric:affected_version_set"

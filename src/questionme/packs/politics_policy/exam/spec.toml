@@ -14,8 +14,8 @@ answer_check = "calc:policy_exposure_scenario"
 [[family]]
 id = "PP-EX-02"
 judgement = "Size a position whose payoff depends on a political outcome."
-setup = "A generated position with payoffs under each outcome and market-implied probabilities, plus a plan that assumes one outcome."
-randomized = ["probabilities", "payoffs", "account size"]
+setup = "A generated position with payoffs under each outcome and a market-implied probability, plus a plan that either assumes one outcome or shows both."
+randomized = ["probabilities", "payoffs", "account size", "whether the plan ignores the failure case"]
 correct_answer = "Expected value, probability of loss, loss in the bad outcome as a share of the account, and a flag that the plan ignores the other outcome."
 answer_check = "calc:event_scenarios"
 planted_flaw = true
@@ -31,9 +31,9 @@ answer_check = "calc:merger_arb"
 [[family]]
 id = "PP-EX-04"
 judgement = "Tell how much of a policy move was priced before the announcement."
-setup = "Generated stock and market returns around an announcement, with a pre-announcement drift."
-randomized = ["returns", "beta", "drift size and timing", "entry day"]
-correct_answer = "Abnormal returns by window, the share before the announcement, and the abnormal return after entry."
+setup = "Generated daily stock and market returns for the 21 days around an announcement, with the market model's alpha and beta (fitted on an earlier estimation window) given, a pre-announcement drift and a trader's entry day."
+randomized = ["returns", "fitted alpha and beta", "drift size and timing", "entry day"]
+correct_answer = "Abnormal returns over the pre-window and on the announcement day, the share of the move before the announcement and whether it is most of it, and the abnormal return after entry."
 answer_check = "calc:event_study"
 planted_flaw = true
 
@@ -41,6 +41,6 @@ planted_flaw = true
 id = "PP-EX-05"
 judgement = "Work out who pays a tariff and what it does to margins."
 setup = "A generated company's revenue, cost of goods, imported share, tariff rate and pass-through cases."
-randomized = ["imported share", "tariff rate", "pass-through", "price elasticity"]
+randomized = ["imported share", "tariff rate", "supplier absorption", "pass-through", "price elasticity"]
 correct_answer = "The cost increase, the gross margin under full absorption and under the given pass-through, and the price rise needed to hold margin."
 answer_check = "calc:tariff_impact"

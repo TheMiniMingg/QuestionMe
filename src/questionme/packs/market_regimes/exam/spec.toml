@@ -14,18 +14,18 @@ answer_check = "calc:regime_split"
 [[family]]
 id = "MR-EX-02"
 judgement = "Tell real-time regime labels from hindsight labels."
-setup = "A generated return series from a two-state switching model with known parameters, and a backtest that switches on smoothed probabilities."
+setup = "A generated return series from a two-state switching model with known parameters, its filtered and smoothed state probabilities, and a backtest that switches on one of them."
 randomized = ["state means and volatilities", "transition probabilities", "path"]
-correct_answer = "Filtered and smoothed probabilities, the share of days where their labels differ, and a flag that the backtest uses future data."
+correct_answer = "The share of days where filtered and smoothed labels differ, and whether the backtest's labels use data from after each trading day."
 answer_check = "calc:markov_switching_filter"
 planted_flaw = true
 
 [[family]]
 id = "MR-EX-03"
 judgement = "Check whether a stock-bond hedge's correlation has been stable."
-setup = "Generated stock and bond return series whose correlation changes part-way, often flipping sign."
-randomized = ["correlations by period", "volatilities", "window"]
-correct_answer = "Rolling correlations, their minimum and maximum, and the share of windows with positive correlation."
+setup = "Generated stock and bond daily returns whose correlation, volatilities and drifts change at a known day, summarised for each period by sums, sums of squares and cross-products."
+randomized = ["correlations by period", "volatilities and drifts by period", "change day"]
+correct_answer = "The Pearson correlation in each period and over the whole sample, and whether either period's correlation is above 0.2."
 answer_check = "calc:rolling_correlation"
 
 [[family]]
@@ -39,16 +39,16 @@ answer_check = "calc:stressed_liquidation_horizon"
 [[family]]
 id = "MR-EX-05"
 judgement = "Test for a break in a relationship at a known date, and avoid the searched-date trap."
-setup = "A generated regression with a slope change at a given date, plus a claim that picks the date with the largest F statistic."
+setup = "A generated regression with a slope change at a given date, summarised by each side's count and sums, plus a claimed break date that was either fixed in advance or the date with the largest F statistic."
 randomized = ["slopes", "break date", "noise", "sample size"]
-correct_answer = "The Chow F statistic and p-value at the given date, coefficients on each side, and a flag that a searched date needs Andrews critical values."
+correct_answer = "The Chow F statistic and p-value at the given date, the slope on each side, and whether the claimed date needs search-adjusted (Andrews) critical values."
 answer_check = "calc:structural_break_test"
 planted_flaw = true
 
 [[family]]
 id = "MR-EX-06"
 judgement = "Measure how far stops fill beyond their price in a gappy market."
-setup = "A generated daily price series with opening gaps and a trailing stop rule."
+setup = "A generated 30 to 40 day OHLC price series with opening gaps and a trailing stop rule that re-enters after each stop."
 randomized = ["path", "gap sizes", "stop distance"]
-correct_answer = "Each stop's trigger, its fill price at the first available price, the shortfall beyond the stop, and the worst shortfall."
+correct_answer = "The number of stops, how many filled at an open below the stop, and the worst shortfall beyond the stop."
 answer_check = "calc:stop_gap_scan"

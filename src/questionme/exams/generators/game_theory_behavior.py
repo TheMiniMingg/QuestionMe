@@ -9,10 +9,26 @@ from questionme.exams.generators._common import defined, require
 
 _TK = (
     "Use cumulative prospect theory with Tversky and Kahneman's 1992 estimates: value "
-    "x^0.88 for gains and -2.25 x (-x)^0.88 for losses (reference point 0), and decision "
-    "weights from w(p) = p^g / (p^g + (1 - p)^g)^(1/g), g = 0.61 for gains and 0.69 for "
-    "losses, applied cumulatively from the most extreme outcome inward."
+    "v(x) = x^0.88 for gains and v(x) = -2.25 * (-x)^0.88 for losses (reference point 0), "
+    "and decision weights from w(p) = p^g / (p^g + (1 - p)^g)^(1/g), g = 0.61 for gains and "
+    "0.69 for losses, applied cumulatively from the most extreme outcome inward (a gain x "
+    "gets w(P(outcome >= x)) - w(P(outcome > x)), a loss x gets w(P(outcome <= x)) - "
+    "w(P(outcome < x)))."
 )
+
+
+def _cpt_part(ctx: GenContext, outcomes: list[dict[str, float]], sign: int) -> float:
+    """The prospect value of only the gains (sign 1) or only the losses (sign -1).
+
+    The other outcomes are replaced by a zero outcome, which adds nothing to the value and
+    leaves every cumulative weight on the kept side as it is.
+    """
+    kept = [o for o in outcomes if o["value"] * sign > 0]
+    rest = 1 - sum(o["probability"] for o in kept)
+    part = ctx.calc(
+        "behavior.prospect_value", {"outcomes": [*kept, {"value": 0, "probability": rest}]}
+    )
+    return float(part["prospect_value"])
 
 
 @generator("GB-EX-01")
@@ -31,11 +47,15 @@ def prospect(ctx: GenContext) -> ItemDraft:
     else:
         outcomes.append({"value": loss, "probability": round(1 - p_win, 2)})
     require(all(o["probability"] > 0 for o in outcomes), "valid probabilities")
+    require(len({o["value"] for o in outcomes}) == len(outcomes), "distinct outcomes")
     out = ctx.calc("behavior.prospect_value", {"outcomes": outcomes})
     ev = out["expected_value"]
     pv = out["prospect_value"]
     require(ev > 0.02 * scale, "a positive expected value")
-    require(abs(pv) > 0.02 * scale**0.88, "a clear prospect-theory answer")
+    # The value is the net of a gain part and a loss part. Size the tolerance to those parts
+    # (a few significant figures on each is enough) and keep the net well clear of zero.
+    terms = _cpt_part(ctx, outcomes, 1) - _cpt_part(ctx, outcomes, -1)
+    require(abs(pv) >= 0.10 * terms, "a clear prospect-theory answer")
     return ItemDraft(
         prompt=(
             "A trade has the outcomes below (dollar profit or loss and probability). "
@@ -49,7 +69,8 @@ def prospect(ctx: GenContext) -> ItemDraft:
                 "prospect_value",
                 pv,
                 rel_tol=0.03,
-                abs_tol=0.5,
+                abs_tol=round(0.01 * terms, 2),
+                abs_tol_note="1% of the weighted gain part plus the size of the weighted loss part",
                 describe="cumulative prospect theory value",
             ),
             flag("takes_trade", pv > 0, describe="true if the prospect value is above 0"),
@@ -115,17 +136,28 @@ def _distinct_pair(rng: random.Random, lo: int, hi: int) -> tuple[int, int]:
     return a, b
 
 
+def _strict_pure_count(a: list[list[int]], b: list[list[int]]) -> int:
+    """Cells where neither player gains by switching (used only to steer the draw)."""
+    return sum(a[i][j] > a[1 - i][j] and b[i][j] > b[i][1 - j] for i in range(2) for j in range(2))
+
+
 @generator("GB-EX-03")
 def two_trader_game(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     story, rows, cols = rng.choice(_GAMES)
-    # Row payoffs differ down each column; column payoffs differ across each row (no ties).
-    a = [[0, 0], [0, 0]]
-    b = [[0, 0], [0, 0]]
-    for j in range(2):
-        a[0][j], a[1][j] = _distinct_pair(rng, -5, 10)
-    for i in range(2):
-        b[i][0], b[i][1] = _distinct_pair(rng, -5, 10)
+    # Random games have one pure equilibrium three times in four. Aim for a mix: half with
+    # one, a quarter with none (only the mixed equilibrium) and a quarter with two.
+    target = rng.choice([1, 1, 0, 2])
+    for _ in range(60):
+        # Row payoffs differ down each column; column payoffs differ across each row (no ties).
+        a = [[0, 0], [0, 0]]
+        b = [[0, 0], [0, 0]]
+        for j in range(2):
+            a[0][j], a[1][j] = _distinct_pair(rng, -5, 10)
+        for i in range(2):
+            b[i][0], b[i][1] = _distinct_pair(rng, -5, 10)
+        if _strict_pure_count(a, b) == target:
+            break
     row_labels = [f"A {rows[0]}", f"A {rows[1]}"]
     col_labels = [f"B {cols[0]}", f"B {cols[1]}"]
     out = ctx.calc(
@@ -133,6 +165,7 @@ def two_trader_game(ctx: GenContext) -> ItemDraft:
         {"row_payoffs": a, "col_payoffs": b, "row_labels": row_labels, "col_labels": col_labels},
     )
     count = out["pure_equilibrium_count"]
+    require(count == target, "the game has the planned number of pure equilibria")
     cells = [f"{r} / {c}" for r in row_labels for c in col_labels]
     data = {
         "players": ["A (rows)", "B (columns)"],
@@ -152,7 +185,7 @@ def two_trader_game(ctx: GenContext) -> ItemDraft:
             data=data,
             answers=[
                 number(
-                    "pure_equilibria", out["pure_equilibrium_count"], abs_tol=0.0, describe="count"
+                    "pure_equilibria", out["pure_equilibrium_count"], abs_tol=0.4, describe="count"
                 ),
                 choice(
                     "equilibrium",
@@ -173,35 +206,56 @@ def two_trader_game(ctx: GenContext) -> ItemDraft:
         ),
         data=data,
         answers=[
-            number("pure_equilibria", out["pure_equilibrium_count"], abs_tol=0.0, describe="count"),
+            number("pure_equilibria", out["pure_equilibrium_count"], abs_tol=0.4, describe="count"),
             number("a_first_prob", p, rel_tol=0.01, abs_tol=0.002, describe="decimal"),
             number("b_first_prob", q, rel_tol=0.01, abs_tol=0.002, describe="decimal"),
         ],
     )
 
 
+def _clear_of_band_edges(level: float, entry: float, tol: float, step: float) -> bool:
+    """True if the level's distance to its nearest round number and to its entry each sit
+    at least a tenth of the band away from the band's edge, so no level is 'at' or not 'at'
+    an anchor by a cent."""
+    nearest = round(level / step) * step
+    to_round = abs(abs(level - nearest) - tol * level) / (tol * level)
+    to_entry = abs(abs(level - entry) - tol * entry) / (tol * entry)
+    return min(to_round, to_entry) > 0.1
+
+
 @generator("GB-EX-04")
 def anchors(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    step = rng.choice([1.0, 5.0, 10.0])
+    # Steps of 10 and 25 keep the chance share well below one half. With a step of 1, every
+    # level of 100 or more is within 0.5% of a whole number, so the chance share is 1 and the
+    # flag below is false by design.
+    step = rng.choice([10.0, 25.0])
     tol = 0.005
     at_entry = rng.uniform(0.0, 0.5)
     at_round = rng.uniform(0.0, 0.5)
     levels = []
-    for _ in range(rng.randint(15, 40)):
-        entry = round(rng.uniform(20, 300), 2)
-        u = rng.random()
-        if u < at_entry:
-            level = round(entry * (1 + rng.uniform(-0.002, 0.002)), 2)
-        elif u < at_entry + (1 - at_entry) * at_round:
-            level = round(round(entry * rng.uniform(0.85, 1.2) / step) * step, 2)
-        else:
-            level = round(entry * rng.choice([rng.uniform(0.8, 0.97), rng.uniform(1.03, 1.3)]), 2)
-        levels.append({"level": max(level, 0.01), "entry_price": entry})
+    # 15 to 25 levels: each needs two band checks, so 40 made the item over 150 steps by hand.
+    for _ in range(rng.randint(15, 25)):
+        for _ in range(50):
+            entry = round(rng.uniform(20, 300), 2)
+            u = rng.random()
+            if u < at_entry:
+                level = round(entry * (1 + rng.uniform(-0.002, 0.002)), 2)
+            elif u < at_entry + (1 - at_entry) * at_round:
+                level = round(round(entry * rng.uniform(0.85, 1.2) / step) * step, 2)
+            else:
+                level = round(
+                    entry * rng.choice([rng.uniform(0.8, 0.97), rng.uniform(1.03, 1.3)]), 2
+                )
+            level = max(level, 0.01)
+            if _clear_of_band_edges(level, entry, tol, step):
+                break
+        require(_clear_of_band_edges(level, entry, tol, step), "a level on a band edge")
+        levels.append({"level": level, "entry_price": entry})
     out = ctx.calc("behavior.anchor_scan", {"levels": levels, "tolerance": tol, "round_step": step})
     share_round = out["share_at_round_numbers"]
     chance = out["expected_share_by_chance"]
-    require(abs(share_round - 2 * chance) > 0.03, "not on the boundary")
+    require(abs(share_round - 2 * chance) > 0.04, "not on the boundary")
     return ItemDraft(
         prompt=(
             "Below are a trader's stop and target levels with each position's entry price. A "
@@ -239,7 +293,9 @@ def risk_after(ctx: GenContext) -> ItemDraft:
     trades = []
     eq = peak = float(equity)
     prev = None
-    for _ in range(rng.randint(40, 80)):
+    # 20 to 24 trades: each needs an equity update, a drawdown check and two running sums
+    # (about five steps a trade), which keeps the item well under 150 steps by hand.
+    for _ in range(rng.randint(20, 24)):
         risk = base * rng.uniform(0.8, 1.2)
         if eq < peak:
             risk *= dd_mult

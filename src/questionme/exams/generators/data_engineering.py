@@ -19,7 +19,8 @@ from questionme.exams import (
     pick,
 )
 
-_TICKERS = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
+# Made-up symbols with a digit, so no item names a real listed company.
+_TICKERS = ["AB1", "CD2", "EF3", "GH4", "JK5", "LM6", "NP7", "QR8"]
 
 
 @generator("DE-EX-01")
@@ -297,10 +298,23 @@ def round_trip(ctx: GenContext) -> ItemDraft:
         )
     else:
         record = {
-            "order_id": rng.randint(2**60, 2**62),
+            # Above 2**53 the ids are odd, so never one of the few integers there that a
+            # double holds exactly; each is above it in only some items, so "the order id
+            # changes" is not right every time.
+            "order_id": (
+                rng.randint(2**60, 2**62) | 1
+                if rng.random() < 0.6
+                else rng.randint(10**9, 2**53 - 1)
+            ),
             "shares": rng.randint(1, 5000),
-            "account": rng.randint(10**15, 10**16),
-            "price": round(rng.uniform(1, 500), 2),
+            "account": (
+                rng.randint(2**53 + 1, 2**55) | 1
+                if rng.random() < 0.5
+                else rng.randint(10**12, 10**15)
+            ),
+            # Two decimals ending in a non-zero digit: the shortest form of the double read
+            # back is the same text, so the price survives (no "431.0" to "431" question).
+            "price": rng.choice([c for c in range(100, 50000, 3) if c % 10]) / 100,
             "symbol": rng.choice(_TICKERS),
         }
         keep = rng.sample(list(record), rng.randint(3, len(record)))
@@ -312,8 +326,9 @@ def round_trip(ctx: GenContext) -> ItemDraft:
 
         prompt = (
             "These fields are sent as JSON to a client that reads every number as an IEEE 754 "
-            "double (as JavaScript does). A field counts as changed if the value read back is "
-            "not exactly the value sent."
+            "double (as JavaScript does). A field counts as changed if the number read back, "
+            "written out again in the shortest form that reads back to the same double (as "
+            "JavaScript prints numbers), is not the number that was sent."
         )
     fields = list(record)
     return ItemDraft(

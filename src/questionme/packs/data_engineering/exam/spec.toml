@@ -14,9 +14,9 @@ planted_flaw = true
 [[family]]
 id = "DE-EX-02"
 judgement = "Spot the stale cache hit."
-setup = "A generated cache log with source update times and served values."
-randomized = ["update times", "cache TTLs", "which hits are stale"]
-correct_answer = "The stale hits and their real ages."
+setup = "A generated per-minute log of the prices a cache served for a stock whose source price changes every minute, with one stretch where the cache kept serving the same value."
+randomized = ["prices", "where the stale stretch starts", "its length"]
+correct_answer = "The first minute of the stale stretch and how many minutes it lasted."
 answer_check = "calc:carried_value_scan"
 planted_flaw = true
 
@@ -42,6 +42,6 @@ id = "DE-EX-05"
 judgement = "Find values a CSV or JSON round trip changes."
 setup = "Generated records with large IDs, decimals, zoned timestamps, leading zeros and blanks, written and read back."
 randomized = ["values", "format", "reader settings"]
-correct_answer = "The fields that changed and how."
+correct_answer = "The fields whose values do not survive the round trip."
 answer_check = "rubric:changed_field_set"
 planted_flaw = true

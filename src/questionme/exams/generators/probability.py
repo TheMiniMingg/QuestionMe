@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from questionme.exams import GenContext, ItemDraft, choice, flag, generator, number, pick
 from questionme.exams.generators._common import defined, require, returns_path
 
 
 def _pct(x: float, places: int = 1) -> str:
     return f"{100 * x:.{places}f}%"
+
+
+def _sig(x: float, digits: int = 6) -> float:
+    """``x`` rounded to ``digits`` significant figures, for intermediates shown in the data."""
+    return float(f"{float(x):.{digits}g}")
 
 
 def _signal_names(n: int) -> list[str]:
@@ -44,6 +51,21 @@ def multiple_testing(ctx: GenContext) -> ItemDraft:
     holm_set = [s for s, r in zip(names, holm["reject"], strict=True) if r]
     bh_set = [s for s, r in zip(names, bh["reject"], strict=True) if r]
     require(len(holm_set) >= 1, "nothing survives")
+    # Every comparison that decides a set keeps a 2% (relative) gap to its threshold, so a
+    # threshold computed to a few significant figures cannot flip it (seed 23 had 0.001852
+    # against 0.05 / 27 = 0.00185185). Holm: each step up to and including the first failure.
+    ranked = sorted(p_values)
+    for i, p in enumerate(ranked):
+        cut = alpha / (n - i)
+        require(abs(p - cut) >= 0.02 * cut, "a Holm step sits on its threshold")
+        if p > cut:
+            break
+    # Benjamini-Hochberg keeps ranks up to the largest k with p_(k) <= k x alpha / n: the
+    # comparisons at rank k and above decide that k.
+    k_bh = int(bh["significant_after"])
+    for i in range(max(k_bh, 1) - 1, n):
+        cut = (i + 1) * alpha / n
+        require(abs(ranked[i] - cut) >= 0.02 * cut, "a Benjamini-Hochberg rank sits on its line")
     raw = sum(p < alpha for p in p_values)
     screening = rng.random() < 0.5
     fit = "fdr_bh" if screening else "holm"
@@ -161,16 +183,26 @@ def overlapping_windows(ctx: GenContext) -> ItemDraft:
     nw_t = defined(out["newey_west_t"], "no t-statistic")
     naive_t = defined(out["naive_t"], "no naive t")
     require(abs(abs(float(nw_t)) - 1.96) > 0.25, "robust t too close to the cut-off")
+    # The series (up to 260 values) is summarised by its autocovariances, so the Newey-West
+    # sum takes about 60 steps by hand; lags run past the largest overlap (20) so the list
+    # does not reveal the lag count.
+    x = np.asarray(values, dtype=float)
+    e = x - x.mean()
+    n = x.size
+    gammas = [_sig(float(e[k:] @ e[: n - k]) / n) for k in range(25)]
     return ItemDraft(
         prompt=(
             f"A backtest scores each signal by its {horizon}-day forward return and takes a new "
             f"observation every {step} trading day{'s' if step > 1 else ''}. It reports a mean of "
-            f"{float(out['mean']):.5f} with a t-statistic of {float(naive_t):.2f} from the plain "
-            "standard error. When windows overlap, use Newey-West errors with as many lags as "
-            "the number of later observations each one shares days with; otherwise use the "
-            "default lag rule, floor(4 x (n / 100)^(2/9))."
+            f"{float(out['mean']):.5f} over {n} observations with a t-statistic of "
+            f"{float(naive_t):.2f} from the plain standard error. When windows overlap, use "
+            "Newey-West errors with as many lags L as the number of later observations each one "
+            "shares days with; otherwise use the default lag rule, L = floor(4 x (n / 100)^(2/9)). "
+            "The data give the autocovariances gamma_k = (1/n) x sum over t of (x_t - mean) x "
+            "(x_(t-k) - mean) for k = 0 to 24. The Newey-West variance of the mean is "
+            "(gamma_0 + 2 x sum for k = 1..L of (1 - k/(L+1)) x gamma_k) / n."
         ),
-        data={"forward_returns": values},
+        data={"n": n, "mean": _sig(float(out["mean"])), "autocovariance": gammas},
         answers=[
             flag(
                 "windows_overlap", planted, describe="true if consecutive observations share days"
@@ -196,7 +228,9 @@ def deflated_sharpe(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     trials = rng.choice([1, 5, 20, 50, 100, 300])
     n = rng.randint(250, 1500)
-    sr_annual = round(rng.uniform(0.8, 2.6), 2)
+    # Best backtests up to a Sharpe of 3.5: with 2.6 at most, only one item in five cleared
+    # 0.95, so "does not clear" was a safe guess; now about two in five clear.
+    sr_annual = round(rng.uniform(0.8, 3.5), 2)
     sr = round(sr_annual / math.sqrt(252), 5)
     skew = round(rng.uniform(-1.2, 0.3), 2)
     kurt = round(rng.uniform(0.0, 6.0), 2)
@@ -206,7 +240,9 @@ def deflated_sharpe(ctx: GenContext) -> ItemDraft:
         inputs["trial_sharpe_variance"] = var
     out = ctx.calc("stats.deflated_sharpe_ratio", inputs)
     dsr = float(out["deflated_sharpe_ratio"])
-    require(abs(dsr - 0.95) > 0.02, "too close to the cut-off")
+    # The number is graded within 3% (0.0285 near 0.95): any value inside that band must sit
+    # on the same side of 0.95 as the key.
+    require(abs(dsr - 0.95) > 0.035, "too close to the cut-off")
     var_line = (
         f" The variance of the per-day Sharpe ratios across the variants was {var}."
         if trials > 1
@@ -321,42 +357,84 @@ def conditional_base_rate(ctx: GenContext) -> ItemDraft:
     )
 
 
-_DISTORTIONS = ["spread_hidden", "dominant_contributor", "simpson_reversal"]
+_DISTORTIONS = ["spread_hidden", "dominant_contributor", "simpson_reversal", "none"]
+_DISTORTION_RULE = (
+    "simpson_reversal if the pooled comparison reverses inside every group, "
+    "dominant_contributor if the other trades lose money without the largest one, "
+    "spread_hidden if one strategy's standard deviation is over twice the other's, "
+    "none if the figure hides none of these"
+)
 
 
 @generator("PS-EX-06")
 def averages_hide(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    kind = rng.choice(_DISTORTIONS)
-    if kind == "simpson_reversal":
+    # Each data shape can carry its distortion or nothing at all, so the answer has to be
+    # read from the numbers rather than from the shape of the data.
+    shape = rng.choice(["groups", "trades", "two_strategies"])
+    hidden = rng.random() < 0.6
+    if shape == "groups":
         rows, groups = [], ["small_caps", "mid_caps", "large_caps"][: rng.choice([2, 3])]
         bases = sorted(rng.uniform(0.3, 0.8) for _ in groups)
         rng.shuffle(groups)
+        # Which arm the pooled table favours is random. With a reversal, that arm trades
+        # mostly where wins come easily and is worse in every group; without one, it is better
+        # in every group and the group sizes are just uneven.
+        fav, other = rng.sample(["a", "b"], 2)
         for k, g in enumerate(groups):
             base = bases[k]
             edge = rng.uniform(0.03, 0.08)
-            # rule a trades mostly where wins come easily, so it looks better pooled
-            heavy_a = k == len(groups) - 1 or (k > 0 and rng.random() < 0.5)
-            ta = rng.randint(250, 600) if heavy_a else rng.randint(30, 80)
-            tb = rng.randint(30, 80) if heavy_a else rng.randint(250, 600)
-            rows.append(
-                {"stratum": g, "arm": "a", "successes": round(ta * (base - edge)), "trials": ta}
+            heavy = (
+                k == len(groups) - 1 or (k > 0 and rng.random() < 0.5)
+                if hidden
+                else rng.random() < 0.5
             )
-            rows.append({"stratum": g, "arm": "b", "successes": round(tb * base), "trials": tb})
+            sizes = {
+                fav: rng.randint(250, 600) if heavy else rng.randint(30, 80),
+                other: rng.randint(30, 80) if heavy else rng.randint(250, 600),
+            }
+            rates = {fav: base - edge, other: base} if hidden else {fav: base + edge, other: base}
+            for arm in ("a", "b"):
+                rows.append(
+                    {
+                        "stratum": g,
+                        "arm": arm,
+                        "successes": round(sizes[arm] * rates[arm]),
+                        "trials": sizes[arm],
+                    }
+                )
         out = ctx.calc("stats.stratified_comparison", {"rows": rows})
-        require(bool(out["reversal"]), "no reversal in this draw")
-        diffs = [s["difference"] for s in out["strata"]]
+        pooled = float(out["pooled_difference"])
+        diffs = [float(s["difference"]) for s in out["strata"]]
+        # A pooled gap inside the key's tolerance would let the wrong sign pass.
+        require(abs(pooled) > 0.01, "pooled difference too small")
+        require(min(abs(d) for d in diffs) > 0.015, "a group's rates are too close")
+        if hidden:
+            require(
+                bool(out["reversal"]) and all(d * pooled < 0 for d in diffs),
+                "no clean reversal in this draw",
+            )
+        else:
+            require(
+                not out["reversal"] and all(d * pooled > 0 for d in diffs),
+                "the groups do not agree with the pooled table",
+            )
         summ = ctx.calc("stats.summary_statistics", {"values": diffs})
         return ItemDraft(
             prompt=(
                 "Two entry rules, a and b, were compared on win rate. The pooled table says rule "
-                f"{'a' if float(out['pooled_difference']) > 0 else 'b'} wins more often, so the "
-                "note recommends it. The rows give wins and trades by market-cap group. Report "
-                "the share of groups in which rule a has the higher win rate."
+                f"{'a' if pooled > 0 else 'b'} wins more often, so the note recommends it. The "
+                "rows give wins and trades by market-cap group. Report the share of groups in "
+                "which rule a has the higher win rate."
             ),
             data={"rows": rows},
             answers=[
-                choice("distortion", kind, _DISTORTIONS, describe="what the pooled figure hides"),
+                choice(
+                    "distortion",
+                    "simpson_reversal" if hidden else "none",
+                    _DISTORTIONS,
+                    describe=f"what the pooled figure hides: {_DISTORTION_RULE}",
+                ),
                 number(
                     "pooled_difference",
                     out["pooled_difference"],
@@ -372,10 +450,15 @@ def averages_hide(ctx: GenContext) -> ItemDraft:
                 ),
             ],
         )
-    if kind == "dominant_contributor":
-        n = rng.randint(20, 60)
-        pnl = [round(rng.gauss(-40, 100), 2) for _ in range(n)]
-        pnl[rng.randrange(n)] = round(rng.uniform(3000, 9000), 2)
+    if shape == "trades":
+        # 20-30 trades: the median and the total take a sort and a short sum by hand.
+        n = rng.randint(20, 30)
+        if hidden:
+            pnl = [round(rng.gauss(-40, 100), 2) for _ in range(n)]
+            pnl[rng.randrange(n)] = round(rng.uniform(3000, 9000), 2)
+        else:
+            pnl = [round(rng.gauss(rng.uniform(40, 90), 100), 2) for _ in range(n)]
+            pnl[rng.randrange(n)] = round(rng.uniform(250, 450), 2)
         summ = ctx.calc("stats.summary_statistics", {"values": pnl})
         contrib = ctx.calc(
             "stats.contribution_breakdown",
@@ -384,7 +467,13 @@ def averages_hide(ctx: GenContext) -> ItemDraft:
                 "top_k": 1,
             },
         )
-        require(float(contrib["total_without_top1"]) < 0, "the rest should lose money")
+        rest = float(contrib["total_without_top1"])
+        total = float(summ["sum"])
+        require(total > 0, "the average should look like an edge")
+        if hidden:
+            require(rest < -150, "the rest should clearly lose money")
+        else:
+            require(rest > 0.6 * total, "the largest trade should be a modest part of the total")
         return ItemDraft(
             prompt=(
                 f"A strategy's {n} trades averaged {float(summ['mean']):.2f} per trade, and the "
@@ -392,7 +481,12 @@ def averages_hide(ctx: GenContext) -> ItemDraft:
             ),
             data={"trade_pnl": pnl},
             answers=[
-                choice("distortion", kind, _DISTORTIONS, describe="what the average hides"),
+                choice(
+                    "distortion",
+                    "dominant_contributor" if hidden else "none",
+                    _DISTORTIONS,
+                    describe=f"what the average hides: {_DISTORTION_RULE}",
+                ),
                 number(
                     "median_pnl",
                     summ["median"],
@@ -415,42 +509,66 @@ def averages_hide(ctx: GenContext) -> ItemDraft:
                 ),
             ],
         )
-    n = rng.randint(120, 250)
+    # 25-40 days per strategy, with each list's sum and sum of squares given, so the two
+    # standard deviations take a few steps rather than hundreds of squares.
+    n = rng.randint(25, 40)
     mean = rng.uniform(5, 20)
     calm = [round(rng.gauss(mean, 20), 2) for _ in range(n)]
-    shocks = rng.randint(3, 8)
-    hit = rng.uniform(15, 35) * mean
-    wild = [
-        round(mean * (1 + shocks * (1 + hit / mean) / n) + rng.gauss(0, 15), 2) for _ in range(n)
-    ]
-    for k in rng.sample(range(n), shocks):
-        wild[k] = round(-hit * rng.uniform(0.8, 1.2), 2)
+    if hidden:
+        shocks = rng.randint(2, 3)
+        hit = rng.uniform(15, 35) * mean
+        wild = [
+            round(mean * (1 + shocks * (1 + hit / mean) / n) + rng.gauss(0, 15), 2)
+            for _ in range(n)
+        ]
+        for k in rng.sample(range(n), shocks):
+            wild[k] = round(-hit * rng.uniform(0.8, 1.2), 2)
+    else:
+        wild = [round(rng.gauss(mean, 20 * rng.uniform(0.8, 1.25)), 2) for _ in range(n)]
     s_calm = ctx.calc("stats.summary_statistics", {"values": calm})
     s_wild = ctx.calc("stats.summary_statistics", {"values": wild})
     require(
         abs(float(s_calm["mean"]) - float(s_wild["mean"])) < 0.3 * abs(float(s_calm["mean"])),
         "means too far apart",
     )
+    sd_a = float(defined(s_calm["std"], "undefined"))
+    sd_b = float(defined(s_wild["std"], "undefined"))
+    ratio = max(sd_a, sd_b) / min(sd_a, sd_b)
+    require(ratio > 3 if hidden else ratio < 1.5, "spread ratio not clearly on one side of 2")
+
+    def sums(xs: list[float]) -> dict[str, float]:
+        return {"sum": round(sum(xs), 2), "sum_of_squares": round(sum(v * v for v in xs), 4)}
+
     return ItemDraft(
         prompt=(
             f"Two strategies made {float(s_calm['mean']):.2f} and {float(s_wild['mean']):.2f} a "
-            "day on average, so the note treats them as interchangeable. Their daily P/L is "
-            "listed. Use the sample standard deviation."
+            f"day on average over the same {n} days, so the note treats them as interchangeable. "
+            "Their daily P/L is listed, with each list's sum and sum of squares. Use the sample "
+            "standard deviation (divide by n - 1)."
         ),
-        data={"strategy_a": calm, "strategy_b": wild},
+        data={
+            "strategy_a": calm,
+            "strategy_b": wild,
+            "totals": {"strategy_a": sums(calm), "strategy_b": sums(wild)},
+        },
         answers=[
-            choice("distortion", kind, _DISTORTIONS, describe="what the averages hide"),
+            choice(
+                "distortion",
+                "spread_hidden" if hidden else "none",
+                _DISTORTIONS,
+                describe=f"what the averages hide: {_DISTORTION_RULE}",
+            ),
             number(
                 "std_a",
                 defined(s_calm["std"], "undefined"),
-                rel_tol=0.02,
-                describe="standard deviation of strategy a's daily P/L",
+                rel_tol=0.005,
+                describe="sample standard deviation of strategy a's daily P/L",
             ),
             number(
                 "std_b",
                 defined(s_wild["std"], "undefined"),
-                rel_tol=0.02,
-                describe="standard deviation of strategy b's daily P/L",
+                rel_tol=0.005,
+                describe="sample standard deviation of strategy b's daily P/L",
             ),
             number("worst_day_b", s_wild["min"], rel_tol=0.01, describe="strategy b's worst day"),
         ],
@@ -515,37 +633,70 @@ def clt_adequacy(ctx: GenContext) -> ItemDraft:
     sample = [round(float(v), 6) for v in raw]
     n = rng.choice([5, 10, 20, 30, 60, 120, 250])
     tail = "upper" if dist == "lognormal" and rng.random() < 0.5 else "lower"
+    # The tail point varies (two decimals), so the normal tail is a table look-up or a short
+    # series rather than the one constant Phi(-2).
+    z = round(rng.uniform(1.5, 2.3), 2)
     out = ctx.calc(
         "stats.clt_approximation_error",
-        {"sample": sample, "n": n, "z": 2.0, "tail": tail, "replications": 20000, "seed": 1},
+        {"sample": sample, "n": n, "z": z, "tail": tail, "replications": 20000, "seed": 1},
     )
     require(abs(float(out["relative_error"]) - 0.2) > 0.08, "too close to the adequacy line")
+    # A tail with few simulated hits has no usable relative error, and a small one magnifies
+    # the rounding of a four-place normal table (0.00005 / 0.008 < 0.01, the key's tolerance).
+    require(float(out["exact_tail_probability"]) >= 0.008, "too few simulated tail hits")
+    # Resampling cannot be done by hand: the data give the sample's central moments and the
+    # simulated tail probability, and the item asks what follows from them.
+    x = np.asarray(sample, dtype=float)
+    dev = x - x.mean()
+    moments = {f"m{k}": _sig(float(np.mean(dev**k))) for k in (2, 3, 4)}
+    side = "below" if tail == "lower" else "above"
     return ItemDraft(
         prompt=(
             "A risk note uses a normal approximation for the "
             f"{'loss' if tail == 'lower' else 'gain'} "
-            f"tail of the average of {n} draws from these {desc}: the chance the mean lands more "
-            f"than 2 standard errors {'below' if tail == 'lower' else 'above'} the true mean. The "
-            "sample is listed. Resample from it (with replacement) to get the exact tail "
-            "probability, and call the normal approximation adequate when its relative error "
-            "is under 20%."
+            f"tail of the average of {n} draws from a sample of {len(sample)} {desc}: the chance "
+            f"the mean lands more than {z:.2f} standard errors {side} the true mean. The sample is "
+            "summarised by its central moments m_k = mean of (x - sample mean)^k. A bootstrap "
+            f"of 20,000 means of {n} draws (with replacement from the sample, standardised with "
+            "the sample mean and standard deviation sqrt(m2)) puts that tail probability at "
+            f"{float(out['exact_tail_probability'])}. Treat the bootstrap figure as the truth and "
+            "call the normal approximation adequate when |normal - bootstrap| / bootstrap is at "
+            "most 20%."
         ),
-        data={"sample": sample},
+        data={"sample_size": len(sample), "central_moments": moments},
         answers=[
             number(
-                "skewness", out["skewness"], rel_tol=0.03, abs_tol=0.03, describe="sample skewness"
+                "skewness",
+                out["skewness"],
+                rel_tol=0.01,
+                abs_tol=0.01,
+                describe="sample skewness m3 / m2^1.5",
             ),
             number(
-                "exact_tail_probability",
-                out["exact_tail_probability"],
-                rel_tol=0.12,
-                abs_tol=0.003,
-                describe="tail probability of the mean, as a decimal",
+                "excess_kurtosis",
+                out["excess_kurtosis"],
+                rel_tol=0.01,
+                abs_tol=0.02,
+                describe="sample excess kurtosis m4 / m2^2 - 3",
+            ),
+            number(
+                "normal_tail_probability",
+                out["normal_tail_probability"],
+                rel_tol=0.01,
+                abs_tol=0.0001,
+                describe=f"normal approximation to the chance the mean lands that far {side}",
+            ),
+            number(
+                "relative_error",
+                out["relative_error"],
+                rel_tol=0.02,
+                abs_tol=0.01,
+                describe="|normal - bootstrap| / bootstrap, as a decimal",
             ),
             flag(
                 "normal_adequate",
                 bool(out["adequate"]),
-                describe="true if the normal approximation is within 20% of the exact probability",
+                describe="true if that relative error is at most 20%",
             ),
         ],
     )
@@ -571,36 +722,63 @@ def broken_ols(ctx: GenContext) -> ItemDraft:
     b2 = rng.uniform(0.3, 0.8)
     y = [round(0.1 + b1 * a + b2 * b + c, 5) for a, b, c in zip(x1, x2, e, strict=True)]
     xs = {"x1": [round(v, 5) for v in x1], "x2": [round(v, 5) for v in x2]}
-    robust = "newey_west" if pattern == "autocorrelated" else "robust"
     plain = ctx.calc("regression.ols", {"y": y, "x": xs})
-    fixed = ctx.calc("regression.ols", {"y": y, "x": xs, "errors": robust})
+    hc3 = ctx.calc("regression.ols", {"y": y, "x": xs, "errors": "robust"})
+    hac = ctx.calc("regression.ols", {"y": y, "x": xs, "errors": "newey_west"})
     diag = ctx.calc(
         "regression.residual_diagnostics",
         {"y": y, "x": xs, "coefficient_of_interest": "x1" if pattern == "autocorrelated" else "x2"},
     )
-    coefs = {c["name"]: c for c in fixed["coefficients"]}
-    for name in ("x1", "x2"):
-        t = defined(coefs[name]["t_stat"], "undefined t")
-        require(abs(abs(float(t)) - 1.96) > 0.2, "a robust t is too close to the cut-off")
-    survivors = [nm for nm in ("x1", "x2") if abs(float(coefs[nm]["t_stat"])) > 1.96]
     lb, bp = float(diag["ljung_box_pvalue"]), float(diag["breusch_pagan_pvalue"])
     require(
         min(abs(lb - 0.05), abs(bp - 0.05)) > 0.015 and (lb < 0.05 or bp < 0.05),
         "residual tests ambiguous",
     )
+    # The rule the prompt states: Newey-West when the residuals are autocorrelated (it also
+    # covers changing variance), HC3 when only the variance changes.
+    fixed = hac if lb < 0.05 else hc3
+    coefs = {c["name"]: c for c in fixed["coefficients"]}
+    for name in ("x1", "x2"):
+        t = defined(coefs[name]["t_stat"], "undefined t")
+        require(abs(abs(float(t)) - 1.96) > 0.2, "a robust t is too close to the cut-off")
+    survivors = [nm for nm in ("x1", "x2") if abs(float(coefs[nm]["t_stat"])) > 1.96]
     plain_rows = "; ".join(
-        f"{c['name']}: estimate {float(c['estimate']):.4f}, t {float(c['t_stat']):.2f}"
+        f"{c['name']}: estimate {float(c['estimate']):.5f}, t {float(c['t_stat']):.2f}"
         for c in plain["coefficients"]
     )
     flagged = [nm for nm, p in (("autocorrelation", lb), ("changing_variance", bp)) if p < 0.05]
+    # The residual tests and robust errors need the whole sample; the data give what they are
+    # built from: residual autocorrelations, the auxiliary R-squared and the standard errors.
+    ym = np.asarray(y, dtype=float)
+    xm = np.column_stack([np.ones(n), xs["x1"], xs["x2"]])
+    resid = ym - xm @ np.linalg.lstsq(xm, ym, rcond=None)[0]
+    dev = resid - resid.mean()
+    acf = [_sig(float(dev[k:] @ dev[:-k]) / float(dev @ dev), 5) for k in range(1, 11)]
+    sq = resid**2
+    fit_sq = xm @ np.linalg.lstsq(xm, sq, rcond=None)[0]
+    aux_r2 = 1 - float(((sq - fit_sq) ** 2).sum()) / float(((sq - sq.mean()) ** 2).sum())
+    lags = int(diag["newey_west_lags"])
+
+    def ses(out: dict) -> dict[str, float]:
+        return {c["name"]: _sig(float(c["std_error"]), 5) for c in out["coefficients"]}
+
     return ItemDraft(
         prompt=(
-            f"A plain OLS fit of y on x1 and x2 with an intercept reports {plain_rows}. Check "
-            "the residuals (Ljung-Box with 10 lags, Breusch-Pagan) at 5%, then redo the "
-            f"t-statistics with {'Newey-West' if robust == 'newey_west' else 'HC3 robust'} "
-            "errors (default lags)."
+            f"A plain OLS fit of y on x1 and x2 with an intercept over {n} observations reports "
+            f"{plain_rows}. The data give the residuals' autocorrelations at lags 1-10, the "
+            "R-squared of a regression of the squared residuals on an intercept, x1 and x2, and "
+            "each coefficient's standard error under HC3 and under Newey-West (Bartlett kernel, "
+            f"{lags} lags, no small-sample correction). Test the residuals at 5% with Ljung-Box "
+            "(10 lags) and Breusch-Pagan (Koenker's n x R-squared form). If the residuals are "
+            "autocorrelated, redo the t-statistics with the Newey-West errors; if only their "
+            "variance changes, use HC3."
         ),
-        data={"y": y, **xs},
+        data={
+            "n": n,
+            "residual_autocorrelation": acf,
+            "squared_residual_regression_r_squared": _sig(aux_r2, 5),
+            "standard_errors": {"hc3": ses(hc3), "newey_west": ses(hac)},
+        },
         answers=[
             pick(
                 "residual_problems",
@@ -611,9 +789,9 @@ def broken_ols(ctx: GenContext) -> ItemDraft:
             number(
                 "robust_t_x1",
                 coefs["x1"]["t_stat"],
-                rel_tol=0.05,
-                abs_tol=0.05,
-                describe="t-statistic of x1 with the robust errors",
+                rel_tol=0.02,
+                abs_tol=0.02,
+                describe="t-statistic of x1 with the errors that fit the residual problems",
             ),
             pick(
                 "significant_after_fix",
@@ -637,9 +815,12 @@ def cointegration(ctx: GenContext) -> ItemDraft:
         truth[rng.randrange(3)] = False
     data, outs = {}, []
     for name, coint in zip(names, truth, strict=True):
+        # Prices often share a drift (a market trend). Two independent random walks that both
+        # trend give a high levels R-squared without any cointegration: the note's trap.
+        drift_x = rng.choice([-1, 1]) * rng.uniform(0.1, 0.3) if rng.random() < 0.7 else 0.0
         x = [100.0]
         for _ in range(n - 1):
-            x.append(x[-1] + rng.gauss(0, 1))
+            x.append(x[-1] + drift_x + rng.gauss(0, 1))
         if coint:
             h = rng.uniform(0.5, 2.0)
             phi = rng.uniform(0.7, 0.92)
@@ -648,9 +829,10 @@ def cointegration(ctx: GenContext) -> ItemDraft:
                 s.append(phi * s[-1] + rng.gauss(0, 1))
             y = [10 + h * a + b for a, b in zip(x, s, strict=True)]
         else:
+            drift_y = rng.choice([-1, 1]) * rng.uniform(0.1, 0.3) if drift_x else 0.0
             y = [100.0]
             for _ in range(n - 1):
-                y.append(y[-1] + rng.gauss(0, 1))
+                y.append(y[-1] + drift_y + rng.gauss(0, 1))
         xs, ys = [round(v, 3) for v in x], [round(v, 3) for v in y]
         out = ctx.calc("timeseries.cointegration", {"y": ys, "x": xs})
         require(
@@ -658,15 +840,39 @@ def cointegration(ctx: GenContext) -> ItemDraft:
             "test disagrees with construction",
         )
         outs.append(out)
-        data[name] = {"y": ys, "x": xs}
+        # Hundreds of prices per pair cannot be regressed by hand: the data give the levels
+        # regression's ingredients, the Engle-Granger statistic and the spread's AR(1)
+        # coefficient, all from the same series.
+        xa, ya = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+        spread = ya - float(out["hedge_ratio"]) * xa - float(out["intercept"])
+        lag = spread[:-1] - spread[:-1].mean()
+        phi = float(lag @ (spread[1:] - spread[1:].mean())) / float(lag @ lag)
+        data[name] = {
+            "observations": n,
+            "variance_x": _sig(float(np.var(xa, ddof=1))),
+            "covariance_xy": _sig(float(np.cov(xa, ya, ddof=1)[0, 1])),
+            "levels_r_squared": round(float(out["r_squared"]), 4),
+            "engle_granger_statistic": round(float(out["statistic"]), 3),
+            "spread_ar1_coefficient": _sig(phi),
+        }
+    # At least one pair that does not cointegrate has a high levels R-squared, so the note's
+    # rule (high R-squared = tradable spread) picks a spurious pair.
+    require(
+        any(float(o["r_squared"]) > 0.85 for o, c in zip(outs, truth, strict=True) if not c),
+        "no spurious pair with a high R-squared",
+    )
     first = next(k for k, c in enumerate(truth) if c)
     hl = defined(outs[first]["spread_half_life"], "no half-life")
     return ItemDraft(
         prompt=(
-            "Three pairs of daily prices are listed. A note regressed y on x in levels for each "
-            "and calls every pair with a high R-squared a tradable spread. Test each pair with "
-            "Engle-Granger at 5%, then give the hedge ratio and spread half-life of "
-            f"{names[first]}."
+            "Three pairs of daily prices were studied. A note regressed y on x in levels (with "
+            "an intercept) for each and calls every pair with a high R-squared a tradable "
+            "spread. For each pair the data give the sample variance of x and covariance of x "
+            "and y, the levels R-squared, the Engle-Granger statistic (the ADF t-statistic on "
+            "the levels-regression residuals, constant included, lags chosen by AIC) and the "
+            "AR(1) coefficient phi of the spread s_t = y_t - hedge ratio x x_t - intercept (OLS "
+            "of s_t on s_(t-1) with an intercept). Test each pair with Engle-Granger at 5%, then "
+            f"give the hedge ratio and spread half-life of {names[first]}."
         ),
         data=data,
         answers=[
@@ -679,14 +885,16 @@ def cointegration(ctx: GenContext) -> ItemDraft:
             number(
                 "hedge_ratio",
                 outs[first]["hedge_ratio"],
-                rel_tol=0.02,
-                describe=f"OLS hedge ratio of y on x for {names[first]}",
+                rel_tol=0.01,
+                describe=f"OLS slope of y on x for {names[first]}",
             ),
             number(
                 "half_life",
                 hl,
-                rel_tol=0.15,
-                describe=f"half-life of the {names[first]} spread, in days",
+                rel_tol=0.02,
+                describe=(
+                    f"half-life of the {names[first]} spread in days: the h with phi^h = 0.5"
+                ),
             ),
         ],
     )
@@ -712,33 +920,62 @@ def garch_forecast(ctx: GenContext) -> ItemDraft:
     )
     require(float(out["persistence"]) < 0.985, "too close to a unit root")
     lr = defined(out["long_run_vol_annualised"], "no long-run vol")
+    half = defined(out["volatility_half_life"], "no half-life")
+    # A maximum-likelihood fit to 1,200+ returns cannot be done by hand: the data give the
+    # fitted parameters (returns in percent, as the fit scales them) and the last day's state.
+    prm = out["params"]
+    sigma_last = float(out["current_vol_annualised"]) * 100 / math.sqrt(252)
+    fitted = {
+        "mu": _sig(float(prm["mu"])),
+        "omega": _sig(float(prm["omega"])),
+        "alpha": _sig(float(prm["alpha[1]"])),
+        "beta": _sig(float(prm["beta[1]"])),
+        "last_day_conditional_variance": _sig(sigma_last**2),
+        "last_day_return": _sig(rets[-1] * 100),
+    }
     return ItemDraft(
         prompt=(
-            f"Daily returns are listed; the last day was a {_pct(abs(shock))} "
-            f"{'drop' if shock < 0 else 'jump'}. Fit a GARCH(1,1) with normal errors and give "
-            f"the persistence, the long-run volatility and the forecast volatility {steps} days "
-            "ahead, both annualised with 252 days."
+            f"A GARCH(1,1) with normal errors was fitted by maximum likelihood to {len(rets)} "
+            "daily returns measured in percent (1.0 = 1%): r_t = mu + e_t, h_t = omega + alpha "
+            "x e_(t-1)^2 + beta x h_(t-1). The last day was a "
+            f"{_pct(abs(shock))} {'drop' if shock < 0 else 'jump'}. The data give the fitted "
+            "parameters, that day's return and its conditional variance h_T (set before its "
+            "return was seen), in percent and percent squared. Give the persistence, the "
+            f"volatility half-life, the long-run volatility and the forecast volatility {steps} "
+            "days after the last day, annualised with 252 days."
         ),
-        data={"daily_returns": rets},
+        data={"fitted_garch": fitted},
         answers=[
             number(
                 "persistence",
                 out["persistence"],
-                rel_tol=0.02,
-                abs_tol=0.01,
+                rel_tol=0.002,
+                abs_tol=0.001,
                 describe="alpha plus beta",
+            ),
+            number(
+                "volatility_half_life",
+                half,
+                rel_tol=0.02,
+                describe=(
+                    "days for the variance forecast's excess over its long-run level to halve: "
+                    "the h with (alpha + beta)^h = 0.5"
+                ),
             ),
             number(
                 "long_run_vol",
                 lr,
-                rel_tol=0.1,
+                rel_tol=0.01,
                 describe="annualised long-run volatility, as a decimal",
             ),
             number(
                 f"forecast_vol_{steps}d",
                 out["forecast_vol_annualised"][steps - 1],
-                rel_tol=0.1,
-                describe=f"annualised volatility forecast for day {steps}, as a decimal",
+                rel_tol=0.01,
+                describe=(
+                    f"annualised volatility forecast for day T+{steps} (T = the last day), "
+                    "as a decimal"
+                ),
             ),
         ],
     )
@@ -755,8 +992,16 @@ def var_backtest(ctx: GenContext) -> ItemDraft:
     pnl = [round(float(v) * sigma * scale, 2) for v in nrng.standard_t(df, days)]
     z = {0.95: 1.6449, 0.99: 2.3263}[conf]
     es_k = {0.95: 2.0627, 0.99: 2.6652}[conf]
-    var = [round(sigma * z, 2)] * days
-    es = [round(sigma * es_k, 2)] * days
+    # At 99% the desk's volatility estimate runs up to 25% below the true one. With it exact,
+    # Kupiec rejected in about 10% of items, so "does not reject" was a safe guess. (At 95%
+    # the fat tails already put too few losses past a normal VaR, and a low estimate would
+    # only pull the count back towards 5% while listing 80+ losses.)
+    vol_est = sigma * (rng.uniform(0.75, 1.0) if conf == 0.99 else 1.0)
+    var = [round(vol_est * z, 2)] * days
+    # The ES forecast comes from a separate model that adds up to 40% to the normal ES, so
+    # the realised tail sometimes falls short of it and sometimes beyond (with the normal ES
+    # alone the fat-tailed losses beat it in 96% of draws).
+    es = [round(vol_est * es_k * rng.uniform(1.0, 1.4), 2)] * days
     out = ctx.calc(
         "risk.var_backtest",
         {"pnl": pnl, "var_forecasts": var, "es_forecasts": es, "confidence": conf},
@@ -764,13 +1009,24 @@ def var_backtest(ctx: GenContext) -> ItemDraft:
     require(int(out["exceedances"]) >= 2, "too few exceedances")
     kp = float(out["kupiec_pvalue"])
     require(abs(kp - 0.05) > 0.015, "Kupiec p too close to 5%")
+    # The ES forecast is checked against what happened beyond VaR: the average loss on the
+    # exceedance days less the forecast. Keep that gap clear of zero so its sign is plain.
+    es_gap = defined(out["es_forecast_shortfall"], "no tail")
+    require(abs(float(es_gap)) > 0.03 * es[0], "realised tail too close to the ES forecast")
+    # Only the tail matters: list the largest losses (more of them than there are
+    # exceedances) in date order instead of all 250-750 days.
+    shown = int(out["exceedances"]) + rng.randint(5, 15)
+    worst = sorted(sorted(range(days), key=lambda k: pnl[k])[:shown])
     return ItemDraft(
         prompt=(
             f"A desk's daily {int(conf * 100)}% VaR is a normal-model {var[0]:,.2f} and its "
-            f"Expected Shortfall forecast is {es[0]:,.2f}, every day for {days} days. Realised "
-            "P/L is listed. Backtest the VaR."
+            f"Expected Shortfall forecast (from a separate fat-tailed model) is {es[0]:,.2f}, "
+            f"every day for {days} days. The data "
+            f"list the {shown} largest daily losses (as positive amounts, by day number); on "
+            "every other day the desk lost less or made money. Backtest the VaR, then check the "
+            "Expected Shortfall forecast against the losses on the days VaR was exceeded."
         ),
-        data={"pnl": pnl},
+        data={"largest_losses": [{"day": k + 1, "loss": round(-pnl[k], 2)} for k in worst]},
         answers=[
             number(
                 "exceedances",
@@ -791,6 +1047,24 @@ def var_backtest(ctx: GenContext) -> ItemDraft:
                 defined(out["average_loss_beyond_var"], "no tail"),
                 rel_tol=0.01,
                 describe="average loss on exceedance days, as a positive number",
+            ),
+            number(
+                "es_forecast_shortfall",
+                es_gap,
+                rel_tol=0.01,
+                abs_tol=round(0.005 * es[0], 2),
+                describe=(
+                    "average loss on exceedance days minus the Expected Shortfall forecast "
+                    "(positive if the forecast is too low)"
+                ),
+            ),
+            flag(
+                "es_understates_tail",
+                float(es_gap) > 0,
+                describe=(
+                    "true if the losses beyond VaR averaged more than the Expected Shortfall "
+                    "forecast"
+                ),
             ),
         ],
     )
@@ -813,23 +1087,39 @@ def evt_tail(ctx: GenContext) -> ItemDraft:
             "seed": 1,
         },
     )
+    es = defined(out["pot_expected_shortfall"], "no expected shortfall")
+    # A maximum-likelihood GPD fit to hundreds of losses cannot be done by hand: the data give
+    # the threshold, the exceedance count and the fitted parameters.
+    fit = {
+        "losses": n,
+        "threshold_u": _sig(float(out["threshold"])),
+        "losses_above_u": int(out["exceedances_over_threshold"]),
+        "shape_xi": _sig(float(out["shape_xi"])),
+        "scale_beta": _sig(float(out["scale_beta"])),
+    }
     return ItemDraft(
         prompt=(
             f"A risk report needs the {target * 100:g}% loss quantile from {n} daily losses "
-            "(positive numbers, listed), which is beyond what the sample can show directly. "
-            "Fit a generalised Pareto distribution by maximum likelihood to the losses above "
-            "the 90th percentile and estimate the quantile."
+            "(positive numbers), which is beyond what the sample can show directly. A "
+            "generalised Pareto distribution was fitted by maximum likelihood to the excesses "
+            "y = loss - u of the losses above u, the sample's 90th percentile: "
+            "P(Y > y) = (1 + xi x y / beta)^(-1/xi). The data give u, the counts and the fitted "
+            "xi and beta. Give the peaks-over-threshold estimates of the quantile and of the "
+            "expected shortfall beyond it."
         ),
-        data={"losses": losses},
+        data={"gpd_fit": fit},
         answers=[
-            number(
-                "shape_xi", out["shape_xi"], rel_tol=0.1, abs_tol=0.05, describe="fitted GPD shape"
-            ),
             number(
                 "pot_quantile",
                 out["pot_quantile"],
-                rel_tol=0.12,
-                describe="peaks-over-threshold estimate of the target quantile",
+                rel_tol=0.01,
+                describe=f"peaks-over-threshold estimate of the {target * 100:g}% loss quantile",
+            ),
+            number(
+                "pot_expected_shortfall",
+                es,
+                rel_tol=0.01,
+                describe="mean loss given the loss exceeds that quantile, under the fitted tail",
             ),
         ],
     )
@@ -854,36 +1144,73 @@ def tail_dependence(ctx: GenContext) -> ItemDraft:
         out["best_copula"] == cop and (gain > 4 if cop == "student_t" else gain < 1),
         "copula fit not clear",
     )
+    # Thousands of pairs (and a Kendall tau over all of them) cannot be handled by hand: the
+    # data give the sums for x's worst days, the joint tail count and the copula fit.
+    xa, ya = np.asarray(x), np.asarray(y)
+    worst = xa <= np.quantile(xa, 0.05)
+    wx, wy = xa[worst] - xa[worst].mean(), ya[worst] - ya[worst].mean()
+    k = int(worst.sum())
+    # Tied returns at the cut would put more than 5% of days in "x's worst days" (seed 109
+    # said "101 lowest" while the share was taken over 100): keep draws with exactly 5%.
+    require(k * 20 == n, "ties at the 5% cut")
+    rx = np.argsort(np.argsort(xa)) + 1
+    ry = np.argsort(np.argsort(ya)) + 1
+    cut = 0.05 * (n + 1)
+    joint = int(((rx <= cut) & (ry <= cut)).sum())
+    # Tied returns would rank differently here than in the calculation: keep draws where the
+    # count shown gives the keyed share exactly.
+    require(
+        abs(joint / (n * 0.05) - float(out["lower_tail_dependence"])) < 1e-9,
+        "tail count disagrees with the calculation",
+    )
     return ItemDraft(
         prompt=(
-            "Two assets' daily returns are listed. Their correlation is "
-            f"{float(out['pearson']):.2f}, "
-            "and a hedge assumes that holds on bad days too. Using the worst 5% of days for x, "
-            "give the correlation on those days and the empirical lower-tail dependence (from "
-            "ranks), and say which copula fits better: Student-t only if its best log-likelihood "
-            "gain over the Gaussian copula with the same Kendall-implied correlation exceeds 1.92."
+            f"Two assets' daily returns over {n} days have correlation "
+            f"{float(out['pearson']):.2f}, and a hedge assumes that holds on bad days too. The "
+            f"worst 5% of days for x are its {k} lowest returns. The data give, for those days, "
+            "the mean of x and of y and the sums of squared and cross deviations from those "
+            f"means; the number of days on which x and y are both among their own {k} lowest "
+            "returns; and the log-likelihood gain of the best-fitting Student-t copula over the "
+            "Gaussian copula with the same Kendall-implied correlation. Prefer the Student-t "
+            "copula only if that gain exceeds 1.92 (a 5% likelihood-ratio test for one extra "
+            "parameter)."
         ),
-        data={"x": x, "y": y},
+        data={
+            "days": n,
+            "x_worst_days": {
+                "count": k,
+                "mean_x": _sig(float(xa[worst].mean())),
+                "mean_y": _sig(float(ya[worst].mean())),
+                "sum_sq_dev_x": _sig(float(wx @ wx)),
+                "sum_sq_dev_y": _sig(float(wy @ wy)),
+                "sum_cross_dev": _sig(float(wx @ wy)),
+            },
+            "days_both_in_own_lowest": joint,
+            "t_copula_log_likelihood_gain": round(gain, 2),
+        },
         answers=[
             number(
                 "worst_days_corr",
                 out["worst_days_corr"],
-                rel_tol=0.05,
-                abs_tol=0.03,
-                describe="correlation on x's worst 5% of days",
+                rel_tol=0.01,
+                abs_tol=0.005,
+                describe="correlation of x and y on x's worst 5% of days",
             ),
             number(
                 "lower_tail_dependence",
                 out["lower_tail_dependence"],
-                rel_tol=0.05,
-                abs_tol=0.03,
-                describe="share of x's worst 5% days that are also y's worst 5%",
+                rel_tol=0.01,
+                abs_tol=0.005,
+                describe=f"share of x's {k} worst days that are also among y's {k} worst",
             ),
             choice(
                 "better_copula",
                 cop,
                 ["gaussian", "student_t"],
-                describe="copula with the higher likelihood",
+                describe=(
+                    "student_t if the Student-t copula's log-likelihood gain exceeds 1.92, "
+                    "else gaussian"
+                ),
             ),
         ],
     )
@@ -894,7 +1221,9 @@ def kelly_estimated_edge(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     p = round(rng.uniform(0.52, 0.62), 3)
     b = round(rng.uniform(0.8, 1.6), 2)
-    se = round(rng.uniform(0.01, 0.04), 3)
+    # Standard errors from 0.02: with 0.01-0.04 full Kelly kept a positive growth at the low
+    # end in five items of six, so "does not lose" was a safe guess; now about 40% lose.
+    se = round(rng.uniform(0.02, 0.05), 3)
     lower = round(p - 1.645 * se, 4)
     require(lower * (1 + b) - 1 > 0, "no edge at the lower bound")
     k = ctx.calc(
@@ -912,12 +1241,13 @@ def kelly_estimated_edge(ctx: GenContext) -> ItemDraft:
         },
     )
     growth = defined(g["expected_log_growth"], "undefined growth")
-    require(abs(float(growth)) > 1e-4, "growth too close to zero")
+    # The sign flag must not flip inside the growth key's 0.0002 tolerance.
+    require(abs(float(growth)) > 5e-4, "growth too close to zero")
     return ItemDraft(
         prompt=(
             f"A bet wins {b} per 1 staked with an estimated win probability of {p} (standard "
-            f"error {se}); it otherwise loses the stake. Take the low end of the edge as {lower} "
-            "(a one-sided 95% bound)."
+            f"error {se}); it otherwise loses the stake. Take the low end of the win "
+            f"probability as {lower} (a one-sided 95% bound)."
         ),
         answers=[
             number(
@@ -925,21 +1255,24 @@ def kelly_estimated_edge(ctx: GenContext) -> ItemDraft:
                 k["full_kelly"],
                 rel_tol=0.01,
                 abs_tol=0.001,
-                describe="full Kelly fraction at the estimate",
+                describe="full Kelly fraction at the estimated win probability",
             ),
             number(
                 "kelly_at_lower",
                 defined(k["kelly_at_lower_bound"], "undefined"),
                 rel_tol=0.01,
                 abs_tol=0.001,
-                describe="Kelly fraction at the low end",
+                describe="Kelly fraction at the low end of the win probability",
             ),
             number(
                 "growth_full_kelly_at_lower",
                 growth,
                 rel_tol=0.03,
                 abs_tol=0.0002,
-                describe="log growth per bet at full Kelly if the true edge is the low end",
+                describe=(
+                    "log growth per bet at that full Kelly fraction if the true win "
+                    "probability is the low end"
+                ),
             ),
             flag(
                 "full_kelly_loses_at_lower",
@@ -971,31 +1304,40 @@ def martingale_ruin(ctx: GenContext) -> ItemDraft:
     return ItemDraft(
         prompt=(
             f"A rule bets {stake} on an even-money outcome that wins with probability {p}, "
-            f"doubles the stake after each loss and goes back to {stake} after a win. It starts "
-            f"with {capital} and stops when it cannot cover the next stake. A note says it "
-            f"wins {_pct(float(seq), 2)} of its sequences, so it is nearly risk-free over "
-            f"{rounds} bets."
+            f"doubles the stake after each loss and goes back to {stake} after a win. It has a "
+            f"bankroll of {capital} for this, and the profit of each won sequence is withdrawn at "
+            f"once, so every sequence starts with the same {capital} available. If a losing "
+            "streak leaves too little to cover the next doubled stake, the bankroll is lost and "
+            f"the rule stops for good. It is run for at most {rounds} bets. A note says it wins "
+            f"{_pct(float(seq), 2)} of its sequences, so it is nearly risk-free."
         ),
         answers=[
             number(
                 "max_losing_streak",
                 defined(out["max_losing_streak_affordable"], "undefined"),
                 abs_tol=0.5,
-                describe="longest losing streak the capital can fund",
+                describe="longest run of consecutive losses the bankroll can fund",
             ),
+            # The exact ruin chance needs a pass over every bet (200-1,000 of them); by hand it
+            # is (1 - q^k)^(bets / mean sequence length), which runs up to 3.6% high when the
+            # chance is small (k = 10, 200 bets). 5% passes that and still fails one-sequence
+            # or one-sequence-per-bet readings, which are off by far more.
             number(
                 "prob_bust",
                 out["prob_ruin"],
-                rel_tol=0.03,
+                rel_tol=0.05,
                 abs_tol=0.002,
-                describe=f"probability of a busting streak within {rounds} bets",
+                describe=f"probability the bankroll is lost within the {rounds} bets",
             ),
             number(
                 "expected_value",
                 out["expected_value"],
                 rel_tol=0.03,
                 abs_tol=0.5,
-                describe=f"expected profit over the {rounds} bets",
+                describe=(
+                    f"expected profit over the {rounds} bets (withdrawn wins minus losses; no "
+                    "bets after a bust)"
+                ),
             ),
         ],
     )
@@ -1006,28 +1348,36 @@ def markov_regimes(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     states = rng.choice([["calm", "stress"], ["calm", "choppy", "stress"]])
     k = len(states)
-    counts = []
+    # The counts come from one simulated path of daily regimes, so every state is entered
+    # about as often as it is left (row and column sums agree to within one), as real counts
+    # from one history must.
+    probs = []
     for i in range(k):
-        stay = rng.uniform(0.75, 0.97)
-        total = rng.randint(40, 400) if i else rng.randint(400, 1200)
-        row = [0] * k
-        row[i] = round(total * stay)
-        rest = total - row[i]
-        others = [j for j in range(k) if j != i]
-        for j in others[:-1]:
-            row[j] = rng.randint(0, rest)
-            rest -= row[j]
-        row[others[-1]] = rest
-        counts.append(row)
-    require(all(sum(r) - r[i] >= 3 for i, r in enumerate(counts)), "too few exits")
+        stay = rng.uniform(0.9, 0.98) if i == 0 else rng.uniform(0.75, 0.95)
+        split = [rng.random() + 0.2 for _ in range(k - 1)]
+        moves = iter(w / sum(split) * (1 - stay) for w in split)
+        probs.append([stay if j == i else next(moves) for j in range(k)])
+    days = rng.randint(1000, 2500)
+    counts = [[0] * k for _ in range(k)]
+    state = 0
+    for _ in range(days - 1):
+        u, nxt = rng.random(), 0
+        while nxt < k - 1 and u >= probs[state][nxt]:
+            u -= probs[state][nxt]
+            nxt += 1
+        counts[state][nxt] += 1
+        state = nxt
+    require(all(sum(r) - r[i] >= 5 for i, r in enumerate(counts)), "too few exits")
+    require(sum(counts[-1]) >= 30, "too few days in the last state")
     out = ctx.calc("stats.markov_chain_stats", {"counts": counts, "state_names": states})
     last = len(states) - 1
     st = out["state_stats"][last]
     return ItemDraft(
         prompt=(
-            "The table counts day-to-day moves between market regimes (row = today, column = "
-            f"tomorrow). Give the chance of staying in '{states[last]}', its expected length "
-            f"in days, and the long-run share of days in '{states[last]}'."
+            f"The table counts the {days - 1} day-to-day moves between market regimes in one "
+            f"{days}-day history (row = today, column = tomorrow). Give the chance of staying "
+            f"in '{states[last]}', its expected length in days, and the long-run share of days "
+            f"in '{states[last]}'."
         ),
         data={"states": states, "transition_counts": counts},
         answers=[
@@ -1049,7 +1399,10 @@ def markov_regimes(ctx: GenContext) -> ItemDraft:
                 st["stationary_share"],
                 rel_tol=0.02,
                 abs_tol=0.002,
-                describe="long-run share of days in that state",
+                describe=(
+                    "long-run share of days in that state: its stationary probability under the "
+                    "transition matrix estimated from the table (each count over its row total)"
+                ),
             ),
         ],
     )
@@ -1067,22 +1420,45 @@ def scoring_rules(ctx: GenContext) -> ItemDraft:
     def logit(p: float) -> float:
         return math.log(p / (1 - p))
 
-    timid = [round(0.5 + shrink * (p - 0.5), 3) for p in truth]
-    bold = [round(min(0.995, max(0.005, 1 / (1 + math.exp(-over * logit(p))))), 3) for p in truth]
+    # Forecasts come in five values, one per 0.2-wide bin, so the scores and the Murphy
+    # decomposition follow from a small table of counts instead of hundreds of log terms.
+    grid = [0.1, 0.3, 0.5, 0.7, 0.9]
+
+    def snap(p: float) -> float:
+        return grid[min(4, max(0, int(p / 0.2)))]
+
+    timid = [snap(0.5 + shrink * (p - 0.5)) for p in truth]
+    bold = [snap(1 / (1 + math.exp(-over * logit(p)))) for p in truth]
     names = rng.sample(["desk_a", "desk_b"], 2)
     out = ctx.calc(
         "stats.scoring_rules",
-        {"forecasts": {names[0]: timid, names[1]: bold}, "outcomes": outcomes},
+        {"forecasts": {names[0]: timid, names[1]: bold}, "outcomes": outcomes, "bins": 5},
     )
     scores = {s["name"]: s for s in out["scores"]}
+    rel = sorted(float(scores[nm]["reliability"]) for nm in names)
+    res = sorted(float(scores[nm]["resolution"]) for nm in names)
+    require(rel[1] - rel[0] > max(0.002, 0.2 * rel[1]), "reliability terms too close")
+    require(res[1] - res[0] > max(0.002, 0.2 * res[1]), "resolution terms too close")
+    table = {}
+    for nm, fc in ((names[0], timid), (names[1], bold)):
+        table[nm] = {
+            "happened": [
+                sum(1 for f, o in zip(fc, outcomes, strict=True) if f == g and o) for g in grid
+            ],
+            "did_not_happen": [
+                sum(1 for f, o in zip(fc, outcomes, strict=True) if f == g and not o) for g in grid
+            ],
+        }
     return ItemDraft(
         prompt=(
-            f"Two forecasters gave probabilities for the same {n} events; the outcomes are "
-            "listed (1 = happened). Score them with log loss (natural log) and the Brier score, "
-            "and use the Murphy decomposition with 10 equal-width bins to say which is better "
-            "calibrated and which is sharper."
+            f"Two forecasters gave probabilities for the same {n} events, each forecast being "
+            "0.1, 0.3, 0.5, 0.7 or 0.9. For each forecaster the data count, per forecast value, "
+            "the events that happened and those that did not. Score them with log loss (natural "
+            "log) and the Brier score, and use the Murphy decomposition of the Brier score with "
+            "5 equal-width bins (0-0.2, 0.2-0.4, ..., each holding one forecast value) to say "
+            "which is better calibrated and which has more resolution."
         ),
-        data={"forecasts": {names[0]: timid, names[1]: bold}, "outcomes": outcomes},
+        data={"forecast_values": grid, **table},
         answers=[
             number(
                 f"log_loss_{names[0]}",
@@ -1109,10 +1485,13 @@ def scoring_rules(ctx: GenContext) -> ItemDraft:
                 describe="forecaster with the lower reliability term",
             ),
             choice(
-                "sharper",
+                "higher_resolution",
                 str(out["sharpest"]),
                 names,
-                describe="forecaster whose forecasts spread further from the base rate",
+                describe=(
+                    "forecaster with the higher resolution term (bin-weighted squared gap "
+                    "between each bin's event rate and the overall event rate)"
+                ),
             ),
         ],
     )
@@ -1121,7 +1500,11 @@ def scoring_rules(ctx: GenContext) -> ItemDraft:
 @generator("PS-EX-19")
 def power_reading(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
-    n = rng.randint(20, 150)
+    # At least 50 returns: the exact power needs the noncentral t, which cannot be done by
+    # hand. From n = 50 the usual hand route, Phi(d sqrt(n) - t crit), stays within the
+    # power key's band (at n = 20 it was up to 15% off); the detectable effect
+    # (t crit + t_0.80) / sqrt(n) is within its band at any n.
+    n = rng.randint(50, 150)
     true_d = rng.uniform(0.0, 0.08)
     sd = rng.uniform(0.005, 0.02)
     x = [round(rng.gauss(true_d * sd, sd), 6) for _ in range(n)]
@@ -1140,6 +1523,8 @@ def power_reading(ctx: GenContext) -> ItemDraft:
     )
     pw = defined(out["power_at_effect_that_matters"], "undefined power")
     require(abs(float(pw) - 0.8) > 0.05, "power too close to 80%")
+    # The two-sided solver sometimes returns the mirror root (-d); the key is the positive d.
+    require(float(out["minimum_detectable_effect"]) > 0, "negative detectable effect")
     return ItemDraft(
         prompt=(
             f"A one-sample t-test of {n} daily returns against zero gave p = "
@@ -1147,7 +1532,6 @@ def power_reading(ctx: GenContext) -> ItemDraft:
             f"smallest effect worth acting on is a Cohen's d of {matters}. Use a two-sided test at "
             "5% and 80% target power."
         ),
-        data={"daily_returns": x},
         answers=[
             number(
                 "power_at_effect_that_matters",
@@ -1165,7 +1549,10 @@ def power_reading(ctx: GenContext) -> ItemDraft:
             flag(
                 "can_rule_out_effect",
                 bool(out["can_rule_out_effect_that_matters"]),
-                describe="true if the test was powerful enough to rule out the effect that matters",
+                describe=(
+                    "true if the test's power at the effect that matters is at least 80%, so the "
+                    "non-significant result rules that effect out"
+                ),
             ),
         ],
     )

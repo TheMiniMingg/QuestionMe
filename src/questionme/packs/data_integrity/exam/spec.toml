@@ -5,9 +5,9 @@ items_per_run = 16
 [[family]]
 id = "DI-EX-01"
 judgement = "Find a silent feed failure in run logs."
-setup = "Generated job logs and data timestamps where every run succeeds but the data stops changing for a stretch."
+setup = "A generated job log summary where every run succeeds and the data's own update timestamps, which stop changing for a stretch."
 randomized = ["gap start", "gap length", "noise in logs"]
-correct_answer = "The stale stretch, its length, and that error-only alerts would miss it."
+correct_answer = "The longest gap between data updates, the updates missed in it, and the last update before the stale stretch."
 answer_check = "calc:freshness_history"
 planted_flaw = true
 
@@ -23,25 +23,25 @@ planted_flaw = true
 [[family]]
 id = "DI-EX-03"
 judgement = "Spot carried values shown as fresh."
-setup = "A generated display snapshot with per-value source times and one page fetch time."
-randomized = ["which values are carried", "ages"]
-correct_answer = "The carried values and their real ages."
+setup = "A generated per-minute price series labelled fresh at fetch time, with one or two stretches where the value was carried forward."
+randomized = ["prices", "where the carried stretches start", "their lengths"]
+correct_answer = "Where each carried stretch starts, the longest stretch, and the share of snapshots inside such stretches."
 answer_check = "calc:carried_value_scan"
 planted_flaw = true
 
 [[family]]
 id = "DI-EX-04"
 judgement = "Find a unit or scale mismatch."
-setup = "Generated producer and consumer field definitions with sample values, one pair mismatched."
-randomized = ["fields", "which pair", "kind of mismatch"]
-correct_answer = "The mismatched field, both units and the correction factor."
+setup = "Generated consumer expected ranges and producer sample values for four fields, one published in the wrong unit."
+randomized = ["sample values", "which field", "kind of mismatch"]
+correct_answer = "The mismatched field and whether the producer's numbers are too large or too small."
 answer_check = "calc:unit_range_scan"
 planted_flaw = true
 
 [[family]]
 id = "DI-EX-05"
 judgement = "Handle time zones and early closes."
-setup = "Generated timestamps across a daylight-saving change and a schedule over a holiday week."
-randomized = ["dates", "zones", "schedule"]
-correct_answer = "Correct UTC conversions and which scheduled runs fall on closed or early-close sessions."
+setup = "A generated week of daily runs at a fixed UTC time over a holiday week or a daylight-saving change, with the week's holidays and early closes."
+randomized = ["week (holiday or daylight-saving change)", "year", "run time"]
+correct_answer = "The runs that miss an open regular session, the runs (any day) before 9:30 New York time, and the number of trading-day runs outside session hours."
 answer_check = "calc:calendar_replay"

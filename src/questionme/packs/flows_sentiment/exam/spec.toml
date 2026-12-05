@@ -5,15 +5,15 @@ items_per_run = 10
 [[family]]
 id = "FS-EX-01"
 judgement = "Size volatility-target selling after a volatility jump."
-setup = "Generated assets under volatility-target management, target, realised volatility before and after, and daily volume."
-randomized = ["assets", "target", "volatilities", "volume"]
+setup = "Generated assets under volatility-target management, target, leverage cap, realised volatility before and after, and daily volume; in about half the items the leverage cap sets exposure before the jump."
+randomized = ["assets", "target", "leverage cap", "volatilities", "volume"]
 correct_answer = "The change in exposure and its size in days of volume."
 answer_check = "calc:vol_target_flow"
 
 [[family]]
 id = "FS-EX-02"
 judgement = "Size a fixed-weight fund's period-end rebalance."
-setup = "A generated fund with a target stock weight, a rebalancing band and returns since the last rebalance."
+setup = "A generated fund with its assets at the last rebalance, a target stock weight, a rebalancing band in percentage points and returns since that rebalance."
 randomized = ["assets", "weights", "returns", "band"]
 correct_answer = "The drifted weight, whether it rebalances and the stock flow."
 answer_check = "calc:rebalance_flow"
@@ -31,7 +31,7 @@ id = "FS-EX-04"
 judgement = "Check a claim that buybacks will support the stock next week."
 setup = "Generated quarter end, earnings date, check date, blackout policy and whether a pre-set plan exists."
 randomized = ["dates", "policy", "plan"]
-correct_answer = "Whether the date is in the blackout, whether discretionary buying is paused, and the days until the window reopens."
+correct_answer = "Whether the date is in the blackout, whether the company's buybacks stop altogether (no discretionary and no 10b5-1 plan buying), and, inside the blackout, the days until the window reopens."
 answer_check = "calc:buyback_blackout"
 planted_flaw = true
 

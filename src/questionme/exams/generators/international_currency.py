@@ -69,7 +69,16 @@ def hedge_cost(ctx: GenContext) -> ItemDraft:
         ),
         data=inputs,
         answers=[
-            number("forward", out["forward"], rel_tol=0.0005, describe="home per foreign"),
+            # Tight enough that compounding the rates, or the linear shortcut spot x (1 +
+            # (home - foreign) x tenor), usually misses below a year: the prompt says simple
+            # rates. A forward quoted to a few decimals of a small spot would miss too, so
+            # the key asks for six significant figures.
+            number(
+                "forward",
+                out["forward"],
+                rel_tol=0.0001,
+                describe="home per foreign, to 6 significant figures",
+            ),
             number(
                 "hedge_return_annualized",
                 out["hedge_return_annualized"],

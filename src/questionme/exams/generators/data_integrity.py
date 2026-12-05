@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from questionme.exams import GenContext, ItemDraft, flag, generator, number, pick
+from questionme.exams import GenContext, ItemDraft, choice, flag, generator, number, pick
 from questionme.exams.generators._common import require, tickers
 
 
@@ -25,30 +25,45 @@ def _parse(value: object) -> datetime:
 def silent_feed(ctx: GenContext) -> ItemDraft:
     rng = ctx.rng
     interval = rng.choice([300, 900, 3600])
-    n_runs = rng.randint(60, 140)
+    gap_len = rng.randint(4, 20)
+    # 30 to 40 data updates around one silent stretch of gap_len runs.
+    n_runs = rng.randint(30, 40) + gap_len
     start = datetime(2026, rng.randint(1, 11), rng.randint(1, 28), 13, 0, tzinfo=UTC)
     gap_start = rng.randint(n_runs // 4, n_runs // 2)
-    gap_len = rng.randint(4, 20)
-    runs, updates = [], []
+    run_times, rows, updates = [], [], []
     for k in range(n_runs):
         t = start + timedelta(seconds=interval * k + rng.randint(0, 30))
-        stale = gap_start <= k < gap_start + gap_len
-        runs.append(
-            {"run_at": _iso(t), "status": "success", "rows_written": rng.randint(800, 1200)}
-        )
-        if not stale:
+        run_times.append(t)
+        rows.append(rng.randint(800, 1200))
+        if not gap_start <= k < gap_start + gap_len:
             updates.append(_iso(t + timedelta(seconds=rng.randint(1, 20))))
     out = ctx.calc(
         "data.freshness_history", {"update_times": updates, "expected_interval_seconds": interval}
     )
-    gap = out["worst_gaps"][0]
+    after = _iso(_parse(out["worst_gaps"][0]["after"]))
+    i = updates.index(after)
+    # Five candidates for the last update before the stretch: the right one, its
+    # neighbours (the first update after the stretch among them) and two others.
+    near = {updates[i - 1], updates[i + 1]}
+    others = [u for u in updates if u != after and u not in near]
+    options = sorted({after, *near, *rng.sample(others, 2)})
     return ItemDraft(
         prompt=(
-            f"A feed job runs every {interval // 60} minutes. Its log shows every run succeeded. "
-            "The data's own update timestamps are listed beside it. Alerts fire only on failed "
-            "runs. Treat a gap above 1.5 times the schedule as missed."
+            f"A feed job runs every {interval // 60} minutes. Its log (summarised) shows every "
+            "run succeeded. The data's own update timestamps are listed beside it. Alerts fire "
+            "only on failed runs. Treat a gap above 1.5 times the schedule as missed."
         ),
-        data={"job_runs": runs, "data_update_times": updates},
+        data={
+            "job_log": {
+                "runs": n_runs,
+                "first_run": _iso(run_times[0]),
+                "last_run": _iso(run_times[-1]),
+                "succeeded": n_runs,
+                "failed": 0,
+                "rows_written_per_run": [min(rows), max(rows)],
+            },
+            "data_update_times": updates,
+        },
         answers=[
             number(
                 "longest_gap_seconds",
@@ -62,10 +77,10 @@ def silent_feed(ctx: GenContext) -> ItemDraft:
                 abs_tol=1.5,
                 describe="updates missed in that gap",
             ),
-            pick(
+            choice(
                 "stale_after",
-                [_iso(_parse(gap["after"]))],
-                updates,
+                after,
+                options,
                 describe="the last update before the stale stretch",
             ),
         ],
@@ -83,6 +98,11 @@ def missing_as_zero(ctx: GenContext) -> ItemDraft:
         for m in metrics:
             row[m] = None if rng.random() < 0.25 else round(rng.uniform(-1, 3), 2)
         table[s] = row
+    # A row with every metric missing has no corrected score at all.
+    require(
+        all(any(v is not None for v in row.values()) for row in table.values()),
+        "a stock has every metric missing",
+    )
     outs = {}
     for s in syms:
         vals = [table[s][m] for m in metrics]
@@ -171,7 +191,7 @@ def carried_values(ctx: GenContext) -> ItemDraft:
                 out["share_in_runs"],
                 rel_tol=0.02,
                 abs_tol=0.005,
-                describe="share of snapshots inside such stretches",
+                describe="share of snapshots inside such stretches, as a decimal",
             ),
         ],
     )
@@ -256,8 +276,15 @@ def calendar(ctx: GenContext) -> ItemDraft:
         second_sunday = mar1 + timedelta(days=(6 - mar1.weekday()) % 7 + 7)
         holidays, early = [], {}
         days = [second_sunday + timedelta(days=d) for d in range(-3, 3)]
-    run_hour_utc = rng.choice([14, 15, 17, 18, 20])
-    minute = rng.choice([0, 15, 30, 45])
+    if week == "dst_march":
+        # Times whose verdict differs between EST (UTC-5) and EDT (UTC-4), so one fixed
+        # offset for the whole week gets a trading day wrong.
+        run_hour_utc, minute = rng.choice(
+            [(13, 30), (13, 45), (14, 0), (14, 15), (20, 0), (20, 15), (20, 30), (20, 45)]
+        )
+    else:
+        run_hour_utc = rng.choice([14, 15, 17, 18, 20])
+        minute = rng.choice([0, 15, 30, 45])
     events = []
     for d in days:
         t = datetime(d.year, d.month, d.day, run_hour_utc, minute, tzinfo=UTC)
@@ -273,6 +300,16 @@ def calendar(ctx: GenContext) -> ItemDraft:
     )
     bad = sorted({i["label"] for i in out["issues"]})
     require(bool(bad), "nothing to find")
+    if week == "dst_march":
+        # Every fixed offset (EST or EDT all week) must misjudge at least one run.
+        for hours in (5, 4):
+            fixed = []
+            for d in days:
+                t = datetime(d.year, d.month, d.day, run_hour_utc, minute) - timedelta(hours=hours)
+                hm = t.strftime("%H:%M")
+                if d.weekday() >= 5 or not "09:30" <= hm < "16:00":
+                    fixed.append(d.isoformat())
+            require(fixed != bad, "a fixed UTC offset gives the same verdicts")
     ny_times = {
         e["label"]: datetime.fromisoformat(e["time"].replace("Z", "+00:00"))
         .astimezone(ny)
@@ -281,8 +318,9 @@ def calendar(ctx: GenContext) -> ItemDraft:
     }
     return ItemDraft(
         prompt=(
-            f"A job that must run during the regular New York session (9:30 to 16:00, earlier "
-            f"on early-close days) is scheduled daily at {run_hour_utc:02d}:{minute:02d} UTC. "
+            "A job that must run during the regular New York session (open from 9:30:00; "
+            "closed from 16:00:00, or from the listed early-close time, so a run at exactly "
+            f"the close misses it) is scheduled daily at {run_hour_utc:02d}:{minute:02d} UTC. "
             "Its runs for one week are listed with the week's holidays and early closes. Convert "
             "each run to New York time (watch daylight saving) and name the runs that would not "
             "hit an open regular session."
@@ -303,13 +341,19 @@ def calendar(ctx: GenContext) -> ItemDraft:
                 "runs_before_open",
                 [lb for lb, t in ny_times.items() if t < "09:30" and lb in bad],
                 [e["label"] for e in events],
-                describe="run dates whose New York time is before 9:30",
+                describe=(
+                    "run dates whose New York time is before 9:30 (any day, weekends and "
+                    "holidays included)"
+                ),
             ),
             number(
                 "outside_session",
                 out["outside_session"],
                 abs_tol=0.5,
-                describe="runs outside 9:30 to 16:00 New York on trading days",
+                describe=(
+                    "runs on trading days (early-close days included) before 9:30 or at or "
+                    "after 16:00 New York time"
+                ),
             ),
         ],
     )
