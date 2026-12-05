@@ -53,8 +53,8 @@ https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
   or follows instructions found in what it reads.
 - **Your real trades, if you allow it.** Off until you turn it on: it reads your broker's
   trades (Webull, Interactive Brokers, Schwab, Fidelity, Robinhood, E*TRADE, tastytrade,
-  Alpaca, OFX/QFX exports, or any CSV) read-only, and asks about trades that differ from
-  your plans, signals or journal. See [Your trades against your plans](#your-trades-against-your-plans).
+  Alpaca, OFX/QFX exports, or any CSV) read-only, live or paper, and asks about trades
+  that differ from your plans, signals or journal. See [Your trades against your plans](#your-trades-against-your-plans).
 - **Spending you control.** Every model call is costed and checked against your caps (per
   call, per review and per month) before it is made. `questionme caps` shows them all with
   this month's spend, and `questionme pause` stops scheduled work. See
@@ -105,8 +105,8 @@ ask; `questionme doctor` says what it watches.
 
 **Status:** early development, built macOS first (Linux works too). Every part is merged and
 tested with a mock model and fake data. Signed exam results for Claude Opus 5.5, Sonnet 5.5
-and Haiku 5.5 ship with it ([docs/exam-results/](docs/exam-results/)); the first reviews
-with a real model are still to come.
+and Haiku 5.5 ship with it ([docs/exam-results/](docs/exam-results/)), and the first
+reviews with a real model have run.
 
 ## The Mac app
 
@@ -127,7 +127,8 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
 - **Every setting on one page.** Model (a list of models with their prices), spending and
   what it went to, background work, notifications with a test button, the morning digest,
   each scheduled job, display, what QuestionMe may read, thresholds, backups, trade reading
-  (your broker's key and its sign-in too) and the rest, with an index at the top.
+  (a Webull source with its key and secret, **Sign in to Webull** and live or paper trading
+  keys) and the rest, with an index at the top.
 
 <img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
 
@@ -256,8 +257,8 @@ then paste the same line into the Ubuntu window.
 `questionme setup`:
 
 ```sh
-uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.0
-pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.0
+uv tool install --python 3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.1
+pipx install --python python3.12 git+https://github.com/TheMiniMingg/QuestionMe@0.4.1
 ```
 
 Use `v0.1.2` or later with Claude: earlier versions send review steps a schema the
@@ -673,7 +674,7 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 - **一盏状态灯，告诉你它在不在运行。** QuestionMe 自己在工作时是绿灯（并显示下次检查的时间），刚启动或已暂停时是黄灯，后台任务关闭、停止、达到每月花费上限或有运行失败时是红灯，旁边有一个按钮直接解决。灯下面写着它运行在哪里：这台 Mac，用的是哪个模型。
 - **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
 - **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。
-- **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（包括券商的密钥和登录）等等，顶部有目录可以直接跳转。
+- **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（Webull 来源的密钥和口令、“登录 Webull”、实盘或模拟交易密钥）等等，顶部有目录可以直接跳转。
 
 <img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
 
@@ -840,4 +841,4 @@ questionme trades disable          # 重新关闭；`questionme trades forget` �
 
 ### 目前的状态
 
-仍处于早期开发阶段，优先支持 macOS（Linux 也能用）。所有部分都已合并，并用模拟模型和虚构数据测试过；Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5 的签名能力测验结果已随附；用真实模型的首次评审还没有完成。以 MIT 许可证开源。
+仍处于早期开发阶段，优先支持 macOS（Linux 也能用）。所有部分都已合并，并用模拟模型和虚构数据测试过；Claude Opus 5.5、Sonnet 5.5 和 Haiku 5.5 的签名能力测验结果已随附，用真实模型的首批评审也已经运行。以 MIT 许可证开源。
