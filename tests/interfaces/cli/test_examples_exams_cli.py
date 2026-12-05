@@ -313,3 +313,31 @@ def test_sigterm_stops_an_exam_run_like_ctrl_c(tmp_path) -> None:
     assert seen == [str(os.getpid())]
     assert not (tmp_path / "exams.pid").exists()
     assert signal.getsignal(signal.SIGTERM) is not None
+
+
+def test_a_stopped_run_says_so_and_counts_what_it_spent(monkeypatch) -> None:
+    """Audit of the M7 fix: a run stopped part way (`exams stop`, Ctrl+C) ends with the
+    stopped line, exit 130, and the spend of the calls it made (not $0.00)."""
+    from decimal import Decimal
+
+    from questionme.config.paths import data_dir
+    from questionme.exams.running import exams_running
+    from questionme.interfaces.cli.commands import exams as exams_cmd
+
+    seen: list[object] = []
+
+    def stopped_part_way(store, client, *args, **kwargs) -> None:
+        seen.append(client.ledger)
+        # The calls made before the stop cost something (the mock model is free).
+        client.ledger.recorded_since = lambda since: Decimal("1.25")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(exams_cmd, "_take_each", stopped_part_way)
+    use_mock_model()
+    ran = invoke("exams", "run", "own_process", "--items", "2", "--seed", "7", "--yes")
+    assert ran.exit_code == 130, ran.output
+    assert "Stopped. Exams that finished keep their results" in ran.output
+    assert "Spent $1.25" in ran.output
+    assert seen  # the run reached the exams before it was stopped
+    assert not exams_running(data_dir())
+    assert not (data_dir() / "exams.pid").exists()

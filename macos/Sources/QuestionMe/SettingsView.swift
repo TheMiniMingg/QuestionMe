@@ -248,6 +248,8 @@ struct ModelSection: View {
             .confirmationDialog(model.examsQuestion, isPresented: $confirmExams) {
                 Button(tr("Take the exams")) { model.startExams() }
                 Button(tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(tr("A one-time cost: each model takes them once, and a pass never expires. Your spend limits apply."))
             }
         } header: {
             PartHeader(tr("Model and key"), AppModel.SettingsPart.model.rawValue)

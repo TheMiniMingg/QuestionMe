@@ -132,6 +132,11 @@ jobs:
           build/QuestionMe.app/Contents/MacOS/QuestionMe --snapshots "$RUNNER_TEMP/screens"
           ls -l "$RUNNER_TEMP/screens"
           test "$(ls "$RUNNER_TEMP/screens" | wc -l)" -ge 20
+      - name: TEMPORARY (audit) print some pictures into the log
+        run: |
+          for f in en-window-new zh-window-new en-add-sheet-new en-watch-options zh-watch-options en-lights en-installing en-failure; do
+            echo "=====BEGIN $f"; base64 -i "$RUNNER_TEMP/screens/$f.png"; echo "=====END $f"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: QuestionMe-dmg

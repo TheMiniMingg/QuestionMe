@@ -111,6 +111,14 @@ final class InstallerTests: XCTestCase {
         XCTAssertEqual(Installer.step(in: ["questionme-install: adding back /x"]), .addOns)
         XCTAssertEqual(Installer.step(in: ["questionme-install: installed: questionme 0.4.0"]), .installed)
         XCTAssertEqual(Installer.step(in: ["questionme-install: error: no network"]), .failed)
+        // The setup and PATH notes after the install never take it back to "Installing".
+        XCTAssertEqual(Installer.step(in: [
+            "questionme-install: installing questionme 0.4.0",
+            "questionme-install: installed: questionme 0.4.0",
+            "questionme-install: skipping setup. Run `questionme setup` when you are ready.",
+            "questionme-install: open a new terminal to use `questionme` (it is in /x).",
+        ]), .installed)
+        XCTAssertEqual(Installer.step(in: ["questionme-install: could not look up the latest release, so installing from main"]), .installing)
     }
 
     func testReadsTheVersionFromTheBanner() {

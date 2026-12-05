@@ -461,12 +461,13 @@ def _running_pid(base: Path) -> int | None:
         return None
     try:
         command = subprocess.run(  # noqa: S603 - a fixed program and a number
-            ["/bin/ps", "-p", str(pid), "-o", "command="],
+            ["/bin/ps", "-ww", "-p", str(pid), "-o", "command="],
             capture_output=True, text=True, timeout=5, check=False,
         ).stdout  # fmt: skip
     except (OSError, subprocess.SubprocessError):
         return None
-    return pid if "questionme" in command.lower() else None
+    command = command.lower()
+    return pid if "questionme" in command and "exams" in command else None
 
 
 @app.command("stop")
@@ -553,12 +554,6 @@ def _take(
     outcome: _Outcome,
 ) -> None:
     """``choice`` takes ``packs``; each result is saved as it finishes."""
-    import asyncio
-
-    from questionme.exams.framework import NO_ANSWER
-    from questionme.exams.published import exam_rows, settings_endpoint
-    from questionme.exams.runner import ExamRunAborted, run_exam
-    from questionme.exams.standing import standing
     from questionme.models.registry import build_client
     from questionme.schemas import utcnow
     from questionme.store import Store
@@ -566,50 +561,79 @@ def _take(
     with Store.open() as store:
         client = build_client(store, settings, secret_store, providers={choice.provider: inner})
         started = utcnow()
-        for p in packs:
-            gated = _GatedProvider(client, choice.provider, inner)
-            pack_started = utcnow()
-            try:
-                done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
-            except ExamRunAborted as exc:
-                outcome.failed += 1
-                spent = client.ledger.recorded_since(pack_started)
-                typer.echo(
-                    f"  {p.id:<24} "
-                    + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
-                    err=True,
-                )
-                continue
-            result = done.result.model_copy(
-                update={
-                    "cost_record_ids": gated.cost_record_ids,
-                    "endpoint": settings_endpoint(settings, choice.provider.value),
-                }
+        try:
+            _take_each(
+                store, client, settings, choice, inner, packs, exams, items, run_seed, outcome
             )
-            store.exam_results.add(result)
-            outcome.answered.add((choice.model, result.model))
+        finally:
+            # Also when stopped part way (`exams stop`, Ctrl+C): the calls made are paid for.
+            outcome.spent += client.ledger.recorded_since(started)
+
+
+def _take_each(
+    store: Any,
+    client: Any,
+    settings: Any,
+    choice: Any,
+    inner: Any,
+    packs: list[Any],
+    exams: Any,
+    items: int | None,
+    run_seed: int,
+    outcome: _Outcome,
+) -> None:
+    """The exams of :func:`_take`, one by one."""
+    import asyncio
+
+    from questionme.exams.framework import NO_ANSWER
+    from questionme.exams.published import exam_rows, settings_endpoint
+    from questionme.exams.runner import ExamRunAborted, run_exam
+    from questionme.exams.standing import standing
+    from questionme.schemas import utcnow
+
+    for p in packs:
+        gated = _GatedProvider(client, choice.provider, inner)
+        pack_started = utcnow()
+        try:
+            done = asyncio.run(run_exam(p.exam(), gated, choice.model, seed=run_seed, n=items))
+        except ExamRunAborted as exc:
+            outcome.failed += 1
             spent = client.ledger.recorded_since(pack_started)
-            now = standing(
-                exam_rows(store, choice.provider.value, settings, domain=p.domain),
-                p.domain,
-                choice.model,
-                exam=exams.get(p.domain),
-            )
             typer.echo(
                 f"  {p.id:<24} "
-                + tr(
-                    "{result}. Cost {cost}. {topic}",
-                    result=_result_line(result),
-                    cost=f"${spent:.2f}",
-                    topic=_topic_line(now),
-                )
+                + tr("stopped: {error}. Cost {cost}", error=exc, cost=f"${spent:.2f}"),
+                err=True,
             )
-            lost = sum(g.detail == NO_ANSWER for g in done.grades)
-            outcome.unreadable += lost
-            outcome.asked += len(done.grades)
-            if lost:
-                typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
-        outcome.spent += client.ledger.recorded_since(started)
+            continue
+        result = done.result.model_copy(
+            update={
+                "cost_record_ids": gated.cost_record_ids,
+                "endpoint": settings_endpoint(settings, choice.provider.value),
+            }
+        )
+        store.exam_results.add(result)
+        outcome.answered.add((choice.model, result.model))
+        spent = client.ledger.recorded_since(pack_started)
+        now = standing(
+            exam_rows(store, choice.provider.value, settings, domain=p.domain),
+            p.domain,
+            choice.model,
+            exam=exams.get(p.domain),
+        )
+        typer.echo(
+            f"  {p.id:<24} "
+            + tr(
+                "{result}. Cost {cost}. {topic}",
+                result=_result_line(result),
+                cost=f"${spent:.2f}",
+                topic=_topic_line(now),
+            )
+        )
+        lost = sum(g.detail == NO_ANSWER for g in done.grades)
+        outcome.unreadable += lost
+        outcome.asked += len(done.grades)
+        if lost:
+            typer.echo(f"  {'':<24} " + tr("{count} answer(s) could not be read", count=lost))
 
 
 def _builtin_exams() -> dict[Any, Any]:

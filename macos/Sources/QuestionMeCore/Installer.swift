@@ -109,7 +109,8 @@ public enum Installer {
             if what.contains("add back") || what.hasPrefix("adding back") { return .addOns }
             if what.hasPrefix("installing uv") { return .installingUV }
             if what.hasPrefix("using uv") { return .usingUV }
-            return .installing
+            if what.hasPrefix("installing") || what.contains("from main") { return .installing }
+            // Setup and PATH notes come after the install itself: look further back.
         }
         return nil
     }
