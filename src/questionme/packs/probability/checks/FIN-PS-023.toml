@@ -19,6 +19,7 @@ description = "Observations beyond the estimated quantile in the data used."
 [[context_needed]]
 fact = "tail_estimate_ci_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Upper end of a bootstrap 90% interval for the tail estimate divided by the point estimate."
 

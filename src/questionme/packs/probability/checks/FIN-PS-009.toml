@@ -13,18 +13,21 @@ target_tags = ["track_record", "report", "engine", "research", "dashboard"]
 [[context_needed]]
 fact = "mean_value"
 type = "float"
+unit = "number"
 source = "tool"
 description = "The reported average, recomputed in the sandbox from the underlying rows."
 
 [[context_needed]]
 fact = "median_value"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Median of the same rows."
 
 [[context_needed]]
 fact = "top_share_of_total"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "The single largest observation divided by the total of all of them, as the contribution breakdown computes it: 0 to 1 when every observation is a gain, above 1 when the rest net to a loss."
 

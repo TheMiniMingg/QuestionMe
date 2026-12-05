@@ -19,6 +19,7 @@ description = "Whether the hedge instrument differs from the exposure's underlyi
 [[context_needed]]
 fact = "return_correlation"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Correlation of returns between the exposure and the hedge over the hedge horizon, computed in the sandbox."
 

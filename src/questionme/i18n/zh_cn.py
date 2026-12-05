@@ -1919,6 +1919,11 @@ MESSAGES: dict[str, str] = {
     "{count} concern(s) it found have no question because writing one failed: {concerns}": (
         "发现的 {count} 个疑点因为撰写问题失败，没有对应的问题：{concerns}"
     ),
+    "{count} concern(s) it found have no question because the question showed numbers no "
+    "calculation or source gave: {concerns}": (
+        "发现的 {count} 个疑点没有对应的问题，因为问题中的数字不是来自任何计算或来源：{concerns}"
+    ),
+    "the numbers check refused the question's wording": "数字核对拒绝了问题的措辞",
     "some concerns were judged without the investigation or check they needed": (
         "部分疑点没有经过所需的调查或检查就做了判断"
     ),
@@ -2047,6 +2052,7 @@ MESSAGES: dict[str, str] = {
     " Skipped until this model passes their exam: {domains}.": (
         "在这个模型通过相应能力测验之前跳过：{domains}。"
     ),
+    " Looked at, but no check applied: {domains}.": "看过，但没有适用的检查项：{domains}。",
     "This model may ask only about topics whose exam it has passed. `questionme exams` shows "
     "where each stands (setup may still be running them); `questionme exams run` takes them.": (
         "这个模型只能就已通过能力测验的领域提问。`questionme exams` 显示各领域的进度"
@@ -3952,7 +3958,7 @@ MESSAGES: dict[str, str] = {
     "Words that point to it": "相关的关键词",
     "Topics": "领域",
     "Kinds of question": "问题类型",
-    "Shown at least as": "至少按此严重程度显示",
+    "Raised one step, up to": "提高一级，最高到",
     "Runs as": "运行方式",
     "Program": "程序",
     "Program arguments": "程序参数",

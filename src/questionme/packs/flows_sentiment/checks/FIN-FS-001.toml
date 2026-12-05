@@ -13,12 +13,14 @@ target_tags = ["position", "risk", "flow"]
 [[context_needed]]
 fact = "recent_to_longrun_vol"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Recent realised volatility over its long-run level (the level vol-targeting funds were sized on)."
 
 [[context_needed]]
 fact = "days_of_volume"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Estimated volatility-target selling in days of the asset's average volume."
 

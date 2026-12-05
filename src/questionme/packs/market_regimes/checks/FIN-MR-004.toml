@@ -19,6 +19,7 @@ description = "'normal' if the plan uses average volume and spreads, 'stressed' 
 [[context_needed]]
 fact = "days_to_exit_stressed"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Days to exit at a set share of volume when volume and spreads are at their stressed levels."
 

@@ -9,6 +9,12 @@ weak key. Two keys are used instead:
 * a **similarity** score: the overlap of content words (Jaccard) between question texts, or
   between the hypotheses they ask about when the hypotheses are of the same kind.
 
+A target can stand for many things over time: one stock's Top Picks is reviewed again for
+each new trade. Such a review names its **instance** (``Review.instance``, a trade id, a
+pick, a set of events). The keys stay the same across instances, so the same check for a
+new trade matches the question asked for the last one; memory (``hooks.py``) then asks it
+again only when the check's answer changed.
+
 Everything here is deterministic and cheap, so dedup works the same in tests (mock
 provider) and in real runs.
 """
@@ -17,9 +23,14 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from questionme.i18n import CJK
 from questionme.schemas import Hypothesis, Question, QuestionKind
+
+if TYPE_CHECKING:
+    from questionme.store import Store
 
 #: Two questions with this much content-word overlap are treated as the same question.
 SAME_QUESTION = 0.6
@@ -126,3 +137,18 @@ def question_similarity(
     if a_hyp.kind is not b_hyp.kind:
         return 0.0
     return (text_similarity(a_hyp.statement, b_hyp.statement) + text) / 2
+
+
+def review_instances(store: Store) -> Callable[[str | None], str | None]:
+    """Each review's ``instance`` by review id, each review read once."""
+    cache: dict[str, str | None] = {}
+
+    def instance_of(review_id: str | None) -> str | None:
+        if review_id is None:
+            return None
+        if review_id not in cache:
+            review = store.reviews.get(review_id)
+            cache[review_id] = review.instance if review is not None else None
+        return cache[review_id]
+
+    return instance_of

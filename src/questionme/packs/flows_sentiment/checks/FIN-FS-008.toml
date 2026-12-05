@@ -25,6 +25,7 @@ description = "Whether the thesis or rule reads the move as information about th
 [[context_needed]]
 fact = "flow_share_of_volume"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Estimated mechanical flow over that day's volume."
 

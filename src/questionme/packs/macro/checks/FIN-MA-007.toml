@@ -13,6 +13,7 @@ target_tags = ["macro", "inflation", "signal"]
 [[context_needed]]
 fact = "base_effect_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the change in the year-over-year rate explained by the month dropping out of the 12-month window."
 

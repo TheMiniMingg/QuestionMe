@@ -13,12 +13,14 @@ target_tags = ["valuation", "position", "research"]
 [[context_needed]]
 fact = "implied_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Constant growth the price (or target) implies over the forecast years."
 
 [[context_needed]]
 fact = "historical_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "The company's own cash-flow or revenue growth over a comparable past period."
 

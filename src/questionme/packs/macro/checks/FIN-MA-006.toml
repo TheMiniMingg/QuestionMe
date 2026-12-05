@@ -25,6 +25,7 @@ description = "Whether the view is compared with the path implied by futures or 
 [[context_needed]]
 fact = "view_vs_market_bp"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "The view's expected policy rate at the relevant meeting minus the market-implied rate, in basis points."
 

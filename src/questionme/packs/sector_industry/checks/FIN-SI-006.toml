@@ -13,6 +13,7 @@ target_tags = ["valuation", "research"]
 [[context_needed]]
 fact = "mean_overlap"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Average share of the company's revenue mix each peer shares."
 

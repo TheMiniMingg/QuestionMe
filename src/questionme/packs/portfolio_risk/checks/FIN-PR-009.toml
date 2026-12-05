@@ -13,6 +13,7 @@ target_tags = ["portfolio", "liquidity", "options", "trade"]
 [[context_needed]]
 fact = "max_days_to_exit"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Days to exit the least liquid position trading at 10% of average daily volume."
 

@@ -13,12 +13,14 @@ target_tags = ["equity", "policy", "fundamentals"]
 [[context_needed]]
 fact = "affected_import_share_of_cogs"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of cost of goods sold that comes from imports the tariff covers."
 
 [[context_needed]]
 fact = "tariff_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Tariff rate on those imports, as a fraction."
 

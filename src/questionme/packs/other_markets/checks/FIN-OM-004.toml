@@ -13,12 +13,14 @@ target_tags = ["decision", "position", "pricing"]
 [[context_needed]]
 fact = "annualized_return"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected return after fees, annualised over the time to resolution."
 
 [[context_needed]]
 fact = "cash_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Annual rate on cash over the same period."
 

@@ -13,12 +13,14 @@ target_tags = ["process", "trades", "account"]
 [[context_needed]]
 fact = "turnover_change_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Trades in the recent half of the record divided by trades in the earlier half."
 
 [[context_needed]]
 fact = "cost_share_of_gross"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Commissions, fees and spread paid as a share of gross trading profit."
 

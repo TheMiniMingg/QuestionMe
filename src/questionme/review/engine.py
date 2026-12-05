@@ -207,6 +207,7 @@ def build_engine(
             store,
             facts_for=lambda hid: pack_eval.facts.get(hid),
             reopen_rule_for=_reopen_rule(index),
+            shown_facts_for=_shown_facts(index),
             allowed=allowed,
         )
         if config.memory
@@ -518,6 +519,21 @@ def _review_packs(settings: Settings, installed: Sequence[Pack] | None = None) -
     except ImportError:  # pragma: no cover - packs always ship today
         return _optional_packs(settings.thresholds)
     return list(review_packs(settings, installed=installed))  # type: ignore[arg-type]
+
+
+def _shown_facts(index: PackIndex) -> Callable[[str], tuple[str, ...]]:
+    """The facts a check's finding and question show: its answer to the user."""
+    from questionme.packs.loader import PLACEHOLDER
+
+    def shown(check_id: str) -> tuple[str, ...]:
+        found = index.check(check_id)
+        if found is None:
+            return ()
+        check = found[1]
+        text = f"{getattr(check, 'finding_pattern', '')} {getattr(check, 'question_pattern', '')}"
+        return tuple(dict.fromkeys(PLACEHOLDER.findall(text)))
+
+    return shown
 
 
 def _reopen_rule(index: PackIndex) -> Callable[[str], ReopenCheck | None]:

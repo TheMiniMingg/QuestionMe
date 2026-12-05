@@ -13,6 +13,7 @@ target_tags = ["data", "signal", "trade"]
 [[context_needed]]
 fact = "premium"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Receipt price over ordinary price x shares per receipt x exchange rate, minus one."
 

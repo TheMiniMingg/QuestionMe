@@ -13,18 +13,21 @@ target_tags = ["strategy", "signal", "trade", "backtest"]
 [[context_needed]]
 fact = "coint_pvalue_recent"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Cointegration test p-value on the most recent window (the last third of the sample, or the last year)."
 
 [[context_needed]]
 fact = "half_life_days"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Half-life of mean reversion from an AR(1) fit to the spread, in trading days."
 
 [[context_needed]]
 fact = "max_holding_days"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Longest holding period or time stop the rule allows, read from its settings."
 

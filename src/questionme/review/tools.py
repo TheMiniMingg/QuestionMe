@@ -228,8 +228,9 @@ class ToolBox:
                         "Only when no tested calculation fits: a short Python calculation you "
                         "write. Define compute(inputs) returning a dict of named numbers; "
                         "inputs is the JSON you pass. May import math, statistics, numpy, "
-                        "scipy, pandas and statsmodels; no files, network or other modules. "
-                        "Runs isolated; results are labelled model-written."
+                        "scipy, pandas and statsmodels; no files, network or other modules, "
+                        "and no reading the clock (pass dates in inputs). Random draws are "
+                        "seeded. Runs isolated; results are labelled model-written."
                     ),
                 )
             )

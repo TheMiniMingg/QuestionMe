@@ -198,7 +198,7 @@ def test_a_triggered_check_keeps_its_finding_when_the_self_answer_check_says_yes
         assert all(hyp.id not in p for p in provider.prompts("self_answer"))
 
 
-def test_priorities_reach_the_model_and_set_the_severity_floor() -> None:
+def test_priorities_reach_the_model_and_raise_severity_one_step() -> None:
     from questionme.config.priorities import Priority
 
     data = Priority(
@@ -217,23 +217,24 @@ def test_priorities_reach_the_model_and_set_the_severity_floor() -> None:
             prompts = provider.prompts(purpose)
             assert prompts, purpose
             assert all("The user's priorities" in p for p in prompts), purpose
-            assert all("- Data (at least critical)" in p for p in prompts), purpose
+            assert all("- Data (up to high)" in p for p in prompts), purpose
 
         questions = [store.questions.require(i) for i in review.question_ids]
         touching = [q for q in questions if Domain.DATA_SYSTEMS_INTEGRITY in q.domains]
         assert touching
         for q in touching:
-            assert q.severity is Severity.CRITICAL
+            # Already high on its own merits: one step never reaches critical.
+            assert q.severity is Severity.HIGH
             assert q.priorities == ["Data"]
         for q in questions:
             if q not in touching:
                 assert q.priorities == []
 
-        # Hypotheses touching the priority are investigated at its severity.
+        # Hypotheses touching the priority are raised one step at most, never to critical.
         hyps = store.hypotheses.find(review_id=review.id)
         data_hyps = [h for h in hyps if Domain.DATA_SYSTEMS_INTEGRITY in h.domains]
         assert data_hyps
-        assert all(h.stake_severity is Severity.CRITICAL for h in data_hyps)
+        assert all(h.stake_severity is Severity.HIGH for h in data_hyps)
 
 
 def test_a_vague_question_is_rewritten_before_it_reaches_the_user() -> None:

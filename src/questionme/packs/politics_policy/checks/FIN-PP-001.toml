@@ -13,6 +13,7 @@ target_tags = ["equity", "policy", "fundamentals", "risk"]
 [[context_needed]]
 fact = "policy_exposed_revenue_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of revenue in segments, products or regions the policy would hit, from filings."
 

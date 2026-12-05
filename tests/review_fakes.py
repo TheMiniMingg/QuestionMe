@@ -253,6 +253,7 @@ class FakeFact:
     type: str
     description: str
     source: str = "tool"
+    unit: str | None = None
 
 
 @dataclass(frozen=True)

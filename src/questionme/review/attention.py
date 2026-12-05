@@ -120,10 +120,14 @@ def coverage(
             and d not in not_inspected
         ):
             not_inspected.append(d)
-    checked_clear = [d for d in ctx.domains if d not in questioned and d not in not_inspected]
+    # A domain no concern was even proposed for was looked at but nothing in it was tested:
+    # "checked, nothing material" would claim checks that never ran.
+    proposed = {d for h in ctx.hypotheses for d in h.domains}
+    rest = [d for d in ctx.domains if d not in questioned and d not in not_inspected]
     return Coverage(
         questioned=questioned,
-        checked_clear=checked_clear,
+        checked_clear=[d for d in rest if d in proposed],
+        nothing_to_check=[d for d in rest if d not in proposed],
         not_inspected=not_inspected,
         not_examined=[d for d in not_inspected if d in ctx.skipped_domains],
         left_out=[d for d in ctx.left_out if d not in questioned],
@@ -143,6 +147,10 @@ def coverage_line(cov: Coverage) -> str:
         clear=names(cov.checked_clear),
         missing=names(cov.not_inspected),
     )
+    if cov.nothing_to_check:
+        line += tr(
+            " Looked at, but no check applied: {domains}.", domains=names(cov.nothing_to_check)
+        )
     if cov.not_examined:
         line += tr(
             " Skipped until this model passes their exam: {domains}.",

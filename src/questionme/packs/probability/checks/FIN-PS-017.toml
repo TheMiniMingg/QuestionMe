@@ -13,6 +13,7 @@ target_tags = ["model", "forecast", "decision", "research"]
 [[context_needed]]
 fact = "prior_share_of_posterior"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the posterior's precision (weight) that comes from the prior rather than the data."
 

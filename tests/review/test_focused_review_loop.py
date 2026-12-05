@@ -415,7 +415,7 @@ def test_a_count_from_a_cited_tested_calculation_may_be_named() -> None:
     assert not screen(ctx, [plain], calc_numbers=lambda refs: numbers).accepted
 
 
-def test_a_rewrite_that_names_a_priority_is_raised_to_it() -> None:
+def test_a_rewrite_that_names_a_priority_is_raised_one_step() -> None:
     ctx, h = make_ctx()
     ctx.hypotheses = [h.model_copy(update={"stake_severity": Severity.MEDIUM})]
     sharpener = _Sharpener("Do the sector-growth and iv-rule grade models change trade sizing?")
@@ -423,7 +423,37 @@ def test_a_rewrite_that_names_a_priority_is_raised_to_it() -> None:
     cand = q(ctx, h, text=VAGUE, severity=Severity.MEDIUM)
     result = screen(ctx, [cand], sharpener=sharpener, priorities=[data])
     [kept] = result.accepted
-    assert kept.severity is Severity.CRITICAL
+    assert kept.severity is Severity.HIGH
+    assert kept.priorities == ["Trades"]
+
+
+def test_screening_twice_never_raises_a_question_two_steps() -> None:
+    """The first look names one priority and raises the question; the rewrite names
+    another. Still one step in all (the user's rule, 2026-12-05)."""
+    ctx, h = make_ctx()
+    ctx.hypotheses = [h.model_copy(update={"stake_severity": Severity.LOW})]
+    sharpener = _Sharpener("Do the sector-growth and iv-rule grade models change trade sizing?")
+    fills = Priority(name="Fills", keywords=["fills", "grade"], min_severity=Severity.HIGH)
+    trades = Priority(name="Trades", keywords=["trade"], min_severity=Severity.HIGH)
+    cand = q(ctx, h, text=VAGUE + " Which fills?", severity=Severity.LOW)
+    result = screen(ctx, [cand], sharpener=sharpener, priorities=[fills, trades])
+    [kept] = result.accepted
+    assert kept.severity is Severity.MEDIUM
+    assert set(kept.priorities) >= {"Fills", "Trades"}
+
+
+def test_a_question_whose_hypothesis_took_the_step_is_not_raised_again() -> None:
+    """The loop raised the hypothesis one step; its question starts from that severity."""
+    ctx, h = make_ctx()
+    touched_h = h.model_copy(
+        update={"stake_severity": Severity.MEDIUM, "statement": h.statement + " for each trade"}
+    )
+    ctx.hypotheses = [touched_h]
+    trades = Priority(name="Trades", keywords=["trade"], min_severity=Severity.HIGH)
+    cand = q(ctx, touched_h, text=VAGUE + " Which trade?", severity=Severity.MEDIUM)
+    result = screen(ctx, [cand], priorities=[trades])
+    [kept] = result.accepted
+    assert kept.severity is Severity.MEDIUM
     assert kept.priorities == ["Trades"]
 
 

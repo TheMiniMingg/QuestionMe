@@ -94,6 +94,9 @@ class Coverage(QMModel):
     questioned: list[Domain] = Field(default_factory=list)
     checked_clear: list[Domain] = Field(default_factory=list)
     """Checked with nothing material found."""
+    nothing_to_check: list[Domain] = Field(default_factory=list)
+    """Relevant, but no check or concern applied to the target, so nothing was tested (not
+    the same as checked and clear)."""
     not_inspected: list[Domain] = Field(default_factory=list)
     """Relevant but skipped, for example because the model has not passed that exam."""
     not_examined: list[Domain] = Field(default_factory=list)
@@ -168,6 +171,11 @@ class Review(Record):
     depth: ReviewDepth = ReviewDepth.STANDARD
     angle: str | None = Field(default=None, max_length=2000)
     """Optional "why" from intake, verbatim."""
+    instance: str | None = Field(default=None, max_length=200)
+    """The one thing this review is about when its target stands for many over time: a
+    trade (``trade:<id>``), a pick, a position's events. A target such as one stock's Top
+    Picks is reviewed again for each new trade, and a question about a new trade is a new
+    question, while a repeat about the same trade is not (``memory/similarity.py``)."""
     max_questions: int | None = Field(default=None, ge=1, le=100)
     budget: ReviewBudget = Field(default_factory=ReviewBudget)
     scope: ReviewScope = Field(default_factory=ReviewScope)

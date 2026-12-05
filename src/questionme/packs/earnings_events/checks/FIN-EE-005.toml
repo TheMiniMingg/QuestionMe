@@ -19,6 +19,7 @@ description = "Whether an announced index addition, deletion or weight change ta
 [[context_needed]]
 fact = "days_of_volume"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Shares index funds must trade (weight change x indexed assets / price) in days of average volume (supply_demand_shock's days_of_volume)."
 

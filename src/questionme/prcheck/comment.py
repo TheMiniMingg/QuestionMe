@@ -132,6 +132,8 @@ def render(
             parts.append(f"questioned {_domain_list(cov.questioned)}")
         if cov.checked_clear:
             parts.append(f"checked and clear {_domain_list(cov.checked_clear)}")
+        if cov.nothing_to_check:
+            parts.append(f"no check applied {_domain_list(cov.nothing_to_check)}")
         if cov.not_examined:
             parts.append(
                 f"not inspected {_domain_list(cov.not_examined)} (exam not passed by this model)"

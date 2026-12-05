@@ -13,6 +13,7 @@ target_tags = ["risk", "portfolio", "model", "simulation"]
 [[context_needed]]
 fact = "min_eigenvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Smallest eigenvalue of the matrix as used, on the correlation scale."
 

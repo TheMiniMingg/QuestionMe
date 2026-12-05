@@ -13,12 +13,14 @@ target_tags = ["macro", "event", "signal"]
 [[context_needed]]
 fact = "headline_surprise"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Headline figure minus consensus, in the release's units."
 
 [[context_needed]]
 fact = "net_prior_revision"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Net revision to the previous months published in the same release, in the same units."
 

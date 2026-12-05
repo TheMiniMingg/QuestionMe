@@ -13,12 +13,14 @@ target_tags = ["scheduler", "pipeline", "engine"]
 [[context_needed]]
 fact = "p95"
 type = "float"
+unit = "number"
 source = "tool"
 description = "95th percentile of recent run times."
 
 [[context_needed]]
 fact = "deadline_minutes"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Minutes between the start and the time the output is needed."
 

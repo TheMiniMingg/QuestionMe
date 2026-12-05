@@ -13,12 +13,14 @@ target_tags = ["dashboard", "signal", "execution"]
 [[context_needed]]
 fact = "seconds_to_act"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Keystroke-level estimate of the steps from the alert to the action."
 
 [[context_needed]]
 fact = "seconds_available"
 type = "float"
+unit = "number"
 source = "user"
 description = "How long the person can take before acting late costs money."
 

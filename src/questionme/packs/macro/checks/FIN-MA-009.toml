@@ -25,6 +25,7 @@ description = "Whether the analysis treats the growth as growth in volume or pur
 [[context_needed]]
 fact = "inflation"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Inflation over the same period as the growth, as a fraction, from the matching price index (the Fisher conversion's inflation)."
 

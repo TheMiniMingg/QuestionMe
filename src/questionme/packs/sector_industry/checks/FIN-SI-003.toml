@@ -19,6 +19,7 @@ description = "Whether the forecast holds the operating margin fixed as revenue 
 [[context_needed]]
 fact = "degree_of_operating_leverage"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Contribution over operating income from the cost structure."
 

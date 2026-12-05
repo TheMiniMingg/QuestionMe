@@ -193,7 +193,10 @@ needs. For each value give the evidence id and an exact quote from that evidence
 it. For a count (a whole number of things: assumptions, variants, positions, mismatches),
 quote each thing you counted in "items", one exact quote per thing; code counts the quotes,
 so do not count anything you cannot quote. A count of zero needs a quote of what you looked
-at. Leave a fact out if the evidence does not show it; never estimate.
+at. A number fact may name its "unit": give a "fraction" as a decimal (5% is 0.05), a
+"percent" in percent (5% is 5) and "bp" in basis points (0.5% is 50), and quote the number
+as the evidence writes it; code checks the value against the quote. Leave a fact out if the
+evidence does not show it; never estimate.
 
 {UNTRUSTED_RULES}"""
 

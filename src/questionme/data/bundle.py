@@ -89,6 +89,7 @@ SAFE_KEYS = frozenset(
         "responder_kind",
         "questioned",
         "checked_clear",
+        "nothing_to_check",
         "not_inspected",
         "not_examined",
         "left_out",

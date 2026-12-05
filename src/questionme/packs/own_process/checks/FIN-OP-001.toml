@@ -19,6 +19,7 @@ description = "Decisions where the rule or model said one thing and the trader d
 [[context_needed]]
 fact = "override_rate_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Override rate after a losing trade divided by the override rate after a winning trade."
 

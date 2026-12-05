@@ -13,6 +13,7 @@ target_tags = ["valuation", "model"]
 [[context_needed]]
 fact = "omitted_claims_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Claims missing from the bridge (leases, minorities, preferred, pension deficit) over the equity value it reports."
 

@@ -25,6 +25,7 @@ description = "Whether the cash flows or returns it is applied to are 'real' or 
 [[context_needed]]
 fact = "value_error_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Relative change in value when the rate is converted to the cash flows' basis with the Fisher relation."
 

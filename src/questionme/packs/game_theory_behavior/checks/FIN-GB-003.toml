@@ -19,6 +19,7 @@ description = "Sales counted in the measure."
 [[context_needed]]
 fact = "disposition_z"
 type = "float"
+unit = "number"
 source = "tool"
 description = "z-statistic of the proportion of gains realized minus the proportion of losses realized."
 

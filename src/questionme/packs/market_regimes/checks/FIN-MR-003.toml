@@ -19,6 +19,7 @@ description = "Whether risk or sizing assumes bonds rise when stocks fall."
 [[context_needed]]
 fact = "max_rolling_correlation"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Highest rolling one-year stock-bond return correlation over the available history."
 

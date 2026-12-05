@@ -13,6 +13,7 @@ target_tags = ["position", "trade", "research"]
 [[context_needed]]
 fact = "r_squared"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the stock's return variance explained by its sector index (a regression on that one factor)."
 

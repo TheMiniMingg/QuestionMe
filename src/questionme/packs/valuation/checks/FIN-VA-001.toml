@@ -13,6 +13,7 @@ target_tags = ["valuation", "research", "model"]
 [[context_needed]]
 fact = "terminal_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Present value of the terminal value over total value."
 

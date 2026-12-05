@@ -19,6 +19,7 @@ description = "Trades in the record."
 [[context_needed]]
 fact = "risk_ratio_after_gains"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Mean risk on trades after a winning trade divided by mean risk after a losing trade."
 

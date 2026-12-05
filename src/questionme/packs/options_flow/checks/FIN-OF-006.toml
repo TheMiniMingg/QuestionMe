@@ -19,6 +19,7 @@ description = "Whether the intraday decision uses open interest or levels built 
 [[context_needed]]
 fact = "volume_to_open_interest"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Today's volume in the relevant series divided by the open interest published this morning."
 

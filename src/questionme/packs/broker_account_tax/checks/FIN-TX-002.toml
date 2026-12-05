@@ -19,6 +19,7 @@ description = "Days until the sale would be long-term (0 if it already is)."
 [[context_needed]]
 fact = "breakeven_gain_drop_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the gain that could be lost while waiting before waiting stops paying."
 

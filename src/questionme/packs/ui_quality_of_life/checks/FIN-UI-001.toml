@@ -19,6 +19,7 @@ description = "Whether values are encoded by bar length."
 [[context_needed]]
 fact = "lie_factor"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Shown difference / real difference between the largest and smallest bars."
 

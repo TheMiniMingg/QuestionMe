@@ -19,24 +19,28 @@ description = "Whether the thesis counts buyback spending as cash returned to ho
 [[context_needed]]
 fact = "buyback_share_of_fcf"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Buyback spending over free cash flow across the window."
 
 [[context_needed]]
 fact = "share_count_change"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Change in diluted shares over the same window (negative = shrinking)."
 
 [[context_needed]]
 fact = "buyback_total"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Buyback spending over the window, in the same currency as stock pay."
 
 [[context_needed]]
 fact = "sbc_total"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Stock-based pay expense over the same window."
 

@@ -19,6 +19,7 @@ description = "Graded reviews of calls whose outcome and written expected value 
 [[context_needed]]
 fact = "reviews_following_outcome_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Among reviewed calls whose outcome and expected value disagree, the share graded by the outcome."
 

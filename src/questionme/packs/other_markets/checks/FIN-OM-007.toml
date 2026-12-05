@@ -13,12 +13,14 @@ target_tags = ["sizing", "risk", "decision"]
 [[context_needed]]
 fact = "stake_fraction"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Stake as a share of the bankroll."
 
 [[context_needed]]
 fact = "full_kelly"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Full Kelly fraction from the model probability and the offered odds."
 

@@ -13,18 +13,21 @@ target_tags = ["credit", "bonds", "data", "signal"]
 [[context_needed]]
 fact = "evaluated_price_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of price points that are evaluated or carried, not traded that day."
 
 [[context_needed]]
 fact = "median_days_since_trade"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Median days since the last reported trade for the bonds behind the signal."
 
 [[context_needed]]
 fact = "signal_horizon_days"
 type = "float"
+unit = "number"
 source = "tool"
 description = "How many days the signal is meant to lead or react within."
 

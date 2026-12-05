@@ -19,6 +19,7 @@ description = "Trades opened while equity was below its previous peak."
 [[context_needed]]
 fact = "risk_ratio_in_drawdown"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Mean risk per trade in drawdown divided by mean risk at the peak."
 

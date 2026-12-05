@@ -19,6 +19,7 @@ description = "Whether size is updated as volatility changes."
 [[context_needed]]
 fact = "recent_to_longrun_vol"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Recent realised volatility divided by the volatility used when the size was set (realised_volatility with that figure as vol_in_use)."
 

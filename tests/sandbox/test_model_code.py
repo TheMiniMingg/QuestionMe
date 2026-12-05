@@ -348,3 +348,108 @@ def test_linux_hide_plan_recreates_symlinks_on_the_way(tmp_path: Path) -> None:
     ]
     with pytest.raises(ValueError, match="bad path"):
         linux_hide_plan([], [], links=["/a\tb"])
+
+
+# --------------------------------------------------------------------------------------
+# Same code, same inputs, same result (exact replays)
+# --------------------------------------------------------------------------------------
+
+RANDOM_DRAWS = """
+import random
+import numpy as np
+
+def compute(inputs):
+    rng = np.random.default_rng()
+    return {
+        "py": random.random(),
+        "np_global": float(np.random.normal()),
+        "np_rng": float(rng.normal()),
+        "seeded": float(np.random.default_rng(7).normal()),
+        "seeded_by_name": float(np.random.default_rng(seed=7).normal()),
+        "n": inputs["n"],
+    }
+"""
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import datetime\ndef compute(i):\n    return {'d': datetime.date.today().day}",
+        "from datetime import datetime\ndef compute(i):\n    return {'d': datetime.now().day}",
+        "from datetime import datetime\ndef compute(i):\n    return {'d': datetime.utcnow().day}",
+        "import pandas as pd\ndef compute(i):\n    return {'d': pd.Timestamp.now().day}",
+        "import numpy as np\ndef compute(i):\n    return {'d': str(np.datetime64('now'))}",
+        "import pandas as pd\ndef compute(i):\n    return {'d': pd.Timestamp(' Today ').day}",
+        "import pandas as pd\ndef compute(i):\n    return {'d': pd.to_datetime(arg='now').day}",
+    ],
+)
+def test_reading_the_clock_is_refused(code: str) -> None:
+    check = model_code.check_code(code)
+    assert not check.ok
+    clock = "reading the clock is not allowed; pass the date in inputs"
+    assert any(clock in p for p in check.problems)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import random\ndef compute(i):\n    return {'x': random.Random().random()}",
+        "import numpy as np\ndef compute(i):\n"
+        "    return {'x': np.random.Generator(np.random.PCG64()).random()}",
+        "import numpy as np\ndef compute(i):\n    return {'x': np.random.RandomState().rand()}",
+        "import numpy as np\ndef compute(i):\n    return {'x': np.random.RandomState(None).rand()}",
+        "import numpy as np\ndef compute(i):\n    return {'x': np.random.PCG64(seed=None)}",
+    ],
+)
+def test_generators_that_seed_from_the_system_are_refused(code: str) -> None:
+    check = model_code.check_code(code)
+    assert not check.ok
+    assert any("draws its seed from the system; give it a seed" in p for p in check.problems)
+
+
+def test_dates_passed_in_and_seeded_generators_still_pass() -> None:
+    code = (
+        "import random\nimport numpy as np\nimport pandas as pd\n"
+        "def compute(inputs):\n"
+        "    as_of = pd.Timestamp(inputs['as_of'])\n"
+        "    r = random.Random(3).random() + np.random.Generator(np.random.PCG64(5)).random()\n"
+        "    return {'days': (as_of - pd.Timestamp('2026-01-01')).days, 'r': r,\n"
+        "            'label': 'now and today are fine as words'}\n"
+    )
+    assert model_code.check_code(code).ok
+
+
+def test_random_draws_repeat_for_the_same_code_and_inputs() -> None:
+    import random
+
+    import numpy as np
+
+    before_py, before_np = random.getstate(), np.random.get_state()[1].copy()
+    real_default_rng = np.random.default_rng
+    first = model_code.execute(RANDOM_DRAWS, {"n": 1})
+    again = model_code.execute(RANDOM_DRAWS, {"n": 1})
+    other = model_code.execute(RANDOM_DRAWS, {"n": 2})
+    assert first == again
+    assert first["py"] != other["py"]
+    assert first["np_global"] != other["np_global"]
+    assert first["np_rng"] != other["np_rng"]
+    # A seed the code gives is kept.
+    assert first["seeded"] == other["seeded"] == float(np.random.default_rng(7).normal())
+    assert first["seeded_by_name"] == first["seeded"]
+    # Nothing leaks out of the run.
+    assert random.getstate() == before_py
+    assert (np.random.get_state()[1] == before_np).all()
+    assert np.random.default_rng is real_default_rng
+
+
+@needs_os
+def test_random_draws_repeat_in_the_strict_sandbox() -> None:
+    s = sandbox()
+    first = s.run(model_request(RANDOM_DRAWS, n=1))
+    again = s.run(model_request(RANDOM_DRAWS, n=1))
+    assert first.ok, first.error
+    assert first.outputs == again.outputs
+    today = "import datetime\ndef compute(i):\n    return {'d': datetime.date.today().day}"
+    clock = s.run(model_request(today))
+    assert not clock.ok
+    assert "reading the clock" in (clock.error or "")

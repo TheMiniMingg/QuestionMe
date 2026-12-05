@@ -13,12 +13,14 @@ target_tags = ["credit", "equity", "fundamentals", "capital_structure"]
 [[context_needed]]
 fact = "debt_due_24m"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Principal of debt maturing in the next 24 months, from the latest filing."
 
 [[context_needed]]
 fact = "liquidity_sources_24m"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Cash, committed undrawn credit lines and expected free cash flow over the same 24 months."
 

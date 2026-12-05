@@ -25,6 +25,7 @@ description = "Compounding and day count the formula assumes."
 [[context_needed]]
 fact = "value_gap_bps"
 type = "float"
+unit = "bp"
 source = "tool"
 description = "Change in the computed value, in basis points of that value, after converting the rate correctly."
 

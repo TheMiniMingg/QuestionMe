@@ -13,12 +13,14 @@ target_tags = ["options", "trade", "behavior", "sizing"]
 [[context_needed]]
 fact = "payoff_probability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Real-world probability that the trade pays off, estimated from history or a forecast. Not the option-implied (risk-neutral) probability: at a fair price an option's expected value under that measure is about zero by construction, so it cannot show whether the long shot is overpriced."
 
 [[context_needed]]
 fact = "expected_value_per_dollar"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected profit per dollar risked, from the estimated outcome distribution."
 

@@ -13,12 +13,14 @@ target_tags = ["system", "engine", "pipeline"]
 [[context_needed]]
 fact = "availability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Availability of the chain of required components, with any redundancy."
 
 [[context_needed]]
 fact = "target_availability"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "The availability the system promises or assumes."
 

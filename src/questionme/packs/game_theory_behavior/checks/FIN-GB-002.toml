@@ -19,6 +19,7 @@ description = "Whether the position is short the stock or short uncovered calls,
 [[context_needed]]
 fact = "days_to_cover"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Short interest divided by average daily volume."
 

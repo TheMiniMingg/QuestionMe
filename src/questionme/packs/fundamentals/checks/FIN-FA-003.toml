@@ -19,6 +19,7 @@ description = "Whether the thesis or screen uses adjusted rather than reported e
 [[context_needed]]
 fact = "gap_share_total"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "(adjusted - reported) / |adjusted| summed over the window."
 

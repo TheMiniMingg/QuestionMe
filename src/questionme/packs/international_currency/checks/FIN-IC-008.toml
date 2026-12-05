@@ -19,6 +19,7 @@ description = "Whether the plan assumes the peg holds."
 [[context_needed]]
 fact = "implied_foreign_depreciation"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Depreciation of the pegged currency that the one-year forward prices in (forward below spot)."
 

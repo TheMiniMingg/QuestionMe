@@ -36,7 +36,7 @@ from questionme.packs.triggers import ExpressionError
 from questionme.review import prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
-from questionme.review.quality import numbers_in
+from questionme.review.quality import numbers_with_units
 from questionme.review.steps import (
     EVIDENCE_CHARS,
     claim_lines,
@@ -104,11 +104,20 @@ def pack_domain(pack: object) -> Domain | None:
 
 
 class FactSpecView:
-    def __init__(self, name: str, source: str, description: str, type_: str | None) -> None:
+    def __init__(
+        self,
+        name: str,
+        source: str,
+        description: str,
+        type_: str | None,
+        unit: str | None = None,
+    ) -> None:
         self.name = name
         self.source = source
         self.description = description
         self.type = type_
+        self.unit = unit
+        """How a number is written: fraction, percent, bp or number (None: not said)."""
 
 
 def fact_specs(check: object) -> list[FactSpecView]:
@@ -123,6 +132,7 @@ def fact_specs(check: object) -> list[FactSpecView]:
                 source=str(_get(f, "source", "tool")),
                 description=str(_get(f, "description", "")),
                 type_=_get(f, "type"),
+                unit=_get(f, "unit"),
             )
         )
     return specs
@@ -561,6 +571,10 @@ class PackEvaluator:
         self.model_written_facts: dict[str, set[str]] = {}
         """Hypothesis id -> facts that came from a model-written calculation, so a finding
         that rests on one says so (tested calculations are not labelled)."""
+        self.unquoted_facts: dict[str, set[str]] = {}
+        """Hypothesis id -> yes/no facts and zero counts the model read from evidence. No
+        quote can show a "no" or a zero, only what was looked at, so a check that clears on
+        one says so: it rests on that one reading."""
         self._extracted: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
         """Hypothesis id -> (evidence ids, fact names) the model was last asked to read, so
         the same facts are not asked of the same evidence twice."""
@@ -620,11 +634,13 @@ class PackEvaluator:
         facts = dict(self.facts.get(hypothesis.id, {}))
         sources = dict(self.fact_evidence.get(hypothesis.id, {}))
         model_written = set(self.model_written_facts.get(hypothesis.id, set()))
-        self._facts_from_calcs(evidence, specs, facts, sources, model_written)
-        await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources)
+        unquoted = set(self.unquoted_facts.get(hypothesis.id, set()))
+        self._facts_from_calcs(evidence, specs, facts, sources, model_written, unquoted)
+        await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources, unquoted)
         self.facts[hypothesis.id] = facts
         self.fact_evidence[hypothesis.id] = sources
         self.model_written_facts[hypothesis.id] = model_written
+        self.unquoted_facts[hypothesis.id] = unquoted
         try:
             outcome, missing = _outcome(check.evaluate(facts))  # pyright: ignore[reportAttributeAccessIssue]
         except (ExpressionError, TypeError) as exc:
@@ -648,6 +664,12 @@ class PackEvaluator:
                 summary = f"{check_id} triggered: {trigger}"
             else:
                 summary = f"{check_id} checked and clear: {_get(check, 'title', '')}"
+            read = sorted(n for n in unquoted if n in facts)
+            if outcome == "clear" and read:
+                # Nothing in the evidence shows a "no" or a zero, only what the model looked
+                # at: the clear rests on that one reading, and the reader should know.
+                shown = ", ".join(f"{n}={_shown_fact(facts[n])}" for n in read)
+                summary += f" (rests on the model's reading of the evidence: {shown})"
             from_code = sorted(n for n in model_written if n in facts)
             if from_code:
                 summary += f" (from a model-written calculation: {', '.join(from_code)})"
@@ -698,6 +720,7 @@ class PackEvaluator:
         facts: dict[str, object],
         sources: dict[str, str],
         model_written: set[str] | None = None,
+        unquoted: set[str] | None = None,
     ) -> None:
         if self.toolbox is None:
             return
@@ -716,6 +739,8 @@ class PackEvaluator:
                     continue
                 facts[name] = fitted
                 sources[name] = ev.id
+                if unquoted is not None:
+                    unquoted.discard(name)  # computed now, not only read
                 if model_written is not None:
                     if result.origin is CodeOrigin.MODEL_WRITTEN:
                         model_written.add(name)
@@ -730,6 +755,7 @@ class PackEvaluator:
         specs: Mapping[str, FactSpecView],
         facts: dict[str, object],
         sources: dict[str, str],
+        unquoted: set[str] | None = None,
     ) -> None:
         wanted = [
             s for n, s in specs.items() if s.source == "tool" and _missing_value(facts.get(n))
@@ -749,6 +775,7 @@ class PackEvaluator:
                 + json.dumps(
                     [
                         {"name": s.name, "type": s.type, "description": s.description}
+                        | ({"unit": s.unit} if s.unit in _PER_WHOLE else {})
                         for s in wanted
                     ],
                     ensure_ascii=False,
@@ -774,6 +801,8 @@ class PackEvaluator:
                     continue
                 facts[f.name] = len(quoted)
                 sources[f.name] = f.evidence_id
+                if unquoted is not None:
+                    unquoted.discard(f.name)  # each counted thing is quoted
                 continue
             quote_text = _quote_core(f.quote)
             haystack = texts[f.evidence_id]
@@ -788,11 +817,18 @@ class PackEvaluator:
             # A count of zero has nothing to quote: like a yes/no, it rests on a quote of what
             # was looked at. Any other number must appear in its quote.
             zero_count = spec.type == "int" and value == 0
-            shown = {_number_key(n) for n in numbers_in(as_written, years=True)}
-            if is_number and not zero_count and _number_key(value) not in shown:
-                continue  # the number is not in the quote
+            if is_number and not zero_count:
+                assert isinstance(value, int | float)
+                value = _as_quoted(value, spec.unit, as_written)
+                if value is None:
+                    continue  # the number is not in the quote
             facts[f.name] = value
             sources[f.name] = f.evidence_id
+            if unquoted is not None:
+                if zero_count or isinstance(value, bool):
+                    unquoted.add(f.name)
+                else:
+                    unquoted.discard(f.name)
 
 
 _QUOTE_MARKS = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'"})
@@ -815,6 +851,40 @@ def _quote_core(quote: str) -> str:
     it. A quote of compact JSON often starts or ends partway through a key's quote marks
     (``pop.eg.fc":{"n":0}``), and the facts it showed were refused for that alone."""
     return _flat(quote).strip(" \"'")
+
+
+def _shown_fact(value: object) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
+#: How many of each unit make a whole: 0.05 is 5 percent and 500 basis points.
+_PER_WHOLE = {"fraction": Decimal(1), "percent": Decimal(100), "bp": Decimal(10_000)}
+
+
+def _as_quoted(value: int | float, unit: str | None, quote: str) -> int | float | None:
+    """``value`` in the fact's own unit when its quote shows it, else ``None``.
+
+    A model-read number must appear in its quote. A fact in a fraction, percent or basis
+    points also matches a number the quote shows in another of those units, and is stored
+    in its own: a fraction fact quoted from "5%" is 0.05, whether the model wrote 5 or
+    0.05. Read as written, "5%" would be stored as 5 and a fraction threshold would read
+    it as 500%."""
+    key = _number_key(value)
+    own = _PER_WHOLE.get(unit or "")
+    as_written = False
+    for shown, shown_unit in numbers_with_units(quote, years=True):
+        theirs = _PER_WHOLE.get(shown_unit or "")
+        if own is None or theirs is None or own == theirs:
+            as_written = as_written or shown == key
+            continue
+        converted = Decimal(shown) * own / theirs
+        if key in (shown, _number_key(converted)):
+            if isinstance(value, float):
+                return float(converted)
+            return int(converted) if converted == converted.to_integral_value() else None
+    return value if as_written else None
 
 
 def _number_key(value: object) -> str:

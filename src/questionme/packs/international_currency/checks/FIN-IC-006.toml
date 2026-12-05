@@ -19,6 +19,7 @@ description = "Whether insiders hold a majority of votes."
 [[context_needed]]
 fact = "control_wedge"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Insiders' voting share minus their economic share."
 

@@ -19,12 +19,14 @@ description = "Whether stakes are being raised because of the record."
 [[context_needed]]
 fact = "observed_lower"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Lower 95% (Wilson) bound of the observed win rate."
 
 [[context_needed]]
 fact = "breakeven_win_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Win rate needed to break even at the average odds taken."
 

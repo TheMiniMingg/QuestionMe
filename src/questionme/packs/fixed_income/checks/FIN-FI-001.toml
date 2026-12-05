@@ -19,6 +19,7 @@ description = "Whether the risk work includes steepening, flattening or key-rate
 [[context_needed]]
 fact = "worst_twist_loss_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Loss in the worst standard twist scenario (100bp steepener, flattener or butterfly) as a share of the gross parallel loss: the sum of the losses each position would take on its own from a 100bp parallel move."
 

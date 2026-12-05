@@ -369,12 +369,12 @@ def test_a_question_touching_a_priority_is_raised_and_says_why() -> None:
     budget = Priority(name="Budget", keywords=["cost"], min_severity=Severity.HIGH)
     result = screen(ctx, [q(ctx, h, severity=Severity.MEDIUM)], priorities=[trades, budget])
     [accepted] = result.accepted
-    assert accepted.severity is Severity.CRITICAL
+    assert accepted.severity is Severity.HIGH  # one step, and never to critical
     assert accepted.priorities == ["Trade decisions"]
     raised = [s for s in result.log if s.gate is QualityGate.PRIORITY]
     assert len(raised) == 1
     assert raised[0].action is GateAction.REWORKED
-    assert "raised to critical" in raised[0].reason
+    assert "raised to high" in raised[0].reason
     assert "Trade decisions" in raised[0].reason
 
 

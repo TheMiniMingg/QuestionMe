@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from pydantic import Field
 
-from questionme.config.priorities import Priority, floor, touched
+from questionme.config.priorities import Priority, raise_one_step, touched
 from questionme.i18n import N_, ZH_CN, current, item_sep, labelled, term, tr
 from questionme.review.attention import coverage, select
 from questionme.review.base import (
@@ -262,6 +262,9 @@ class LoopReport(QMModel):
     validate). The review went on without them and says so in its ``error``."""
     unwritten: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why no question could be written for it."""
+    wording_refused: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why the numbers gate refused its question, when no other question
+    for it got through: the concern is left without a question, and the result says so."""
 
 
 @dataclass
@@ -505,8 +508,9 @@ class ReviewLoop:
             if key in seen or any(h.id == x.id for x in ctx.hypotheses):
                 continue
             seen.add(key)
-            # The user's priorities set how soon it is investigated (never lowered).
-            stake = floor(
+            # The user's priorities raise it one step (never lowered): how soon it is
+            # investigated, and the severity its question starts from.
+            stake = raise_one_step(
                 h.stake_severity,
                 touched(self.engine.priorities, domains=h.domains, texts=[h.statement, h.stake]),
             )
@@ -768,6 +772,15 @@ class ReviewLoop:
                 self._close_reopened(ctx, list(screened.reinvestigate))
                 continue
             break
+        written_for = {q.hypothesis_id for q in kept}
+        for entry in self.report.screening:
+            if (
+                entry.gate is QualityGate.NUMBERS
+                and entry.action is GateAction.DROPPED
+                and entry.hypothesis_id
+                and entry.hypothesis_id not in written_for
+            ):
+                self.report.wording_refused[entry.hypothesis_id] = entry.reason[:500]
         dropped = getattr(engine.asker, "presentations_dropped", None)
         if isinstance(dropped, dict):
             self.report.presentations_dropped = {str(k): str(v) for k, v in dropped.items()}
@@ -859,7 +872,11 @@ class ReviewLoop:
     def _incomplete_note(self, ctx: ReviewContext, shown: Sequence[Question]) -> str | None:
         """What a failed step left undone, for the review's ``error``. ``None`` if nothing."""
         assert self.report is not None
-        if not self.report.step_failures and not self.report.unwritten:
+        if (
+            not self.report.step_failures
+            and not self.report.unwritten
+            and not self.report.wording_refused
+        ):
             return None
         parts: list[str] = []
         if self._generation_failed:
@@ -883,11 +900,36 @@ class ReviewLoop:
                     ),
                 )
             )
+        refused = [
+            h
+            for h in by_stake(ctx.hypotheses)
+            if h.id in self.report.wording_refused
+            and h.id not in shown_for
+            and h.id not in self.report.unwritten
+            and h.stake_severity is not Severity.INFO
+        ]
+        if refused:
+            parts.append(
+                tr(
+                    "{count} concern(s) it found have no question because the question showed "
+                    "numbers no calculation or source gave: {concerns}",
+                    count=len(refused),
+                    concerns=item_sep().join(
+                        f"[{term(h.stake_severity)}] {h.statement[:200]}" for h in refused[:5]
+                    ),
+                )
+            )
+        if not parts and not self.report.step_failures and not self.report.unwritten:
+            return None  # every refused one is a minor concern or got a question after all
         if not parts:
             parts.append(
                 tr("some concerns were judged without the investigation or check they needed")
             )
-        failed = item_sep().join(self.report.step_failures[:3]) or tr("the model wrote no question")
+        failed = item_sep().join(self.report.step_failures[:3]) or (
+            tr("the model wrote no question")
+            if self.report.unwritten
+            else tr("the numbers check refused the question's wording")
+        )
         sentences = ("。" if current() == ZH_CN else ". ").join(parts)
         return tr(
             "Incomplete: {parts}. What failed: {failed}. Review again.",

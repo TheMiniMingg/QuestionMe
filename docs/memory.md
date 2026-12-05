@@ -47,7 +47,14 @@ Every review snapshots its target. When the next review runs:
      changed and the concern got worse in a way verified evidence shows (newly backed by
      verified evidence, or a higher severity that verified evidence backs);
    - dismissed: reopened only if critical and evidence-backed;
-   - needs work: its open follow-up is carried.
+   - needs work: its open follow-up is carried;
+   - **a new trade on the same stock** (scheduled reviews name what they are about, such
+     as `trade:<id>`, and the stock's target is reused): a pack check's question is asked
+     again only if the check's answer changed, that is, a number its finding or question
+     shows moved (by more than about half a percent), even when the move stays inside the
+     reopen threshold. The same answer is carried or dropped as above. A question you
+     dismissed stays dismissed for later trades, and a question asking you for a missing
+     fact is not asked again per trade. Reviews of the same trade follow the rules above.
 
 Two questions from different pack checks never match; otherwise the same words always
 do. If two new questions resemble the same earlier one, the closer one is matched and the

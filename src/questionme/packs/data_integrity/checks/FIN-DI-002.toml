@@ -19,6 +19,7 @@ description = "Whether any path turns a missing value into 0 (fillna(0), sum or 
 [[context_needed]]
 fact = "missing_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of inputs missing in recent data (0 to 1)."
 

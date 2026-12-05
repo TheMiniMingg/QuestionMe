@@ -536,7 +536,7 @@ def catalog(base: Path | None = None) -> list[Group]:
                         _f(
                             "min_severity",
                             "choice",
-                            N_("Shown at least as"),
+                            N_("Raised one step, up to"),
                             choices=_severities,
                         ),
                     ),

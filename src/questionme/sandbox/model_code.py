@@ -20,6 +20,11 @@ Three layers stand between that code and anything it should not touch, strongest
    dynamic-code builtins, no dunder attributes, and no library calls that read or write
    files or evaluate strings as code. They are a convenience and an early, readable refusal;
    the layers above are the barrier, and the tests check them with these checks bypassed.
+
+The same code with the same inputs gives the same result, so an exact replay of a review
+reproduces it: reading the clock is refused (the date goes in ``inputs``), and random draws
+are seeded from the code and its inputs (``random``, numpy's global generator and
+``numpy.random.default_rng()`` without a seed; other generators must be given a seed).
 """
 
 from __future__ import annotations
@@ -27,10 +32,13 @@ from __future__ import annotations
 import ast
 import builtins
 import hashlib
+import json
 import math
+import random
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from pydantic import Field
@@ -227,6 +235,59 @@ _DUNDER_WORDS = (
 )
 
 
+#: Attributes that read the clock (``datetime.now()``, ``date.today()``,
+#: ``pd.Timestamp.utcnow()``): a result that depends on when it ran cannot be replayed.
+CLOCK_ATTRIBUTES = frozenset({"now", "today", "utcnow"})
+
+#: Constructors that take a date string, where ``"now"`` or ``"today"`` also read the clock
+#: (``np.datetime64("now")``, ``pd.Timestamp("today")``, ``pd.to_datetime("now")``).
+_DATE_FROM_TEXT = frozenset(
+    {"datetime64", "Timestamp", "to_datetime", "DatetimeIndex", "date_range", "bdate_range"}
+)
+
+#: Random generators that draw their seed from the operating system unless given one.
+_NEEDS_SEED = frozenset(
+    {
+        "Random",
+        "RandomState",
+        "SeedSequence",
+        "PCG64",
+        "PCG64DXSM",
+        "MT19937",
+        "Philox",
+        "SFC64",
+    }
+)
+
+
+def _call_name(node: ast.Call) -> str:
+    func = node.func
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return func.id if isinstance(func, ast.Name) else ""
+
+
+def _reads_clock(node: ast.Call) -> bool:
+    """``np.datetime64("now")`` and the like."""
+    if _call_name(node) not in _DATE_FROM_TEXT:
+        return False
+    return any(
+        isinstance(arg, ast.Constant)
+        and isinstance(arg.value, str)
+        and arg.value.strip().lower() in ("now", "today")
+        for arg in [*node.args, *(k.value for k in node.keywords)]
+    )
+
+
+def _no_seed(node: ast.Call) -> bool:
+    """``Random()``, ``RandomState(None)``, ``PCG64(seed=None)``: seeded by the system."""
+    given = [*node.args, *(k.value for k in node.keywords)]
+    return all(isinstance(a, ast.Constant) and a.value is None for a in given)
+
+
+_CLOCK = "reading the clock is not allowed; pass the date in inputs"
+
+
 class CodeCheck(QMModel):
     ok: bool
     problems: list[str] = Field(default_factory=list)
@@ -345,6 +406,8 @@ def check_code(code: str) -> CodeCheck:
                     _module_allowed_in_source(mod) and not _module_allowed_in_source(full)
                 ):
                     problems.append(f"line {node.lineno}: importing {alias.name!r} is not allowed")
+        elif isinstance(node, ast.Attribute) and node.attr in CLOCK_ATTRIBUTES:
+            problems.append(f"line {node.lineno}: {_CLOCK} (.{node.attr})")
         elif isinstance(node, ast.Attribute) and _attr_blocked(node.attr):
             problems.append(f"line {node.lineno}: attribute {node.attr!r} is not allowed")
         elif isinstance(node, ast.Name) and (
@@ -357,6 +420,13 @@ def check_code(code: str) -> CodeCheck:
             and any(w in node.value for w in _DUNDER_WORDS)
         ):
             problems.append(f"line {node.lineno}: a string naming a dunder attribute")
+        elif isinstance(node, ast.Call) and _reads_clock(node):
+            problems.append(f"line {node.lineno}: {_CLOCK}")
+        elif isinstance(node, ast.Call) and _call_name(node) in _NEEDS_SEED and _no_seed(node):
+            problems.append(
+                f"line {node.lineno}: {_call_name(node)}() draws its seed from the system; "
+                "give it a seed, or use numpy.random.default_rng(), which is seeded for you"
+            )
         elif isinstance(node, ast.Call) and not _is_lookup(node):
             # Methods called by name (``df.agg("eval", ...)``, ``s.apply("to_csv")``).
             for arg in [*node.args, *(k.value for k in node.keywords)]:
@@ -453,6 +523,43 @@ def to_json(value: Any, depth: int = 0, budget: list[int] | None = None) -> Any:
     raise ValueError(f"output holds a {type(value).__name__}; return numbers, strings or lists")
 
 
+def run_seed(code: str, inputs: dict[str, Any]) -> int:
+    """The random seed for one run: the same code with the same inputs draws the same
+    numbers, so an exact replay of the review reproduces the result."""
+    canonical = json.dumps(inputs, sort_keys=True, default=str, ensure_ascii=False)
+    digest = hashlib.sha256(f"{code}\0{canonical}".encode()).digest()
+    return int.from_bytes(digest[:4], "big")
+
+
+@contextmanager
+def seeded_randomness(seed: int) -> Iterator[None]:
+    """Seed ``random`` and numpy's global generator, and make ``default_rng()`` without a
+    seed use ``seed``; put everything back afterwards."""
+    py_state = random.getstate()
+    random.seed(seed)
+    np = sys.modules.get("numpy")
+    np_state: Any = None
+    real_default_rng: Any = None
+    if np is not None:
+        np_state = np.random.get_state()
+        np.random.seed(seed)
+        real_default_rng = np.random.default_rng
+
+        run_seed_value = seed
+
+        def default_rng(seed: Any = None) -> Any:
+            return real_default_rng(run_seed_value if seed is None else seed)
+
+        np.random.default_rng = default_rng
+    try:
+        yield
+    finally:
+        random.setstate(py_state)
+        if np is not None:
+            np.random.set_state(np_state)
+            np.random.default_rng = real_default_rng
+
+
 def execute(code: str, inputs: dict[str, Any]) -> dict[str, Any]:
     """Run model-written code (inside the worker, after the guard is installed)."""
     check = check_code(code)
@@ -460,12 +567,13 @@ def execute(code: str, inputs: dict[str, Any]) -> dict[str, Any]:
         raise PermissionError(check.error)
     namespace: dict[str, Any] = {"__name__": MODULE_NAME, "__builtins__": safe_builtins()}
     try:
-        compiled = compile(code, FILENAME, "exec")
-        exec(compiled, namespace)  # noqa: S102 - only inside the isolated sandbox worker
-        compute = namespace.get("compute")
-        if not callable(compute):
-            raise TypeError("compute is not a function")
-        result = compute(inputs)
+        with seeded_randomness(run_seed(code, inputs)):
+            compiled = compile(code, FILENAME, "exec")
+            exec(compiled, namespace)  # noqa: S102 - only inside the isolated sandbox worker
+            compute = namespace.get("compute")
+            if not callable(compute):
+                raise TypeError("compute is not a function")
+            result = compute(inputs)
     except Exception as exc:
         raise RuntimeError(describe_failure(exc)) from None
     if not isinstance(result, dict):

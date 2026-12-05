@@ -19,6 +19,7 @@ description = "Underlyings held in the same direction by two or more engines, st
 [[context_needed]]
 fact = "largest_underlying_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest single underlying's share of the book's absolute dollar delta (0.3 = 30%)."
 

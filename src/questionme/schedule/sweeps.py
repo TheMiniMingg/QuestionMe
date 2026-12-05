@@ -125,11 +125,19 @@ def _top_pick_target(ctx: JobContext, symbol: str, name: str, group: str) -> Tar
     )
 
 
-def recently_reviewed(ctx: JobContext, target: Target, within: timedelta) -> bool:
+def recently_reviewed(
+    ctx: JobContext, target: Target, within: timedelta, *, instance: str | None = None
+) -> bool:
+    """Whether ``target`` was reviewed within ``within``. With ``instance`` (a trade), only
+    a review of that instance, or one not tied to any, counts: a second trade opened on the
+    same stock the same morning is still reviewed."""
     recent = ctx.store.reviews.find(
-        target_id=target.id, order_by="created_at", descending=True, limit=1
+        target_id=target.id, order_by="created_at", descending=True, limit=20
     )
-    return bool(recent) and ctx.now - recent[0].created_at < within
+    return any(
+        ctx.now - r.created_at < within and (instance is None or r.instance in (None, instance))
+        for r in recent
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -177,7 +185,7 @@ async def _sweep_trades(
         target = _top_pick_target(ctx, sym, f"Top Pick {sym} {side}", "trade")
         line = tr("New Top Picks trade {id}", id=tid)
         if settings.sweep.review_new_trades and not recently_reviewed(
-            ctx, target, timedelta(hours=6)
+            ctx, target, timedelta(hours=6), instance=f"trade:{tid}"
         ):
             review = ctx.queue_review(
                 target,
@@ -187,6 +195,7 @@ async def _sweep_trades(
                     id=tid,
                 ),
                 max_questions=3,
+                instance=f"trade:{tid}",
             )
             if review:
                 line += tr(": review {id} queued", id=review.id)
@@ -663,6 +672,9 @@ async def sweep_positions(ctx: JobContext) -> list[str]:
                         events=events,
                     ),
                     max_questions=3,
+                    # The events are what is new: the next earnings is a new question about
+                    # the same position, the same earnings again is not.
+                    instance="events:" + ",".join(sorted(key for key, _ in new)),
                 )
                 if review:
                     queued += 1

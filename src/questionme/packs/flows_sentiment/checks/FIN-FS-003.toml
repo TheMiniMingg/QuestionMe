@@ -25,6 +25,7 @@ description = "Whether fixed-weight funds would trade against the position."
 [[context_needed]]
 fact = "days_of_volume"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Estimated rebalancing flow in days of the asset's average volume."
 

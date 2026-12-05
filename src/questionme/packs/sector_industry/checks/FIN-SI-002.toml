@@ -19,6 +19,7 @@ description = "Critical inputs the filings say come from one supplier."
 [[context_needed]]
 fact = "months_to_qualify_alternative"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Disclosed or industry-typical time to qualify a second source."
 

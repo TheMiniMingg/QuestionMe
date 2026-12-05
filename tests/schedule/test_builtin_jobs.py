@@ -278,6 +278,27 @@ def test_the_fake_refuses_what_the_real_server_refuses() -> None:
         asyncio.run(source(bad_day))
 
 
+def test_a_second_trade_on_the_same_stock_gets_its_own_review() -> None:
+    """Each trade is its own instance: a second trade on the same stock within the 6-hour
+    guard is still reviewed, and memory asks a check again for it only if the check's
+    answer changed (Review.instance)."""
+    trades: list[dict[str, Any]] = [
+        {"id": "fk-7", "symbol": "FAKB", "side": "call", "entry_date": at(11).isoformat()}
+    ]
+    source = sweep_source(
+        get_track_record=lambda a: {"open_trades": list(trades), "recent_closed": []}
+    )
+    with Store.open() as store:
+        sweep(store, at(12, 31), source)
+        trades.append(
+            {"id": "fk-8", "symbol": "FAKB", "side": "put", "entry_date": at(13).isoformat()}
+        )
+        sweep(store, at(16, 31), source)  # within the 6-hour guard of the first review
+        reviews = store.reviews.find(order_by="created_at")
+        assert [r.instance for r in reviews] == ["trade:fk-7", "trade:fk-8"]
+        assert len({r.target_id for r in reviews}) == 1
+
+
 def test_a_losing_closed_trade_gets_a_postmortem_and_a_problem() -> None:
     closed = {
         "id": "fk-9",

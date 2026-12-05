@@ -25,6 +25,7 @@ description = "'mom' (month on month), 'qoq' (quarter on quarter) or 'yoy' (year
 [[context_needed]]
 fact = "seasonal_share_of_change"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Share of the observed change that matches the series' typical move for that time of year."
 

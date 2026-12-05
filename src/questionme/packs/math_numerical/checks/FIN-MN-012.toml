@@ -19,6 +19,7 @@ description = "Whether convexity or gamma terms, or full revaluation, are used."
 [[context_needed]]
 fact = "approximation_error_share"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Absolute gap between the linear estimate and full revaluation, as a share of the full revaluation, at the largest move used."
 

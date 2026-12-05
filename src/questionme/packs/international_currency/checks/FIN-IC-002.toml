@@ -19,6 +19,7 @@ description = "Whether the plan's expected return leaves out the hedge's carry."
 [[context_needed]]
 fact = "hedge_return_annualized"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Annualised return of selling the foreign currency forward (negative = cost)."
 

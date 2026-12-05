@@ -22,11 +22,18 @@ A later review often lands on a concern an earlier review already asked about. T
   question. Those reopen on a material change like any other.
 * **Addressed, needs work** questions have a follow-up; while the follow-up is open the
   follow-up is carried instead.
+
+One target can stand for many things over time (each new trade on a stock is reviewed on
+that stock's target). A pack check's question from a review of **another instance** (a
+new trade) is asked again only if the check's answer changed (the user's rule,
+2026-12-05): a number its finding or question shows moved (:func:`changed_facts`), however
+small next to the reopen threshold. The same answer is carried or dropped as above.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import math
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -136,3 +143,29 @@ def decide(
     if material:
         return Decision(Action.REOPEN, why, prior)
     return Decision(Action.DROP_NOT_MATERIAL, f"{why} ({prior.id}, {prior.status})", prior)
+
+
+#: Two numbers within this fraction of each other give the same answer: they read the
+#: same to about three significant figures. Design choice: a new trade's position size of
+#: 12.04% against 12.01% before is the same answer, 12.4% is not.
+SAME_ANSWER_REL_TOL = 0.005
+
+
+def _same_value(old: object, new: object) -> bool:
+    if isinstance(old, bool) or isinstance(new, bool):
+        return old == new
+    if isinstance(old, int | float) and isinstance(new, int | float):
+        return math.isclose(old, new, rel_tol=SAME_ANSWER_REL_TOL, abs_tol=1e-12)
+    return old == new
+
+
+def changed_facts(
+    old: Mapping[str, Any], new: Mapping[str, Any], shown: Sequence[str] = ()
+) -> list[str]:
+    """The facts whose values differ between two answers of one pack check.
+
+    ``shown``: the facts the check's finding and question show, which are its answer; when
+    it shows none, every fact counts. Numbers within :data:`SAME_ANSWER_REL_TOL` of each
+    other are the same."""
+    names = list(dict.fromkeys(shown)) or sorted(set(old) | set(new))
+    return [n for n in names if not _same_value(old.get(n), new.get(n))]

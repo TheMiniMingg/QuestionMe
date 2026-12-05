@@ -13,12 +13,14 @@ target_tags = ["portfolio", "risk", "engine", "backtest"]
 [[context_needed]]
 fact = "drawdown_limit"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "The configured drawdown limit, as a positive decimal (0.15 = 15% below the peak)."
 
 [[context_needed]]
 fact = "max_drawdown"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Largest peak-to-trough fall in the strategy's history or backtest replayed at its current sizing, as a positive decimal (drawdown's max_drawdown)."
 

@@ -25,6 +25,7 @@ description = "Past extremes of the same measure in the test (observations where
 [[context_needed]]
 fact = "difference_lower"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Lower 95% bound of the hit rate after past extremes minus the hit rate at all other times (conditional_vs_base_rate)."
 

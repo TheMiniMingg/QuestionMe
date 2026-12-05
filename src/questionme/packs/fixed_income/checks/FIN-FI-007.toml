@@ -13,12 +13,14 @@ target_tags = ["credit", "equity", "fundamentals", "capital_structure"]
 [[context_needed]]
 fact = "ebitda_decline_to_breach"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Fall in EBITDA, as a fraction, that would breach the tightest covenant at today's debt."
 
 [[context_needed]]
 fact = "stress_ebitda_decline"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "A plausible stress fall in EBITDA, as a fraction: the company's or its sector's worst peak-to-trough fall in a recent downturn."
 

@@ -124,6 +124,7 @@ async def run_top_picks(ctx: JobContext) -> JobResult:
                 run=run_label,
                 what=info["what"],
             ),
+            instance=info["key"],
         )
         if review is not None:
             review_ids.append(review.id)

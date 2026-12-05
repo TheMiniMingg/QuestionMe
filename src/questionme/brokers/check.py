@@ -70,7 +70,7 @@ from questionme.brokers.schema import (
     plain,
 )
 from questionme.brokers.settings import CheckSettings
-from questionme.config.priorities import Priority, floor, touched
+from questionme.config.priorities import Priority, raise_one_step, touched
 from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 from questionme.present.build import PresentationOut, build_presentation
 from questionme.present.data import DataSources, PresentationError
@@ -1588,7 +1588,7 @@ def record(
             categories=issue.categories,
             texts=[issue.question, issue.why],
         )
-        return floor(issue.severity, hits)
+        return raise_one_step(issue.severity, hits)
 
     # Most severe first as the user will see it (after their priorities raise it).
     ordered = sorted(issues, key=lambda i: (SEVERITY_RANK[shown(i)], i.position.opened_at))
@@ -1747,7 +1747,7 @@ def record(
                 hits = touched(
                     priorities, domains=issue.domains, categories=issue.categories, texts=texts
                 )
-                severity = floor(issue.severity, hits)
+                severity = raise_one_step(issue.severity, hits)
                 presentation = None
                 if issue.present and out.get("planned"):
                     try:

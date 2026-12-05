@@ -19,6 +19,7 @@ description = "Whether returns were regressed on market, size, value, momentum (
 [[context_needed]]
 fact = "alpha_t_stat"
 type = "float"
+unit = "number"
 source = "tool"
 description = "t-statistic of the intercept from that regression, with dependence-robust errors."
 

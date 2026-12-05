@@ -117,9 +117,28 @@ def test_beneish_flags_receivables_and_accruals() -> None:
 def test_cash_runway() -> None:
     out = run("fundamentals.cash_runway", EXAMPLES["fundamentals.cash_runway"])
     assert out["average_burn"] == pytest.approx(2.525e6)
-    assert out["months_of_runway"] == pytest.approx(43e6 / 2.525e6)
+    # Burn rose from 2.1M to 3.0M a month: the runway is counted at the latest burn, not
+    # averaged away, and a burn that keeps rising is warned about.
+    assert out["months_of_runway"] == pytest.approx(43e6 / 3e6)
+    assert out["months_of_runway_average"] == pytest.approx(43e6 / 2.525e6)
     assert out["months_of_runway_latest"] == pytest.approx(43e6 / 3e6)
-    assert out["burn_trend_per_month"] > 0
+    assert out["months_with_credit"] == pytest.approx(53e6 / 3e6)
+    slope = out["burn_trend_per_month"]
+    assert slope == pytest.approx(0.29e6)
+    t = out["months_of_runway_trend"]
+    assert 3e6 * t + slope * t * t / 2 == pytest.approx(43e6)
+    assert 9 < t < 10
+    assert any("Burn is rising" in w for w in out["warnings"])
+
+
+def test_cash_runway_with_a_falling_burn_uses_the_average() -> None:
+    out = run(
+        "fundamentals.cash_runway",
+        {"cash": 30e6, "monthly_net_burn": [3e6, 2.5e6, 2e6], "minimum_cash": 0},
+    )
+    assert out["months_of_runway"] == pytest.approx(30e6 / 2.5e6)
+    assert out["months_of_runway_trend"] is None
+    assert not any("Burn is rising" in w for w in out["warnings"])
 
 
 # --- valuation -------------------------------------------------------------------------

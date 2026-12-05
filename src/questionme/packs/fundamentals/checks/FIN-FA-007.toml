@@ -19,18 +19,21 @@ description = "Whether the thesis quotes reported (not organic) revenue growth."
 [[context_needed]]
 fact = "reported_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Reported revenue growth for the latest year."
 
 [[context_needed]]
 fact = "organic_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Organic revenue growth for the latest year: without acquisitions, divestitures and currency translation."
 
 [[context_needed]]
 fact = "organic_share_of_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Organic growth over reported growth for the latest year."
 

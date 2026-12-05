@@ -13,12 +13,14 @@ target_tags = ["execution", "scheduler", "trade"]
 [[context_needed]]
 fact = "minutes_after_open"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Typical minutes after the regular open at which orders are placed (from order timestamps or the schedule)."
 
 [[context_needed]]
 fact = "opening_vs_rest_ratio"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Median spread in the first 15 minutes after the open divided by the median over the rest of the session, for the same contracts (the intraday spread profile's output of that name, with 15-minute buckets)."
 

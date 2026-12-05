@@ -19,6 +19,7 @@ description = "Most day trades in any five business days, from the trade log or 
 [[context_needed]]
 fact = "account_equity"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Margin account equity."
 

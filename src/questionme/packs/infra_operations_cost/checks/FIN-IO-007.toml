@@ -13,6 +13,7 @@ target_tags = ["system", "code", "pipeline"]
 [[context_needed]]
 fact = "worst_case_multiplier"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Attempts at the bottom per top-level call when everything fails."
 

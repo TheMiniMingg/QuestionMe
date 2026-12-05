@@ -13,24 +13,28 @@ target_tags = ["research", "model", "signal"]
 [[context_needed]]
 fact = "naive_tstat"
 type = "float"
+unit = "number"
 source = "tool"
 description = "t-statistic from plain OLS standard errors, as reported."
 
 [[context_needed]]
 fact = "robust_tstat"
 type = "float"
+unit = "number"
 source = "tool"
 description = "t-statistic recomputed with heteroskedasticity- and autocorrelation-consistent (Newey-West) errors."
 
 [[context_needed]]
 fact = "ljung_box_pvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Ljung-Box p-value on the residuals."
 
 [[context_needed]]
 fact = "breusch_pagan_pvalue"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Breusch-Pagan p-value on the residuals."
 

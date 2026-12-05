@@ -19,12 +19,14 @@ description = "True when the break date was set in advance from a known event (a
 [[context_needed]]
 fact = "break_p_value"
 type = "float"
+unit = "number"
 source = "tool"
 description = "p-value of the Chow F test at a break date fixed in advance (chow_test's break_p_value). It is too small when the date was searched for."
 
 [[context_needed]]
 fact = "sup_f_p_value"
 type = "float"
+unit = "number"
 source = "tool"
 description = "p-value of the sup-F statistic over all candidate break dates, simulated under no break (chow_test's sup_f_p_value); the valid test when the date was searched for."
 

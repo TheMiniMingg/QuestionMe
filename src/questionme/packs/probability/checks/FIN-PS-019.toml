@@ -19,6 +19,7 @@ description = "Fewest observed exits from any state in the fitting data."
 [[context_needed]]
 fact = "transition_ci_width"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Width of the widest 95% interval on an estimated transition probability."
 

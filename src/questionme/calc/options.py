@@ -1370,8 +1370,15 @@ class AssignmentOutput(CalcOutput):
     """P/L per gap move if the spread had stayed together."""
     pnl_after_assignment: list[float]
     """P/L per gap move with the assigned leg replaced by stock."""
+    change_after_assignment_worst: float
+    """The smallest (after - intact) across the gap moves. Usually positive: whoever
+    exercises early gives up the short leg's time value."""
     extra_loss_worst: float
-    """Worst (after - intact) across the gap moves."""
+    """The most assignment adds to the loss across the gap moves, as a positive number; 0
+    when it never costs more than keeping the spread."""
+    stock_value_after_assignment: float
+    """Value of the shares the assignment creates, at today's price: what must be paid for,
+    borrowed or margined until the position is closed."""
 
 
 @calc("options.assignment_scenario")
@@ -1395,18 +1402,37 @@ def assignment_scenario(inputs: AssignmentInput) -> AssignmentOutput:
         rest = position_pnl(others, s, 0.0, i.rate, i.dividend_yield) if others else 0.0
         after.append(rest + premium + cash + shares * s)
     diffs = [a - b for a, b in zip(after, intact, strict=True)]
-    warnings = []
+    stock_value = abs(shares) * i.spot
+    warnings = [
+        f"Assignment creates {shares:+g} shares (about {stock_value:,.0f} at today's price) "
+        "that must be paid for, borrowed or margined until the position is closed."
+    ]
     if min(diffs) < 0:
         warnings.append(
-            "Assignment leaves a naked stock position: a gap can lose more than the spread's "
-            "defined risk."
+            "Assignment leaves a stock position that a gap can hurt more than the spread "
+            "would have."
+        )
+    covers = [x for x in others if x.kind == leg.kind and x.quantity > 0]
+    if covers and all((x.time_to_expiry or 0.0) < (leg.time_to_expiry or 0.0) for x in covers):
+        warnings.append(
+            "The long leg expires before the short one: after it expires the short leg is "
+            "uncovered, and an assignment then leaves stock with nothing against it."
+        )
+    if leg.kind == "call" and i.dividend_yield > 0 and i.spot > k:
+        time_value = leg_value(leg, i.spot, 0.0, i.rate, i.dividend_yield) - (i.spot - k)
+        warnings.append(
+            f"The short call is in the money with {max(time_value, 0.0):.2f} a share of time "
+            "value: it is often exercised early, the day before an ex-dividend date, when the "
+            "dividend is larger than that."
         )
     return AssignmentOutput(
         shares_after_assignment=shares,
         cash_from_assignment=cash,
         pnl_intact=intact,
         pnl_after_assignment=after,
-        extra_loss_worst=min(diffs),
+        change_after_assignment_worst=min(diffs),
+        extra_loss_worst=max(0.0, -min(diffs)),
+        stock_value_after_assignment=stock_value,
         warnings=warnings,
     )
 

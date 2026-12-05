@@ -19,12 +19,14 @@ description = "Whether the screen shows when its data was last updated."
 [[context_needed]]
 fact = "data_age_minutes"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Age of the oldest figure on the screen at its worst recent moment."
 
 [[context_needed]]
 fact = "refresh_interval_minutes"
 type = "float"
+unit = "number"
 source = "tool"
 description = "How often the data is meant to refresh."
 

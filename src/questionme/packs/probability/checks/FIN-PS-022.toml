@@ -13,12 +13,14 @@ target_tags = ["portfolio", "risk", "sizing"]
 [[context_needed]]
 fact = "full_sample_corr"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Average pairwise correlation over the full sample, as the target uses it."
 
 [[context_needed]]
 fact = "stress_corr"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Average pairwise correlation on the days a broad market index had its worst 5% of returns. Stress days are chosen by the market, not by the book's own total, which would bias the correlation down."
 

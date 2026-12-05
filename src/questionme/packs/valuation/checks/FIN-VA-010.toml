@@ -19,6 +19,7 @@ description = "Number of valuation scenarios with probabilities in the thesis."
 [[context_needed]]
 fact = "target_upside"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Target over price, minus one."
 

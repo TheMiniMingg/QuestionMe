@@ -403,19 +403,39 @@ def test_the_most_severe_after_priorities_is_asked_first() -> None:
     from questionme.config.priorities import Priority
 
     issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
-    journal_first = Priority(
-        name="Notes", keywords=["journal note"], min_severity=Severity.CRITICAL
-    )
+    # Three issues are high; of the mediums, the trade with no plan was opened last, so
+    # without the priority a fourth question would be about an earlier trade.
+    plans_first = Priority(name="Plans", keywords=["no plan"], min_severity=Severity.CRITICAL)
     with Store.open() as store:
         report = record(
             store,
             issues,
             calcs,
             requested_by=Actor.user("t"),
-            priorities=[journal_first],
-            max_questions=1,
+            priorities=[plans_first],
+            max_questions=4,
             now=NOW,
         )
-        (q,) = report.asked
-        assert q.fingerprint == "chk:trades.no_journal_note"
-        assert q.severity is Severity.CRITICAL
+        asked = {q.fingerprint: q for q in report.asked}
+        assert "chk:trades.no_plan" in asked
+        # One step only (the user's rule): medium to high, never to critical.
+        assert asked["chk:trades.no_plan"].severity is Severity.HIGH
+
+
+def test_a_priority_raises_a_broker_issue_one_step_only() -> None:
+    from questionme.config.priorities import Priority
+
+    issues, calcs, _ = find_issues(_fills(), _bundle(), CheckSettings(), now=NOW)
+    notes = Priority(name="Notes", keywords=["journal note"], min_severity=Severity.CRITICAL)
+    with Store.open() as store:
+        report = record(
+            store,
+            issues,
+            calcs,
+            requested_by=Actor.user("t"),
+            priorities=[notes],
+            max_questions=len(issues),
+            now=NOW,
+        )
+        [q] = [q for q in report.asked if q.fingerprint == "chk:trades.no_journal_note"]
+        assert q.severity is Severity.MEDIUM  # low, raised one step

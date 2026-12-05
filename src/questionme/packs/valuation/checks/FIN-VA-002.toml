@@ -13,18 +13,21 @@ target_tags = ["valuation", "model"]
 [[context_needed]]
 fact = "terminal_growth"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Perpetual growth rate in the model, or the rate an exit multiple implies (implied_terminal_growth from dcf_value)."
 
 [[context_needed]]
 fact = "discount_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Discount rate applied to the terminal value."
 
 [[context_needed]]
 fact = "risk_free_rate"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Long-term government bond yield in the model's currency, on the same basis as the model (an inflation-linked yield when the model is in real terms)."
 

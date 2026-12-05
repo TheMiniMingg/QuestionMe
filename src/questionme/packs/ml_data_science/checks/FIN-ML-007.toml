@@ -19,6 +19,7 @@ description = "Scores feed an expected value, a size or a displayed probability.
 [[context_needed]]
 fact = "expected_calibration_error"
 type = "float"
+unit = "fraction"
 source = "tool"
 description = "Expected calibration error on held-out data, with 10 equal-width bins (calibration_table's expected_calibration_error)."
 

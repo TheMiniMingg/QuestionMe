@@ -25,6 +25,7 @@ description = "Whether the analysis allows for the signal's historical spread of
 [[context_needed]]
 fact = "position_horizon_months"
 type = "float"
+unit = "number"
 source = "tool"
 description = "How long the position can be held, in months (option expiry, stop, or stated horizon)."
 

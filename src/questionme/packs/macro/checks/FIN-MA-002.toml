@@ -25,6 +25,7 @@ description = "Whether the release is compared with the survey consensus or mark
 [[context_needed]]
 fact = "standardized_surprise"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Actual minus consensus, divided by the historical standard deviation of surprises for that release."
 

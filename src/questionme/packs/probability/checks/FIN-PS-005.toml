@@ -19,12 +19,14 @@ description = "Whether the calculation assumes normally distributed returns."
 [[context_needed]]
 fact = "excess_kurtosis"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Sample excess kurtosis of the relevant returns, computed in the sandbox."
 
 [[context_needed]]
 fact = "skewness"
 type = "float"
+unit = "number"
 source = "tool"
 description = "Sample skewness of the relevant returns, computed in the sandbox."
 

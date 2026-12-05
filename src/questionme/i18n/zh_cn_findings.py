@@ -1329,11 +1329,11 @@ FINDINGS: dict[str, str] = {
     "Beneish M-score: {m_score} (cut-off -1.78).": "Beneish M 分数：{m_score}（临界值 -1.78）。",
     # FIN-FA-009
     (
-        "Months of runway at the recent burn: {months_of_runway}. Intended holding period: "
-        "{holding_horizon_months} months."
+        "Months of runway at the recent burn (the higher of the average and the latest "
+        "month): {months_of_runway}. Intended holding period: {holding_horizon_months} months."
     ): (
-        "按近期消耗速度计算的资金可用月数：{months_of_runway}。计划持有期："
-        "{holding_horizon_months} 个月。"
+        "按近期消耗速度（平均值与最近一个月中较高者）计算的资金可用月数：{months_of_runway}。"
+        "计划持有期：{holding_horizon_months} 个月。"
     ),
     # FIN-FA-010
     (
