@@ -143,6 +143,8 @@ jobs:
           for f in real/real-help-1180x820.png real/real-help-900x600-dark.png en-help-sheet.png zh-CN-window-help.png; do
             cp "$s/$f" "$out/c-$(basename $f)"; done
           crop en-help-search.png 2400; crop en-help-manual-3.png 3600; crop zh-CN-help-manual-3.png 3600; crop zh-CN-help-manual-1.png 3000
+          sips --resampleWidth 1180 "$s/real/real-help-1180x820.png" --out "$out/window-help.png" >/dev/null
+          echo "=====BEGIN window-help.png"; base64 -i "$out/window-help.png" | fold -w 2000; echo "=====END"
           for f in "$out"/c-*.png; do
             sips -s format jpeg -s formatOptions 55 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" >/dev/null
             echo "=====BEGIN $(basename "${f%.png}.jpg")"; base64 -i "${f%.png}.jpg" | fold -w 2000; echo "=====END"

@@ -602,6 +602,7 @@ src/questionme/
   config/         settings, display settings and the data folder location
   onboarding/     setup, doctor and adding QuestionMe to Claude
   i18n/           English and Simplified Chinese text
+  help/           the Help manual (English and Simplified Chinese), for the app and the page
   review/         the iterative review loop
   memory/         what your responses change: follow-ups, logged problems, success measures
   models/         model providers, costs and spend caps
