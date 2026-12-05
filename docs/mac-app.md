@@ -1,9 +1,9 @@
 # The Mac app
 
 QuestionMe.app is QuestionMe without the terminal. It installs QuestionMe for you, walks you
-through setup in a window, shows your questions, and keeps every setting (model, key,
-spending limits, language, background work) in one Settings window. It needs macOS 13
-(Ventura) or later, on Apple silicon or Intel.
+through setup, shows your questions, lets you point QuestionMe at what you are working on,
+tells you at a glance whether it is running, and keeps every setting on one Settings page.
+It needs macOS 13 (Ventura) or later, on Apple silicon or Intel.
 
 The app and the terminal install are the same QuestionMe: they share one `questionme`
 command, one data folder and one set of settings. You can use both, and switch between them
@@ -44,53 +44,149 @@ The window shows each step as it happens:
    fetches Python 3.12 if needed. It needs an internet connection and no password, and it
    puts the command in `~/.local/bin`, where the terminal finds it too. This takes a minute
    or two the first time.
-2. **Setup.** Pick your model service, paste your key, choose your spending limits, and
-   choose what runs in the background. The key goes straight into your keychain; it is
-   never written to a file or shown again.
+2. **Setup.** Pick your model service and model, paste your key, choose your spending
+   limits, and choose what runs in the background. The model list shows each known model's
+   price and what its exams would cost; **Another model…** takes any other name. The key
+   goes straight into your keychain; it is never written to a file or shown again.
 
-   <img src="images/mac-app/setup-model.png" alt="Setup, step 2: the model service, model and API key" width="600">
-3. **Your questions.** The main window shows the same page as `questionme open`: your
-   questions, their evidence and the places they point at. Links to other sites open in
-   your browser, "open in the editor" opens VS Code or Cursor at the line, and a link to a
-   file on your Mac shows it in the Finder (the app never opens a file itself: it may be a
-   script from a repository under review).
+   <img src="images/mac-app/setup-model.png" alt="Setup, step 2: the model service, a list of models with prices, and the API key" width="600">
+3. **The window.** Setup ends in the main window, described next.
 
-If QuestionMe was already installed from the terminal, the app skips setup and opens your
-questions.
+If QuestionMe was already installed from the terminal, the app skips setup.
+
+## The window
+
+<img src="images/mac-app/window-watching.png" alt="The QuestionMe window: the light and the three places in the sidebar, Watching on the right" width="800">
+
+The sidebar is always there. From the top:
+
+- **The light**, which says whether QuestionMe is running (below).
+- **Questions** (Command-1): your questions, with how many are waiting.
+- **Watching** (Command-2): what QuestionMe looks at, with how many you watch.
+- **Settings** (Command-3, or Command-comma): every setting, on one page.
+- **This month's spend** against your monthly limit. Click it to see what the money went to.
+
+### The light: is QuestionMe running?
+
+| Light | Says | What it means | Its button |
+| --- | --- | --- | --- |
+| Green | Running · Next check 7:30 PM | Background work is on and checking on its own. | |
+| Green | Reviewing pricing-model | A review is at work now; its questions appear under Questions when it ends. | |
+| Green | Taking its exams | Your model is answering its exam questions; each topic turns on once its exam passes. | |
+| Yellow | Starting | Background work was just turned on; its first check is a few minutes away. | |
+| Yellow | Paused | Nothing runs on a schedule until the time shown, or until you resume. | **Resume** |
+| Red | Not running | Background work is off: nothing is checked on its own. Reviews you start still run. | **Start** |
+| Red | Stopped | Background work is on but has not checked anything for a while. | **Restart** |
+| Red | Monthly limit reached | This month's spend reached your limit, so nothing more runs this month. | **Raise the limit** |
+| Red | Running, but something failed | Scheduled runs or reviews failed in the last day. | **See what failed** |
+
+Under it, a line says where QuestionMe runs and with which model: "On this Mac, with
+claude-opus-5-5". QuestionMe always runs on your own Mac; the model is the only thing it
+talks to, besides what you let it read.
+
+<img src="images/mac-app/lights.png" alt="Every way the light can look" width="700">
+
+### Questions
+
+The same page as `questionme open`: your questions, their evidence and the places they point
+at. Answer them right there. Links to other sites open in your browser, "open in the
+editor" opens VS Code or Cursor at the line, and a link to a file on your Mac shows it in
+the Finder (the app never opens a file itself: it may be a script from a repository under
+review). The toolbar reloads the page (Command-R) or opens it in your browser. When nothing
+is waiting, the page says what is watched and when it is checked next, with a **Review
+something** button.
+
+### Watching: point QuestionMe at your work
+
+**Review something…** (the button, the toolbar's **+**, or Command-N) asks what to look at:
+
+- **Folder**: pick one on your Mac (a project, a notebook folder, a strategy's code).
+- **GitHub**: type `owner/repo` or paste its address.
+- **Web page**: type or paste its address.
+
+Then, optionally, what to focus on ("the tax rate", "the new position sizing"). **Keep
+watching it** gives it a quick review whenever it changes and a deeper one every Saturday.
+**Review it now** starts a review at once; the light turns green with "Reviewing …" while
+it runs. Choosing something here is your permission for QuestionMe to read it; it never
+changes it.
+
+<img src="images/mac-app/add-sheet.png" alt="Review something: a folder, a GitHub repository or a web page, what to focus on, and whether to keep watching it" width="480">
+
+Each folder, repository or page then has its own row: its open questions, where it is
+(click to show it in the Finder or open it in your browser), when it was last reviewed and
+what that found, **Review now**, and **Watch** or **Stop watching**. A review you start
+costs at most your limit per review.
+
+Below the list, **Runs on its own** lists the background jobs that would do something, with
+when each runs next. **Change what runs, and when** opens their settings.
 
 ## Settings
 
-Open Settings from the app menu (or press Command-comma). Every change runs the same
-command you would type, so the app and the terminal never disagree.
+<img src="images/mac-app/window-settings.png" alt="Settings: one page with an index at the top" width="800">
 
-| Tab | What you can change | Same as |
+Every setting is on one scrolling page. The index at the top jumps to any part. Each change
+runs the same command you would type, so the app and the terminal never disagree; the bar
+at the bottom says whether it worked, and **Details** shows what the command printed.
+
+| Part | What you can change | Same as |
 | --- | --- | --- |
-| General | Language (English or 简体中文), display settings (font, size, theme and more, on the page), the menu bar item, opening at login | `questionme settings` |
-| Model | Model service, model, key (stored in the keychain), and the test after saving | `questionme setup --provider ...` |
-| Costs | Spending this month against your monthly limit, and each limit: monthly, per review, per model call, per scheduled review, reviews per day | `questionme caps` |
-| Background | Background work on or off, pausing for a while, adding QuestionMe to Claude, the capability exams with their cost estimate | `questionme schedule`, `pause`, `resume`, `exams` |
-| Health | A full check with one fix for each problem | `questionme doctor` |
+| Model and key | Model service and model (a list of known models with their price and exam cost, or another model), key (in the keychain), the address of your own server, prices for a model QuestionMe doesn't know, and whether this model's exams are done | `questionme setup --provider ...`, `exams` |
+| Model connection | Retries after a failed call, time limit per call | `settings.json` `provider` |
+| Spending | This month's spend and what it went to (exams, reviews, other), and each limit: monthly, per review, per model call, per scheduled review, scheduled reviews per day | `questionme caps` |
+| Background work | On or off, pausing for a day, a week or until you resume, adding QuestionMe to Claude | `questionme schedule`, `pause`, `resume` |
+| Notifications | Desktop notifications on or off, quiet hours, whether critical questions and data problems interrupt quiet hours, and **Send a test notification** | `settings.json` `notifications` |
+| Morning digest | On or off, its time, how many questions, a folder to save a copy in | `schedule.json` |
+| Scheduled work | Each background job on or off (learning report, trade check, change checks, Saturday deep reviews), how many scheduled reviews at once, the learning report's day and time, extra market holidays | `questionme schedule enable/disable`, `schedule.json` |
+| Display | Language, the questions' language, theme, font, size, line spacing, density, width, high contrast, details open, your editor | `questionme settings` |
+| How reviews run | Preview before a review (command line), published exam results, small calculations, topics and files no review touches, how questions are written, what matters most to you, a different model for some steps | `settings.json` `review`, `priorities`, `step_models` |
+| Topics and checks | Packs turned off, folders with packs of your own | `settings.json` `packs` |
+| Thresholds | All of them, searchable: your own value for any check, or back to the pack's | `questionme thresholds` |
+| What QuestionMe may read | Folders, Git repositories, GitHub repositories, websites, MCP servers (every field), which models may see a source, free public data sources, SEC EDGAR contact | `settings.json` `connectors` |
+| Backups | Folder, how often, how many to keep; back up now, on a schedule, or stop | `questionme backup` |
+| Claude Code hook | On or off, which repositories and files | `questionme hook` |
+| Trade reading | On or off, where trades and plans come from, how close a trade must be to its plan; read now, show, delete stored trades | `questionme trades` |
+| Follow-ups after losses | When a loss is big enough to log a problem | `settings.json` `postmortem` |
+| This app | The menu bar item, opening at login | |
+| Health | A full check with one fix for each problem, or the recent runs when something failed | `questionme doctor`, `schedule status` |
 | About | Versions, the data folder, checking for updates, reinstalling and uninstalling | `questionme --version`, `uninstall` |
 
-<img src="images/mac-app/settings-costs.png" alt="Settings, Costs: spending this month and each limit" width="420"> <img src="images/mac-app/settings-background.png" alt="Settings, Background: background work, pause, Claude and the exams" width="420">
+### Changing the model
 
-The menu bar item shows how many questions are waiting, and lets you open QuestionMe,
-pause or resume, and see this month's spending. You can hide it in General.
+Pick another model from the list under Model and key, and click **Save and test**. Each model
+in the list shows its price per million tokens and, if it has exams left to take, about what
+they cost. Exam results are kept per model: switching away and back again keeps the first
+model's results, so its exams are never paid for twice. Models with published results need no
+exams at all.
+
+### Notifications
+
+With **Desktop notifications** on, a new critical question or follow-up pops up on your Mac,
+except during quiet hours (unless you let critical ones through). With it off, nothing pops
+up; every question still waits under Questions. **Send a test notification** shows one now.
+If nothing appears, open System Settings, Notifications, and allow **Script Editor**: macOS
+lists QuestionMe's notifications under it (or under terminal-notifier, if you installed it).
+
+## The menu bar
+
+The menu bar item shows the light and how many questions are waiting. Its menu repeats the
+light's line ("🟢 Running · next check 7:30 PM"), the waiting questions and this month's
+spend, and has **Open QuestionMe**, **Review something…**, the light's button when it has
+one, **Pause**, **Settings…** and **Quit**. You can hide it under Settings, This app.
 
 Closing the window leaves QuestionMe's background work running, as before. Quitting the
-app stops only the window; the scheduled reviews keep running until you turn them off in
-Background.
+app stops only the window; the scheduled reviews keep running until you turn background
+work off.
 
 ## Updating
 
 Download the new QuestionMe.dmg and drag it over the old app. The next time it opens, the
 app updates the `questionme` command to the version it was built with. It never moves the
 command back to an older version, so updating from the terminal first is fine too.
-**Check for updates** in Settings, About, says whether a newer release is out.
+**Check for updates** under Settings, About, says whether a newer release is out.
 
 ## Uninstalling
 
-In Settings, About, click **Uninstall QuestionMe**. It removes the scheduler and the Claude
+Under Settings, About, click **Uninstall QuestionMe**. It removes the scheduler and the Claude
 entries (like `questionme uninstall`), removes the `questionme` command, and moves the app to
 the Trash. Your questions and settings stay in the data folder (About shows where) until you
 delete it yourself.
@@ -101,8 +197,10 @@ delete it yourself.
   button. The install needs to reach github.com, astral.sh and pypi.org. Behind a proxy,
   set it in System Settings, Network, or install once from the terminal (see
   [install.md](install.md)) and the app will use that install.
-- **The questions page doesn't load.** Use View, Reload the page (Command-R). The app restarts the
-  page server when it stops.
+- **The light is red.** Its button fixes the usual cause (Start, Restart, Resume, Raise the
+  limit). **See what failed** opens Health with the recent runs and why they failed.
+- **The questions page doesn't load.** Click Reload in the toolbar (Command-R). The app
+  restarts the page server when it stops.
 - **Anything else.** Settings, Health runs `questionme doctor` and shows one fix for each
   problem.
 

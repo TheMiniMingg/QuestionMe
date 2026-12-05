@@ -272,7 +272,7 @@ struct AddSheet: View {
                 .lineLimit(1...3)
                 Toggle(isOn: $keepWatching) {
                     Text(tr("Keep watching it"))
-                    Text(tr("A quick review when it changes, and a deeper one on Saturdays."))
+                    Text(watchNote)
                 }
                 Toggle(isOn: $reviewNow) {
                     Text(tr("Review it now"))
@@ -298,6 +298,13 @@ struct AddSheet: View {
         }
         .padding(24)
         .frame(width: 560)
+    }
+
+    private var watchNote: String {
+        if model.state?.background?.installed == false {
+            return tr("A quick review when it changes, and a deeper one on Saturdays, once background work is on (it is off now: Start it from the light).")
+        }
+        return tr("A quick review when it changes, and a deeper one on Saturdays.")
     }
 
     private var reviewNote: String {

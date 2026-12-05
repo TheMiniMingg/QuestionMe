@@ -54,7 +54,7 @@ public struct RunStatus: Equatable, Sendable {
         if examsRunning { return RunStatus(kind: .exams) }
         if !background.installed { return RunStatus(kind: .off) }
         if state.isPaused { return RunStatus(kind: .paused(until: state.pause?.until.flatMap(parseDate))) }
-        if let spend = state.spend, let cap = spend.limits.monthly.flatMap(Decimal.init(string:)),
+        if let spend = state.spend, let cap = spend.limits.monthly.flatMap({ Decimal(string: $0) }),
            let spent = Decimal(string: spend.monthUsd), cap > 0, spent >= cap
         {
             return RunStatus(kind: .capped)

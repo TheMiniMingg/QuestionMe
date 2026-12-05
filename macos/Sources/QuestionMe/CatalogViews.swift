@@ -141,7 +141,6 @@ struct FieldRow: View {
             }
             if dirty {
                 Button(tr("Save")) { commit() }
-                    .keyboardShortcut(.defaultAction)
             }
         }
         .onAppear { sync() }
@@ -434,21 +433,54 @@ struct RecordSheet: View {
     let save: ([String: JSONValue]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var record: [String: JSONValue]
+    /// What is typed in each text field, kept as typed ("0.", a new empty line) until Save.
+    @State private var texts: [String: String]
 
     init(title: String, fields: [SettingsCatalog.Item], record: [String: JSONValue], save: @escaping ([String: JSONValue]) -> Void) {
         self.title = title
         self.fields = fields
         self.save = save
         var start = record
-        for field in fields where start[field.key] == nil {
+        var texts: [String: String] = [:]
+        for field in fields {
             switch field.kind {
-            case "bool": start[field.key] = .bool(true)
-            case "choice": start[field.key] = field.choices?.first.map { .string($0.value) } ?? .null
-            case "lines", "multi", "pairs", "paths": start[field.key] = .array([])
-            default: break
+            case "bool":
+                if start[field.key] == nil { start[field.key] = .bool(true) }
+            case "choice":
+                if start[field.key] == nil {
+                    start[field.key] = field.choices?.first.map { .string($0.value) } ?? .null
+                }
+            case "multi":
+                if start[field.key] == nil { start[field.key] = .array([]) }
+            case "lines", "pairs", "paths":
+                texts[field.key] = (start[field.key]?.strings ?? []).joined(separator: "\n")
+            default:
+                texts[field.key] = start[field.key]?.text ?? ""
             }
         }
         _record = State(initialValue: start)
+        _texts = State(initialValue: texts)
+    }
+
+    /// The record with every typed field turned into its value.
+    private var finished: [String: JSONValue] {
+        var out = record
+        for field in fields {
+            guard let text = texts[field.key] else { continue }
+            switch field.kind {
+            case "lines", "pairs", "paths":
+                out[field.key] = JSONValue.list(
+                    text.components(separatedBy: "\n").map(\.trimmed).filter { !$0.isEmpty }
+                )
+            default:
+                out[field.key] = typed(field, text)
+            }
+        }
+        return out
+    }
+
+    private func text(_ key: String) -> Binding<String> {
+        Binding(get: { texts[key] ?? "" }, set: { texts[key] = $0 })
     }
 
     var body: some View {
@@ -464,7 +496,7 @@ struct RecordSheet: View {
                 Button(tr("Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button(tr("Save")) {
-                    save(record)
+                    save(finished)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -492,30 +524,21 @@ struct RecordSheet: View {
             MultiChoice(title: field.label, choices: field.choices ?? [], chosen: record[field.key]?.strings ?? []) {
                 record[field.key] = JSONValue.list($0)
             }
-        case "lines", "pairs":
+        case "lines", "pairs", "paths":
             VStack(alignment: .leading, spacing: 2) {
                 Text(field.label)
-                TextEditor(text: Binding(
-                    get: { (record[field.key]?.strings ?? []).joined(separator: "\n") },
-                    set: { text in
-                        record[field.key] = JSONValue.list(
-                            text.components(separatedBy: "\n").map(\.trimmed).filter { !$0.isEmpty }
-                        )
-                    }
-                ))
-                .font(.callout.monospaced())
-                .frame(height: 54)
-                Text(tr("One per line.")).font(.caption).foregroundStyle(.secondary)
+                TextEditor(text: text(field.key))
+                    .font(.callout.monospaced())
+                    .frame(height: 54)
+                Text(field.kind == "pairs" ? tr("One name=value per line.") : tr("One per line."))
+                    .font(.caption).foregroundStyle(.secondary)
             }
         default:
             HStack {
-                TextField(field.label, text: Binding(
-                    get: { record[field.key]?.text ?? "" },
-                    set: { text in record[field.key] = typed(field, text) }
-                ), prompt: Text(verbatim: field.placeholder ?? ""))
+                TextField(field.label, text: text(field.key), prompt: Text(verbatim: field.placeholder ?? ""))
                 if field.kind == "path" {
                     Button(tr("Choose…")) {
-                        if let url = Pick.folder(files: true) { record[field.key] = .string(url.path) }
+                        if let url = Pick.folder(files: true) { texts[field.key] = url.path }
                     }
                 }
             }
@@ -551,7 +574,7 @@ struct ThresholdsEditor: View {
                     Text(tr("{shown} of {count}", ["shown": String(shown.count), "count": String(rows.count)]))
                         .font(.caption).foregroundStyle(.secondary)
                     LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(shown.prefix(200)) { row in ThresholdRow(row: row) }
+                        ForEach(shown) { row in ThresholdRow(row: row) }
                     }
                 } else {
                     ProgressView().controlSize(.small)
