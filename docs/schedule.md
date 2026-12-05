@@ -207,3 +207,41 @@ read count as unknown, not as changed. New files in a watched folder are picked 
 next full review, not by the 15-minute check. Both jobs count toward
 `max_reviews_per_day`. The watch settings are stored on the target (`attributes.watch`),
 so exports carry them.
+
+### Picking what to watch: `questionme scan`
+
+```
+questionme scan                      # a numbered list; on a terminal it asks which to watch
+questionme scan --offline            # ask no website or service
+questionme scan --watch <item>       # watch without asking (repeat for more)
+questionme scan --json               # the list, for scripts (English)
+```
+
+The scan (code in `schedule/scan.py`; **Scan…** in the Mac app's Watching and **Scan** on the
+local web page do the same) lists everything QuestionMe may read: each allowed folder and the
+project folders inside it (two levels down at most, 40 per folder, skipping hidden, ignored
+and secret-looking folders), the git and GitHub repositories you allowed and, with a stored
+GitHub token, up to 60 others it can read (most recently pushed first, archived ones left
+out, not allowed yet), allowed websites (a wildcard names no single page, so it gets no
+row), connected tool servers, targets reviewed or watched before, and trade sources (for
+information only: the trade check already covers every new trade).
+
+Each row says whether it is watched, was reviewed before, or is new, and about what one
+review costs: its own finished reviews when it has some, else your last finished reviews
+(three or more), else a quick review's typical use at your model's price, clamped to
+`review_cost_usd` (a watched target's reviews are scheduled ones). A month of Saturday
+reviews is that times 4.33 (52 weeks / 12). The picked line warns when the picks would
+make more Saturday reviews than `max_reviews_per_day` (the rest are skipped that week), or
+a month of them would pass what is left of the monthly limit.
+
+Scanning makes no model call and changes nothing. Online, it reads only GitHub's list of the
+token's repositories (names, private, archived, pushed date; never their content) and,
+where the private add-on is installed, its lists. The add-on's items are watched for the
+Saturday review only: their numbers change with every build, and the add-on's own sweeps
+already review each new item (the row's Options… changes that). A tool server that allows no
+tools is listed but cannot be picked, since a review of it would read nothing. Before
+`questionme setup` picks a model, costs show as not known. Picking (`--watch`, the app's **Watch**,
+the web page's **Watch the ticked ones**) adds the item to the allowlist when QuestionMe
+could not read it yet, as `questionme allow` does, then watches it with the usual options. A
+target watched already keeps its options. Picking starts no review: change reviews start
+after the first one (the Saturday review, or `questionme review <item>` now).

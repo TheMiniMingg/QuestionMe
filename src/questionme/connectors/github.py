@@ -300,6 +300,41 @@ class GitHubConnector:
             )
         return refs[:limit]
 
+    async def account_repos(self, *, limit: int = 60) -> list[dict[str, Any]]:
+        """The repositories the token can read, most recently pushed first: names and a few
+        facts only (``full_name``, ``private``, ``archived``, ``pushed_at``), never their
+        content. For ``questionme scan``, which lists them so you can pick some to allow.
+        Needs a token (without one there is no "your" list), and refuses one that can
+        write, as every read does."""
+        if self._token is None or not self._token():
+            return []
+        out: list[dict[str, Any]] = []
+        async with self._client() as client:
+            page = 1
+            while len(out) < limit and page <= 5:
+                batch, _ = await self._get(
+                    client,
+                    "/user/repos",
+                    {"per_page": 100, "page": page, "sort": "pushed", "direction": "desc"},
+                )
+                if not isinstance(batch, list):
+                    raise ConnectorError("GitHub listed repositories in an unexpected shape")
+                for repo in batch:
+                    if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str):
+                        continue
+                    out.append(
+                        {
+                            "full_name": repo["full_name"],
+                            "private": bool(repo.get("private")),
+                            "archived": bool(repo.get("archived")),
+                            "pushed_at": repo.get("pushed_at"),
+                        }
+                    )
+                if len(batch) < 100:
+                    break
+                page += 1
+        return out[:limit]
+
     async def fetch(self, locator: str) -> FetchedItem:
         loc = self.parse(locator)
         try:

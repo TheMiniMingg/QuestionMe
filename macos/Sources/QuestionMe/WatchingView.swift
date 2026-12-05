@@ -6,6 +6,7 @@ import SwiftUI
 /// each with Review now; and what background work runs on its own, with when.
 struct WatchingView: View {
     @EnvironmentObject var model: AppModel
+    @State private var showScan = false
 
     var body: some View {
         Form {
@@ -19,9 +20,15 @@ struct WatchingView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    Button(tr("Review something…")) { model.showAdd = true }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Button(tr("Review something…")) { model.showAdd = true }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                        Button(tr("Scan…")) { showScan = true }
+                            .controlSize(.large)
+                            .disabled(model.busy != nil)
+                            .help(tr("List everything QuestionMe can see, and tick what to watch. Scanning is free: it makes no model call."))
+                    }
                 }
                 .padding(.vertical, 4)
                 if model.noTopicsYet {
@@ -70,6 +77,9 @@ struct WatchingView: View {
         }
         .formStyle(.grouped)
         .textFieldStyle(.roundedBorder)  // a field looks like one, and an example in it like an example
+        .sheet(isPresented: $showScan) {
+            ScanSheet().environmentObject(model).environment(\.locale, model.lang.locale)
+        }
     }
 
     private var targets: [AppState.Target] { model.state?.targets ?? [] }
