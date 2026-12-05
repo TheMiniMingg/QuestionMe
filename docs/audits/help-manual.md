@@ -42,3 +42,18 @@ search and the window shown before setup, and those pictures were looked at.
 | 3 | The English said a fifth of a review's budget is kept for writing its questions; the code keeps a fifth of the money and of the time (the Chinese already said both). | Low | "a fifth of its money and time". |
 | 4 | Scan's line at the bottom now also warns when picks would go over the daily limit of scheduled reviews or what is left of the monthly limit (Scan's own audit); the manual did not say so. | Low | Added, in both languages. |
 | 5 | Checked: Chinese labels match the app's (问题, 关注, 设置, 帮助, 评审内容…, every Settings part, Webull's fields), house terms (评审, 结论, 晨报, 能力测验, 事件, 花费上限; 问题 only for questions), tables wrap inside their columns in both languages, long commands wrap, the sheet's Done button, search results, and that an add-on's text can only link to sections and web pages (file: and other schemes do nothing) and is escaped on the web page. | None | |
+
+## Round 3: on top of Scan, and everything once more
+
+Scan (PR #131) merged first, so Help was brought up to date with it and checked again: the
+Scan text against the merged app in both languages, the web header with both pages, the
+commands (`questionme scan` is now checked like the others), the docs, and pictures of the
+real window redrawn by CI.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | The manual said figures are "worked out by tested code"; a review can already write a short calculation of its own when no tested one fits (on by default, run in an isolated sandbox, labelled). Raised by the thread that changes that label. | Medium | Figures and step 3 of a review say so, in both languages, with where to turn it off (Settings › How reviews run). |
+| 2 | The terminal example said `questionme scan` "asks which numbers to watch"; it takes numbers and ranges such as `1 3 5-7`. | Low | Said so. |
+| 3 | The README's and the Mac guide's pictures showed a sidebar without Help, and the guide said "three places" and left Help out of back and forward. | Low | All window pictures redrawn from the real window in CI (with Help, English and Chinese), a Help picture in the README and the guide, the wording fixed. |
+| 4 | The README's layout did not list `src/questionme/help/`. | Low | Listed. |
+| 5 | Checked: every Scan label the manual names matches the merged app in English and Chinese (Scan…, What QuestionMe can see, Only this Mac, Scan again, Tick all, Watch with its count, each group, the "not allowed yet" note); the web header shows Scan then Help, both only in a browser; ⌘1 to ⌘4 and ⌘? are not used by anything else; the model list does show each model's price and the exams left; 3,125 related tests pass on top of Scan; no exam, pack or calculation file changed; the temporary CI steps that printed pictures are gone. | None | |

@@ -234,6 +234,8 @@ terminal-notifier`); the questions always wait under Questions.
 
 ## Help
 
+<img src="images/mac-app/window-help.png" alt="Help: the manual with its English and 简体中文 tabs, Contents and a search box, under Settings in the sidebar" width="800">
+
 **Help**, directly under Settings in the sidebar (Command-4), is the manual: the whole
 workflow, what each part of the window and each `questionme` command does, setting up
 (the model and its key, what QuestionMe may read, Webull's live and paper keys and its

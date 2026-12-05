@@ -213,7 +213,7 @@ from a pick's first review: the Saturday one, or **Review now** on its row.
 In the terminal:
 
 ```sh
-questionme scan                      # a numbered list; it asks which numbers to watch
+questionme scan                      # a numbered list; type the ones to watch (1 3 5-7)
 questionme scan --offline            # only what is on this computer
 questionme scan --watch owner/repo   # watch one without asking (repeat for more)
 questionme scan --json               # the list, for scripts
@@ -233,7 +233,10 @@ questionme scan --json               # the list, for scripts
   process, missing context, alternative.
 - **Topics:** the topics it belongs to, and the check that raised it, if one did.
 - **Why it matters** and **What would resolve it.**
-- **Figures:** numbers worked out by tested code, never by the model.
+- **Figures:** numbers worked out by code, never by the model. Tested calculations come
+  first; when none fits, a review may write a short calculation of its own, run in an
+  isolated sandbox, and its numbers are marked as such (Settings › How reviews run can turn
+  this off).
 - **Where to look:** the most precise place first: the lines a code excerpt marks, the
   places the question names, the data its picture shows, then the sources of its evidence.
   Each place opens a context page with the lines around it, as the review read them, and a
@@ -283,7 +286,8 @@ A review is a loop driven by evidence, not a checklist run once:
 2. **Hypothesize:** propose blind spots, hidden assumptions, contradictions and failure
    modes, from the topic packs' checks and the model's own reasoning.
 3. **Investigate:** check the most consequential ones first, with data sources and tested
-   calculations. Every number comes from code, not from the model.
+   calculations (or, when none fits, a short calculation it writes and runs in a sandbox).
+   Every number comes from code, not from the model.
 4. **Revise:** an idea is settled only by evidence a tool produced. Settled ones become
    findings.
 5. **Ask:** only what stays open and matters, plus the judgements its checks leave you. A

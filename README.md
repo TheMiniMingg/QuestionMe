@@ -145,6 +145,8 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
 
+<img src="docs/images/mac-app/window-help.png" alt="Help: the manual in English and 简体中文, with Contents and a search, under Settings in the sidebar" width="760">
+
 Download, the first run and every screen: [docs/mac-app.md](docs/mac-app.md).
 
 ## Example questions
@@ -704,6 +706,8 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 <img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“评审内容…”和“扫描…”、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
+
+<img src="docs/images/mac-app/window-help-zh.png" alt="帮助：说明手册，有 English 和简体中文两个标签，带目录和搜索，在侧边栏“设置”下面" width="760">
 
 下载、第一次运行和每个界面的说明见 [docs/mac-app.md](docs/mac-app.md)（英文）。
 
