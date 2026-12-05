@@ -697,6 +697,21 @@ final class ScanTests: XCTestCase {
         XCTAssertEqual(ScanReport.cents(Decimal(0)), "0.00")
     }
 
+    func testWarnsWhenALimitWouldStopTheSaturdayReviews() throws {
+        var report = try XCTUnwrap(ScanReport.decode(Self.report))
+        let picked = Array(report.pickable.prefix(2))
+        XCTAssertEqual(report.warnings(picked), [])
+        report.costs?.reviewsPerDay = 2
+        report.costs?.watchedWeekly = 1
+        report.costs?.monthlyCap = "5.00"
+        report.costs?.monthSpent = "2.00"
+        let words = report.warnings(picked)
+        XCTAssertEqual(words.count, 2)
+        XCTAssertTrue(words[0].hasPrefix("That makes 3 Saturday reviews, over your limit of 2"), words[0])
+        XCTAssertTrue(words[1].hasPrefix("Up to $8.23 a month is more than is left of your $5.00"), words[1])
+        XCTAssertTrue(report.pickedNote(picked).hasSuffix(words[1]))
+    }
+
     func testDecodesWhatWasPicked() throws {
         let out = """
             {"picked": [{"locator": "github:fake-owner/other", "target_id": "tgt_3",

@@ -230,7 +230,9 @@ Each row says whether it is watched, was reviewed before, or is new, and about w
 review costs: its own finished reviews when it has some, else your last finished reviews
 (three or more), else a quick review's typical use at your model's price, clamped to
 `review_cost_usd` (a watched target's reviews are scheduled ones). A month of Saturday
-reviews is that times 52/12.
+reviews is that times 4.33 (52 weeks / 12). The picked line warns when the picks would
+make more Saturday reviews than `max_reviews_per_day` (the rest are skipped that week), or
+a month of them would pass what is left of the monthly limit.
 
 Scanning makes no model call and changes nothing. Online, it reads only GitHub's list of the
 token's repositories (names, private, archived, pushed date; never their content) and,

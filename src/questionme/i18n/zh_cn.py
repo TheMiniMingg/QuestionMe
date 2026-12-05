@@ -4184,9 +4184,27 @@ MESSAGES: dict[str, str] = {
     "Mingstreet Top Picks": "Mingstreet 的 Top Picks",
     "Mingstreet open positions": "Mingstreet 持仓",
     "Mingstreet strategy engines": "Mingstreet 策略引擎",
-    "Trades (each new one is checked by itself, so there is nothing to pick)": (
-        "交易（每笔新交易都会自动检查，所以这里不用选择）"
+    "Trades": "交易",
+    "The scan did not finish: {error}": "扫描没有完成：{error}",
+    "it is not in the scan's list any more": "它已经不在扫描列表里了",
+    (
+        "Every new trade is already checked against your plans after 12:45 and 16:45 ET, "
+        "with no model, so there is nothing to pick here."
+    ): (
+        "每笔新交易都已在美东时间 12:45 和 16:45 之后自动对照你的计划检查，不调用模型，"
+        "所以这里不用选择。"
     ),
+    (
+        "That makes {total} Saturday reviews, over your limit of {limit} scheduled "
+        "reviews a day, so some would be skipped (questionme caps set reviews-per-day)."
+    ): (
+        "这样周六共有 {total} 次评审，超过你每天 {limit} 次定时评审的上限，"
+        "有些会被跳过（questionme caps set reviews-per-day）。"
+    ),
+    (
+        "Up to {cost} a month is more than is left of your ${cap} monthly limit, which "
+        "stops every review when it is reached."
+    ): ("每月最多 {cost}，超过了你每月 ${cap} 上限的剩余额度；达到上限后所有评审都会停止。"),
     "${low} to ${high}": "${low} 至 ${high}",
     "about {cost} a review": "每次评审约 {cost}",
     (
@@ -4203,9 +4221,6 @@ MESSAGES: dict[str, str] = {
     "connected tool server, {count} tool(s) allowed": "已连接的工具服务器，允许 {count} 个工具",
     "in Top Picks now": "目前在 Top Picks 中",
     "export files": "导出文件",
-    "every new trade is checked against your plans after 12:45 and 16:45 ET, with no model": (
-        "每笔新交易都会在美东时间 12:45 和 16:45 之后对照你的计划检查，不调用模型"
-    ),
     "watched": "已关注",
     "not allowed yet: watching it lets QuestionMe read it": (
         "尚未允许读取：关注后 QuestionMe 即可读取"

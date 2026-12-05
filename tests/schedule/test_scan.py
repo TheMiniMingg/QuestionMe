@@ -638,3 +638,83 @@ def test_account_repos_refuses_a_token_that_can_write() -> None:
     conn = GitHubConnector([], token=lambda: "placeholder", transport=transport)
     with pytest.raises(AccessDeniedError, match="can write"):
         asyncio.run(conn.account_repos())
+
+
+# -- audit round 1 -------------------------------------------------------------------------
+
+
+def test_a_website_the_web_reader_refuses_gets_no_row() -> None:
+    result = run(settings(web_domains=["192.0.2.7", "example.com"]), offline=True)
+    assert [i.locator for i in group(result, "web").items] == ["https://example.com"]
+
+
+def test_the_token_list_shows_sixty_and_says_how_many_more() -> None:
+    cfg = settings(github_token_secret="FAKE_TOKEN")
+
+    async def lister() -> list[dict[str, Any]]:
+        return [{"full_name": f"fake-owner/r{i}"} for i in range(75)]
+
+    gh = group(run(cfg, github_lister=lister), "github")
+    assert len(gh.items) == sc.MAX_GITHUB
+    assert gh.more == 15
+
+
+def test_targets_reviewed_before_are_capped_per_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sc, "MAX_KNOWN", 2)
+    cfg = settings()
+    folder = tmp_path / "loose"
+    folder.mkdir()
+    with Store.open(data_dir()) as store:
+        for i in range(3):
+            page = Target.create(TargetKind.OTHER, f"https://example.com/p{i}", f"p{i}")
+            store.targets.add(page)
+            finished(store, page.id, "0.30")
+        t = Target.create(TargetKind.REPO, f"file:{folder}", "loose")
+        store.targets.add(t)
+        finished(store, t.id, "0.30")
+    result = run(cfg, offline=True)
+    web = group(result, "web")
+    assert len(web.items) == 2
+    assert web.more == 1
+    loose = item(result, f"file:{folder}")
+    assert loose.kind == "folder"  # a folder, though no allowed folder lists it
+    assert not loose.allowed  # nothing allows it now: picking it would
+
+
+def test_picking_more_than_the_limits_allow_says_what_would_be_skipped(code: Path) -> None:
+    from questionme.schedule.settings import load_schedule_settings, save_schedule_settings
+
+    cfg = settings(files_roots=[str(code)])
+    sched = load_schedule_settings(data_dir()).model_copy(update={"max_reviews_per_day": 2})
+    save_schedule_settings(sched, data_dir())
+    with Store.open(data_dir()) as store:
+        t = Target.create(TargetKind.REPO, f"git:{code / 'alpha'}", "alpha")
+        store.targets.add(t)
+        watch(store, t, WatchSettings())
+    result = run(cfg, offline=True)
+    assert result.costs.reviews_per_day == 2
+    assert result.costs.watched_weekly == 1
+    picks = result.pickable()
+    assert len(picks) == 3  # code, beta, gamma (alpha is watched)
+    assert sc.picked_warnings(picks[:1], result.costs) == []
+    words = sc.picked_month_note(picks[:2], result.costs)
+    assert "That makes 3 Saturday reviews, over your limit of 2 scheduled reviews a day" in words
+    # A month of them over what is left of the monthly limit.
+    tight = sc.Costs(**{**result.costs.__dict__, "monthly_cap": Decimal("1.00")})
+    (warning,) = sc.picked_warnings(picks[:1], tight)
+    assert warning.startswith("Up to $4.33 a month is more than is left of your $1.00")
+
+
+def test_the_trades_note_is_said_once_under_its_group() -> None:
+    assert sc.GROUP_TITLES["trades"] == "Trades"
+    assert "12:45 and 16:45 ET" in sc.GROUP_NOTES["trades"]
+    row = sc.ScanItem(
+        locator="trades:webull",
+        name="webull",
+        kind="trades",
+        watchable=False,
+        facts={"broker": "webull_mcp", "paper": False},
+    )
+    assert sc.item_detail(row) == "Webull (live)"

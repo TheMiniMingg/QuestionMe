@@ -764,3 +764,36 @@ def test_the_scan_link_is_in_the_browser_header_but_not_inside_the_mac_app(serve
     assert 'href="/scan"' in browser
     _, _, inside = client.request("GET", "/", headers=APP_UA)
     assert 'href="/scan"' not in inside
+
+
+def test_the_scan_form_watches_only_rows_the_scan_shows(server, tmp_path) -> None:
+    """A form can't make QuestionMe read something the page never listed."""
+    from questionme.config.settings import load_settings
+
+    root, _ = _scan_setup(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    client, app, url = server
+    client.login(url)
+    body = [("csrf", app.csrf), ("pick", f"file:{elsewhere}"), ("pick", f"file:{root}")]
+    status, _, _ = client.request("POST", "/scan", body)  # type: ignore[arg-type]
+    assert status == 303
+    _, _, after = client.request("GET", "/scan")
+    assert "it is not in the scan&#x27;s list any more" in after or "not in the scan" in after
+    assert str(elsewhere) not in load_settings().connector_settings().files_roots
+    with Store.open() as store:
+        assert [t.locator for t in store.targets.find()] == [f"file:{root}"]
+
+
+def test_a_scan_that_fails_says_why_on_the_page(server, monkeypatch) -> None:
+    from questionme.schedule import scan as sc
+
+    async def broken(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("the store is locked")
+
+    monkeypatch.setattr(sc, "scan", broken)
+    client, _, url = server
+    client.login(url)
+    status, _, page = client.request("GET", "/scan")
+    assert status == 200
+    assert "The scan did not finish: the store is locked" in page

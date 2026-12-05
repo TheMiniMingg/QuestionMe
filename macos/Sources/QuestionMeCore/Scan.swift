@@ -130,11 +130,16 @@ public struct ScanReport: Decodable, Equatable, Sendable {
         public var monthlyCap: String?
         public var monthSpent: String?
         public var weeklyPerMonth: String?
+        /// The limit on scheduled reviews a day: more Saturday reviews than this are skipped.
+        public var reviewsPerDay: Int?
+        /// Targets in the Saturday review now.
+        public var watchedWeekly: Int?
 
         public init(
             reviewLow: String? = nil, reviewHigh: String? = nil, basis: String? = nil,
             historyCount: Int? = nil, scheduledCap: String? = nil, reviewCap: String? = nil,
-            monthlyCap: String? = nil, monthSpent: String? = nil, weeklyPerMonth: String? = nil
+            monthlyCap: String? = nil, monthSpent: String? = nil, weeklyPerMonth: String? = nil,
+            reviewsPerDay: Int? = nil, watchedWeekly: Int? = nil
         ) {
             self.reviewLow = reviewLow
             self.reviewHigh = reviewHigh
@@ -145,6 +150,8 @@ public struct ScanReport: Decodable, Equatable, Sendable {
             self.monthlyCap = monthlyCap
             self.monthSpent = monthSpent
             self.weeklyPerMonth = weeklyPerMonth
+            self.reviewsPerDay = reviewsPerDay
+            self.watchedWeekly = watchedWeekly
         }
     }
 
@@ -292,9 +299,32 @@ public struct ScanReport: Decodable, Equatable, Sendable {
     public func pickedNote(_ items: [Item]) -> String {
         let (low, high) = Self.monthRange(items, weeklyPerMonth: costs?.weeklyPerMonth)
         let range = Self.money(Self.cents(low), Self.cents(high)) ?? ""
-        return items.count == 1
+        let note = items.count == 1
             ? tr("1 picked: about {cost} a month for its Saturday reviews, plus a quick review when it changes.", ["cost": range])
             : tr("{count} picked: about {cost} a month for their Saturday reviews, plus a quick review when one changes.", ["count": String(items.count), "cost": range])
+        return ([note] + warnings(items)).joined(separator: " ")
+    }
+
+    /// What a limit would stop once `items` are watched too: more Saturday reviews than the
+    /// scheduled reviews allowed in a day, or a month of them over the monthly limit.
+    public func warnings(_ items: [Item]) -> [String] {
+        guard let costs else { return [] }
+        var out: [String] = []
+        let new = items.filter { $0.state != "watched" }
+        let total = (costs.watchedWeekly ?? 0) + new.count
+        if let limit = costs.reviewsPerDay, total > limit {
+            out.append(tr("That makes {total} Saturday reviews, over your limit of {limit} scheduled reviews a day, so some would be skipped. Change it in Settings › Spending.",
+                          ["total": String(total), "limit": String(limit)]))
+        }
+        let high = Self.monthRange(new, weeklyPerMonth: costs.weeklyPerMonth).high
+        if let cap = costs.monthlyCap.flatMap({ Decimal(string: $0) }) {
+            let spent = costs.monthSpent.flatMap { Decimal(string: $0) } ?? 0
+            if high > cap - spent {
+                out.append(tr("Up to {cost} a month is more than is left of your ${cap} monthly limit, which stops every review when it is reached.",
+                              ["cost": "$" + Self.cents(high), "cap": costs.monthlyCap ?? ""]))
+            }
+        }
+        return out
     }
 
     /// Where the costs come from and what holds them.

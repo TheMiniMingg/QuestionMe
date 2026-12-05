@@ -49,15 +49,20 @@ MAX_PER_ROOT = 40
 PROJECT_DEPTH = 2
 #: Folders looked into per allowed folder, so a huge home folder never stalls a scan.
 MAX_DIRS_LOOKED = 2000
-#: Repositories listed from a GitHub token, most recently pushed first.
+#: Repositories listed from a GitHub token, most recently pushed first (archived ones and
+#: ones listed already left out), out of at most :data:`GITHUB_READ` read.
 MAX_GITHUB = 60
+GITHUB_READ = 200
+#: Rows per group for targets reviewed or watched before that no list names.
+MAX_KNOWN = 40
 MAX_TOP_PICKS = 20
 MAX_POSITIONS = 40
 MAX_ENGINES = 25
 #: Items one pick may watch at once.
 MAX_PICKS = 400
-#: Saturday reviews in a month, on average (52 weeks / 12 months).
-WEEKLY_PER_MONTH = Decimal(52) / Decimal(12)
+#: Saturday reviews in a month, on average (52 weeks / 12 months, to two places: the Mac
+#: app multiplies by the same number from the JSON, so both show the same dollars).
+WEEKLY_PER_MONTH = Decimal("4.33")
 #: A file or folder whose name says the folder holds a project.
 PROJECT_MARKERS = (
     ".git",
@@ -175,6 +180,11 @@ class Costs:
     review_cap: Decimal | None
     monthly_cap: Decimal | None
     month_spent: Decimal
+    reviews_per_day: int | None = None
+    """The limit on scheduled reviews queued in a day: the Saturday review of more watched
+    targets than this leaves the rest unreviewed that week."""
+    watched_weekly: int = 0
+    """Targets in the Saturday review now."""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -187,6 +197,8 @@ class Costs:
             "monthly_cap": _money_text(self.monthly_cap),
             "month_spent": _money_text(self.month_spent),
             "weekly_per_month": f"{WEEKLY_PER_MONTH:.2f}",
+            "reviews_per_day": self.reviews_per_day,
+            "watched_weekly": self.watched_weekly,
         }
 
 
@@ -272,7 +284,7 @@ async def scan(
         _folders(groups["folders"], conn.files_roots, readable)
         _git(groups["git"], conn.git_repos, readable, groups["folders"].items)
         _github_allowed(groups["github"], conn.github_repos, readable)
-        _web(groups["web"], conn.web_domains)
+        _web(groups["web"], conn.web_domains, readable)
         _tools(groups["tools"], conn.mcp_servers)
     _trades(groups["trades"], settings)
 
@@ -503,7 +515,7 @@ def _token_lister(secret_name: str, allow_write_scoped: bool) -> GitHubLister | 
     reader = GitHubConnector([], token=lambda: token, allow_write_scoped_token=allow_write_scoped)
 
     async def lister() -> list[dict[str, Any]]:
-        return await reader.account_repos(limit=MAX_GITHUB)
+        return await reader.account_repos(limit=GITHUB_READ)
 
     return lister
 
@@ -517,25 +529,31 @@ async def _github_token_repos(
         group.error = _short_error(exc)
         return
     have = {i.locator.lower() for i in group.items}
+    added = 0
     for repo in repos:
         name = str(repo.get("full_name") or "")
         if name.count("/") != 1 or f"github:{name}".lower() in have or repo.get("archived"):
             continue
         have.add(f"github:{name}".lower())
+        if added >= MAX_GITHUB:
+            group.more += 1
+            continue
+        added += 1
         group.items.append(_github_item(name, readable, private=bool(repo.get("private"))))
 
 
 # -- websites and tool servers -----------------------------------------------------------
 
 
-def _web(group: ScanGroup, domains: Sequence[str]) -> None:
+def _web(group: ScanGroup, domains: Sequence[str], readable: Callable[[str], bool]) -> None:
     for raw in domains:
         domain = raw.strip().lower().rstrip(".")
         if not domain or domain.startswith("*."):
             continue  # a wildcard names many sites, not one page
-        group.items.append(
-            ScanItem(locator=f"https://{domain}", name=domain, kind="web", where=domain)
-        )
+        locator = f"https://{domain}"
+        if not readable(locator):
+            continue  # one the web reader refuses (an IP address): watching it reads nothing
+        group.items.append(ScanItem(locator=locator, name=domain, kind="web", where=domain))
 
 
 def _tools(group: ScanGroup, servers: Sequence[Any]) -> None:
@@ -765,6 +783,7 @@ def _known_targets(
     addon = ms.offered(settings)
     addon_read = set(addon_read)
     shown = {i.locator for g in groups.values() for i in g.items}
+    known: dict[str, int] = {}
     for target in store.targets.find(order_by="updated_at", descending=True, limit=500):
         gid = _group_for(target.locator)
         if gid is None or target.locator in shown:
@@ -775,12 +794,25 @@ def _known_targets(
             continue  # gone from the add-on's list (a pick that closed): not worth a row
         if not store.reviews.find(target_id=target.id, limit=1) and watch_settings(target) is None:
             continue  # created, never reviewed nor watched
+        if known.get(gid, 0) >= MAX_KNOWN:
+            groups[gid].more += 1
+            continue
+        known[gid] = known.get(gid, 0) + 1
         allowed = readable(target.locator) or target.locator.startswith("mingstreet:")
+        where: str | None = None
+        kind = "file"
+        if gid == "folders":
+            path = Path(target.locator.removeprefix("file:"))
+            where = _home_short(path)
+            with contextlib.suppress(OSError):
+                kind = "folder" if path.is_dir() else "file"
+        elif gid == "web":
+            where = target.locator.removeprefix("https://")
         item = ScanItem(
             locator=target.locator,
             name=display_name(target),
             kind={
-                "folders": "file",
+                "folders": kind,
                 "web": "web",
                 "github": "github",
                 "git": "git",
@@ -789,9 +821,7 @@ def _known_targets(
                 "positions": "position",
                 "engines": "engine",
             }[gid],
-            where=target.locator.removeprefix("https://").removeprefix("file:")
-            if gid in ("web", "folders")
-            else None,
+            where=where,
             allowed=allowed,
         )
         shown.add(target.locator)
@@ -828,11 +858,19 @@ def _costs(store: Any, base: Path, settings: Any) -> Costs:
     from questionme.models.client import month_start
     from questionme.models.costs import spend_by_model, total
     from questionme.schedule.settings import ScheduleSettingsError, load_schedule_settings
+    from questionme.schedule.watch import watch_settings
 
     try:
-        scheduled_cap = load_schedule_settings(base).review_cost_usd
+        schedule = load_schedule_settings(base)
+        scheduled_cap: Decimal | None = schedule.review_cost_usd
+        per_day: int | None = schedule.max_reviews_per_day
     except ScheduleSettingsError:
-        scheduled_cap = None
+        scheduled_cap = per_day = None
+    weekly = 0
+    for target in store.targets.find(limit=5000):
+        ws = watch_settings(target)
+        if ws is not None and ws.weekly:
+            weekly += 1
     spend = settings.spend
     review_cap = spend.per_review_usd
     low, high, basis, count = review_range(store, settings)
@@ -849,6 +887,8 @@ def _costs(store: Any, base: Path, settings: Any) -> Costs:
         review_cap=review_cap,
         monthly_cap=spend.monthly_usd,
         month_spent=spent,
+        reviews_per_day=per_day,
+        watched_weekly=weekly,
     )
 
 
@@ -1066,7 +1106,15 @@ GROUP_TITLES: dict[str, str] = {
     "picks": N_("Mingstreet Top Picks"),
     "positions": N_("Mingstreet open positions"),
     "engines": N_("Mingstreet strategy engines"),
-    "trades": N_("Trades (each new one is checked by itself, so there is nothing to pick)"),
+    "trades": N_("Trades"),
+}
+
+#: A note under a group, where it has one (in the interface language via ``tr``).
+GROUP_NOTES: dict[str, str] = {
+    "trades": N_(
+        "Every new trade is already checked against your plans after 12:45 and 16:45 ET, "
+        "with no model, so there is nothing to pick here."
+    ),
 }
 
 #: Between the parts of a row's line, in either language.
@@ -1120,12 +1168,6 @@ def item_detail(item: ScanItem, now: datetime | None = None) -> str:
         if "paper" in f:
             broker += tr(" ({detail})", detail=tr("paper") if f["paper"] else tr("live"))
         parts.append(broker)
-        parts.append(
-            tr(
-                "every new trade is checked against your plans after 12:45 and 16:45 ET, "
-                "with no model"
-            )
-        )
         return SEP.join(parts)
     if item.state == "watched":
         parts.append(tr("watched"))
@@ -1182,12 +1224,44 @@ def costs_note(costs: Costs) -> str:
     return out
 
 
-def picked_month_note(items: Sequence[ScanItem]) -> str:
-    """About what the Saturday reviews of the picked items cost in a month."""
+def picked_month_note(items: Sequence[ScanItem], costs: Costs | None = None) -> str:
+    """About what the Saturday reviews of the picked items cost in a month, and what a limit
+    would stop (:func:`picked_warnings`)."""
     low, high = month_range(items)
-    return tr(
+    out = tr(
         "{count} picked: about {cost} a month for their Saturday reviews, plus a quick review "
         "when one changes.",
         count=len(items),
         cost=money_range(low, high),
     )
+    if costs is not None:
+        out = " ".join([out, *picked_warnings(items, costs)])
+    return out
+
+
+def picked_warnings(items: Sequence[ScanItem], costs: Costs) -> list[str]:
+    """What a limit would stop once ``items`` are watched too: more Saturday reviews than
+    the scheduled reviews allowed in a day, or a month of them over the monthly limit."""
+    out: list[str] = []
+    new = [i for i in items if i.state != "watched"]
+    total = costs.watched_weekly + len(new)
+    if costs.reviews_per_day is not None and total > costs.reviews_per_day:
+        out.append(
+            tr(
+                "That makes {total} Saturday reviews, over your limit of {limit} scheduled "
+                "reviews a day, so some would be skipped (questionme caps set reviews-per-day).",
+                total=total,
+                limit=costs.reviews_per_day,
+            )
+        )
+    _, high = month_range(new)
+    if costs.monthly_cap is not None and high > costs.monthly_cap - costs.month_spent:
+        out.append(
+            tr(
+                "Up to {cost} a month is more than is left of your ${cap} monthly limit, which "
+                "stops every review when it is reached.",
+                cost=money_range(high, high),
+                cap=f"{costs.monthly_cap:.2f}",
+            )
+        )
+    return out

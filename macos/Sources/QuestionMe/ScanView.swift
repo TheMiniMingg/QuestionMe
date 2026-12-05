@@ -241,10 +241,11 @@ struct ScanRow: View {
                     Text(cost).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            // A click on the words ticks too; the box handles its own clicks.
+            .contentShape(Rectangle())
+            .onTapGesture { if item.pickable { picked.toggle() } }
             Spacer(minLength: 0)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { if item.pickable { picked.toggle() } }
         .padding(.vertical, 2)
     }
 

@@ -1377,8 +1377,18 @@ class WebApp:
 
         from questionme.schedule import scan as sc
 
-        base, settings = self._scan_settings()
-        result = asyncio.run(sc.scan(base, settings))
+        try:
+            base, settings = self._scan_settings()
+            result = asyncio.run(sc.scan(base, settings))
+        except Exception as exc:  # shown to the user, never a stack trace
+            message = tr("The scan did not finish: {error}", error=str(exc)[:300])
+            return self._page(
+                tr("What QuestionMe can see"),
+                f'<p class="elsewhere">{_e(message)}</p>',
+                flash,
+                here="/scan",
+                extra_style=SETTINGS_STYLE + SCAN_STYLE,
+            )
         intro = tr(
             "This scan made no model call and changed nothing. Tick what QuestionMe should "
             "watch: a quick review when it changes, and a deeper one on Saturdays."
@@ -1430,6 +1440,8 @@ class WebApp:
                 rows.append(
                     f'<p class="hint">{_e(tr("…and {count} more not shown", count=group.more))}</p>'
                 )
+            if group.id in sc.GROUP_NOTES:
+                rows.append(f'<p class="hint">{_e(tr(sc.GROUP_NOTES[group.id]))}</p>')
             parts.append(
                 f"<fieldset><legend>{_e(tr(sc.GROUP_TITLES[group.id]))}</legend>"
                 f"{''.join(rows)}</fieldset>"
@@ -1460,8 +1472,17 @@ class WebApp:
         picks = [p for p in dict.fromkeys(picks) if p][: sc.MAX_PICKS]
         if not picks:
             return tr("Nothing ticked, so nothing is watched.")
-        base, settings = self._scan_settings()
-        done = sc.watch_picks(base, settings, picks)
+        import asyncio
+
+        try:
+            base, settings = self._scan_settings()
+            # Only rows the page could have shown: a form can't make it read anything else.
+            fresh = asyncio.run(sc.scan(base, settings))
+        except Exception as exc:
+            return tr("The scan did not finish: {error}", error=str(exc)[:300])
+        listed = {i.locator: i for i in fresh.pickable()}
+        gone = [p for p in picks if p not in listed]
+        done = sc.watch_picks(base, settings, [p for p in picks if p in listed])
         ok = [p for p in done if not p.error]
         lines = []
         if ok:
@@ -1476,6 +1497,17 @@ class WebApp:
                 lines.append(
                     tr("Could not watch {locator}: {error}", locator=p.locator, error=p.error)
                 )
+        for locator in gone:
+            lines.append(
+                tr(
+                    "Could not watch {locator}: {error}",
+                    locator=locator,
+                    error=tr("it is not in the scan's list any more"),
+                )
+            )
+        if ok:
+            picked = [listed[p.locator] for p in ok if p.locator in listed and not p.already]
+            lines.extend(sc.picked_warnings(picked, fresh.costs))
         return " ".join(lines)
 
     def respond(self, form: dict[str, str]) -> str:

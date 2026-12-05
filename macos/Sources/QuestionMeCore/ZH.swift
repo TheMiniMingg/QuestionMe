@@ -456,6 +456,8 @@ let ZH: [String: String] = [
     "Scan again": "重新扫描",
     "Scan…": "扫描…",
     "The scan did not finish.": "扫描没有完成。",
+    "That makes {total} Saturday reviews, over your limit of {limit} scheduled reviews a day, so some would be skipped. Change it in Settings › Spending.": "这样周六共有 {total} 次评审，超过你每天 {limit} 次定时评审的上限，有些会被跳过。可以在“设置 › 花费”里修改。",
+    "Up to {cost} a month is more than is left of your ${cap} monthly limit, which stops every review when it is reached.": "每月最多 {cost}，超过了你每月 ${cap} 上限的剩余额度；达到上限后所有评审都会停止。",
     "This month: ${spent} of your ${cap} limit.": "本月已花费 ${spent}，上限 ${cap}。",
     "This scan made no model call and changed nothing. Tick what QuestionMe should watch: a quick review when it changes, and a deeper one on Saturdays.": "这次扫描没有调用模型，也没有改动任何东西。勾选要 QuestionMe 关注的内容：有变化时做快速评审，每周六做深度评审。",
     "Tick all": "全选",

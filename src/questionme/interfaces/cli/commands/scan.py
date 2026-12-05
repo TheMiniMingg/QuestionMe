@@ -81,7 +81,7 @@ def scan_cmd(
         item = numbered[int(word) - 1]
         if item not in chosen:
             chosen.append(item)
-    typer.echo(sc.picked_month_note(chosen))
+    typer.echo(sc.picked_month_note(chosen, result.costs))
     _watch(base, settings, [i.locator for i in chosen], as_json=False)
 
 
@@ -125,6 +125,8 @@ def _print(result: object) -> list:
                 typer.echo("       " + item.locator)
         if group.more:
             typer.echo("  " + tr("…and {count} more not shown", count=group.more))
+        if group.id in sc.GROUP_NOTES:
+            typer.echo("  " + tr(sc.GROUP_NOTES[group.id]))
     typer.echo("")
     typer.echo(sc.costs_note(result.costs))
     return numbered
