@@ -319,7 +319,8 @@ class FredConnector:
             rows = [r for r in rows if r["date"] <= p["end"]]
         total = len(rows)
         want = min(int(p.get("limit", self.max_observations)), self.max_observations)
-        rows = rows[:want]
+        # The newest rows, as FRED's own `limit` reads them.
+        rows = rows[-want:] if want < total else rows
         data = {
             "series": {"id": loc.series_id},
             "vintage": None,
@@ -329,8 +330,17 @@ class FredConnector:
             "note": "Read from FRED's public CSV without a key: values only, current vintage.",
         }
         excerpt = ", ".join(f"{r['date']}={r['value']}" for r in rows[-5:])
-        # Current-vintage values with no last-updated time: as of this read.
-        return self._item(canon, loc.series_id, data, utcnow(), total > len(rows), excerpt)
+        # Current-vintage values with no last-updated time: as of this read. The newest row's
+        # date is what shows a series that stopped updating.
+        return self._item(
+            canon,
+            loc.series_id,
+            data,
+            utcnow(),
+            total > len(rows),
+            excerpt,
+            newest=_newest(rows),
+        )
 
     async def _get(self, endpoint: str, locator: str, **params: str) -> dict[str, Any]:
         self._require_key()
@@ -386,7 +396,8 @@ class FredConnector:
                 **query,
                 limit=str(page),
                 offset=str(offset),
-                sort_order="asc",
+                # Newest first, so `limit` keeps the newest rows (put back in date order below).
+                sort_order="desc",
             )
             obs = data.get("observations") or []
             total = int(data.get("count") or 0)
@@ -401,6 +412,7 @@ class FredConnector:
             offset += len(obs)
             if not obs or offset >= total:
                 break
+        rows.sort(key=lambda r: (r["date"], str(r.get("realtime_start") or "")))
         return rows, total, total > len(rows)
 
     # -- reads ----------------------------------------------------------------------------
@@ -457,7 +469,7 @@ class FredConnector:
         as_of = _day(loc.vintage) if loc.vintage else last_updated
         excerpt = ", ".join(f"{r['date']}={r['value']}" for r in rows[-5:])
         label = f"{title} (as published {loc.vintage})" if loc.vintage else title
-        return self._item(canon, label, data, as_of, truncated, excerpt)
+        return self._item(canon, label, data, as_of, truncated, excerpt, newest=_newest(rows))
 
     async def _vintage_dates(self, series_id: str, locator: str) -> list[str]:
         out: list[str] = []
@@ -520,6 +532,8 @@ class FredConnector:
         as_of: datetime | None,
         truncated: bool,
         excerpt: str | None,
+        *,
+        newest: date | None = None,
     ) -> FetchedItem:
         item = FetchedItem(
             source=SourceRef(
@@ -529,6 +543,7 @@ class FredConnector:
                 excerpt=excerpt[:4000] if excerpt else None,
                 content_hash=_hash(data),
                 as_of=as_of,
+                newest_observation=newest,
                 untrusted=True,
             ),
             media_type="application/json",
@@ -538,6 +553,18 @@ class FredConnector:
         if self._key and self._key in item.model_dump_json():
             raise ConnectorError(f"fred: {locator}: the response echoed the API key; dropped")
         return item
+
+
+def _newest(rows: list[dict[str, Any]]) -> date | None:
+    """The date of the newest row that has a value (a blank or ``.`` is not an observation)."""
+    for row in reversed(rows):
+        if row.get("value") is None:
+            continue
+        try:
+            return date.fromisoformat(str(row.get("date"))[:10])
+        except ValueError:
+            continue
+    return None
 
 
 def parse_graph_csv(body: bytes, series_id: str, locator: str) -> list[dict[str, Any]]:

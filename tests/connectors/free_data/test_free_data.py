@@ -81,6 +81,10 @@ class FakeFred:
             else:
                 body = load("fred/observations.json")
             off, lim = int(q.get("offset", 0)), int(q.get("limit", 100000))
+            if q.get("sort_order") == "desc":
+                body["observations"] = sorted(
+                    body["observations"], key=lambda o: o["date"], reverse=True
+                )
             body["observations"] = body["observations"][off : off + lim]
             body["offset"], body["limit"] = off, lim
             return httpx.Response(200, json=body)
@@ -122,6 +126,9 @@ def test_fred_current_series() -> None:
     assert item.data["series"]["units"] == "Billions of Dollars"
     assert item.source.as_of is not None
     assert item.source.as_of.isoformat().startswith("2024-07-25")
+    assert [o["date"] for o in obs] == sorted(o["date"] for o in obs)
+    assert item.source.newest_observation is not None
+    assert item.source.newest_observation.isoformat() == "2020-01-01"  # 2020-04-01 is "."
     assert item.source.content_hash
     assert item.source.content_hash.startswith("sha256:")
 
@@ -176,6 +183,9 @@ def test_fred_paginates_and_reports_truncation() -> None:
     assert capped.data["count"] == 6
     assert len(two.data["observations"]) == 2
     assert two.truncated
+    # The newest rows, in date order (as `limit` reads on FRED's own site).
+    assert [o["date"] for o in two.data["observations"]] == ["2020-01-01", "2020-04-01"]
+    assert [o["date"] for o in capped.data["observations"]][-1] == "2020-04-01"
 
 
 def test_fred_paging_uses_offsets() -> None:

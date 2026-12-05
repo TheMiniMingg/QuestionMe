@@ -150,6 +150,50 @@ def forget(name: str | None = None, *, base: Path | None = None) -> int:
     return count
 
 
+def archive_holds_trade_details(path: Path) -> bool:
+    """Whether the export or backup at ``path`` still holds fill lists or calculation
+    inputs the trade check kept as evidence. Archives made since these were cleared from
+    every archive hold none; older ones can (``forget`` cannot reach into them)."""
+    import json
+    import zipfile
+
+    from questionme.brokers.check import LOCATOR_SCHEME, SCRUBBED_CALC, SCRUBBED_FILLS
+    from questionme.i18n import LANGUAGES, catalog
+
+    marks = (SCRUBBED_FILLS, SCRUBBED_CALC)
+    cleared = {*marks, *(catalog(lang).get(text, text) for lang in LANGUAGES for text in marks)}
+    try:
+        with zipfile.ZipFile(path) as zf:
+            raw = zf.read("records/evidence.jsonl").decode("utf-8", errors="replace")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
+    for line in raw.splitlines():
+        if LOCATOR_SCHEME not in line and "trades.compare_to_plan" not in line:
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        refs = ev.get("sources") or []
+        fills = any(str(r.get("locator", "")).startswith(LOCATOR_SCHEME) for r in refs)
+        calc = any(r.get("title") == "trades.compare_to_plan" for r in refs)
+        if (fills or calc) and ev.get("summary") not in cleared:
+            return True
+    return False
+
+
+def backups_with_trade_details(base: Path | None = None) -> tuple[Path | None, list[Path]]:
+    """The backup folder, and the backups in it that still hold trade-check fill lists."""
+    from questionme.config.settings import load_settings
+    from questionme.data.backup import list_backups
+
+    folder = load_settings(base).backup.folder
+    if folder is None:
+        return None, []
+    folder = folder.expanduser()
+    return folder, [p for _, p in list_backups(folder) if archive_holds_trade_details(p)]
+
+
 # --------------------------------------------------------------------------------------
 # Importing and syncing
 # --------------------------------------------------------------------------------------

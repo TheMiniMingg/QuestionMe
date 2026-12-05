@@ -315,12 +315,13 @@ About to review engine (file:/Users/you/code/engine)
   reads: the target through files; free public data: fred, treasury, bls, cftc, finra, fedreg; tested calculations and its own short calculations in the sandbox
   looks things up at: api.stlouisfed.org, ...
   model: anthropic claude-opus-5-5
-  estimated cost: $0.80 to $2.00 (typical use for a review at your model's price); this review stops at $2.00; $3.40 of $50.00 spent this month
+  estimated cost: more than this review's $2.00 cap (typical use for a review at your model's price), so it will likely stop at $2.00 with some concerns left unchecked; $3.40 of $50.00 spent this month
 Start it? (`--yes` skips this; `questionme settings set preview off` stops asking) [Y/n]
 ```
 
 The estimate is the spread of your last reviews of the same depth once there are three,
-and before that a typical review's token use at your model's price. It can be wrong; the
+and before that a typical review's token use at your model's price, thinking included.
+When even the low end is above the cap, it says the review will likely stop at the cap. It can be wrong; the
 cap beside it cannot, because the code stops the review there (see [costs.md](costs.md)).
 `--yes` skips the question once, `questionme settings set preview off` always, and nothing
 is asked when no one is at the terminal (`--json`, scripts). In Claude, `review_target`

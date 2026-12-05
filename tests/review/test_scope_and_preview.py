@@ -315,6 +315,35 @@ def test_preview_estimate_uses_past_reviews_and_never_exceeds_the_cap() -> None:
     assert "last 3 reviews" in preview.cost_basis
 
 
+def test_the_typical_estimate_counts_each_calls_thinking() -> None:
+    """The measured review size had a person answering each step, so it holds no thinking.
+    Opus 5.5 thinks about 2,700 tokens a call (its exam run) and cannot turn it off: at 40
+    to 80 calls that is most of a review's cost."""
+    from questionme.review.preview import estimate
+
+    settings = Settings.model_validate(
+        {"default_model": {"provider": "anthropic", "model": "claude-opus-5-5"}}
+    )
+    with Store.open() as store:
+        low, high, basis = estimate(store, settings, ReviewDepth.STANDARD, Decimal(100))
+    # 150,000 in and 10,000 + 40 x 2,700 out at $4 / $20; 500,000 in and 30,000 + 80 x 2,700.
+    assert low == Decimal("2.96")
+    assert high == Decimal("6.92")
+    assert "your model's price" in basis
+    save_settings(settings)
+    with Store.open() as store:
+        target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE)
+        preview = build_preview(
+            store, settings, target, depth=ReviewDepth.STANDARD, max_questions=None,
+            scope=ReviewScope(),
+        )  # fmt: skip
+    assert preview.reaches_cap
+    text = "\n".join(preview.lines())
+    assert "will likely stop at $2.00" in text
+    assert "$2.00 to $2.00" not in text
+    assert preview.as_dict()["likely_stops_at_cap"] is True
+
+
 def test_preview_with_the_month_used_up_warns() -> None:
     settings = _mock_settings()
     settings = settings.model_copy(

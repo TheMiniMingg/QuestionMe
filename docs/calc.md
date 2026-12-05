@@ -222,6 +222,11 @@ reads fail on your machine, the free key moves them to the API.
 | `list_items("fred:search?text=unemployment")` | Matching series |
 
 Observation locators take `start`, `end`, `units`, `frequency`, `aggregation` and `limit`.
+`limit` keeps the newest rows, as FRED's own `limit` does (`fred:DGS10?limit=30` is the last
+30 days), with or without a key. Every read also records the date of its newest value, and
+a review sees how old that value was when it was read: a keyless read is cited as of the
+read, so that date is what shows a series that stopped updating. BLS and FINRA reads
+record it the same way.
 The vintage form is what a look-ahead check needs: what a model could have known on a date,
 not today's revised number.
 

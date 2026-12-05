@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         app(args=argv if argv is not None else sys.argv[1:], prog_name="questionme")
     except (UnsafeLocationError, DataFolderError) as exc:
-        typer.echo(f"error: {exc}", err=True)
+        typer.echo(tr("error: {error}", error=exc), err=True)
         raise SystemExit(2) from None
 
 

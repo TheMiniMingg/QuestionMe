@@ -24,7 +24,11 @@ DATA_AGE = (
     "present: a price, position or forecast saved days earlier is not today's. When the data "
     "a decision used, or the data you are shown, is older than the decision needed, that is "
     "itself a problem to test or ask about; a source warning such as STALE_SOURCE says so "
-    "directly."
+    "directly. A dated series also gives the date of its newest row (newest_row: the period "
+    "that value describes, the start of the month or quarter for monthly or quarterly data) "
+    "and how old that row was when read (newest_row_age_when_read). A source that serves "
+    "today's values is dated at the read, so its newest row is what shows a series that "
+    "stopped updating."
 )
 
 FRAME = f"""{ROLE}

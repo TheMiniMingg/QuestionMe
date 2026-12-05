@@ -425,6 +425,90 @@ def test_forget_clears_the_fills_and_calculations_kept_for_questions(tmp_path: P
         assert store.questions.find(target_id=target_id)  # the questions stay
 
 
+def test_exports_and_backups_leave_out_the_fills_kept_for_questions(tmp_path: Path) -> None:
+    """The ``trades/`` folder is never archived, but the check also keeps the fills as
+    evidence in the database: an archive clears them as ``forget`` does, and leaves the
+    live database as it was."""
+    import json
+    import zipfile
+
+    from questionme.data.archive import write_archive
+
+    _enable(tmp_path, [])
+    b = Fills()
+    b.add(put(), Side.BUY, 3, 1.62, et(2, 11, 15))
+    TradeStore.open().add("wb", b.fills, importer="webull_csv")
+    plans_file = tmp_path / "plans.toml"
+    plans_file.write_text("")
+    trade = service.load_trade_settings()
+    service.save_trade_settings(
+        trade.model_copy(
+            update={"plans": [PlanSourceConfig(name="myplans", kind="file", path=plans_file)]}
+        )
+    )
+    with Store.open() as store:
+        run = asyncio.run(service.check(store, settings=load_settings(), now=et(3, 10, 0)))
+        assert run.report.asked
+        target_id = run.report.asked[0].target_id
+    for kind in ("export", "backup"):
+        dest = tmp_path / "out" / f"{kind}.zip"
+        write_archive(dest, kind=kind)  # type: ignore[arg-type]
+        with zipfile.ZipFile(dest) as zf:
+            evidence = zf.read("records/evidence.jsonl").decode()
+            hypotheses = zf.read("records/hypotheses.jsonl").decode()
+            questions = zf.read("records/questions.jsonl").decode()
+        assert "1.62" not in evidence
+        assert SCRUBBED_FILLS in evidence
+        mine = [json.loads(line) for line in hypotheses.splitlines()]
+        assert all(h["facts"] == {} for h in mine if h["target_id"] == target_id)
+        assert target_id in questions  # the questions travel, with the figures they quote
+    with Store.open() as store:  # the live database is left as it was
+        assert any("1.62" in e.summary for e in store.evidence.find(target_id=target_id))
+    assert not service.archive_holds_trade_details(tmp_path / "out" / "backup.zip")
+
+
+def test_forget_names_older_backups_that_still_hold_fills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A backup made before archives cleared the fills still holds them, and ``forget``
+    cannot reach into it: it says which backups those are."""
+    from typer.testing import CliRunner
+
+    from questionme.config.settings import save_settings
+    from questionme.data import archive
+    from questionme.data.backup import run_backup
+    from questionme.interfaces.cli.app import build_app
+
+    _enable(tmp_path, [])
+    b = Fills()
+    b.add(put(), Side.BUY, 3, 1.62, et(2, 11, 15))
+    TradeStore.open().add("wb", b.fills, importer="webull_csv")
+    plans_file = tmp_path / "plans.toml"
+    plans_file.write_text("")
+    trade = service.load_trade_settings()
+    service.save_trade_settings(
+        trade.model_copy(
+            update={"plans": [PlanSourceConfig(name="myplans", kind="file", path=plans_file)]}
+        )
+    )
+    with Store.open() as store:
+        assert asyncio.run(service.check(store, settings=load_settings(), now=et(3, 10, 0)))
+    settings = load_settings()
+    folder = tmp_path / "backups"
+    backup = settings.backup.model_copy(update={"folder": folder})
+    save_settings(settings.model_copy(update={"backup": backup}))
+    with monkeypatch.context() as patch:
+        patch.setattr(archive, "_scrub_trade_details", lambda conn: 0)  # an older version
+        made = run_backup(load_settings())
+    assert made.export is not None
+    old = made.export
+    assert service.archive_holds_trade_details(old.path)
+    result = CliRunner().invoke(build_app(), ["trades", "forget", "--yes"])
+    assert result.exit_code == 0, result.output
+    assert "1 earlier backup(s)" in result.output
+    assert old.path.name in result.output
+
+
 def test_the_job_leaves_out_a_source_whose_read_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

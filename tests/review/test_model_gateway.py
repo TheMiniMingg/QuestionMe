@@ -19,6 +19,7 @@ from questionme.config.settings import (
     save_settings,
 )
 from questionme.models import ModelClient as Gateway
+from questionme.models.base import ModelRequest, ModelResponse
 from questionme.models.client import SpendCapError
 from questionme.review import service
 from questionme.review.budget import BudgetExhaustedError
@@ -61,6 +62,27 @@ def test_each_review_call_writes_exactly_one_cost_record() -> None:
         records = list(store.cost_records.iter_all())
         assert len(records) == len(provider.requests) > 0
         assert all(r.review_id == done.id for r in records)
+        total = sum((r.cost_usd for r in records), Decimal(0))
+        assert engine.meter.cost_usd == total
+
+
+class _RetriedOnce(ScriptedProvider):
+    """Every answer came after one try that failed part-way (a dropped stream)."""
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        response = await super().complete(request)
+        return response.model_copy(update={"failed_attempts": 1})
+
+
+def test_a_retried_try_is_recorded_and_counts_against_the_review_budget() -> None:
+    provider = _RetriedOnce(tracker_handlers())
+    with Store.open() as store:
+        ready_store(store)
+        done, engine, _ = run(store, provider, Settings(default_model=MOCK))
+        assert done.status is ReviewStatus.DONE, done.error
+        records = list(store.cost_records.iter_all())
+        assert len(records) == 2 * len(provider.requests) > 0
+        assert sum(r.cost_is_estimate for r in records) == len(provider.requests)
         total = sum((r.cost_usd for r in records), Decimal(0))
         assert engine.meter.cost_usd == total
 

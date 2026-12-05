@@ -522,7 +522,7 @@ MESSAGES: dict[str, str] = {
     "QuestionMe: data problem": "QuestionMe：数据异常",
     "QuestionMe: data problems ({count})": "QuestionMe：数据异常（{count} 项）",
     "Bad data feeds every decision made on it, so these are sent as soon as they are found.": (
-        "错误的数据会影响基于它做出的每一个决策，所以这类问题一经发现就会立即发送。"
+        "错误的数据会影响基于它做出的每一个决策，所以这类数据异常一经发现就会立即发送。"
     ),
     "{count} more data problem(s): `questionme questions`.": (
         "另有 {count} 项数据异常：`questionme questions`。"
@@ -1279,7 +1279,7 @@ MESSAGES: dict[str, str] = {
         "警告：命令行插件 {name} 不可调用，已跳过"
     ),
     # Examples
-    "Planted in {name} ({count}):": "{name} 中预埋的问题（{count} 个）：",
+    "Planted in {name} ({count}):": "{name} 中预埋的缺陷（{count} 个）：",
     "where: {place}": "位置：{place}",
     "Copy one with: questionme examples copy NAME [FOLDER]": (
         "复制一个示例：questionme examples copy NAME [FOLDER]"
@@ -1294,7 +1294,7 @@ MESSAGES: dict[str, str] = {
     ),
     "Review it with:": "用以下命令评审：",
     "Afterwards, compare with what was planted: questionme examples answers {name}": (
-        "之后与预埋的问题对照：questionme examples answers {name}"
+        "之后与预埋的缺陷对照：questionme examples answers {name}"
     ),
     # Exams
     "{exams} exam(s), {total} questions, one model call each, to {model}.": (
@@ -2011,7 +2011,7 @@ MESSAGES: dict[str, str] = {
         "未保存（本机上的服务器通常不需要密钥）"
     ),
     " (fine if you signed in with `ant auth login`)": (
-        "（如果你已用 `ant auth login` 登录，则没有问题）"
+        "（如果你已用 `ant auth login` 登录，这样也可以）"
     ),
     "in the system keychain (your {where} is used first where it is set)": (
         "在系统钥匙串中（设置了{where}时会优先使用它）"
@@ -2326,6 +2326,11 @@ MESSAGES: dict[str, str] = {
     ),
     "estimated cost: ${low} to ${high} ({basis}); this review stops at ${cap}": (
         "预计花费：${low} 至 ${high}（{basis}）；本次评审最多花费 ${cap}"
+    ),
+    "estimated cost: more than this review's ${cap} cap ({basis}), so it will likely stop at "
+    "${cap} with some concerns left unchecked": (
+        "预计花费：超过本次评审 ${cap} 的上限（{basis}），所以很可能在 ${cap} 处停下，"
+        "部分疑点会来不及检查"
     ),
     "your last {count} reviews of this depth, about ${median} each": (
         "你最近 {count} 次同等深度的评审，每次约 ${median}"
@@ -3198,6 +3203,12 @@ MESSAGES: dict[str, str] = {
     "Delete the trades read from {source}?": "删除从 {source} 读取的交易吗？",
     "Delete every trade QuestionMe has read?": "删除 QuestionMe 读取过的所有交易吗？",
     "Deleted {count} stored fill(s).": "已删除 {count} 笔保存的成交。",
+    "{count} earlier backup(s) in {folder} still hold the fills of earlier trade checks "
+    "(backups now leave them out; `forget` cannot reach into old ones). Delete them if no "
+    "copy may remain: {names}": (
+        "{folder} 中有 {count} 个较早的备份仍保存着以前交易检查的成交记录（现在的备份不再包含它们；"
+        "`forget` 无法改动旧备份）。如果不能留下任何副本，请删除这些备份：{names}"
+    ),
     "Still turned on: {names}, so the next sync reads them again. Turn them off with `questionme "
     "trades disable`.": (
         "仍在开启：{names}，下次同步会再次读取。用 `questionme trades disable` 关闭。"

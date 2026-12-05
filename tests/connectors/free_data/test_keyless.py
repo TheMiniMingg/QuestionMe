@@ -4,6 +4,7 @@ short-interest files. Every symbol and number is invented."""
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import Any
 
 import httpx
@@ -80,13 +81,28 @@ def test_fred_reads_current_values_without_a_key() -> None:
     q = fake.requests[0].url.params
     assert (q["id"], q["cosd"]) == ("QMTEST", "2020-04-01")
     obs = item.data["observations"]
-    assert [o["date"] for o in obs] == ["2020-04-01", "2020-07-01", "2020-10-01"]
-    assert [o["value"] for o in obs] == [None, None, 103.25]
+    # `limit` keeps the newest rows, as FRED's API reads it (fred:DGS10?limit=30 is the
+    # last 30 days, not 1962).
+    assert [o["date"] for o in obs] == ["2020-07-01", "2020-10-01", "2021-01-01"]
+    assert [o["value"] for o in obs] == [None, 103.25, 104.0]
     assert item.data["count"] == 4
     assert item.truncated
     assert item.source.locator == "fred:QMTEST?limit=3&start=2020-04-01"
     assert item.source.as_of is not None
+    # Cited as of the read (no publish time); the newest row shows how current it is.
+    assert item.source.newest_observation == date(2021, 1, 1)
     assert item.source.untrusted
+
+
+def test_fred_without_a_key_dates_the_newest_value_not_a_blank() -> None:
+    fake = FakeGraph(FRED_CSV.replace("2021-01-01,104\n", "2021-01-01,.\n"))
+
+    async def go() -> Any:
+        async with FredConnector(**kw(fake)) as c:
+            return await c.fetch("fred:QMTEST")
+
+    item = run(go())
+    assert item.source.newest_observation == date(2020, 10, 1)
 
 
 def test_fred_graph_csv_accepts_the_older_date_header() -> None:
@@ -198,6 +214,19 @@ def test_finra_regsho_range_skips_weekends_and_missing_days() -> None:
     assert "2024-01-01" in item.data["note"]  # a weekday with no file is named
     assert item.source.as_of is not None
     assert item.source.as_of.date().isoformat() == "2024-01-04"
+    assert item.source.newest_observation == date(2024, 1, 4)
+
+
+def test_finra_regsho_range_limit_keeps_the_newest_days() -> None:
+    async def go() -> Any:
+        async with FinraConnector(**kw(FakeCdn())) as f:
+            return await f.fetch(
+                "finra:regsho/daily?symbol=DEMO&start=2024-01-01&end=2024-01-07&limit=1"
+            )
+
+    item = run(go())
+    assert [r["date"] for r in item.data["rows"]] == ["2024-01-04"]
+    assert item.truncated
 
 
 def test_finra_regsho_missing_single_day_is_an_error() -> None:

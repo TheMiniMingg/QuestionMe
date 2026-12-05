@@ -3,7 +3,8 @@
 Every call goes through :class:`ModelClient`, which
 
 * checks the review's budget before calling and charges the cost afterwards;
-* stores exactly one :class:`~questionme.schemas.CostRecord` per call (with the review id);
+* stores one :class:`~questionme.schemas.CostRecord` per call (with the review id), and an
+  estimate for each try that failed part-way and was retried;
 * asks for JSON matching a Pydantic model and validates it, retrying once with the error;
 * remembers the exact model version that answered, for question provenance.
 
@@ -37,7 +38,7 @@ from questionme.models.client import REVIEW_SCOPE, SpendCapError
 from questionme.models.client import ModelClient as Gateway
 from questionme.models.errors import ModelTransportError
 from questionme.review.budget import BudgetExhaustedError, BudgetMeter
-from questionme.schemas import BudgetUsage, QuestionProvenance, content_hash
+from questionme.schemas import BudgetUsage, CostRecord, QuestionProvenance, content_hash
 from questionme.store import Store
 
 #: Bumped when any review prompt changes meaningfully; stored on questions as prompt_id.
@@ -251,13 +252,21 @@ class ModelClient:
             # review's meter counts it too.
             if self.meter is not None and exc.cost is not None:
                 self.meter.charge_cost(exc.cost.cost_usd)
+            self._charge_earlier_tries(exc.earlier_tries)
             raise StepError(f"{purpose}: model call failed: {exc}") from exc
         except ModelError as exc:  # includes SourcePolicyError: this step fails, not the review
+            self._charge_earlier_tries(exc.earlier_tries)
             raise StepError(f"{purpose}: model call failed: {exc}") from exc
         self._answered(purpose, call.response.model)
         if self.meter is not None:
-            self.meter.charge_cost(call.cost.cost_usd)
+            self.meter.charge_cost(call.total_cost_usd)
         return call.response
+
+    def _charge_earlier_tries(self, records: Iterable[CostRecord]) -> None:
+        """Tries that failed part-way were recorded as estimates: the meter counts them."""
+        if self.meter is not None:
+            for record in records:
+                self.meter.charge_cost(record.cost_usd)
 
     def provenance(
         self,

@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Annotated, Any, ClassVar, Self
 
@@ -195,6 +195,11 @@ class SourceRef(QMModel):
     content_hash: str | None = None
     as_of: AwareDatetime | None = None
     """When the source says its data is valid for (for example a dataset build time)."""
+    newest_observation: date | None = None
+    """For a dated series: the date of its newest row, the period that value describes
+    (2026-10-01 for October's figure, a settlement date for short interest). A source that
+    serves today's values with no publish time is cited as of the read; this date is what
+    shows a stalled or discontinued series."""
     retrieved_at: AwareDatetime = Field(default_factory=utcnow)
     untrusted: bool = True
 

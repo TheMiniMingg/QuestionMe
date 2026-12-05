@@ -446,6 +446,7 @@ class FinraConnector(FreeDataBase):
             as_of=utcnow(),
             truncated=(total or 0) > len(rows),
             excerpt=excerpt,
+            newest=dates[-1] if dates else None,
         )
 
     def _check(self, resp: httpx.Response, body: bytes, canon: str, cut: bool) -> None:
@@ -506,7 +507,8 @@ class FinraConnector(FreeDataBase):
             )
             rows = []
             missing: list[str] = []
-            for d in days:
+            # Newest day first, so `limit` keeps the newest rows (put back in date order below).
+            for d in reversed(days):
                 url = REGSHO_URL.format(market=market, day=d.strftime("%Y%m%d"))
                 body = await self._file(url, canon)
                 if body is None:
@@ -528,9 +530,11 @@ class FinraConnector(FreeDataBase):
             )
             note = "Short-sale volume reported to FINRA facilities, not short interest."
             if missing:
-                note += f" No file for {len(missing)} weekday(s) (holidays): {', '.join(missing)}."
+                days_missing = ", ".join(sorted(missing))
+                note += f" No file for {len(missing)} weekday(s) (holidays): {days_missing}."
         total = len(rows)
-        rows = rows[:want]
+        rows.sort(key=lambda r: str(r.get("date") or ""))  # stable: a day's rows keep their order
+        rows = rows[-want:] if total > want else rows
         out = {"source": "public file", "query": p, "count": total, "rows": rows, "note": note}
         dates = sorted(str(r.get("date")) for r in rows if r.get("date"))
         excerpt = f"{len(rows)} rows" + (f", {dates[0]} to {dates[-1]}" if dates else "")
@@ -541,7 +545,13 @@ class FinraConnector(FreeDataBase):
         else:
             as_of = utcnow()  # published about a week after settlement; can be revised
         return self._item(
-            canon, title, out, as_of=as_of, truncated=total > len(rows), excerpt=excerpt
+            canon,
+            title,
+            out,
+            as_of=as_of,
+            truncated=total > len(rows),
+            excerpt=excerpt,
+            newest=dates[-1] if dates else None,
         )
 
     async def list_items(self, locator: str, *, limit: int = 100) -> list[ItemRef]:

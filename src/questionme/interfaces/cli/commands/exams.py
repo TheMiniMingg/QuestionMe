@@ -232,7 +232,7 @@ class _GatedProvider:
 
     async def complete(self, request: Any) -> Any:
         call = await self._client.complete(request, provider=self._kind)
-        self.cost_record_ids.append(call.cost.id)
+        self.cost_record_ids.extend(r.id for r in (*call.earlier_tries, call.cost))
         return call.response
 
 

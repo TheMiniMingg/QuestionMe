@@ -39,7 +39,7 @@ def _base() -> Path:
     try:
         return data_dir()
     except UnsafeLocationError as exc:
-        typer.echo(f"Refused: {exc}", err=True)
+        typer.echo(tr("Refused: {error}", error=exc), err=True)
         raise typer.Exit(2) from exc
 
 

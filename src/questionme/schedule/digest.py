@@ -13,7 +13,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from questionme.i18n import fmt_day, tr
+from questionme.config.paths import UnsafeLocationError, ensure_outside_git
+from questionme.i18n import N_, fmt_day, tr
 from questionme.review.untrusted import clean
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.delivery import (
@@ -216,13 +217,16 @@ def build_and_send(
         except Exception:  # noqa: S112 - a notice changed concurrently; it shows next time
             continue
     if settings.digest.copy_to is not None and sent.path:
+        folder = settings.digest.copy_to
         try:
-            folder = settings.digest.copy_to
+            # Checked at each copy: a folder that became part of a git tree since it was set
+            # stops this copy, with a notice, and nothing else.
+            folder = ensure_outside_git(folder, N_("digest folder"))
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"questionme-digest-{day.date().isoformat()}.md").write_text(
                 body, encoding="utf-8"
             )
-        except OSError as exc:
+        except (OSError, UnsafeLocationError) as exc:
             from questionme.schedule.delivery import queue_notice
 
             queue_notice(

@@ -414,6 +414,30 @@ def test_digest_copy_must_be_outside_git(tmp_path) -> None:
     assert list(outside.glob("questionme-digest-*.md"))
 
 
+def test_a_copy_folder_that_joined_a_git_tree_stops_only_the_copy(tmp_path) -> None:
+    """Checked when the settings load, a copy folder that later became part of a git tree
+    made every scheduled job fail. Now the settings load, the digest is still sent, and
+    only the copy is refused, with a notice."""
+    import json
+
+    from questionme.config.paths import data_dir
+    from questionme.schedule.settings import SCHEDULE_FILENAME, load_schedule_settings
+
+    repo = Path(__file__).resolve().parents[2]
+    raw = ScheduleSettings().model_dump(mode="json")
+    raw["digest"]["copy_to"] = str(repo / "digests")
+    base = data_dir()
+    (base / SCHEDULE_FILENAME).write_text(json.dumps(raw), encoding="utf-8")
+    settings = load_schedule_settings()
+    assert settings.digest.copy_to == repo / "digests"
+    with Store.open() as store:
+        sent = build_and_send(store, settings, NullNotifier(), now=utcnow())
+        assert sent.path
+        notices = [d.body or "" for d in store.deliveries.find(kind="notice")]
+    assert not (repo / "digests").exists()
+    assert any("Could not copy the digest" in n for n in notices)
+
+
 def test_health_line_reports_spend_and_a_scheduler_that_stopped() -> None:
     from questionme.schedule.health import compute
 

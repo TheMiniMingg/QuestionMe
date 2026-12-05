@@ -6,7 +6,8 @@ Workstream W2 implements the providers. The rules every provider follows:
   for, so exams and questions are pinned to what actually answered.
 * Every call produces exactly one :class:`~questionme.schemas.CostRecord`, built with
   :func:`cost_record_for` and stored by the caller (``store.cost_records.add``). A call
-  whose price is unknown is still recorded, with ``cost_is_estimate=True``.
+  whose price is unknown is still recorded, with ``cost_is_estimate=True``. A try that
+  failed part-way and was retried (``failed_attempts``) gets an estimated record of its own.
 * Keys come from the keychain or environment (``config/secrets.py``), never from arguments
   that might be logged, and never from files inside a repository.
 * Tests and cloud sessions use the deterministic mock provider; no real keys.
@@ -97,6 +98,9 @@ class ModelResponse(QMModel):
     usage: Usage
     stop_reason: str | None = None
     latency_ms: int | None = Field(default=None, ge=0)
+    failed_attempts: int = Field(default=0, ge=0)
+    """Earlier tries of this call that failed part-way through and were retried. Each may
+    have been billed, so the client records an estimate for each."""
 
 
 class Pricing(QMModel):
@@ -134,6 +138,12 @@ class ModelError(RuntimeError):
         self.retryable = retryable
         self.status_code = status_code
         """The HTTP status the provider answered with, when there was one."""
+        self.failed_attempts = 0
+        """Tries of this call that failed part-way through (after the provider started
+        answering), not counting a final dropped connection, which is recorded on its own.
+        Each may have been billed, so the client records an estimate for each."""
+        self.earlier_tries: tuple[CostRecord, ...] = ()
+        """The estimated records the client wrote for those tries."""
 
 
 @runtime_checkable

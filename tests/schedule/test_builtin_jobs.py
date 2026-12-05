@@ -6,7 +6,7 @@ All data here is generated (FAKE tickers, made-up ids); nothing comes from a rea
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -231,6 +231,51 @@ def test_a_new_trade_is_recorded_as_a_decision_and_reviewed() -> None:
         r2 = sweep(store, at(16, 31), source)
         assert r2.status is JobRunStatus.SKIPPED
         assert len(store.reviews.find()) == 1
+
+
+def test_the_changes_sweep_sends_a_since_mingstreet_accepts_and_moves_its_cursor() -> None:
+    """A real clock has microseconds: ``isoformat()`` then gives 32 characters, which the
+    server refuses (``since`` is at most 30). The fake checks the server's limits, so the
+    step must succeed and the cursor must move on."""
+    source = sweep_source()
+    first = at(12, 31).replace(microsecond=940123)
+    with Store.open() as store:
+        r = sweep(store, first, source)
+        assert r.details["errors"] == []
+        (sent,) = [a["since"] for t, a in source.calls if t == "whats_changed_for_me"]
+        assert len(sent) <= 30
+        assert sent.endswith("Z")
+        assert "." not in sent
+        cursor = state_get(store, "decision_sweep", "cursor")
+        assert cursor == first.isoformat()
+        sweep(store, at(16, 31).replace(microsecond=5), source)
+        sent2 = [a["since"] for t, a in source.calls if t == "whats_changed_for_me"][-1]
+        # From the last sweep, to the whole second (earlier, so nothing is missed).
+        assert sent2 == first.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_the_changes_sweep_reads_at_most_the_fourteen_days_mingstreet_answers() -> None:
+    from questionme.schedule.sweeps import changes_since
+
+    now = datetime(2026, 12, 3, 17, 0, 0, 123456, tzinfo=UTC)
+    assert changes_since(now - timedelta(days=40), now) == "2026-11-19T17:00:00Z"
+    assert changes_since(now - timedelta(hours=1), now) == "2026-12-03T16:00:00Z"
+
+
+def test_the_fake_refuses_what_the_real_server_refuses() -> None:
+    import asyncio
+
+    from questionme.connectors.mcp_client import mcp_locator
+
+    source = sweep_source()
+    too_long = mcp_locator(
+        "mingstreet", "whats_changed_for_me", {"since": "2026-12-04T05:23:11.940123+00:00"}
+    )
+    with pytest.raises(ConnectorError, match="INVALID_INPUT"):
+        asyncio.run(source(too_long))
+    bad_day = mcp_locator("mingstreet", "get_journal", {"since": "2026-12-04T00:00:00"})
+    with pytest.raises(ConnectorError, match="INVALID_INPUT"):
+        asyncio.run(source(bad_day))
 
 
 def test_a_losing_closed_trade_gets_a_postmortem_and_a_problem() -> None:
