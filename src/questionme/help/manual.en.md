@@ -293,6 +293,14 @@ A review is a loop driven by evidence, not a checklist run once:
 5. **Ask:** only what stays open and matters, plus the judgements its checks leave you. A
    question its own tools could answer goes back to step 3 instead of to you.
 
+Before step 1, a **source check** tries what the review needs to read, with no model and at
+no cost. A source that cannot be reached, refuses its key or sign-in, is not allowed, or whose
+market data missed a full trading session becomes the review's first question: "I couldn't
+read X, so Y went unchecked", with the fix. When nothing of the target can be read, the review
+stops there, before any model is asked. Trade sources are checked the same way (for example a
+paper key on a live Webull source). A problem already asked and still open is not asked again,
+and once the source reads fine its question is marked as possibly settled.
+
 Before a review you start in the terminal, a preview shows what it will read, which topics it
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
@@ -662,6 +670,12 @@ Every command has `--help`. The most used:
   Claude 5.5 that should not happen; on other models see [Topics, checks and exams](#exams).
 - **A review stopped early.** It reached its limit per review, 30 minutes or 200 tool calls;
   its row says which. It still wrote its questions. See [Costs and spending limits](#costs).
+- **A question starts "I couldn't read …".** A source the review needed could not be used.
+  The question's "What would resolve it" names the fix (a sign-in, a key, a setting); then
+  review again. See [How a review works](#reviews).
+- **"This computer did not let QuestionMe read it."** On a Mac, folders such as Documents,
+  Desktop and Downloads need permission. In System Settings › Privacy & Security › Full Disk
+  Access, turn on the program the question names (or the QuestionMe app), then review again.
 - **A private GitHub repository cannot be read.** Add a GitHub token under Settings › Keys and
   tokens.
 - **Webull says 401.** See [Your trades against your plans](#trades): usually a paper key on

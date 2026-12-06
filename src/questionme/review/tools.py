@@ -36,6 +36,7 @@ from questionme.connectors.base import (
     ItemRef,
     write_like_methods,
 )
+from questionme.connectors.health import SourceDownError, classify_error, down_key
 from questionme.connectors.mcp_client import mcp_locator, parse_mcp_locator
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
@@ -229,6 +230,14 @@ class ToolBox:
         """Locator -> the first successful fetch of it: a repeat hands back that copy."""
         self._listings: dict[str, tuple[ToolCall, list[ItemRef], int]] = {}
         """Locator -> the first successful listing of it, with the limit it was listed to."""
+        self.failures: dict[str, BaseException] = {}
+        """Failed reads and listings by ``tool:<call id>``: what the connector raised, so the
+        source check can tell a source that is down from a locator that was wrong."""
+        self.down: dict[str, str] = {}
+        """Source (a connector's name; one website, ``web:<host>``, for the web reader) ->
+        why it failed as a whole (it cannot be reached, it refused the key or sign-in, its
+        key is not stored). Later reads from it in this review are not tried again: each
+        would wait and fail the same way."""
 
     # -- discovery ----------------------------------------------------------------------
 
@@ -365,10 +374,12 @@ class ToolBox:
             )
             self.calls.append(call)
             return ToolOutcome(call=call, items=list(items[:limit]))
-        self._charge()
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
-        started = time.monotonic()
         connector = self.connector_for(locator)
+        if connector is not None and down_key(connector.name, locator) in self.down:
+            return self._not_tried(call, connector.name)
+        self._charge()
+        started = time.monotonic()
         result = ToolOutcome(call=call)
         if connector is None:
             call.error = self._unreadable(locator)
@@ -381,9 +392,28 @@ class ToolBox:
                 self._listings[key] = (call, list(result.items), limit)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
+                self._failed(call, connector.name, exc)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result
+
+    def _failed(self, call: ToolCall, connector: str, exc: BaseException) -> None:
+        """Keep what a read raised; a source that failed as a whole is not called again."""
+        self.failures[call.ref] = exc
+        failure = classify_error(exc, connector=connector)
+        if failure is not None and failure.whole_source:
+            self.down.setdefault(down_key(connector, call.locator or ""), failure.reason)
+
+    def _not_tried(self, call: ToolCall, connector: str) -> ToolOutcome:
+        """A read from a source that already failed as a whole in this review: refused at
+        once, not charged (nothing was read)."""
+        key = down_key(connector, call.locator or "")
+        exc = SourceDownError(key, self.down[key])
+        call.connector = connector
+        call.error = str(exc)
+        self.failures[call.ref] = exc
+        self.calls.append(call)
+        return ToolOutcome(call=call)
 
     def _list_target(self, locator: str, target: mingstreet.MingstreetTarget) -> ToolOutcome:
         """Listing a Mingstreet target's name gives the reads it stands for. Nothing is read,
@@ -435,10 +465,12 @@ class ToolBox:
             self.fetched[call.ref] = item
             self.calls.append(call)
             return ToolOutcome(call=call, item=item)
-        self._charge()
         call = ToolCall(kind=ToolKind.FETCH, locator=locator, asked_as=asked_as, focus=kept_focus)
-        started = time.monotonic()
         connector = self.connector_for(locator)
+        if connector is not None and down_key(connector.name, locator) in self.down:
+            return self._not_tried(call, connector.name)
+        self._charge()
+        started = time.monotonic()
         result = ToolOutcome(call=call)
         if connector is None:
             call.error = (
@@ -479,6 +511,7 @@ class ToolBox:
                 self._keep_copy(locator, item)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
+                self._failed(call, connector.name, exc)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result

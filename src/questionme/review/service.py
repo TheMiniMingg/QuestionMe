@@ -348,9 +348,13 @@ def list_questions(
                 continue
             seen.add(q.id)
             questions.append(q)
+    from questionme.review.source_marks import source_first
     from questionme.schemas import SEVERITY_RANK
 
-    questions.sort(key=lambda q: (SEVERITY_RANK[q.severity], -q.created_at.timestamp()))
+    # A source a review could not use comes first: it says what the others could not check.
+    questions.sort(
+        key=lambda q: (source_first(q), SEVERITY_RANK[q.severity], -q.created_at.timestamp())
+    )
     return questions[:limit]
 
 

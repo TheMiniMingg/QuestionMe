@@ -15,6 +15,7 @@ from pathlib import Path
 
 from questionme.config.paths import UnsafeLocationError, ensure_outside_git
 from questionme.i18n import N_, fmt_day, tr
+from questionme.review.source_marks import source_first
 from questionme.review.untrusted import clean
 from questionme.schedule.calendar import MARKET_TZ
 from questionme.schedule.delivery import (
@@ -93,7 +94,9 @@ def select(
     kept, _held = apply_overrides(questions, overrides)
     # Learning weights re-rank within a group; the Roadmap's group order always comes first.
     order = {q.id: i for i, q in enumerate(questions)}
-    kept.sort(key=lambda q: (_group(store, q, groups), -score(q, overrides), order[q.id]))
+    kept.sort(
+        key=lambda q: (_group(store, q, groups), source_first(q), -score(q, overrides), order[q.id])
+    )
     always = [
         q
         for q in kept

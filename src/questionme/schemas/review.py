@@ -15,6 +15,7 @@ from questionme.schemas.common import (
     QMModel,
     Record,
     RecordId,
+    Severity,
     utcnow,
 )
 
@@ -161,6 +162,56 @@ class ReviewScope(QMModel):
         )
 
 
+class SourceIssue(StrEnum):
+    """Why a source a review needed could not be used (the source check,
+    ``questionme.review.sources``)."""
+
+    UNREADABLE = "unreadable"
+    """It could not be reached, answered with an error, or what it pointed at is gone."""
+    STALE = "stale"
+    """It answered with data older than it should be, or said itself that it is stale."""
+    BLOCKED = "blocked"
+    """QuestionMe may not read it: not set up, not allowed in settings, or a source policy
+    keeps it from the review's model."""
+    KEY = "key"
+    """A key, token or sign-in is missing, expired or refused (or is for another
+    environment, such as a paper trading key used on a live server)."""
+
+
+#: Most source problems a review keeps.
+MAX_SOURCE_PROBLEMS = 30
+
+
+class SourceProblem(QMModel):
+    """One source a review needed and could not use as it should, found by the source check
+    without any model call. Each is raised as a question shown before the others."""
+
+    issue: SourceIssue
+    source: str = Field(min_length=1, max_length=200)
+    """The source as a stable key: a connector name (``mcp:<server>``, ``fred``, ``files``)
+    or ``trades:<trade source>``."""
+    label: str = Field(min_length=1, max_length=200)
+    """The source as a reader knows it (``FRED``, ``your files``)."""
+    locators: list[str] = Field(default_factory=list, max_length=12)
+    """The reads that failed or came back stale."""
+    reason: str = Field(default="", max_length=200)
+    """Why, in a few words, as the English text the check uses (``it could not be
+    reached``); shown translated."""
+    detail: str = Field(min_length=1, max_length=1000)
+    """What happened: the error, or how old the data was, as the connector said it."""
+    unchecked: str = Field(min_length=1, max_length=1000)
+    """What went unchecked because of it."""
+    fix: str = Field(min_length=1, max_length=2000)
+    """What to do about it."""
+    severity: Severity = Severity.MEDIUM
+    whole_target: bool = False
+    """Nothing of the target itself could be read, so no model was asked anything."""
+    question_id: RecordId | None = None
+    """The question that raises it: a new one, or an earlier one still open. ``None`` when
+    it was answered before and the source has not read fine since (it is not asked again
+    until it does and breaks again)."""
+
+
 class Review(Record):
     kind_name: ClassVar[str] = "review"
 
@@ -195,6 +246,14 @@ class Review(Record):
     """Closed questions this review reopened because what they depend on changed."""
     resumed_from: RecordId | None = None
     """An interrupted review this one picks up from."""
+    source_problems: list[SourceProblem] = Field(
+        default_factory=list, max_length=MAX_SOURCE_PROBLEMS
+    )
+    """Sources it needed and could not use as it should (the source check), each raised as
+    a question shown first."""
+    sources_read: list[str] = Field(default_factory=list, max_length=100)
+    """Sources it read something from (connector names, ``trades:<source>``), so a later
+    review can tell a source that was fixed and broke again from one that stayed broken."""
 
     @model_validator(mode="after")
     def _stop_reason_when_done(self) -> Self:

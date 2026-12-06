@@ -261,7 +261,9 @@ def test_a_review_that_read_nothing_of_its_target_says_it_is_incomplete() -> Non
         review = _run_unreadable_target(store)
         assert review.error is not None
         assert "could not read the target itself" in review.error
-        assert "nothing of the target could be read" in review.error
+        # The source check finds it first and stops before any model is paid (PR 134).
+        assert "no model was asked anything" in review.error
+        assert review.source_problems[0].whole_target
 
 
 def test_a_review_that_read_its_target_has_no_such_note() -> None:

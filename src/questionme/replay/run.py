@@ -288,6 +288,8 @@ async def run_replay(case: ReplayInput, setup: ReplaySetup) -> ReplayRun:
                     memory=False,
                     priorities=setup.priorities,
                     published_exams=setup.published_exams,
+                    # Recorded reads from a past date: their age is the point, not a gap.
+                    check_sources=False,
                 ),
             )
             done = await ReviewLoop(store, engine).run(review.id)

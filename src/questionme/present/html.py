@@ -46,6 +46,7 @@ h1 { font-size: 1.33rem; line-height: 1.3; margin: 0 0 4px; }
 .chip { background: var(--chip); border-radius: 999px; padding: 1px 9px; font-size: 0.8rem;
   line-height: 1.6; color: var(--text2); }
 .chip.sev-critical, .chip.sev-high { color: var(--mark); font-weight: 600; }
+.chip.srcchk { color: var(--mark); font-weight: 600; border: 1px solid var(--mark); }
 dl { margin: 8px 0 0; } dt { font-weight: 600; font-size: 0.87rem; color: var(--text2); }
 dd { margin: 0 0 8px; }
 .visual { margin: 14px 0 6px; }
@@ -193,8 +194,13 @@ def question_fragment(
 
     ``places`` (from :func:`questionme.present.where.question_places`) adds "Where to
     look" under the question."""
+    from questionme.review.source_marks import issue_label, source_issue
+
     q = question
     chips = [f'<span class="chip sev-{_e(q.severity.value)}">{_e(term(q.severity))}</span>']
+    issue = source_issue(q)
+    if issue is not None:  # a source this review could not use as it should: says so first
+        chips.insert(0, f'<span class="chip srcchk">{_e(issue_label(issue))}</span>')
     chips += [f'<span class="chip">{_e(term(c))}</span>' for c in q.categories]
     chips += [
         f'<span class="chip">{_e(tr("your priority: {name}", name=p))}</span>' for p in q.priorities
@@ -237,6 +243,15 @@ def check_line(q: Question) -> str:
     check_id = q.provenance.check_id
     if not check_id:
         return ""
+    from questionme.review.source_marks import is_source_question
+
+    if is_source_question(q):
+        text = tr("From the source check, which asks no model ({id})", id="\x00")
+        return (
+            '<div class="src">'
+            + _e(text).replace("\x00", f"<code>{_e(check_id)}</code>")
+            + "</div>"
+        )
     from questionme.i18n import shows_pack_text
     from questionme.packs.loader import check_title
 

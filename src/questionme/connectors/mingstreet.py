@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 
 from questionme.connectors.base import AccessDeniedError, ConnectorError, FetchedItem
 from questionme.connectors.mcp_client import McpServerConfig, mcp_locator
+from questionme.i18n import N_
 
 SERVER_NAME = "mingstreet"
 TARGET_SCHEME = "mingstreet:"
@@ -66,6 +67,36 @@ READ_TOOLS: tuple[str, ...] = (
 
 TRUNCATION_MARKERS = ("TRIMMED",)
 VOLATILE_KEYS = ("generated_at",)
+
+#: What each read of a target's plan stands for, as the source check names what went
+#: unchecked when one cannot be read (``questionme.review.sources``).
+PLAN_READ_LABELS: dict[str, str] = {
+    "get_top_picks": N_("the pick itself"),
+    "get_stock": N_("the stock's research file"),
+    "get_track_record": N_("the picks' track record"),
+    "get_event_risk": N_("the events ahead"),
+    "get_book_exposure": N_("the position in the book"),
+    "get_earnings_setup": N_("the earnings setup"),
+    "get_event_desk": N_("the event desk's card"),
+    "get_data_health": N_("Mingstreet's own data-health check"),
+    "get_feature": N_("the page itself"),
+}
+
+#: Plan reads that every site build refreshes (several times a trading day). A plan read
+#: from these that is older than the last full trading session missed at least a whole
+#: day of builds, which the source check raises as stale. Pages (``get_feature``) are left
+#: out: some are built less often on purpose.
+DAILY_TOOLS: frozenset[str] = frozenset(
+    {
+        "get_top_picks",
+        "get_stock",
+        "get_book_exposure",
+        "get_event_risk",
+        "get_earnings_setup",
+        "get_event_desk",
+        "get_data_health",
+    }
+)
 
 
 def server_config(

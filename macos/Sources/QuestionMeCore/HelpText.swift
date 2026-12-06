@@ -299,6 +299,14 @@ A review is a loop driven by evidence, not a checklist run once:
 5. **Ask:** only what stays open and matters, plus the judgements its checks leave you. A
    question its own tools could answer goes back to step 3 instead of to you.
 
+Before step 1, a **source check** tries what the review needs to read, with no model and at
+no cost. A source that cannot be reached, refuses its key or sign-in, is not allowed, or whose
+market data missed a full trading session becomes the review's first question: "I couldn't
+read X, so Y went unchecked", with the fix. When nothing of the target can be read, the review
+stops there, before any model is asked. Trade sources are checked the same way (for example a
+paper key on a live Webull source). A problem already asked and still open is not asked again,
+and once the source reads fine its question is marked as possibly settled.
+
 Before a review you start in the terminal, a preview shows what it will read, which topics it
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
@@ -668,6 +676,12 @@ Every command has `--help`. The most used:
   Claude 5.5 that should not happen; on other models see [Topics, checks and exams](#exams).
 - **A review stopped early.** It reached its limit per review, 30 minutes or 200 tool calls;
   its row says which. It still wrote its questions. See [Costs and spending limits](#costs).
+- **A question starts "I couldn't read …".** A source the review needed could not be used.
+  The question's "What would resolve it" names the fix (a sign-in, a key, a setting); then
+  review again. See [How a review works](#reviews).
+- **"This computer did not let QuestionMe read it."** On a Mac, folders such as Documents,
+  Desktop and Downloads need permission. In System Settings › Privacy & Security › Full Disk
+  Access, turn on the program the question names (or the QuestionMe app), then review again.
 - **A private GitHub repository cannot be read.** Add a GitHub token under Settings › Keys and
   tokens.
 - **Webull says 401.** See [Your trades against your plans](#trades): usually a paper key on
@@ -886,6 +900,8 @@ questionme scan --json               # 列表，供脚本使用
 3. **调查：** 先核实影响最大的疑点，用数据源和经过测试的计算（没有合适的计算时，用它自己写、在沙箱里运行的一小段计算）。每个数字都来自代码，而不是模型。
 4. **修正：** 只有工具给出的证据才能定论一个疑点。定论了的会成为结论。
 5. **提问：** 只问仍未解决而且重要的事，以及检查项留给你判断的部分。它用自己的工具就能回答的问题，会回到第 3 步，而不是推给你。
+
+在第 1 步之前，**数据源检查**会先试读这次评审需要的内容，不使用模型，也不花钱。如果某个数据源连不上、不接受密钥或登录、未获允许，或者它的行情数据缺了一个完整的交易时段，这就成为评审的第一个问题：“我无法读取 X，所以 Y 没有得到检查”，并附上修复方法。如果评审对象本身一点都读不到，评审会在询问任何模型之前就停止。交易来源也会这样检查（比如模拟交易密钥用在了实盘的 Webull 来源上）。已经问过、仍未处理的情况不会重复提问；数据源恢复正常后，对应的问题会标为可能已解决。
 
 在终端里发起评审之前，会先预览要读取的内容、可以提问的领域和预计花费，等你确认（`--yes` 跳过这一步）。一次评审在达到单次评审上限、30 分钟或 200 次工具调用时停止。提前停止时，它仍会写出问题（预算和时间的五分之一专门留作这一步），但有些疑点可能没来得及核实；那一行会写明原因。
 
@@ -1134,6 +1150,8 @@ questionme trades check
 - **“……不接受这个密钥。”** 在“设置”›“模型和密钥”里重新粘贴，不要带空格（终端里是 `questionme setup --replace-key`）。如果你的 shell 设置了服务商的密钥变量（比如 `ANTHROPIC_API_KEY`），它比钥匙串中的密钥先被使用：请改正它或取消设置。
 - **评审几乎不提问。** 你的模型还没有通过那些领域的能力测验。用 Claude 5.5 时不会这样；用其他模型请看[领域、检查项和能力测验](#exams)。
 - **评审提前停止了。** 它达到了单次评审上限、30 分钟或 200 次工具调用；那一行会写明是哪一个。它仍然写出了问题。见[费用和花费上限](#costs)。
+- **问题以“我无法读取……”开头。** 评审需要的某个数据源没能正常使用。问题里的“什么能解答这个问题”写明了修复方法（登录、密钥或某项设置）；修复后请再评审一次。见[评审是怎样进行的](#reviews)。
+- **“这台电脑不允许 QuestionMe 读取它”。** 在 Mac 上，“文稿”“桌面”“下载”等文件夹需要授权。请在“系统设置”›“隐私与安全性”›“完全磁盘访问权限”中，打开问题里写明的程序（或 QuestionMe 应用），然后再评审一次。
 - **读不了私有的 GitHub 仓库。** 在“设置”›“密钥和令牌”里添加 GitHub 令牌。
 - **Webull 提示 401。** 见[你的交易与计划对照](#trades)：通常是模拟交易密钥用在了实盘来源上，或者反过来。
 - **没有通知。** 点“发送测试通知”；在“系统设置”›“通知”里允许“脚本编辑器”。
@@ -1172,7 +1190,7 @@ questionme trades check
         "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
         "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:762 paragraph:349 paragraph:16 code:300 paragraph:143",
         "questions heading:21 bullets:40+173+126+79+49+270+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
-        "reviews paragraph:64 numbered:105+151+224+94+161 paragraph:402 paragraph:189",
+        "reviews paragraph:64 numbered:105+151+224+94+161 paragraph:636 paragraph:402 paragraph:189",
         "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
         "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
         "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
@@ -1182,7 +1200,7 @@ questionme trades check
         "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
         "tips bullets:218+195+128+127+109+183+116+105+143+141",
         "privacy bullets:328+90+132+125+193",
-        "troubleshooting bullets:187+158+285+176+181+100+128+113+111+164+126",
+        "troubleshooting bullets:187+158+285+176+181+227+270+100+128+113+111+164+126",
         "glossary table:4+7/6+71/6+69/8+73/7+73/14+59/4+43/5+61/4+68/5+74/4+64/15+68/14+50/14+68/8+67/14+69/15+65",
     ]
 
@@ -1195,7 +1213,7 @@ questionme trades check
         "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
         "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:283 paragraph:149 paragraph:5 code:224 paragraph:73",
         "questions heading:8 bullets:17+66+53+37+24+96+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
-        "reviews paragraph:24 numbered:44+49+77+36+66 paragraph:145 paragraph:104",
+        "reviews paragraph:24 numbered:44+49+77+36+66 paragraph:242 paragraph:145 paragraph:104",
         "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
         "costs paragraph:73 heading:6 bullets:30+60+65+58 heading:9 paragraph:50 table:2+3+4/8+3+32/8+2+30/6+2+28/6+2+43/9+2+39 paragraph:135 heading:6 paragraph:61 table:21+4+8+8/25+7+5+9/27+13+5+11/31+13+4+9/38+13+5+7/10+2+2+2 paragraph:167 heading:7 bullets:92+203+68",
         "background paragraph:146 table:2+8+3/12+7+20/9+9+29/2+9+32/6+12+27/4+17+26 paragraph:147 paragraph:167 paragraph:24",
@@ -1205,7 +1223,7 @@ questionme trades check
         "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
         "tips bullets:159+71+48+59+42+77+46+35+80+76",
         "privacy bullets:220+33+66+38+127",
-        "troubleshooting bullets:84+107+152+80+80+49+65+43+41+84+53",
+        "troubleshooting bullets:84+107+152+80+80+104+125+49+65+43+41+84+53",
         "glossary table:2+2/4+23/2+28/2+22/2+23/2+25/3+21/3+19/4+24/2+29/2+38/4+21/2+22/4+24/2+22/2+23/4+22",
     ]
 }
