@@ -73,16 +73,16 @@ _RULES: tuple[tuple[re.Pattern[str], SourceIssue, str, bool], ...] = tuple(
             False,
         ),
         (
-            r"could not be reached|"
-            r"request failed \((Connect|Read|Write|Pool|Remote|Network|Proxy)",
+            r"did not answer in time|\btimed out\b|request (to \S+ )?failed\W+\w*Timeout",
             _DOWN,
-            N_("it could not be reached"),
+            N_("it did not answer in time"),
             True,
         ),
         (
-            r"did not answer in time|request failed \(\w*Timeout",
+            r"could not be reached|"
+            r"request (to \S+ )?failed\W+(Connect|Read|Write|Pool|Remote|Network|Proxy)",
             _DOWN,
-            N_("it did not answer in time"),
+            N_("it could not be reached"),
             True,
         ),
         (r"\b(HTTP|answered) 429\b|rate.?limit", _DOWN, N_("it is limiting requests"), True),
@@ -118,10 +118,29 @@ _WRONG_READ = re.compile(
 )
 
 
-def classify_error(error: BaseException | str, *, own_read: bool = False) -> Failure | None:
+def down_key(connector: str, locator: str) -> str:
+    """What a failure that is about the whole source puts out of reach: the connector,
+    except for the web reader, which reads every website: there it is one site
+    (``web:<host>``), so one site that is down does not stop reads from the others."""
+    if connector == "web":
+        from urllib.parse import urlsplit
+
+        try:
+            host = urlsplit(locator.strip()).hostname
+        except ValueError:
+            host = None
+        return f"web:{host}" if host else "web"
+    return connector
+
+
+def classify_error(
+    error: BaseException | str, *, own_read: bool = False, connector: str | None = None
+) -> Failure | None:
     """What ``error`` (an exception a connector raised, or its text) says about the source,
     or ``None`` when it is about the read itself (a wrong locator, a missing item, a safety
     refusal).
+
+    ``connector``: the connector's name, when known (a website's refusal is not about a key).
 
     ``own_read``: the read is one QuestionMe chose itself (the target's own reads), not one
     a model planned. Then a missing item, an error the server returned for the call or a
@@ -146,10 +165,15 @@ def classify_error(error: BaseException | str, *, own_read: bool = False) -> Fai
         return None
     for pattern, issue, reason, whole in _RULES:
         if pattern.search(text):
+            if issue is SourceIssue.KEY and connector == "web":
+                # A website takes no key from QuestionMe: a 401 or 403 is that page refusing.
+                if not own_read:
+                    return None
+                return Failure(SourceIssue.BLOCKED, N_("it refused the read"), False)
             return Failure(issue, reason, whole)
     if not own_read:
         return None
-    if _MISSING.search(text):
+    if isinstance(error, FileNotFoundError) or _MISSING.search(text):
         return Failure(SourceIssue.UNREADABLE, N_("it is not there (moved or deleted?)"), False)
     if isinstance(error, McpToolError) or _WRONG_READ.search(text):
         return Failure(SourceIssue.UNREADABLE, N_("it answered the read with an error"), False)

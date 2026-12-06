@@ -4531,4 +4531,24 @@ MESSAGES: dict[str, str] = {
     "the reads this review needed from {source}": "这次评审需要从 {source} 读取的内容",
     "Read {locator}: {detail}": "读取 {locator}：{detail}",
     "Tried to read {source}": "尝试读取 {source}",
+    (
+        "Check this computer's internet connection. If {source} itself is down, review again "
+        "once it is back."
+    ): "请检查这台电脑的网络连接。如果是 {source} 本身宕机，请等它恢复后再评审。",
+    (
+        "GitHub did not show it. If the repository is private, store a GitHub token that can "
+        "read it (Settings, Keys and tokens, or `questionme setup --more-keys`). If it moved or "
+        "was renamed, review it at its new place (`questionme review <owner/repo>`)."
+    ): (
+        "GitHub 没有显示它。如果这是私有仓库，请存入能读取它的 GitHub 令牌"
+        "（“设置”›“密钥和令牌”，或 `questionme setup --more-keys`）。如果它被移走或改名了，"
+        "请在新位置评审它（`questionme review <owner/repo>`）。"
+    ),
+    (
+        "{source} refused to show the page to QuestionMe (it may need a login or block "
+        "automated readers). Review a page it shows to everyone, or leave it out."
+    ): (
+        "{source} 拒绝向 QuestionMe 显示这个页面（可能需要登录，或者屏蔽了自动读取）。"
+        "请评审一个对所有人公开的页面，或者不评审它。"
+    ),
 }

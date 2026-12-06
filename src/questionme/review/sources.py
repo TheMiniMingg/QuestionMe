@@ -41,7 +41,13 @@ from typing import Any
 
 from questionme.connectors import mingstreet
 from questionme.connectors.base import Connector
-from questionme.connectors.health import Failure, SourceDownError, classify_error, error_detail
+from questionme.connectors.health import (
+    Failure,
+    SourceDownError,
+    classify_error,
+    down_key,
+    error_detail,
+)
 from questionme.connectors.mcp_client import parse_mcp_locator
 from questionme.i18n import N_, labelled, list_sep, tr, use_language
 from questionme.review.source_marks import (
@@ -207,10 +213,13 @@ def readable_kind(locator: str) -> bool:
 
 
 def source_of(locator: str, connector: str | None = None) -> str:
-    """The source a read belongs to, as a stable key (its connector's name)."""
+    """The source a read belongs to, as a stable key: its connector's name, or one website
+    (``web:<host>``) for the web reader, which reads them all."""
+    scheme = scheme_of(locator)
+    if connector == "web" or (connector is None and scheme in ("http", "https")):
+        return down_key("web", locator)
     if connector:
         return connector
-    scheme = scheme_of(locator)
     if scheme == "mcp":
         try:
             return f"mcp:{parse_mcp_locator(locator).server}"
@@ -231,6 +240,8 @@ def source_label(source: str) -> str:
         return tr("the {name} MCP server", name=source[4:])
     if source.startswith(TRADE_SOURCE):
         return tr("trade source {name}", name=source[len(TRADE_SOURCE) :])
+    if source.startswith("web:"):
+        return source[len("web:") :]  # the website's own name
     return source
 
 
@@ -241,7 +252,7 @@ def _source_kind(source: str) -> SourceKind:
         return SourceKind.GIT
     if source == "github":
         return SourceKind.GITHUB
-    if source == "web":
+    if source == "web" or source.startswith("web:"):
         return SourceKind.URL
     if source.startswith("mcp:"):
         return SourceKind.MCP_TOOL
@@ -406,7 +417,27 @@ def _fix(found: _Found, label: str, unchecked: str) -> str:
             )
         return tr("Let QuestionMe read it in Settings, What QuestionMe may read.")
     # Unreadable.
-    if found.reason in (N_("it could not be reached"), N_("it did not answer in time")):
+    network = found.reason in (N_("it could not be reached"), N_("it did not answer in time"))
+    if network and source.startswith("web:"):
+        return tr(
+            "Check this computer's internet connection. If {source} itself is down, review "
+            "again once it is back.",
+            source=label,
+        )
+    if found.reason == N_("it is not there (moved or deleted?)") and source == "github":
+        return tr(
+            "GitHub did not show it. If the repository is private, store a GitHub token that "
+            "can read it (Settings, Keys and tokens, or `questionme setup --more-keys`). If it "
+            "moved or was renamed, review it at its new place (`questionme review "
+            "<owner/repo>`)."
+        )
+    if found.reason == N_("it refused the read") and source.startswith("web:"):
+        return tr(
+            "{source} refused to show the page to QuestionMe (it may need a login or block "
+            "automated readers). Review a page it shows to everyone, or leave it out.",
+            source=label,
+        )
+    if network:
         return tr(
             "Check this computer's internet connection and {source}'s address in settings. "
             "If {source} itself is down, review again once it is back.",
@@ -469,21 +500,23 @@ class SourceCheck:
             self._own_calls = len(self.toolbox.calls)
             return []
         reads: list[str] = []
+        skip: set[str] = set()
+        read_ok: bool | None = None
         if locator.startswith(mingstreet.TARGET_SCHEME):
             reads = await self._mingstreet_reads(target)
         elif not self.toolbox.can_read(locator):
             self._unreadable(locator, own=True)
         else:
-            listing = await self.toolbox.list_items(locator, limit=200)
-            if not (listing.ok and listing.items):
-                await self.toolbox.fetch(locator)
+            skip, read_ok = await self._probe(locator)
             reads = [locator]
         calls = self.toolbox.calls[start:]
         for call in calls:
-            if not call.ok:
+            if not call.ok and call.ref not in skip:
                 self._failed_call(call, own=True)
         self._stale(calls, own=True)
         ok = any(c.ok and c.kind in (ToolKind.FETCH, ToolKind.LIST) for c in calls)
+        if read_ok is not None:
+            ok = read_ok
         if not ok and self.found and (reads or not self.toolbox.can_read(locator)):
             self.whole_target = True
             for f in self.found:
@@ -492,6 +525,24 @@ class SourceCheck:
                     f.severity = Severity.HIGH
         self._own_calls = len(self.toolbox.calls)
         return list(self.found)
+
+    async def _probe(self, locator: str) -> tuple[set[str], bool]:
+        """List the target; read it too when the listing is only the target itself (a
+        file, a web page: listing those reads nothing) or failed (it may not be a folder).
+        Returns the failed calls that say nothing (a listing failure the read explains) and
+        whether the target itself was read."""
+        listing = await self.toolbox.list_items(locator, limit=200)
+        items = (listing.items or []) if listing.ok else []
+        itself = len(items) == 1 and _same(items[0].locator, locator)
+        if items and not itself:
+            return set(), True
+        fetched = await self.toolbox.fetch(locator)
+        if listing.ok:
+            return set(), fetched.ok
+        down = isinstance(self.toolbox.failures.get(fetched.call.ref), SourceDownError)
+        if fetched.ok or not down:
+            return {listing.call.ref}, fetched.ok  # read fine, or its own error says more
+        return set(), False
 
     async def _mingstreet_reads(self, target: Target) -> list[str]:
         """Make the reads a Mingstreet target stands for (the same the review frames from)."""
@@ -544,8 +595,11 @@ class SourceCheck:
         out: list[str] = []
         for call in self.toolbox.calls:
             readable = call.kind in (ToolKind.FETCH, ToolKind.LIST)
-            if call.ok and call.connector and readable and call.connector not in out:
-                out.append(call.connector)
+            if not (call.ok and call.connector and readable and call.locator):
+                continue
+            source = source_of(call.locator, call.connector)
+            if source not in out:
+                out.append(source)
         return out[:100]
 
     # -- gathering ----------------------------------------------------------------------
@@ -577,7 +631,7 @@ class SourceCheck:
             if call.connector is None:  # nothing can read it
                 self._unreadable(call.locator, own=own, ref=call.ref)
             return
-        failure: Failure | None = classify_error(exc, own_read=own)
+        failure: Failure | None = classify_error(exc, own_read=own, connector=call.connector)
         if failure is None:
             return
         source = source_of(call.locator, call.connector)
@@ -602,17 +656,12 @@ class SourceCheck:
         guarded = self._refused_by_guard(locator)
         if guarded == "scope":
             return  # left out by the user's own scope
-        if not own and guarded != "policy":
-            # A read the model planned: only a source the user has not set up counts, and
-            # only one that needs setting up (not one they turned off or never allowed).
-            if source in NEEDS_SETUP and not any(c.name == source for c in self.connectors):
-                f = self._get(SourceIssue.KEY, source, N_("it is not set up"), own=False)
-                f.severity = Severity.LOW
-                f.add(locator, "no connector is set up for it", ref)
+        if not own:
+            # A read the model planned: the user's settings say what is read, so one they
+            # left off (an optional source not set up, one turned off or never allowed, a
+            # policy) is their choice, not a gap to ask about.
             return
         if guarded == "policy":
-            if not own:
-                return  # the user's policy, applied on purpose to what the model asked for
             f = self._get(
                 SourceIssue.BLOCKED, source, N_("a source policy keeps it from this model"), own=own
             )
@@ -704,6 +753,16 @@ class SourceCheck:
             f.sessions = max(f.sessions, missed)
             if missed >= STALE_HIGH_SESSIONS:
                 f.severity = Severity.HIGH
+
+
+def _same(a: str, b: str) -> bool:
+    """Two spellings of one locator (a trailing slash, ``file:`` or not)."""
+
+    def norm(x: str) -> str:
+        x = x.strip().rstrip("/")
+        return x[len("file:") :] if x.startswith("file:") else x
+
+    return norm(a) == norm(b)
 
 
 def _tool_of(locator: str) -> str | None:
@@ -860,9 +919,10 @@ def _texts(found: _Found, target: Target) -> tuple[str, str, str, str, str]:
     return label, unchecked, fix, text, why
 
 
-#: ``read_fine(source, since)``: the source was read fine after ``since`` (when the user
-#: answered the earlier question about it), so a new failure is a new problem.
-ReadFine = Callable[[str, datetime], bool]
+#: ``read_fine(issue, source, since)``: the source was read without that problem after
+#: ``since`` (when the user answered the earlier question about it), so a new failure is a
+#: new problem.
+ReadFine = Callable[[SourceIssue, str, datetime], bool]
 
 
 def _decide(
@@ -875,7 +935,7 @@ def _decide(
         return "ask", None
     if prior.status in (QuestionStatus.OPEN, QuestionStatus.DEFERRED):
         return "carry", prior
-    if read_fine(f.source, prior.updated_at):
+    if read_fine(f.issue, f.source, prior.updated_at):
         return "ask", prior
     return "skip", prior
 
@@ -903,8 +963,8 @@ def record(
     out = Recorded()
     seen = set(already)
 
-    def by_reviews(source: str, since: datetime) -> bool:
-        return _read_fine_since(store, target.id, source, since, review.id)
+    def by_reviews(issue: SourceIssue, source: str, since: datetime) -> bool:
+        return _read_fine_since(store, target.id, issue, source, since, review.id)
 
     fine: ReadFine = read_fine or by_reviews
     with use_language(language):
@@ -953,10 +1013,15 @@ def _latest(store: Store, target_id: str, fp: str) -> Question | None:
 
 
 def _read_fine_since(
-    store: Store, target_id: str, source: str, since: datetime, current_review: str
+    store: Store,
+    target_id: str,
+    issue: SourceIssue,
+    source: str,
+    since: datetime,
+    current_review: str,
 ) -> bool:
-    """True when a review of the target other than ``current_review`` read ``source`` fine
-    after ``since`` (the answer to the earlier question)."""
+    """True when a review of the target other than ``current_review`` read ``source``
+    without this kind of problem after ``since`` (the answer to the earlier question)."""
     for r in store.reviews.find(
         target_id=target_id, order_by="created_at", descending=True, limit=200
     ):
@@ -965,9 +1030,7 @@ def _read_fine_since(
         when = r.finished_at or r.started_at or r.created_at
         if when <= since:
             break
-        problem_now = any(
-            p.source == source and p.issue is not SourceIssue.STALE for p in r.source_problems
-        )
+        problem_now = any(p.source == source and p.issue is issue for p in r.source_problems)
         if source in r.sources_read and not problem_now:
             return True
     return False
@@ -1181,7 +1244,7 @@ def record_trade_source(
     target = trade_source_target(store, name)
     found = trade_source_found(name, error, fix=fix)
 
-    def read_fine(_source: str, since: datetime) -> bool:
+    def read_fine(_issue: SourceIssue, _source: str, since: datetime) -> bool:
         return last_ok is not None and last_ok > since
 
     decision, prior = _decide(store, target.id, found, read_fine)

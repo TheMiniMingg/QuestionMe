@@ -36,7 +36,7 @@ from questionme.connectors.base import (
     ItemRef,
     write_like_methods,
 )
-from questionme.connectors.health import SourceDownError, classify_error
+from questionme.connectors.health import SourceDownError, classify_error, down_key
 from questionme.connectors.mcp_client import mcp_locator, parse_mcp_locator
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
@@ -234,9 +234,10 @@ class ToolBox:
         """Failed reads and listings by ``tool:<call id>``: what the connector raised, so the
         source check can tell a source that is down from a locator that was wrong."""
         self.down: dict[str, str] = {}
-        """Connector name -> why it failed as a whole (it cannot be reached, it refused the
-        key or sign-in, its key is not stored). Later reads from it in this review are not
-        tried again: each would wait and fail the same way."""
+        """Source (a connector's name; one website, ``web:<host>``, for the web reader) ->
+        why it failed as a whole (it cannot be reached, it refused the key or sign-in, its
+        key is not stored). Later reads from it in this review are not tried again: each
+        would wait and fail the same way."""
 
     # -- discovery ----------------------------------------------------------------------
 
@@ -375,7 +376,7 @@ class ToolBox:
             return ToolOutcome(call=call, items=list(items[:limit]))
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
         connector = self.connector_for(locator)
-        if connector is not None and connector.name in self.down:
+        if connector is not None and down_key(connector.name, locator) in self.down:
             return self._not_tried(call, connector.name)
         self._charge()
         started = time.monotonic()
@@ -399,14 +400,15 @@ class ToolBox:
     def _failed(self, call: ToolCall, connector: str, exc: BaseException) -> None:
         """Keep what a read raised; a source that failed as a whole is not called again."""
         self.failures[call.ref] = exc
-        failure = classify_error(exc)
+        failure = classify_error(exc, connector=connector)
         if failure is not None and failure.whole_source:
-            self.down.setdefault(connector, failure.reason)
+            self.down.setdefault(down_key(connector, call.locator or ""), failure.reason)
 
     def _not_tried(self, call: ToolCall, connector: str) -> ToolOutcome:
         """A read from a source that already failed as a whole in this review: refused at
         once, not charged (nothing was read)."""
-        exc = SourceDownError(connector, self.down[connector])
+        key = down_key(connector, call.locator or "")
+        exc = SourceDownError(key, self.down[key])
         call.connector = connector
         call.error = str(exc)
         self.failures[call.ref] = exc
@@ -465,7 +467,7 @@ class ToolBox:
             return ToolOutcome(call=call, item=item)
         call = ToolCall(kind=ToolKind.FETCH, locator=locator, asked_as=asked_as, focus=kept_focus)
         connector = self.connector_for(locator)
-        if connector is not None and connector.name in self.down:
+        if connector is not None and down_key(connector.name, locator) in self.down:
             return self._not_tried(call, connector.name)
         self._charge()
         started = time.monotonic()

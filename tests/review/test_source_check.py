@@ -446,3 +446,130 @@ def test_the_review_page_and_json_list_the_sources_first() -> None:
     assert "Sources it could not use as it should (1)" in page
     assert 'class="chip srcchk"' in page
     assert "From the source check, before any model was asked" in page
+
+
+# --------------------------------------------------------------------------------------
+# Audit round 1: websites, single files, network wording, re-asking, optional sources
+# --------------------------------------------------------------------------------------
+
+
+def _site(request: httpx.Request) -> httpx.Response:
+    if request.url.host == "down.example":
+        raise httpx.ConnectTimeout("slow")
+    if request.url.path == "/gone":
+        return httpx.Response(404)
+    if request.url.path == "/login":
+        return httpx.Response(403)
+    return httpx.Response(200, text="hello", headers={"content-type": "text/plain"})
+
+
+def _web() -> Any:
+    from questionme.connectors.web import WebConnector
+
+    return WebConnector(["example.com", "down.example"], transport=httpx.MockTransport(_site))
+
+
+def _probe(locator: str, *connectors: Any) -> SourceCheck:
+    with Store.open() as store:
+        target = resolve_target(store, locator)
+    sc = SourceCheck(ToolBox(list(connectors)), list(connectors))
+    asyncio.run(sc.before(target))
+    return sc
+
+
+def test_a_web_page_is_read_before_the_review_since_listing_it_reads_nothing() -> None:
+    assert _probe("https://example.com/page", _web()).found == []
+    gone = _probe("https://example.com/gone", _web())
+    (found,) = gone.found
+    assert found.issue is SourceIssue.UNREADABLE
+    assert found.source == "web:example.com"
+    assert gone.whole_target  # nothing of it was read: no model is paid to say so
+    refused = _probe("https://example.com/login", _web())
+    (found,) = refused.found
+    # A website takes no key from QuestionMe: its 403 is the page refusing, not a key.
+    assert found.issue is SourceIssue.BLOCKED
+    assert found.reason == "it refused the read"
+
+
+def test_one_website_that_is_down_does_not_stop_reads_from_the_others() -> None:
+    toolbox = ToolBox([_web()])
+    asyncio.run(toolbox.fetch("https://down.example/x"))
+    assert set(toolbox.down) == {"web:down.example"}
+    ok = asyncio.run(toolbox.fetch("https://example.com/page"))
+    assert ok.ok
+    skipped = asyncio.run(toolbox.fetch("https://down.example/y"))
+    assert isinstance(toolbox.failures[skipped.call.ref], SourceDownError)
+
+
+def test_a_single_file_target_raises_nothing(tmp_path: Any) -> None:
+    from questionme.connectors.files import FilesConnector
+
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "one").mkdir()
+    (tmp_path / "one" / "b.py").write_text("y = 2\n")
+    files = FilesConnector([tmp_path])
+    assert _probe(f"file:{tmp_path}/a.py", files).found == []
+    assert _probe(f"file:{tmp_path}/one", files).found == []
+    missing = _probe(f"file:{tmp_path}/gone.py", files)
+    assert [f.issue for f in missing.found] == [SourceIssue.UNREADABLE]
+    assert missing.whole_target
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("GitHub request failed: ConnectTimeout", "it did not answer in time"),
+        ("fred: fred:series/X: request failed (ReadTimeout)", "it did not answer in time"),
+        ("request to example.com failed: ConnectError", "it could not be reached"),
+        ("git fetch timed out in /repo", "it did not answer in time"),
+    ],
+)
+def test_network_failures_are_recognised_in_every_connectors_words(text: str, reason: str) -> None:
+    failure = classify_error(ConnectorError(text))
+    assert failure is not None
+    assert failure.reason == reason
+    assert failure.whole_source
+
+
+def test_a_question_is_asked_again_only_once_the_same_problem_was_gone() -> None:
+    from questionme.review.sources import _read_fine_since
+    from questionme.schemas import SourceProblem
+
+    stale = SourceProblem(
+        issue=SourceIssue.STALE,
+        source="mcp:x",
+        label="x",
+        detail="old",
+        unchecked="all",
+        fix="wait",
+    )
+    with Store.open() as store:
+        target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE)
+        answered = datetime.now(UTC) - timedelta(hours=1)
+        later = create_review(store, target, requested_by=ME)
+        store.reviews.update(
+            later.model_copy(
+                update={
+                    "finished_at": datetime.now(UTC),
+                    "sources_read": ["mcp:x"],
+                    "source_problems": [stale],
+                }
+            )
+        )
+        # Read, but still stale: not "fine" for a stale question; fine for a key question.
+        assert not _read_fine_since(
+            store, target.id, SourceIssue.STALE, "mcp:x", answered, "rev_other"
+        )
+        assert _read_fine_since(store, target.id, SourceIssue.KEY, "mcp:x", answered, "rev_other")
+
+
+def test_an_optional_source_the_model_wanted_but_the_user_left_off_is_not_asked_about() -> None:
+    # The user keeps EDGAR and BEA unset on purpose (keys are optional): a model's read of
+    # them is left out, not turned into a question on every target.
+    sc = SourceCheck(ToolBox([tracker_connector()]), [tracker_connector()])
+    with Store.open() as store:
+        target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE)
+    asyncio.run(sc.before(target))
+    asyncio.run(sc.toolbox.fetch("edgar:company/0000320193/facts"))
+    asyncio.run(sc.toolbox.fetch("bea:NIPA/values/TableName"))
+    assert sc.after() == []
