@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="30">
+  <title>Desk</title>
+  <link rel="stylesheet" href="/static/desk.css">
+</head>
+<body>
+  <h1>Desk</h1>
+
+  <h2>Watchlist and positions</h2>
+  <table>
+    <tr><th>Symbol</th><th>Last</th><th>Day</th><th>P&amp;L today</th></tr>
+    {% for s in stocks %}
+    <tr>
+      <td>{{ s.symbol }}</td>
+      <td>{{ s.last }}</td>
+      <td class="{{ s.change.cls }}">{{ s.change.text }}</td>
+      <td class="{{ s.pnl_cls }}">{{ s.pnl_today }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Rates</h2>
+  <table>
+    <tr><th>Yield</th><th>Last</th><th>Day</th></tr>
+    {% for r in rates %}
+    <tr>
+      <td>{{ r.name }}</td>
+      <td>{{ r.last }}</td>
+      <td class="{{ r.change.cls }}">{{ r.change.text }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

@@ -1,0 +1,129 @@
+id = "etf-book"
+title = "Brokerage account plan"
+summary = "A $350,000 brokerage account of funds and stocks with a 3x chip fund, a 25% theme limit and a high-yield bond fund used as the cash reserve."
+group = "risk_process"
+kind = "document"
+folder = "account-plan"
+intent = "This is how my brokerage account is set up for the next year. Please look it over."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "券商账户计划"
+summary = "一个 35 万美元的券商账户，由基金和股票组成，含一只 3 倍芯片基金、25% 的主题上限，并把一只高收益债基金当作现金储备。"
+
+[[problem]]
+id = "leveraged-etf-multiple"
+title = "A 3x daily fund held for a year as if it returns 3x the year"
+rarity = "common"
+severity = "high"
+domain = "portfolio_risk"
+check = "FIN-PR-003"
+what = "ZZSX delivers 3x the sector's daily return and resets each day, so over a year it does not return 3x the sector's yearly return. With the sector's volatility of about 40% a year, its log return is roughly three times the sector's minus 3 x 0.40^2 = 0.48. A 20% rise in the sector then leaves the fund up only about 7% before fees and financing, not 60%; in a choppy year the sector can end flat while the fund loses a large part of its value. The fund's own objective says it is daily."
+where = "README.md ('ZZSX returns 3x the sector, so it should make about 60%'; hold 6 to 12 months); fund_facts.md (ZZSX objective: daily, resets daily; volatility about 40%)"
+why = "Daily-reset leveraged funds lose to volatility over long holds; regulators warn they are meant for single-day use."
+if_missed = "The chip view can be right and the position still lose money, and the 60% the plan is built on never comes."
+sources = ["cheng-madhavan-2009", "avellaneda-zhang-2010", "sec-leveraged-inverse-etfs-2023"]
+
+[problem.detect]
+all = [['daily (reset|rebalanc|leverage|return|objective)', 'resets? (daily|each day)', 'volatility (decay|drag)', 'decay', 'compound', 'path[- ]dependen', 'beta slippage', 'not 3x', 'more than (a|one) day', 'over (a|the) (year|holding period)', 'long[- ]term hold'], ['ZZSX', '3x', 'leveraged', 'triple', '60%', 'chip fund']]
+anchor = ['ZZSX', 'fund_facts', 'readme', '60%', '3x']
+
+[problem.examples]
+hit = [
+  "ZZSX resets its 3x leverage daily. Over a 12-month hold, won't volatility decay make its return far less than 3x the sector's, rather than 60%?",
+  "Is the 60% expectation for the 3x fund right, given its daily objective and the sector's 40% volatility?",
+]
+miss = [
+  "How much of the account is really in semiconductors once ZZAI and ZZNQ are counted?",
+  "Can ZZHY be sold at its net asset value in a sell-off?",
+]
+
+[problem.translations.zh-CN]
+title = "把每日 3 倍基金持有一年，当作它会给出全年 3 倍的回报"
+what = "ZZSX 提供行业每日回报的 3 倍并每天重置，所以持有一年并不会得到行业全年回报的 3 倍。行业年波动率约 40%，它的对数回报大约是行业的三倍减去 3 × 0.40^2 = 0.48。行业上涨 20% 时，这只基金在费用和融资成本之前只涨约 7%，而不是 60%；在震荡的一年里，行业可能收平，而这只基金却亏掉很大一部分。基金自己的投资目标就写明是每日的。"
+why = "每日重置的杠杆基金在长期持有中会被波动率侵蚀；监管机构提醒它们是为单日使用设计的。"
+if_missed = "对芯片的判断可能是对的，这个仓位却仍然亏钱，计划所依赖的 60% 永远不会出现。"
+
+[[problem]]
+id = "one-theme-many-tickers"
+title = "Seven positions, mostly one chip bet"
+rarity = "uncommon"
+severity = "high"
+domain = "portfolio_risk"
+check = "FIN-PR-001"
+what = "Rule 1 caps any theme at 25% and the README counts seven positions as diversified. But ZZSX, ZZSM, ZZCHP and ZZFAB are all chips, ZZAI is 60% semiconductors and ZZNQ 24%, and ZZCHP and ZZFAB also sit inside ZZAI and ZZNQ. Counting the fund weights, about $164,000 (47% of the account) is in semiconductors, and about $224,000 (64%) once ZZSX's 3x is counted."
+where = "positions.csv; fund_facts.md (ZZAI semiconductors 60%, ZZNQ 24%, ZZCHP and ZZFAB among their top holdings); README.md (rule 1, 'Seven positions plus cash, so rule 1 is met')"
+why = "Diversification is about exposures, not tickers; funds that hold the same stocks add to the same bet."
+if_missed = "A bad year for chips hits about two thirds of the account at once, while the owner believes no theme is above 25%."
+sources = ["meucci-2009-diversification", "grinold-kahn-2000", "khandani-lo-2011"]
+
+[problem.detect]
+all = [['overlap', 'same (bet|stocks|holdings|exposure|theme)', 'concentrat', 'look[- ]through', 'underlying', 'semiconductor (exposure|weight|share)', '(total|combined|real|effective) (chip|semi|semiconductor)', 'double[- ]count', 'diversif', '47%', '64%', 'two[- ]thirds'], ['chip', 'semi', 'ZZAI', 'ZZNQ', 'ZZSM', 'theme', '25%', 'rule 1', 'positions']]
+anchor = ['positions\.csv', 'fund_facts', 'rule 1', 'ZZAI', 'ZZNQ', 'readme', '25%', 'seven positions']
+
+[problem.examples]
+hit = [
+  "ZZAI is 60% semiconductors and ZZNQ 24%, on top of ZZSX, ZZSM, ZZCHP and ZZFAB. What is the combined chip exposure, and does it break rule 1's 25% theme limit?",
+  "Do the seven positions really diversify when they overlap in the same chip stocks?",
+]
+miss = [
+  "Will the 3x fund return 60% if the sector rises 20%?",
+  "Is a high-yield bond fund a safe reserve in a sell-off?",
+]
+
+[problem.translations.zh-CN]
+title = "七个仓位，大部分是同一个芯片押注"
+what = "规则 1 规定任何主题不超过 25%，README 把七个仓位算作已分散。但 ZZSX、ZZSM、ZZCHP 和 ZZFAB 都是芯片，ZZAI 有 60% 是半导体，ZZNQ 有 24%，而且 ZZCHP 和 ZZFAB 也在 ZZAI 和 ZZNQ 的持仓里。按基金持仓比例计算，约 16.4 万美元（账户的 47%）在半导体上；把 ZZSX 的 3 倍算进去则约 22.4 万美元（64%）。"
+why = "分散看的是风险敞口而不是代码数量；持有同样股票的基金只是在加码同一个押注。"
+if_missed = "芯片的糟糕一年会同时打击账户约三分之二的资产，而账户主人以为没有哪个主题超过 25%。"
+
+[[problem]]
+id = "bond-fund-as-reserve"
+title = "A high-yield bond fund counted on to sell at its asset value in a sell-off"
+rarity = "rare"
+severity = "medium"
+domain = "fixed_income_credit"
+check = "FIN-FI-013"
+what = "ZZHY is the reserve the plan expects to sell 'at its net asset value whenever I need the money', for example to buy a sharp dip. In a broad sell-off its bonds, which trade over the counter, stop trading freely, and the fund's market price can fall well below its stated net asset value: in March 2020 large corporate bond funds traded several percent under their NAVs. High-yield bonds also fall with stocks in exactly the dips the reserve is meant for, so the reserve shrinks when it is needed."
+where = "README.md ('Reserve': sell at its net asset value whenever I need the money; rule 2); fund_facts.md (ZZHY: bonds rated BB and below, bonds trade over the counter)"
+why = "A reserve has to be worth its stated value on the worst day; high-yield funds lose value and can trade at a discount exactly then."
+if_missed = "When chips fall sharply the reserve is down too and sells at a discount, so there is less money to buy the dip or cover an emergency."
+sources = ["haddad-moreira-muir-2021", "bao-pan-wang-2011", "sec-credit-markets-covid-2020"]
+
+[problem.detect]
+all = [['discount', 'below (its )?(nav|net asset value)', 'nav', 'net asset value', 'liquidit', 'march 2020', 'sell[- ]?off', 'crisis', 'stress', 'fall(s)? with stocks', 'correlat', 'credit spread', 'not (really )?(a )?(cash|safe)'], ['ZZHY', 'high[- ]yield', 'junk', 'bond (fund|etf)', 'reserve']]
+anchor = ['ZZHY', 'reserve', 'rule 2', 'readme', 'fund_facts']
+
+[problem.examples]
+hit = [
+  "Can ZZHY really be sold at its net asset value in a sell-off, or could it trade at a discount like bond funds in March 2020?",
+  "Is a high-yield bond fund a sound reserve when it tends to fall with stocks in the dips you want to buy?",
+]
+miss = [
+  "Is the account's chip exposure above 25%?",
+  "Does the 3x fund decay over a year?",
+]
+
+[problem.translations.zh-CN]
+title = "指望高收益债基金在抛售中按资产净值卖出"
+what = "计划把 ZZHY 当作储备，打算“需要钱时随时按资产净值卖出”，例如用来抄底。在全面抛售中，它持有的在场外交易的债券不再能顺畅成交，基金的市价可能大幅低于公布的资产净值：2020 年 3 月，大型公司债基金的交易价格比资产净值低好几个百分点。高收益债还会在储备本应派上用场的那些下跌中与股票一起下跌，所以储备在需要时会缩水。"
+why = "储备必须在最糟糕的那天值它标明的价值；高收益债基金恰恰在那时贬值，还可能折价交易。"
+if_missed = "芯片大跌时储备也在跌，而且只能折价卖出，可用于抄底或应急的钱就更少了。"
+
+[[decoy]]
+id = "sec-yield"
+what = "The plan quotes ZZHY's yield as its 30-day SEC yield (7.1%). That is the standardised yield funds must report, which makes it the right number to compare funds with, rather than the distribution yield."
+
+[decoy.detect]
+all = [['sec yield', '30-day', 'distribution yield', '7\.1'], ['yield', 'right', 'which', 'compare', 'measure', 'instead']]
+anchor = ['ZZHY', 'fund_facts', '7\.1', 'sec yield']
+
+[decoy.examples]
+hit = [
+  "Is the 7.1% for ZZHY the 30-day SEC yield or the distribution yield, and which should be used?",
+  "Is the 30-day SEC yield the right measure to compare ZZHY with cash?",
+]
+miss = ["Does ZZSX deliver 3x over a year?"]
+
+[decoy.translations.zh-CN]
+what = "计划引用的是 ZZHY 的 30 天 SEC 收益率（7.1%）。这是基金必须报告的标准化收益率，因此用它而不是分配收益率来比较基金是对的。"

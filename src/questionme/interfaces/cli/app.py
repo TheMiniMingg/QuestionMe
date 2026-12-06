@@ -91,7 +91,7 @@ HELP_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "Check and change how it runs",
         (
-            "doctor", "pause", "resume", "caps", "costs", "models", "exams", "settings",
+            "doctor", "pause", "resume", "caps", "costs", "models", "exams", "planted", "settings",
             "packs", "thresholds", "schedule", "hook", "trades",
         ),
     ),

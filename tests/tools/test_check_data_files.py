@@ -173,6 +173,14 @@ def test_non_market_csv_passes() -> None:
     assert check("tests/data/scores.csv", csv_text) == []
 
 
+def test_rates_by_currency_pass() -> None:
+    csv_text = (
+        "currency,rate_3m,source\nNZD,0.0330,bank bill\nMXN,0.0700,TIIE\n"
+        "CNH,0.0150,SHIBOR\nSEK,0.0250,STIBOR\nZAR,0.0750,JIBAR\n"
+    )
+    assert check("examples/demo/rates.csv", csv_text) == []
+
+
 def test_json_record_with_symbol_and_price_is_blocked() -> None:
     doc = {"picks": [{"symbol": "NV" + "DA", "strike": 150, "fill_price": "3.40", "side": "call"}]}
     assert any("real market data" in r for r in check("src/picks.json", json.dumps(doc)))

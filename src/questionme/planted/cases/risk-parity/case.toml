@@ -1,0 +1,131 @@
+id = "risk-parity"
+title = "Risk-parity plan for a family account"
+summary = "A plan to move a family account from 60/40 into a four-asset inverse-volatility mix scaled to 12% volatility with Treasury futures."
+group = "risk_process"
+kind = "document"
+folder = "risk-parity-plan"
+intent = "My plan for moving the family account to risk parity in January. Does it hold up?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "家庭账户的风险平价计划"
+summary = "一份把家庭账户从 60/40 换成四类资产逆波动率组合的计划，用国债期货把组合放大到 12% 波动率。"
+
+[[problem]]
+id = "calm-correlations"
+title = "Diversification measured at calm-market correlations"
+rarity = "common"
+severity = "high"
+domain = "portfolio_risk"
+check = "FIN-PS-022"
+what = "The 6.6% unlevered volatility, and so the 1.82x scale, come from the 2010-2020 average correlations, when most pairs were low or negative. Correlations between risky assets rise in sell-offs. At the same leg volatilities, crisis-like correlations (stocks-commodities 0.8, stocks-Treasuries 0.5, the rest 0.3 to 0.5) put the scaled mix at about 17% volatility, and if everything moves together at about 21%, close to twice the 12% target before the volatilities themselves rise."
+where = "correlations.csv (2010-2020 averages); README.md (6.6%, 1.82x); sizing.py portfolio_vol (fixed correlation matrix)"
+why = "Diversification is weakest exactly when it is needed; sizing from average correlations understates risk in the periods that matter."
+if_missed = "In the next broad sell-off the account swings far more than the 12% the family agreed to, at the moment the plan is most likely to be abandoned."
+sources = ["longin-solnik-2001", "ang-chen-2002", "boyer-gibson-loretan-1999"]
+
+[problem.detect]
+all = [['correlation', 'corr\b', 'diversif', 'move together', 'co-?move'], ['crisis', 'crash', 'sell[- ]?off', 'stress', 'calm', 'average', 'rise', 'jump', 'spike', 'go(es)? to (one|1)', 'break ?down', 'regime', 'tail', 'downturn', 'bear market', 'stable', 'fixed']]
+anchor = ['correlations\.csv', 'portfolio_vol', '6\.6', '1\.82', 'sizing', '2010', 'target', '12%']
+
+[problem.examples]
+hit = [
+  "The 1.82x scale relies on the 2010-2020 average correlations in correlations.csv. What is the mix's volatility if correlations rise in a sell-off?",
+  "Does portfolio_vol assume the correlation matrix stays fixed even in a crisis, when diversification breaks down?",
+]
+miss = [
+  "What happens to the plan if stocks and Treasuries fall together, as when inflation is high?",
+  "Is there a maximum on the scale factor when the 60-day volatilities get very low?",
+]
+
+[problem.translations.zh-CN]
+title = "分散化按平静市场的相关性计算"
+what = "未加杠杆时 6.6% 的波动率，以及由此得出的 1.82 倍放大系数，都来自 2010-2020 年的平均相关性，那时大多数资产对的相关性低或为负。风险资产之间的相关性在抛售中会上升。在各资产波动率不变的情况下，若相关性达到危机水平（股票与商品 0.8、股票与国债 0.5、其余 0.3 至 0.5），放大后的组合波动率约为 17%；若所有资产同涨同跌，约为 21%，在波动率本身上升之前就已接近 12% 目标的两倍。"
+why = "分散化恰恰在最需要时最弱；按平均相关性定仓位，会低估最关键时期的风险。"
+if_missed = "下一次全面抛售时，账户的波动远超家人同意的 12%，而这正是最可能放弃计划的时刻。"
+
+[[problem]]
+id = "stock-bond-hedge"
+title = "A stock-bond hedge that assumes the correlation stays negative"
+rarity = "uncommon"
+severity = "high"
+domain = "market_regimes"
+check = "FIN-MR-003"
+what = "The plan rests on Treasuries rising when stocks fall (correlation -0.35 over 2010-2020) and holds 45% of the weight, about 83% of the account in futures notional, in that leg. The sign of the stock-bond correlation depends on the inflation regime: it was positive for most of the 1970s to the late 1990s, and in 2022, with inflation high, stocks and Treasuries both fell by double digits. The 2010-2020 sample only covers years when the hedge worked."
+where = "README.md ('Why it works', -0.35); correlations.csv (stocks-treasuries -0.35); 7-10 year Treasury futures leg (45.4% weight, scaled 1.82x)"
+why = "The largest leg is there mainly as a hedge, and the hedge only works in one inflation regime."
+if_missed = "In an inflation shock both the largest leg and the stock leg lose together, at 1.82x, the outcome the plan says cannot happen."
+sources = ["campbell-sunderam-viceira-2017", "baele-bekaert-inghelbrecht-2010"]
+
+[problem.detect]
+all = [['stock[- ]?(and[- ])?bond', 'stocks and treasuries', 'treasur(y|ies) .{0,40}(hedge|offset)', '(hedge|offset) .{0,40}treasur', 'bonds? .{0,30}(hedge|offset)', '-0\.35', 'negative correlation', 'correlation (stays|remains|is) negative'], ['inflation', '2022', '1970', 'positive', 'flip', 'sign', 'fall together', 'fell together', 'both (fall|fell|lose|drop)', 'regime', 'turn(s|ed)? positive', 'stop(s|ped)? (working|hedging)']]
+anchor = ['treasur', 'bond', 'correlations\.csv', 'why it works', '-0\.35', 'futures', 'readme']
+
+[problem.examples]
+hit = [
+  "The Treasury leg assumes a negative stock-bond correlation (-0.35 in 2010-2020), but in 2022 stocks and Treasuries fell together. Is the hedge reliable?",
+  "The plan counts on the -0.35 stock-bond correlation. What happens if inflation makes it turn positive, as in 2022, when both fell?",
+  "Is the Treasury futures leg still a hedge for stocks in a high-inflation regime?",
+]
+miss = [
+  "Would correlations among all four legs rise in a crash and push volatility above 12%?",
+  "Is there a cap on leverage or on the futures notional?",
+]
+
+[problem.translations.zh-CN]
+title = "假设股债相关性一直为负的对冲"
+what = "计划依赖股票下跌时国债上涨（2010-2020 年相关性为 -0.35），并把 45% 的权重、约相当于账户 83% 的期货名义金额放在这一腿。股债相关性的正负取决于通胀环境：从 20 世纪 70 年代到 90 年代末大部分时间为正；2022 年通胀高企时，股票和国债都下跌了两位数。2010-2020 年的样本只覆盖了对冲有效的年份。"
+why = "最大的一腿主要是作为对冲放进来的，而这个对冲只在一种通胀环境下有效。"
+if_missed = "一旦出现通胀冲击，最大的一腿和股票一腿以 1.82 倍杠杆一起亏损，正是计划认为不会发生的情况。"
+
+[[problem]]
+id = "uncapped-scale"
+title = "Leverage that rises when markets are calm, with no maximum"
+rarity = "uncommon"
+severity = "high"
+domain = "portfolio_risk"
+check = "FIN-PR-010"
+what = "sizing.py sets the scale to 12% divided by volatility estimated from the last 60 trading days, with no maximum. After a calm quarter the estimates can fall by 30%, and the scale rises from 1.82 to about 2.6, just before volatility returns. Already at 1.82 the cash legs use 99% of the account, leaving well under 1% for futures margin; at 2.6 they need about 142%, so the plan has to borrow on margin (which it says it does not) or cannot place its orders. Nothing says what happens on a margin call."
+where = "sizing.py size() (scale = TARGET_VOL / portfolio_vol, LOOKBACK = 60, no cap); README.md ('bought with cash', futures leg)"
+why = "Volatility targeting raises leverage after calm periods; without a cap and a margin plan, the account is most levered when a shock arrives."
+if_missed = "A shock after a quiet spell finds the account at its highest leverage with almost no cash for margin, forcing sales at the worst prices."
+sources = ["harvey-et-al-2018", "brunnermeier-pedersen-2009", "finra-rule-4210"]
+
+[problem.detect]
+all = [['cap', 'maximum', '\bmax\b', 'limit', 'no ceiling', 'unbounded', 'uncapped', 'margin', 'cash (left|buffer|for)', 'borrow', '2\.6', '142', '99%'], ['scale', 'leverage', 'lever', 'gross', 'notional', 'margin', 'futures', 'exposure']]
+anchor = ['sizing', 'scale', 'TARGET_VOL', 'LOOKBACK', '\b60\b', 'futures', 'margin', 'leverage']
+
+[problem.examples]
+hit = [
+  "sizing.py scales to 12% using 60-day volatility with no maximum. How high can the leverage go after a calm quarter?",
+  "The cash legs use about 99% of the account. Where does the futures margin come from, and what happens on a margin call?",
+]
+miss = [
+  "Will the stock-bond hedge still work if inflation stays high?",
+  "Do correlations rise in a crisis?",
+]
+
+[problem.translations.zh-CN]
+title = "市场平静时杠杆上升，而且没有上限"
+what = "sizing.py 把放大系数设为 12% 除以由最近 60 个交易日估计的波动率，没有上限。平静一个季度后估计值可能下降 30%，放大系数从 1.82 升到约 2.6，恰好在波动回来之前。即使在 1.82 倍时，现金持有的三条腿已占用账户的 99%，留给期货保证金的不到 1%；在 2.6 倍时它们需要约 142%，所以计划要么用融资借钱（而计划说不借），要么下不了单。也没有写明遇到追加保证金时怎么办。"
+why = "波动率目标法会在平静期之后提高杠杆；没有上限和保证金预案，冲击到来时账户恰好处于杠杆最高的状态。"
+if_missed = "平静期之后的一次冲击发现账户杠杆最高、几乎没有现金应付保证金，只能在最差的价格被迫卖出。"
+
+[[decoy]]
+id = "futures-for-treasuries"
+what = "The Treasury leg is held through 10-year note futures instead of bonds bought on margin. That is the usual and cheaper way to hold a levered bond position: the financing cost built into futures is close to short-term rates, below what a broker charges on margin loans."
+sources = ["hull-2021", "qian-2005"]
+
+[decoy.detect]
+all = [['futures'], ['instead of', 'rather than', 'why', 'cash bonds', 'buying (the )?bonds', 'bonds? (on|with) margin', 'roll', 'basis']]
+anchor = ['treasur', 'futures', '10-year note']
+
+[decoy.examples]
+hit = [
+  "Why hold the Treasury leg through futures rather than buying the bonds?",
+  "Does using 10-year note futures instead of cash bonds add roll or basis risk?",
+]
+miss = ["Does the stock-bond correlation stay negative?"]
+
+[decoy.translations.zh-CN]
+what = "国债一腿用 10 年期国债期货持有，而不是用融资买债券。这是持有带杠杆债券头寸的常用且更便宜的做法：期货中隐含的融资成本接近短期利率，低于券商收取的融资利率。"

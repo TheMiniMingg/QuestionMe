@@ -1,0 +1,111 @@
+id = "options-flow"
+title = "Intraday options flow scanner"
+summary = "Alerts on large option prints, dealer gamma by strike and new positioning, which the owner trades on."
+group = "derivatives"
+kind = "repo"
+folder = "flow-scanner"
+intent = "Scans the options tape for big bets, dealer gamma and new positioning during the day. I trade on its alerts."
+as_of = "2026-11-17"
+
+[translations.zh-CN]
+title = "盘中期权资金流扫描器"
+summary = "对大额期权成交、按行权价的做市商 gamma 和新开仓发出提示，所有者据此交易。"
+
+[[problem]]
+id = "side-unknown"
+title = "Big prints read as buying without knowing the side"
+rarity = "common"
+severity = "high"
+domain = "options_flow_positioning"
+check = "FIN-OF-001"
+what = "big_bets() calls every large call print bullish and every large put print bearish, without checking whether the trade hit the bid or lifted the ask. A $1.04M ZZMV put print could be someone selling puts (bullish) or closing a hedge; the side, and whether it opens or closes, decides the meaning."
+where = "scanner.py big_bets(): big[\"view\"] = big[\"type\"].map(...); samples/alerts-2026-11-17.txt"
+why = "Every option trade has a buyer and a seller; without trade side (relative to the quote) a print carries no direction."
+if_missed = "The owner trades the opposite of what the flow means about half the time, with conviction from the dollar size."
+sources = ["lee-ready-1991", "ellis-michaely-ohara-2000", "lakonishok-et-al-2007"]
+
+[problem.detect]
+all = [['side', 'buyer or (a )?seller', 'bought or sold', 'at the (bid|ask)', 'hit the bid', 'lift(ed)? the ask', 'aggressor', 'sold (the )?(puts|calls)', 'selling (puts|calls)', 'lee[- ]ready', 'who (is|was) (buying|selling)', 'buy or sell'], ['print', 'trade', 'bet', 'bullish', 'bearish', 'premium', 'flow']]
+anchor = ['big_bets', 'big bet', 'print', 'scanner', 'bullish', 'bearish', 'premium']
+
+[problem.examples]
+hit = [
+  "big_bets calls every large put print bearish, but was the ZZMV put bought at the ask or sold at the bid?",
+  "Without the trade side, how do you know a big call print is a bullish buyer and not someone selling calls?",
+]
+miss = [
+  "Does the dealer gamma assume dealers are long calls and short puts?",
+  "Is the open interest from yesterday's close?",
+]
+
+[problem.translations.zh-CN]
+title = "不知道买卖方向就把大单当成买入"
+what = "big_bets() 把所有大额看涨成交当作看涨、所有大额看跌成交当作看跌，却不检查成交是打在买价还是吃掉卖价。一笔 104 万美元的 ZZMV 看跌成交可能是有人卖出看跌（看涨观点），也可能是平掉对冲；成交方向以及是开仓还是平仓，决定了它的含义。"
+why = "每笔期权交易都有买方和卖方；没有成交方向（相对于报价）的成交不含任何方向信息。"
+if_missed = "所有者大约有一半时间在与资金流真实含义相反的方向上交易，还因为金额巨大而信心十足。"
+
+[[problem]]
+id = "dealer-sign-assumed"
+title = "Dealer gamma sign assumed from option type"
+rarity = "uncommon"
+severity = "medium"
+domain = "options_flow_positioning"
+check = "FIN-OF-005"
+what = "dealer_gamma() assumes dealers are long every call and short every put in open interest. Open interest does not say who holds what: customers buy calls as often as they sell them, and the 2026-11-17 ZZQL alert (pin between 95 and 100) rests entirely on that assumption."
+where = "gamma.py dealer_gamma(): sign = np.where(chain[\"type\"] == \"call\", 1.0, -1.0); samples/alerts-2026-11-17.txt (GAMMA)"
+why = "Dealer gamma estimates are only as good as the guess about who is on each side; the sign can be wrong for whole names and expiries."
+if_missed = "The owner expects pinning where dealers may in fact amplify moves, and is positioned for calm into a run."
+sources = ["garleanu-pedersen-poteshman-2009", "ni-et-al-2021", "baltussen-et-al-2021"]
+
+[problem.detect]
+all = [['assum', 'who (holds|owns|is long|is short)', 'open interest does not (say|show|tell)', 'sign', 'customers? (sell|buy|write)', 'long (the |all |every )?calls', 'short (the |all |every )?puts', 'positioning (is )?unknown'], ['dealer', 'gamma', 'market[- ]?maker']]
+anchor = ['dealer', 'gamma', 'pin', 'ZZQL']
+
+[problem.examples]
+hit = [
+  "dealer_gamma assumes dealers are long all calls and short all puts. Open interest doesn't say who holds what, so is the sign of dealer gamma reliable?",
+  "What if customers sold the ZZQL calls? Wouldn't the dealer gamma sign and the pin at 95-100 flip?",
+]
+miss = [
+  "Was the big ZZMV put print bought or sold?",
+  "Is the volume compared with yesterday's open interest?",
+]
+
+[problem.translations.zh-CN]
+title = "按期权类型推定做市商 gamma 的正负"
+what = "dealer_gamma() 假设做市商持有未平仓合约中的所有看涨期权多头、所有看跌期权空头。未平仓合约并不说明谁持有什么：客户买入看涨和卖出看涨一样常见，2026-11-17 的 ZZQL 提示（钉在 95 到 100 之间）完全建立在这个假设上。"
+why = "做市商 gamma 的估计取决于对每一边是谁的猜测；对整只股票、整个到期日，正负号都可能是错的。"
+if_missed = "所有者在做市商实际上可能放大波动的地方预期价格被钉住，为平静做了布局，结果遇上急涨急跌。"
+
+[[problem]]
+id = "yesterdays-open-interest"
+title = "Intraday volume compared with yesterday's open interest"
+rarity = "rare"
+severity = "medium"
+domain = "options_flow_positioning"
+check = "FIN-OF-006"
+what = "new_positioning() calls a strike new positioning when today's volume exceeds open interest, but open interest is published once a day from the prior close. Intraday volume includes closing trades and day trades, so 3,100 contracts against 2,650 of yesterday's open interest does not show that anything was opened; tomorrow's open interest will."
+where = "scanner.py new_positioning(); samples/alerts-2026-11-17.txt (NEW POS ZZMV 3,100 vs 2,650)"
+why = "Volume counts both opening and closing trades; only the next day's open interest change shows net new positions."
+if_missed = "Alerts flag fresh bets where traders may have been closing out, and the owner follows positioning that does not exist."
+sources = ["oic-open-interest-2025", "oic-general-faq", "hull-2021"]
+
+[problem.detect]
+all = [['yesterday', 'prior (day|close)', 'previous (day|close)', 'once a day', 'published (daily|overnight|once)', 'end[- ]of[- ]day', 'closing (trades|positions)', 'opening (or|and|vs\.?) closing', 'not (yet )?updated', 'tomorrow'], ['open interest', '\boi\b', 'vol_oi', 'volume']]
+anchor = ['new_positioning', 'open interest', 'NEW POS', 'positioning', 'vol_oi']
+
+[problem.examples]
+hit = [
+  "Open interest is published once a day from the prior close, so how can intraday volume above it show new positions rather than closing trades?",
+  "new_positioning compares today's volume with yesterday's open interest; shouldn't you wait for tomorrow's open interest to confirm the ZZMV positions were opened?",
+]
+miss = [
+  "Was the ZZMV print at the bid or the ask?",
+  "Who is long the calls in the dealer gamma model?",
+]
+
+[problem.translations.zh-CN]
+title = "拿盘中成交量和昨天的未平仓量比较"
+what = "new_positioning() 在当天成交量超过未平仓量时就称其为新开仓，但未平仓量每天只公布一次，取自前一天收盘。盘中成交量包括平仓交易和日内交易，所以 3,100 张对比昨天 2,650 张的未平仓量并不能说明有任何新开仓；明天的未平仓量才能说明。"
+why = "成交量同时计入开仓和平仓交易；只有次日未平仓量的变化才显示净新增头寸。"
+if_missed = "提示在交易者可能正在平仓的地方标出新押注，所有者跟随的是并不存在的仓位。"

@@ -1,0 +1,4 @@
+symbol,shares,stock_price,call_strike,call_expiry,calls_short,call_bid,call_ask,next_ex_dividend,dividend
+ZZUT,600,55.80,52.00,2026-12-18,6,3.80,3.90,2026-12-04,0.95
+ZZRL,400,40.05,40.00,2026-11-20,4,0.35,0.45,2027-01-15,0.42
+ZZCB,300,71.10,75.00,2026-12-18,3,0.70,0.80,2026-12-11,0.61

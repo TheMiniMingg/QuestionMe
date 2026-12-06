@@ -1,0 +1,2683 @@
+# The outside references behind the planted problems, in the packs' [[source]] format.
+# A key the packs also use is copied from the pack entry unchanged.
+
+[[source]]
+key = "acerbi-tasche-2002"
+kind = "paper"
+authors = ["Carlo Acerbi", "Dirk Tasche"]
+year = 2002
+title = "On the coherence of expected shortfall"
+venue = "Journal of Banking and Finance 26(7): 1487-1503"
+
+[[source]]
+key = "ackerer-hugonnier-jermann-2026"
+kind = "paper"
+authors = ["Damien Ackerer", "Julien Hugonnier", "Urban Jermann"]
+year = 2026
+title = "Perpetual futures pricing"
+venue = "Mathematical Finance 36(3): 481-499 (doi 10.1111/mafi.70018; arXiv:2310.11771)"
+url = "https://arxiv.org/abs/2310.11771"
+
+[[source]]
+key = "akl-et-al-2011"
+kind = "paper"
+authors = ["Elie A. Akl", "Andrew D. Oxman", "Jeph Herrin", "Gunn E. Vist", "Irene Terrenato", "Francesca Sperati", "Cecilia Costiniuk", "Diana Blank", "Holger Schunemann"]
+year = 2011
+title = "Using alternative statistical formats for presenting risks and risk reductions"
+venue = "Cochrane Database of Systematic Reviews 2011(3): CD006776 (doi 10.1002/14651858.CD006776.pub2)"
+url = "https://www.cochrane.org/evidence/CD006776_using-different-statistical-formats-presenting-health-information"
+
+[[source]]
+key = "alfred"
+kind = "docs"
+year = 2026
+title = "ALFRED: Archival Federal Reserve Economic Data (vintage data)"
+venue = "Federal Reserve Bank of St. Louis"
+url = "https://alfred.stlouisfed.org/"
+
+[[source]]
+key = "almgren-chriss-2001"
+kind = "paper"
+authors = ["Robert Almgren", "Neil Chriss"]
+year = 2001
+title = "Optimal execution of portfolio transactions"
+venue = "Journal of Risk 3(2): 5-39"
+
+[[source]]
+key = "ang-chen-2002"
+kind = "paper"
+authors = ["Andrew Ang", "Joseph Chen"]
+year = 2002
+title = "Asymmetric correlations of equity portfolios"
+venue = "Journal of Financial Economics 63(3): 443-494"
+
+[[source]]
+key = "anthropic-structured-outputs"
+kind = "docs"
+year = 2026
+title = "Structured outputs"
+venue = "Claude Platform documentation"
+url = "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+
+[[source]]
+key = "arch-docs-univariate"
+kind = "docs"
+authors = ["Kevin Sheppard"]
+year = 2024
+title = "arch: Univariate volatility modeling (ARCHModel.fit, rescale and convergence)"
+venue = "arch package documentation"
+url = "https://arch.readthedocs.io/en/latest/univariate/introduction.html"
+
+[[source]]
+key = "arnott-harvey-markowitz-2019"
+kind = "paper"
+authors = ["Rob Arnott", "Campbell R. Harvey", "Harry Markowitz"]
+year = 2019
+title = "A backtesting protocol in the era of machine learning"
+venue = "Journal of Financial Data Science 1(1): 64-74"
+
+[[source]]
+key = "artzner-et-al-1999"
+kind = "paper"
+authors = ["Philippe Artzner", "Freddy Delbaen", "Jean-Marc Eber", "David Heath"]
+year = 1999
+title = "Coherent measures of risk"
+venue = "Mathematical Finance 9(3): 203-228"
+
+[[source]]
+key = "avellaneda-zhang-2010"
+kind = "paper"
+authors = ["Marco Avellaneda", "Stanley Zhang"]
+year = 2010
+title = "Path-dependence of leveraged ETF returns"
+venue = "SIAM Journal on Financial Mathematics 1(1): 586-603"
+
+[[source]]
+key = "aws-sqs-at-least-once"
+kind = "docs"
+year = 2026
+title = "Amazon SQS at-least-once delivery (design idempotent consumers)"
+venue = "Amazon Web Services, SQS Developer Guide"
+url = "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html"
+
+[[source]]
+key = "baele-bekaert-inghelbrecht-2010"
+kind = "paper"
+authors = ["Lieven Baele", "Geert Bekaert", "Koen Inghelbrecht"]
+year = 2010
+title = "The determinants of stock and bond return comovements"
+venue = "Review of Financial Studies 23(6): 2374-2428"
+
+[[source]]
+key = "bagnoli-kross-watts-2002"
+kind = "paper"
+authors = ["Mark Bagnoli", "William Kross", "Susan G. Watts"]
+year = 2002
+title = "The information in management's expected earnings report date: a day late, a penny short"
+venue = "Journal of Accounting Research 40(5): 1275-1296"
+url = "https://ideas.repec.org/a/bla/joares/v40y2002i5p1275-1296.html"
+
+[[source]]
+key = "bailey-et-al-2014-pseudo"
+kind = "paper"
+authors = ["David H. Bailey", "Jonathan M. Borwein", "Marcos Lopez de Prado", "Qiji Jim Zhu"]
+year = 2014
+title = "Pseudo-mathematics and financial charlatanism: The effects of backtest overfitting on out-of-sample performance"
+venue = "Notices of the American Mathematical Society 61(5): 458-471"
+
+[[source]]
+key = "bailey-et-al-2017-pbo"
+kind = "paper"
+authors = ["David H. Bailey", "Jonathan M. Borwein", "Marcos Lopez de Prado", "Qiji Jim Zhu"]
+year = 2017
+title = "The probability of backtest overfitting"
+venue = "Journal of Computational Finance 20(4): 39-69"
+
+[[source]]
+key = "bailey-lopez-de-prado-2014-dsr"
+kind = "paper"
+authors = ["David H. Bailey", "Marcos Lopez de Prado"]
+year = 2014
+title = "The deflated Sharpe ratio: Correcting for selection bias, backtest overfitting and non-normality"
+venue = "Journal of Portfolio Management 40(5): 94-107"
+
+[[source]]
+key = "baker-wurgler-2006"
+kind = "paper"
+authors = ["Malcolm Baker", "Jeffrey Wurgler"]
+year = 2006
+title = "Investor sentiment and the cross-section of stock returns"
+venue = "Journal of Finance 61(4): 1645-1680"
+
+[[source]]
+key = "baltussen-et-al-2021"
+kind = "paper"
+authors = ["Guido Baltussen", "Zhi Da", "Sten Lammers", "Martin Martens"]
+year = 2021
+title = "Hedging demand and market intraday momentum"
+venue = "Journal of Financial Economics 142(1): 377-403"
+
+[[source]]
+key = "banerjee-1992"
+kind = "paper"
+authors = ["Abhijit V. Banerjee"]
+year = 1992
+title = "A simple model of herd behavior"
+venue = "Quarterly Journal of Economics 107(3): 797-817"
+url = "https://ideas.repec.org/a/oup/qjecon/v107y1992i3p797-817..html"
+
+[[source]]
+key = "bao-pan-wang-2011"
+kind = "paper"
+authors = ["Jack Bao", "Jun Pan", "Jiang Wang"]
+year = 2011
+title = "The illiquidity of corporate bonds"
+venue = "Journal of Finance 66(3): 911-946"
+
+[[source]]
+key = "baron-hershey-1988"
+kind = "paper"
+authors = ["Jonathan Baron", "John C. Hershey"]
+year = 1988
+title = "Outcome bias in decision evaluation"
+venue = "Journal of Personality and Social Psychology 54(4): 569-579"
+
+[[source]]
+key = "bcbs-2019-market-risk"
+kind = "regulator"
+year = 2019
+title = "Minimum capital requirements for market risk"
+venue = "Basel Committee on Banking Supervision"
+url = "https://www.bis.org/bcbs/publ/d457.htm"
+
+[[source]]
+key = "beaver-mcnichols-price-2007"
+kind = "paper"
+authors = ["William Beaver", "Maureen McNichols", "Richard Price"]
+year = 2007
+title = "Delisting returns and their effect on accounting-based market anomalies"
+venue = "Journal of Accounting and Economics 43(2-3): 341-368"
+
+[[source]]
+key = "beneish-1999"
+kind = "paper"
+authors = ["Messod D. Beneish"]
+year = 1999
+title = "The detection of earnings manipulation"
+venue = "Financial Analysts Journal 55(5): 24-36"
+
+[[source]]
+key = "beneish-lee-nichols-2013"
+kind = "paper"
+authors = ["Messod D. Beneish", "Charles M. C. Lee", "D. Craig Nichols"]
+year = 2013
+title = "Earnings manipulation and expected returns"
+venue = "Financial Analysts Journal 69(2): 57-82 (doi 10.2469/faj.v69.n2.1)"
+url = "https://bpb-us-w2.wpmucdn.com/sites.udel.edu/dist/a/855/files/2020/07/Earnings-Manipulation-and-Expected-Returns.pdf"
+
+[[source]]
+key = "bergmeir-benitez-2012"
+kind = "paper"
+authors = ["Christoph Bergmeir", "Jose M. Benitez"]
+year = 2012
+title = "On the use of cross-validation for time series predictor evaluation"
+venue = "Information Sciences 191: 192-213"
+url = "https://research.monash.edu/en/publications/on-the-use-of-cross-validation-for-time-series-predictor-evaluati/"
+
+[[source]]
+key = "bernanke-kuttner-2005"
+kind = "paper"
+authors = ["Ben S. Bernanke", "Kenneth N. Kuttner"]
+year = 2005
+title = "What explains the stock market's reaction to Federal Reserve policy?"
+venue = "Journal of Finance 60(3): 1221-1257"
+
+[[source]]
+key = "bernard-thomas-1989"
+kind = "paper"
+authors = ["Victor L. Bernard", "Jacob K. Thomas"]
+year = 1989
+title = "Post-earnings-announcement drift: Delayed price response or risk premium?"
+venue = "Journal of Accounting Research 27 (Supplement): 1-36"
+
+[[source]]
+key = "bhattacharya-holden-jacobsen-2012"
+kind = "paper"
+authors = ["Utpal Bhattacharya", "Craig W. Holden", "Stacey Jacobsen"]
+year = 2012
+title = "Penny wise, dollar foolish: Buy-sell imbalances on and around round numbers"
+venue = "Management Science 58(2): 413-431"
+url = "https://doi.org/10.1287/mnsc.1110.1364"
+
+[[source]]
+key = "bickel-hammel-oconnell-1975"
+kind = "paper"
+authors = ["P. J. Bickel", "E. A. Hammel", "J. W. O'Connell"]
+year = 1975
+title = "Sex bias in graduate admissions: Data from Berkeley"
+venue = "Science 187(4175): 398-404"
+
+[[source]]
+key = "bikhchandani-hirshleifer-welch-1992"
+kind = "paper"
+authors = ["Sushil Bikhchandani", "David Hirshleifer", "Ivo Welch"]
+year = 1992
+title = "A theory of fads, fashion, custom, and cultural change as informational cascades"
+venue = "Journal of Political Economy 100(5): 992-1026"
+
+[[source]]
+key = "birch-2012"
+kind = "paper"
+authors = ["Jennifer Birch"]
+year = 2012
+title = "Worldwide prevalence of red-green color deficiency"
+venue = "Journal of the Optical Society of America A 29(3): 313-320 (doi 10.1364/JOSAA.29.000313)"
+url = "https://pubmed.ncbi.nlm.nih.gov/22472762/"
+
+[[source]]
+key = "bis-2018-volatility-etps"
+kind = "regulator"
+year = 2018
+title = "The equity market turbulence of 5 February: the role of exchange-traded volatility products"
+venue = "BIS Quarterly Review, March 2018"
+url = "https://www.bis.org/publ/qtrpdf/r_qt1803t.htm"
+
+[[source]]
+key = "bis-2024-carry-off-carry-on"
+kind = "regulator"
+year = 2024
+title = "Carry off, carry on"
+venue = "BIS Quarterly Review, September 2024"
+url = "https://bis.org/publ/qtrpdf/r_qt2409a.htm"
+
+[[source]]
+key = "bls-2024-preliminary-benchmark"
+kind = "regulator"
+authors = ["U.S. Bureau of Labor Statistics"]
+year = 2024
+title = "CES preliminary benchmark announcement: March 2024 total nonfarm employment revised by -818,000"
+venue = "Current Employment Statistics notices"
+url = "https://www.bls.gov/ces/notices/2024/2024-preliminary-benchmark-revision.htm"
+
+[[source]]
+key = "bls-cpi-handbook"
+kind = "regulator"
+year = 2024
+title = "Handbook of Methods: Consumer Price Index"
+venue = "U.S. Bureau of Labor Statistics"
+url = "https://www.bls.gov/opub/hom/cpi/"
+
+[[source]]
+key = "bollerslev-1986"
+kind = "paper"
+authors = ["Tim Bollerslev"]
+year = 1986
+title = "Generalized autoregressive conditional heteroskedasticity"
+venue = "Journal of Econometrics 31(3): 307-327"
+
+[[source]]
+key = "boyd-jagannathan-1994"
+kind = "paper"
+authors = ["John H. Boyd", "Ravi Jagannathan"]
+year = 1994
+title = "Ex-dividend price behavior of common stocks"
+venue = "Review of Financial Studies 7(4): 711-741"
+url = "https://minneapolisfed.org/research/staff-reports/exdividend-price-behavior-of-common-stocks"
+
+[[source]]
+key = "boyer-gibson-loretan-1999"
+kind = "paper"
+authors = ["Brian H. Boyer", "Michael S. Gibson", "Mico Loretan"]
+year = 1999
+title = "Pitfalls in tests for changes in correlations"
+venue = "Board of Governors of the Federal Reserve System, International Finance Discussion Papers 597 (December 1997, revised March 1999)"
+url = "https://www.federalreserve.gov/econres/ifdp/pitfalls-in-tests-for-changes-in-correlations.htm"
+
+[[source]]
+key = "breck-et-al-2019"
+kind = "paper"
+authors = ["Eric Breck", "Neoklis Polyzotis", "Sudip Roy", "Steven Euijong Whang", "Martin Zinkevich"]
+year = 2019
+title = "Data validation for machine learning"
+venue = "Proceedings of the 2nd SysML Conference (MLSys 1), Palo Alto"
+url = "https://mlsys.org/Conferences/2019/doc/2019/167.pdf"
+
+[[source]]
+key = "breeden-litzenberger-1978"
+kind = "paper"
+authors = ["Douglas T. Breeden", "Robert H. Litzenberger"]
+year = 1978
+title = "Prices of state-contingent claims implicit in option prices"
+venue = "Journal of Business 51(4): 621-651"
+
+[[source]]
+key = "brenner-subrahmanyam-1988"
+kind = "paper"
+authors = ["Menachem Brenner", "Marti G. Subrahmanyam"]
+year = 1988
+title = "A simple formula to compute the implied standard deviation"
+venue = "Financial Analysts Journal 44(5): 80-83"
+
+[[source]]
+key = "broadie-glasserman-kou-1997"
+kind = "paper"
+authors = ["Mark Broadie", "Paul Glasserman", "Steven Kou"]
+year = 1997
+title = "A continuity correction for discrete barrier options"
+venue = "Mathematical Finance 7(4): 325-349"
+
+[[source]]
+key = "brown-et-al-1992-survivorship"
+kind = "paper"
+authors = ["Stephen J. Brown", "William Goetzmann", "Roger G. Ibbotson", "Stephen A. Ross"]
+year = 1992
+title = "Survivorship bias in performance studies"
+venue = "Review of Financial Studies 5(4): 553-580"
+
+[[source]]
+key = "brunnermeier-nagel-pedersen-2008"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Stefan Nagel", "Lasse H. Pedersen"]
+year = 2008
+title = "Carry trades and currency crashes"
+venue = "NBER Macroeconomics Annual 23: 313-347"
+
+[[source]]
+key = "brunnermeier-pedersen-2005"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Lasse Heje Pedersen"]
+year = 2005
+title = "Predatory trading"
+venue = "Journal of Finance 60(4): 1825-1863"
+
+[[source]]
+key = "brunnermeier-pedersen-2009"
+kind = "paper"
+authors = ["Markus K. Brunnermeier", "Lasse Heje Pedersen"]
+year = 2009
+title = "Market liquidity and funding liquidity"
+venue = "Review of Financial Studies 22(6): 2201-2238"
+
+[[source]]
+key = "budish-cramton-shim-2015"
+kind = "paper"
+authors = ["Eric Budish", "Peter Cramton", "John Shim"]
+year = 2015
+title = "The high-frequency trading arms race: Frequent batch auctions as a market design response"
+venue = "Quarterly Journal of Economics 130(4): 1547-1621"
+
+[[source]]
+key = "campbell-sunderam-viceira-2017"
+kind = "paper"
+authors = ["John Y. Campbell", "Adi Sunderam", "Luis M. Viceira"]
+year = 2017
+title = "Inflation bets or deflation hedges? The changing risks of nominal bonds"
+venue = "Critical Finance Review 6(2): 263-301"
+
+[[source]]
+key = "cboe-2024-how-taxing"
+kind = "exchange"
+authors = ["Cboe Global Markets"]
+year = 2024
+title = "How taxing is your options trade? (index options may qualify for 60/40; gains from ETF options may be short-term)"
+venue = "Cboe Insights"
+url = "https://www.cboe.com/insights/posts/how-taxing-is-your-options-trade"
+
+[[source]]
+key = "cboe-index-options-guide"
+kind = "exchange"
+year = 2026
+title = "Trading for the forward-thinking investor: index options guide"
+venue = "Cboe Global Markets"
+url = "https://res-certification.cboe.com/resources/spx/Cboe_IndexOptionsGuide_Digital.pdf"
+
+[[source]]
+key = "cboe-soq-settlement"
+kind = "exchange"
+year = 2025
+title = "SOQ settlement of standard AM-settled index futures and options"
+venue = "Cboe Global Indices"
+url = "https://cdn.cboe.com/api/global/us_indices/governance/SOQ-Settlement-of-Standard-AM-Settled-Index-Futures-and-Options.pdf"
+
+[[source]]
+key = "cboe-vix-options-specs"
+kind = "exchange"
+authors = ["Cboe Global Markets"]
+year = 2026
+title = "VIX Options Product Specifications (expiration Wednesday, SOQ settlement, VIX futures of the same expiration for margin)"
+venue = "Cboe Options Exchange"
+url = "https://www.cboe.com/tradable_products/vix/vix_options/specifications"
+
+[[source]]
+key = "census-x13"
+kind = "docs"
+year = 2021
+title = "X-13ARIMA-SEATS: seasonal adjustment questions and answers"
+venue = "U.S. Census Bureau"
+url = "https://www.census.gov/data/software/x13as/seasonal-adjustment-questions-answers.html"
+
+[[source]]
+key = "cfa-interest-rate-risk-2026"
+kind = "guide"
+year = 2026
+title = "Interest rate risk and return (2026 Level I refresher reading)"
+venue = "CFA Institute"
+url = "https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/interest-rate-risk-and-return"
+
+[[source]]
+key = "cfr-17-240-13f-1"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission"]
+year = 2024
+title = "17 CFR 240.13f-1, Reporting by institutional investment managers of information with respect to accounts over which they exercise investment discretion"
+venue = "Code of Federal Regulations (Cornell LII)"
+url = "https://www.law.cornell.edu/cfr/text/17/240.13f-1"
+
+[[source]]
+key = "cftc-2020-wti-interim-report"
+kind = "regulator"
+authors = ["CFTC staff"]
+year = 2020
+title = "Interim Staff Report: Trading in NYMEX WTI Crude Oil Futures Contract Leading up to, on, and around April 20, 2020"
+venue = "Commodity Futures Trading Commission, November 2020"
+url = "https://www.cftc.gov/PressRoom/PressReleases/8315-20"
+
+[[source]]
+key = "chen-velikov-2023"
+kind = "paper"
+authors = ["Andrew Y. Chen", "Mihail Velikov"]
+year = 2023
+title = "Zeroing in on the expected returns of anomalies"
+venue = "Journal of Financial and Quantitative Analysis 58(3): 968-1004"
+url = "https://www.federalreserve.gov/econres/feds/zeroing-in-on-the-expected-returns-of-anomalies.htm"
+
+[[source]]
+key = "cheng-madhavan-2009"
+kind = "paper"
+authors = ["Minder Cheng", "Ananth Madhavan"]
+year = 2009
+title = "The dynamics of leveraged and inverse exchange-traded funds"
+venue = "Journal of Investment Management 7(4): 43-62"
+url = "https://www.joim.com/the-dynamics-of-leveraged-and-inverse-exchange-traded-funds/"
+
+[[source]]
+key = "chordia-subrahmanyam-tong-2014"
+kind = "paper"
+authors = ["Tarun Chordia", "Avanidhar Subrahmanyam", "Qing Tong"]
+year = 2014
+title = "Have capital market anomalies attenuated in the recent era of high liquidity and trading activity?"
+venue = "Journal of Accounting and Economics 58(1): 41-58"
+url = "https://econpapers.repec.org/RePEc:eee:jaecon:v:58:y:2014:i:1:p:41-58"
+
+[[source]]
+key = "clarke-kovalchik-ingram-2017"
+kind = "paper"
+authors = ["Stephen Clarke", "Stephanie Kovalchik", "Martin Ingram"]
+year = 2017
+title = "Adjusting bookmaker's odds to allow for overround"
+venue = "American Journal of Sports Science 5(6): 45-49 (doi 10.11648/j.ajss.20170506.12)"
+url = "https://www.sciencepublishinggroup.com/article/10.11648/j.ajss.20170506.12"
+
+[[source]]
+key = "cme-am-pm-expirations"
+kind = "exchange"
+year = 2026
+title = "Understanding AM/PM expirations"
+venue = "CME Group Education"
+url = "https://www.cmegroup.com/education/courses/introduction-to-options/understanding-am-pm-expirations"
+
+[[source]]
+key = "cme-bachelier-2020"
+kind = "exchange"
+authors = ["CME Clearing"]
+year = 2020
+title = "Switch to Bachelier Options Pricing Model - Effective April 22, 2020 (Clearing Advisory 20-171)"
+venue = "CME Group, 21 April 2020"
+url = "https://www.cmegroup.com/notices/clearing/2020/04/Chadv20-171.html"
+
+[[source]]
+key = "cme-continuous-price-series"
+kind = "exchange"
+authors = ["CME Group"]
+year = 2025
+title = "CME Group Continuous Price Series Calculation Guide (version 1.0)"
+venue = "CME Group, November 2025"
+url = "https://www.cmegroup.com/market-data/files/understanding-the-price-series.pdf"
+
+[[source]]
+key = "cme-fedwatch-methodology-2023"
+kind = "exchange"
+authors = ["CME Group"]
+year = 2023
+title = "Understanding the CME Group FedWatch tool methodology (days before and after the meeting in the meeting-month contract)"
+venue = "CME Group"
+url = "https://www.cmegroup.com/articles/2023/understanding-the-cme-group-fedwatch-tool-methodology.html"
+
+[[source]]
+key = "cohen-frazzini-2008"
+kind = "paper"
+authors = ["Lauren Cohen", "Andrea Frazzini"]
+year = 2008
+title = "Economic links and predictable returns"
+venue = "Journal of Finance 63(4): 1977-2011"
+
+[[source]]
+key = "constantinides-1983"
+kind = "paper"
+authors = ["George M. Constantinides"]
+year = 1983
+title = "Capital market equilibrium with personal tax"
+venue = "Econometrica 51(3): 611-636"
+
+[[source]]
+key = "corbett-et-al-2012"
+kind = "paper"
+authors = ["James C. Corbett", "Jeffrey Dean", "Michael Epstein", "Andrew Fikes", "Christopher Frost", "J. J. Furman", "Sanjay Ghemawat", "Andrey Gubarev", "Christopher Heiser", "Peter Hochschild", "Wilson Hsieh", "Sebastian Kanthak", "Eugene Kogan", "Hongyi Li", "Alexander Lloyd", "Sergey Melnik", "David Mwaura", "David Nagle", "Sean Quinlan", "Rajesh Rao", "Lindsay Rolig", "Yasushi Saito", "Michal Szymaniak", "Christopher Taylor", "Ruth Wang", "Dale Woodford"]
+year = 2012
+title = "Spanner: Google's globally-distributed database"
+venue = "10th USENIX Symposium on Operating Systems Design and Implementation (OSDI 12)"
+url = "https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett"
+
+[[source]]
+key = "cornell-wex-basis-point"
+kind = "guide"
+authors = ["Legal Information Institute"]
+year = 2024
+title = "Basis point (1/100th of 1%, the unit for changes in interest rates)"
+venue = "Wex, Cornell Law School"
+url = "https://www.law.cornell.edu/wex/basis_point"
+
+[[source]]
+key = "cox-ross-rubinstein-1979"
+kind = "paper"
+authors = ["John C. Cox", "Stephen A. Ross", "Mark Rubinstein"]
+year = 1979
+title = "Option pricing: A simplified approach"
+venue = "Journal of Financial Economics 7(3): 229-263"
+
+[[source]]
+key = "cronie-crontab-5"
+kind = "docs"
+authors = ["cronie project"]
+year = 2023
+title = "crontab(5): tables for driving cron (CRON_TZ sets the time zone of a cron table)"
+venue = "cronie 1.7.1 manual"
+url = "https://manpages.ubuntu.com/manpages/noble/man5/crontab.5.html"
+
+[[source]]
+key = "croushore-stark-2001"
+kind = "paper"
+authors = ["Dean Croushore", "Tom Stark"]
+year = 2001
+title = "A real-time data set for macroeconomists"
+venue = "Journal of Econometrics 105(1): 111-130"
+
+[[source]]
+key = "crs-r42843"
+kind = "regulator"
+authors = ["Congressional Research Service"]
+year = 2025
+title = "Introduction to the legislative process in the U.S. Congress (R42843)"
+venue = "Congressional Research Service"
+url = "https://www.congress.gov/crs_external_products/R/PDF/R42843/R42843.20.pdf"
+
+[[source]]
+key = "crsp-data-descriptions"
+kind = "docs"
+year = 2024
+title = "CRSP US Stock Database Data Descriptions Guide (PRC, CFACPR, CFACSHR)"
+venue = "Center for Research in Security Prices"
+url = "https://wrds-www.wharton.upenn.edu/documents/399/Data_Descriptions_Guide.pdf"
+
+[[source]]
+key = "daglish-hull-suo-2007"
+kind = "paper"
+authors = ["Toby Daglish", "John Hull", "Wulin Suo"]
+year = 2007
+title = "Volatility surfaces: theory, rules of thumb, and empirical evidence"
+venue = "Quantitative Finance 7(5): 507-524"
+
+[[source]]
+key = "damico-kim-wei-2018"
+kind = "paper"
+authors = ["Stefania D'Amico", "Don H. Kim", "Min Wei"]
+year = 2018
+title = "Tips from TIPS: the informational content of Treasury Inflation-Protected Security prices"
+venue = "Journal of Financial and Quantitative Analysis 53(1): 395-436"
+url = "https://econpapers.repec.org/RePEc:cup:jfinqa:v:53:y:2018:i:01:p:395-436_00"
+
+[[source]]
+key = "damodaran-dcf-myths-2016"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2016
+title = "DCF myths (CFA Institute presentation)"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/pdfiles/country/DCFmythsCFA2016.pdf"
+
+[[source]]
+key = "damodaran-normalized-earnings"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2012
+title = "Valuation questions: How do you normalize earnings?"
+venue = "NYU Stern"
+url = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/valquestions/normearn.htm"
+
+[[source]]
+key = "damodaran-sbc-2014"
+kind = "guide"
+authors = ["Aswath Damodaran"]
+year = 2014
+title = "Stock-based employee compensation: value and pricing effects"
+venue = "Musings on Markets, 13 February 2014"
+url = "https://aswathdamodaran.blogspot.com/2014/02/stock-based-employee-compensation-value.html"
+
+[[source]]
+key = "daniel-moskowitz-2016"
+kind = "paper"
+authors = ["Kent Daniel", "Tobias J. Moskowitz"]
+year = 2016
+title = "Momentum crashes"
+venue = "Journal of Financial Economics 122(2): 221-247"
+
+[[source]]
+key = "davolio-2002"
+kind = "paper"
+authors = ["Gene D'Avolio"]
+year = 2002
+title = "The market for borrowing stock"
+venue = "Journal of Financial Economics 66(2-3): 271-306"
+
+[[source]]
+key = "deangelo-deangelo-skinner-2000"
+kind = "paper"
+authors = ["Harry DeAngelo", "Linda DeAngelo", "Douglas J. Skinner"]
+year = 2000
+title = "Special dividends and the evolution of dividend signaling"
+venue = "Journal of Financial Economics 57(3): 309-354"
+url = "https://ideas.repec.org/a/eee/jfinec/v57y2000i3p309-354.html"
+
+[[source]]
+key = "dechow-sloan-sweeney-1996"
+kind = "paper"
+authors = ["Patricia M. Dechow", "Richard G. Sloan", "Amy P. Sweeney"]
+year = 1996
+title = "Causes and consequences of earnings manipulation: An analysis of firms subject to enforcement actions by the SEC"
+venue = "Contemporary Accounting Research 13(1): 1-36"
+
+[[source]]
+key = "dellavigna-pollet-2009"
+kind = "paper"
+authors = ["Stefano DellaVigna", "Joshua M. Pollet"]
+year = 2009
+title = "Investor inattention and Friday earnings announcements"
+venue = "Journal of Finance 64(2): 709-749"
+url = "https://ideas.repec.org/a/bla/jfinan/v64y2009i2p709-749.html"
+
+[[source]]
+key = "deloitte-eps-roadmap"
+kind = "guide"
+year = 2026
+title = "Roadmap: Earnings per Share, section 4.2 Treasury Stock Method (reproduces ASC 260-10-45-21A to 45-25)"
+venue = "Deloitte"
+url = "https://dart.deloitte.com/USDART/home/codification/presentation/asc260-10/roadmap-earnings-per-share/chapter-4-diluted-eps/4-2-treasury-stock-method"
+
+[[source]]
+key = "dhaliwal-et-al-2016"
+kind = "paper"
+authors = ["Dan Dhaliwal", "J. Scott Judd", "Matthew Serfling", "Sarah Shaikh"]
+year = 2016
+title = "Customer concentration risk and the cost of equity capital"
+venue = "Journal of Accounting and Economics 61(1): 23-48"
+
+[[source]]
+key = "dplyr-mutate-joins"
+kind = "docs"
+year = 2026
+title = "Mutating joins"
+venue = "dplyr reference (tidyverse)"
+url = "https://dplyr.tidyverse.org/reference/mutate-joins.html"
+
+[[source]]
+key = "drechsler-drechsler-2016"
+kind = "paper"
+authors = ["Itamar Drechsler", "Qingyi Freda Song Drechsler"]
+year = 2016
+title = "The shorting premium and asset pricing anomalies"
+venue = "NBER Working Paper 20282"
+url = "https://www.nber.org/papers/w20282"
+
+[[source]]
+key = "du-tepper-verdelhan-2018"
+kind = "paper"
+authors = ["Wenxin Du", "Alexander Tepper", "Adrien Verdelhan"]
+year = 2018
+title = "Deviations from covered interest rate parity"
+venue = "Journal of Finance 73(3): 915-957"
+
+[[source]]
+key = "dubinsky-et-al-2019"
+kind = "paper"
+authors = ["Andrew Dubinsky", "Michael Johannes", "Andreas Kaeck", "Norman J. Seeger"]
+year = 2019
+title = "Option pricing of earnings announcement risks"
+venue = "Review of Financial Studies 32(2): 646-687"
+
+[[source]]
+key = "duke-2018"
+kind = "book"
+authors = ["Annie Duke"]
+year = 2018
+title = "Thinking in Bets: Making Smarter Decisions When You Don't Have All the Facts"
+venue = "Portfolio"
+
+[[source]]
+key = "ecb-2005-base-effects"
+kind = "regulator"
+year = 2005
+title = "Base effects and their impact on HICP inflation in early 2005 (Box 3)"
+venue = "European Central Bank, Monthly Bulletin, January 2005: 31-33"
+url = "https://www.ecb.europa.eu/pub/pdf/other/mb200501_focus03.en.pdf"
+
+[[source]]
+key = "ecfr-240-15c3-5"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission"]
+year = 2026
+title = "17 CFR 240.15c3-5: Risk management controls for brokers or dealers with market access"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5"
+
+[[source]]
+key = "ecfr-242-201"
+kind = "regulator"
+year = 2026
+title = "17 CFR 242.201: Circuit breaker (Regulation SHO Rule 201)"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-17/chapter-II/part-242/subject-group-ECFR1607681c7b4f78d/section-242.201"
+
+[[source]]
+key = "ellis-michaely-ohara-2000"
+kind = "paper"
+authors = ["Katrina Ellis", "Roni Michaely", "Maureen O'Hara"]
+year = 2000
+title = "The accuracy of trade classification rules: Evidence from Nasdaq"
+venue = "Journal of Financial and Quantitative Analysis 35(4): 529-551"
+
+[[source]]
+key = "elton-gruber-1970"
+kind = "paper"
+authors = ["Edwin J. Elton", "Martin J. Gruber"]
+year = 1970
+title = "Marginal stockholder tax rates and the clientele effect"
+venue = "Review of Economics and Statistics 52(1): 68-74"
+
+[[source]]
+key = "elton-gruber-blake-1996"
+kind = "paper"
+authors = ["Edwin J. Elton", "Martin J. Gruber", "Christopher R. Blake"]
+year = 1996
+title = "Survivor bias and mutual fund performance"
+venue = "Review of Financial Studies 9(4): 1097-1120"
+
+[[source]]
+key = "engle-2001-garch101"
+kind = "paper"
+authors = ["Robert Engle"]
+year = 2001
+title = "GARCH 101: The use of ARCH/GARCH models in applied econometrics"
+venue = "Journal of Economic Perspectives 15(4): 157-168"
+
+[[source]]
+key = "engle-granger-1987"
+kind = "paper"
+authors = ["Robert F. Engle", "Clive W. J. Granger"]
+year = 1987
+title = "Co-integration and error correction: Representation, estimation, and testing"
+venue = "Econometrica 55(2): 251-276"
+
+[[source]]
+key = "fama-french-2000"
+kind = "paper"
+authors = ["Eugene F. Fama", "Kenneth R. French"]
+year = 2000
+title = "Forecasting profitability and earnings"
+venue = "Journal of Business 73(2): 161-175"
+
+[[source]]
+key = "fama-macbeth-1973"
+kind = "paper"
+authors = ["Eugene F. Fama", "James D. MacBeth"]
+year = 1973
+title = "Risk, return, and equilibrium: Empirical tests"
+venue = "Journal of Political Economy 81(3): 607-636"
+
+[[source]]
+key = "fasb-asc-260"
+kind = "regulator"
+year = 1997
+title = "ASC 260 Earnings per Share (treasury stock and if-converted methods)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/260"
+
+[[source]]
+key = "fasb-asc-280"
+kind = "regulator"
+year = 1997
+title = "ASC 280 Segment Reporting (major customer disclosure, ASC 280-10-50-42)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/280"
+
+[[source]]
+key = "fasb-asc-718"
+kind = "regulator"
+year = 2004
+title = "ASC 718 Compensation - Stock Compensation (originally FAS 123R)"
+venue = "Financial Accounting Standards Board"
+url = "https://asc.fasb.org/718"
+
+[[source]]
+key = "featonby-2021"
+kind = "docs"
+authors = ["Malcolm Featonby"]
+year = 2021
+title = "Making retries safe with idempotent APIs"
+venue = "Amazon Builders' Library"
+url = "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/"
+
+[[source]]
+key = "federal-register-rulemaking-guide"
+kind = "guide"
+year = 2011
+title = "A Guide to the Rulemaking Process"
+venue = "Office of the Federal Register"
+url = "https://uploads.federalregister.gov/uploads/2013/09/The-Rulemaking-Process.pdf"
+
+[[source]]
+key = "feller-1968"
+kind = "book"
+authors = ["William Feller"]
+year = 1968
+title = "An Introduction to Probability Theory and Its Applications, Volume I (3rd edition)"
+venue = "Wiley"
+
+[[source]]
+key = "fidelity-bond-funds"
+kind = "guide"
+year = 2026
+title = "What are bond funds?"
+venue = "Fidelity Investments, Learning Center"
+url = "https://www.fidelity.com/learning-center/investment-products/mutual-funds/what-are-bond-funds"
+
+[[source]]
+key = "fidelity-qualified-dividends"
+kind = "guide"
+year = 2026
+title = "Qualified dividends"
+venue = "Fidelity Investments"
+url = "https://www.fidelity.com/taxes/tax-topics/qualified-dividends"
+
+[[source]]
+key = "finra-2021-exercise-cutoff"
+kind = "regulator"
+year = 2021
+title = "Information Notice: Exercise Cut-Off Time for Expiring Options (February 3, 2021)"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/notices/information-notice-020321"
+
+[[source]]
+key = "finra-4210"
+kind = "regulator"
+year = 2024
+title = "Rule 4210: Margin Requirements"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"
+
+[[source]]
+key = "finra-extended-hours-insight"
+kind = "regulator"
+year = 2026
+title = "Extended Hours Trading: Know the Facts"
+venue = "FINRA Investor Insights (December 2, 2026)"
+url = "https://www.finra.org/investors/insights/extended-hours-trading"
+
+[[source]]
+key = "finra-rule-2265"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 2265: Extended Hours Trading Risk Disclosure"
+venue = "Financial Industry Regulatory Authority"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/2265"
+
+[[source]]
+key = "finra-rule-4210"
+kind = "regulator"
+year = 2026
+title = "FINRA Rule 4210: Margin Requirements, current text"
+venue = "FINRA"
+url = "https://www.finra.org/rules-guidance/rulebooks/finra-rules/4210"
+
+[[source]]
+key = "finra-short-interest"
+kind = "regulator"
+year = 2026
+title = "Equity short interest reporting and data (FINRA Rule 4560)"
+venue = "FINRA"
+url = "https://www.finra.org/filing-reporting/short-interest"
+
+[[source]]
+key = "fischhoff-1975"
+kind = "paper"
+authors = ["Baruch Fischhoff"]
+year = 1975
+title = "Hindsight is not equal to foresight: The effect of outcome knowledge on judgment under uncertainty"
+venue = "Journal of Experimental Psychology: Human Perception and Performance 1(3): 288-299"
+
+[[source]]
+key = "fisher-statman-2000"
+kind = "paper"
+authors = ["Kenneth L. Fisher", "Meir Statman"]
+year = 2000
+title = "Investor sentiment and stock returns"
+venue = "Financial Analysts Journal 56(2), 16-23"
+url = "https://doi.org/10.2469/faj.v56.n2.2340"
+
+[[source]]
+key = "fleckenstein-longstaff-lustig-2014"
+kind = "paper"
+authors = ["Matthias Fleckenstein", "Francis A. Longstaff", "Hanno Lustig"]
+year = 2014
+title = "The TIPS-Treasury bond puzzle"
+venue = "Journal of Finance 69(5): 2151-2197"
+
+[[source]]
+key = "foucault-kozhan-tham-2017"
+kind = "paper"
+authors = ["Thierry Foucault", "Roman Kozhan", "Wing Wah Tham"]
+year = 2017
+title = "Toxic arbitrage"
+venue = "Review of Financial Studies 30(4): 1053-1094"
+
+[[source]]
+key = "fowler-2021-bitemporal"
+kind = "guide"
+authors = ["Martin Fowler"]
+year = 2021
+title = "Bitemporal History"
+venue = "martinfowler.com"
+url = "https://martinfowler.com/articles/bitemporal-history.html"
+
+[[source]]
+key = "frazzini-israel-moskowitz-2018"
+kind = "paper"
+authors = ["Andrea Frazzini", "Ronen Israel", "Tobias J. Moskowitz"]
+year = 2018
+title = "Trading costs"
+venue = "Working paper, SSRN 3229719"
+url = "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3229719"
+
+[[source]]
+key = "frb-h10"
+kind = "regulator"
+authors = ["Board of Governors of the Federal Reserve System"]
+year = 2026
+title = "Foreign exchange rates, H.10 (rates in currency units per U.S. dollar, except the euro, pound, Australian and New Zealand dollars in U.S. dollars per unit)"
+venue = "Federal Reserve statistical release"
+url = "https://www.federalreserve.gov/releases/h10/current/"
+
+[[source]]
+key = "french-momentum-factor"
+kind = "docs"
+authors = ["Kenneth R. French"]
+year = 2026
+title = "Description of the momentum factor (Mom): portfolios formed on size and prior (2-12) returns"
+venue = "Kenneth R. French Data Library"
+url = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_mom_factor.html"
+
+[[source]]
+key = "french-roll-1986"
+kind = "paper"
+authors = ["Kenneth R. French", "Richard Roll"]
+year = 1986
+title = "Stock return variances: The arrival of information and the reaction of traders"
+venue = "Journal of Financial Economics 17(1): 5-26"
+
+[[source]]
+key = "funke-et-al-2015-cnh-cny"
+kind = "paper"
+authors = ["Michael Funke", "Chang Shu", "Xiaoqiang Cheng", "Sercan Eraslan"]
+year = 2015
+title = "Assessing the CNH-CNY pricing differential: role of fundamentals, contagion and policy"
+venue = "BIS Working Paper 492"
+url = "https://www.bis.org/publ/work492.htm"
+
+[[source]]
+key = "gagnon-karolyi-2010"
+kind = "paper"
+authors = ["Louis Gagnon", "G. Andrew Karolyi"]
+year = 2010
+title = "Multi-market trading and arbitrage"
+venue = "Journal of Financial Economics 97(1): 53-80"
+
+[[source]]
+key = "garleanu-pedersen-poteshman-2009"
+kind = "paper"
+authors = ["Nicolae Garleanu", "Lasse Heje Pedersen", "Allen M. Poteshman"]
+year = 2009
+title = "Demand-based option pricing"
+venue = "Review of Financial Studies 22(10): 4259-4299"
+
+[[source]]
+key = "gatheral-2006"
+kind = "book"
+authors = ["Jim Gatheral"]
+year = 2006
+title = "The Volatility Surface: A Practitioner's Guide"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "gigerenzer-edwards-2003"
+kind = "paper"
+authors = ["Gerd Gigerenzer", "Adrian Edwards"]
+year = 2003
+title = "Simple tools for understanding risks: from innumeracy to insight"
+venue = "BMJ 327(7417): 741-744"
+
+[[source]]
+key = "github-removing-sensitive-data"
+kind = "docs"
+year = 2026
+title = "Removing sensitive data from a repository"
+venue = "GitHub Docs"
+url = "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+
+[[source]]
+key = "github-rest-pagination"
+kind = "docs"
+year = 2025
+title = "Using pagination in the REST API"
+venue = "GitHub Docs"
+url = "https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api"
+
+[[source]]
+key = "glasserman-2003"
+kind = "book"
+authors = ["Paul Glasserman"]
+year = 2003
+title = "Monte Carlo Methods in Financial Engineering"
+venue = "Springer"
+
+[[source]]
+key = "globaltimes-2016-cnh-hibor"
+kind = "incident"
+authors = ["Global Times"]
+year = 2016
+title = "Offshore yuan HIBOR hits record high (overnight CNH HIBOR at 66.8% on 12 January 2016)"
+venue = "Global Times"
+url = "https://www.globaltimes.cn/content/963243.shtml"
+
+[[source]]
+key = "goetzmann-ivkovic-rouwenhorst-2001"
+kind = "paper"
+authors = ["William N. Goetzmann", "Zoran Ivkovic", "K. Geert Rouwenhorst"]
+year = 2001
+title = "Day trading international mutual funds: Evidence and policy solutions"
+venue = "Journal of Financial and Quantitative Analysis 36(3): 287-309"
+
+[[source]]
+key = "goldberg-1991"
+kind = "paper"
+authors = ["David Goldberg"]
+year = 1991
+title = "What every computer scientist should know about floating-point arithmetic"
+venue = "ACM Computing Surveys 23(1): 5-48"
+
+[[source]]
+key = "golub-van-loan-2013"
+kind = "book"
+authors = ["Gene H. Golub", "Charles F. Van Loan"]
+year = 2013
+title = "Matrix Computations (4th edition)"
+venue = "Johns Hopkins University Press"
+
+[[source]]
+key = "gorton-rouwenhorst-2006"
+kind = "paper"
+authors = ["Gary Gorton", "K. Geert Rouwenhorst"]
+year = 2006
+title = "Facts and fantasies about commodity futures"
+venue = "Financial Analysts Journal 62(2): 47-68"
+
+[[source]]
+key = "graham-1999"
+kind = "paper"
+authors = ["John R. Graham"]
+year = 1999
+title = "Herding among investment newsletters: Theory and evidence"
+venue = "Journal of Finance 54(1): 237-268"
+url = "https://doi.org/10.1111/0022-1082.00103"
+
+[[source]]
+key = "granger-newbold-1974"
+kind = "paper"
+authors = ["Clive W. J. Granger", "Paul Newbold"]
+year = 1974
+title = "Spurious regressions in econometrics"
+venue = "Journal of Econometrics 2(2): 111-120"
+
+[[source]]
+key = "greshake-et-al-2023"
+kind = "paper"
+authors = ["Kai Greshake", "Sahar Abdelnabi", "Shailesh Mishra", "Christoph Endres", "Thorsten Holz", "Mario Fritz"]
+year = 2023
+title = "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection"
+venue = "Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec 2023): 79-90"
+
+[[source]]
+key = "grimmett-stirzaker-2020"
+kind = "book"
+authors = ["Geoffrey Grimmett", "David Stirzaker"]
+year = 2020
+title = "Probability and Random Processes (4th edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "grinold-kahn-2000"
+kind = "book"
+authors = ["Richard C. Grinold", "Ronald N. Kahn"]
+year = 2000
+title = "Active Portfolio Management (2nd edition)"
+venue = "McGraw-Hill"
+
+[[source]]
+key = "guidolin-timmermann-2007"
+kind = "paper"
+authors = ["Massimo Guidolin", "Allan Timmermann"]
+year = 2007
+title = "Asset allocation under multivariate regime switching"
+venue = "Journal of Economic Dynamics and Control 31(11): 3503-3544"
+
+[[source]]
+key = "gurkaynak-sack-swanson-2005"
+kind = "paper"
+authors = ["Refet S. Gürkaynak", "Brian Sack", "Eric T. Swanson"]
+year = 2005
+title = "Do actions speak louder than words? The response of asset prices to monetary policy actions and statements"
+venue = "International Journal of Central Banking 1(1): 55-93"
+
+[[source]]
+key = "haddad-moreira-muir-2021"
+kind = "paper"
+authors = ["Valentin Haddad", "Alan Moreira", "Tyler Muir"]
+year = 2021
+title = "When selling becomes viral: disruptions in debt markets in the COVID-19 crisis and the Fed's response"
+venue = "Review of Financial Studies 34(11): 5309-5351"
+
+[[source]]
+key = "hamilton-1989"
+kind = "paper"
+authors = ["James D. Hamilton"]
+year = 1989
+title = "A new approach to the economic analysis of nonstationary time series and the business cycle"
+venue = "Econometrica 57(2): 357-384"
+
+[[source]]
+key = "hamilton-1994"
+kind = "book"
+authors = ["James D. Hamilton"]
+year = 1994
+title = "Time Series Analysis"
+venue = "Princeton University Press"
+
+[[source]]
+key = "hansen-hodrick-1980"
+kind = "paper"
+authors = ["Lars Peter Hansen", "Robert J. Hodrick"]
+year = 1980
+title = "Forward exchange rates as optimal predictors of future spot rates: An econometric analysis"
+venue = "Journal of Political Economy 88(5): 829-853"
+
+[[source]]
+key = "harley-2018-visibility"
+kind = "guide"
+authors = ["Aurora Harley"]
+year = 2018
+title = "Visibility of system status (usability heuristic #1)"
+venue = "Nielsen Norman Group"
+url = "https://www.nngroup.com/articles/visibility-system-status/"
+
+[[source]]
+key = "harris-2003"
+kind = "book"
+authors = ["Larry Harris"]
+year = 2003
+title = "Trading and Exchanges: Market Microstructure for Practitioners"
+venue = "Oxford University Press"
+
+[[source]]
+key = "harvey-et-al-2018"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Edward Hoyle", "Russell Korgaonkar", "Sandy Rattray", "Matthew Sargaison", "Otto Van Hemert"]
+year = 2018
+title = "The impact of volatility targeting"
+venue = "Journal of Portfolio Management 45(1): 14-33"
+
+[[source]]
+key = "harvey-liu-2015-backtesting"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Yan Liu"]
+year = 2015
+title = "Backtesting"
+venue = "Journal of Portfolio Management 42(1): 13-28"
+
+[[source]]
+key = "harvey-liu-zhu-2016"
+kind = "paper"
+authors = ["Campbell R. Harvey", "Yan Liu", "Heqing Zhu"]
+year = 2016
+title = "... and the cross-section of expected returns"
+venue = "Review of Financial Studies 29(1): 5-68"
+
+[[source]]
+key = "hasbrouck-2007"
+kind = "book"
+authors = ["Joel Hasbrouck"]
+year = 2007
+title = "Empirical Market Microstructure"
+venue = "Oxford University Press"
+
+[[source]]
+key = "he-manela-ross-vonwachter-2022"
+kind = "paper"
+authors = ["Songrun He", "Asaf Manela", "Omri Ross", "Victor von Wachter"]
+year = 2022
+title = "Fundamentals of perpetual futures"
+venue = "arXiv:2212.06888 (version 7, 17 September 2026)"
+url = "https://arxiv.org/abs/2212.06888"
+
+[[source]]
+key = "hentschel-2003"
+kind = "paper"
+authors = ["Ludger Hentschel"]
+year = 2003
+title = "Errors in implied volatility estimation"
+venue = "Journal of Financial and Quantitative Analysis 38(4): 779-810"
+url = "https://ideas.repec.org/a/cup/jfinqa/v38y2003i04p779-810_00.html"
+
+[[source]]
+key = "heuer-1999-psychology"
+kind = "book"
+authors = ["Richards J. Heuer Jr."]
+year = 1999
+title = "Psychology of Intelligence Analysis"
+venue = "Center for the Study of Intelligence, Central Intelligence Agency (public domain)"
+
+[[source]]
+key = "higham-2002-nearest-correlation"
+kind = "paper"
+authors = ["Nicholas J. Higham"]
+year = 2002
+title = "Computing the nearest correlation matrix: a problem from finance"
+venue = "IMA Journal of Numerical Analysis 22(3): 329-343"
+
+[[source]]
+key = "hodgson-2017-feature-toggles"
+kind = "guide"
+authors = ["Pete Hodgson"]
+year = 2017
+title = "Feature Toggles (aka Feature Flags)"
+venue = "martinfowler.com"
+url = "https://martinfowler.com/articles/feature-toggles.html"
+
+[[source]]
+key = "hull-2021"
+kind = "book"
+authors = ["John C. Hull"]
+year = 2021
+title = "Options, Futures, and Other Derivatives (11th edition)"
+venue = "Pearson"
+
+[[source]]
+key = "iana-tz"
+kind = "docs"
+year = 2026
+title = "Time Zone Database (tz)"
+venue = "Internet Assigned Numbers Authority"
+url = "https://www.iana.org/time-zones"
+
+[[source]]
+key = "ias-33"
+kind = "regulator"
+year = 2003
+title = "IAS 33 Earnings per Share (paragraphs 36, 45-47 and 49: options, warrants and convertibles in diluted earnings per share)"
+venue = "International Accounting Standards Board"
+url = "https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2021/issued/ias33.html"
+
+[[source]]
+key = "ibkr-section-1256"
+kind = "guide"
+year = 2026
+title = "What is a Section 1256 option?"
+venue = "Interactive Brokers"
+url = "https://www.interactivebrokers.com/support/faq/content/35792881"
+
+[[source]]
+key = "ice-2026-holiday-calendar"
+kind = "exchange"
+authors = ["Intercontinental Exchange"]
+year = 2023
+title = "NYSE Group announces 2024, 2025 and 2026 holiday and early closings calendar"
+venue = "ICE press release"
+url = "https://ir.theice.com/press/news-details/2023/NYSE-Group-Announces-2024-2025-and-2026-Holiday-and-Early-Closings-Calendar/default.aspx"
+
+[[source]]
+key = "ieee-754-2019"
+kind = "guide"
+year = 2019
+title = "IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)"
+venue = "IEEE"
+
+[[source]]
+key = "ifrs-8"
+kind = "regulator"
+year = 2006
+title = "IFRS 8 Operating Segments (paragraph 34, information about major customers)"
+venue = "International Accounting Standards Board"
+url = "https://www.ifrs.org/content/dam/ifrs/publications/html-standards/english/2024/issued/ifrs8.html"
+
+[[source]]
+key = "ince-porter-2006"
+kind = "paper"
+authors = ["Ozgur S. Ince", "R. Burt Porter"]
+year = 2006
+title = "Individual equity return data from Thomson Datastream: Handle with care!"
+venue = "Journal of Financial Research 29(4): 463-479"
+
+[[source]]
+key = "investor-gov-cash-accounts"
+kind = "regulator"
+year = 2026
+title = "Updated investor bulletin: Trading in cash accounts"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/updated-investor-bulletin-trading-cash-accounts"
+
+[[source]]
+key = "investor-gov-circuit-breakers"
+kind = "regulator"
+year = 2026
+title = "Stock market circuit breakers (market-wide and Limit Up-Limit Down)"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-market-circuit-breakers"
+
+[[source]]
+key = "investor-gov-ex-dividend"
+kind = "regulator"
+year = 2026
+title = "Ex-Dividend Dates: When Are You Entitled to Stock and Cash Dividends"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and"
+
+[[source]]
+key = "investor-gov-order-types"
+kind = "regulator"
+year = 2026
+title = "Types of orders"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/investing-basics/how-stock-markets-work/types-orders"
+
+[[source]]
+key = "investor-gov-stop-orders"
+kind = "regulator"
+year = 2026
+title = "Investor Bulletin: Stop, Stop-Limit, and Trailing Stop Orders"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop"
+
+[[source]]
+key = "investor-gov-t-plus-1-2024"
+kind = "regulator"
+year = 2024
+title = "New T+1 Settlement Cycle: What Investors Need To Know (Investor Bulletin)"
+venue = "Investor.gov, U.S. Securities and Exchange Commission"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/new-t1-settlement-cycle-what-investors-need-know-investor-bulletin"
+
+[[source]]
+key = "investor-gov-wash-sales"
+kind = "regulator"
+year = 2026
+title = "Wash sales (glossary entry)"
+venue = "U.S. Securities and Exchange Commission, Investor.gov"
+url = "https://www.investor.gov/introduction-investing/investing-basics/glossary/wash-sales"
+
+[[source]]
+key = "irs-pub-550-2025"
+kind = "regulator"
+authors = ["Internal Revenue Service"]
+year = 2025
+title = "Publication 550 (2025), Investment income and expenses (its rules do not apply to investments held in IRAs; holding period, wash sales, specific identification)"
+venue = "IRS"
+url = "https://www.irs.gov/publications/p550"
+
+[[source]]
+key = "irs-rev-rul-2008-5"
+kind = "regulator"
+year = 2008
+title = "Revenue Ruling 2008-5: wash sales and individual retirement accounts"
+venue = "U.S. Internal Revenue Service, Internal Revenue Bulletin 2008-3"
+
+[[source]]
+key = "irs-topic-409"
+kind = "regulator"
+year = 2026
+title = "Topic no. 409, Capital gains and losses"
+venue = "U.S. Internal Revenue Service"
+url = "https://www.irs.gov/taxtopics/tc409"
+
+[[source]]
+key = "jegadeesh-titman-1993"
+kind = "paper"
+authors = ["Narasimhan Jegadeesh", "Sheridan Titman"]
+year = 1993
+title = "Returns to buying winners and selling losers: implications for stock market efficiency"
+venue = "Journal of Finance 48(1), 65-91"
+url = "https://ideas.repec.org/a/bla/jfinan/v48y1993i1p65-91.html"
+
+[[source]]
+key = "johnson-so-2018"
+kind = "paper"
+authors = ["Travis L. Johnson", "Eric C. So"]
+year = 2018
+title = "Time will tell: information in the timing of scheduled earnings news"
+venue = "Journal of Financial and Quantitative Analysis 53(6): 2431-2464"
+url = "https://ideas.repec.org/a/cup/jfinqa/v53y2018i06p2431-2464_00.html"
+
+[[source]]
+key = "jurek-stafford-2015"
+kind = "paper"
+authors = ["Jakub W. Jurek", "Erik Stafford"]
+year = 2015
+title = "The cost of capital for alternative investments"
+venue = "Journal of Finance 70(5): 2185-2226"
+url = "https://econpapers.repec.org/RePEc:bla:jfinan:v:70:y:2015:i:5:p:2185-2226"
+
+[[source]]
+key = "kalay-1982"
+kind = "paper"
+authors = ["Avner Kalay"]
+year = 1982
+title = "The ex-dividend day behavior of stock prices: A re-examination of the clientele effect"
+venue = "Journal of Finance 37(4): 1059-1070"
+
+[[source]]
+key = "kaufman-et-al-2012-leakage"
+kind = "paper"
+authors = ["Shachar Kaufman", "Saharon Rosset", "Claudia Perlich", "Ori Stitelman"]
+year = 2012
+title = "Leakage in data mining: Formulation, detection, and avoidance"
+venue = "ACM Transactions on Knowledge Discovery from Data 6(4): 15:1-15:21"
+
+[[source]]
+key = "kelly-1956"
+kind = "paper"
+authors = ["John L. Kelly Jr."]
+year = 1956
+title = "A new interpretation of information rate"
+venue = "Bell System Technical Journal 35(4): 917-926"
+
+[[source]]
+key = "khandani-lo-2011"
+kind = "paper"
+authors = ["Amir E. Khandani", "Andrew W. Lo"]
+year = 2011
+title = "What happened to the quants in August 2007? Evidence from factors and transactions data"
+venue = "Journal of Financial Markets 14(1): 1-46"
+
+[[source]]
+key = "kim-1994"
+kind = "paper"
+authors = ["Chang-Jin Kim"]
+year = 1994
+title = "Dynamic linear models with Markov-switching"
+venue = "Journal of Econometrics 60(1-2): 1-22"
+
+[[source]]
+key = "kissell-2013"
+kind = "book"
+authors = ["Robert Kissell"]
+year = 2013
+title = "The Science of Algorithmic Trading and Portfolio Management"
+venue = "Academic Press"
+
+[[source]]
+key = "klein-2007-premortem"
+kind = "paper"
+authors = ["Gary Klein"]
+year = 2007
+title = "Performing a project premortem"
+venue = "Harvard Business Review 85(9): 18-19"
+
+[[source]]
+key = "kleppmann-2017"
+kind = "book"
+authors = ["Martin Kleppmann"]
+year = 2017
+title = "Designing Data-Intensive Applications"
+venue = "O'Reilly Media"
+
+[[source]]
+key = "kliesen-2023-base-effects"
+kind = "guide"
+authors = ["Kevin L. Kliesen"]
+year = 2023
+title = "Scenarios for inflation in 2023: Base effects in action"
+venue = "Federal Reserve Bank of St. Louis, On the Economy blog (30 May 2023)"
+url = "https://www.stlouisfed.org/on-the-economy/2023/may/scenarios-inflation-2023-base-effects-action"
+
+[[source]]
+key = "koijen-moskowitz-pedersen-vrugt-2018"
+kind = "paper"
+authors = ["Ralph S. J. Koijen", "Tobias J. Moskowitz", "Lasse Heje Pedersen", "Evert B. Vrugt"]
+year = 2018
+title = "Carry"
+venue = "Journal of Financial Economics 127(2): 197-225"
+url = "https://doi.org/10.1016/j.jfineco.2017.11.002"
+
+[[source]]
+key = "kuttner-2001"
+kind = "paper"
+authors = ["Kenneth N. Kuttner"]
+year = 2001
+title = "Monetary policy surprises and interest rates: evidence from the Fed funds futures market"
+venue = "Journal of Monetary Economics 47(3): 523-544"
+
+[[source]]
+key = "lakonishok-et-al-2007"
+kind = "paper"
+authors = ["Josef Lakonishok", "Inmoo Lee", "Neil D. Pearson", "Allen M. Poteshman"]
+year = 2007
+title = "Option market activity"
+venue = "Review of Financial Studies 20(3): 813-857"
+
+[[source]]
+key = "lamport-1978"
+kind = "paper"
+authors = ["Leslie Lamport"]
+year = 1978
+title = "Time, clocks, and the ordering of events in a distributed system"
+venue = "Communications of the ACM 21(7): 558-565"
+
+[[source]]
+key = "lecuyer-et-al-2017-parallel"
+kind = "paper"
+authors = ["Pierre L'Ecuyer", "David Munger", "Boris Oreshkin", "Richard Simard"]
+year = 2017
+title = "Random numbers for parallel computers: Requirements and methods, with emphasis on GPUs"
+venue = "Mathematics and Computers in Simulation 135: 3-17"
+
+[[source]]
+key = "ledoit-wolf-2004"
+kind = "paper"
+authors = ["Olivier Ledoit", "Michael Wolf"]
+year = 2004
+title = "Honey, I shrunk the sample covariance matrix"
+venue = "Journal of Portfolio Management 30(4): 110-119"
+
+[[source]]
+key = "lee-2004-moment-formula"
+kind = "paper"
+authors = ["Roger W. Lee"]
+year = 2004
+title = "The moment formula for implied volatility at extreme strikes"
+venue = "Mathematical Finance 14(3): 469-480"
+
+[[source]]
+key = "lee-ready-1991"
+kind = "paper"
+authors = ["Charles M. C. Lee", "Mark J. Ready"]
+year = 1991
+title = "Inferring trade direction from intraday data"
+venue = "Journal of Finance 46(2): 733-746"
+
+[[source]]
+key = "leibowitz-bova-kogelman-2014"
+kind = "paper"
+authors = ["Martin L. Leibowitz", "Anthony Bova", "Stanley Kogelman"]
+year = 2014
+title = "Long-term bond returns under duration targeting"
+venue = "Financial Analysts Journal 70(1): 31-51"
+url = "https://rpc.cfainstitute.org/research/financial-analysts-journal/2014/long-term-bond-returns-under-duration-targeting"
+
+[[source]]
+key = "levitt-2004"
+kind = "paper"
+authors = ["Steven D. Levitt"]
+year = 2004
+title = "Why are gambling markets organised so differently from financial markets?"
+venue = "Economic Journal 114(495): 223-246"
+
+[[source]]
+key = "liu-et-al-2024-prompt-injection"
+kind = "paper"
+authors = ["Yupei Liu", "Yuqi Jia", "Runpeng Geng", "Jinyuan Jia", "Neil Zhenqiang Gong"]
+year = 2024
+title = "Formalizing and benchmarking prompt injection attacks and defenses"
+venue = "33rd USENIX Security Symposium: 1831-1847"
+url = "https://www.usenix.org/conference/usenixsecurity24/presentation/liu-yupei"
+
+[[source]]
+key = "lo-2002"
+kind = "paper"
+authors = ["Andrew W. Lo"]
+year = 2002
+title = "The statistics of Sharpe ratios"
+venue = "Financial Analysts Journal 58(4): 36-52"
+
+[[source]]
+key = "lo-2004"
+kind = "paper"
+authors = ["Andrew W. Lo"]
+year = 2004
+title = "The adaptive markets hypothesis"
+venue = "Journal of Portfolio Management 30(5): 15-29"
+
+[[source]]
+key = "longin-solnik-2001"
+kind = "paper"
+authors = ["François Longin", "Bruno Solnik"]
+year = 2001
+title = "Extreme correlation of international equity markets"
+venue = "Journal of Finance 56(2): 649-676"
+
+[[source]]
+key = "lopez-de-prado-2018"
+kind = "book"
+authors = ["Marcos Lopez de Prado"]
+year = 2018
+title = "Advances in Financial Machine Learning"
+venue = "John Wiley & Sons"
+
+[[source]]
+key = "luenberger-2014"
+kind = "book"
+authors = ["David G. Luenberger"]
+year = 2014
+title = "Investment Science (2nd edition)"
+venue = "Oxford University Press"
+
+[[source]]
+key = "luld-plan"
+kind = "regulator"
+year = 2026
+title = "Plan to Address Extraordinary Market Volatility (Limit Up-Limit Down Plan)"
+venue = "National market system plan approved by the SEC"
+url = "https://luldplan.com/"
+
+[[source]]
+key = "maclean-ziemba-blazenko-1992"
+kind = "paper"
+authors = ["Leonard C. MacLean", "William T. Ziemba", "George Blazenko"]
+year = 1992
+title = "Growth versus security in dynamic investment analysis"
+venue = "Management Science 38(11): 1562-1585"
+
+[[source]]
+key = "makarov-schoar-2020"
+kind = "paper"
+authors = ["Igor Makarov", "Antoinette Schoar"]
+year = 2020
+title = "Trading and arbitrage in cryptocurrency markets"
+venue = "Journal of Financial Economics 135(2): 293-319"
+
+[[source]]
+key = "manski-2006"
+kind = "paper"
+authors = ["Charles F. Manski"]
+year = 2006
+title = "Interpreting the predictions of prediction markets"
+venue = "Economics Letters 91(3): 425-429"
+
+[[source]]
+key = "matsumoto-et-al-2007-seeding"
+kind = "paper"
+authors = ["Makoto Matsumoto", "Isaku Wada", "Ai Kuramoto", "Hyo Ashihara"]
+year = 2007
+title = "Common defects in initialization of pseudorandom number generators"
+venue = "ACM Transactions on Modeling and Computer Simulation 17(4): 15"
+
+[[source]]
+key = "mauboussin-callahan-2021-dcf"
+kind = "guide"
+authors = ["Michael J. Mauboussin", "Dan Callahan"]
+year = 2021
+title = "Everything Is a DCF Model"
+venue = "Counterpoint Global Insights, Morgan Stanley Investment Management, 3 August 2021"
+url = "https://www.morganstanley.com/content/dam/im/assets/publication/thought-leadership/consilient-observer/article_everythingisadcfmodel_us.pdf"
+
+[[source]]
+key = "mayhew-2002"
+kind = "paper"
+authors = ["Stewart Mayhew"]
+year = 2002
+title = "Competition, market structure, and bid-ask spreads in stock option markets"
+venue = "Journal of Finance 57(2): 931-958"
+
+[[source]]
+key = "mclean-pontiff-2016"
+kind = "paper"
+authors = ["R. David McLean", "Jeffrey Pontiff"]
+year = 2016
+title = "Does academic research destroy stock return predictability?"
+venue = "Journal of Finance 71(1): 5-32"
+
+[[source]]
+key = "meli-mcniece-reaves-2019"
+kind = "paper"
+authors = ["Michael Meli", "Matthew R. McNiece", "Bradley Reaves"]
+year = 2019
+title = "How bad can it git? Characterizing secret leakage in public GitHub repositories"
+venue = "Network and Distributed System Security Symposium (NDSS 2019)"
+
+[[source]]
+key = "menkhoff-et-al-2012"
+kind = "paper"
+authors = ["Lukas Menkhoff", "Lucio Sarno", "Maik Schmeling", "Andreas Schrimpf"]
+year = 2012
+title = "Carry trades and global foreign exchange volatility"
+venue = "Journal of Finance 67(2): 681-718"
+url = "https://econpapers.repec.org/RePEc:cpr:ceprdp:8291"
+
+[[source]]
+key = "menzly-ozbas-2010"
+kind = "paper"
+authors = ["Lior Menzly", "Oguzhan Ozbas"]
+year = 2010
+title = "Market segmentation and cross-predictability of returns"
+venue = "Journal of Finance 65(4): 1555-1580"
+url = "https://ideas.repec.org/a/bla/jfinan/v65y2010i4p1555-1580.html"
+
+[[source]]
+key = "merton-1973"
+kind = "paper"
+authors = ["Robert C. Merton"]
+year = 1973
+title = "Theory of rational option pricing"
+venue = "Bell Journal of Economics and Management Science 4(1): 141-183"
+
+[[source]]
+key = "meucci-2009-diversification"
+kind = "paper"
+authors = ["Attilio Meucci"]
+year = 2009
+title = "Managing diversification"
+venue = "Risk 22(5): 74-79"
+
+[[source]]
+key = "microsoft-graph-paging"
+kind = "docs"
+year = 2026
+title = "Paging Microsoft Graph data in your app"
+venue = "Microsoft Learn"
+url = "https://learn.microsoft.com/en-us/graph/paging"
+
+[[source]]
+key = "muravyev-pearson-2020"
+kind = "paper"
+authors = ["Dmitriy Muravyev", "Neil D. Pearson"]
+year = 2020
+title = "Options trading costs are lower than you think"
+venue = "Review of Financial Studies 33(11): 4973-5014"
+
+[[source]]
+key = "nasa-mco-1999"
+kind = "regulator"
+year = 1999
+title = "Mars Climate Orbiter Mishap Investigation Board Phase I Report"
+venue = "National Aeronautics and Space Administration, 10 November 1999"
+
+[[source]]
+key = "nasdaq-trader-holidays"
+kind = "exchange"
+year = 2026
+title = "U.S. market holiday and early close schedule"
+venue = "Nasdaq Trader"
+url = "https://www.nasdaqtrader.com/trader.aspx?id=calendar"
+
+[[source]]
+key = "newey-west-1987"
+kind = "paper"
+authors = ["Whitney K. Newey", "Kenneth D. West"]
+year = 1987
+title = "A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix"
+venue = "Econometrica 55(3): 703-708"
+
+[[source]]
+key = "ni-et-al-2021"
+kind = "paper"
+authors = ["Sophie X. Ni", "Neil D. Pearson", "Allen M. Poteshman", "Joshua White"]
+year = 2021
+title = "Does option trading have a pervasive impact on underlying stock prices?"
+venue = "Review of Financial Studies 34(4): 1952-1986"
+
+[[source]]
+key = "nickerson-1998-confirmation"
+kind = "paper"
+authors = ["Raymond S. Nickerson"]
+year = 1998
+title = "Confirmation bias: A ubiquitous phenomenon in many guises"
+venue = "Review of General Psychology 2(2): 175-220"
+
+[[source]]
+key = "nielsen-1993"
+kind = "book"
+authors = ["Jakob Nielsen"]
+year = 1993
+title = "Usability Engineering"
+venue = "Academic Press (excerpt: Response times: the 3 important limits, Nielsen Norman Group)"
+url = "https://www.nngroup.com/articles/response-times-3-important-limits/"
+
+[[source]]
+key = "nocedal-wright-2006"
+kind = "book"
+authors = ["Jorge Nocedal", "Stephen J. Wright"]
+year = 2006
+title = "Numerical Optimization (2nd edition)"
+venue = "Springer"
+
+[[source]]
+key = "norris-1997"
+kind = "book"
+authors = ["J. R. Norris"]
+year = 1997
+title = "Markov Chains"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "novy-marx-velikov-2016"
+kind = "paper"
+authors = ["Robert Novy-Marx", "Mihail Velikov"]
+year = 2016
+title = "A taxonomy of anomalies and their trading costs"
+venue = "Review of Financial Studies 29(1): 104-147"
+
+[[source]]
+key = "numpy-nansum"
+kind = "docs"
+year = 2026
+title = "numpy.nansum (all-NaN or empty input returns zero)"
+venue = "NumPy documentation"
+url = "https://numpy.org/doc/stable/reference/generated/numpy.nansum.html"
+
+[[source]]
+key = "numpy-parallel-random"
+kind = "docs"
+authors = ["NumPy developers"]
+year = 2025
+title = "Parallel random number generation (SeedSequence spawning)"
+venue = "NumPy documentation"
+url = "https://numpy.org/doc/stable/reference/random/parallel.html"
+
+[[source]]
+key = "nygard-2018"
+kind = "book"
+authors = ["Michael T. Nygard"]
+year = 2018
+title = "Release It! Design and Deploy Production-Ready Software (2nd edition)"
+venue = "Pragmatic Bookshelf"
+
+[[source]]
+key = "nyse-closing-process-2021"
+kind = "exchange"
+authors = ["New York Stock Exchange"]
+year = 2021
+title = "NYSE closing process fact sheet (MOC and LOC orders accepted until 3:50 pm)"
+venue = "NYSE"
+url = "https://www.nyse.com/publicdocs/nyse/NYSE_Auctions_Closing_Process_Fact_Sheet.pdf"
+
+[[source]]
+key = "nyse-hours"
+kind = "exchange"
+year = 2026
+title = "Holidays and trading hours"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "nyse-hours-calendars"
+kind = "exchange"
+year = 2026
+title = "NYSE holidays and trading hours"
+venue = "New York Stock Exchange"
+url = "https://www.nyse.com/markets/hours-calendars"
+
+[[source]]
+key = "occ-odd"
+kind = "exchange"
+year = 2024
+title = "Characteristics and Risks of Standardized Options (Options Disclosure Document, June 2024 edition)"
+venue = "The Options Clearing Corporation"
+url = "https://www.theocc.com/company-information/documents-and-archives/options-disclosure-document"
+
+[[source]]
+key = "oic-exercise-faq"
+kind = "guide"
+year = 2026
+title = "FAQ: Options exercise (exercise by exception thresholds)"
+venue = "Options Industry Council"
+url = "https://www.optionseducation.org/referencelibrary/faq/options-exercise"
+
+[[source]]
+key = "oic-general-faq"
+kind = "guide"
+year = 2026
+title = "FAQ: General information (open interest reporting)"
+venue = "Options Industry Council"
+url = "https://prd-web.optionseducation.org/referencelibrary/faq/general-information"
+
+[[source]]
+key = "oic-open-interest-2025"
+kind = "guide"
+year = 2025
+title = "Open Interest: Why It Matters"
+venue = "Options Industry Council"
+url = "https://www.optionseducation.org/news/open-interest-why-it-matters"
+
+[[source]]
+key = "openai-agents-running-agents"
+kind = "docs"
+year = 2026
+title = "Running agents (OpenAI Agents SDK)"
+venue = "OpenAI Agents SDK documentation"
+url = "https://openai.github.io/openai-agents-python/running_agents"
+
+[[source]]
+key = "osler-2003"
+kind = "paper"
+authors = ["Carol L. Osler"]
+year = 2003
+title = "Currency orders and exchange rate dynamics: An explanation for the predictive success of technical analysis"
+venue = "Journal of Finance 58(5): 1791-1819"
+
+[[source]]
+key = "owasp-llm-top10-2026"
+kind = "guide"
+year = 2026
+title = "OWASP GenAI LLM Top 10 2026"
+venue = "OWASP GenAI Security Project, August 2026 (replaces the 2025 list)"
+url = "https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/"
+
+[[source]]
+key = "owasp-top10-2025"
+kind = "guide"
+year = 2025
+title = "OWASP Top 10:2025"
+venue = "OWASP Foundation (replaces the 2021 list)"
+url = "https://top10.owasp.org/2025/"
+
+[[source]]
+key = "pandas-merge-validate"
+kind = "docs"
+year = 2025
+title = "pandas.DataFrame.merge (validate argument)"
+venue = "pandas documentation"
+url = "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.merge.html"
+
+[[source]]
+key = "pandas-series-sum"
+kind = "docs"
+year = 2026
+title = "pandas.Series.sum (min_count parameter)"
+venue = "pandas documentation"
+url = "https://pandas.pydata.org/docs/reference/api/pandas.Series.sum.html"
+
+[[source]]
+key = "patell-wolfson-1979"
+kind = "paper"
+authors = ["James M. Patell", "Mark A. Wolfson"]
+year = 1979
+title = "Anticipated information releases reflected in call option prices"
+venue = "Journal of Accounting and Economics 1(2): 117-140"
+
+[[source]]
+key = "paul-weinbach-2008"
+kind = "paper"
+authors = ["Rodney J. Paul", "Andrew P. Weinbach"]
+year = 2008
+title = "Price setting in the NBA gambling market: Tests of the Levitt model of sportsbook behavior"
+venue = "International Journal of Sport Finance 3(3): 137-145"
+
+[[source]]
+key = "perold-1988"
+kind = "paper"
+authors = ["Andre F. Perold"]
+year = 1988
+title = "The implementation shortfall: Paper versus reality"
+venue = "Journal of Portfolio Management 14(3): 4-9"
+
+[[source]]
+key = "peters-2019"
+kind = "paper"
+authors = ["Ole Peters"]
+year = 2019
+title = "The ergodicity problem in economics"
+venue = "Nature Physics 15: 1216-1221"
+
+[[source]]
+key = "petersen-2009"
+kind = "paper"
+authors = ["Mitchell A. Petersen"]
+year = 2009
+title = "Estimating standard errors in finance panel data sets: Comparing approaches"
+venue = "Review of Financial Studies 22(1): 435-480"
+
+[[source]]
+key = "phillips-1986"
+kind = "paper"
+authors = ["Peter C. B. Phillips"]
+year = 1986
+title = "Understanding spurious regressions in econometrics"
+venue = "Journal of Econometrics 33(3): 311-340"
+
+[[source]]
+key = "popper-1959-logic"
+kind = "book"
+authors = ["Karl Popper"]
+year = 1959
+title = "The Logic of Scientific Discovery"
+venue = "Hutchinson (English edition)"
+
+[[source]]
+key = "pra-ss1-23"
+kind = "regulator"
+year = 2023
+title = "Model risk management principles for banks (Supervisory Statement SS1/23)"
+venue = "Bank of England, Prudential Regulation Authority; May 2023, effective 17 May 2024, updated April 2026"
+url = "https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss"
+
+[[source]]
+key = "press-et-al-2007"
+kind = "book"
+authors = ["William H. Press", "Saul A. Teukolsky", "William T. Vetterling", "Brian P. Flannery"]
+year = 2007
+title = "Numerical Recipes: The Art of Scientific Computing (3rd edition)"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "python-decimal"
+kind = "docs"
+year = 2026
+title = "decimal: Decimal fixed-point and floating-point arithmetic"
+venue = "Python documentation"
+url = "https://docs.python.org/3/library/decimal.html"
+
+[[source]]
+key = "python-zoneinfo"
+kind = "docs"
+year = 2026
+title = "zoneinfo: IANA time zone support"
+venue = "Python standard library documentation"
+url = "https://docs.python.org/3/library/zoneinfo.html"
+
+[[source]]
+key = "qian-2005"
+kind = "guide"
+authors = ["Edward Qian"]
+year = 2005
+title = "Risk parity portfolios: Efficient portfolios through true diversification"
+venue = "PanAgora Asset Management research paper (September 2005)"
+url = "https://www.panagora.com/assets/PanAgora-Risk-Parity-Portfolios-Efficient-Portfolios-Through-True-Diversification.pdf"
+
+[[source]]
+key = "racine-2000"
+kind = "paper"
+authors = ["Jeff Racine"]
+year = 2000
+title = "Consistent cross-validatory model-selection for dependent data: hv-block cross-validation"
+venue = "Journal of Econometrics 99(1): 39-61"
+
+[[source]]
+key = "rba-baker-wong-2009"
+kind = "paper"
+authors = ["Alexandra Baker", "Arlene Wong"]
+year = 2009
+title = "The impact of currency hedging on investment returns"
+venue = "Reserve Bank of Australia Bulletin, September 2009"
+url = "https://www.rba.gov.au/publications/bulletin/2009/sep/2.html"
+
+[[source]]
+key = "rebonato-jaeckel-2000"
+kind = "paper"
+authors = ["Riccardo Rebonato", "Peter Jäckel"]
+year = 2000
+title = "The most general methodology for creating a valid correlation matrix for risk management and option pricing purposes"
+venue = "Journal of Risk 2(2): 17-27"
+
+[[source]]
+key = "reg-t-220-8"
+kind = "regulator"
+year = 2024
+title = "12 CFR 220.8: Cash account (Regulation T)"
+venue = "Electronic Code of Federal Regulations"
+url = "https://www.ecfr.gov/current/title-12/chapter-II/subchapter-A/part-220/section-220.8"
+
+[[source]]
+key = "richardson-et-al-2005"
+kind = "paper"
+authors = ["Scott A. Richardson", "Richard G. Sloan", "Mark T. Soliman", "Irem Tuna"]
+year = 2005
+title = "Accrual reliability, earnings persistence and stock prices"
+venue = "Journal of Accounting and Economics 39(3): 437-485"
+
+[[source]]
+key = "rubinstein-1994"
+kind = "paper"
+authors = ["Mark Rubinstein"]
+year = 1994
+title = "Implied binomial trees"
+venue = "Journal of Finance 49(3): 771-818"
+
+[[source]]
+key = "saito-rehmsmeier-2015"
+kind = "paper"
+authors = ["Takaya Saito", "Marc Rehmsmeier"]
+year = 2015
+title = "The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets"
+venue = "PLoS ONE 10(3): e0118432"
+
+[[source]]
+key = "schafer-strimmer-2005"
+kind = "paper"
+authors = ["Juliane Schäfer", "Korbinian Strimmer"]
+year = 2005
+title = "A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics"
+venue = "Statistical Applications in Genetics and Molecular Biology 4(1): 32"
+
+[[source]]
+key = "schelter-et-al-2018"
+kind = "paper"
+authors = ["Sebastian Schelter", "Dustin Lange", "Philipp Schmidt", "Meltem Celikel", "Felix Biessmann", "Andreas Grafberger"]
+year = 2018
+title = "Automating large-scale data quality verification"
+venue = "Proceedings of the VLDB Endowment 11(12): 1781-1794"
+url = "https://www.vldb.org/pvldb/vol11/p1781-schelter.pdf"
+
+[[source]]
+key = "schmeling-schrimpf-todorov-2023"
+kind = "paper"
+authors = ["Maik Schmeling", "Andreas Schrimpf", "Karamfil Todorov"]
+year = 2023
+title = "Crypto carry"
+venue = "BIS Working Paper 1087"
+url = "https://www.bis.org/publ/work1087.htm"
+
+[[source]]
+key = "schwab-2024-tax-loss-harvesting"
+kind = "guide"
+authors = ["Hayden Adams"]
+year = 2024
+title = "How to cut your tax bill with tax-loss harvesting (not useful in retirement accounts such as a 401(k) or an IRA)"
+venue = "Charles Schwab"
+url = "https://www.schwab.com/learn/story/how-to-cut-your-tax-bill-with-tax-loss-harvesting"
+
+[[source]]
+key = "sec-13f-faq"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission, Division of Investment Management"]
+year = 2024
+title = "Frequently asked questions about Form 13F (each filing is due within 45 days after the end of the calendar quarter)"
+venue = "SEC staff guidance"
+url = "https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f"
+
+[[source]]
+key = "sec-2013-knight-order"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission"]
+year = 2013
+title = "In the Matter of Knight Capital Americas LLC: Order Instituting Administrative and Cease-and-Desist Proceedings (Release No. 34-70694)"
+venue = "SEC, 16 October 2013 (press release 2013-222)"
+url = "https://www.sec.gov/news/press-release/2013-222"
+
+[[source]]
+key = "sec-2021-229-uso"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission"]
+year = 2021
+title = "SEC Charges Exchange-Traded Product and Its General Partner With Disclosure Failures (United States Oil Fund, press release 2021-229)"
+venue = "SEC, 8 November 2021"
+url = "https://www.sec.gov/newsroom/press-releases/2021-229"
+
+[[source]]
+key = "sec-adr-bulletin-2012"
+kind = "regulator"
+year = 2012
+title = "Investor Bulletin: American Depositary Receipts"
+venue = "U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-88"
+
+[[source]]
+key = "sec-cftc-2010-flash-crash"
+kind = "regulator"
+year = 2010
+title = "Findings regarding the market events of May 6, 2010"
+venue = "Report of the staffs of the CFTC and SEC to the Joint Advisory Committee on Emerging Regulatory Issues"
+
+[[source]]
+key = "sec-credit-markets-covid-2020"
+kind = "regulator"
+year = 2020
+title = "U.S. credit markets interconnectedness and the effects of the COVID-19 economic shock"
+venue = "U.S. Securities and Exchange Commission, staff report, October 2020"
+url = "https://www.sec.gov/files/us-credit-markets_covid-19_report.pdf"
+
+[[source]]
+key = "sec-edgar-api-frames"
+kind = "regulator"
+authors = ["U.S. Securities and Exchange Commission"]
+year = 2026
+title = "EDGAR Application Programming Interfaces (frames: facts aligned to calendar periods; fiscal calendars differ)"
+venue = "SEC EDGAR documentation"
+url = "https://www.sec.gov/search-filings/edgar-application-programming-interfaces"
+
+[[source]]
+key = "sec-form-10q"
+kind = "regulator"
+year = 2026
+title = "Form 10-Q general instructions (filing deadlines by filer status)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/files/form10-q.pdf"
+
+[[source]]
+key = "sec-leveraged-inverse-etfs-2023"
+kind = "regulator"
+year = 2023
+title = "Updated investor bulletin: leveraged and inverse ETFs"
+venue = "U.S. Securities and Exchange Commission, Investor.gov, 29 August 2023"
+url = "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/sec"
+
+[[source]]
+key = "sec-non-gaap-cdi"
+kind = "regulator"
+year = 2022
+title = "Non-GAAP financial measures: Compliance and disclosure interpretations"
+venue = "U.S. Securities and Exchange Commission, Division of Corporation Finance"
+url = "https://www.sec.gov/corpfin/non-gaap-financial-measures"
+
+[[source]]
+key = "sec-reg-sho-key-points"
+kind = "regulator"
+year = 2022
+title = "Key Points About Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, investor publication"
+url = "https://www.sec.gov/investor/pubs/regsho.htm"
+
+[[source]]
+key = "sec-rule-10b-18"
+kind = "regulator"
+year = 2004
+title = "Division of Trading and Markets: Answers to frequently asked questions concerning Rule 10b-18 (17 CFR 240.10b-18)"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/divisions/marketreg/r10b18faq0504.htm"
+
+[[source]]
+key = "sec-rule-201-faq"
+kind = "regulator"
+year = 2026
+title = "Responses to Frequently Asked Questions Concerning Rule 201 of Regulation SHO"
+venue = "U.S. Securities and Exchange Commission, Division of Trading and Markets"
+url = "https://www.sec.gov/divisions/marketreg/rule201faq.htm"
+
+[[source]]
+key = "sec-settlement-2024"
+kind = "regulator"
+year = 2024
+title = "Press release 2024-62: shortening of the securities transaction settlement cycle to T+1 on 28 May 2024"
+venue = "U.S. Securities and Exchange Commission"
+url = "https://www.sec.gov/news/press-release/2024-62"
+
+[[source]]
+key = "sharpe-1994-sharpe-ratio"
+kind = "paper"
+authors = ["William F. Sharpe"]
+year = 1994
+title = "The Sharpe ratio"
+venue = "Journal of Portfolio Management 21(1): 49-58"
+
+[[source]]
+key = "shleifer-vishny-1997"
+kind = "paper"
+authors = ["Andrei Shleifer", "Robert W. Vishny"]
+year = 1997
+title = "The limits of arbitrage"
+venue = "Journal of Finance 52(1): 35-55"
+
+[[source]]
+key = "shumway-1997"
+kind = "paper"
+authors = ["Tyler Shumway"]
+year = 1997
+title = "The delisting bias in CRSP data"
+venue = "Journal of Finance 52(1): 327-340"
+
+[[source]]
+key = "simon-campasano-2014"
+kind = "paper"
+authors = ["David P. Simon", "Jim Campasano"]
+year = 2014
+title = "The VIX futures basis: Evidence and trading strategies"
+venue = "Journal of Derivatives 21(3): 54-69"
+
+[[source]]
+key = "simpson-1951"
+kind = "paper"
+authors = ["E. H. Simpson"]
+year = 1951
+title = "The interpretation of interaction in contingency tables"
+venue = "Journal of the Royal Statistical Society, Series B 13(2): 238-241"
+
+[[source]]
+key = "sklearn-common-pitfalls"
+kind = "docs"
+year = 2025
+title = "Common pitfalls and recommended practices (data leakage)"
+venue = "scikit-learn user guide"
+url = "https://scikit-learn.org/stable/common_pitfalls.html"
+
+[[source]]
+key = "sklearn-precision-recall"
+kind = "docs"
+year = 2026
+title = "Precision-Recall (example)"
+venue = "scikit-learn documentation"
+url = "https://scikit-learn.org/stable/auto_examples/model_selection/plot_precision_recall.html"
+
+[[source]]
+key = "sklearn-timeseriessplit"
+kind = "docs"
+year = 2025
+title = "sklearn.model_selection.TimeSeriesSplit"
+venue = "scikit-learn documentation"
+url = "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html"
+
+[[source]]
+key = "sloan-1996"
+kind = "paper"
+authors = ["Richard G. Sloan"]
+year = 1996
+title = "Do stock prices fully reflect information in accruals and cash flows about future earnings?"
+venue = "The Accounting Review 71(3): 289-315"
+
+[[source]]
+key = "sp-dji-index-mathematics"
+kind = "docs"
+year = 2026
+title = "Index Mathematics Methodology"
+venue = "S&P Dow Jones Indices"
+url = "https://www.spglobal.com/spdji/en/methodology/article/index-mathematics-methodology"
+
+[[source]]
+key = "spdji-index-math"
+kind = "guide"
+year = 2020
+title = "Index mathematics methodology: currency and currency-hedged indices, return definitions"
+venue = "S&P Dow Jones Indices"
+url = "https://www.spglobal.com/spdji/en/documents/methodologies/methodology-index-math.pdf"
+
+[[source]]
+key = "sr-26-2"
+kind = "regulator"
+year = 2026
+title = "Revised Guidance on Model Risk Management (SR 26-2, superseding SR 11-7)"
+venue = "Board of Governors of the Federal Reserve System, Office of the Comptroller of the Currency and Federal Deposit Insurance Corporation, April 17, 2026"
+url = "https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf"
+
+[[source]]
+key = "stambaugh-yu-yuan-2012"
+kind = "paper"
+authors = ["Robert F. Stambaugh", "Jianfeng Yu", "Yu Yuan"]
+year = 2012
+title = "The short of it: Investor sentiment and anomalies"
+venue = "Journal of Financial Economics 104(2): 288-302 (doi 10.1016/j.jfineco.2011.12.001)"
+
+[[source]]
+key = "statsmodels-markov-switching"
+kind = "docs"
+year = 2026
+title = "statsmodels.tsa.regime_switching.markov_switching: filtered and smoothed marginal probabilities"
+venue = "statsmodels documentation"
+url = "https://www.statsmodels.org/dev/_modules/statsmodels/tsa/regime_switching/markov_switching.html"
+
+[[source]]
+key = "stein-2009"
+kind = "paper"
+authors = ["Jeremy C. Stein"]
+year = 2009
+title = "Presidential address: Sophisticated investors and market efficiency"
+venue = "Journal of Finance 64(4): 1517-1548"
+
+[[source]]
+key = "stephens-weisbach-1998"
+kind = "paper"
+authors = ["Clifford P. Stephens", "Michael S. Weisbach"]
+year = 1998
+title = "Actual share reacquisitions in open-market repurchase programs"
+venue = "Journal of Finance 53(1), 313-333"
+url = "https://doi.org/10.1111/0022-1082.115194"
+
+[[source]]
+key = "stripe-idempotent-requests"
+kind = "docs"
+year = 2026
+title = "Idempotent requests"
+venue = "Stripe API reference"
+url = "https://docs.stripe.com/api/idempotent_requests"
+
+[[source]]
+key = "strumbelj-2014"
+kind = "paper"
+authors = ["Erik Štrumbelj"]
+year = 2014
+title = "On determining probability forecasts from betting odds"
+venue = "International Journal of Forecasting 30(4): 934-943"
+
+[[source]]
+key = "thomas-zhang-2002"
+kind = "paper"
+authors = ["Jacob K. Thomas", "Huai Zhang"]
+year = 2002
+title = "Inventory changes and future returns"
+venue = "Review of Accounting Studies 7(2-3): 163-187"
+url = "https://ideas.repec.org/a/spr/reaccs/v7y2002i2d10.1023_a1020221918065.html"
+
+[[source]]
+key = "thomas-zhang-2008"
+kind = "paper"
+authors = ["Jacob Thomas", "Frank Zhang"]
+year = 2008
+title = "Overreaction to intra-industry information transfers?"
+venue = "Journal of Accounting Research 46(4): 909-940"
+url = "https://ideas.repec.org/a/bla/joares/v46y2008i4p909-940.html"
+
+[[source]]
+key = "thorp-2006"
+kind = "paper"
+authors = ["Edward O. Thorp"]
+year = 2006
+title = "The Kelly criterion in blackjack, sports betting, and the stock market"
+venue = "Handbook of Asset and Liability Management, volume 1, chapter 9 (doi 10.1016/S1872-0978(06)01009-X)"
+url = "https://sites.oxy.edu/lengyel/M330/thorp/paper.htm"
+
+[[source]]
+key = "treasurydirect-bills"
+kind = "regulator"
+authors = ["U.S. Department of the Treasury, Bureau of the Fiscal Service"]
+year = 2026
+title = "Treasury bills, and Understanding pricing and interest rates (discount rate and investment rate; interest exempt from state and local income tax)"
+venue = "TreasuryDirect"
+url = "https://www.treasurydirect.gov/marketable-securities/treasury-bills/"
+
+[[source]]
+key = "treasurydirect-tips"
+kind = "regulator"
+authors = ["U.S. Department of the Treasury, Bureau of the Fiscal Service"]
+year = 2026
+title = "Treasury Inflation-Protected Securities (TIPS): principal adjusted for changes in the Consumer Price Index"
+venue = "TreasuryDirect"
+url = "https://www.treasurydirect.gov/marketable-securities/tips/"
+
+[[source]]
+key = "trefethen-bau-1997"
+kind = "book"
+authors = ["Lloyd N. Trefethen", "David Bau III"]
+year = 1997
+title = "Numerical Linear Algebra"
+venue = "SIAM"
+
+[[source]]
+key = "us-code-15-260a"
+kind = "regulator"
+authors = ["United States Congress"]
+year = 2005
+title = "15 U.S. Code § 260a: Advancement of time or changeover dates (daylight saving time from the second Sunday of March to the first Sunday of November)"
+venue = "Energy Policy Act of 2005, section 110"
+url = "https://www.law.cornell.edu/uscode/text/15/260a"
+
+[[source]]
+key = "usa-gov-how-laws-are-made"
+kind = "guide"
+authors = ["USAGov"]
+year = 2026
+title = "How laws are made (a bill must pass both chambers in the same form and be signed by the President)"
+venue = "USA.gov"
+url = "https://www.usa.gov/how-laws-are-made"
+
+[[source]]
+key = "usc-26-1256"
+kind = "regulator"
+year = 2024
+title = "26 U.S. Code section 1256: Section 1256 contracts marked to market"
+venue = "Legal Information Institute, Cornell Law School"
+url = "https://www.law.cornell.edu/uscode/text/26/1256"
+
+[[source]]
+key = "valkanov-2003"
+kind = "paper"
+authors = ["Rossen Valkanov"]
+year = 2003
+title = "Long-horizon regressions: Theoretical results and applications"
+venue = "Journal of Financial Economics 68(2): 201-232"
+
+[[source]]
+key = "vanguard-qualified-dividends"
+kind = "guide"
+year = 2026
+title = "What are qualified dividends?"
+venue = "Vanguard"
+url = "https://investor.vanguard.com/investing/taxes/dividends"
+
+[[source]]
+key = "wallmeier-2024"
+kind = "paper"
+authors = ["Martin Wallmeier"]
+year = 2024
+title = "Quality issues of implied volatilities of index and stock options in the OptionMetrics IvyDB database"
+venue = "Journal of Futures Markets 44(5): 854-875"
+url = "https://econpapers.repec.org/RePEc:wly:jfutmk:v:44:y:2024:i:5:p:854-875"
+
+[[source]]
+key = "wcag-22"
+kind = "guide"
+year = 2023
+title = "Web Content Accessibility Guidelines (WCAG) 2.2"
+venue = "World Wide Web Consortium"
+url = "https://www.w3.org/TR/WCAG22/"
+
+[[source]]
+key = "wessels-koller-goedhart-2025"
+kind = "guide"
+authors = ["David Wessels", "Tim Koller", "Marc Goedhart"]
+year = 2025
+title = "How to value cyclical companies"
+venue = "McKinsey & Company, 21 October 2025"
+url = "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/how-to-value-cyclical-companies"
+
+[[source]]
+key = "whaley-2009-vix"
+kind = "paper"
+authors = ["Robert E. Whaley"]
+year = 2009
+title = "Understanding the VIX"
+venue = "Journal of Portfolio Management 35(3): 98-105"
+
+[[source]]
+key = "white-1980"
+kind = "paper"
+authors = ["Halbert White"]
+year = 1980
+title = "A heteroskedasticity-consistent covariance matrix estimator and a direct test for heteroskedasticity"
+venue = "Econometrica 48(4): 817-838"
+
+[[source]]
+key = "white-2000"
+kind = "paper"
+authors = ["Halbert White"]
+year = 2000
+title = "A reality check for data snooping"
+venue = "Econometrica 68(5): 1097-1126"
+
+[[source]]
+key = "williams-1991"
+kind = "book"
+authors = ["David Williams"]
+year = 1991
+title = "Probability with Martingales"
+venue = "Cambridge University Press"
+
+[[source]]
+key = "wolfers-zitzewitz-2004"
+kind = "paper"
+authors = ["Justin Wolfers", "Eric Zitzewitz"]
+year = 2004
+title = "Prediction markets"
+venue = "Journal of Economic Perspectives 18(2): 107-126"
+
+[[source]]
+key = "wu-shimojo-wang-camerer-2012"
+kind = "paper"
+authors = ["Daw-An Wu", "Shinsuke Shimojo", "Stephanie W. Wang", "Colin F. Camerer"]
+year = 2012
+title = "Shared visual attention reduces hindsight bias"
+venue = "Psychological Science 23(12): 1524-1533"
+
+[[source]]
+key = "xie-2001"
+kind = "paper"
+authors = ["Hong Xie"]
+year = 2001
+title = "The mispricing of abnormal accruals"
+venue = "The Accounting Review 76(3): 357-373 (doi 10.2308/accr.2001.76.3.357)"
+url = "https://cuhk.edu.hk/acy2/workshop/June2009Wasley/Xie_AR_01.pdf"
+
+[[source]]
+key = "yuan-et-al-2014"
+kind = "paper"
+authors = ["Ding Yuan", "Yu Luo", "Xin Zhuang", "Guilherme Renna Rodrigues", "Xu Zhao", "Yongle Zhang", "Pranay U. Jain", "Michael Stumm"]
+year = 2014
+title = "Simple testing can prevent most critical failures: An analysis of production failures in distributed data-intensive systems"
+venue = "11th USENIX Symposium on Operating Systems Design and Implementation (OSDI 2014): 249-265"
+
+[[source]]
+key = "zhang-han-2014"
+kind = "paper"
+authors = ["Tengxiao Zhang", "Buxin Han"]
+year = 2014
+title = "Experience reverses the red effect among Chinese stockbrokers"
+venue = "PLOS ONE 9(2): e89193"
+url = "https://doi.org/10.1371/journal.pone.0089193"
+
+[[source]]
+key = "zitzewitz-2003"
+kind = "paper"
+authors = ["Eric Zitzewitz"]
+year = 2003
+title = "Who cares about shareholders? Arbitrage-proofing mutual funds"
+venue = "Journal of Law, Economics, and Organization 19(2): 245-280"

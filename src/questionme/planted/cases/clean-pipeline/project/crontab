@@ -1,0 +1,3 @@
+# m  h  dom mon dow  command   (server clock is UTC)
+CRON_TZ=UTC
+30 22 *   *   1-5  /srv/nightly-prices/run.sh >> /var/log/nightly-prices.log 2>&1

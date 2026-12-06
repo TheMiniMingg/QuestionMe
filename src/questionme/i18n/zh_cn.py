@@ -4619,3 +4619,8 @@ MESSAGES: dict[str, str] = {
         "请评审一个对所有人公开的页面，或者不评审它。"
     ),
 }
+
+# The planted-problems suite keeps its strings in their own module.
+from questionme.i18n.zh_cn_planted import PLANTED as _PLANTED  # noqa: E402
+
+MESSAGES.update(_PLANTED)

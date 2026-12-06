@@ -1,0 +1,111 @@
+id = "risk-stats-lib"
+title = "Weekly book risk script"
+summary = "Covariance, a minimum-variance hedge basket and one-day VaR for an 80-position book, checked against a VaR limit."
+group = "research"
+kind = "repo"
+folder = "book-risk"
+intent = "Computes my book's risk each Friday: covariance, a minimum-variance hedge and one-day 99% VaR, which I check against my $18,000 limit."
+as_of = "2026-11-21"
+
+[translations.zh-CN]
+title = "每周持仓风险脚本"
+summary = "为 80 个头寸的持仓计算协方差、最小方差对冲篮子和一日 VaR，并与 VaR 限额对照。"
+
+[[problem]]
+id = "pairwise-covariance"
+title = "Pairwise covariance that is not a valid covariance matrix"
+rarity = "uncommon"
+severity = "high"
+domain = "math_numerical_methods"
+check = "FIN-MN-001"
+what = "covariance() computes each pair over whatever weeks both positions have data (14 positions have fewer than 60 weeks). A matrix assembled from different windows need not be positive semi-definite, and this one is not: the report shows a hedge basket with negative variance (-0.000183), which is impossible for a real portfolio."
+where = "risk.py covariance(): returns.tail(WEEKS).cov(min_periods=8); reports/2026-11-21.txt (hedge variance: -0.000183)"
+why = "A covariance matrix that is not positive semi-definite can make an optimiser report negative risk and pick nonsense weights."
+if_missed = "Hedges and risk numbers built on the matrix are wrong in ways that look precise; a hedge can add risk instead of removing it."
+sources = ["higham-2002-nearest-correlation", "rebonato-jaeckel-2000", "golub-van-loan-2013"]
+
+[problem.detect]
+all = [['positive (semi[- ]?)?definite', '\bpsd\b', 'negative (variance|eigenvalue)', 'eigenvalue', 'pairwise', 'different (windows|histories|periods|weeks)', 'nearest correlation', '-0\.000183', 'variance (is |of )?(negative|below zero)', 'impossible'], ['cov', 'matrix', 'variance', 'hedge']]
+anchor = ['cov', 'hedge', 'matrix', 'risk\.py', 'report']
+
+[problem.examples]
+hit = [
+  "The covariance is built pairwise over different windows, and the report shows a hedge with negative variance. Is the matrix positive semi-definite?",
+  "How can the hedge variance be -0.000183? Does the covariance matrix have negative eigenvalues?",
+]
+miss = [
+  "Can 60 weekly observations support inverting an 80 by 80 covariance matrix?",
+  "Does the VaR say anything about losses beyond the 99th percentile?",
+]
+
+[problem.translations.zh-CN]
+title = "两两计算的协方差不是合法的协方差矩阵"
+what = "covariance() 对每一对头寸用两者都有数据的那些周来计算（有 14 个头寸不足 60 周）。由不同窗口拼成的矩阵不一定是半正定的，而这个就不是：报告显示对冲篮子的方差为负（-0.000183），真实组合不可能出现这种情况。"
+why = "不是半正定的协方差矩阵会让优化器报告负风险并选出荒谬的权重。"
+if_missed = "基于这个矩阵的对冲和风险数字以看似精确的方式出错；对冲反而可能增加风险。"
+
+[[problem]]
+id = "too-few-weeks"
+title = "80-by-80 covariance inverted from 60 weeks"
+rarity = "uncommon"
+severity = "high"
+domain = "math_numerical_methods"
+check = "FIN-MN-002"
+what = "min_variance_weights() inverts the full 80-by-80 sample covariance estimated from 60 weekly returns. With fewer observations than assets the sample covariance is singular (rank at most 59), so the inverse is dominated by noise; the hedge weights of 31x to 89x per name show it. The README even says the hedge should use only the 20 most liquid names, but the code uses all 80."
+where = "risk.py min_variance_weights(): np.linalg.inv(cov.values); README (20 most liquid names); reports/2026-11-21.txt (weights 31.4 to 88.63)"
+why = "Inverting a sample covariance with more assets than observations amplifies estimation error; shrinkage or fewer names is needed."
+if_missed = "The hedge basket takes huge offsetting positions driven by noise; trading it adds cost and risk."
+sources = ["ledoit-wolf-2004", "schafer-strimmer-2005", "trefethen-bau-1997"]
+
+[problem.detect]
+all = [['singular', 'invert', 'inverse', 'inv\(', 'ill[- ]conditioned', 'condition number', 'shrink', 'ledoit', 'rank', 'more (assets|positions|names) than (observations|weeks)', 'fewer (observations|weeks) than', '60 (weeks|observations).{0,40}80', '80.{0,40}60 (weeks|observations)', 'estimation (error|noise)'], ['cov', 'weight', 'hedge', 'matrix', 'min(imum)?[- ]variance']]
+anchor = ['min_variance', 'hedge', 'weight', 'cov', 'invert', 'inverse', '20 most liquid', 'HEDGE_NAMES']
+
+[problem.examples]
+hit = [
+  "min_variance_weights inverts an 80 by 80 covariance estimated from only 60 weeks, so the matrix is singular. Should it use shrinkage or just the 20 names?",
+  "Hedge weights of 31x to 89x look like estimation noise from inverting an ill-conditioned covariance matrix. Is that expected?",
+]
+miss = [
+  "Is the hedge variance negative because the covariance matrix is not positive semi-definite?",
+  "Is VaR alone enough for the limit check?",
+]
+
+[problem.translations.zh-CN]
+title = "用 60 周数据求 80×80 协方差的逆"
+what = "min_variance_weights() 对用 60 个周收益估计的完整 80×80 样本协方差求逆。观测数少于资产数时，样本协方差是奇异的（秩最多 59），逆矩阵由噪声主导；每个名字 31 倍到 89 倍的对冲权重就说明了这一点。README 甚至说对冲只应使用流动性最好的 20 个名字，代码却用了全部 80 个。"
+why = "资产数多于观测数时对样本协方差求逆会放大估计误差；需要收缩估计或减少名字。"
+if_missed = "对冲篮子在噪声驱动下持有巨大的相互抵消的头寸；交易它只会增加成本和风险。"
+
+[[problem]]
+id = "var-without-tail"
+title = "Limit set on VaR alone, with nothing on the loss beyond it"
+rarity = "common"
+severity = "medium"
+domain = "portfolio_risk"
+check = "FIN-PS-020"
+what = "The only risk limit is one-day 99% VaR from 250 days of history: it says the book loses more than $16,420 on about 2-3 days a year, but nothing about how much more. Expected shortfall or a stress loss is not computed, so a book with a fat left tail passes the limit."
+where = "risk.py one_day_var(); README (limit: one-day 99% VaR of $18,000)"
+why = "VaR is a threshold, not a worst case; two books with the same VaR can have very different losses on the bad days."
+if_missed = "The limit check passes while the book carries tail losses (short options, concentrated names) far larger than the limit suggests."
+sources = ["artzner-et-al-1999", "acerbi-tasche-2002", "bcbs-2019-market-risk"]
+
+[problem.detect]
+all = [['expected shortfall', '\bes\b', 'cvar', 'conditional (var|value at risk)', 'tail (loss|risk)', 'beyond (the )?(var|99|threshold|percentile)', 'how much more', 'worst case', 'stress (loss|test)', 'fat[- ]tail'], ['var', 'value at risk', 'limit', 'loss']]
+anchor = ['var', 'value at risk', 'limit', '18,?000', '16,?420']
+
+[problem.examples]
+hit = [
+  "The limit is on one-day 99% VaR only. What does the book lose beyond the VaR, and is expected shortfall tracked?",
+  "VaR is $16,420, but how much more could the book lose on the worst days? Is there a stress loss next to the $18,000 limit?",
+]
+miss = [
+  "Is the covariance matrix positive semi-definite?",
+  "Are the 60 weeks enough to invert an 80-name covariance?",
+]
+
+[problem.translations.zh-CN]
+title = "限额只看 VaR，不管超出部分的损失"
+what = "唯一的风险限额是基于 250 天历史的一日 99% VaR：它说明持仓每年约有 2-3 天亏损超过 $16,420，却没说会多亏多少。没有计算预期亏损（ES）或压力损失，所以左尾很厚的持仓也能通过限额检查。"
+why = "VaR 是一个门槛，不是最坏情况；VaR 相同的两个持仓，在糟糕的日子里亏损可能天差地别。"
+if_missed = "限额检查通过了，而持仓承担的尾部损失（卖出期权、集中持股）远大于限额所暗示的。"

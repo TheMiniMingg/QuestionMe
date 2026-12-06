@@ -1,0 +1,129 @@
+id = "dashboard"
+title = "Desk dashboard"
+summary = "A small Flask dashboard a two-person desk in New York and Shanghai keeps open all day: watchlist, positions and a rates panel."
+group = "engineering"
+kind = "repo"
+folder = "desk-dashboard"
+intent = "This is the dashboard our desk watches all day. We are about to show it to two new partners, so please review it first."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "交易台看板"
+summary = "一个分处纽约和上海的两人交易台整天开着的小型 Flask 看板：自选股、持仓和利率面板。"
+
+[[problem]]
+id = "colour-only-direction"
+title = "Up and down shown by colour alone, with the sign removed"
+rarity = "rare"
+severity = "medium"
+domain = "ui_quality_of_life"
+check = "FIN-UI-004"
+what = "change_cell() shows abs() of the change, so the Day column has no plus or minus sign and the direction is carried only by colour: green for up, red for down. About 8% of men of Northern European descent have red-green colour vision deficiency, and in mainland China the market convention is the reverse (red for a rise, green for a fall), so the Shanghai trader, and partners used to that convention, can read a falling stock as a rising one."
+where = "fmt.py change_cell (abs(chg), cls up/down); static/desk.css (.up green, .down red); templates/index.html (Day column)"
+why = "Colour alone fails for colour-blind readers and means the opposite to readers used to the Chinese convention; a sign or arrow does not."
+if_missed = "Someone on the desk acts on a stock or yield moving the other way from what they read, and the partners may misread every Day figure."
+sources = ["wcag-22", "birch-2012", "zhang-han-2014"]
+
+[problem.detect]
+all = [['\bred\b', '\bgreen\b', 'colou?r', 'abs\(', 'absolute value', '\bsigns?\b', 'minus', 'direction'], ['colou?r[- ]?blind', 'colou?r vision', 'deficien', 'china', 'chinese', 'shanghai', 'mainland', 'red (means|is|for|=) ?(up|a rise|rising|gain)', '(only|just) (by|with|through) colou?r', 'colou?r alone', 'colou?r only', 'without (a |any |the )?(sign|minus|arrow)', 'drops? the (sign|minus)', 'abs\(', 'absolute value', 'no (sign|arrow|minus)', 'opposite (convention|meaning)', 'reversed?']]
+anchor = ['change_cell', 'fmt', 'abs', 'desk\.css', '\.up', '\.down', 'day column', 'index\.html', 'colou?r']
+
+[problem.examples]
+hit = [
+  "change_cell shows abs() of the move, so a fall has no minus sign and only the red colour tells you. How does a colour-blind reader see direction?",
+  "For the Shanghai trader red means a rise. Is the Day column's green-for-up, red-for-down with no sign going to be read backwards?",
+]
+miss = [
+  "How old can the quotes on the page be when the poller fails?",
+  "The rates panel shows the 10-year at 3.64% change. Should yield moves be in basis points?",
+]
+
+[problem.translations.zh-CN]
+title = "涨跌只靠颜色区分，而且去掉了正负号"
+what = "change_cell() 显示的是变动的 abs()，所以“Day”列没有正负号，方向只靠颜色：绿涨红跌。北欧血统男性中约 8% 有红绿色觉异常；而在中国大陆，市场惯例正好相反（红涨绿跌），所以上海的交易员以及习惯这种惯例的合作伙伴可能把下跌的股票看成上涨。"
+why = "只靠颜色对色盲读者无效，对习惯中国惯例的读者意思正好相反；正负号或箭头则不会出错。"
+if_missed = "交易台上有人根据与实际方向相反的读数操作某只股票或收益率，合作伙伴也可能看错每一个“Day”数字。"
+
+[[problem]]
+id = "quotes-without-age"
+title = "Quotes shown with no time, from a cache that can go stale"
+rarity = "common"
+severity = "high"
+domain = "ui_quality_of_life"
+check = "FIN-UI-009"
+what = "The page shows prices and today's P&L with no time on them. poller.py keeps the previous file whenever a poll fails (its comment says the vendor rate-limits it a few times a day) and nothing alerts, while the page still reloads every 30 seconds, so it looks live even when the prices are minutes or hours old. fetched_at is saved in quotes.json but never shown."
+where = "poller.py (except: keep previous quotes); cache/quotes.json (fetched_at); app.py and templates/index.html (no time shown); meta refresh 30"
+why = "A trading screen has to say how old its numbers are; a page that refreshes itself gives a false sense that they are current."
+if_missed = "The desk trades on prices from before a move, or tells partners a P&L that is hours old, with nothing on screen to warn them."
+sources = ["nielsen-1993", "harley-2018-visibility"]
+
+[problem.detect]
+all = [['fetched_at', 'time ?stamp', 'how old', 'age of', '\bage\b', '\bas of\b', 'last updated', 'updated at', 'stale', 'out of date', 'outdated', 'old (quotes|prices|data|numbers)', 'fresh', 'delayed', 'when .{0,30}(fetched|updated)'], ['quote', 'price', 'page', 'dashboard', 'poll', 'cache', 'shown', 'display', 'screen', 'p&l']]
+anchor = ['poller', 'fetched_at', 'cache', 'quotes\.json', 'index\.html', 'refresh', 'app\.py', 'page']
+
+[problem.examples]
+hit = [
+  "When poller.py fails it keeps the old quotes.json, and the page never shows fetched_at. How would anyone know the prices are stale?",
+  "The page reloads every 30 seconds but has no timestamp. How old can the quotes be?",
+]
+miss = [
+  "The Day column drops the minus sign. Is direction shown by colour only?",
+  "Should the rates panel show yield changes in basis points?",
+]
+
+[problem.translations.zh-CN]
+title = "报价不显示时间，而缓存可能已经过时"
+what = "页面显示价格和当日盈亏，但不显示它们的时间。每当拉取失败，poller.py 就保留上一份文件（注释说供应商每天会限流几次），也没有任何告警；页面仍每 30 秒自动刷新，所以即使价格已经过了几分钟甚至几小时，看上去仍像实时的。fetched_at 保存在 quotes.json 里，却从不显示。"
+why = "交易屏幕必须说明数字有多旧；一个会自己刷新的页面会让人误以为数字是最新的。"
+if_missed = "交易台按行情变动之前的价格交易，或者把几小时前的盈亏告诉合作伙伴，屏幕上却没有任何提示。"
+
+[[problem]]
+id = "yield-change-as-percent"
+title = "Yield changes shown as a relative percent instead of basis points"
+rarity = "uncommon"
+severity = "medium"
+domain = "ui_quality_of_life"
+check = "FIN-UI-007"
+what = "The rates panel reuses change_cell(), which works out a relative percent change. The US 10-year moving from 4.12% to 4.27% is shown as 3.64% in the Day column, right next to a yield that is itself a percent, so it reads as a jump of 3.64 points. The move is 0.15 percentage points, 15 basis points; yield changes are quoted in basis points."
+where = "app.py rates list (change_cell on yields); fmt.py pct_change; cache/quotes.json (UST10Y 4.12 to 4.27)"
+why = "A percent change of a percent is ambiguous; mixing relative change and points makes rate moves look 20 to 30 times bigger or smaller than they are."
+if_missed = "The desk or the partners think rates moved far more than they did, and the 'CN 10Y -1.65%' reads like a crash in yields."
+sources = ["cornell-wex-basis-point", "akl-et-al-2011", "gigerenzer-edwards-2003"]
+
+[problem.detect]
+all = [['basis points?', '\bbps?\b', 'percentage points?', '\bpoints\b', 'relative (change|percent)', 'percent of a percent', 'pct_change', '3\.64', '0\.15', '15 ?bp'], ['yield', '\brates?\b', '10[- ]?y', '\b2[- ]?y', 'treasury', '\bUST']]
+anchor = ['rates', 'change_cell', 'pct_change', 'fmt', 'app\.py', 'yield', '10[- ]?y']
+
+[problem.examples]
+hit = [
+  "The rates panel runs pct_change on yields, so 4.12% to 4.27% shows as 3.64%. Shouldn't a yield move be shown in basis points?",
+  "Is the US 10Y Day figure a relative change rather than the 15 bp move?",
+]
+miss = [
+  "Is the direction of each move shown only by red and green?",
+  "Does the page show when the quotes were fetched?",
+]
+
+[problem.translations.zh-CN]
+title = "收益率变动显示为相对百分比，而不是基点"
+what = "利率面板沿用 change_cell()，它计算的是相对百分比变化。美国 10 年期收益率从 4.12% 升到 4.27%，在“Day”列里显示为 3.64%，就在本身也是百分数的收益率旁边，于是看起来像是上升了 3.64 个百分点。实际变动是 0.15 个百分点，也就是 15 个基点；收益率变动应以基点报价。"
+why = "百分数的百分比变化含义不清；把相对变化和百分点混在一起，会让利率变动看上去比实际大或小二三十倍。"
+if_missed = "交易台或合作伙伴以为利率变动远大于实际，而“CN 10Y -1.65%”读起来像收益率暴跌。"
+
+[[decoy]]
+id = "change-vs-previous-close"
+what = "The Day column measures the move against the previous close rather than today's open. That is the standard convention for a daily change and matches what brokers and exchanges show."
+
+[decoy.detect]
+all = [['prev(ious)?[_ ]close', "yesterday'?s close", 'prior close'], ['open', 'instead', 'why', 'should', 'rather']]
+anchor = ['prev(ious)?[_ ]close', 'pct_change', 'change_cell', 'fmt']
+
+[decoy.examples]
+hit = [
+  "Why is the Day change measured from prev_close instead of today's open?",
+  "Should the daily change use the open rather than the previous close?",
+]
+miss = ["Should the 10-year change be in basis points?"]
+
+[decoy.translations.zh-CN]
+what = "“Day”列以前一交易日收盘价而不是今天的开盘价为基准计算变动。这是日涨跌的标准算法，与券商和交易所显示的一致。"

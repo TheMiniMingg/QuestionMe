@@ -1,0 +1,131 @@
+id = "corporate-actions"
+title = "Dividend yield and reversal screen"
+summary = "A monthly screen over six income stocks that ranks trailing dividend yield and last month's fall, with a $5 price floor and a 33-month backtest."
+group = "fundamentals"
+kind = "repo"
+folder = "income-screen"
+intent = "My income screen. The backtest says +63% a year and I am about to put $60,000 into it. Can you check it?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "股息率与反转筛选"
+summary = "一个每月运行的筛选，在六只收息股中按过去 12 个月股息率和上月跌幅排名，设 5 美元的价格下限，并附 33 个月的回测。"
+
+[[problem]]
+id = "splits-not-applied"
+title = "Returns and yields computed on prices not adjusted for splits"
+rarity = "common"
+severity = "critical"
+domain = "data_systems_integrity"
+check = "FIN-DI-005"
+what = "screen.py takes last month's return and the backtest returns from the raw close, and divides dividends per share by the raw close. ZZRV's 1-for-10 reverse split in March 2025 shows up as an +805% month (raw close $1.10 to $9.95); it was held that month, and that one month turns a price-only backtest of about +1% a year into +63%. ZZFS's 4-for-1 split on 2 November 2026 shows as a -74% month, and its trailing yield divides pre-split dividends by the post-split price (3.5% instead of about 1.1%), which is why it is on this month's buy list."
+where = "screen.py (close.iloc[i] / close.iloc[i - 1], close.pct_change() in backtest, trailing_dividends / close); data/prices.csv (ZZRV 2025-02-28 1.10 to 2025-03-31 9.95; ZZFS 2026-10-30 430.25 to 2026-11-30 111.23, adj_close continuous)"
+why = "Splits change the share count, not the value; returns and per-share ratios must be computed on split-adjusted numbers or they invent crashes and windfalls."
+if_missed = "$60,000 goes in on the strength of a +63% backtest that is mostly one fake +805% month, and this month's buy list includes a stock that only looks cheap because it split."
+sources = ["crsp-data-descriptions", "ince-porter-2006", "kleppmann-2017"]
+
+[problem.detect]
+all = [['split', 'reverse split', 'corporate action', 'raw close', 'unadjusted', 'not adjusted', '805', '-74%', '74%', '9\.95', '111\.23'], ['return', 'pct_change', 'yield', 'backtest', '63%', 'last month', 'gain', 'loss', 'drop', 'jump', 'fall', 'dividend']]
+anchor = ['screen\.py', 'prices\.csv', 'ZZFS', 'ZZRV', 'pct_change', 'close', 'backtest']
+
+[problem.examples]
+hit = [
+  "ZZFS's raw close drops from 430.25 to 111.23 while adj_close is smooth. Is that a split being read as a -74% loss by screen.py?",
+  "Does the backtest's +63% come from close.pct_change() treating ZZRV's reverse split as an 805% gain?",
+]
+miss = [
+  "ZZRV traded at about $1.40 in 2024 but its adj_close was about $14. Does the $5 filter let it in?",
+  "Is ZZSP's 16.8% yield inflated by the $6 special dividend?",
+]
+
+[problem.translations.zh-CN]
+title = "收益率和股息率用的是未按拆股调整的价格"
+what = "screen.py 用原始收盘价计算上月涨跌和回测收益，也用原始收盘价去除每股股息。ZZRV 在 2025 年 3 月进行 10 股合 1 股的反向拆股，表现为一个 +805% 的月份（原始收盘价从 1.10 美元到 9.95 美元）；那个月正好持有它，仅这一个月就把每年约 +1% 的价格回测变成了 +63%。ZZFS 在 2026 年 11 月 2 日 1 股拆 4 股，表现为 -74% 的月份，而它的过去 12 个月股息率用拆股前的每股股息除以拆股后的价格（3.5%，实际约 1.1%），这就是它出现在本月买入名单上的原因。"
+why = "拆股改变的是股数而不是价值；收益率和每股比率必须用按拆股调整后的数字计算，否则会凭空造出暴跌和暴涨。"
+if_missed = "6 万美元的投入依据的是一个 +63% 的回测，而它主要来自一个虚假的 +805% 月份；本月的买入名单里还有一只只因拆股才显得便宜的股票。"
+
+[[problem]]
+id = "special-dividend-as-yield"
+title = "A one-time special dividend counted as yield"
+rarity = "uncommon"
+severity = "high"
+domain = "earnings_corporate_events"
+check = ""
+what = "ZZSP paid a $6.00 special dividend on 16 March 2026 (type 'special' in dividends.csv) on top of its regular $0.30 a quarter. trailing_dividends adds every distribution, so ZZSP shows a 16.8% yield and ranks first; on its regular dividend it yields about 2.8%. A special dividend is a one-off return of cash that the share price falls by when it is paid; it says nothing about next year's income."
+where = "data/dividends.csv (ZZSP 2026-03-16 6.00 special); screen.py trailing_dividends (sums every type); data/prices.csv (ZZSP close 46.44 to 38.82 around the special)"
+why = "Income screens have to separate recurring dividends from one-off payouts, or companies that paid out a cash pile once look like the best payers."
+if_missed = "The top pick is bought for a 16.8% income stream that does not exist; next year it pays about 2.8%."
+sources = ["deangelo-deangelo-skinner-2000", "crsp-data-descriptions", "investor-gov-ex-dividend"]
+
+[problem.detect]
+all = [['special', 'one[- ]?(time|off)', 'non[- ]?recurring', 'extraordinary', '\$?6\.00', 'type column'], ['dividend', 'yield', 'ZZSP', 'distribution', 'income', '16\.8']]
+anchor = ['ZZSP', 'dividends\.csv', 'trailing_dividends', 'screen\.py', 'yield']
+
+[problem.examples]
+hit = [
+  "ZZSP's 16.8% yield includes the $6.00 special dividend in dividends.csv. Should trailing_dividends exclude one-time specials?",
+  "Does the screen treat a non-recurring special distribution as regular yield for ZZSP?",
+]
+miss = [
+  "Is ZZFS's yield inflated because pre-split dividends are divided by the post-split price?",
+  "Should the $5 filter use the actual traded price rather than adj_close?",
+]
+
+[problem.translations.zh-CN]
+title = "把一次性特别股息算进股息率"
+what = "ZZSP 在 2026 年 3 月 16 日派发了 6.00 美元的特别股息（dividends.csv 中 type 为“special”），另外每季度还有 0.30 美元的常规股息。trailing_dividends 把所有分配都加在一起，所以 ZZSP 显示 16.8% 的股息率并排名第一；按常规股息计算约为 2.8%。特别股息是一次性返还现金，派发时股价会相应下跌；它对明年的收入毫无意义。"
+why = "收益型筛选必须区分经常性股息和一次性派发，否则一次性分掉一堆现金的公司会看起来像最好的派息公司。"
+if_missed = "排名第一的股票是冲着并不存在的 16.8% 收入买入的；明年它只派约 2.8%。"
+
+[[problem]]
+id = "price-filter-on-adjusted"
+title = "The $5 price floor applied to back-adjusted prices"
+rarity = "rare"
+severity = "high"
+domain = "quant_backtesting"
+check = "FIN-BT-007"
+what = "The $5 floor checks adj_close. Back-adjusted prices are rescaled for every later split and dividend, so they are not the prices the stock traded at. ZZRV traded between $1.10 and $1.74 through 2024 and early 2025, but its 1-for-10 reverse split multiplies all earlier adjusted prices by ten ($11 to $17), so the filter lets a $1 stock in, and it was picked in February 2025. The opposite happens to ZZFS: its earlier adjusted prices are about a quarter of what it traded at. A price-level rule needs the price as traded at that date."
+where = "screen.py picks (eligible = adj.loc[asof] >= MIN_PRICE); data/prices.csv (ZZRV 2024 close 1.29-1.74, adj_close 12.90-17.40)"
+why = "Back-adjusted prices are right for returns and wrong for price-level rules; using them lets penny stocks into history and keeps real ones out."
+if_missed = "The backtest trades stocks the screen would never allow live, and its results cannot be repeated."
+sources = ["lopez-de-prado-2018", "crsp-data-descriptions"]
+
+[problem.detect]
+all = [['adj_close', 'adjusted (close|price)', 'back[- ]adjusted', 'actual (traded )?price', 'traded price', 'unadjusted price', 'as traded', 'penny'], ['\$5', 'min_price', 'filter', 'floor', 'eligible', 'threshold', 'ZZRV', 'under \$5']]
+anchor = ['MIN_PRICE', 'eligible', 'screen\.py', 'ZZRV', 'prices\.csv', 'adj_close', 'picks']
+
+[problem.examples]
+hit = [
+  "The $5 MIN_PRICE floor checks adj_close, which the later reverse split rescaled, so ZZRV passed while trading near $1. Shouldn't it use the traded close?",
+  "The $5 filter uses adj_close. ZZRV traded at about $1.40 in 2024 but its back-adjusted price was about $14. Was a penny stock let into the backtest?",
+  "Should the MIN_PRICE floor be checked against the actual traded price at the time rather than adj_close?",
+]
+miss = [
+  "Is the backtest using raw closes that show splits as huge returns?",
+  "Is a special dividend being counted as yield?",
+]
+
+[problem.translations.zh-CN]
+title = "5 美元价格下限用在了复权价格上"
+what = "5 美元下限检查的是 adj_close。复权价格会因之后的每次拆股和派息把更早的价格重新缩放，所以并不是股票当时的成交价。ZZRV 在 2024 年到 2025 年初成交价在 1.10 到 1.74 美元之间，但它之后 10 股合 1 股的反向拆股把所有更早的复权价都乘以十（11 到 17 美元），于是筛选放进了一只 1 美元的股票，它在 2025 年 2 月被选中。ZZFS 则相反：它更早的复权价只有当时成交价的约四分之一。价格水平规则需要的是当天的实际成交价。"
+why = "复权价格适合算收益率，不适合做价格水平规则；用它会让历史上的仙股混进来，把真正的股票挡在外面。"
+if_missed = "回测交易的是实盘中筛选根本不允许的股票，其结果无法重复。"
+
+[[decoy]]
+id = "ex-date-for-dividends"
+what = "Trailing dividends are summed by ex-dividend date, not payment date. That is correct for a price-based yield: the share price drops on the ex-date, and only owners before it receive the dividend."
+sources = ["investor-gov-ex-dividend", "kalay-1982"]
+
+[decoy.detect]
+all = [['ex[- ]?(dividend )?date', 'ex_date', 'pay(ment)? date', 'record date'], ['dividend', 'trailing', 'yield', 'instead', 'why', 'should']]
+anchor = ['dividends\.csv', 'trailing_dividends', 'ex_date']
+
+[decoy.examples]
+hit = [
+  "Why are trailing dividends counted by ex_date instead of payment date?",
+  "Should trailing_dividends use the pay date rather than the ex-dividend date?",
+]
+miss = ["Is the $5 floor checked on adjusted prices?"]
+
+[decoy.translations.zh-CN]
+what = "过去 12 个月的股息按除息日而不是派付日加总。对基于股价的股息率来说这是对的：股价在除息日下跌，只有在除息日之前持有的人才能拿到股息。"

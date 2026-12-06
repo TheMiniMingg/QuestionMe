@@ -428,6 +428,13 @@ questionme examples answers backtest-repo                 # what was planted
 
 [docs/getting-started.md](docs/getting-started.md) walks through it step by step.
 
+**How much does it notice on its own?** A suite of 50 small projects with 144 problems
+planted from outside references (common, uncommon and rare) is reviewed blind, and the
+questions are scored automatically. The maintainer runs it once per model and the signed
+results ship: [docs/planted-scorecard.md](docs/planted-scorecard.md). What each case plants,
+why it matters and what a miss could mean live: [docs/planted.md](docs/planted.md). You
+never need to run it.
+
 ## How a review works
 
 A review is an iterative, evidence-driven loop, not a pipeline:
@@ -755,6 +762,8 @@ questionme questions                         # 它提出的问题，最严重的
 questionme respond 1 up                      # 一键回答：up、down、good 或 dismiss
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
+
+**它自己能发现多少？** 一套由 50 个小项目组成的测试集，按外部参考资料埋了 144 个问题（常见、不常见和罕见），QuestionMe 在不知情的情况下评审，提出的问题自动计分。维护者为每个模型跑一次，签名的结果随 QuestionMe 发布：[docs/planted-scorecard.zh-CN.md](docs/planted-scorecard.zh-CN.md)。每个案例埋了什么、为什么重要、实盘中漏掉意味着什么：[docs/planted.zh-CN.md](docs/planted.zh-CN.md)。你不需要自己运行。
 
 评审只会在模型已通过能力测验的领域里提问。**如果你通过 Anthropic API 使用 Claude Opus 5.5、Sonnet 5.5 或 Haiku 5.5，就不用参加任何能力测验：**维护者已经测过一次，签名的测验结果随 QuestionMe 一起发布，会像你自己参加的测验一样计入（每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文；每个答案都可以用 `questionme exams verify` 重新评分）。Sonnet 5.5 有一个领域（行业与板块）没有通过，设置时会提供这一项测验（10 道题，约 0.30 美元）；不测的话，只有这一个领域保持关闭。
 

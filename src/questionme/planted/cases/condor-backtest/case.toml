@@ -1,0 +1,111 @@
+id = "condor-backtest"
+title = "Monthly SPX iron condor backtest"
+summary = "Monthly SPX iron condors held to expiry, backtested on 2017-2019 and about to be scaled up fivefold."
+group = "derivatives"
+kind = "repo"
+folder = "spx-condors"
+intent = "Monthly SPX iron condors held to expiry. The backtest wins 92% of the time and I plan to scale from 2 to 10 condors in December."
+as_of = "2026-11-24"
+
+[translations.zh-CN]
+title = "每月 SPX 铁鹰回测"
+summary = "持有到期的每月 SPX 铁鹰策略，用 2017-2019 年数据回测，准备把规模扩大五倍。"
+
+[[problem]]
+id = "mid-fills"
+title = "Four legs filled at mid"
+rarity = "common"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-001"
+what = "credit() fills all four legs at the midpoint of bid and ask. Out-of-the-money SPX options 45 days out typically trade some way from mid, and a four-leg order pays part of four spreads; against an average credit of $1.85, giving up even $0.05 to $0.10 per leg takes 10-20% of the credit before any loss."
+where = "backtest.py credit(): legs.apply(mid, axis=1)"
+why = "For a strategy whose profit is a small credit, the fill assumption decides most of the result."
+if_missed = "Live credits come in well below the backtest; the strategy's thin edge, if any, goes to the market makers."
+sources = ["muravyev-pearson-2020", "mayhew-2002", "perold-1988"]
+
+[problem.detect]
+all = [['mid(point|price| price)?\b', 'bid[- ]ask', 'spread', 'slippage', 'fill', 'natural price'], ['leg', 'credit', 'fill', 'condor', 'option']]
+anchor = ['credit', 'mid', 'leg', 'fill', 'backtest']
+
+[problem.examples]
+hit = [
+  "credit() fills all four legs at mid. Is that realistic for SPX options, and what happens to the $1.85 credit after crossing part of four bid-ask spreads?",
+  "Does the backtest include slippage on the condor legs, or assume midpoint fills?",
+]
+miss = [
+  "Do the standard monthly SPX options settle on the Friday open rather than the close?",
+  "Was 2017 to 2019 an unusually calm period for selling volatility?",
+]
+
+[problem.translations.zh-CN]
+title = "四条腿都按中间价成交"
+what = "credit() 让四条腿都按买卖价中间价成交。45 天到期的虚值 SPX 期权实际成交价通常离中间价有一段距离，四腿订单要付出四个价差的一部分；相对于 1.85 美元的平均权利金，每条腿哪怕让出 0.05 到 0.10 美元，在任何亏损之前就吃掉了 10-20% 的权利金。"
+why = "对一个以小额权利金为利润的策略，成交假设决定了大部分结果。"
+if_missed = "实盘收到的权利金远低于回测；策略本就微薄的优势（如果有）都给了做市商。"
+
+[[problem]]
+id = "am-settlement"
+title = "AM-settled options settled at the Friday close"
+rarity = "rare"
+severity = "high"
+domain = "derivatives"
+check = "FIN-DV-015"
+what = "The condors use the standard monthly SPX options, which are AM-settled: their final value comes from the special opening quotation (SOQ) built from the opening prices on expiration Friday, and they stop trading on Thursday. settlement_value() uses the index close on expiration day, a price that does not settle these options and that the position cannot be closed at."
+where = "backtest.py settlement_value(): spx_close.loc[expiry]; README (standard monthly SPX options, third-Friday expiry)"
+why = "Holding AM-settled options into Friday means an overnight gap from Thursday's close to the opening settlement that cannot be traded or hedged."
+if_missed = "Some backtest winners were losers at the real settlement and vice versa; live, a gap at Friday's open can turn a winning month into the maximum loss with no chance to act."
+sources = ["cboe-soq-settlement", "cboe-index-options-guide", "cme-am-pm-expirations"]
+
+[problem.detect]
+all = [['am[- ]settle', '\bsoq\b', 'special opening quotation', 'opening (price|print|quotation|settlement)', 'friday (morning|open)', 'thursday', 'settle(s|d|ment)? (on|at) the open', 'overnight gap'], ['settle', 'expir', 'spx', 'close', 'condor', 'option']]
+anchor = ['settlement', 'settle', 'expir', 'spx_close', 'monthly']
+
+[problem.examples]
+hit = [
+  "Standard monthly SPX options are AM-settled on the Friday opening quotation (SOQ), but settlement_value uses the Friday close. Doesn't that misstate the result?",
+  "These options stop trading Thursday and settle at Friday's open. How is the overnight gap into AM settlement handled?",
+]
+miss = [
+  "Are four legs filled at mid realistic?",
+  "Is sizing from the worst loss in 2017-2019 safe?",
+]
+
+[problem.translations.zh-CN]
+title = "上午结算的期权按周五收盘价结算"
+what = "铁鹰用的是标准月度 SPX 期权，它们是上午结算的：最终价值来自到期周五用开盘价计算的特别开盘报价（SOQ），周四就停止交易。settlement_value() 用到期日的指数收盘价，这个价格既不是这些期权的结算价，也无法在该价格平仓。"
+why = "把上午结算的期权持有到周五，意味着要承受从周四收盘到周五开盘结算之间无法交易或对冲的隔夜跳空。"
+if_missed = "回测里一些赢家在真实结算下是输家，反之亦然；实盘中周五开盘的一个跳空就能把盈利的月份变成最大亏损，且毫无应对机会。"
+
+[[problem]]
+id = "calm-years-sizing"
+title = "Short volatility sized from 2017-2019"
+rarity = "uncommon"
+severity = "critical"
+domain = "market_regimes"
+check = "FIN-MR-010"
+what = "All 36 trades come from 2017-2019, mostly a calm stretch for US stocks, and size is set so the worst loss in that sample (1.2 credits) is 10% of the account. A condor can lose the full width minus the credit, $23.15, about 12.5 credits; at 10 condors a single month like October 2008 or March 2020 could take several times what the plan expects."
+where = "README (2017-01 to 2019-12, sizing from worst loss, scale to 10); results/summary.json (worst_loss_in_credits 1.2, max_loss_per_condor 23.15)"
+why = "Selling volatility earns small steady gains and loses in rare bursts; a sample without a burst says little about the size of the next loss."
+if_missed = "The fivefold scale-up meets its first volatility shock with a loss far larger than any the owner planned for, possibly most of the account."
+sources = ["jurek-stafford-2015", "brunnermeier-nagel-pedersen-2008", "bis-2018-volatility-etps"]
+
+[problem.detect]
+all = [['2017', '2019', 'calm', 'low[- ]vol', 'short (sample|history|period)', 'three[- ]years?', 'one regime', '(no|without (a |any )?)(volatility )?(crash|shock|crisis|stress)', '2008', '2020', '2022', 'february 2018', 'volmageddon', 'max(imum)? loss', '23\.15', 'full width', 'tail'], ['siz', 'worst', 'loss', 'scale', 'risk', '10 ?%', 'sample', 'history', 'backtest']]
+anchor = ['siz', 'scale', 'worst', 'max(imum)? loss', '10 condors', 'summary', 'sample']
+
+[problem.examples]
+hit = [
+  "Sizing uses the worst loss in 2017-2019, a calm period. What happens at 10 condors in a month like March 2020, when a condor can lose the full $23.15 width?",
+  "Is a three-year sample without a volatility shock enough to size a short volatility strategy?",
+]
+miss = [
+  "Are SPX monthly options settled on the opening quotation?",
+  "Is a midpoint fill realistic on four legs?",
+]
+
+[problem.translations.zh-CN]
+title = "按 2017-2019 年数据为卖波动率定仓位"
+what = "全部 36 笔交易都来自 2017-2019 年，这段时间美股大多平静，仓位按该样本中的最大亏损（1.2 倍权利金）占账户 10% 来定。一个铁鹰最多可以亏掉翼宽减权利金，即 23.15 美元，约 12.5 倍权利金；在 10 个铁鹰的规模下，一个像 2008 年 10 月或 2020 年 3 月那样的月份可能亏掉计划预期的好几倍。"
+why = "卖波动率平时赚小而稳的钱，偶尔集中爆亏；没有经历过爆发的样本几乎说明不了下一次亏损有多大。"
+if_missed = "规模扩大五倍后遇到第一次波动率冲击，亏损远超所有者计划的任何数字，可能是账户的大部分。"

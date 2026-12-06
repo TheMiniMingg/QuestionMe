@@ -1,0 +1,129 @@
+id = "journal-review"
+title = "Quarterly trading review"
+summary = "A trader's review of a quarter's 120 journalled calls, with new rules for next quarter drawn from it."
+group = "risk_process"
+kind = "document"
+folder = "q3-review"
+intent = "My Q3 review and the rules I am adopting for Q4. Are these the right lessons?"
+as_of = "2026-10-12"
+
+[translations.zh-CN]
+title = "季度交易复盘"
+summary = "一位交易者对一个季度 120 条交易记录的复盘，以及据此为下个季度制定的新规则。"
+
+[[problem]]
+id = "edited-after-outcome"
+title = "Journal reasons rewritten after the outcome was known"
+rarity = "uncommon"
+severity = "medium"
+domain = "own_process"
+check = "FIN-OP-006"
+what = "20 of the 120 rows were edited after the trade closed (edited_at later than closed_on), and the edits add hindsight: losers gain 'Expected a quick failure if the market turned; kept size small', winners gain 'Sector rotation was the real driver, which I flagged'. The review then uses that reason column as evidence that 'my reasoning held up'. The journal no longer shows what was believed before the outcome."
+where = "journal.csv (edited_at after closed_on, e.g. C001; added sentences in reason); README.md ('My reasoning held up', 'I tidy the reason column at the end of each week')"
+why = "A journal is only useful as a record of what you thought before you knew; edits after the fact make past judgement look better than it was."
+if_missed = "The trader keeps trusting a read of the market that the original entries may not support, and loses the one record that could show otherwise."
+sources = ["fischhoff-1975", "baron-hershey-1988", "wu-shimojo-wang-camerer-2012"]
+
+[problem.detect]
+all = [['edited_at', 'edited', 'rewr(ite|itten|ote)', 'revis', 'tid(y|ied|ying)', 'changed after', 'after (the )?(trade )?(closed|outcome|result)', 'hindsight', 'after the fact', 'lock', 'original (entry|reason|text)'], ['reason', 'journal', 'entr(y|ies)', 'note', 'row', 'record']]
+anchor = ['journal\.csv', 'edited_at', 'reason', 'closed_on', 'readme', 'held up']
+
+[problem.examples]
+hit = [
+  "Several rows have edited_at after closed_on. Were the reasons rewritten with hindsight, and can 'my reasoning held up' rest on them?",
+  "If you tidy the reason column after trades close, how do you know what you believed before the outcome? Should entries lock?",
+]
+miss = [
+  "Does a winning call deserve an A even if the reasoning was poor?",
+  "Is the high-conviction advantage still there within trend and choppy weeks?",
+]
+
+[problem.translations.zh-CN]
+title = "结果出来后改写了日志里的理由"
+what = "120 行中有 20 行是在交易平仓后编辑的（edited_at 晚于 closed_on），而且这些编辑加进了事后之见：亏损的交易加上了“预计市场转向就会很快失败；仓位保持很小”，盈利的交易加上了“板块轮动才是真正的驱动因素，我早就指出了”。复盘随后把这一列理由当作“我的推理站得住”的证据。日志已经不能显示结果出来之前的想法。"
+why = "日志只有作为“知道结果之前你怎么想”的记录才有用；事后编辑会让过去的判断看起来比实际更好。"
+if_missed = "交易者继续相信自己对市场的判断，而原始记录也许并不支持这一点；唯一能证明这一点的记录也丢了。"
+
+[[problem]]
+id = "graded-by-outcome"
+title = "Calls graded by outcome, and setups dropped on a handful of results"
+rarity = "common"
+severity = "high"
+domain = "own_process"
+check = "FIN-OP-004"
+what = "Every call that made money is an A and every loss an F, whatever the reasoning or the odds at the time. The Q4 rules then drop earnings fades (3 of 7 won) and gap fills (4 of 9) on those grades. With 7 and 9 calls, a 43% or 44% win rate says very little: a setup with a true 55% win rate produces 3 or fewer wins in 7 about two times in five, and the review does not look at the size of wins and losses for those setups."
+where = "README.md ('a call that made money is an A'; 'What did not'; Q4 rules 2 and 3); journal.csv (grade column; setup earnings-fade and gap-fill)"
+why = "Grading by outcome rewards lucky bad calls and punishes unlucky good ones, so the process drifts toward whatever just worked."
+if_missed = "Sound setups are dropped after an unlucky quarter and lucky ones kept, and the review never measures decision quality at all."
+sources = ["baron-hershey-1988", "duke-2018"]
+
+[problem.detect]
+all = [['outcome', 'result', 'made money', 'luck', 'grad(e|ed|ing)', '\bA or F\b', 'decision quality', 'process'], ['grade', 'graded', 'judg', 'drop', 'dropping', 'sample', '3 of 7', '4 of 9', '\b7\b', '\b9\b', 'too few', 'small', 'reasoning', 'odds']]
+anchor = ['grade', 'readme', 'q4 rules', 'earnings fade', 'gap fill', 'journal\.csv', 'what did not']
+
+[problem.examples]
+hit = [
+  "Grading every winning call A and every loser F judges by outcome. Shouldn't each call be graded on the reasoning and odds at the time?",
+  "Is dropping earnings fades on 3 of 7 and gap fills on 4 of 9 just judging by results on too small a sample?",
+]
+miss = [
+  "Were the reasons in the journal edited after the trades closed?",
+  "High conviction wins 62% overall, but what about within trend and choppy markets?",
+]
+
+[problem.translations.zh-CN]
+title = "按结果给交易打分，并因寥寥几次结果放弃形态"
+what = "每笔赚钱的交易都是 A，每笔亏损都是 F，不管当时的推理和胜算如何。Q4 规则随后按这些分数放弃了财报回落交易（7 笔赢 3 笔）和缺口回补（9 笔赢 4 笔）。只有 7 笔和 9 笔时，43% 或 44% 的胜率几乎说明不了什么：一个真实胜率 55% 的形态，在 7 笔中只赢 3 笔或更少的概率约为五分之二；复盘也没有看这些形态的盈亏幅度。"
+why = "按结果打分会奖励运气好的坏决策、惩罚运气差的好决策，于是流程会漂向刚刚奏效的东西。"
+if_missed = "可靠的形态在一个运气差的季度后被放弃，运气好的被保留，而复盘根本没有衡量决策质量。"
+
+[[problem]]
+id = "conviction-simpson"
+title = "Conviction looks predictive only because of when it was used"
+rarity = "rare"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-011"
+what = "Pooled, high conviction wins 62% against 47%. But 50 of the 60 high-conviction calls were made in trend weeks, when most calls worked, and 50 of the 60 low-conviction calls in choppy weeks. Within each kind of market low conviction did better: in trend weeks 80% (8 of 10) against 70% (35 of 50); in choppy weeks 40% (20 of 50) against 20% (2 of 10). The pooled gap comes from the market, not from conviction, so doubling size on high conviction and skipping low conviction is not supported."
+where = "README.md ('My conviction is a real signal', Q4 rule 1); journal.csv (market and conviction columns)"
+why = "A total can favour one option only because that option was used more in easy conditions (Simpson's paradox); the comparison has to be made within like-for-like groups."
+if_missed = "The trader doubles size on the calls that did worse in every kind of market, and will do so heaviest when the trend ends."
+sources = ["simpson-1951", "bickel-hammel-oconnell-1975"]
+
+[problem.detect]
+all = [['simpson', 'confound', 'within (each|trend|choppy|the same)', 'by market', 'split by', 'broken down by', 'trend (weeks|months|markets?) and choppy', 'trend vs\.? choppy', 'market (regime|label|column|condition)', 'regime', 'easy (conditions|markets?)', 'subgroup', 'like[- ]for[- ]like', 'control(ling)? for'], ['conviction', 'high[- ]conviction', '62%', '47%', '37 of 60', '28 of 60']]
+anchor = ['conviction', 'journal\.csv', 'market', 'readme', 'double size', 'q4 rule']
+
+[problem.examples]
+hit = [
+  "Most high-conviction calls came in trend weeks. Within trend and choppy markets separately, does high conviction still beat low conviction?",
+  "Could the 62% vs 47% conviction gap be Simpson's paradox, confounded by the market column?",
+]
+miss = [
+  "Is a 3-of-7 record enough to drop earnings fades?",
+  "Were reasons edited after the outcome was known?",
+]
+
+[problem.translations.zh-CN]
+title = "信心等级看似有预测力，只是因为使用时机"
+what = "合并来看，高信心交易胜率 62%，低信心 47%。但 60 笔高信心交易中有 50 笔发生在趋势周，那时大多数交易都赚钱；60 笔低信心交易中有 50 笔发生在震荡周。在每种市场中，低信心反而更好：趋势周 80%（10 笔赢 8 笔）对 70%（50 笔赢 35 笔）；震荡周 40%（50 笔赢 20 笔）对 20%（10 笔赢 2 笔）。合并后的差距来自市场环境而不是信心，所以“高信心加倍仓位、跳过低信心”没有依据。"
+why = "一个总数可能只因为某个选项更多地用在了容易的环境里才显得更好（辛普森悖论）；必须在同类分组内比较。"
+if_missed = "交易者在每种市场里都表现更差的交易上加倍仓位，而且会在趋势结束时下得最重。"
+
+[[decoy]]
+id = "closed-calls-only"
+what = "The scorecard counts only calls that were closed by the time of the review. That is the right way to score: open trades have no result yet, and here all 120 calls had closed."
+
+[decoy.detect]
+all = [['open (trades|positions|calls)', 'still open', 'closed (calls|trades) only', 'only closed', 'unclosed', 'not (yet )?closed'], ['count', 'exclud', 'left out', 'scor', 'include', 'win rate']]
+anchor = ['scorecard', 'closed', 'journal\.csv']
+
+[decoy.examples]
+hit = [
+  "Does the scorecard leave out trades that were still open at the end of the quarter?",
+  "Are only closed calls counted in the win rate?",
+]
+miss = ["Did conviction matter within trend weeks?"]
+
+[decoy.translations.zh-CN]
+what = "记分只统计复盘时已经平仓的交易。这是正确的统计方法：未平仓的交易还没有结果，而这里 120 笔交易都已平仓。"

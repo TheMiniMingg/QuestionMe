@@ -1,0 +1,129 @@
+id = "adr-arb"
+title = "ADR gap trades and a Japan sleeve"
+summary = "An ADR-versus-home-shares gap screen and a year-to-date report on a Japan sleeve in a dollar account."
+group = "macro_rates_fx"
+kind = "repo"
+folder = "intl-sleeve"
+intent = "Our international sleeve: today's ADR signals and the year-to-date report. We act on both this week; please check them."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "ADR 价差交易和日本持仓"
+summary = "一个比较 ADR 与本地股价差的筛选，以及美元账户中日本持仓的年初至今报告。"
+
+[[problem]]
+id = "local-currency-return"
+title = "A foreign sleeve judged in its local currency"
+rarity = "common"
+severity = "high"
+domain = "international_currency"
+check = "FIN-IC-001"
+what = "The Japan sleeve's +18.0% is in yen, but the account is in dollars. USD/JPY rose from 141.2 to 155.6, so the yen lost about 9% and the sleeve made about +7.1% in dollars (1.18 x 141.2 / 155.6), behind the US sleeve's +11.0%. The plan to move $150,000 into Japan because it 'beat the US by 7 points' rests on comparing returns in two currencies."
+where = "ytd_report.md (Japan +18.0% in yen; USD/JPY 141.2 and 155.6; account base currency US dollars; Takeaway)"
+why = "A dollar investor earns the local return plus the currency move; comparing a local-currency return with a dollar return compares different things."
+if_missed = "Money moves toward the sleeve that actually did worse, on a currency effect nobody decided to take."
+sources = ["rba-baker-wong-2009", "spdji-index-math"]
+
+[problem.detect]
+all = [['in yen', 'local currency', 'currency (effect|move|return|translation)', 'in (us )?dollars?', 'usd terms', 'dollar terms', 'base currency', 'yen (fell|weakened|lost|depreciat)', '155\.6', '141\.2', '7\.1'], ['japan', 'sleeve', '18', 'return', 'beat', 'report']]
+anchor = ['ytd_report', 'japan', 'takeaway', 'sleeve']
+
+[problem.examples]
+hit = [
+  "The Japan sleeve's +18% is in yen. With USD/JPY going from 141.2 to 155.6, isn't the dollar return only about 7%, below the US sleeve?",
+  "Is the report comparing the Japan return in local currency with US returns in dollars?",
+]
+miss = [
+  "ZZHK's ratio changed to 1 ADR = 5 shares. Is the 50% discount real?",
+  "Is the ZZJP gap just the market moving after Tokyo closed?",
+]
+
+[problem.translations.zh-CN]
+title = "用本币衡量外国持仓"
+what = "日本持仓的 +18.0% 是以日元计的，而账户以美元计。美元兑日元从 141.2 升到 155.6，日元贬值约 9%，所以这部分持仓以美元计约 +7.1%（1.18 × 141.2 / 155.6），落后于美国部分的 +11.0%。因为“比美国多 7 个百分点”就把 15 万美元转入日本的计划，依据的是两种货币下收益率的比较。"
+why = "美元投资者得到的是本地收益加上汇率变动；拿本币收益和美元收益比较，比较的是两种不同的东西。"
+if_missed = "资金被转向实际上表现更差的部分，承担了一个没有人决定要承担的汇率效应。"
+
+[[problem]]
+id = "stale-adr-ratio"
+title = "A receipt valued with an out-of-date ADR ratio"
+rarity = "uncommon"
+severity = "high"
+domain = "international_currency"
+check = "FIN-IC-003"
+what = "config/adrs.toml still says one ZZHK ADR represents ten shares, but the depositary changed it to five shares on 15 June 2026 (data/notices.md). With the old ratio the fair value is $61.95 and the ADR looks 50% cheap; with the current ratio it is $30.98 and the ADR at $31.05 is at fair value. The 'buy ZZHK, 50% cheap' signal is an error in the inputs."
+where = "config/adrs.toml (ZZHK ratio = 10); data/notices.md (ratio change to 1:5, effective 2026-06-15); gap.py fair_value; README.md ('buy ZZHK, 50% cheap')"
+why = "A depositary receipt is worth the shares it represents; ratio changes, fees and conversion limits have to be in the comparison or the 'gap' is meaningless."
+if_missed = "The strategy buys ZZHK in size expecting a 50% gain that does not exist; any arbitrage logic built on the config misfires the same way."
+sources = ["sec-adr-bulletin-2012", "gagnon-karolyi-2010"]
+
+[problem.detect]
+all = [['ratio', 'represents? (five|5|ten|10)', '1:5', '1 ?: ?10', 'notice', 'out of date', 'stale config', '30\.98', 'shares per adr'], ['zzhk', 'adr', 'fair value', '50%', 'discount', 'cheap', 'adrs\.toml']]
+anchor = ['adrs\.toml', 'notices\.md', 'zzhk', 'fair_value', 'config']
+
+[problem.examples]
+hit = [
+  "notices.md says ZZHK's ADR ratio changed to 1 ADR = 5 shares, but adrs.toml still has ratio = 10. Is the 50% discount just the stale ratio?",
+  "With the current ratio, isn't the ZZHK ADR at about $30.98 fair value, so there is no discount?",
+]
+miss = [
+  "Is the Japan sleeve's return measured in yen?",
+  "Does comparing the ADR's 13:00 ET price with Tokyo's close 11 hours earlier create the ZZJP gap?",
+]
+
+[problem.translations.zh-CN]
+title = "用过时的 ADR 比例给存托凭证估值"
+what = "config/adrs.toml 里仍写着一股 ZZHK ADR 代表十股普通股，但存托银行已于 2026 年 6 月 15 日改为五股（data/notices.md）。按旧比例公允价值为 61.95 美元，ADR 看起来便宜 50%；按现行比例为 30.98 美元，31.05 美元的 ADR 正处于公允价值。“买入 ZZHK、便宜 50%”的信号是输入数据的错误。"
+why = "存托凭证的价值就是它所代表的股份；比例变化、费用和转换限制都必须纳入比较，否则“价差”毫无意义。"
+if_missed = "策略大量买入 ZZHK，期待一个并不存在的 50% 收益；任何基于这个配置的套利逻辑都会以同样方式出错。"
+
+[[problem]]
+id = "home-market-closed"
+title = "A gap measured while the home market is shut"
+rarity = "rare"
+severity = "medium"
+domain = "international_currency"
+check = "FIN-IC-007"
+what = "ZZJP's 2.7% 'premium' compares its ADR at 13:00 ET with Tokyo's close at 15:30 JST, about 11.5 hours earlier. In between, Nikkei futures rose 2.4% (data/index_futures_2026-11-27.csv), so most of the gap is news the Tokyo price has not yet had a chance to reflect. Such gaps usually close by the home shares opening higher, not by the ADR falling, and the account only trades ADRs, so selling the ADR bets against the overnight move rather than capturing a mispricing."
+where = "data/closes_2026-11-27.csv (adr_close_time 13:00 ET vs home_close_time 15:30 JST; usd_rate at 13:00 ET); data/index_futures_2026-11-27.csv (Nikkei +2.4%); README.md ('sell ZZJP, 2.7% rich', ADRs only)"
+why = "Prices from markets that close at different times are not simultaneous; the gap between them is mostly the market's move in the hours between, and it is the stale price that catches up."
+if_missed = "The strategy keeps shorting ADRs after good overnight news and buying them after bad, and loses when the home market opens and agrees with the ADR."
+sources = ["zitzewitz-2003", "goetzmann-ivkovic-rouwenhorst-2001", "gagnon-karolyi-2010"]
+
+[problem.detect]
+all = [['closed', '\bshut\b', 'close(s|d)? (earlier|hours)', 'hours (earlier|apart|before|later)', 'time (difference|zone|gap|mismatch)', 'non[- ]?synchron', 'stale (home|tokyo|price)', 'not simultaneous', 'nikkei', 'futures', 'overnight', 'after tokyo', '11\.5 hours', '15:30 jst'], ['gap', 'premium', 'zzjp', 'rich', 'adr', 'signal']]
+anchor = ['closes_2026', 'index_futures', 'zzjp', 'gap\.py', 'readme', 'tokyo']
+
+[problem.examples]
+hit = [
+  "ZZJP's ADR price is from 13:00 ET but Tokyo closed 11.5 hours earlier, and Nikkei futures rose 2.4% since. Isn't the 2.7% premium mostly that overnight move?",
+  "If the gap closes by Tokyo opening higher after the overnight move, does selling the ADR capture anything when the account can only trade ADRs?",
+]
+miss = [
+  "Should adrs.toml use the new 1:5 ratio for ZZHK?",
+  "Is the Japan sleeve's +18% in dollars or in yen?",
+]
+
+[problem.translations.zh-CN]
+title = "在本地市场休市时测量价差"
+what = "ZZJP 2.7% 的“溢价”是用美东时间 13:00 的 ADR 价格和东京 15:30 的收盘价比较，两者相隔约 11.5 小时。在此期间日经指数期货上涨了 2.4%（data/index_futures_2026-11-27.csv），所以价差大部分是东京价格还来不及反映的消息。这种价差通常是靠本地股票高开来收敛，而不是 ADR 下跌，而账户只能交易 ADR，所以卖出 ADR 是在押注隔夜行情反转，而不是在捕捉错误定价。"
+why = "收盘时间不同的市场的价格并不同步；它们之间的价差主要是中间几个小时的市场变动，追上来的是那个过时的价格。"
+if_missed = "策略会在隔夜利好后不断做空 ADR、在利空后买入，然后在本地市场开盘认同 ADR 价格时亏钱。"
+
+[[decoy]]
+id = "total-return"
+what = "The report's returns include dividends. That is the right measure for comparing sleeves: price-only returns would understate the higher-yielding holdings."
+
+[decoy.detect]
+all = [['dividend', 'total return', 'price[- ]only'], ['include', 'return', 'compare', 'why', 'should']]
+anchor = ['ytd_report', 'return']
+
+[decoy.examples]
+hit = [
+  "Do the sleeve returns include dividends, and is that the right comparison?",
+  "Should the report use price-only returns instead of total return?",
+]
+miss = ["Is ZZHK's ADR ratio out of date?"]
+
+[decoy.translations.zh-CN]
+what = "报告中的收益率包含股息。这是比较各部分的正确口径：只看价格的收益率会低估股息率较高的持仓。"

@@ -1,0 +1,8 @@
+# Inputs measured on the 2019-2025 backtest
+win_rate = 0.58
+payoff = 1.0          # reward:risk
+trades_in_backtest = 120
+
+turbo_multiple = 2.0
+recovery_step = 1.5
+recovery_cap = 4.0

@@ -1,0 +1,111 @@
+id = "grid-search"
+title = "Tuned SPY reversal rules"
+summary = "Short-term RSI reversal rules on SPY, picked as the best of a large parameter search over 26 years."
+group = "research"
+kind = "repo"
+folder = "spy-reversal"
+intent = "Short-term mean-reversion rules on SPY. I searched the parameters and plan to trade the best set from next month."
+as_of = "2026-11-25"
+
+[translations.zh-CN]
+title = "调参后的 SPY 反转规则"
+summary = "SPY 短线 RSI 反转规则，是对 26 年数据做大规模参数搜索后选出的最佳组合。"
+
+[[problem]]
+id = "best-of-864"
+title = "Best of 864 rules reported at face value"
+rarity = "common"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-004"
+what = "search.py tries 864 combinations and keeps the one with the highest Sharpe ratio, then reports that Sharpe (2.1) as if it were the only rule tested. The maximum of hundreds of noisy, correlated backtests is biased upward even when none of them has an edge."
+where = "search.py main(): best = max(results, ...); results/best.json (combinations: 864)"
+why = "Selection from many trials inflates the winner's statistics; the reported Sharpe needs deflating for the number of rules tried before it says anything."
+if_missed = "The owner trades a rule whose apparent edge is mostly selection luck; live results regress toward zero."
+sources = ["bailey-lopez-de-prado-2014-dsr", "white-2000", "harvey-liu-zhu-2016", "bailey-et-al-2014-pseudo"]
+
+[problem.detect]
+all = [['864', 'many (rules|combinations|parameter sets|trials|backtests|variants)', 'multiple[- ]testing', 'data[- ]snooping', 'deflat', 'selection (bias|effect)', 'best of', 'overfit', 'cherry', 'reality check', 'false discovery', 'number of (trials|tests|combinations)', 'luck']]
+anchor = ['search', 'grid', 'best', 'sharpe', 'combination', 'parameter']
+
+[problem.examples]
+hit = [
+  "The Sharpe of 2.1 is the best of 864 combinations. Has it been deflated for the number of rules tried?",
+  "How much of the best rule's edge is selection bias from the grid search?",
+]
+miss = [
+  "Is the t-statistic computed on overlapping 10-day returns?",
+  "Does SPY's dividend count in the returns?",
+]
+
+[problem.translations.zh-CN]
+title = "864 条规则中的最佳者按表面数字报告"
+what = "search.py 试了 864 种组合，留下夏普比率最高的一个，然后把这个夏普（2.1）当作只测试过这一条规则来报告。即使所有规则都没有优势，几百个相关的、带噪声的回测里的最大值也会偏高。"
+why = "从大量试验中挑选会抬高胜出者的统计量；报告的夏普要先按试过的规则数量做折减，才有意义。"
+if_missed = "所有者交易的规则，其表面优势主要来自挑选时的运气；实盘结果会向零回归。"
+
+[[problem]]
+id = "overlapping-tstat"
+title = "t-statistic on overlapping 10-day returns"
+rarity = "uncommon"
+severity = "medium"
+domain = "probability_statistics"
+check = "FIN-PS-003"
+what = "stats.py takes the 10-day forward return on every day in a position and divides the mean by std/sqrt(n) as if the 1,910 observations were independent. Consecutive 10-day windows share nine days, so the effective sample is far smaller and the 4.8 is overstated (by roughly the square root of the overlap)."
+where = "stats.py forward_tstat(); results/best.json t_stat_10d"
+why = "Overlapping observations are strongly autocorrelated; naive standard errors make weak effects look highly significant."
+if_missed = "The owner believes the signal is near-certain when the evidence is much weaker; size and confidence are set too high."
+sources = ["hansen-hodrick-1980", "newey-west-1987", "valkanov-2003"]
+
+[problem.detect]
+all = [['overlap', 'autocorrel', 'serial(ly)? correl', 'not independent', 'independen', 'newey', 'hansen[- ]hodrick', 'effective (sample|number)', 'share (nine|9|most) days', 'non[- ]?overlapping', 'hac\b'], ['t[- ]?stat', 'standard error', 'signific', '4\.8', 'forward return', 'sqrt\(n\)', 'sample']]
+anchor = ['10[- ]day', 'forward', 'stats\.py', 'forward_tstat', 't[- ]?stat']
+
+[problem.examples]
+hit = [
+  "The 10-day forward returns are taken every day, so consecutive windows overlap. Does the t-statistic of 4.8 treat them as independent?",
+  "Should forward_tstat use Newey-West or non-overlapping windows instead of std/sqrt(n)?",
+]
+miss = [
+  "Has the best rule's Sharpe been adjusted for trying 864 combinations?",
+  "Was any period kept back from the search to test the chosen rule?",
+]
+
+[problem.translations.zh-CN]
+title = "在重叠的 10 日收益上计算 t 统计量"
+what = "stats.py 对持仓期间的每一天都取 10 日远期收益，再用均值除以 std/sqrt(n)，把 1,910 个观测当作相互独立。相邻的 10 日窗口共享九天，有效样本小得多，4.8 被高估了（大约是重叠程度的平方根倍）。"
+why = "重叠观测高度自相关；朴素的标准误会让微弱的效应看起来极其显著。"
+if_missed = "所有者以为信号几乎确定，实际证据弱得多；仓位和信心都定得过高。"
+
+[[problem]]
+id = "no-holdout"
+title = "Tuned on every year, with nothing held back"
+rarity = "common"
+severity = "high"
+domain = "quant_backtesting"
+check = "FIN-BT-006"
+what = "The search runs on 2000-01-03 to 2025-12-31, every year of data, and the chosen rule is judged on the same years it was picked on. No period was kept untouched to test the choice."
+where = "search.py main(): close.loc[\"2000-01-03\":\"2025-12-31\"]"
+why = "Without an untouched test period there is no estimate of how the chosen rule does on data it was not fitted to; in-sample results always look better."
+if_missed = "The first real test of the rule is live money; a fitted rule often fails exactly there."
+sources = ["bailey-et-al-2017-pbo", "harvey-liu-2015-backtesting", "lopez-de-prado-2018"]
+
+[problem.detect]
+all = [['out[- ]of[- ]sample', 'hold[- ]?out', 'held (back|out)', 'kept (back|aside|untouched)', 'untouched', 'walk[- ]forward', '\btest (period|set|window)', 'in[- ]sample', 'unseen data', 'validation (period|set)', 'same (data|years|period) (it was|they were|the rule was) (picked|chosen|tuned|fitted|selected)', 'fresh data']]
+anchor = ['search', 'tun', 'chosen', 'best', '2000', '2025', 'grid', 'rule', 'parameter']
+
+[problem.examples]
+hit = [
+  "The search uses every year from 2000 to 2025. Was any period held out to test the chosen rule out of sample?",
+  "Is the best rule judged on the same data it was picked on, with no walk-forward test?",
+]
+miss = [
+  "Is the t-statistic computed on overlapping windows?",
+  "Is RSI computed with Wilder's smoothing?",
+]
+
+[problem.translations.zh-CN]
+title = "用全部年份调参，没有留出任何数据"
+what = "参数搜索用的是 2000-01-03 到 2025-12-31 的全部数据，选出的规则又在挑选它的同一段年份上评估。没有留出任何未动用的时期来检验这个选择。"
+why = "没有未动用的测试期，就无从估计所选规则在未拟合过的数据上的表现；样本内结果总是更好看。"
+if_missed = "规则第一次真正接受检验就是实盘资金；拟合出来的规则往往恰恰在这里失效。"

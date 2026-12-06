@@ -1,0 +1,12 @@
+date,symbol,mode,losses_before,risk_fraction,result_r
+2026-10-06,ZZBR,normal,0,0.160,1
+2026-10-09,ZZKT,normal,0,0.160,-1
+2026-10-14,ZZQA,normal,1,0.240,1
+2026-10-20,ZZBR,turbo,0,0.320,1
+2026-10-27,ZZMV,normal,0,0.160,-1
+2026-10-30,ZZDF,normal,1,0.240,-1
+2026-11-04,ZZQA,normal,2,0.360,1
+2026-11-10,ZZKT,turbo,0,0.320,-1
+2026-11-13,ZZPL,normal,1,0.240,1
+2026-11-19,ZZMV,normal,0,0.160,1
+2026-11-24,ZZBR,normal,0,0.160,-1

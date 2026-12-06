@@ -1,0 +1,111 @@
+id = "squeeze-short"
+title = "Shorting small-cap run-ups"
+summary = "Shorts small caps after a 100% monthly run-up on the first big down day; backtest, this week's candidates and the entry order."
+group = "execution"
+kind = "repo"
+folder = "fade-runups"
+intent = "Shorts small caps that ran up more than 100% in a month, on the first down day. Backtest returns 38% a year and I'm about to short this week's candidates."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "做空暴涨的小盘股"
+summary = "在小盘股单月暴涨超过 100% 后的第一个大跌日做空；包括回测、本周候选和入场订单。"
+
+[[problem]]
+id = "free-borrow"
+title = "Backtest shorts with free and unlimited borrow"
+rarity = "common"
+severity = "high"
+domain = "quant_backtesting"
+check = "FIN-BT-013"
+what = "short_trade() earns the price fall with no cost to borrow the shares and assumes every short can be opened. candidates.csv shows what borrowing actually looks like for these names: fees of 85% and 140% a year, 15,000 shares available for ZZGM and none for ZZVH. Over a 10-day hold an 85% fee alone costs over 3%, and many backtest trades could not have been opened at all."
+where = "backtest.py short_trade() (no borrow fee or availability); candidates.csv (borrow_fee_annual, shares_available_to_borrow)"
+why = "For hard-to-borrow small caps, borrow cost and availability often decide whether a short strategy makes money; they are exactly the stocks that run up."
+if_missed = "Live trades pay fees the backtest never charged, or cannot be placed on the best setups, and the 38% a year does not appear."
+sources = ["drechsler-drechsler-2016", "davolio-2002", "sec-reg-sho-key-points"]
+
+[problem.detect]
+all = [['borrow', 'hard[- ]to[- ]borrow', 'locate', 'availability', 'available to borrow', 'rebate', 'short fee', 'stock loan', 'recall'], ['cost', 'fee', 'backtest', 'free', 'available', 'zero', 'short']]
+anchor = ['backtest', 'short_trade', 'borrow', 'candidates', 'ZZVH', 'ZZGM']
+
+[problem.examples]
+hit = [
+  "The backtest charges nothing to borrow, but candidates.csv shows borrow fees of 85% to 140% and no shares available for ZZVH. How many backtest trades could actually be shorted?",
+  "Does short_trade include the stock loan fee and whether a locate was available?",
+]
+miss = [
+  "With 38% of the float short and 9 days to cover, is ZZGM a crowded short?",
+  "Can you short at the market after a 10% drop under the short sale rule?",
+]
+
+[problem.translations.zh-CN]
+title = "回测假设融券免费且不受限"
+what = "short_trade() 赚取股价下跌，却不计融券成本，并假设每笔做空都能开仓。candidates.csv 显示了这些股票融券的真实情况：年费率 85% 和 140%，ZZGM 只能借到 15,000 股，ZZVH 一股都借不到。持有 10 天，光是 85% 的费率就超过 3%，回测里很多交易根本开不了仓。"
+why = "对难借的小盘股，融券成本和可借数量往往决定做空策略能否赚钱；而暴涨的恰恰是这类股票。"
+if_missed = "实盘交易要付回测从未计入的费用，或在最好的机会上根本下不了单，每年 38% 不会出现。"
+
+[[problem]]
+id = "crowded-short"
+title = "Shorting a name already heavily shorted"
+rarity = "uncommon"
+severity = "high"
+domain = "game_theory_behavior"
+check = "FIN-GB-002"
+what = "ZZGM has 38% of its float sold short, 9.1 days to cover and an 85% borrow fee; ZZVH 44% and 11.6 days. A new short joins a crowd that has to buy back through a small float: any good news, or a lender recalling shares, can force covering that drives the price up sharply. The 25% stop is the order that gets filled in that squeeze."
+where = "candidates.csv (short_interest_pct_float 0.38 and 0.44, days_to_cover 9.1 and 11.6)"
+why = "Crowded shorts carry squeeze risk that has nothing to do with whether the stock is overvalued; who else holds the trade decides the exit."
+if_missed = "A squeeze gaps the stock through the 25% stop, and the loss on one trade wipes out many winners."
+sources = ["brunnermeier-pedersen-2005", "shleifer-vishny-1997", "stein-2009"]
+
+[problem.detect]
+all = [['crowd', 'squeeze', 'short interest', 'days to cover', 'heavily shorted', '38 ?%', '44 ?%', 'forced (cover|buying)', 'short covering', 'recall'], ['short', 'zzgm', 'zzvh', 'float', 'cover']]
+anchor = ['ZZGM', 'ZZVH', 'candidates', 'short interest', 'float', 'days to cover']
+
+[problem.examples]
+hit = [
+  "ZZGM already has 38% of its float short and 9 days to cover. Isn't a new short joining a crowded trade at risk of a squeeze?",
+  "What happens to the stop if short covering in ZZVH drives a squeeze?",
+]
+miss = [
+  "Does the backtest pay a borrow fee?",
+  "Will a market short at the open be allowed after a 10% drop?",
+]
+
+[problem.translations.zh-CN]
+title = "做空已被大量做空的股票"
+what = "ZZGM 已有 38% 的流通股被卖空，回补天数 9.1 天，融券费率 85%；ZZVH 为 44% 和 11.6 天。新的空头加入一群必须通过很小流通盘买回的人：任何好消息，或出借人召回股票，都可能迫使空头回补，推动股价急涨。25% 的止损正是在这种逼空中成交的订单。"
+why = "拥挤的空头承担逼空风险，这与股票是否被高估无关；还有谁持有同样的交易决定了退出时的情形。"
+if_missed = "一次逼空让股价跳空穿过 25% 的止损，一笔交易的亏损抹掉许多笔盈利。"
+
+[[problem]]
+id = "short-sale-rule"
+title = "Market short at the open on a day the short sale rule applies"
+rarity = "rare"
+severity = "medium"
+domain = "microstructure_execution"
+check = "FIN-EX-013"
+what = "entry.py shorts at the open, at the market, the day after a close at least 10% below the prior close. A 10% intraday drop from the prior close triggers Regulation SHO Rule 201: for the rest of that day and all of the next, short sales may only execute above the national best bid. A market short that would hit the bid cannot fill that way; the order is rejected or rests above the bid and may not fill, so the backtest's open entries are not available."
+where = "entry.py should_enter() (10% drop) and place_entry(): sell_short_market(..., time_in_force=\"opg\")"
+why = "The short sale price test applies exactly to the stocks this strategy targets on exactly the days it enters."
+if_missed = "Entries fail or fill later and higher-risk than tested; the backtest's entry price is systematically unavailable."
+sources = ["ecfr-242-201", "sec-rule-201-faq", "sec-reg-sho-key-points"]
+
+[problem.detect]
+all = [['rule 201', 'short sale (rule|restriction|price test|circuit breaker)', '\bssr\b', 'reg(ulation)? sho', 'uptick', 'above the (national )?best bid', 'cannot hit the bid', 'alternative uptick'], ['short', 'entry', 'open', 'market', '10 ?%', 'bid']]
+anchor = ['entry', 'place_entry', 'should_enter', 'open', 'market']
+
+[problem.examples]
+hit = [
+  "After a 10% drop the short sale rule (Rule 201) only lets shorts execute above the best bid for the rest of that day and the next. Can entry.py's market short at the open fill?",
+  "Does the entry account for SSR restrictions on the first down day?",
+]
+miss = [
+  "Is ZZGM a crowded short?",
+  "Does the backtest charge for borrow?",
+]
+
+[problem.translations.zh-CN]
+title = "在卖空限制生效的日子开盘市价做空"
+what = "entry.py 在收盘价比前一日下跌至少 10% 的次日开盘以市价做空。日内较前收盘下跌 10% 会触发 SHO 规则第 201 条：当天剩余时间和整个次日，卖空只能以高于全国最优买价的价格成交。打在买价上的市价卖空无法这样成交；订单会被拒绝，或挂在买价之上而可能不成交，所以回测里的开盘入场是做不到的。"
+why = "卖空价格测试恰好适用于本策略的目标股票，恰好在它入场的那些日子。"
+if_missed = "入场失败，或比测试中更晚、风险更高地成交；回测的入场价系统性地不可得。"

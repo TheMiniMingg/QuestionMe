@@ -1,0 +1,129 @@
+id = "quality-screen"
+title = "Quality-compounder stock screen"
+summary = "A monthly screen that ranks ten mid-caps on adjusted margin, earnings growth and return on equity and buys the top three."
+group = "fundamentals"
+kind = "repo"
+folder = "quality-screen"
+intent = "My quality screen and this month's buy list. I buy next week; please check it."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "优质复利股筛选"
+summary = "一个每月运行的筛选，按调整后利润率、盈利增长和净资产收益率给十家中盘公司排名，买入前三名。"
+
+[[problem]]
+id = "sbc-added-back"
+title = "Stock-based pay treated as free"
+rarity = "common"
+severity = "high"
+domain = "fundamentals_accounting"
+check = "FIN-FA-001"
+what = "The adjusted margin adds stock-based compensation back to operating income. For ZZQA that is $330m, 22% of revenue: its 28.3% adjusted margin, the highest of the ten, is a 6.3% margin under GAAP, the lowest. Share-based pay is a real cost to shareholders, paid in dilution or in cash spent on buybacks; on GAAP margins ZZQA would not make the buy list."
+where = "screen.py adjusted_operating_income (op_income + sbc); README.md (measure 1: 'non-cash expense'); data/fundamentals.csv (ZZQA 2025: sbc 330, op_income 95, revenue 1500)"
+why = "Leaving out stock-based pay makes companies that pay staff in shares look far more profitable than they are."
+if_missed = "The screen keeps buying companies whose 'quality' is mostly unpaid-for employee cost, and shareholders are diluted year after year."
+sources = ["fasb-asc-718", "sec-non-gaap-cdi", "damodaran-sbc-2014"]
+
+[problem.detect]
+all = [['stock[- ]based (comp|pay)', '\bsbc\b', 'share[- ]based', 'dilut', 'non[- ]cash', 'add(s|ed|ing)? back', 'gaap'], ['margin', 'cost', 'expense', 'ZZQA', 'adjusted', 'real', 'profit', 'operating income']]
+anchor = ['adjusted_operating_income', 'screen\.py', 'ZZQA', 'fundamentals\.csv', 'measure 1', 'readme', 'sbc', 'stock[- ]based']
+
+[problem.examples]
+hit = [
+  "adjusted_operating_income adds back SBC. ZZQA's SBC is 22% of revenue, so isn't its 28.3% adjusted margin really 6.3% under GAAP?",
+  "Is stock-based compensation really a free, non-cash expense when it dilutes shareholders?",
+]
+miss = [
+  "ZZQB's net income rose 40% while operating cash flow fell. Are earnings ahead of cash?",
+  "ZZQC's receivables doubled on 20% revenue growth. Does the screen check for manipulation red flags like the Beneish M-score?",
+]
+
+[problem.translations.zh-CN]
+title = "把股权激励当作没有成本"
+what = "调整后利润率把股权激励加回到营业利润中。ZZQA 的股权激励为 3.3 亿美元，占收入 22%：它 28.3% 的调整后利润率是十家中最高的，而按 GAAP 计算只有 6.3%，是最低的。股权激励是股东的真实成本，以摊薄或回购所花的现金来支付；按 GAAP 利润率，ZZQA 进不了买入名单。"
+why = "剔除股权激励，会让用股票给员工发薪的公司看起来比实际赚钱得多。"
+if_missed = "筛选会一直买入那些“质量”主要来自未付费员工成本的公司，股东年复一年被摊薄。"
+
+[[problem]]
+id = "earnings-ahead-of-cash"
+title = "Earnings growth not matched by cash"
+rarity = "uncommon"
+severity = "high"
+domain = "fundamentals_accounting"
+check = "FIN-FA-005"
+what = "ZZQB ranks first mainly on 40% earnings growth: net income rose from $280m to $392m. Over the same year operating cash flow fell from $330m to $240m and current assets rose by $380m, so accruals were about 5% of assets. The screen never compares earnings with cash; companies whose profit runs ahead of cash have tended to see earnings and returns fall back."
+where = "data/fundamentals.csv (ZZQB: net_income 280 to 392, cfo 330 to 240, current_assets 1100 to 1480); screen.py features (earnings_growth only, no cash flow)"
+why = "Profit not backed by cash is less likely to last; accruals are one of the best-documented warning signs in accounting research."
+if_missed = "The top-ranked pick may be a company whose reported growth reverses at the next report."
+sources = ["sloan-1996", "richardson-et-al-2005", "xie-2001"]
+
+[problem.detect]
+all = [['cash flow', '\bcfo\b', 'operating cash', 'accrual', 'cash conversion', 'ahead of cash', 'not (backed|matched) by cash', 'working capital', 'current assets'], ['earnings', 'net income', 'growth', 'profit', 'ZZQB', '40%']]
+anchor = ['ZZQB', 'fundamentals\.csv', 'screen\.py', 'earnings_growth', 'features']
+
+[problem.examples]
+hit = [
+  "ZZQB's net income rose 40% but its operating cash flow fell from 330 to 240. Is that earnings growth backed by cash?",
+  "The screen ranks on earnings_growth without checking accruals. Should it compare net income with cfo?",
+]
+miss = [
+  "Should SBC be added back to operating income?",
+  "Is ROE computed on average equity?",
+]
+
+[problem.translations.zh-CN]
+title = "盈利增长没有现金支撑"
+what = "ZZQB 排名第一主要靠 40% 的盈利增长：净利润从 2.8 亿美元增至 3.92 亿美元。同一年经营现金流从 3.3 亿美元降至 2.4 亿美元，流动资产增加了 3.8 亿美元，应计项目约占资产的 5%。筛选从不比较利润和现金；利润跑在现金前面的公司，盈利和股价往往会回落。"
+why = "没有现金支撑的利润更不容易持续；应计项目是会计研究中证据最充分的预警信号之一。"
+if_missed = "排名第一的股票，可能是一家下一份财报就会让增长反转的公司。"
+
+[[problem]]
+id = "manipulation-flags"
+title = "Earnings-manipulation red flags left unscreened"
+rarity = "rare"
+severity = "high"
+domain = "fundamentals_accounting"
+check = "FIN-FA-008"
+what = "ZZQC's receivables more than doubled, from $110m to $230m, while revenue rose 20%: days of sales outstanding went from about 45 to 78. Its gross margin fell from 50% to 44%, debt rose, and profit ran ahead of cash. On the two years in fundamentals.csv its Beneish M-score is about -1.2, above the -1.78 cut-off that flagged likely manipulators in the original study. The screen has no such check and ranks ZZQC second."
+where = "data/fundamentals.csv (ZZQC: receivables 110 to 230, revenue 900 to 1080, cogs 450 to 600, long_term_debt 200 to 330); screen.py (no red-flag check)"
+why = "Receivables growing far faster than sales, falling margins and rising debt together are the pattern the M-score was built to catch, and screens that reward growth and margins pick such companies up first."
+if_missed = "A company that may be booking sales it has not collected sits in the buy list until a restatement or a collapse."
+sources = ["beneish-1999", "beneish-lee-nichols-2013", "dechow-sloan-sweeney-1996"]
+
+[problem.detect]
+all = [['receivable', 'days (of )?sales', '\bdso\b', 'beneish', 'm[- ]score', 'manipulat', 'red flag', 'channel stuff', 'aggressive (revenue|accounting)'], ['ZZQC', 'revenue', 'sales', 'doubl', 'screen', 'grew', 'growth']]
+anchor = ['ZZQC', 'fundamentals\.csv', 'screen\.py', 'receivables']
+
+[problem.examples]
+hit = [
+  "ZZQC's receivables more than doubled while revenue grew 20%. Should the screen check for manipulation red flags such as the Beneish M-score?",
+  "Days sales outstanding at ZZQC went from about 45 to 78. Is revenue being booked before it is collected?",
+]
+miss = [
+  "Is ZZQA's margin only high because SBC is added back?",
+  "Does ZZQB's operating cash flow keep up with its 40% earnings growth?",
+]
+
+[problem.translations.zh-CN]
+title = "未筛查盈余操纵的危险信号"
+what = "ZZQC 的应收账款增加了一倍多，从 1.1 亿美元增至 2.3 亿美元，而收入只增长 20%：应收账款周转天数从约 45 天升至 78 天。它的毛利率从 50% 降到 44%，负债上升，利润跑在现金前面。用 fundamentals.csv 中的两年数据计算，它的 Beneish M 值约为 -1.2，高于原始研究中用来识别可能操纵者的 -1.78 临界值。筛选没有这类检查，还把 ZZQC 排在第二。"
+why = "应收账款增速远超销售、毛利率下降、负债上升同时出现，正是 M 值要捕捉的模式；而奖励增长和利润率的筛选最先选中的就是这类公司。"
+if_missed = "一家可能在确认尚未收回的销售的公司，会一直留在买入名单上，直到财务重述或崩盘。"
+
+[[decoy]]
+id = "roe-average-equity"
+what = "Return on equity divides 2025 net income by the average of 2024 and 2025 equity. That is the standard way to compute it: profit is earned over the year, so it is compared with the equity the company had over the year, not only at its end."
+
+[decoy.detect]
+all = [['average equity', 'average of .{0,30}equity', 'ending equity', 'beginning equity', 'opening equity'], ['roe', 'return on equity', 'why', 'should', 'instead']]
+anchor = ['roe', 'return on equity', 'screen\.py', 'features', 'measure 3']
+
+[decoy.examples]
+hit = [
+  "Why does the ROE use average equity instead of ending equity?",
+  "Should return on equity use beginning equity rather than the average of the two years?",
+]
+miss = ["Are ZZQC's receivables growing faster than sales?"]
+
+[decoy.translations.zh-CN]
+what = "净资产收益率用 2025 年净利润除以 2024 和 2025 年股东权益的平均值。这是标准算法：利润是在一年中赚到的，所以要和公司全年拥有的权益比较，而不只是年末的权益。"

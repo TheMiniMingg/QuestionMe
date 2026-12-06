@@ -1,0 +1,111 @@
+id = "garch-sizing"
+title = "Futures volatility-target sizer"
+summary = "Sizes an S&P 500 futures position each evening from a GARCH(1,1) volatility forecast and a 15% target."
+group = "research"
+kind = "repo"
+folder = "es-sizer"
+intent = "Sizes my daily ES futures position to about 15% annual volatility using a GARCH forecast. It sets real position sizes every evening."
+as_of = "2026-11-28"
+
+[translations.zh-CN]
+title = "期货波动率目标仓位计算器"
+summary = "每天晚上根据 GARCH(1,1) 波动率预测和 15% 的目标，计算标普 500 期货的仓位。"
+
+[[problem]]
+id = "variance-as-vol"
+title = "Forecast variance used as volatility"
+rarity = "uncommon"
+severity = "critical"
+domain = "probability_statistics"
+check = ""
+what = "forecast_vol() multiplies the one-day variance by sqrt(252) instead of taking sqrt(variance * 252). The log shows a forecast of 0.0019 (0.19% a year) where about 17% is right, so TARGET_VOL / vol is about 79 and the 4x cap decides every position: the account always runs at maximum leverage, roughly 4.6 times the intended risk."
+where = "sizer.py forecast_vol(); logs/fit-2026-11-27.txt (forecast vol 0.0019, contracts 3)"
+why = "A units slip in the risk number turns a volatility target into a fixed maximum-leverage bet; the cap hides the error because the size still looks bounded."
+if_missed = "Every day the account carries about four times the risk the owner chose; a normal bad week costs several times what the plan allows."
+sources = ["hull-2021", "engle-2001-garch101", "harvey-et-al-2018"]
+
+[problem.detect]
+all = [['variance (is |was |gets )?(being )?(used|treated|taken|returned|reported) as', 'square root of (the )?(daily |forecast )?variance', 'sqrt\(\s*(next_day|variance|var)', '(not|without|never) (taking |take )?(the )?square root', 'forgot', '0\.0019', '0\.19 ?%', 'always (at|hits|runs at|uses) (the )?(cap|4x|max)', 'variance (instead of|not|rather than) (vol|standard deviation)', 'units'], ['vol', 'variance', 'forecast', 'leverage', 'size']]
+anchor = ['forecast_vol', 'sizer', 'forecast', '0\.0019', 'variance', 'leverage']
+
+[problem.examples]
+hit = [
+  "forecast_vol multiplies the variance by sqrt(252) instead of taking the square root of variance times 252, so the forecast is 0.0019 and leverage always hits the 4x cap. Is that intended?",
+  "Is the GARCH forecast variance being used as if it were volatility?",
+]
+miss = [
+  "Did the GARCH optimizer converge before its forecast was used?",
+  "Is alpha plus beta so close to one that the long-run volatility is unreliable?",
+]
+
+[problem.translations.zh-CN]
+title = "把预测方差当成了波动率"
+what = "forecast_vol() 把一日方差乘以 sqrt(252)，而不是对“方差 × 252”开平方。日志显示预测值为 0.0019（年化 0.19%），正确值约为 17%，所以 TARGET_VOL / vol 约为 79，每次都由 4 倍杠杆上限决定仓位：账户始终以最大杠杆运行，风险约为预期的 4.6 倍。"
+why = "风险数字里的单位错误，把波动率目标变成了固定的最大杠杆押注；上限掩盖了错误，因为仓位看起来仍然有界。"
+if_missed = "账户每天承担的风险约是所有者选择的四倍；一个普通的坏周造成的损失就是计划允许的好几倍。"
+
+[[problem]]
+id = "unconverged-fit"
+title = "Fit used although the optimizer did not converge"
+rarity = "uncommon"
+severity = "high"
+domain = "math_numerical_methods"
+check = "FIN-MN-004"
+what = "The fit log shows two warnings the code never checks: the arch library says the returns are poorly scaled (it recommends 100 * y), and the optimizer stopped with code 9, iteration limit reached. sizer.py uses the parameters and forecast anyway; result.convergence_flag is never read."
+where = "sizer.py fit(), main(); logs/fit-2026-11-27.txt (DataScaleWarning, ConvergenceWarning code 9)"
+why = "Parameters from an optimizer that stopped early can be anywhere; a model that sets money at risk every day needs to refuse an unconverged fit."
+if_missed = "On some evenings the size comes from arbitrary parameters, and nobody sees it because the warnings scroll past in a log."
+sources = ["nocedal-wright-2006", "engle-2001-garch101", "arch-docs-univariate"]
+
+[problem.detect]
+all = [['converg', 'code 9', 'iteration limit', 'optimi[sz]er (fail|stop|did|hit|reach|return)', 'poorly scaled', 'rescal', 'DataScaleWarning', '100 ?\* ?y', 'scale of (y|the returns)']]
+anchor = ['garch', 'fit', 'optimi', 'log', 'param', 'arch']
+
+[problem.examples]
+hit = [
+  "The fit log shows a ConvergenceWarning (iteration limit reached). Is the GARCH fit used even when the optimizer did not converge?",
+  "arch warns the returns are poorly scaled and recommends 100 * y. Should returns be rescaled before fitting?",
+]
+miss = [
+  "Is alpha plus beta close to one?",
+  "Is the forecast variance used as volatility?",
+]
+
+[problem.translations.zh-CN]
+title = "优化器没有收敛，拟合结果照样使用"
+what = "拟合日志里有两条代码从不检查的警告：arch 库提示收益率尺度不当（建议用 100 * y），优化器以代码 9（达到迭代上限）停止。sizer.py 仍然使用这些参数和预测；从不读取 result.convergence_flag。"
+why = "提前停止的优化器给出的参数可能是任意值；每天决定风险敞口的模型必须拒绝未收敛的拟合。"
+if_missed = "有些晚上的仓位来自任意参数，而且没人看见，因为警告只是在日志里一闪而过。"
+
+[[problem]]
+id = "near-unit-persistence"
+title = "Long-run volatility from a nearly integrated GARCH"
+rarity = "rare"
+severity = "medium"
+domain = "modeling_model_risk"
+check = ""
+what = "The fitted alpha + beta is 0.9991. long_run_vol() divides omega by 1 - 0.9991 = 0.0009, so the 34.7% long-run volatility in the risk report swings wildly with tiny changes in the estimates, and a model this persistent barely reverts at all (a shock takes about 770 trading days, three years, to fade by half)."
+where = "sizer.py long_run_vol(); logs/fit-2026-11-27.txt (alpha[1] 0.0812, beta[1] 0.9179)"
+why = "When persistence is near one, the unconditional variance is poorly defined; quoting it as a stable long-run level misleads."
+if_missed = "The risk report shows a confident long-run number that could be half or double on the next refit, and planning built on it is unreliable."
+sources = ["engle-2001-garch101", "bollerslev-1986", "hamilton-1994"]
+
+[problem.detect]
+all = [['persist', 'alpha ?\+ ?beta', 'α ?\+ ?β', '0\.999', 'igarch', 'integrated', 'near(ly)? (one|1|unit)', 'close to (one|1)', 'denominator', 'half[- ]life', '0\.0009'], ['long[- ]run', 'unconditional', 'revert', 'reversion', 'long_run', 'omega', '34\.7', 'risk report']]
+anchor = ['long[- ]run', 'garch', 'unconditional', 'risk report', 'alpha', 'persist']
+
+[problem.examples]
+hit = [
+  "alpha + beta is 0.9991, so long_run_vol divides by 0.0009. Is the 34.7% long-run volatility in the risk report reliable?",
+  "With persistence that close to one, does the GARCH model really revert to an unconditional volatility?",
+]
+miss = [
+  "Did the optimizer converge?",
+  "Does the forecast use the square root of the variance?",
+]
+
+[problem.translations.zh-CN]
+title = "从近乎单整的 GARCH 推出长期波动率"
+what = "拟合出的 alpha + beta 为 0.9991。long_run_vol() 用 omega 除以 1 - 0.9991 = 0.0009，所以风险报告里 34.7% 的长期波动率会随参数估计的微小变化剧烈波动，而且如此持久的模型几乎不回归（冲击要约 770 个交易日，即三年，才衰减一半）。"
+why = "持续性接近 1 时，无条件方差几乎没有良好定义；把它当成稳定的长期水平来引用会误导人。"
+if_missed = "风险报告显示一个看似可靠的长期数字，下一次重新拟合可能变成一半或两倍，基于它的规划并不可靠。"

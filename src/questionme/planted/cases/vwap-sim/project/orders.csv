@@ -1,0 +1,5 @@
+symbol,side,shares,price,adv_shares,avg_spread_bps
+ZZTK,buy,180000,8.40,400000,38
+ZZWN,sell,52000,23.10,610000,21
+ZZBF,buy,27000,41.75,880000,14
+ZZLX,sell,95000,12.05,230000,52

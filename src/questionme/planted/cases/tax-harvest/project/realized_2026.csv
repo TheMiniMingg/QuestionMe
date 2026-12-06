@@ -1,0 +1,17 @@
+opened,closed,account,instrument,type,quantity,proceeds_usd,cost_usd,gain_usd,holding
+2025-08-12,2026-01-20,brokerage,ZZKA,stock,200,26296.00,22196.00,4100.00,short
+2023-11-14,2026-02-11,brokerage,ZZDL,stock,350,61065.00,52465.00,8600.00,long
+2026-01-12,2026-02-19,brokerage,ZZIX call,option,15,24280.00,10080.00,14200.00,short
+2026-02-24,2026-03-12,brokerage,ZZIX put,option,20,8000.00,11100.00,-3100.00,short
+2026-01-07,2026-03-18,brokerage,ZZMB,stock,500,70115.00,63215.00,6900.00,short
+2026-03-18,2026-04-20,brokerage,ZZIX call,option,10,16030.00,6230.00,9800.00,short
+2026-02-24,2026-05-12,brokerage,ZZQT,stock,300,37714.00,40014.00,-2300.00,short
+2026-04-23,2026-05-15,brokerage,ZZIX call,option,25,22500.00,10800.00,11700.00,short
+2024-06-04,2026-06-23,brokerage,ZZGN,stock,150,11565.50,5065.50,6500.00,long
+2026-06-01,2026-07-06,brokerage,ZZIX put,option,15,8575.00,11175.00,-2600.00,short
+2026-07-10,2026-07-27,brokerage,ZZIX call,option,25,16700.00,8300.00,8400.00,short
+2026-03-30,2026-08-05,brokerage,ZZRW,stock,400,70708.00,61008.00,9700.00,short
+2026-07-30,2026-08-10,brokerage,ZZIX call,option,15,24195.00,11295.00,12900.00,short
+2026-08-17,2026-09-08,brokerage,ZZIX put,option,20,7180.00,9080.00,-1900.00,short
+2026-09-14,2026-10-06,brokerage,ZZIX call,option,15,25530.00,12930.00,12600.00,short
+2026-05-19,2026-10-14,brokerage,ZZSE,stock,250,36547.50,31547.50,5000.00,short

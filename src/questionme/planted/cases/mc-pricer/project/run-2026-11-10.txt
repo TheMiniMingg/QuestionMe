@@ -1,0 +1,2 @@
+$ python pricer.py
+paths 16000  put value 0.0572  fair coupon 9.820% +/- 0.10%

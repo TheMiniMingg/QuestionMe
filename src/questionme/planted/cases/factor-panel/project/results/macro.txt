@@ -1,0 +1,1 @@
+slope 0.2581  t 57.3  R-squared 0.94
