@@ -31,9 +31,10 @@ from typing import Any
 
 from pydantic import Field
 
+from questionme.i18n import EN
 from questionme.packs.base import Pack
 from questionme.packs.triggers import ExpressionError
-from questionme.review import prompts
+from questionme.review import adhoc, prompts
 from questionme.review.base import ReviewContext, Verdict
 from questionme.review.llm import ModelClient, StepOutput
 from questionme.review.quality import numbers_with_units
@@ -569,8 +570,9 @@ class PackEvaluator:
         self.fact_evidence: dict[str, dict[str, str]] = {}
         """Hypothesis id -> fact name -> evidence id that established it."""
         self.model_written_facts: dict[str, set[str]] = {}
-        """Hypothesis id -> facts that came from a model-written calculation, so a finding
-        that rests on one says so (tested calculations are not labelled)."""
+        """Hypothesis id -> facts that came from a calculation the review's own code made, so
+        a finding that rests on one says they were computed ad hoc (tested calculations are
+        not labelled)."""
         self.unquoted_facts: dict[str, set[str]] = {}
         """Hypothesis id -> yes/no facts and zero counts the model read from evidence. No
         quote can show a "no" or a zero, only what was looked at, so a check that clears on
@@ -636,7 +638,9 @@ class PackEvaluator:
         model_written = set(self.model_written_facts.get(hypothesis.id, set()))
         unquoted = set(self.unquoted_facts.get(hypothesis.id, set()))
         self._facts_from_calcs(evidence, specs, facts, sources, model_written, unquoted)
-        await self._facts_from_model(ctx, hypothesis, evidence, specs, facts, sources, unquoted)
+        await self._facts_from_model(
+            ctx, hypothesis, evidence, specs, facts, sources, unquoted, model_written
+        )
         self.facts[hypothesis.id] = facts
         self.fact_evidence[hypothesis.id] = sources
         self.model_written_facts[hypothesis.id] = model_written
@@ -672,7 +676,7 @@ class PackEvaluator:
                 summary += f" (rests on the model's reading of the evidence: {shown})"
             from_code = sorted(n for n in model_written if n in facts)
             if from_code:
-                summary += f" (from a model-written calculation: {', '.join(from_code)})"
+                summary += adhoc.finding_note(from_code, EN)
             return Verdict(
                 hypothesis_id=hypothesis.id,
                 status=status,
@@ -756,6 +760,7 @@ class PackEvaluator:
         facts: dict[str, object],
         sources: dict[str, str],
         unquoted: set[str] | None = None,
+        model_written: set[str] | None = None,
     ) -> None:
         wanted = [
             s for n, s in specs.items() if s.source == "tool" and _missing_value(facts.get(n))
@@ -789,6 +794,8 @@ class PackEvaluator:
         self._extracted[hypothesis.id] = asked  # only once answered: a failed call may retry
         texts = {e.id: _flat(_evidence_text(e)) for e in verified}
         everything = " ".join(texts.values())
+        # A fact read from what the review's own code computed was computed ad hoc too.
+        ad_hoc = {e.id for e in verified if adhoc.is_ad_hoc(e)}
         for f in out.facts:
             spec = specs.get(f.name)
             if spec is None or spec.source != "tool" or f.evidence_id not in texts:
@@ -801,6 +808,7 @@ class PackEvaluator:
                     continue
                 facts[f.name] = len(quoted)
                 sources[f.name] = f.evidence_id
+                _mark_ad_hoc(model_written, f.name, f.evidence_id in ad_hoc)
                 if unquoted is not None:
                     unquoted.discard(f.name)  # each counted thing is quoted
                 continue
@@ -824,11 +832,22 @@ class PackEvaluator:
                     continue  # the number is not in the quote
             facts[f.name] = value
             sources[f.name] = f.evidence_id
+            _mark_ad_hoc(model_written, f.name, f.evidence_id in ad_hoc)
             if unquoted is not None:
                 if zero_count or isinstance(value, bool):
                     unquoted.add(f.name)
                 else:
                     unquoted.discard(f.name)
+
+
+def _mark_ad_hoc(model_written: set[str] | None, name: str, ad_hoc: bool) -> None:
+    """Record whether fact ``name`` now rests on a calculation the review's own code made."""
+    if model_written is None:
+        return
+    if ad_hoc:
+        model_written.add(name)
+    else:
+        model_written.discard(name)
 
 
 _QUOTE_MARKS = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'"})

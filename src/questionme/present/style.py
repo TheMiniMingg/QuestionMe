@@ -7,6 +7,7 @@ a text label, so it never relies on colour alone.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -74,6 +75,55 @@ def base_axes(ax: Axes) -> None:
 
 def title(fig: Any, text: str) -> None:
     fig.suptitle(text, x=0.01, ha="left", fontsize=12, color=TEXT, fontweight="bold")
+
+
+#: Point size of a caption, and the height (inches) each of its lines adds to a picture.
+CAPTION_SIZE = 9
+CAPTION_LINE = 0.18
+#: A caption's narrowest line, in columns (a Chinese character takes two).
+_CAPTION_MIN_COLUMNS = 24
+_CAPTION_TOKENS = re.compile(
+    r"[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]+|\s+"
+)
+
+
+def caption_lines(text: str, width_in: float) -> list[str]:
+    """``text`` broken into lines that fit a picture ``width_in`` inches wide at the caption
+    size: at spaces, or between any two Chinese characters, so a narrow picture (a table of
+    one column) never cuts its caption off."""
+    from questionme.i18n import width
+
+    # A Latin letter is about 0.55 em wide; a Chinese character a full em (two columns).
+    columns = max(_CAPTION_MIN_COLUMNS, int(width_in * 72 / (CAPTION_SIZE * 0.55)))
+    lines: list[str] = []
+    line = ""
+    for token in _CAPTION_TOKENS.findall(text):
+        if token.isspace():
+            if line:
+                line += " "
+            continue
+        if line and width(line + token) > columns:
+            lines.append(line.rstrip())
+            line = token
+        else:
+            line += token
+    if line.strip():
+        lines.append(line.rstrip())
+    return lines
+
+
+def caption(fig: Any, lines: list[str]) -> None:
+    """A note under the picture, such as the "computed ad hoc" label, already broken into
+    lines by :func:`caption_lines` (and the picture made taller for them)."""
+    fig.supxlabel(
+        "\n".join(lines),
+        x=0.01,
+        ha="left",
+        fontsize=CAPTION_SIZE,
+        color=TEXT_2,
+        fontstyle="italic",
+        linespacing=1.3,
+    )
 
 
 def short(text: str, limit: int) -> str:

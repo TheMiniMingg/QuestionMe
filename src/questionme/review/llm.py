@@ -42,7 +42,7 @@ from questionme.schemas import BudgetUsage, CostRecord, QuestionProvenance, cont
 from questionme.store import Store
 
 #: Bumped when any review prompt changes meaningfully; stored on questions as prompt_id.
-PROMPT_VERSION = "w6.9"
+PROMPT_VERSION = "w6.10"
 
 
 class StepOutput(BaseModel):

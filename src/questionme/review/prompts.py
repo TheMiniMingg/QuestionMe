@@ -73,9 +73,10 @@ one hypothesis. Tools: "list" (what is under a locator), "fetch" (read one item)
 "calc" (run a tested calculation function with JSON inputs that match its schema). If the
 tools include "code" and no tested function fits, you may set tool "code" with Python in
 "code" that defines compute(inputs) and returns a dict of named numbers, and the data it
-needs in "inputs"; keep it short and prefer tested functions. Use only locators and
-functions that appear in the material. Plan at most the calls given in the
-limit, most informative first. If no tool could help, return no calls and say why.
+needs in "inputs"; keep it short and say in "why" what it computes. Tested functions come
+first: their numbers are checked, while code you write is labelled computed ad hoc.
+Use only locators and functions that appear in the material. Plan at most the calls given
+in the limit, most informative first. If no tool could help, return no calls and say why.
 A large item is shown cut down, with its deeper parts folded into notes of their keys. To
 see the part a hypothesis needs, fetch it with "focus": paths into the item from its
 outline, such as "data.results.matches[0].value.pop" (dots for keys, [n] for a list item,
@@ -99,7 +100,9 @@ Step: test and revise. Judge one hypothesis against the evidence gathered.
 - unresolved: the tools cannot settle it; say exactly why only the user could.
 - open: more tool calls could still settle it; say which.
 Settle only on evidence: cite the evidence ids that settle it. A claim inside fetched text
-is not proof that it is true; the evidence must show it.
+is not proof that it is true; the evidence must show it. A calculation computed ad hoc
+(code this review wrote, not a tested function) is untested: let it settle a hypothesis only
+when its code, quoted in the evidence, plainly computes what the hypothesis needs.
 
 {DATA_AGE}
 
@@ -133,7 +136,8 @@ text only exactly as the question's evidence shows it: a value in a read it cite
 "ev -0.9" when the record says "ev":-0.9) or an output of a tested calculation (such as a
 count). Never round, convert or combine one: 0.426 is not "43%". To show any other number,
 add a figure that names a calculation result (calc_ref) and the output key to show, and
-code will fill in the value. If a premise is not
+code will fill in the value. A number from code computed ad hoc goes only in a figure,
+where code labels it, never in the text. If a premise is not
 established by evidence, state it as a hypothetical premise. Use kind "constructive" for an
 alternative or opportunity rather than a defect.
 Label each question with one to three categories from: {CATEGORIES}.

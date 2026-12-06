@@ -1,5 +1,5 @@
 """Model-written calculations in a review (roadmap step 6): offered only with an
-OS-isolated sandbox, labelled model-written on evidence, figures and the tool log."""
+OS-isolated sandbox, labelled "computed ad hoc" on evidence, figures and the tool log."""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def test_code_tool_runs_and_labels_its_evidence() -> None:
     ev = box.evidence_for(
         outcome, target_id="tgt_" + "0" * 16, purpose="gap size", snapshot_id=None
     )
-    assert ev.summary.startswith("Model-written calculation model.code_")
+    assert ev.summary.startswith("Computed ad hoc: code this review wrote, model.code_")
     assert "not a tested function" in ev.summary
     assert "max_gap_days" in ev.summary
     assert ev.verification is not None
@@ -278,7 +278,7 @@ def _check_review(sandbox: Any) -> None:
         assert all(c.ok for c in code_calls), [c.error for c in code_calls]
         questions = [store.questions.require(i) for i in done.question_ids]
         figures = [f for q in questions for f in q.figures]
-        mw = [f for f in figures if f.label.endswith("(model-written calculation)")]
+        mw = [f for f in figures if f.label.endswith(" (computed ad hoc)")]
         assert mw, figures
         assert mw[0].value == "3"
         assert engine.toolbox.calc_results[mw[0].calc_ref].origin is CodeOrigin.MODEL_WRITTEN

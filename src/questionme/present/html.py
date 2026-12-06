@@ -76,6 +76,7 @@ pre.desc { white-space: pre-wrap; font: 0.83rem/1.5 var(--mono);
   background: var(--chip); padding: 8px; border-radius: 6px; }
 .src { font-size: 0.8rem; color: var(--text2); margin-top: 6px;
   word-break: keep-all; overflow-wrap: anywhere; }
+.src.adhoc { font-style: italic; margin: 2px 0 6px; }
 .nw { white-space: nowrap; }
 .where { margin: 10px 0 4px; padding: 8px 10px; border-left: 3px solid var(--accent);
   background: var(--chip); border-radius: 0 8px 8px 0; }
@@ -107,6 +108,7 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
     sources = item_sep().join(
         f"{_e(s.title or s.ref)} <code>{_e(s.ref)}</code>"
         + (tr(" (quoted from a fetched source)") if s.untrusted else "")
+        + (_e(tr(" (computed ad hoc)")) if s.ad_hoc else "")
         for s in p.sources
     )
     if not sources and p.evidence_ids:
@@ -115,6 +117,8 @@ def visual_fragment(question: Question, *, expand: bool = False) -> str:
         )
     parts = [f'<div class="visual" data-format="{_e(p.format)}">']
     parts.append(f'<div class="vt">{_e(p.title)}</div>')
+    if p.ad_hoc:
+        parts.append(f'<div class="src adhoc">{_e(render.ad_hoc_caption())}</div>')
     if body:
         parts.append(body)
     if p.mark_note:

@@ -79,6 +79,8 @@ class WorkedSpec(SpecModel):
     source: str
     """Calculation function (or fetched locator) the example comes from."""
     calculated: bool
+    ad_hoc: bool = False
+    """The calculation is code the review wrote, not a tested function (computed ad hoc)."""
     inputs: list[Item]
     outputs: list[Item]
     grid: Grid | None = None
@@ -160,6 +162,7 @@ class WorkedExampleHandler(FormatHandler):
         spec = WorkedSpec(
             source=source.title or source.ref,
             calculated=calculated,
+            ad_hoc=source.ad_hoc,
             inputs=inputs,
             outputs=outputs,
             grid=grid,
@@ -204,7 +207,13 @@ class WorkedExampleHandler(FormatHandler):
     def describe(self, spec: Any) -> str:
         s: WorkedSpec = spec
         lines = [
-            tr("Worked example from the tested calculation {source}.", source=s.source)
+            tr(
+                "Worked example computed ad hoc by code this review wrote ({source}), not by a "
+                "tested calculation.",
+                source=s.source,
+            )
+            if s.ad_hoc
+            else tr("Worked example from the tested calculation {source}.", source=s.source)
             if s.calculated
             else tr("Worked example from {source}.", source=s.source)
         ]

@@ -531,8 +531,8 @@ def catalog(base: Path | None = None) -> list[Group]:
                     "bool",
                     N_("Let reviews write small calculations"),
                     N_(
-                        "Only when no tested function fits; they run isolated and are labelled "
-                        "model-written."
+                        "Only when no tested function fits; they run isolated and their numbers "
+                        "are labelled 'computed ad hoc'."
                     ),
                 ),
                 _s(

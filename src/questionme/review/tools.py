@@ -7,7 +7,8 @@ Components never touch a connector or the sandbox directly; they go through a
 * charges every call to the review's :class:`~questionme.review.budget.BudgetMeter`, except a
   repeat of a read it already made, which hands back the copy in hand (logged as reused);
 * runs tested calculation functions and, when the sandbox can run it under OS isolation,
-  short model-written calculations (roadmap step 6), labelled model-written everywhere;
+  short calculations the review writes itself (roadmap step 6), whose numbers are labelled
+  "computed ad hoc" everywhere (:mod:`questionme.review.adhoc`);
 * logs every call (:attr:`ToolBox.calls`) for the transparency view; and
 * turns results into :class:`~questionme.schemas.Evidence` whose verification cites the call
   that produced it, so a hypothesis can only be settled by something a tool actually did.
@@ -38,6 +39,7 @@ from questionme.connectors.base import (
 )
 from questionme.connectors.health import SourceDownError, classify_error, down_key
 from questionme.connectors.mcp_client import mcp_locator, parse_mcp_locator
+from questionme.review.adhoc import EVIDENCE_PREFIXES, SOURCE_SUFFIXES
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
 from questionme.sandbox.base import (
@@ -65,6 +67,9 @@ if TYPE_CHECKING:
     from questionme.connectors.snapshots import BlobStore
 
 log = logging.getLogger(__name__)
+
+#: How an evidence summary of a calculation the review's own code made begins.
+AD_HOC_PREFIX = EVIDENCE_PREFIXES[0]
 
 #: Entries of a listing the review log keeps, so a replay can list what the review listed.
 LISTED_KEPT = 200
@@ -125,7 +130,8 @@ class ToolKind(StrEnum):
     FETCH = "fetch"
     CALC = "calc"
     CODE = "code"
-    """A model-written calculation, run only in the OS-isolated sandbox."""
+    """A calculation the review wrote itself (computed ad hoc), run only in the OS-isolated
+    sandbox."""
 
 
 class ToolCall(QMModel):
@@ -308,7 +314,8 @@ class ToolBox:
                         "keys). May import math, statistics, numpy, "
                         "scipy, pandas and statsmodels; no files, network or other modules, "
                         "and no reading the clock (pass dates in inputs). Random draws are "
-                        "seeded. Runs isolated; results are labelled model-written."
+                        "seeded. Runs isolated; its numbers are untested and labelled "
+                        "computed ad hoc."
                     ),
                 )
             )
@@ -644,7 +651,8 @@ class ToolBox:
         try:
             if not self.model_code_enabled or self.sandbox is None:
                 raise PermissionError(
-                    "model-written calculations are off (they need the OS-isolated sandbox)"
+                    "calculations computed ad hoc are off (they need sandbox.model_code and "
+                    "the OS-isolated sandbox)"
                 )
             check = model_code_mod.check_code(code)
             if not check.ok:
@@ -733,12 +741,18 @@ class ToolBox:
             calc = outcome.calc
             written = call.kind is ToolKind.CODE
             what = (
-                f"Model-written calculation {call.function} (not a tested function)"
+                f"{AD_HOC_PREFIX} code this review wrote, {call.function}"
                 if written
                 else f"Calculation {call.function}"
             )
             if outcome.ok and calc is not None:
-                how = "sandboxed" if calc.sandboxed else "in-process tested function"
+                how = (
+                    "sandboxed, not a tested function"
+                    if written
+                    else "sandboxed"
+                    if calc.sandboxed
+                    else "in-process tested function"
+                )
                 summary = (
                     f"{what} ({how}) for: {purpose}. Inputs {_compact(calc.inputs)}; "
                     f"outputs {_compact(calc.outputs or {})}."
@@ -754,7 +768,8 @@ class ToolBox:
                     method=VerificationMethod.SANDBOX,
                     check_ref=calc.ref,
                     scope=(
-                        f"model-written code {call.function} (untested) on the inputs listed"
+                        f"code this review wrote, {call.function}, computed ad hoc (untested) "
+                        "on the inputs listed"
                         if written
                         else f"{call.function} on the inputs listed in this evidence"
                     ),
@@ -763,7 +778,7 @@ class ToolBox:
                     SourceRef(
                         kind=SourceKind.SANDBOX,
                         locator=calc.ref,
-                        title=f"{call.function} (model-written)" if written else call.function,
+                        title=f"{call.function}{SOURCE_SUFFIXES[0]}" if written else call.function,
                         untrusted=written,
                     )
                 )

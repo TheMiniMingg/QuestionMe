@@ -108,12 +108,23 @@ def test_every_named_choice_belongs_to_a_text_fact_of_some_finding() -> None:
     assert set(_VALUES) <= text_facts
 
 
-def test_a_model_written_calculation_is_named_in_chinese() -> None:
+@pytest.mark.parametrize(
+    "note",
+    [
+        " (computed ad hoc: n_outcomes, x)",
+        # How reviews before the "computed ad hoc" label wrote it: stored findings keep it.
+        " (from a model-written calculation: n_outcomes, x)",
+    ],
+)
+def test_facts_computed_ad_hoc_are_named_in_chinese(note: str) -> None:
+    from questionme.review.adhoc import finding_note
+
     check = next(c for c in CHECKS if c.id == "FIN-PS-002")
     summary = check.render_finding({"n_outcomes": 14, "interval_includes_breakeven": True})
-    out = translated_finding(summary + " (from a model-written calculation: n_outcomes, x)")
+    assert finding_note(["x", "n_outcomes"]) == " (computed ad hoc: n_outcomes, x)"
+    out = translated_finding(summary + note)
     assert out is not None
-    assert out.endswith("（来自模型编写的计算：n_outcomes、x）")
+    assert out.endswith("（临时计算：n_outcomes、x）")
 
 
 def test_text_that_is_not_a_pack_finding_is_left_alone() -> None:

@@ -78,8 +78,8 @@ def test_a_finding_that_rests_on_model_written_code_says_so() -> None:
     verdict = _settle(CodeOrigin.MODEL_WRITTEN)
     assert verdict.status is HypothesisStatus.SUPPORTED
     assert verdict.finding is not None
-    assert "model-written calculation: density_integral, min_density_ratio" in (
-        verdict.finding.summary
+    assert verdict.finding.summary.endswith(
+        " (computed ad hoc: density_integral, min_density_ratio)"
     )
 
 
@@ -87,4 +87,5 @@ def test_a_finding_from_a_tested_calculation_is_not_labelled() -> None:
     verdict = _settle(CodeOrigin.TESTED)
     assert verdict.status is HypothesisStatus.SUPPORTED
     assert verdict.finding is not None
+    assert "computed ad hoc" not in verdict.finding.summary
     assert "model-written" not in verdict.finding.summary

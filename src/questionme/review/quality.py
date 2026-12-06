@@ -34,6 +34,7 @@ from pydantic import Field
 
 from questionme.config.priorities import Priority, raise_one_step, touched
 from questionme.i18n import CJK, text_units, word_count
+from questionme.review.adhoc import is_ad_hoc_figure
 from questionme.review.base import ReviewContext
 from questionme.review.gate import GateAssessment
 from questionme.review.untrusted import copied_span, looks_like_instructions
@@ -343,8 +344,13 @@ def _text_problem(q: Question, untrusted: Sequence[str], allowed: set[str]) -> s
 
 
 def _figure_numbers(question: Question) -> set[str]:
+    """The values of ``question``'s figures, which its text may name. A figure computed ad
+    hoc (by code the review wrote) is left out: its number is shown only in the figure,
+    where its label says so, never unlabelled in the text."""
     allowed: set[str] = set()
     for fig in question.figures:
+        if is_ad_hoc_figure(fig.label):
+            continue
         allowed |= _allowed_numbers([fig.value])
     return allowed
 

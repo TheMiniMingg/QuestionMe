@@ -42,7 +42,8 @@ https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
   journals and code.
 - **Checks first, asks second.** It checks everything it can with its own tools and tested
   calculations, and only asks you what it cannot answer itself. Its numbers come from
-  tested code or cited sources, never from the model.
+  code or cited sources, never from the model: tested calculations first, and when none
+  fits, a short calculation it writes and runs in a sandbox, labelled "computed ad hoc".
 - **Says what it could not read.** Before any model is asked, a free check tries every source
   the review needs. A sign-in that expired, a wrong key, a server that is down or data that
   stopped updating becomes the first question ("I couldn't read X, so Y went unchecked"),
@@ -443,7 +444,9 @@ A review is an iterative, evidence-driven loop, not a pipeline:
 2. **Hypothesize:** propose blind spots, assumptions, contradictions and failure modes, from
    the topic packs' checks and from the model's own reasoning.
 3. **Investigate:** check the most consequential ones first, with connectors and tested
-   calculations. Every number comes from code, not the model.
+   calculations. Every number comes from code, not the model. When no tested calculation
+   fits, it may write a short one of its own, run in the OS sandbox; its numbers are
+   labelled "computed ad hoc" wherever they show ([docs/calc.md](docs/calc.md)).
 4. **Revise:** a hypothesis is settled only by evidence a tool produced. Settled ones become
    findings. Whether a finding is true is never asked, but when a topic pack's check finds a
    problem, the judgement it leaves you (intended or not, acceptable or not) is asked, with
@@ -796,6 +799,8 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 ### 问题是什么样的
 
 下面两个问题来自自带的示例项目，每个数字都由示例数据算出（有测试逐一核对）。措辞只是示例：实际的问题由评审模型撰写，界面设为中文后，新问题默认也用中文书写。
+
+问题里的数字都由代码算出，而不是由模型给出：优先用经过测试的计算；没有合适的计算时，评审会自己写一小段计算代码，在隔离的沙箱里运行，算出的数字在图表、结论和问题里都标注为“临时计算”。
 
 > **1. backtest.py 从每个季度结束当天起，就用该季度的 EPS 增长给股票打分，但这些季度的财报全都晚了 26 到 48 天才发布。你是有意用当时还看不到的业绩来交易吗？如果不是，上线之前回测是否应该等到财报发布日再使用这些数据？**
 >

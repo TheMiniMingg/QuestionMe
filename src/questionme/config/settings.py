@@ -208,7 +208,7 @@ class SandboxSettings(QMModel):
     model_code: bool = True
     """Let reviews write short calculations of their own when no tested function fits. They
     run only under OS isolation (macOS sandbox-exec, Linux user namespaces or Docker) in
-    strict mode, and are labelled model-written wherever they appear."""
+    strict mode, and their numbers are labelled "computed ad hoc" wherever they appear."""
 
 
 class ReviewDefaults(QMModel):

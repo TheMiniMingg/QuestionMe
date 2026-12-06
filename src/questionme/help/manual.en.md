@@ -235,8 +235,9 @@ questionme scan --json               # the list, for scripts
 - **Why it matters** and **What would resolve it.**
 - **Figures:** numbers worked out by code, never by the model. Tested calculations come
   first; when none fits, a review may write a short calculation of its own, run in an
-  isolated sandbox, and its numbers are marked as such (Settings › How reviews run can turn
-  this off).
+  isolated sandbox. Its numbers are untested and say **computed ad hoc** wherever they
+  show: the figure, the picture, the finding and the "Already checked" line (Settings › How
+  reviews run can turn this off).
 - **Where to look:** the most precise place first: the lines a code excerpt marks, the
   places the question names, the data its picture shows, then the sources of its evidence.
   Each place opens a context page with the lines around it, as the review read them, and a
@@ -286,8 +287,8 @@ A review is a loop driven by evidence, not a checklist run once:
 2. **Hypothesize:** propose blind spots, hidden assumptions, contradictions and failure
    modes, from the topic packs' checks and the model's own reasoning.
 3. **Investigate:** check the most consequential ones first, with data sources and tested
-   calculations (or, when none fits, a short calculation it writes and runs in a sandbox).
-   Every number comes from code, not from the model.
+   calculations (or, when none fits, a short calculation it writes and runs in a sandbox,
+   labelled "computed ad hoc"). Every number comes from code, not from the model.
 4. **Revise:** an idea is settled only by evidence a tool produced. Settled ones become
    findings.
 5. **Ask:** only what stays open and matters, plus the judgements its checks leave you. A
