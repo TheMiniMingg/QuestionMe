@@ -410,11 +410,19 @@ class ReviewLoop:
         if not check.whole_target:
             return review, False
         names = item_sep().join(_problem_line(p) for p in self._source_problems[:5])
-        note = tr(
-            "It could not read the target itself, so no model was asked anything: {sources}. "
-            "The first question says how to fix it; then review again.",
-            sources=names,
-        )
+        if any(p.question_id for p in self._source_problems):
+            note = tr(
+                "It could not read the target itself, so no model was asked anything: "
+                "{sources}. The first question says how to fix it; then review again.",
+                sources=names,
+            )
+        else:  # asked and answered before, and it has not read fine since: not asked again
+            note = tr(
+                "It could not read the target itself, so no model was asked anything: "
+                "{sources}. Its question was answered before and is not asked again until "
+                "the source reads fine; the fix in that question still applies.",
+                sources=names,
+            )
         log.info("review %s stopped before any model call: %s", review.id, names)
         return (
             self._save_review(
@@ -1244,9 +1252,15 @@ class ReviewLoop:
         sources = self._sources_note()
         if sources and note:
             note = (note + " " + tr("Also: {sources}.", sources=sources))[:4000]
-        elif sources:
+        elif sources and any(p.question_id for p in self._source_problems):
             note = tr(
                 "Incomplete: {sources}. The first question says how to fix it.", sources=sources
+            )[:4000]
+        elif sources:
+            note = tr(
+                "Incomplete: {sources}. Its question was answered before and is not asked "
+                "again until the source reads fine.",
+                sources=sources,
             )[:4000]
         # Source questions are shown first, and count as something to show.
         any_shown = bool(shown or self._source_asked or self._source_carried)

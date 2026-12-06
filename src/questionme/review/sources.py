@@ -49,7 +49,7 @@ from questionme.connectors.health import (
     error_detail,
 )
 from questionme.connectors.mcp_client import parse_mcp_locator
-from questionme.i18n import N_, labelled, list_sep, tr, use_language
+from questionme.i18n import N_, list_sep, tr, use_language
 from questionme.review.source_marks import (
     FINGERPRINT_PREFIX,
     MODEL,
@@ -184,8 +184,9 @@ def reason_text(problem: SourceProblem) -> str:
 
 
 def problem_line(problem: SourceProblem) -> str:
-    """``label: reason`` for one recorded problem, in the current language."""
-    return labelled(source_label(problem.source), reason_text(problem))
+    """``label (reason)`` for one recorded problem, in the current language: the form the
+    question itself uses ("I couldn't read X (why)")."""
+    return source_label(problem.source) + tr(" ({detail})", detail=reason_text(problem))
 
 
 def _fingerprint_source(fp: str | None) -> str | None:
@@ -284,6 +285,10 @@ class _Found:
     """Extra facts the fix names (a tool, an allowlist value)."""
     as_of: datetime | None = None
     sessions: int = 0
+    wide: bool = False
+    """It is about the source itself, not this target (a sign-in, a server that is down,
+    data that stopped updating, a source not set up): every target that reads the source
+    meets it, so one open question covers them all instead of one per target."""
 
     rows: list[tuple[str, str, str | None]] = field(default_factory=list)
     """(locator, what happened, ref) for each read, in order: what "already checked" shows.
@@ -717,6 +722,7 @@ class SourceCheck:
             return
         source = source_of(call.locator, call.connector)
         found = self._get(failure.issue, source, failure.reason, own=own)
+        found.wide = found.wide or failure.whole_source
         found.add(call.locator, error_detail(exc), call.ref)
 
     def _unreadable(
@@ -773,6 +779,7 @@ class SourceCheck:
                 )
                 return
             f = self._get(SourceIssue.BLOCKED, source, N_("it is not set up"), own=own)
+            f.wide = True
             f.add(locator, tr("no MCP server named {server} is set up", server=server), ref)
             return
         if source in FREE_DATA_SCHEMES.values():
@@ -780,6 +787,7 @@ class SourceCheck:
                 f = self._get(SourceIssue.KEY, source, N_("it is not set up"), own=own)
             else:
                 f = self._get(SourceIssue.BLOCKED, source, N_("it is turned off"), own=own)
+            f.wide = True
             f.add(locator, tr("no connector is set up for it"), ref)
             return
         f = self._get(
@@ -816,6 +824,7 @@ class SourceCheck:
             warning = _stale_warning(item.data)
             if warning is not None:
                 f = self._get(SourceIssue.STALE, source, N_("it says its data is stale"), own=own)
+                f.wide = True
                 f.add(
                     call.locator,
                     tr("the source's own warning: {warning}", warning=warning),
@@ -835,6 +844,7 @@ class SourceCheck:
             f = self._get(
                 SourceIssue.STALE, source, N_("its data is older than it should be"), own=own
             )
+            f.wide = True
             f.add(
                 call.locator,
                 tr(
@@ -1022,10 +1032,9 @@ def _texts(found: _Found, target: Target) -> tuple[str, str, str, str, str]:
     return label, unchecked, fix, text, why
 
 
-#: ``read_fine(issue, source, since)``: the source was read without that problem after
-#: ``since`` (when the user answered the earlier question about it), so a new failure is a
-#: new problem.
-ReadFine = Callable[[SourceIssue, str, datetime], bool]
+#: ``read_fine(found, since)``: the source was read without that problem after ``since``
+#: (when the user answered the earlier question about it), so a new failure is a new problem.
+ReadFine = Callable[["_Found", datetime], bool]
 
 
 def _decide(
@@ -1033,12 +1042,13 @@ def _decide(
 ) -> tuple[str, Question | None]:
     """``ask``, ``carry`` (an earlier question is still open) or ``skip`` (the user answered
     one, and the source has not read fine since)."""
-    prior = _latest(store, target_id, fingerprint(f.issue, f.source))
+    # A problem with the source itself is asked once for every target that reads it.
+    prior = _latest(store, None if f.wide else target_id, fingerprint(f.issue, f.source))
     if prior is None:
         return "ask", None
     if prior.status in (QuestionStatus.OPEN, QuestionStatus.DEFERRED):
         return "carry", prior
-    if read_fine(f.issue, f.source, prior.updated_at):
+    if read_fine(f, prior.updated_at):
         return "ask", prior
     return "skip", prior
 
@@ -1066,8 +1076,9 @@ def record(
     out = Recorded()
     seen = set(already)
 
-    def by_reviews(issue: SourceIssue, source: str, since: datetime) -> bool:
-        return _read_fine_since(store, target.id, issue, source, since, review.id)
+    def by_reviews(f: _Found, since: datetime) -> bool:
+        where = None if f.wide else target.id  # the source itself: any target's review
+        return _read_fine_since(store, where, f.issue, f.source, since, review.id)
 
     fine: ReadFine = read_fine or by_reviews
     with use_language(language):
@@ -1108,26 +1119,28 @@ def record(
     return out
 
 
-def _latest(store: Store, target_id: str, fp: str) -> Question | None:
-    found = store.questions.find(
-        target_id=target_id, fingerprint=fp, order_by="created_at", descending=True, limit=1
-    )
+def _latest(store: Store, target_id: str | None, fp: str) -> Question | None:
+    """The newest question with fingerprint ``fp``: on ``target_id``, or on any target."""
+    where: dict[str, Any] = {"fingerprint": fp}
+    if target_id is not None:
+        where["target_id"] = target_id
+    found = store.questions.find(order_by="created_at", descending=True, limit=1, **where)
     return found[0] if found else None
 
 
 def _read_fine_since(
     store: Store,
-    target_id: str,
+    target_id: str | None,
     issue: SourceIssue,
     source: str,
     since: datetime,
     current_review: str,
 ) -> bool:
-    """True when a review of the target other than ``current_review`` read ``source``
-    without this kind of problem after ``since`` (the answer to the earlier question)."""
-    for r in store.reviews.find(
-        target_id=target_id, order_by="created_at", descending=True, limit=200
-    ):
+    """True when a review of the target (``None``: of any target) other than
+    ``current_review`` read ``source`` without this kind of problem after ``since`` (the
+    answer to the earlier question)."""
+    where: dict[str, Any] = {} if target_id is None else {"target_id": target_id}
+    for r in store.reviews.find(order_by="created_at", descending=True, limit=200, **where):
         if r.id == current_review:
             continue
         when = r.finished_at or r.started_at or r.created_at
@@ -1352,7 +1365,7 @@ def record_trade_source(
     target = trade_source_target(store, name)
     found = trade_source_found(name, error, fix=fix)
 
-    def read_fine(_issue: SourceIssue, _source: str, since: datetime) -> bool:
+    def read_fine(_found: _Found, since: datetime) -> bool:
         return last_ok is not None and last_ok > since
 
     decision, prior = _decide(store, target.id, found, read_fine)

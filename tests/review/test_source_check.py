@@ -248,6 +248,9 @@ def test_a_problem_still_open_is_carried_not_asked_twice_and_asked_again_after_i
         third = run_review(store, ScriptedProvider(tracker_handlers()), broken(error))
         assert third.question_ids == []
         assert third.source_problems[0].question_id is None
+        # Its note does not point at a "first question" this review did not ask.
+        assert "The first question" not in (third.error or "")
+        assert "answered before" in (third.error or "")
         # It reads fine: nothing to ask. Then it breaks again: a new problem, asked again.
         ok = run_review(store, ScriptedProvider(tracker_handlers()), tracker_connector())
         assert ok.status is ReviewStatus.DONE
@@ -724,5 +727,42 @@ def test_the_sources_block_reads_as_one_language() -> None:
         done = run_review(store, ScriptedProvider(tracker_handlers()), broken(error))
     with use_language("zh-CN"):
         html = _sources_block(done.source_problems)
-    assert "MCP 服务器 fakestreet：登录已过期。未检查：" in html  # noqa: RUF001
+    assert "MCP 服务器 fakestreet（登录已过期）。未检查：" in html  # noqa: RUF001
     assert ". " not in html.split("<li>")[1].split("<a")[0]
+
+
+# --------------------------------------------------------------------------------------
+# Audit round 3: one question per source problem across targets, notes that point right
+# --------------------------------------------------------------------------------------
+
+
+def test_a_sign_in_that_expired_is_asked_once_for_every_target_that_needs_it() -> None:
+    error = SignInNeededError("MCP server fakestreet needs you to sign in again")
+    with Store.open() as store:
+        ready_store(store)
+        first = run_review(store, ScriptedProvider(tracker_handlers()), broken(error))
+        (qid,) = first.question_ids
+        other = resolve_target(store, "mcp:fakestreet/other_engine", kind=TargetKind.ENGINE)
+        review = create_review(store, other, requested_by=ME)
+        cfg = tracker_config(ScriptedProvider(tracker_handlers()), connectors=[broken(error)])
+        second = asyncio.run(ReviewLoop(store, build_engine(store, review, cfg)).run(review.id))
+        assert second.question_ids == []  # not a second copy of the same question
+        assert second.carried_question_ids == [qid]
+        assert second.source_problems[0].question_id == qid
+        assert "The first question says how to fix it" in (second.error or "")
+        open_source = [q for q in store.questions.find() if is_source_question(q)]
+        assert len(open_source) == 1
+
+
+def test_a_problem_with_one_target_is_still_asked_per_target(tmp_path: Any) -> None:
+    from questionme.connectors.files import FilesConnector
+
+    files = FilesConnector([tmp_path])
+    with Store.open() as store:
+        for name in ("gone-a.py", "gone-b.py"):
+            sc = _probe(f"file:{tmp_path}/{name}", files)
+            assert not sc.found[0].wide
+            target = resolve_target(store, f"file:{tmp_path}/{name}")
+            review = create_review(store, target, requested_by=ME)
+            out = record(store, review, target, sc.found)
+            assert len(out.asked) == 1  # a missing file is that target's own problem

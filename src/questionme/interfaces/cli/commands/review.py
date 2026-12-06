@@ -97,8 +97,11 @@ def _print_review(view: dict[str, Any]) -> None:
             "  " + tr("Sources it could not use as it should ({count}):", count=len(problems))
         )
         for p in problems:
-            what = labelled(source_label(p["source"]), tr(p["reason"]))
+            reason = tr(p["reason"]) if p.get("reason") else issue_label(p["issue"])
+            what = source_label(p["source"]) + tr(" ({detail})", detail=reason)
             line = tr("{what}. Unchecked: {unchecked}.", what=what, unchecked=p["unchecked"])
+            if not p.get("question_id"):
+                line += " " + tr("(Its question was answered before; not asked again yet.)")
             typer.echo(f"    [{issue_label(p['issue'])}] {line}")
     if view.get("progress"):
         typer.echo(f"  {view['progress']}")

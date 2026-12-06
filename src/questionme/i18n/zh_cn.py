@@ -4296,6 +4296,21 @@ MESSAGES: dict[str, str] = {
     "Sources it could not use as it should ({count})": "未能正常使用的数据源（{count} 个）",
     "Its question, with the fix": "对应的问题和解决办法",
     "{what}. Unchecked: {unchecked}.": "{what}。未检查：{unchecked}。",
+    "(Its question was answered before; not asked again yet.)": (
+        "（它的问题之前已经回答过，暂时不会再问。）"
+    ),
+    (
+        "It could not read the target itself, so no model was asked anything: {sources}. Its "
+        "question was answered before and is not asked again until the source reads fine; the "
+        "fix in that question still applies."
+    ): (
+        "无法读取评审对象本身，所以没有询问任何模型：{sources}。它的问题之前已经回答过，"
+        "在这个数据源恢复正常之前不会再问；那个问题里的修复方法仍然适用。"
+    ),
+    (
+        "Incomplete: {sources}. Its question was answered before and is not asked again until "
+        "the source reads fine."
+    ): "不完整：{sources}。它的问题之前已经回答过，在这个数据源恢复正常之前不会再问。",
     "there is nothing in it QuestionMe can read": "里面没有 QuestionMe 能读取的内容",
     "it listed no items": "列出的条目为空",
     "this computer did not let QuestionMe read it": "这台电脑不允许 QuestionMe 读取它",

@@ -69,3 +69,27 @@ Chinese wording also corrected: a pick is 推荐 (as elsewhere), not 精选; the
 Checked and fine: source questions come first in every list, the digest and notifications;
 the whole-target note reads correctly in both languages; command lines inside backticks are
 unchanged in Chinese; `--json` stays English.
+
+## Round 3
+
+This round checked cost and safety, scheduled reviews, asking once over many runs and many
+targets, the pull-request check, and the Mac app's Watching rows.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A problem with the source itself (a sign-in that expired, a server that is down, data that stopped updating, a source not set up) was asked once per target: with ten watched targets on one server, one expired sign-in made ten identical questions. | High | Such a problem is asked once: a later review of any target that meets it carries the open question instead of asking again, and "read fine since the answer" counts reviews of any target. A problem with one target (a missing file, a refused page) is still asked per target. |
+| 2 | When a problem's question had been answered and was not asked again (the source had not read fine since), the review's note still said "The first question says how to fix it", though it asked none. | Medium | The note says the question was answered before and is not asked again until the source reads fine; the sources block on the web page and the command line says the same. |
+| 3 | The pull-request check ran the source check too. It has nothing to find there (the diff comes with the run), but anything it raised would point at local settings in a pull-request comment. | Low | Turned off for the pull-request check, as for replays. |
+| 4 | Notes read "…asked anything: the fakestreet MCP server: its sign-in expired" (two colons in a row). | Low | Written as the question writes it: "the fakestreet MCP server (its sign-in expired)", "MCP 服务器 fakestreet（登录已过期）". |
+
+Checked and fine: a review whose target cannot be read makes no model call and records no
+cost (the tests assert both); replays and the pull-request check skip the check; a check
+that breaks is logged and the review goes on as it would have; the check's reads go through
+the review's read cache, so the framer does not read them again; a scheduled review that
+stops at the check is reported like any failed review (at most once per scheduled review,
+and its question is carried, not asked again); the Mac app's Watching row shows the note in
+full (under 300 characters).
+
+Known limit: an open question about the source itself is marked "possibly settled" when a
+review of the target it was first asked on reads the source fine; reviews of other targets
+that read it fine do not mark it.

@@ -1762,16 +1762,16 @@ def _sources_block(problems: Sequence[SourceProblem]) -> str:
     """The sources a review could not use as it should, each with what went unchecked and
     a link to its question (which says how to fix it)."""
     from questionme.review.source_marks import issue_label
-    from questionme.review.sources import reason_text, source_label
+    from questionme.review.sources import problem_line
 
     items = []
     for p in problems:
-        what = labelled(source_label(p.source), reason_text(p))
+        what = problem_line(p)
         line = tr("{what}. Unchecked: {unchecked}.", what=what, unchecked=p.unchecked)
         link = (
             f' <a href="#{_e(p.question_id)}">{_e(tr("Its question, with the fix"))}</a>'
             if p.question_id
-            else ""
+            else " " + _e(tr("(Its question was answered before; not asked again yet.)"))
         )
         items.append(
             f'<li><span class="chip srcchk">{_e(issue_label(p.issue.value))}</span> '
