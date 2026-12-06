@@ -759,13 +759,15 @@ def test_the_setting_switches_published_runs(shipped: Path) -> None:
 # -- every place that asks which topics are on -------------------------------------------
 
 #: Modules allowed to read stored exam runs directly: the gate's own reader, the review
-#: gate (which merges published runs itself), copies made for replays, and commands that
-#: deal only in your own runs on purpose (publishing and the PR check's export).
+#: gate (which merges published runs itself), copies made for replays and planted-suite
+#: runs, and commands that deal only in your own runs on purpose (publishing and the PR
+#: check's export).
 DIRECT_READERS = {
     "exams/published.py",
     "review/loop.py",
     "replay/run.py",
     "replay/saved.py",
+    "planted/run.py",
     "interfaces/cli/commands/exams.py",
     "interfaces/cli/commands/pr_check.py",
 }

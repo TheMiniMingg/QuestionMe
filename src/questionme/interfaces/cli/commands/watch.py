@@ -89,8 +89,8 @@ def watch_cmd(
             entry = allowlist_entry(t.locator)
             typer.echo(
                 tr(
-                    "Note: QuestionMe is not allowed to read it, so its reviews would see only "
-                    "its name. To let it, run `questionme allow {value}`.",
+                    "Note: QuestionMe is not allowed to read it, so its reviews would stop "
+                    "before asking any model. To let it, run `questionme allow {value}`.",
                     value=entry[1] if entry else t.locator,
                 ),
                 err=True,

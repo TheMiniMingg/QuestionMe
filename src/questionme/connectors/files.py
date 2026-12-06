@@ -196,6 +196,12 @@ class FilesConnector:
             if base.is_file():
                 return [self._ref(base)]
             raise ConnectorError(f"{base} does not exist")
+        try:  # a walk skips folders it cannot open; the folder itself must say so
+            with os.scandir(base):
+                pass
+        except OSError as exc:
+            reason = exc.strerror or type(exc).__name__
+            raise ConnectorError(f"cannot read {base}: {reason}") from exc
         refs: list[ItemRef] = []
         for path in self._walk(base):
             refs.append(self._ref(path))

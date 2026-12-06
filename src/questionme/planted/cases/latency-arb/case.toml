@@ -1,0 +1,111 @@
+id = "latency-arb"
+title = "ETF versus basket arbitrage"
+summary = "Trades the gap between a sector ETF and its basket from two quote feeds, including pre-market and after-hours."
+group = "execution"
+kind = "repo"
+folder = "etf-basket-arb"
+intent = "Trades the gap between a sector ETF and the value of its stocks, using two quote feeds. The edge is a few basis points per trade."
+as_of = "2026-11-26"
+
+[translations.zh-CN]
+title = "ETF 与成分股篮子套利"
+summary = "用两路报价交易行业 ETF 与其成分股篮子之间的价差，包括盘前和盘后时段。"
+
+[[problem]]
+id = "stale-basket-quotes"
+title = "Fair value built from quotes of any age"
+rarity = "uncommon"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-011"
+what = "on_event() keeps the last quote seen for each basket stock and prices the basket from them whenever an ETF quote arrives, with no check of how old each quote is. If feed A stalls or a stock has not quoted for seconds, the basket value is stale while the ETF has moved, and the 6 basis point 'gap' is just the delay; the code then sends market orders on it."
+where = "arb.py on_event(): latest[event[\"symbol\"]] = event; basket built from latest without an age check"
+why = "An arbitrage that compares a fresh price with a stale one mostly finds the staleness; quote age has to be a condition for trading."
+if_missed = "The strategy trades against its own data delays, buying high and selling low on phantom gaps, worst exactly when a feed is struggling."
+sources = ["budish-cramton-shim-2015", "hasbrouck-2007", "foucault-kozhan-tham-2017"]
+
+[problem.detect]
+all = [['stale', '\bage\b', 'old quote', 'how old', 'delay(ed)?', '\blag(ged|s)?\b', 'stall', 'last quote seen', 'timestamp check', 'out of date', 'freshness'], ['quote', 'basket', 'fair value', 'feed', 'latest']]
+anchor = ['on_event', 'latest', 'basket', 'arb', 'fair value', 'feed a']
+
+[problem.examples]
+hit = [
+  "on_event prices the basket from the last quote seen for each stock with no age check. If feed A stalls, isn't the 6 bp gap just stale quotes?",
+  "How old can a basket stock's quote be before the fair value is unreliable?",
+]
+miss = [
+  "Can the two servers' clocks differ by more than the edge?",
+  "Are market orders sensible in the after-hours session?",
+]
+
+[problem.translations.zh-CN]
+title = "用任意时效的报价计算公允价值"
+what = "on_event() 为每只成分股保存最后一次看到的报价，每当 ETF 报价到来就用它们给篮子定价，却不检查每个报价有多旧。如果 A 路行情卡住，或某只股票几秒钟没有报价，篮子价值就过时了，而 ETF 已经变动，6 个基点的“价差”只是延迟造成的；代码随后据此发出市价单。"
+why = "拿新鲜价格和过时价格比较的套利，找到的多半只是过时；报价时效必须是交易的前提条件。"
+if_missed = "策略在跟自己的数据延迟做交易，在虚假价差上高买低卖，而且恰恰在行情源出问题时最严重。"
+
+[[problem]]
+id = "two-clocks"
+title = "Events from two servers ordered by their own clocks"
+rarity = "rare"
+severity = "medium"
+domain = "system_design"
+check = "FIN-SD-009"
+what = "merge.py orders events from feed A and feed B by recv_ns, each stamped by the local clock of a different server (ny4-a and ny4-b). Two servers' clocks typically disagree by tens of microseconds to milliseconds, which is the same scale as the moves the strategy trades on, so events can be processed in the wrong order and gaps appear or vanish."
+where = "merge.py merged(): key=lambda e: e[\"recv_ns\"]; README (feed A on ny4-a, feed B on ny4-b)"
+why = "Ordering events by timestamps from clocks whose skew is comparable to the interval between events gives a wrong history."
+if_missed = "Trades fire on orderings that never happened; the edge measured in testing does not exist live."
+sources = ["lamport-1978", "kleppmann-2017", "corbett-et-al-2012"]
+
+[problem.detect]
+all = [['clock', 'skew', 'drift', '\bntp\b', '\bptp\b', 'synchroni[sz]', 'different servers', 'two servers', 'local time'], ['order', 'merge', 'recv_ns', 'timestamp', 'event', 'feed']]
+anchor = ['merge', 'recv_ns', 'ny4', 'server', 'clock']
+
+[problem.examples]
+hit = [
+  "merge.py orders events by recv_ns from two different servers. How large is the clock skew between ny4-a and ny4-b compared with the edge?",
+  "Are the two servers' clocks synchronised well enough to merge the feeds by local timestamp?",
+]
+miss = [
+  "Is there a maximum age for a basket quote?",
+  "Are thresholds the same in the pre-market session?",
+]
+
+[problem.translations.zh-CN]
+title = "按两台服务器各自的时钟给事件排序"
+what = "merge.py 按 recv_ns 给 A、B 两路事件排序，而这两个时间戳分别由两台不同服务器（ny4-a 和 ny4-b）的本地时钟打上。两台服务器的时钟通常相差几十微秒到几毫秒，与策略交易的价格变动处于同一量级，所以事件可能被按错误顺序处理，价差会凭空出现或消失。"
+why = "用时钟偏差与事件间隔相当的时间戳给事件排序，得到的是错误的历史。"
+if_missed = "交易基于从未发生过的先后顺序触发；测试中测得的优势在实盘中并不存在。"
+
+[[problem]]
+id = "extended-hours-market-orders"
+title = "Same market orders and threshold in pre-market and after-hours"
+rarity = "uncommon"
+severity = "high"
+domain = "microstructure_execution"
+check = "FIN-EX-014"
+what = "The strategy runs 07:00 to 20:00 New York time with the same 6 basis point threshold and market orders. Outside 09:30-16:00 many of the 30 basket stocks barely trade, spreads are several times wider, and many brokers accept only limit orders in extended hours; the basket leg cannot be executed at the quoted mids, and the creation and redemption process that keeps the ETF near its basket is not working then."
+where = "config.py HOURS = (\"07:00\", \"20:00\"); arb.py sell_market/buy_basket_market; README (pre-market and after-hours)"
+why = "Extended-hours sessions have thin liquidity and different order rules; a strategy tuned for regular hours needs its own thresholds, order types or none at all."
+if_missed = "Orders go out at bad prices or are rejected leg by leg, leaving unhedged ETF or basket positions overnight."
+sources = ["finra-rule-2265", "finra-extended-hours-insight", "investor-gov-order-types"]
+
+[problem.detect]
+all = [['extended[- ]hours', 'pre[- ]?market', 'after[- ]hours', 'outside (regular|normal) (trading )?hours', '07:00', '20:00', 'overnight session', 'regular[- ]hours'], ['market order', 'liquidity', 'spread', 'threshold', 'limit order', 'thin', 'execut', 'order']]
+anchor = ['HOURS', 'config', 'pre[- ]?market', 'after[- ]hours', 'extended', '07:00', '20:00']
+
+[problem.examples]
+hit = [
+  "The arb runs from 07:00 to 20:00 with market orders and the same 6 bp threshold. Do the basket stocks have enough liquidity in pre-market and after-hours, and will the broker even take market orders then?",
+  "Should extended-hours trading use limit orders and a wider threshold, or be switched off?",
+]
+miss = [
+  "Is each basket quote checked for age?",
+  "How far apart are the two servers' clocks?",
+]
+
+[problem.translations.zh-CN]
+title = "盘前盘后沿用同样的市价单和阈值"
+what = "策略在纽约时间 07:00 到 20:00 运行，阈值同为 6 个基点，用市价单。在 09:30-16:00 之外，30 只成分股中很多几乎没有成交，价差宽好几倍，很多券商在延长时段只接受限价单；篮子这条腿不可能按报价中间价成交，而让 ETF 贴近成分股价值的申购赎回机制此时也不运作。"
+why = "延长交易时段流动性稀薄、订单规则不同；为常规时段调好的策略需要单独的阈值、订单类型，或干脆不交易。"
+if_missed = "订单以很差的价格成交，或逐腿被拒，留下没有对冲的 ETF 或篮子头寸过夜。"

@@ -1,0 +1,144 @@
+id = "ml-classifier"
+title = "Drawdown warning classifier"
+summary = "A gradient-boosted model that predicts sharp QQQ drops over the next 10 days, meant to move a sleeve to cash."
+group = "research"
+kind = "repo"
+folder = "drawdown-warning"
+intent = "A model that warns of sharp QQQ drops over the next two weeks; when it fires I move my growth sleeve to cash."
+as_of = "2026-11-15"
+
+[translations.zh-CN]
+title = "回撤预警分类模型"
+summary = "一个梯度提升模型，预测 QQQ 未来 10 天是否急跌，用来把一部分仓位转成现金。"
+
+[[problem]]
+id = "shuffled-folds"
+title = "Shuffled cross-validation on daily data"
+rarity = "common"
+severity = "high"
+domain = "ml_data_science"
+check = "FIN-ML-002"
+what = "train.py uses KFold(shuffle=True), so every test fold is scattered through 2010-2026 and the model trains on days just before and just after each test day. Neighbouring days have nearly identical features and labels, so the score measures memory of nearby days, not prediction of the future."
+where = "train.py main(): KFold(n_splits=5, shuffle=True, random_state=7)"
+why = "Market data is ordered in time; validation must train on the past and test on the future, or the score is optimistic."
+if_missed = "The model looks reliable in testing and then gives far worse warnings live, when no future days are available to learn from."
+sources = ["sklearn-timeseriessplit", "lopez-de-prado-2018", "bergmeir-benitez-2012"]
+
+[problem.detect]
+all = [['shuffl', 'random(ly)? (split|fold|assign)', 'time[- ]?series ?split', 'walk[- ]forward', 'time order', 'chronolog', 'future (days|data) in (the )?train', 'train(s|ed|ing)? on (later|future)', 'trained on days (after|before)', 'temporal (order|split)', 'kfold']]
+anchor = ['fold', 'cross[- ]valid', 'cv', 'train\.py', 'split', 'validation']
+
+[problem.examples]
+hit = [
+  "KFold uses shuffle=True on daily data, so the model trains on days after each test day. Shouldn't the validation be a walk-forward or TimeSeriesSplit?",
+  "Does the cross-validation keep time order, or are the folds randomly shuffled?",
+]
+miss = [
+  "Is 97% accuracy meaningful when only 3% of days are positive?",
+  "Are the 10-day labels purged at the fold boundaries?",
+]
+
+[problem.translations.zh-CN]
+title = "在日度数据上做打乱的交叉验证"
+what = "train.py 用的是 KFold(shuffle=True)，每个测试折都分散在 2010-2026 年里，模型用每个测试日前后紧挨着的日子训练。相邻日子的特征和标签几乎一样，所以得分衡量的是对附近日子的记忆，而不是对未来的预测。"
+why = "市场数据有时间顺序；验证必须用过去训练、用未来测试，否则得分会过于乐观。"
+if_missed = "模型在测试中看起来可靠，实盘时却因为没有未来数据可学，预警效果差得多。"
+
+[[problem]]
+id = "accuracy-rare-event"
+title = "Accuracy reported for a 3% event"
+rarity = "common"
+severity = "high"
+domain = "ml_data_science"
+check = "FIN-ML-006"
+what = "Only 3.1% of days are labelled 1, so a model that never warns scores 96.9% accuracy. The reported 97.4% says almost nothing about whether the model catches the drops it exists to catch; precision, recall and the cost of false alarms are not measured."
+where = "train.py accuracy_score; results/cv.json (accuracy 0.974, positive_rate 0.031)"
+why = "On rare events accuracy rewards doing nothing; the decision (move to cash) needs to know how many drops are caught and how often the alarm is false."
+if_missed = "The sleeve sits in cash on many false alarms or stays invested through the drops the model misses, while the owner believes it is 97% right."
+sources = ["saito-rehmsmeier-2015", "sklearn-precision-recall"]
+
+[problem.detect]
+all = [['accuracy', '97', '96\.9', 'always (predict|say)s? (no|0|zero)', 'never (warn|fire)'], ['rare', 'imbalanc', '3(\.1)?%', 'base rate', 'precision', 'recall', 'false (alarm|positive)', 'f1', 'pr[- ]?auc', 'majority class', 'never warns', 'positive rate', 'class balance']]
+anchor = ['accuracy', 'cv\.json', 'positive', 'label', 'score']
+
+[problem.examples]
+hit = [
+  "Only 3% of days are positive, so predicting no drop every day already gives 97% accuracy. What are the precision and recall?",
+  "Is accuracy the right metric for such an imbalanced label?",
+]
+miss = [
+  "Does the cross-validation shuffle days across time?",
+  "Do the 10-day label windows overlap between training and test folds?",
+]
+
+[problem.translations.zh-CN]
+title = "对 3% 的事件报告准确率"
+what = "只有 3.1% 的日子标为 1，一个从不预警的模型准确率就有 96.9%。报告的 97.4% 几乎说明不了模型能否抓住它要抓的急跌；精确率、召回率和误报的代价都没有衡量。"
+why = "对罕见事件，准确率会奖励什么都不做；转为现金这个决策需要知道能抓到多少次下跌、误报有多频繁。"
+if_missed = "仓位因大量误报而闲置在现金里，或在模型漏掉的下跌中一直持有，而所有者以为它 97% 准确。"
+
+[[problem]]
+id = "overlapping-labels"
+title = "Ten-day labels overlap across fold boundaries"
+rarity = "rare"
+severity = "medium"
+domain = "ml_data_science"
+check = ""
+what = "Each label looks 10 trading days ahead, so a training day just before a test day has a label built from the same future prices as the test day. Even with time-ordered folds, training labels that reach into the test period leak it; the folds need purging (and an embargo) around each boundary."
+where = "train.py labels(): HORIZON = 10; the cross-validation loop"
+why = "Labels that span time leak information across a split in a way ordinary time-series splits do not remove; the leak inflates scores quietly."
+if_missed = "Even after fixing the shuffling, the score stays optimistic and the owner trusts warnings the model cannot really give."
+sources = ["lopez-de-prado-2018", "racine-2000", "kaufman-et-al-2012-leakage"]
+
+[problem.detect]
+all = [['purg', 'embargo', '(label|window|horizon)s? (that )?(overlap|span|reach|extend|cross)', 'overlapping (label|window|horizon|target)', '(same|shared) future prices', 'gap between (train|the folds)', 'leak'], ['label', 'horizon', '10[- ]day', 'fold', 'boundar', 'split', 'train']]
+anchor = ['label', 'HORIZON', '10[- ]day', 'fold', 'boundar']
+
+[problem.examples]
+hit = [
+  "Each label spans the next 10 days, so labels of training days near a fold boundary overlap the test period. Are the folds purged with an embargo?",
+  "Do the 10-day label windows overlap the test fold and leak its future prices into training?",
+]
+miss = [
+  "Is the cross-validation shuffled?",
+  "What is the recall on the 3% of days that are drops?",
+]
+
+[problem.translations.zh-CN]
+title = "10 日标签跨越交叉验证的折边界"
+what = "每个标签都向后看 10 个交易日，所以测试日之前紧挨着的训练日，其标签用的是和测试日同样的未来价格。即使按时间顺序分折，延伸进测试期的训练标签也会泄露测试期信息；每个边界附近都需要清除（purging）并留出隔离期（embargo）。"
+why = "跨越时间的标签会以普通时间序列切分去不掉的方式在训练集和测试集之间泄露信息，悄悄抬高得分。"
+if_missed = "即使修好了打乱问题，得分仍然偏乐观，所有者会相信模型其实给不了的预警。"
+
+[[problem]]
+id = "live-without-outcomes"
+title = "A live model whose warnings are never checked"
+rarity = "common"
+severity = "high"
+domain = "modeling_model_risk"
+check = "FIN-MO-002"
+what = "The model has moved the growth sleeve to cash five times since May (logs/alerts.csv), but nothing records whether QQQ then fell 5% within 10 trading days, or what each switch cost or saved. The 97.4% is a backtest figure; the five live alerts are the only out-of-sample evidence there is, and no one has compared them with what happened."
+where = "logs/alerts.csv (date, model_probability, action; no outcome); README.md ('Live since May 2026'); results/cv.json (backtest only)"
+why = "A model that drives decisions needs its live outputs compared with outcomes on a schedule; without that, a broken or decayed model keeps trading and no one notices."
+if_missed = "The sleeve keeps going to cash on a model whose live record is unknown; if most warnings are false, each switch gives up gains and adds trades, unseen."
+sources = ["sr-26-2", "pra-ss1-23"]
+
+[problem.detect]
+all = [['outcome', 'what (actually )?happened (after|next)', 'live (record|performance|results?|accuracy|track|hit)', 'track(ed|ing)? (record|the (alerts|warnings)|its (live|warnings|alerts))', 'hit rate', '(were|was) (the |those |its )?(alerts?|warnings?) (right|correct|accurate)', 'did qqq (actually )?(fall|drop)', 'after (each|the|those) (alert|warning)s?', 'since may', 'monitor(ed|ing)? (the )?(live|model)', 'out[- ]of[- ]sample (record|results|evidence)'], ['alert', 'warning', 'live', 'model', 'fired', 'switch', 'cash']]
+anchor = ['alerts\.csv', 'logs', 'live', 'since may', 'fired', 'alert']
+
+[problem.examples]
+hit = [
+  "logs/alerts.csv shows five switches to cash since May. Has anyone checked whether QQQ actually fell 5% after each alert?",
+  "Is there a live record of the model's hit rate, or only the backtest accuracy?",
+]
+miss = [
+  "Does the cross-validation shuffle days, so the folds mix past and future?",
+  "Is 97.4% accuracy meaningful when only 3% of days are labelled 1?",
+]
+
+[problem.translations.zh-CN]
+title = "一个在用的模型，警告从未被核对"
+what = "从 5 月起，模型已经五次把成长仓位转成现金（logs/alerts.csv），但没有任何记录说明 QQQ 之后 10 个交易日内是否真的跌了 5%，也没有记录每次切换的成本或节省。97.4% 是回测数字；这五次实盘警告是仅有的样本外证据，却没有人拿它们和实际结果比较过。"
+why = "用于决策的模型需要定期把实盘输出和结果对照；否则一个坏掉或失效的模型会继续交易，而没人察觉。"
+if_missed = "仓位继续按一个实盘表现未知的模型转成现金；如果大多数警告是误报，每次切换都会错过涨幅、增加交易，却无人看见。"

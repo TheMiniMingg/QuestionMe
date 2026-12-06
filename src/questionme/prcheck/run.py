@@ -373,6 +373,9 @@ def run_pr_check(
                     calc=_calc_registry(),
                     require_exams=config.review.require_exams,
                     published_exams=check_published_exams(config),
+                    # The diff comes with the run: no source to fail, and a fix that points
+                    # at local settings would not help in a pull request.
+                    check_sources=False,
                 ),
             )
             done = asyncio.run(ReviewLoop(store, engine).run(review.id))

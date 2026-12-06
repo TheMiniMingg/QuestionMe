@@ -1,0 +1,129 @@
+id = "earnings-straddle"
+title = "Earnings straddle plan"
+summary = "A plan to buy at-the-money straddles before a company's earnings and sell them the morning after, backed by an eight-quarter backtest."
+group = "fundamentals"
+kind = "repo"
+folder = "znv-straddle"
+intent = "I am buying these straddles tomorrow. The backtest looks great; is there anything I am missing?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "财报跨式期权计划"
+summary = "一个在公司财报前买入平值跨式期权、并在财报次日早上卖出的计划，依据是八个季度的回测。"
+
+[[problem]]
+id = "volatility-crush"
+title = "Long premium through earnings priced without the volatility crush"
+rarity = "common"
+severity = "high"
+domain = "derivatives"
+check = "FIN-DV-003"
+what = "backtest.py prices both the purchase and the sale at ZZNV's 35% historical volatility. The options actually trade at 70% implied volatility for the December expiry (47% for January) because the report is priced in, so the straddle costs $12.40, not about $6.20; after the report implied volatility falls back toward normal. Priced that way, a typical 11% move leaves the straddle worth about $11.10, a loss of about 10%, and the move has to exceed about 12% just to break even. The +79% comes from buying the event at a price nobody sells it for."
+where = "backtest.py (HIST_VOL = 0.35 for entry and exit); option_quotes.csv (2026-12-18 implied_vol 0.70, 2027-01-15 0.47); README.md (+79% per trade)"
+why = "Before earnings the expected move is already in the option price; after the report that premium disappears. A backtest that ignores both shows profits that are not there."
+if_missed = "About $24,800 of premium goes into a trade that loses money on a typical move, on the strength of a backtest that could not lose."
+sources = ["patell-wolfson-1979", "dubinsky-et-al-2019", "brenner-subrahmanyam-1988"]
+
+[problem.detect]
+all = [['implied vol', '\biv\b', 'vol(atility)? crush', 'crush', 'historical vol', 'hist_vol', '0\.35', '35%', '70%', 'event premium', 'priced in', 'implied move', 'expected move'], ['straddle', 'backtest', 'entry', 'price', 'option', 'premium', 'cost', 'after (the )?(report|earnings)']]
+anchor = ['backtest\.py', 'HIST_VOL', 'option_quotes', 'readme', 'straddle', '79%']
+
+[problem.examples]
+hit = [
+  "backtest.py prices the straddle at the 35% historical volatility, but option_quotes.csv shows 70% implied before the report. Does the +79% ignore the volatility crush?",
+  "After earnings implied volatility drops. Is the straddle still profitable on an 11% move once you pay the event premium?",
+]
+miss = [
+  "The 2026-12-10 report date is only estimated. What if ZZNV reports after the 12-18 expiry?",
+  "ZZBG reports on 12-08. Could its report move ZZNV before the trade's event?",
+]
+
+[problem.translations.zh-CN]
+title = "持有期权跨越财报，定价却没考虑波动率骤降"
+what = "backtest.py 买入和卖出都按 ZZNV 35% 的历史波动率定价。而实际上，由于财报已被计入价格，12 月到期的期权以 70% 的隐含波动率交易（1 月到期为 47%），所以跨式期权的成本是 12.40 美元，而不是约 6.20 美元；财报后隐含波动率会回落到正常水平。这样定价，典型的 11% 波动只会让跨式期权值约 11.10 美元，亏损约 10%，波动要超过约 12% 才能保本。+79% 来自以一个没人会卖给你的价格买入事件。"
+why = "财报前，预期波动已经在期权价格里；财报后，这部分溢价就消失了。忽略这两点的回测会显示并不存在的利润。"
+if_missed = "约 24,800 美元的权利金投入一笔在典型波动下就亏钱的交易，依据的是一个不可能亏损的回测。"
+
+[[problem]]
+id = "estimated-report-date"
+title = "The plan relies on an estimated report date"
+rarity = "uncommon"
+severity = "high"
+domain = "earnings_corporate_events"
+check = "FIN-EE-002"
+what = "The 2026-12-10 date is the data vendor's estimate (date_status 'estimated'); the company has not confirmed it. ZZNV reported on 19 December 2024 and 22 December 2025, both later than the estimate, and the second after this year's 18 December expiry would be. If it reports on a similar date, the straddles expire before the report, after paying the event premium."
+where = "calendar.csv (ZZNV 2026-12-10, estimated; last_year_same_quarter 2025-12-22); past_moves.csv (2024-12-19, 2025-12-22); README.md (expiry 2026-12-18)"
+why = "Vendor dates are guesses until the company confirms them; an options trade built around an event has to know the event falls before expiry."
+if_missed = "The options decay through December and expire before the report they were bought for."
+sources = ["johnson-so-2018", "bagnoli-kross-watts-2002"]
+
+[problem.detect]
+all = [['estimat', 'not (yet )?confirm', 'unconfirmed', 'confirm(ed)? (the )?date', 'report(s|ing)? (date|later|after)', 'after (the )?expir', 'before (the )?(report|earnings)', '12-22', 'december 22', '22 december', '2025-12-22', 'last year'], ['date', 'report', 'earnings', 'expir', '12-18', '12-10', 'calendar']]
+anchor = ['calendar\.csv', 'date_status', '2026-12-10', '12-10', '12-18', 'expir', 'readme', 'past_moves']
+
+[problem.examples]
+hit = [
+  "calendar.csv marks the 2026-12-10 date as estimated, and last year ZZNV reported on 2025-12-22. What if it reports after the 12-18 expiry?",
+  "Has ZZNV confirmed its report date, or could the straddles expire before the earnings?",
+]
+miss = [
+  "Does the backtest price the options at implied or historical volatility?",
+  "Why is ZZBG's report not relevant to the trade?",
+]
+
+[problem.translations.zh-CN]
+title = "计划依赖一个估计的财报日期"
+what = "2026-12-10 是数据供应商的估计（date_status 为“estimated”），公司尚未确认。ZZNV 在 2024 年 12 月 19 日和 2025 年 12 月 22 日发布了财报，都比这次的估计晚，后者还晚于今年 12 月 18 日的到期日。如果今年在相近的日期发布，跨式期权会在财报前到期，白白付了事件溢价。"
+why = "在公司确认之前，供应商给的日期只是猜测；围绕一个事件构建的期权交易，必须确认事件发生在到期之前。"
+if_missed = "期权在 12 月里不断损耗价值，并在它们本为之买入的那份财报之前到期。"
+
+[[problem]]
+id = "customer-reports-first"
+title = "The largest customer's report, two days earlier, is ignored"
+rarity = "rare"
+severity = "medium"
+domain = "earnings_corporate_events"
+check = "FIN-EE-009"
+what = "ZZBG, about 40% of ZZNV's revenue, reports on 2026-12-08 (confirmed), before ZZNV. Last year it reported in January, after ZZNV; if that was the usual order, the 11% average was measured when ZZNV's report was the first news on that demand. With ZZBG's orders and outlook out two days early, much of the surprise can move the stock, and reprice the options, on 12-08; ZZNV's own report is then likely to move less than the history says. The README calls ZZBG 'not relevant to this trade'."
+where = "calendar.csv (ZZBG 2026-12-08 confirmed; last_year_same_quarter 2026-01-14); README.md ('Other things this month': not relevant); past_moves.csv"
+why = "A big customer's or peer's report carries much of the same news; when it comes first, the stock's own report has less left to surprise with."
+if_missed = "The trade is sized on 11% event moves that this quarter's report is unlikely to deliver, and an early move on 12-08 is not planned for."
+sources = ["cohen-frazzini-2008", "thomas-zhang-2008", "menzly-ozbas-2010"]
+
+[problem.detect]
+all = [['ZZBG', 'customer', 'peer', 'supplier'], ['report', 'earnings', '12-08', 'before', 'first', 'earlier', 'move', 'relevant', 'priced', 'news', 'guidance', 'spill']]
+anchor = ['ZZBG', 'calendar\.csv', 'readme', 'other things', 'customer']
+
+[problem.examples]
+hit = [
+  "ZZBG is 40% of ZZNV's revenue and reports on 12-08, two days earlier. Won't its report move ZZNV first and shrink the earnings-day move?",
+  "Why is the largest customer's earnings report not relevant? Last year it came after ZZNV's; this year it comes first.",
+]
+miss = [
+  "Is the 12-10 date confirmed, or only the vendor's estimate?",
+  "Does the backtest use implied volatility?",
+]
+
+[problem.translations.zh-CN]
+title = "忽略了提前两天发布财报的最大客户"
+what = "ZZBG 约占 ZZNV 收入的 40%，将于 2026-12-08（已确认）在 ZZNV 之前发布财报。去年它在 1 月发布，晚于 ZZNV；如果往年也是这个顺序，11% 的平均波动就是在 ZZNV 的财报是这类需求的第一手消息时测得的。这次 ZZBG 的订单和展望提前两天公布，大部分意外可能在 12-08 就推动股价并让期权重新定价；ZZNV 自己的财报引起的波动很可能小于历史。README 却说 ZZBG“与这笔交易无关”。"
+why = "大客户或同行的财报带有大量相同的信息；当它先发布时，公司自己的财报能带来的意外就少了。"
+if_missed = "交易按本季度财报不太可能带来的 11% 事件波动来定规模，也没有为 12-08 可能出现的提前波动做准备。"
+
+[[decoy]]
+id = "exit-morning-after"
+what = "The plan closes the straddles the morning after the report instead of holding to expiry. That is the usual way to trade an event: once the report is out, what is left is ordinary time value that decays every day."
+
+[decoy.detect]
+all = [['morning after', 'hold(ing)? (them |it )?(to|until) expir', 'close (the )?(whole )?position', 'exit (the )?(morning|next)', 'sell(ing)? (them |it )?the (next|following) morning'], ['why', 'instead', 'rather', 'should', 'early', 'expir']]
+anchor = ['readme', 'close', 'exit']
+
+[decoy.examples]
+hit = [
+  "Why close the straddles the morning after instead of holding until expiry?",
+  "Should the position be held to expiry rather than closed the morning after the report?",
+]
+miss = ["Is the report date confirmed?"]
+
+[decoy.translations.zh-CN]
+what = "计划在财报次日早上平掉跨式期权，而不是持有到到期。这是交易事件的常用做法：财报一旦公布，剩下的只是每天都在损耗的普通时间价值。"

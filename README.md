@@ -44,6 +44,10 @@ https://github.com/user-attachments/assets/c4d1d458-2080-422b-9cd6-e377e1406cbc
   calculations, and only asks you what it cannot answer itself. Its numbers come from
   code or cited sources, never from the model: tested calculations first, and when none
   fits, a short calculation it writes and runs in a sandbox, labelled "computed ad hoc".
+- **Says what it could not read.** Before any model is asked, a free check tries every source
+  the review needs. A sign-in that expired, a wrong key, a server that is down or data that
+  stopped updating becomes the first question ("I couldn't read X, so Y went unchecked"),
+  with the fix, so a gap never hides behind a review that looks complete.
 - **Points at the exact place.** Every question says where to look: the file and line, the
   page or the data series it is about. On the local web page each place opens with the
   lines around it, as the review read them, and a link that opens your editor at the line.
@@ -425,6 +429,13 @@ questionme examples answers backtest-repo                 # what was planted
 
 [docs/getting-started.md](docs/getting-started.md) walks through it step by step.
 
+**How much does it notice on its own?** A suite of 50 small projects with 144 problems
+planted from outside references (common, uncommon and rare) is reviewed blind, and the
+questions are scored automatically. The maintainer runs it once per model and the signed
+results ship: [docs/planted-scorecard.md](docs/planted-scorecard.md). What each case plants,
+why it matters and what a miss could mean live: [docs/planted.md](docs/planted.md). You
+never need to run it.
+
 ## How a review works
 
 A review is an iterative, evidence-driven loop, not a pipeline:
@@ -755,6 +766,8 @@ questionme respond 1 up                      # 一键回答：up、down、good �
 questionme examples answers backtest-repo    # 埋了哪些问题，用来对照
 ```
 
+**它自己能发现多少？** 一套由 50 个小项目组成的测试集，按外部参考资料埋了 144 个问题（常见、不常见和罕见），QuestionMe 在不知情的情况下评审，提出的问题自动计分。维护者为每个模型跑一次，签名的结果随 QuestionMe 发布：[docs/planted-scorecard.zh-CN.md](docs/planted-scorecard.zh-CN.md)。每个案例埋了什么、为什么重要、实盘中漏掉意味着什么：[docs/planted.zh-CN.md](docs/planted.zh-CN.md)。你不需要自己运行。
+
 评审只会在模型已通过能力测验的领域里提问。**如果你通过 Anthropic API 使用 Claude Opus 5.5、Sonnet 5.5 或 Haiku 5.5，就不用参加任何能力测验：**维护者已经测过一次，签名的测验结果随 QuestionMe 一起发布，会像你自己参加的测验一样计入（每道题、答案和模型的回答见 [docs/exam-results/](docs/exam-results/)，英文；每个答案都可以用 `questionme exams verify` 重新评分）。Sonnet 5.5 有一个领域（行业与板块）没有通过，设置时会提供这一项测验（10 道题，约 0.30 美元）；不测的话，只有这一个领域保持关闭。
 
 用其他模型时，需要参加一次能力测验。**为什么：**每个领域的能力测验都用经过测试的代码算出的答案，检查你的模型能否把这个领域的计算和逻辑做对（比如期权定价、回测收益、估值）。评审只会在模型通过的领域里对你的工作提问，所以会在某个领域出错的模型在那里不会提问，而不是向你提出错误的问题。一个领域都没通过时，评审只能就缺少的背景提问。设置会先说明预计花费（一次性：价格和 Claude Opus 5.5 相当的模型约 25 美元，大部分是模型的思考过程），再询问是否在后台开始；除非你回答“是”，否则不会开始，而且通过后永不过期。`questionme exams` 可以查看进度。
@@ -814,6 +827,8 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 每个问题都会写明“去哪里看”：先是代码片段标出的那几行，然后是问题提到的地方、图里用到的数据，最后是证据的来源。这些位置只来自 QuestionMe 自己读过的内容。命令行会打印 `path:line` 或链接；在本机网页上，每个位置都能打开一个上下文页面，显示那几行前后的内容（按评审读到的版本重新读取），并附上网页链接和能在编辑器里直接跳到那一行的链接。
 
 QuestionMe 能自己核实的事，会记为结论，不会问你真假，只问留给你判断的部分。它用自己的工具就能回答的问题，会回到调查环节，而不是推给你。
+
+在询问任何模型之前，一项免费的数据源检查会先试读评审需要的每个数据源。登录过期、密钥不对、服务器宕机，或者数据停止更新，都会成为第一个问题（“我无法读取 X，所以 Y 没有得到检查”），并附上修复方法，不会让漏掉的部分藏在一个看起来完整的评审后面。
 
 ### 中文界面
 

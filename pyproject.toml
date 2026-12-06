@@ -70,6 +70,9 @@ pythonpath = ["tests"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# The planted-problems cases are user code shipped as data, flaws and style included; a lint
+# fix or a reformat would change what the review reads (and the suite's fingerprint).
+extend-exclude = ["src/questionme/planted/cases/*/project"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT"]
@@ -97,7 +100,12 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 [tool.pyright]
 include = ["src", "tests"]
 # The example projects are user code shipped as data (scripts that import each other).
-exclude = ["src/questionme/examples/*/project", "**/__pycache__", "**/.*"]
+exclude = [
+    "src/questionme/examples/*/project",
+    "src/questionme/planted/cases/*/project",
+    "**/__pycache__",
+    "**/.*",
+]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
 venvPath = "."

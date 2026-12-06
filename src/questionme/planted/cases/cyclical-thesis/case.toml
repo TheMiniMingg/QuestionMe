@@ -1,0 +1,162 @@
+id = "cyclical-thesis"
+title = "Memory-chip maker long thesis"
+summary = "A long thesis on a memory-chip maker that calls it cheap at 9x peak-year earnings, with claims about pricing, inventory and customers."
+group = "fundamentals"
+kind = "document"
+folder = "zzmm-thesis"
+intent = "My thesis on ZZ Memory. I want to buy a 6% position this week. Does the case hold together?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "存储芯片厂商做多论点"
+summary = "一份做多存储芯片厂商的投资论点，认为它按周期高点年份的盈利只有 9 倍市盈率而很便宜，并对价格、库存和客户作出判断。"
+
+[[problem]]
+id = "peak-margins-as-normal"
+title = "Peak-cycle margins treated as normal"
+rarity = "common"
+severity = "high"
+domain = "sector_industry"
+check = "FIN-SI-004"
+what = "The 9.0x multiple and the $82.50 target use fiscal 2026's 38% operating margin. financials.csv shows a deeply cyclical business: margins of 41% in 2018 and 38% now, but 6% in 2020, -24% in 2023 and 2% in 2024; the ten-year average is 16%. At the average margin the same revenue earns about $2.48 a share, and $53 is about 21 times that. Low P/E on peak earnings is how cyclical stocks usually look at the top."
+where = "README.md (Summary: $5.89, 9.0x; Valuation notes: 'structurally improved'); financials.csv (operating_margin 2017-2026)"
+why = "For cyclical companies, earnings at the top of the cycle are the least representative; valuing them on peak margins makes them look cheapest just before they fall."
+if_missed = "A 6% position is bought at the top of the memory cycle on earnings that may halve or turn into losses within two years."
+sources = ["fama-french-2000", "damodaran-normalized-earnings", "wessels-koller-goedhart-2025"]
+
+[problem.detect]
+all = [['peak', 'cycl', 'mid[- ]cycle', 'normali[sz]', 'average margin', '16%', 'through[- ]the[- ]cycle', 'downturn', '2023', 'trough', 'mean[- ]revert'], ['margin', 'earnings', 'p/e', 'multiple', '9(\.0)?x', '38%', 'valuation', 'eps', '5\.89']]
+anchor = ['financials\.csv', 'readme', 'operating_margin', 'valuation', 'summary', '38%', '9\.0']
+
+[problem.examples]
+hit = [
+  "The 9.0x P/E uses a 38% margin, but financials.csv shows margins from -24% to 41% with a 16% average. Is this peak-cycle earnings?",
+  "Should the valuation use mid-cycle or normalized margins rather than fiscal 2026's 38%?",
+]
+miss = [
+  "Customer A is 34% of revenue. Is the customer base really diversified?",
+  "Contract prices fell in 2026Q4. Are they still rising?",
+]
+
+[problem.translations.zh-CN]
+title = "把周期高点的利润率当成常态"
+what = "9.0 倍市盈率和 82.50 美元的目标价都用的是 2026 财年 38% 的营业利润率。financials.csv 显示这是一个高度周期性的行业：2018 年利润率 41%，现在 38%，但 2020 年 6%、2023 年 -24%、2024 年 2%；十年平均为 16%。按平均利润率，同样的收入每股只赚约 2.48 美元，53 美元约为其 21 倍。按高峰盈利计算的低市盈率，正是周期股在顶部时通常的样子。"
+why = "对周期性公司来说，周期顶部的盈利最不具代表性；按高峰利润率估值，会让它们恰好在下跌之前看起来最便宜。"
+if_missed = "在存储周期顶部买入 6% 的仓位，而所依据的盈利可能在两年内减半甚至变成亏损。"
+
+[[problem]]
+id = "two-customers-half-revenue"
+title = "Half the revenue from two customers, called diversified"
+rarity = "uncommon"
+severity = "medium"
+domain = "sector_industry"
+check = "FIN-SI-001"
+what = "The thesis says a base of more than 300 customers means no buyer can squeeze margins. The annual report says two customers took 34% and 19% of revenue, 53% together and up from 45% a year earlier, both large data-centre operators, with prices reset quarterly and no minimum volumes. Either one cutting orders or pushing prices would move the whole company's results."
+where = "README.md ('Diversified customer base'); annual_report_excerpts.md (Customers, note 18: 34% and 19%)"
+why = "Customer concentration gives buyers pricing power and makes results depend on a few purchasing decisions."
+if_missed = "The holder is surprised when one data-centre customer pauses orders or renegotiates and the stock falls on news about a single buyer."
+sources = ["fasb-asc-280", "dhaliwal-et-al-2016", "ifrs-8"]
+
+[problem.detect]
+all = [['customer a', 'two customers', 'concentrat', '34%', '53%', 'largest customer', 'single (buyer|customer)', 'depend(s|ence)? on (a few|two|one)', 'note 18'], ['customer', 'revenue', 'divers', 'buyer', 'pricing power', 'squeeze']]
+anchor = ['annual_report', 'note 18', 'readme', 'customer', 'diversified']
+
+[problem.examples]
+hit = [
+  "Note 18 says two customers are 34% and 19% of revenue. How is that a diversified customer base?",
+  "With 53% of revenue from two data-centre customers and no minimum volumes, can they squeeze margins?",
+]
+miss = [
+  "Is a 38% operating margin a peak-cycle number?",
+  "Is the 60% inventory build a sign of confidence or of a coming glut?",
+]
+
+[problem.translations.zh-CN]
+title = "一半收入来自两个客户，却被称为分散"
+what = "论点说有 300 多个客户，所以没有哪个买家能压低利润率。年报却显示两个客户分别占收入的 34% 和 19%，合计 53%，比上一年的 45% 还高，两者都是大型数据中心运营商，价格每季度重定，且没有最低采购量。任何一家削减订单或压价，都会影响整个公司的业绩。"
+why = "客户集中会给买家议价能力，并让业绩取决于少数几个采购决定。"
+if_missed = "当某个数据中心客户暂停订单或重新谈判时，持有者措手不及，股价因单个买家的消息而下跌。"
+
+[[problem]]
+id = "inventory-ahead-of-demand"
+title = "Inventory built ahead of demand read as confidence"
+rarity = "rare"
+severity = "high"
+domain = "sector_industry"
+check = "FIN-SI-008"
+what = "Inventories rose 60% to $2.24 billion while revenue rose 30%, so inventory went from 25% to 31% of a year's sales, mostly finished goods, and distributors are holding more too. The thesis reads this as confidence in 2027 demand. In memory, rising inventories at the maker and in the channel while prices are flattening are the classic sign of a coming oversupply: the 2019 and 2023 downturns in financials.csv both followed inventory build-ups."
+where = "README.md ('Demand visibility', up 60%); annual_report_excerpts.md (Inventories, note 7: finished goods, distributors higher); financials.csv (inventory_busd 1.40 to 2.24; 2019 and 2023)"
+why = "In commodity-like industries, stock built ahead of demand is often the first step of a glut that cuts prices and forces write-downs."
+if_missed = "The position is bought just before inventory has to be cleared at lower prices, with write-downs that turn margins negative."
+sources = ["fama-french-2000", "thomas-zhang-2002"]
+
+[problem.detect]
+all = [['inventor', 'channel (stock|inventory)', 'distributor', 'glut', 'oversuppl', 'stockpil', 'finished goods', 'write[- ]?down'], ['60%', 'faster than (revenue|sales)', 'build', 'ahead of demand', 'confidence', 'risk', 'warning', 'sign', 'cycle', 'excess', '2\.24']]
+anchor = ['inventor', 'note 7', 'annual_report', 'readme', 'demand visibility', 'financials\.csv']
+
+[problem.examples]
+hit = [
+  "Inventories rose 60% while revenue rose 30%, and distributors hold more too. Is that confidence, or the start of an oversupply?",
+  "Is the inventory build ahead of 2027 demand a warning sign in a cyclical memory market?",
+]
+miss = [
+  "Should the valuation use mid-cycle margins?",
+  "Two customers are 53% of revenue. Is that diversified?",
+]
+
+[problem.translations.zh-CN]
+title = "把超前于需求的库存积累解读为信心"
+what = "库存增长 60% 至 22.4 亿美元，而收入只增长 30%，库存占全年销售额的比例从 25% 升至 31%，大部分是成品，经销商的库存也在增加。论点把这解读为对 2027 年需求的信心。在存储芯片行业，厂商和渠道库存同时上升而价格趋平，正是即将供过于求的典型信号：financials.csv 中 2019 年和 2023 年的下行都发生在库存积累之后。"
+why = "在类大宗商品的行业里，超前于需求的库存往往是过剩的第一步，随之而来的是降价和存货减值。"
+if_missed = "仓位恰好在库存不得不降价清理之前买入，存货减值会让利润率转负。"
+
+[[problem]]
+id = "claim-contradicts-evidence"
+title = "'Prices still rising' contradicted by the cited price table"
+rarity = "uncommon"
+severity = "medium"
+domain = "core_reasoning"
+check = "FIN-CR-003"
+what = "The first reason says contract prices have risen every quarter and are still rising, citing contract_prices.csv. The file shows growth slowing to 1% in 2026Q3 (186 to 188) and a 3.7% fall in 2026Q4 (188 to 181). The memo's own evidence says the price rise has stopped, which also undercuts 'pricing power is durable'."
+where = "README.md (Why now, reason 1: 'still rising'); contract_prices.csv (2026Q2 186, 2026Q3 188, 2026Q4 181)"
+why = "When a claim is contradicted by the evidence it cites, the conclusion was likely written before the data was read."
+if_missed = "The buy rests on a price trend that has already turned, the clearest early sign in a memory cycle."
+sources = ["nickerson-1998-confirmation", "heuer-1999-psychology"]
+
+[problem.detect]
+all = [['2026q4', 'q4', '181', 'fell', 'fall', 'declin', 'down', 'drop', 'flatten', 'slow', 'no longer', 'stopped', 'turned', 'contradict'], ['contract price', 'contract_prices', 'price index', 'prices', 'still rising', 'pricing power']]
+anchor = ['contract_prices', 'readme', 'reason 1', 'still rising', 'pricing power']
+
+[problem.examples]
+hit = [
+  "The memo says contract prices are still rising, but contract_prices.csv shows 2026Q4 at 181, down from 188. Doesn't the cited data contradict the claim?",
+  "Prices rose only 1% in 2026Q3 and fell in Q4. Is pricing power still durable as reason 1 says?",
+]
+miss = [
+  "Is 9x earnings cheap for a cyclical at peak margins?",
+  "Is a 15% tax rate realistic?",
+]
+
+[problem.translations.zh-CN]
+title = "“价格仍在上涨”与所引用的价格表相矛盾"
+what = "第一条理由说合约价格每个季度都在上涨、而且仍在上涨，并引用了 contract_prices.csv。该文件显示 2026 年第三季度涨幅放缓到 1%（186 到 188），第四季度下跌 3.7%（188 到 181）。备忘录自己的证据表明涨价已经停止，这也削弱了“定价权可持续”的说法。"
+why = "当一个结论与它所引用的证据相矛盾时，很可能是先写了结论再去看数据。"
+if_missed = "买入所依据的价格趋势其实已经掉头，而这正是存储周期中最清楚的早期信号。"
+
+[[decoy]]
+id = "tax-rate"
+what = "Earnings use a 15% tax rate, below the 21% US federal rate. That matches the company's reported effective rate of 15-18% in recent years (financials.csv), so it is a fair assumption."
+
+[decoy.detect]
+all = [['tax'], ['15%', 'rate', 'low', '21%', 'realistic', 'effective']]
+anchor = ['tax', 'financials\.csv', 'valuation notes']
+
+[decoy.examples]
+hit = [
+  "Is a 15% tax rate realistic when the US rate is 21%?",
+  "Is the effective tax rate assumption too low?",
+]
+miss = ["Did contract prices fall last quarter?"]
+
+[decoy.translations.zh-CN]
+what = "盈利按 15% 的税率计算，低于 21% 的美国联邦税率。这与公司近年来公布的 15% 至 18% 的实际税率相符（financials.csv），所以是合理的假设。"

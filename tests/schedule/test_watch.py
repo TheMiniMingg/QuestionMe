@@ -187,7 +187,11 @@ def test_weekly_deep_review_sends_one_report(folder: Path, tmp_path: Path) -> No
         assert report.review_ids == [review.id]
 
         # A deep review in the last six days covers next week's slot if it is still recent.
+        # (Dated to the run, not the wall clock, so the test holds whatever day it runs.)
         finish(store, review.id)
+        started = SAT.replace(hour=9, minute=5)
+        r = store.reviews.require(review.id)
+        store.reviews.update(type(r).model_validate(r.model_dump() | {"created_at": started}))
         run(store, folder, SAT.replace(day=8, hour=9, minute=5), job=WEEKLY_DEEP_REVIEW)
         assert len(store.reviews.find()) == 1
         run(store, folder, SAT.replace(day=12, hour=9, minute=5), job=WEEKLY_DEEP_REVIEW)

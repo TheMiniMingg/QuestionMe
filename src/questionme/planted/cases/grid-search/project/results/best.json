@@ -1,0 +1,9 @@
+{
+  "period": 3,
+  "entry": 10,
+  "exit": 62,
+  "sharpe": 2.1,
+  "t_stat_10d": 4.8,
+  "combinations": 864,
+  "days_in_position": 1910
+}

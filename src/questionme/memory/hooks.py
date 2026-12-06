@@ -359,10 +359,14 @@ class MemoryHooks:
         hyps = {h.id: h for h in ctx.hypotheses}
         instance = ctx.review.instance
         instance_of = review_instances(self.store)
+        from questionme.review.source_marks import is_source_question
+
+        # A source question is about reading the target, not about the target: it never
+        # stands for a question the model writes (the source check carries its own).
         priors = [
             q
             for q in self.store.questions.find(target_id=ctx.target.id)
-            if q.review_id != ctx.review.id and q.follow_up_of is None
+            if q.review_id != ctx.review.id and q.follow_up_of is None and not is_source_question(q)
         ]
         prior_hyps: dict[str, Hypothesis | None] = {}
         claimed: set[str] = set()

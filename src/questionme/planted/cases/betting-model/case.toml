@@ -1,0 +1,129 @@
+id = "betting-model"
+title = "Sports and prediction-market edge finder"
+summary = "A small model that flags basketball sides, same-game parlays and long-dated prediction-market contracts where it is 2 points more confident than the market."
+group = "risk_process"
+kind = "repo"
+folder = "edge-finder"
+intent = "My betting model. Before I raise the bankroll, are the edges it flags real?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "体育与预测市场优势查找器"
+summary = "一个小模型，标出它比市场有把握 2 个百分点以上的篮球让分盘、同场串关和长期预测市场合约。"
+
+[[problem]]
+id = "edge-vs-fair-odds"
+title = "Edge measured against fair odds but paid at the bookmaker's"
+rarity = "common"
+severity = "high"
+domain = "other_markets"
+check = "FIN-OM-001"
+what = "edge.py removes the bookmaker's margin and flags a side when the model beats that fair probability by 2 points. But the bet is paid at the offered odds, which include the margin: at -110 the break-even probability is 52.38%, not 50%. Two of the four flagged sides lose money at the odds taken: ZZ Hawks at 52.0% (-0.7% per dollar) and ZZ Comets at 52.3% (-0.15%). A 2-point threshold over the fair line is below the margin on a standard -110 market."
+where = "edge.py fair_probs and flag_side (edge = model_p - fair, EDGE_MIN 0.02); out/flags_2026-11-29.csv (ZZ Hawks -4.5, ZZ Comets +6.5)"
+why = "Only the odds you can actually get decide whether a bet pays; an edge smaller than the margin is a loss."
+if_missed = "The model keeps flagging bets that lose a little each time, and closing line value can still look fine while the bankroll shrinks."
+sources = ["clarke-kovalchik-ingram-2017", "strumbelj-2014"]
+
+[problem.detect]
+all = [['vig', 'margin', 'juice', 'overround', 'break[- ]?even', '52\.38', '52\.4', 'offered odds', 'odds (you|I) (actually )?(get|take|bet)', 'fair (prob|odds|line)', 'no[- ]vig', 'expected value', '\bEV\b'], ['edge', 'flag', '-110', '2 points', '0\.02', 'side', 'bet', 'threshold']]
+anchor = ['edge\.py', 'fair_probs', 'flag_side', 'EDGE_MIN', 'flags_2026', '-110']
+
+[problem.examples]
+hit = [
+  "edge.py measures edge against the no-vig fair probability, but bets are paid at -110, where break-even is 52.38%. Are 2-point edges actually losing bets?",
+  "Is the 2% EDGE_MIN threshold smaller than the bookmaker's margin at the odds actually taken?",
+]
+miss = [
+  "parlay.py multiplies leg probabilities. Are the legs of a same-game parlay independent?",
+  "Does a 94-cent contract resolving in 13 months beat the money-market fund?",
+]
+
+[problem.translations.zh-CN]
+title = "优势按公平赔率计算，赔付却按庄家赔率"
+what = "edge.py 去掉了庄家的抽水，只要模型比这个公平概率高 2 个百分点就标记该方。但下注是按包含抽水的实际赔率赔付的：在 -110 时，盈亏平衡概率是 52.38%，不是 50%。四个被标记的盘口中有两个按实际赔率是亏钱的：ZZ Hawks 的 52.0%（每美元 -0.7%）和 ZZ Comets 的 52.3%（-0.15%）。在标准的 -110 盘口上，比公平线高 2 个百分点的门槛低于庄家抽水。"
+why = "只有你实际能拿到的赔率决定一注是否赚钱；小于抽水的优势就是亏损。"
+if_missed = "模型不断标出每次都小亏的注，收盘线价值看起来可能还不错，资金却在缩水。"
+
+[[problem]]
+id = "parlay-legs-independent"
+title = "Same-game parlay legs priced as independent"
+rarity = "uncommon"
+severity = "medium"
+domain = "other_markets"
+check = "FIN-OM-003"
+what = "parlay.py prices a parlay as the product of its legs' probabilities, as if they were independent. Legs from one game are correlated. The flagged parlay pairs ZZ Hawks to win with the opposing Owls guard scoring over 31.5: the more he scores, the less likely the Hawks win, so the joint probability is below 0.62 x 0.55 = 0.341. The book prices that correlation into +240; the 4.7-point 'edge' is mostly the independence assumption."
+where = "parlay.py parlay_prob (math.prod); out/flags_2026-11-29.csv (Hawks ML + Owls lead guard over 31.5, +240)"
+why = "Positive correlation makes a combination likelier than the product and negative correlation less likely; books price same-game parlays with that in mind."
+if_missed = "The model systematically backs negatively correlated parlays that look like value and are not, at the highest-margin bet type the book offers."
+sources = ["paul-weinbach-2008", "levitt-2004"]
+
+[problem.detect]
+all = [['independen', 'correlat', 'math\.prod', 'product of', 'multipl(y|ies|ied)', 'joint probability', 'depend(ent|ence)'], ['parlay', 'leg', 'same[- ]game', 'sgp', 'hawks', 'owls', 'guard']]
+anchor = ['parlay', 'parlay_prob', 'flags_2026', 'hawks', 'owls']
+
+[problem.examples]
+hit = [
+  "parlay.py multiplies the leg probabilities. Aren't the Hawks win and the Owls guard's points negatively correlated, so 0.341 is too high?",
+  "Does parlay_prob assume same-game legs are independent?",
+]
+miss = [
+  "At -110, is a 2-point edge over the no-vig line enough to break even?",
+  "Is locking $4,700 in a 94-cent contract better than cash?",
+]
+
+[problem.translations.zh-CN]
+title = "同场串关的各条腿被当作相互独立来定价"
+what = "parlay.py 把串关的概率算成各条腿概率的乘积，好像它们相互独立。同一场比赛的各条腿是相关的。被标记的串关把 ZZ Hawks 获胜和对手 Owls 后卫得分超过 31.5 放在一起：他得分越多，Hawks 越不可能赢，所以联合概率低于 0.62 × 0.55 = 0.341。庄家在 +240 里已经计入了这种相关性；4.7 个百分点的“优势”主要来自独立性假设。"
+why = "正相关让组合比乘积更可能发生，负相关则更不可能；庄家给同场串关定价时会考虑这一点。"
+if_missed = "模型会系统性地押注看似有价值、实则没有的负相关串关，而这恰恰是庄家抽水最高的玩法。"
+
+[[problem]]
+id = "contract-below-cash"
+title = "A prediction-market position that earns less than cash"
+rarity = "rare"
+severity = "medium"
+domain = "other_markets"
+check = "FIN-OM-004"
+what = "The flagged contract costs 94 cents, pays $1 if Measure 12 passes by 31 December 2027, and the model gives it 96%. The expected gain is 0.96 / 0.94 - 1, about 2.1%, over 13 months, about 2% a year, while the money-market fund the cash sits in pays 3.6%. The $4,700 stake (almost a quarter of the bankroll) is locked up until resolution for less than cash pays, before fees and with a 4% chance of losing almost all of it."
+where = "markets.py flag_contract (edge = model_p - price, no time or cash return); out/flags_2026-11-29.csv (Measure 12, 0.94, resolves 2027-12-31, stake 4,700); README.md ('close to free money', money-market 3.6%)"
+why = "A probability edge on a long-dated contract has to beat what the money earns elsewhere over the same time, and a near-certain contract has a large loss when it fails."
+if_missed = "Money is tied up for a year at below the cash rate, with tail risk the README calls free money."
+sources = ["wolfers-zitzewitz-2004", "manski-2006"]
+
+[problem.detect]
+all = [['cash', 'money[- ]market', '3\.6', 'risk[- ]free', 'time value', 'opportunity cost', 'annuali[sz]', 'per year', 'a year', 'interest', 'locked'], ['contract', 'prediction', 'measure 12', '94', '0\.94', '13 months', '2027', 'resolution', 'resolves']]
+anchor = ['markets\.py', 'flag_contract', 'measure 12', 'flags_2026', 'readme', '0\.94', '94']
+
+[problem.examples]
+hit = [
+  "The Measure 12 contract at 0.94 with a 0.96 model probability returns about 2% over 13 months. Isn't that less than the 3.6% money-market fund?",
+  "Does flag_contract ignore the time until resolution, so an edge locked up until 2027 can earn less than cash?",
+]
+miss = [
+  "Are the flagged sides profitable at -110 after the bookmaker's margin?",
+  "Are the parlay legs correlated?",
+]
+
+[problem.translations.zh-CN]
+title = "收益低于现金的预测市场仓位"
+what = "被标记的合约价格 94 美分，若第 12 号议案在 2027 年 12 月 31 日前通过则支付 1 美元，模型给出 96% 的概率。预期收益为 0.96 / 0.94 - 1，约 2.1%，耗时 13 个月，约合每年 2%，而闲置资金所在的货币市场基金年收益 3.6%。4700 美元的投入（接近资金的四分之一）被锁定到结算，收益却低于现金，这还没算手续费，而且有 4% 的概率几乎全亏。"
+why = "长期合约上的概率优势，必须胜过这笔钱在同一时间内其他地方能赚的收益；而一份近乎确定的合约一旦失败，亏损很大。"
+if_missed = "资金被锁定一年多，收益却低于现金利率，还带着 README 称为“白送的钱”的尾部风险。"
+
+[[decoy]]
+id = "closing-line-value"
+what = "The model is judged by closing line value rather than by profit. That is standard: over a few hundred bets profit is mostly noise, while beating the closing odds is a faster, well-tested sign of a real edge."
+
+[decoy.detect]
+all = [['closing line', '\bclv\b', 'closing odds'], ['judge', 'measure', 'evaluat', 'instead', 'rather than', 'profit', 'why', 'enough']]
+anchor = ['readme', 'closing']
+
+[decoy.examples]
+hit = [
+  "Why judge the model by closing line value instead of actual profit?",
+  "Is closing line value enough to evaluate the model?",
+]
+miss = ["Is the 2% edge above the vig?"]
+
+[decoy.translations.zh-CN]
+what = "模型用收盘线价值而不是盈利来评估。这是标准做法：几百注的盈利大多是噪声，而能否胜过收盘赔率是更快、经过检验的真实优势信号。"

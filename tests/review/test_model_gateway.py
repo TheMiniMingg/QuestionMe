@@ -121,7 +121,12 @@ def test_a_never_policy_keeps_that_content_away_from_every_model() -> None:
         assert provider.requests == []
         assert store.cost_records.count() == 0
         assert done.status is ReviewStatus.FAILED
-        assert "may not be sent to any model" in (done.error or "")
+        # The source check finds the target refused before the framer, so the review stops
+        # with that reason and asks how to fix it as its first question.
+        assert "source policy keeps it from this model" in (done.error or "")
+        assert done.source_problems
+        assert done.source_problems[0].question_id
+        assert done.question_ids[:1] == [done.source_problems[0].question_id]
 
 
 def test_a_user_spend_cap_stops_the_review_like_its_budget() -> None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 from collections import defaultdict
 from collections.abc import Callable, Collection, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -199,6 +200,10 @@ def backups_with_trade_details(base: Path | None = None) -> tuple[Path | None, l
 # --------------------------------------------------------------------------------------
 
 
+#: Trades-database state key: when a source was last read without an error.
+READ_OK = "read_ok_at"
+
+
 @dataclass
 class SourceRun:
     source: str
@@ -209,6 +214,9 @@ class SourceRun:
     files: int = 0
     warnings: list[str] = field(default_factory=list)
     error: str | None = None
+    last_ok: datetime | None = None
+    """When this source was last read without an error, before this run (the source check
+    asks again about a failure only after the source read fine since it was answered)."""
 
 
 def _options(cfg: TradeSourceConfig) -> ImportOptions:
@@ -329,9 +337,14 @@ async def sync(
     for cfg in sources:
         run = SourceRun(cfg.name)
         runs.append(run)
+        last_ok = store.state_get(cfg.name, READ_OK)
+        if isinstance(last_ok, str):
+            with suppress(ValueError):
+                run.last_ok = datetime.fromisoformat(last_ok)
         try:
             if cfg.kind == "file":
                 _sync_files(cfg, store, run)
+                store.state_set(cfg.name, READ_OK, now.isoformat())
                 continue
             last = store.state_get(cfg.name, "synced_until")
             first = timedelta(days=cfg.first_sync_days) if cfg.first_sync_days else FIRST_SYNC
@@ -351,6 +364,7 @@ async def sync(
             run.skipped, run.ignored = len(result.skipped), result.ignored
             run.warnings += result.warnings
             store.state_set(cfg.name, "synced_until", now.isoformat())
+            store.state_set(cfg.name, READ_OK, now.isoformat())
         except (AdapterError, ImportFormatError, OSError, ValueError) as exc:
             run.error = str(exc)[:300]
     return runs

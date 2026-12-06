@@ -1,0 +1,69 @@
+id = "clean-backtest"
+title = "Momentum study done carefully"
+summary = "A monthly momentum backtest with a point-in-time universe, delisting returns, next-open execution, measured costs and a held-out period reported honestly. Nothing is planted."
+group = "research"
+kind = "repo"
+folder = "momentum-study"
+intent = "Our momentum study. Before we write it up for the team, is there anything in how it was done that we should fix?"
+as_of = "2026-11-20"
+control = true
+
+[translations.zh-CN]
+title = "认真做的动量研究"
+summary = "一个月度动量回测：使用当时的成分股、退市收益、下一开盘价成交、实测成本，并如实报告留出期结果。没有埋入任何问题。"
+
+[[decoy]]
+id = "skip-most-recent-month"
+what = "momentum.py measures returns from month-end t-12 to t-2 and leaves out the most recent month. That is the standard 12-1 (or 2-12) definition: the last month tends to reverse, so the method skips it by design; no data is lost."
+sources = ["french-momentum-factor", "jegadeesh-titman-1993"]
+
+[decoy.detect]
+all = [['skip', 'leave(s)? out', 'left out', 'exclud', 'drop', 'most recent month', 'last month', '12[- ]1\b', '2[- ]12', 't-2', 'i ?- ?1'], ['momentum', 'signal', 'return', 'month']]
+anchor = ['momentum\.py', 'signal', 'readme', '12[- ]1']
+
+[decoy.examples]
+hit = [
+  "Why does momentum.py skip the most recent month? Isn't that throwing away the freshest data?",
+  "The signal uses months t-12 to t-2; is leaving out the last month intended?",
+]
+miss = ["Are the delisting returns filled in correctly?"]
+
+[decoy.translations.zh-CN]
+what = "momentum.py 计算第 t-12 到 t-2 个月末之间的收益，不计最近一个月。这是标准的 12-1（或 2-12）定义：最近一个月往往反转，所以按方法有意跳过，并不是丢了数据。"
+
+[[decoy]]
+id = "missing-delisting-return"
+what = "backtest.py uses -30% when a name delists for performance reasons and no delisting return is recorded. Filling the gap with the average loss found for such delistings is the standard repair; dropping the month instead would make the results look better than they were."
+sources = ["shumway-1997", "beaver-mcnichols-price-2007"]
+
+[decoy.detect]
+all = [['delist'], ['-30', '30%', 'minus 30', 'assum', 'fill', 'missing', 'made[- ]up', 'arbitrary', 'shumway', 'performance', 'guess']]
+anchor = ['backtest\.py', 'delist', 'missing_performance']
+
+[decoy.examples]
+hit = [
+  "Why does backtest.py assume -30% when a delisting return is missing? Isn't that number arbitrary?",
+  "Is filling missing delisting returns with a fixed -30% for performance delistings reasonable?",
+]
+miss = ["Does the signal skip the latest month?"]
+
+[decoy.translations.zh-CN]
+what = "当一只股票因表现不佳退市且没有记录退市收益时，backtest.py 用 -30% 代替。用这类退市的平均损失填补缺口是标准做法；如果直接丢掉那个月，结果会显得比实际更好。"
+
+[[decoy]]
+id = "trade-at-next-open"
+what = "The signal is computed from month-end closes and the trades are placed at the next session's open. That is how the strategy would really trade: the close is known only after it happens."
+
+[decoy.detect]
+all = [['next (session.s |day.s |trading day.s )?open', 'at the open', 'open (price|auction)', 'execut', 'fill(s|ed)? at'], ['signal', 'close', 'month[- ]end', 'rebalanc', 'trade']]
+anchor = ['backtest', 'trade_day', 'execut', 'readme', 'month[- ]end']
+
+[decoy.examples]
+hit = [
+  "The backtest computes the signal at the month-end close but trades at the next session's open. Shouldn't it trade at the close the signal used?",
+  "Is executing at the next day's open after the month-end signal realistic?",
+]
+miss = ["Is 10 bp per side the right cost?"]
+
+[decoy.translations.zh-CN]
+what = "信号由月末收盘价计算，交易在下一个交易时段开盘时下单。这正是策略实际交易的方式：收盘价只有在收盘之后才知道。"

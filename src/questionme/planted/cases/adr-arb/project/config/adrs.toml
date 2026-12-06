@@ -1,0 +1,14 @@
+# One entry per depositary receipt we watch.
+# ratio = home shares represented by one ADR.
+
+[[adr]]
+symbol = "ZZHK"
+home = "0888.HK"
+home_ccy = "HKD"
+ratio = 10
+
+[[adr]]
+symbol = "ZZJP"
+home = "4721.T"
+home_ccy = "JPY"
+ratio = 1

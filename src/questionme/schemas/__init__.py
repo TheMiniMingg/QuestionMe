@@ -71,6 +71,8 @@ from questionme.schemas.review import (
     ReviewIteration,
     ReviewScope,
     ReviewStatus,
+    SourceIssue,
+    SourceProblem,
     StopReason,
 )
 from questionme.schemas.schedule import (
@@ -179,7 +181,9 @@ __all__ = [
     "Severity",
     "Snapshot",
     "SnapshotItem",
+    "SourceIssue",
     "SourceKind",
+    "SourceProblem",
     "SourceRef",
     "StopReason",
     "Target",

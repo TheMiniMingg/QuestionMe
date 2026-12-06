@@ -1,0 +1,7 @@
+$ python risk.py
+hedge weights (largest): {'ZZOR': 31.4, 'ZZNE': 38.9, 'ZZFB': 52.07, 'ZZLC': 61.2, 'ZZWQ': 88.63}
+hedge variance: -0.000183
+one-day 99% VaR: 16420
+
+Positions: 80. Weeks: 60. Positions with fewer than 60 weeks of data: 14.
+VaR within the $18,000 limit.

@@ -384,6 +384,8 @@ async def replay_review(
                     log_dir=folder / "review-logs",
                     memory=False,
                     keep_copies=False,
+                    # Saved copies, not the sources: their health was checked when read.
+                    check_sources=False,
                 ),
             )
             done = await ReviewLoop(work, engine).run(review.id)

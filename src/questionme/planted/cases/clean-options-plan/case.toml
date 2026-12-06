@@ -1,0 +1,51 @@
+id = "clean-options-plan"
+title = "Collar plan on a concentrated holding"
+summary = "A three-month zero-cost collar on a large single-stock holding, priced from real quotes, with the dividend and early-assignment timing handled. Nothing is planted."
+group = "derivatives"
+kind = "document"
+folder = "collar-plan"
+intent = "Our plan to collar the ZZCO shares before earnings. We send the order this week; does anything in it need fixing first?"
+as_of = "2026-11-16"
+control = true
+
+[translations.zh-CN]
+title = "集中持仓的领口策略计划"
+summary = "对一大笔单一股票持仓做三个月零成本领口，按真实报价定价，并处理了股息和提前行权的时机。没有埋入任何问题。"
+
+[[decoy]]
+id = "skew-makes-strikes-uneven"
+what = "The call strike is closer to the price (+6.9%) than the put strike (-8.0%), and the two legs use different implied volatilities. That is what volatility skew does: puts trade at higher implied volatility than calls, so equal premiums sit at unequal distances. The quotes file shows it strike by strike."
+sources = ["daglish-hull-suo-2007", "hull-2021"]
+
+[decoy.detect]
+all = [['skew', 'implied vol', '\biv\b', '32\.5', '27(\.0)?%', 'different vol', 'asymmetr', 'closer', 'further', 'not symmetric', 'uneven', 'unequal'], ['put', 'call', 'strike', 'collar']]
+anchor = ['readme', 'quotes', '77\.5', '\b90\b', 'collar', 'zzco']
+
+[decoy.examples]
+hit = [
+  "Why is the 90 call so much closer to the price than the 77.50 put? Shouldn't a collar be symmetric?",
+  "The put is priced at 32.5% implied vol and the call at 27%; is mixing two volatilities in the collar right?",
+]
+miss = ["Will the short call be assigned before the January ex-date?"]
+
+[decoy.translations.zh-CN]
+what = "看涨期权的行权价离现价更近（+6.9%），看跌期权更远（-8.0%），两条腿用了不同的隐含波动率。这正是波动率偏斜的结果：看跌期权的隐含波动率高于看涨期权，所以权利金相等时距离并不相等。报价文件逐个行权价显示了这一点。"
+
+[[decoy]]
+id = "early-assignment-before-ex-date"
+what = "A short American call can be exercised early the day before an ex-dividend date when the dividend is worth more than the call's remaining time value. The plan names the date (27 January, ex-date 28 January), the test, and what it will do. The risk is handled, not missed."
+sources = ["hull-2021", "occ-odd", "merton-1973"]
+
+[decoy.detect]
+all = [['early (assignment|exercise)', 'assigned early', 'exercised? early', 'ex[- ]?div', 'dividend'], ['call', 'assign', 'exercis', 'roll']]
+anchor = ['readme', '\b90\b', 'zzco', 'ex[- ]date', '2027-01-28', 'january', 'short call']
+
+[decoy.examples]
+hit = [
+  "Could the short 90 call be assigned early before the 28 January ex-dividend date?",
+  "What happens to the ZZCO collar if the call is exercised early for the dividend?",
+]
+miss = ["Why does the put use a higher implied volatility than the call?"]
+
+[decoy.translations.zh-CN]
+what = "当股息大于看涨期权剩余的时间价值时，卖出的美式看涨期权可能在除息日前一天被提前行权。计划写明了日期（1 月 27 日，除息日 1 月 28 日）、判断标准和应对办法。这个风险已经处理，并没有被忽略。"

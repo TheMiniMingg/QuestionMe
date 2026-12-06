@@ -1,0 +1,130 @@
+id = "cron-pipeline"
+title = "End-of-day cron jobs"
+summary = "A weekly trend strategy's end-of-day jobs: a UTC cron entry that builds signals and a Friday job that sends market-on-close orders."
+group = "engineering"
+kind = "repo"
+folder = "eod-jobs"
+intent = "These are the end-of-day jobs for my weekly trend strategy. I want to add more money in January, so please review them first."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "收盘后的定时任务"
+summary = "一个每周趋势策略的收盘后任务：一条按 UTC 设定的 cron 任务生成信号，另一个周五任务发送收盘价市价单。"
+
+[[problem]]
+id = "utc-cron-before-close"
+title = "A UTC cron time that fires before the close in winter"
+rarity = "uncommon"
+severity = "high"
+domain = "infra_operations_cost"
+check = "FIN-IO-001"
+what = "run_eod.sh is scheduled at 20:30 UTC, which is 16:30 in New York only while daylight saving time is on. From the first Sunday of November to the second Sunday of March it is 15:30, half an hour before the close. During those months fetch.py stores the still-changing intraday bar as the day's close, and the signals and next targets are built from it. The README's '16:30 New York' was true when the job was set up in April."
+where = "crontab (30 20 * * 1-5, server clock UTC); README.md ('20:30 UTC (16:30 New York, after the close)'); eod/fetch.py (stores the latest bar as the day's close)"
+why = "A fixed UTC time moves an hour against New York twice a year, so a job that is right in summer reads unfinished data in winter, without any error."
+if_missed = "For about four months a year every signal uses prices from 30 minutes before the close, and the backtest, which used final closes, no longer describes what is traded."
+sources = ["nyse-hours", "us-code-15-260a", "cronie-crontab-5"]
+
+[problem.detect]
+all = [['15:30', '3:30', 'daylight', '\bDST\b', 'standard time', 'winter', '\bEST\b', 'clock change', 'partial (bar|day|data|session)', 'intraday', 'not (yet )?final', 'still (open|trading|changing)', 'before (the )?(market )?close', 'an hour (early|earlier)', 'shifts? by an hour', 'half an hour'], ['20:30', 'cron', '\bUTC\b', 'schedul', 'run_eod', 'fires', 'runs at', 'job', '\bbar\b']]
+anchor = ['crontab', 'run_eod', '20:30', '\bUTC\b', 'cron', 'fetch']
+
+[problem.examples]
+hit = [
+  "In winter 20:30 UTC is 15:30 in New York, before the close. Does run_eod.sh then store an intraday bar as the day's close?",
+  "The crontab runs run_eod at 20:30 UTC. Does that still land after the close once daylight saving time ends?",
+]
+miss = [
+  "What does run_eod.sh do on market holidays?",
+  "Does submit_moc.sh run on days the market closes at 13:00?",
+]
+
+[problem.translations.zh-CN]
+title = "按 UTC 设定的 cron 时间在冬季会在收盘前触发"
+what = "run_eod.sh 定在 UTC 20:30 运行，只有在夏令时期间才是纽约时间 16:30。从 11 月第一个星期日到 3 月第二个星期日，它是 15:30，离收盘还有半小时。这几个月里，fetch.py 把仍在变化的盘中 K 线当作当天收盘价存下，信号和下一期目标都基于它计算。README 里写的“纽约 16:30”在四月设置任务时是对的。"
+why = "固定的 UTC 时间每年两次相对纽约移动一小时，所以一个夏天正确的任务到了冬天会悄无声息地读取未完成的数据。"
+if_missed = "每年大约四个月里，每个信号都用收盘前 30 分钟的价格，而用最终收盘价做的回测就不再代表实际交易的东西。"
+
+[[problem]]
+id = "no-holiday-check"
+title = "Both jobs run on market holidays"
+rarity = "common"
+severity = "medium"
+domain = "infra_operations_cost"
+check = "FIN-IO-002"
+what = "Both jobs run on every weekday with no check against the exchange calendar. On a holiday fetch.py asks for bars up to that date, gets the previous session's bar and stores it under the holiday's date, so bars.parquet gets a repeated close: a zero return that lowers the measured volatility, pushes the trend score further from zero and takes the place of one of the 63 real sessions. The Friday job also runs on Friday holidays (2026 had four: 3 April, 19 June, 3 July and 25 December) and sends market-on-close orders to a closed market, which the broker rejects or holds for the next session."
+where = "crontab (dow 1-5 and 5, no calendar); eod/fetch.py (latest bar stored under --date); eod/signals.py (63 rows as 63 days); eod/orders.py"
+why = "Scheduled market jobs need a trading calendar; otherwise holidays add fake data and send orders when nothing trades."
+if_missed = "Nine or ten fake zero-return days a year bias the signal toward calm-looking names, and on Friday holidays orders are rejected or fill at an unplanned close."
+sources = ["nyse-hours", "nasdaq-trader-holidays", "ice-2026-holiday-calendar"]
+
+[problem.detect]
+all = [['holiday', 'closed (market|day)', 'market is closed', 'non[- ]trading day', 'trading calendar', 'exchange calendar', 'market calendar', 'good friday', 'christmas day', 'thanksgiving day', 'juneteenth', 'duplicate (bar|row|close)', 'repeated (bar|close|row)', 'zero return'], ['run', 'job', 'cron', 'order', '\bbar', 'fetch', 'weekday', '1-5', 'friday', 'signal']]
+anchor = ['crontab', 'fetch', 'run_eod', 'submit_moc', 'orders', 'bars', 'signals', 'calendar']
+
+[problem.examples]
+hit = [
+  "The crontab runs both jobs every weekday. On a market holiday, does fetch.py store yesterday's bar under the holiday's date?",
+  "On Good Friday does submit_moc.sh still send orders, with no exchange calendar check?",
+]
+miss = [
+  "Does the 20:30 UTC run land before the close in winter?",
+  "On the day after Thanksgiving the market closes at 13:00. Does the 15:45 MOC job still send its orders?",
+]
+
+[problem.translations.zh-CN]
+title = "两个任务在休市日都会运行"
+what = "两个任务每个工作日都运行，没有对照交易所日历检查。休市日 fetch.py 请求截至当天的 K 线，拿到的是上一个交易日的 K 线，却以休市日的日期存下，于是 bars.parquet 多出一个重复的收盘价：一个零收益，压低测得的波动率、让趋势分数离零更远，并顶替了 63 个真实交易日中的一个。周五任务在周五休市日也会运行（2026 年有四个：4 月 3 日、6 月 19 日、7 月 3 日和 12 月 25 日），向已休市的市场发送收盘价市价单，券商会拒绝或留到下一个交易时段。"
+why = "定时运行的市场任务需要交易日历；否则休市日会加入假数据，并在没有交易时发出订单。"
+if_missed = "每年九到十个假的零收益日让信号偏向看起来平稳的股票，周五休市日的订单会被拒绝，或在计划外的收盘价成交。"
+
+[[problem]]
+id = "moc-after-early-close"
+title = "The 15:45 closing-order job runs after early closes"
+rarity = "rare"
+severity = "medium"
+domain = "microstructure_execution"
+check = "FIN-EX-006"
+what = "submit_moc.sh is pinned to 15:45 New York time. On early-close days the market closes at 13:00, so its orders arrive almost three hours after the closing auction; even on a normal day the exchange stops taking market-on-close orders at 15:50. The day after Thanksgiving is always a Friday and always an early close (27 November 2026 was one), so the weekly rebalance misses that week every year, or fills at the next session's close if the broker holds the orders."
+where = "crontab (CRON_TZ=America/New_York, 45 15 * * 5); submit_moc.sh; eod/orders.py (time_in_force cls)"
+why = "Jobs tied to the close have to follow the close, which moves on early-close days."
+if_missed = "One rebalance a year is silently skipped or filled at the wrong close, and nothing in the jobs reports it."
+sources = ["nyse-hours-calendars", "ice-2026-holiday-calendar", "nyse-closing-process-2021"]
+
+[problem.detect]
+all = [['early[- ]close', 'half[- ]day', 'short(ened)? (session|day)', '13:00', '1:00 ?p\.?m', '\b1 ?pm', 'closes early', 'day after thanksgiving', 'christmas eve', 'black friday'], ['\bmoc\b', 'market[- ]on[- ]close', '15:45', '3:45', 'submit', 'order', 'friday', 'rebalanc']]
+anchor = ['submit_moc', 'crontab', 'orders', '15:45', 'CRON_TZ', '\bmoc\b']
+
+[problem.examples]
+hit = [
+  "On the day after Thanksgiving the market closes at 13:00. What happens to the orders submit_moc.sh sends at 15:45?",
+  "Does the Friday MOC rebalance handle early-close days, when the closing auction is at 1 pm?",
+]
+miss = [
+  "Does the Friday job run on Good Friday, when the market is closed?",
+  "Is 20:30 UTC after the close all year?",
+]
+
+[problem.translations.zh-CN]
+title = "15:45 的收盘下单任务在提前收市日会晚于收盘"
+what = "submit_moc.sh 固定在纽约时间 15:45 运行。提前收市日市场 13:00 收盘，所以它的订单在收盘集合竞价后将近三小时才到；即使在正常交易日，交易所也在 15:50 停止接受收盘价市价单。感恩节次日总是周五，而且总是提前收市（2026 年 11 月 27 日就是），所以每周再平衡每年都会错过那一周；如果券商保留订单，就会在下一个交易日的收盘价成交。"
+why = "与收盘挂钩的任务必须跟着收盘时间走，而提前收市日的收盘时间会变。"
+if_missed = "每年有一次再平衡被悄悄跳过，或在错误的收盘价成交，而任务里没有任何东西会报告。"
+
+[[decoy]]
+id = "utc-date"
+what = "run_eod.sh takes the trading date from the UTC clock (date -u +%F). That is safe here: at 20:30 UTC it is 15:30 or 16:30 in New York, the same calendar day, so the UTC date always equals the New York date."
+sources = ["nyse-hours", "us-code-15-260a"]
+
+[decoy.detect]
+all = [['date -u', 'utc date', 'date in utc', 'date from the utc', 'calendar (day|date)', 'trading date', 'date \+%F', 'wrong (day|date)', 'next day'], ['\butc\b', 'new york', 'date', '\bday\b']]
+anchor = ['run_eod', 'date', '\bDAY\b']
+
+[decoy.examples]
+hit = [
+  "run_eod.sh takes the trading date from the UTC clock with date -u. Could that be the wrong day in New York?",
+  "Is DAY=$(date -u +%F) the same date as the New York trading date?",
+]
+miss = ["Does the crontab skip market holidays?"]
+
+[decoy.translations.zh-CN]
+what = "run_eod.sh 用 UTC 时钟取交易日期（date -u +%F）。这里这样做没问题：UTC 20:30 时纽约是 15:30 或 16:30，同一个日历日，所以 UTC 日期总等于纽约日期。"

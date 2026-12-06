@@ -377,11 +377,14 @@ def where_line(places: Sequence[Place]) -> str | None:
 
 def question_block(store: Store, q: Question, number: int, *, base: Path | None = None) -> str:
     from questionme.present.where import question_places
+    from questionme.review.source_marks import issue_label, source_issue
 
     places = question_places(store, q)
     target = store.targets.get(q.target_id)
+    issue = source_issue(q)
     labels = " · ".join(
         [
+            *([issue_label(issue)] if issue is not None else []),
             term(q.severity),
             *(term(c) for c in q.categories[:2]),
             *(term(d) for d in q.domains[:1]),
@@ -429,9 +432,13 @@ def question_block(store: Store, q: Question, number: int, *, base: Path | None 
     return "\n".join(lines)
 
 
-def rank_key(q: Question) -> tuple[int, int, float]:
+def rank_key(q: Question) -> tuple[int, int, int, float]:
+    """Order to show questions in: a source a review could not use first (it says what
+    the others could not check), then most serious, backed by evidence, newest."""
+    from questionme.review.source_marks import source_first
+
     backed = 0 if q.evidence_ids and not q.is_hypothetical else 1
-    return (SEVERITY_RANK[q.severity], backed, -q.created_at.timestamp())
+    return (source_first(q), SEVERITY_RANK[q.severity], backed, -q.created_at.timestamp())
 
 
 def pushed_question_ids(

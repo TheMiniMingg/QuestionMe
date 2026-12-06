@@ -83,7 +83,9 @@ from questionme.schemas import (
     ReviewScope,
     ReviewStatus,
     Severity,
+    SourceProblem,
     StopReason,
+    Target,
     utcnow,
 )
 from questionme.store import Store, VersionConflictError
@@ -91,6 +93,7 @@ from questionme.store import Store, VersionConflictError
 if TYPE_CHECKING:
     from questionme.exams.standing import Standing
     from questionme.memory.hooks import MemoryHooks, MemoryPlan
+    from questionme.review.sources import SourceCheck
 
 log = logging.getLogger(__name__)
 
@@ -304,6 +307,11 @@ class ReviewEngine:
     scope: ReviewScope | None = None
     """Topics and files the user asked this review to cover or leave out (with their
     standing defaults). Files are enforced by the connectors; topics here."""
+    source_check: SourceCheck | None = None
+    """Checks the sources the review needs before any model call, and raises each gap as a
+    question shown first (``review/sources.py``). ``None`` skips it (replays)."""
+    language: str | None = None
+    """The language questions are written in (``display.question_language``)."""
 
 
 class ReviewLoop:
@@ -319,6 +327,12 @@ class ReviewLoop:
         out, so a missing tool fact is no reason to send their question back again."""
         self._generation_failed = False
         self.report: LoopReport | None = None
+        self._source_asked: list[str] = []
+        """Questions the source check asked in this review."""
+        self._source_carried: list[str] = []
+        """Earlier source questions still open about a problem it found again."""
+        self._source_problems: list[SourceProblem] = []
+        self._source_fps: set[str] = set()
 
     # -- public -------------------------------------------------------------------------
 
@@ -341,6 +355,10 @@ class ReviewLoop:
         target = store.targets.require(review.target_id)
         ctx: ReviewContext | None = None
         try:
+            if engine.source_check is not None:
+                review, stopped = await self._check_sources(review, target)
+                if stopped:
+                    return review
             ctx = await engine.framer.frame(review, target)
             ctx = self._persist_frame(ctx)
             if engine.question_style:
@@ -375,6 +393,113 @@ class ReviewLoop:
             return self._fail(review_id, f"{type(exc).__name__}: {exc}")
         finally:
             self._write_report()
+
+    # -- sources ------------------------------------------------------------------------
+
+    async def _check_sources(self, review: Review, target: Target) -> tuple[Review, bool]:
+        """The source check, before any model call. Returns the review and whether it
+        stopped there (nothing of the target could be read). A check that breaks is logged
+        and the review goes on as it would have without it."""
+        check = self.engine.source_check
+        assert check is not None
+        self._check_cancel(review.id)
+        try:
+            found = await check.before(target)
+            review = self._record_sources(review, target, found)
+        except BudgetExhaustedError:
+            raise
+        except Exception:
+            log.exception("source check failed for review %s; reviewing without it", review.id)
+            return review, False
+        if not check.whole_target:
+            return review, False
+        names = item_sep().join(_problem_line(p) for p in self._source_problems[:5])
+        if any(p.question_id for p in self._source_problems):
+            note = tr(
+                "It could not read the target itself, so no model was asked anything: "
+                "{sources}. The first question says how to fix it; then review again.",
+                sources=names,
+            )
+        else:  # asked and answered before, and it has not read fine since: not asked again
+            note = tr(
+                "It could not read the target itself, so no model was asked anything: "
+                "{sources}. Its question was answered before and is not asked again until "
+                "the source reads fine; the fix in that question still applies.",
+                sources=names,
+            )
+        log.info("review %s stopped before any model call: %s", review.id, names)
+        return (
+            self._save_review(
+                review,
+                status=ReviewStatus.FAILED,
+                finished_at=utcnow(),
+                budget_used=self.engine.meter.usage(),
+                error=note[:4000],
+                **self._source_fields(),
+            ),
+            True,
+        )
+
+    def _record_sources(self, review: Review, target: Target, found: Sequence[Any]) -> Review:
+        """Store questions for newly found source problems and keep them on the review."""
+        from questionme.review.sources import fingerprint, record
+
+        if not found:
+            return review
+        done = record(
+            self.store,
+            review,
+            target,
+            found,
+            language=self.engine.language,
+            already=self._source_fps,
+        )
+        self._source_asked += [i for i in done.asked if i not in self._source_asked]
+        self._source_carried += [i for i in done.carried if i not in self._source_carried]
+        self._source_problems += done.problems
+        self._source_fps |= {fingerprint(p.issue, p.source) for p in done.problems}
+        return self._save_review(review, **self._source_fields(final=False))
+
+    def _late_sources(self, ctx: ReviewContext) -> None:
+        """Source problems in the reads the review made after the check (a source that went
+        down or refused the key halfway), and open source questions whose source now reads
+        fine marked as possibly settled."""
+        check = self.engine.source_check
+        if check is None:
+            return
+        try:
+            late = check.after()
+            if late:
+                ctx.review = self._record_sources(ctx.review, ctx.target, late)
+            from questionme.review.sources import mark_recovered
+
+            mark_recovered(self.store, ctx.target.id, check.sources_read(), self._source_problems)
+        except Exception:
+            log.exception("source check after review %s failed", ctx.review.id)
+
+    def _source_fields(self, *, final: bool = True) -> dict[str, object]:
+        """The review's fields the source check fills."""
+        check = self.engine.source_check
+        if check is None:
+            return {}
+        fields: dict[str, object] = {"source_problems": list(self._source_problems)}
+        if self._source_asked:
+            fields["question_ids"] = list(self._source_asked)
+        if self._source_carried:
+            fields["carried_question_ids"] = list(self._source_carried)
+        if final:
+            fields["sources_read"] = check.sources_read()
+        return fields
+
+    def _sources_note(self) -> str | None:
+        """The source problems in a few words, for the review's ``error`` note."""
+        if not self._source_problems:
+            return None
+        return tr(
+            "{count} source(s) it needed could not be used as they should: {sources}",
+            count=len(self._source_problems),
+            sources=item_sep().join(_problem_line(p) for p in self._source_problems[:5]),
+        )
 
     # -- framing ------------------------------------------------------------------------
 
@@ -1091,6 +1216,7 @@ class ReviewLoop:
         shown: Sequence[Question],
         plan: MemoryPlan | None = None,
     ) -> Review:
+        self._late_sources(ctx)
         stored_ids: list[str] = []
         carried: list[str] = []
         reopened: list[str] = []
@@ -1131,19 +1257,37 @@ class ReviewLoop:
         # failed: "done" with no questions would read as nothing found, and a schedule would
         # stay silent (it reports failed reviews and suppresses empty ones).
         note = self._incomplete_note(ctx, shown)
+        sources = self._sources_note()
+        if sources and note:
+            note = (note + " " + tr("Also: {sources}.", sources=sources))[:4000]
+        elif sources and any(p.question_id for p in self._source_problems):
+            note = tr(
+                "Incomplete: {sources}. The first question says how to fix it.", sources=sources
+            )[:4000]
+        elif sources:
+            note = tr(
+                "Incomplete: {sources}. Its question was answered before and is not asked "
+                "again until the source reads fine.",
+                sources=sources,
+            )[:4000]
+        # Source questions are shown first, and count as something to show.
+        any_shown = bool(shown or self._source_asked or self._source_carried)
         return self._save_review(
             ctx.review,
-            status=ReviewStatus.FAILED if note and not shown else ReviewStatus.DONE,
+            status=ReviewStatus.FAILED if note and not any_shown else ReviewStatus.DONE,
             error=note,
             finished_at=utcnow(),
             iterations=len(ctx.iterations),
             budget_used=self.engine.meter.usage(),
             stop_reason=stop,
-            question_ids=stored_ids,
             finding_ids=[f.id for f in ctx.findings],
             coverage=cov,
-            carried_question_ids=carried,
             reopened_question_ids=reopened,
+            **{
+                **self._source_fields(),
+                "question_ids": [*self._source_asked, *stored_ids],
+                "carried_question_ids": list(dict.fromkeys([*self._source_carried, *carried])),
+            },
         )
 
     def _finish_cancelled(self, review_id: str, ctx: ReviewContext | None) -> Review:
@@ -1155,15 +1299,20 @@ class ReviewLoop:
             budget_used=self.engine.meter.usage(),
             stop_reason=StopReason.USER_CANCELLED,
             finding_ids=[f.id for f in ctx.findings] if ctx else [],
+            **self._source_fields(),
         )
 
     def _fail(self, review_id: str, error: str) -> Review:
+        sources = self._sources_note()
+        if sources:
+            error = f"{error} " + tr("Also: {sources}.", sources=sources)
         return self._save_review(
             self.store.reviews.require(review_id),
             status=ReviewStatus.FAILED,
             finished_at=utcnow(),
             budget_used=self.engine.meter.usage(),
             error=error[:4000],
+            **self._source_fields(),
         )
 
     def _save_review(self, review: Review, **changes: object) -> Review:
@@ -1304,3 +1453,10 @@ __all__ = [
     "ReviewStateError",
     "review_log_path",
 ]
+
+
+def _problem_line(problem: SourceProblem) -> str:
+    """``label (reason)`` for a source problem, in the current language."""
+    from questionme.review.sources import problem_line
+
+    return problem_line(problem)

@@ -1,0 +1,6 @@
+symbol,type,strike,expiry,quantity,spot,implied_vol,dividend_yield
+ZZHD,put,95,2027-06-18,10,71.40,0.29,0.0
+ZZHD,put,90,2027-06-18,-10,71.40,0.30,0.0
+ZZNX,call,210,2026-11-20,-15,209.60,0.44,0.0
+ZZNX,call,220,2026-12-18,15,209.60,0.41,0.0
+ZZFT,put,48,2026-12-18,-20,52.10,0.36,0.018

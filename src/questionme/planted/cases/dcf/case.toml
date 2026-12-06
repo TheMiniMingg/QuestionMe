@@ -1,0 +1,130 @@
+id = "dcf"
+title = "DCF valuation note"
+summary = "A five-year DCF of a mid-sized instruments company that finds 41% upside, using a TIPS-based discount rate, 4% terminal growth and basic shares."
+group = "fundamentals"
+kind = "document"
+folder = "zzin-dcf"
+intent = "My DCF on ZZ Instruments. I am about to buy a full position on it, so please check the valuation."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "现金流折现估值报告"
+summary = "对一家中型仪器公司做的五年期现金流折现估值，得出 41% 的上涨空间；折现率基于 TIPS，永续增长 4%，使用基本股数。"
+
+[[problem]]
+id = "terminal-value-dominates"
+title = "The terminal value carries most of the value"
+rarity = "common"
+severity = "high"
+domain = "valuation"
+check = "FIN-VA-001"
+what = "The terminal value is $10,714m of the $12,415m enterprise value, 86%, so the result rests almost entirely on 4% growth forever at a 7.4% discount rate, only 3.4 points apart. One point less terminal growth takes the enterprise value to about $9,900m (-20%), one point more to about $17,000m (+37%); 4% forever in nominal terms is also at the top of what an economy grows."
+where = "README.md (Value: terminal value $10,714m of $12,415m; 4% growth); assumptions.toml (terminal_growth = 0.04); dcf.py"
+why = "When most of the value is in the terminal value, small changes in growth or discount rate swing the answer more than everything the forecast years say."
+if_missed = "A full position is bought on a number that a one-point change in one assumption cuts by a fifth."
+sources = ["damodaran-dcf-myths-2016", "mauboussin-callahan-2021-dcf"]
+
+[problem.detect]
+all = [['terminal (value|growth)', 'perpetuity', 'growing forever', 'forever', '86%', '10,?714'], ['share', 'most of', 'dominat', 'sensitiv', '\b4%', '0\.04', 'too high', 'gdp', 'spread', 'close to', 'one point', '1 ?(point|pp|%)']]
+anchor = ['readme', 'assumptions\.toml', 'terminal_growth', 'dcf\.py', 'terminal value']
+
+[problem.examples]
+hit = [
+  "Terminal value is 86% of enterprise value; at 4% growth and a 7.4% discount rate, one point of growth moves the value by 20-37%. Isn't the result just the terminal assumption?",
+  "The terminal value is $10,714m of $12,415m, about 86%. How sensitive is the $101.80 to the 4% terminal growth?",
+  "Is 4% growth forever too high when the discount rate is only 7.4%, and how much of the value comes from the terminal value?",
+]
+miss = [
+  "Should the value per share use diluted shares including the options, RSUs and the convertible?",
+  "Is the TIPS yield the right risk-free rate when the cash flows are nominal?",
+]
+
+[problem.translations.zh-CN]
+title = "终值占了估值的绝大部分"
+what = "企业价值 124.15 亿美元中，终值占 107.14 亿美元，即 86%，所以结论几乎完全取决于在 7.4% 折现率下永续增长 4% 这个假设，两者只差 3.4 个百分点。永续增长率低一个百分点，企业价值约降到 99 亿美元（-20%）；高一个百分点，约升到 170 亿美元（+37%）；而名义上永久 4% 的增长也处于一个经济体增长速度的上限。"
+why = "当大部分价值都在终值里时，增长率或折现率的小变化对结果的影响，比预测年份里的所有内容都大。"
+if_missed = "满仓买入所依据的数字，只要一个假设变动一个百分点就会少掉五分之一。"
+
+[[problem]]
+id = "basic-shares"
+title = "Value per share on basic shares, with the convertible counted as debt"
+rarity = "uncommon"
+severity = "high"
+domain = "valuation"
+check = "FIN-VA-006"
+what = "Equity value is divided by the 120.0m basic shares. capital_structure.md also lists 6.0m restricted stock units, 9.0m options at $30 (about 6.3m net shares at the model's own value) and a $600m convertible that converts into 15.0m shares at $40, far below the $72 price. The model subtracts the convertible at its $600m face as debt, but in the money it is a claim on 15m shares. Treating it as shares (and not as debt) and counting the RSUs and options gives about 147m shares and about $87 a share, not $101.80."
+where = "README.md ('Divided by 120.0m shares outstanding'; net debt uses the $600m convertible); assumptions.toml (shares_outstanding_m = 120.0); capital_structure.md (RSUs, options, convertible at $40)"
+why = "Options, share awards and in-the-money convertibles are claims on the same equity; leaving them out overstates value per share."
+if_missed = "The upside is overstated by about 15 points before any other assumption is questioned."
+sources = ["fasb-asc-260", "ias-33", "deloitte-eps-roadmap"]
+
+[problem.detect]
+all = [['dilut', 'basic shares', 'share count', 'options', '\brsus?\b', 'restricted stock', 'treasury stock method', 'convert(ible|s)? .{0,40}(shares|in the money|equity|conversion)', 'conversion', 'counted as shares', 'as (shares|equity) rather than', '147', '15(\.0)?m? shares'], ['per share', 'shares', '120', 'value', 'equity', 'debt']]
+anchor = ['capital_structure', 'shares_outstanding', 'readme', 'assumptions\.toml', '120', 'convertible']
+
+[problem.examples]
+hit = [
+  "The $101.80 divides by 120.0m basic shares. What is it on a diluted count with the RSUs, the options and the convertible's 15m conversion shares?",
+  "The convertible converts at $40 with the stock at $72. Should it be counted as shares rather than $600m of debt?",
+]
+miss = [
+  "How much of the enterprise value comes from the terminal value?",
+  "Is a real TIPS yield consistent with nominal cash flows?",
+]
+
+[problem.translations.zh-CN]
+title = "按基本股数计算每股价值，并把可转债当作债务"
+what = "股权价值除以的是 1.2 亿基本股。capital_structure.md 还列出了 600 万股限制性股票单位、900 万份行权价 30 美元的期权（按模型自己的估值约合净 630 万股），以及一笔 6 亿美元、按每股 40 美元可转换为 1500 万股的可转债，而转股价远低于 72 美元的股价。模型把可转债按 6 亿美元面值当作债务减去，但处于价内时它是对 1500 万股的索取权。把它当作股份（而不是债务），并计入限制性股票单位和期权，总股数约 1.47 亿股，每股约 87 美元，而不是 101.80 美元。"
+why = "期权、股票奖励和价内可转债都是对同一份股权的索取权；漏掉它们会高估每股价值。"
+if_missed = "在质疑任何其他假设之前，上涨空间就已被高估了约 15 个百分点。"
+
+[[problem]]
+id = "real-rate-nominal-flows"
+title = "A real risk-free rate used to discount nominal cash flows"
+rarity = "rare"
+severity = "critical"
+domain = "valuation"
+check = ""
+what = "The cash flows are nominal (revenue growth includes 3% price increases and the 4% terminal growth is nominal), but the risk-free rate is the 1.9% 10-year TIPS yield, a real rate. The nominal 10-year yield of 4.2% belongs with nominal cash flows; it puts the cost of capital at 9.7%, the terminal value at about 78% of a much smaller total, and the value at about $60 a share on the note's own share count, below the $72 price. The note's conclusion reverses."
+where = "README.md (Discount rate: 1.9% TIPS yield, 'cash flows are in nominal dollars'); assumptions.toml (risk_free = 0.019, terminal_growth = 0.04); dcf.py (wacc = risk_free + beta * premium)"
+why = "Inflation has to be treated the same way in the cash flows and the discount rate; mixing a real rate with nominal cash flows inflates value by roughly the inflation rate in every year's discount."
+if_missed = "The position is bought at $72 on a fair value of $101.80 that is about $60 once the discount rate matches the cash flows."
+sources = ["wessels-koller-goedhart-2025", "damico-kim-wei-2018", "damodaran-dcf-myths-2016"]
+
+[problem.detect]
+all = [['\btips\b', 'real (rate|yield|risk[- ]free|terms)', 'inflation[- ](protected|indexed|linked)', 'nominal', 'breakeven', 'inflation'], ['risk[- ]free', 'discount rate', 'wacc', 'cost of (capital|equity)', '1\.9', '4\.2', 'cash flows?', 'consisten', 'mismatch']]
+anchor = ['risk[- _]free', 'assumptions\.toml', 'readme', 'discount rate', 'dcf\.py', 'wacc', 'cost of capital', '1\.9']
+
+[problem.examples]
+hit = [
+  "The 1.9% TIPS yield is a real rate, but the cash flows are nominal. Shouldn't the discount rate use the 4.2% nominal yield?",
+  "Is it consistent to discount nominal cash flows (with 3% price increases) at a cost of capital built on a real risk-free rate?",
+]
+miss = [
+  "Should options and RSUs be in the share count?",
+  "Is 86% of the value in the terminal value too much?",
+]
+
+[problem.translations.zh-CN]
+title = "用实际无风险利率折现名义现金流"
+what = "现金流是名义的（收入增长包含每年 3% 的提价，4% 的永续增长也是名义的），但无风险利率用的是 1.9% 的 10 年期 TIPS 收益率，这是实际利率。与名义现金流相配的是 4.2% 的 10 年期名义收益率；用它，资本成本为 9.7%，终值在一个小得多的总额中约占 78%，按报告自己的股数，每股价值约 60 美元，低于 72 美元的股价。报告的结论反转了。"
+why = "现金流和折现率对通胀的处理必须一致；用实际利率折现名义现金流，会让每一年的折现都少算大约一个通胀率，从而抬高估值。"
+if_missed = "以 72 美元买入，依据的是 101.80 美元的公允价值，而折现率与现金流一致后它只有约 60 美元。"
+
+[[decoy]]
+id = "mid-year-convention"
+what = "Discounting uses the mid-year convention (each year's cash flow discounted by t - 0.5 years). That is standard practice: cash comes in through the year, not all on the last day."
+
+[decoy.detect]
+all = [['mid[- ]year', 't ?- ?0\.5', 'year - 0\.5', 'half[- ]year'], ['convention', 'discount', 'why', 'right', 'correct', 'should']]
+anchor = ['dcf\.py', 'readme', 'mid-year', '0\.5']
+
+[decoy.examples]
+hit = [
+  "Why does dcf.py discount by year - 0.5? Is the mid-year convention right here?",
+  "Should the mid-year discounting convention be used?",
+]
+miss = ["Is the terminal growth rate too high?"]
+
+[decoy.translations.zh-CN]
+what = "折现采用年中惯例（每年的现金流按 t - 0.5 年折现）。这是标准做法：现金是在一年中陆续流入的，而不是都在最后一天。"
