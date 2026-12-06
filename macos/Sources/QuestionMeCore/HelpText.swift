@@ -679,6 +679,9 @@ Every command has `--help`. The most used:
 - **A question starts "I couldn't read …".** A source the review needed could not be used.
   The question's "What would resolve it" names the fix (a sign-in, a key, a setting); then
   review again. See [How a review works](#reviews).
+- **"This computer did not let QuestionMe read it."** On a Mac, folders such as Documents,
+  Desktop and Downloads need permission. In System Settings › Privacy & Security › Full Disk
+  Access, turn on the program the question names (or the QuestionMe app), then review again.
 - **A private GitHub repository cannot be read.** Add a GitHub token under Settings › Keys and
   tokens.
 - **Webull says 401.** See [Your trades against your plans](#trades): usually a paper key on
@@ -1148,6 +1151,7 @@ questionme trades check
 - **评审几乎不提问。** 你的模型还没有通过那些领域的能力测验。用 Claude 5.5 时不会这样；用其他模型请看[领域、检查项和能力测验](#exams)。
 - **评审提前停止了。** 它达到了单次评审上限、30 分钟或 200 次工具调用；那一行会写明是哪一个。它仍然写出了问题。见[费用和花费上限](#costs)。
 - **问题以“我无法读取……”开头。** 评审需要的某个数据源没能正常使用。问题里的“什么能解答这个问题”写明了修复方法（登录、密钥或某项设置）；修复后请再评审一次。见[评审是怎样进行的](#reviews)。
+- **“这台电脑不允许 QuestionMe 读取它”。** 在 Mac 上，“文稿”“桌面”“下载”等文件夹需要授权。请在“系统设置”›“隐私与安全性”›“完全磁盘访问权限”中，打开问题里写明的程序（或 QuestionMe 应用），然后再评审一次。
 - **读不了私有的 GitHub 仓库。** 在“设置”›“密钥和令牌”里添加 GitHub 令牌。
 - **Webull 提示 401。** 见[你的交易与计划对照](#trades)：通常是模拟交易密钥用在了实盘来源上，或者反过来。
 - **没有通知。** 点“发送测试通知”；在“系统设置”›“通知”里允许“脚本编辑器”。
@@ -1196,7 +1200,7 @@ questionme trades check
         "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
         "tips bullets:218+195+128+127+109+183+116+105+143+141",
         "privacy bullets:328+90+132+125+193",
-        "troubleshooting bullets:187+158+285+176+181+227+100+128+113+111+164+126",
+        "troubleshooting bullets:187+158+285+176+181+227+270+100+128+113+111+164+126",
         "glossary table:4+7/6+71/6+69/8+73/7+73/14+59/4+43/5+61/4+68/5+74/4+64/15+68/14+50/14+68/8+67/14+69/15+65",
     ]
 
@@ -1219,7 +1223,7 @@ questionme trades check
         "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
         "tips bullets:159+71+48+59+42+77+46+35+80+76",
         "privacy bullets:220+33+66+38+127",
-        "troubleshooting bullets:84+107+152+80+80+104+49+65+43+41+84+53",
+        "troubleshooting bullets:84+107+152+80+80+104+125+49+65+43+41+84+53",
         "glossary table:2+2/4+23/2+28/2+22/2+23/2+25/3+21/3+19/4+24/2+29/2+38/4+21/2+22/4+24/2+22/2+23/4+22",
     ]
 }

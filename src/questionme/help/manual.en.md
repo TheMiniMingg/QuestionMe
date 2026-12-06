@@ -673,6 +673,9 @@ Every command has `--help`. The most used:
 - **A question starts "I couldn't read …".** A source the review needed could not be used.
   The question's "What would resolve it" names the fix (a sign-in, a key, a setting); then
   review again. See [How a review works](#reviews).
+- **"This computer did not let QuestionMe read it."** On a Mac, folders such as Documents,
+  Desktop and Downloads need permission. In System Settings › Privacy & Security › Full Disk
+  Access, turn on the program the question names (or the QuestionMe app), then review again.
 - **A private GitHub repository cannot be read.** Add a GitHub token under Settings › Keys and
   tokens.
 - **Webull says 401.** See [Your trades against your plans](#trades): usually a paper key on

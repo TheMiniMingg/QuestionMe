@@ -387,14 +387,14 @@ def test_a_trade_source_that_cannot_be_read_is_asked_about_once() -> None:
         q = store.questions.get(out.asked[0])
         assert q is not None
         assert source_issue(q) == "key"
-        assert q.text.startswith("I couldn't read trade source webull (it refused the key or")
+        assert q.text.startswith("I couldn't read the trade source webull (it refused the key or")
         assert "its new trades and how they compare with their plans" in q.text
         assert q.what_would_resolve == fix
         review = store.reviews.get(rid)
         assert review is not None
         assert review.status is ReviewStatus.DONE
         assert review.error
-        assert review.error.startswith("Incomplete: trade source webull")
+        assert review.error.startswith("Incomplete: the trade source webull")
         assert review.question_ids == out.asked
         # Next run, same failure: carried, no new review.
         rid2, out2 = record_trade_source(store, "webull", WEBULL_401, requested_by=Actor.system())
@@ -445,7 +445,7 @@ def test_the_review_page_and_json_list_the_sources_first() -> None:
     page = WebApp().review(done.id) or ""
     assert "Sources it could not use as it should (1)" in page
     assert 'class="chip srcchk"' in page
-    assert "From the source check, before any model was asked" in page
+    assert "From the source check, which asks no model" in page
 
 
 # --------------------------------------------------------------------------------------
@@ -573,3 +573,156 @@ def test_an_optional_source_the_model_wanted_but_the_user_left_off_is_not_asked_
     asyncio.run(sc.toolbox.fetch("edgar:company/0000320193/facts"))
     asyncio.run(sc.toolbox.fetch("bea:NIPA/values/TableName"))
     assert sc.after() == []
+
+
+# --------------------------------------------------------------------------------------
+# Audit round 2: honest wording, every read's own outcome, empty and refused folders
+# --------------------------------------------------------------------------------------
+
+
+def _texts_for(sc: SourceCheck, target: Any, language: str | None = None) -> Any:
+    with Store.open() as store:
+        review = create_review(store, target, requested_by=ME)
+        out = record(store, review, target, sc.found, language=language)
+        return [store.questions.require(i) for i in out.asked]
+
+
+def test_a_problem_met_during_the_review_does_not_claim_it_was_found_before() -> None:
+    provider = ScriptedProvider(tracker_handlers())
+    connector = broken(httpx.ReadTimeout("slow"), fail_prefix=f"{TRACKER}/fills.json")
+    with Store.open() as store:
+        ready_store(store)
+        done = run_review(store, provider, connector)
+        q = store.questions.require(done.question_ids[0])
+        assert q.why_tools_cannot_answer.startswith(
+            "QuestionMe ran into it in the reads this review made."
+        )
+        # Each read says what happened to it: the read skipped because the source had
+        # already failed does not repeat the first read's timeout.
+        rows = [c.what for c in q.checked]
+        assert rows[0].endswith("ReadTimeout: slow")
+        assert all(
+            r.endswith("not tried, since the source had already failed in this review")
+            for r in rows[1:]
+        )
+        assert len(rows) > 1
+        view = question_view(q)
+        assert view["check"]["title"] == "source check (no model)"
+
+
+def test_a_trade_source_question_speaks_of_the_trade_check_not_a_review() -> None:
+    with Store.open() as store:
+        _, out = record_trade_source(store, "ibkr", "IBKR answered HTTP 503", requested_by=ME)
+        q = store.questions.require(out.asked[0])
+    assert q.text.startswith("I couldn't read the trade source ibkr (it answered with a server")
+    assert q.why_it_matters.startswith("Until it can be read, its new trades are not compared")
+    assert q.why_tools_cannot_answer.startswith("QuestionMe tried it itself when it checked")
+    assert "review" not in q.why_it_matters
+
+
+def test_a_page_that_refuses_the_read_says_so_in_its_fix() -> None:
+    sc = _probe("https://example.com/login", _web())
+    with Store.open() as store:
+        target = resolve_target(store, "https://example.com/login")
+    (q,) = _texts_for(sc, target)
+    assert "refused to show the page" in q.what_would_resolve
+    assert "What QuestionMe may read" not in q.what_would_resolve
+
+
+def test_an_empty_folder_is_not_called_moved_or_deleted(tmp_path: Any) -> None:
+    from questionme.connectors.files import FilesConnector
+
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "secrets").mkdir()
+    (tmp_path / "secrets" / ".env").write_text("KEY=1\n")
+    files = FilesConnector([tmp_path])
+    for name in ("empty", "secrets"):
+        sc = _probe(f"file:{tmp_path}/{name}", files)
+        (found,) = sc.found
+        assert found.reason == "there is nothing in it QuestionMe can read"
+        assert sc.whole_target  # nothing to review: no model is paid to say so
+        with Store.open() as store:
+            target = resolve_target(store, f"file:{tmp_path}/{name}")
+        (q,) = _texts_for(sc, target)
+        assert "holds nothing QuestionMe reads" in q.what_would_resolve
+        assert "moved" not in q.text + q.what_would_resolve
+
+
+def test_a_folder_this_computer_will_not_open_says_where_to_give_access(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os as real_os
+
+    from questionme.connectors import files as files_module
+    from questionme.connectors.files import FilesConnector
+
+    (tmp_path / "Documents").mkdir()
+    (tmp_path / "Documents" / "plan.md").write_text("plan\n")
+    locked = str(tmp_path / "Documents")
+    real_scandir = real_os.scandir
+
+    def scandir(path: Any = ".") -> Any:
+        if str(path) == locked:
+            raise PermissionError(1, "Operation not permitted")
+        return real_scandir(path)
+
+    monkeypatch.setattr(files_module.os, "scandir", scandir)
+    sc = _probe(f"file:{locked}", FilesConnector([tmp_path]))
+    (found,) = sc.found
+    assert found.issue is SourceIssue.BLOCKED
+    assert found.reason == "this computer did not let QuestionMe read it"
+    assert sc.whole_target
+    with Store.open() as store:
+        target = resolve_target(store, f"file:{locked}")
+    (q,) = _texts_for(sc, target, "zh-CN")
+    assert "完全磁盘访问权限" in q.what_would_resolve
+    assert "这台电脑不允许 QuestionMe 读取它" in q.text
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (
+            "Webull's MCP server could not be read: [Errno 61] Connection refused",
+            "it could not be reached",
+        ),
+        ("[Errno 8] nodename nor servname provided, or not known", "it could not be reached"),
+        (
+            "IBKR refused the Flex request (1018: Too many requests have been made from this "
+            "token. Please try again shortly.)",
+            "it is limiting requests",
+        ),
+        (
+            "[Errno 13] Permission denied: '/Users/me/trades/a.csv'",
+            "this computer did not let QuestionMe read it",
+        ),
+    ],
+)
+def test_broker_and_system_errors_are_named(text: str, reason: str) -> None:
+    failure = classify_error(text, own_read=True)
+    assert failure is not None
+    assert failure.reason == reason
+
+
+def test_what_questionme_says_about_a_read_is_in_the_question_language() -> None:
+    with Store.open() as store:
+        target = resolve_target(store, "file:/tmp/fake-project")
+    sc = SourceCheck(ToolBox([mingstreet()]), [mingstreet()], language="zh-CN")
+    asyncio.run(sc.before(target))
+    (q,) = _texts_for(sc, target, "zh-CN")
+    assert (
+        q.checked[0].what == "读取 file:/tmp/fake-project：它不在设置允许 QuestionMe 读取的范围内"  # noqa: RUF001
+    )
+
+
+def test_the_sources_block_reads_as_one_language() -> None:
+    from questionme.interfaces.web import _sources_block
+
+    error = SignInNeededError("MCP server fakestreet needs you to sign in again")
+    with Store.open() as store:
+        ready_store(store)
+        done = run_review(store, ScriptedProvider(tracker_handlers()), broken(error))
+    with use_language("zh-CN"):
+        html = _sources_block(done.source_problems)
+    assert "MCP 服务器 fakestreet：登录已过期。未检查：" in html  # noqa: RUF001
+    assert ". " not in html.split("<li>")[1].split("<a")[0]

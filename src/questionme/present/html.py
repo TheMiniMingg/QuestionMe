@@ -246,7 +246,7 @@ def check_line(q: Question) -> str:
     from questionme.review.source_marks import is_source_question
 
     if is_source_question(q):
-        text = tr("From the source check, before any model was asked ({id})", id="\x00")
+        text = tr("From the source check, which asks no model ({id})", id="\x00")
         return (
             '<div class="src">'
             + _e(text).replace("\x00", f"<code>{_e(check_id)}</code>")

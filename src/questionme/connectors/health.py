@@ -46,7 +46,7 @@ class Failure:
 
 #: (pattern, issue, reason, whole source), tried in order. Each pattern matches the words
 #: a built-in connector or an MCP server's transport uses for that failure.
-_KEY, _DOWN = SourceIssue.KEY, SourceIssue.UNREADABLE
+_KEY, _DOWN, _BLOCKED = SourceIssue.KEY, SourceIssue.UNREADABLE, SourceIssue.BLOCKED
 _RULES: tuple[tuple[re.Pattern[str], SourceIssue, str, bool], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE), issue, reason, whole)
     for pattern, issue, reason, whole in (
@@ -80,12 +80,28 @@ _RULES: tuple[tuple[re.Pattern[str], SourceIssue, str, bool], ...] = tuple(
         ),
         (
             r"could not be reached|"
-            r"request (to \S+ )?failed\W+(Connect|Read|Write|Pool|Remote|Network|Proxy)",
+            r"request (to \S+ )?failed\W+(Connect|Read|Write|Pool|Remote|Network|Proxy)|"
+            r"connection refused|nodename nor servname|name or service not known|"
+            r"temporary failure in name resolution|network is unreachable|no route to host",
             _DOWN,
             N_("it could not be reached"),
             True,
         ),
-        (r"\b(HTTP|answered) 429\b|rate.?limit", _DOWN, N_("it is limiting requests"), True),
+        (
+            r"\b(HTTP|answered) 429\b|rate.?limit|too many requests",
+            _DOWN,
+            N_("it is limiting requests"),
+            True,
+        ),
+        (
+            # The operating system refused to open a file (on a Mac, a folder such as
+            # Documents that this program was not given access to).
+            r"\[Errno (1|13)\] (Operation not permitted|Permission denied)|"
+            r"cannot read \S.*: (Operation not permitted|Permission denied)",
+            _BLOCKED,
+            N_("this computer did not let QuestionMe read it"),
+            False,
+        ),
         (
             r"\b(HTTP|answered)( HTTP)? 5\d\d\b|down for maintenance",
             _DOWN,

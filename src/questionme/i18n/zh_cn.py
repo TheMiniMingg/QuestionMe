@@ -4268,6 +4268,9 @@ MESSAGES: dict[str, str] = {
     "live": "实盘",
     # -- Source check (questionme.review.sources, connectors/health.py) --------------------
     "A trade source could not be read": "有一个交易来源无法读取",
+    "A trade source could not be read, and trades differ from their plans": (
+        "有交易来源无法读取，另有交易与计划不一致"
+    ),
     "its sign-in expired": "登录已过期",
     "it did not answer in time": "没有及时响应",
     "it could not be reached": "无法连接",
@@ -4280,25 +4283,84 @@ MESSAGES: dict[str, str] = {
     "it needs a key for this read": "这次读取需要密钥",
     "it is limiting requests": "正在限制请求频率",
     "it answered with a server error": "返回了服务器错误",
-    "the pick itself": "这条精选本身",
+    "the pick itself": "这条推荐本身",
     "the stock's research file": "这只股票的研究资料",
-    "the picks' track record": "精选的历史表现",
+    "the picks' track record": "推荐的历史表现",
     "the events ahead": "即将到来的事件",
-    "the position in the book": "账本中的这个持仓",
+    "the position in the book": "持仓组合中的这个持仓",
     "the earnings setup": "财报前的布局",
     "the event desk's card": "事件台的卡片",
     "Mingstreet's own data-health check": "Mingstreet 自己的数据健康检查",
     "the page itself": "这个页面本身",
-    "Unchecked: {what}": "未检查：{what}",
     "Sources it could not use as it should ({count}):": "未能正常使用的数据源（{count} 个）：",
-    "source check, before any model was asked: {what} ({id})": (
-        "数据源检查，在询问任何模型之前：{what}（{id}）"
-    ),
     "Sources it could not use as it should ({count})": "未能正常使用的数据源（{count} 个）",
     "Its question, with the fix": "对应的问题和解决办法",
-    "From the source check, before any model was asked ({id})": (
-        "来自数据源检查，在询问任何模型之前（{id}）"
+    "{what}. Unchecked: {unchecked}.": "{what}。未检查：{unchecked}。",
+    "there is nothing in it QuestionMe can read": "里面没有 QuestionMe 能读取的内容",
+    "it listed no items": "列出的条目为空",
+    "this computer did not let QuestionMe read it": "这台电脑不允许 QuestionMe 读取它",
+    (
+        "The files are there, but this computer refused to let QuestionMe open them. On a Mac, "
+        "folders such as Documents, Desktop and Downloads need permission: in System Settings, "
+        "Privacy & Security, Full Disk Access, turn on the program that runs QuestionMe "
+        "({program}), or the QuestionMe app if the review started there. Otherwise check the "
+        "files' permissions. Then review again."
+    ): (
+        "文件就在那里，但这台电脑拒绝让 QuestionMe 打开它们。在 Mac 上，“文稿”“桌面”“下载”"
+        "等文件夹需要授权：请在“系统设置”›“隐私与安全性”›“完全磁盘访问权限”中，"
+        "打开运行 QuestionMe 的程序（{program}）；如果评审是在 QuestionMe 应用中开始的，"
+        "则打开 QuestionMe 应用。否则请检查这些文件的权限。然后再评审一次。"
     ),
+    (
+        "The folder is there but holds nothing QuestionMe reads: it is empty, or has only "
+        "hidden, ignored or secret-looking files, which are never read. Add what it should "
+        "review, or review the folder that holds it."
+    ): (
+        "这个文件夹存在，但里面没有 QuestionMe 会读取的内容：它是空的，或者只有隐藏的、"
+        "被忽略的或看起来含有密钥的文件，这些文件从不读取。请加入需要评审的内容，"
+        "或改为评审存放它们的文件夹。"
+    ),
+    (
+        "{source} answered, but with nothing to read there. Check that the review points at "
+        "the right place, then review again."
+    ): "{source} 有响应，但那里没有可读取的内容。请检查评审指向的位置是否正确，然后再评审一次。",
+    "source check (no model): {what} ({id})": "数据源检查（不使用模型）：{what}（{id}）",
+    "From the source check, which asks no model ({id})": "来自数据源检查，不使用模型（{id}）",
+    "QuestionMe tried it itself when it checked for new trades.": (
+        "QuestionMe 在检查新交易时已自己试过。"
+    ),
+    "QuestionMe tried it itself before reviewing.": "QuestionMe 在评审前已自己试过。",
+    "QuestionMe ran into it in the reads this review made.": (
+        "QuestionMe 在这次评审的读取中遇到了它。"
+    ),
+    "Only you can enter a key or sign in.": "只有你能输入密钥或登录。",
+    "Only you can decide what it may read.": "只有你能决定它可以读取什么。",
+    "Only you can check the source and its settings, or ask whoever runs it.": (
+        "只有你能检查这个数据源和它的设置，或去问它的维护者。"
+    ),
+    (
+        "Until it can be read, its new trades are not compared with their plans: a trade "
+        "that differs from its plan would go unseen."
+    ): "在能读取之前，它的新交易都不会和计划对比：和计划不一致的交易将无从发现。",
+    "not tried, since the source had already failed in this review": (
+        "没有再试，因为这个数据源在这次评审中已经出错"
+    ),
+    "a source policy in settings keeps it from this review's model": (
+        "设置中的数据源规则不让这次评审的模型看到它"
+    ),
+    "the tool {tool} is not on the allowed list for {server}": (
+        "工具 {tool} 不在 {server} 的允许列表中"
+    ),
+    "no MCP server named {server} is set up": "没有设置名为 {server} 的 MCP 服务器",
+    "no connector is set up for it": "没有为它设置连接器",
+    "it is outside what settings allow QuestionMe to read": (
+        "它不在设置允许 QuestionMe 读取的范围内"
+    ),
+    "the source's own warning: {warning}": "数据源自己的警告：{warning}",
+    (
+        "its data is from {as_of}, read {read_at}: {missed} full trading session(s) since "
+        "have no data"
+    ): "它的数据来自 {as_of}，读取时间为 {read_at}：之后有 {missed} 个完整的交易时段没有数据",
     (
         "It could not read the target itself, so no model was asked anything: {sources}. "
         "The first question says how to fix it; then review again."
@@ -4333,18 +4395,8 @@ MESSAGES: dict[str, str] = {
     "{source} could not be used as this review needed: {reason}.": (
         "{source} 没能按这次评审的需要使用：{reason}。"
     ),
-    "QuestionMe tried it itself before reviewing. Only you can enter a key or sign in.": (
-        "QuestionMe 在评审前已自己试过。只有你能输入密钥或登录。"
-    ),
-    "QuestionMe tried it itself before reviewing. Only you can decide what it may read.": (
-        "QuestionMe 在评审前已自己试过。只有你能决定它可以读取什么。"
-    ),
-    (
-        "QuestionMe tried it itself before reviewing. Only you can check the source and its "
-        "settings, or ask whoever runs it."
-    ): "QuestionMe 在评审前已自己试过。只有你能检查这个数据源和它的设置，或去问它的维护者。",
     "the {name} MCP server": "MCP 服务器 {name}",
-    "trade source {name}": "交易来源 {name}",
+    "the trade source {name}": "交易来源 {name}",
     "Can you fix the key or sign-in so it can be read next time?": (
         "能否修复密钥或登录，让下次可以读取？"
     ),
@@ -4522,8 +4574,8 @@ MESSAGES: dict[str, str] = {
     "a source policy keeps it from this model": "数据源规则不让这个模型看到它",
     "it is not set up": "尚未设置",
     "its data is older than it should be": "数据比应有的旧",
-    "Source check before the review (no model): {source}: {detail}. Reads: {reads}.": (
-        "评审前的数据源检查（不使用模型）：{source}：{detail}。读取：{reads}。"
+    "Source check (no model): {source}: {detail}. Reads: {reads}.": (
+        "数据源检查（不使用模型）：{source}：{detail}。读取：{reads}。"
     ),
     "a tool it needs is not allowed": "需要的工具未获允许",
     "it is turned off": "已被关闭",

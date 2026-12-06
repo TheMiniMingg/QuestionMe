@@ -93,9 +93,13 @@ def _deliver(ctx: JobContext, source_reviews: list[str], trade_reviews: list[str
         return
     ctx.deliver_when_done(
         [*source_reviews, *trade_reviews],
-        title=tr("Trades that differ from their plans")
-        if trade_reviews
-        else tr("A trade source could not be read"),
+        title=(
+            tr("A trade source could not be read, and trades differ from their plans")
+            if source_reviews and trade_reviews
+            else tr("Trades that differ from their plans")
+            if trade_reviews
+            else tr("A trade source could not be read")
+        ),
         max_questions=3,
         due_in=timedelta(minutes=5),
         details={"trade_check": True},

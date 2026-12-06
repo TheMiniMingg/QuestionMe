@@ -41,3 +41,31 @@ Checked and fine: the loop runs the check before framing, keeps its questions fi
 logged and the review goes on as before; the check builds no model client and records no
 cost; probing a single file, a folder and a site with a mock transport (missing file, 404,
 403, timeout, one host down) gave one question each, with the right fix.
+
+## Round 2
+
+Each surface was rendered from real reviews (a source that times out halfway, a target whose
+sign-in expired, a Webull key refused) in English and 简体中文: the command line (`questionme
+reviews <id>`, `questionme questions`), the web page's question list, question and review
+pages (also what the Mac app's Questions shows), and the digest and notification text.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | A problem met halfway through the review was labelled "From the source check, before any model was asked", and its question said "QuestionMe tried it itself before reviewing": both false for a source that went down after the model had read from it. | Medium | Labels say "source check (no model)", which holds for both; *why it asks you* says when it was met: before the review, in the reads this review made, or when the trade check read new trades. |
+| 2 | "Already checked" gave a read that was never tried the first read's error ("Read inputs.json: ReadTimeout"), because reads and their errors were kept in two lists de-duplicated separately; two reads with different errors could also swap them. | Medium | Each read keeps its own outcome; a read skipped because the source had already failed says "not tried, since the source had already failed in this review". |
+| 3 | A page a website refused (403) got the fix "Let QuestionMe read it in Settings", which cannot help: the fix for a refused page sat under the wrong kind of problem. | Medium | It says the site refused to show the page (a login or a block on automated readers) and to review a public page or leave it out. |
+| 4 | An empty folder, or one with only hidden, ignored or secret-looking files, was raised as "it is not there (moved or deleted?)" and the fix said to stop watching it. | Medium | "There is nothing in it QuestionMe can read", with a fix that says which files are never read. |
+| 5 | On a Mac, a folder such as Documents that the program running QuestionMe has no access to listed as empty (the folder walk skipped the refusal), so the review would report an empty folder, or nothing. | High | The file reader reports a folder it cannot open; "Operation not permitted" and "Permission denied" are "this computer did not let QuestionMe read it", with the fix (System Settings › Privacy & Security › Full Disk Access, naming the program). Also a Help entry, in both languages. |
+| 6 | When the listing and the read of a target both failed, the read's "not there" always won, even when the listing had said why (refused by the computer or the source). | Low | The error that says more is kept. |
+| 7 | A trade source's question said "The rest of this review's questions rest only on what it could read", but the trade check is not a review; "I couldn't read trade source webull" read awkwardly. | Low | Its own *why it matters* (new trades are not compared with their plans until it reads); "the trade source webull". |
+| 8 | When a run found both a source that could not be read and trades off their plans, the notification was titled only "Trades that differ from their plans", though the source question comes first. | Low | A title naming both. |
+| 9 | Connection refused, DNS failures, "Too many requests" (IBKR's 1018) and file permission errors in broker messages were "it failed the read". | Low | Named as could not be reached, limiting requests, or refused by the computer. |
+| 10 | QuestionMe's own words about a read ("the tool … is not on the allowed list", "a source policy in settings …", how old the data was) were English inside Chinese questions. | Low | Written in the question language. |
+| 11 | In Chinese, the sources block on the review page and the command line ended sentences with ". " after Chinese text, and named the source in the question language while the reason was in the display language. | Low | One translated sentence ("{what}。未检查：{unchecked}。"); the source's name follows the display language like its reason. |
+
+Chinese wording also corrected: a pick is 推荐 (as elsewhere), not 精选; the book is
+持仓组合, not 账本.
+
+Checked and fine: source questions come first in every list, the digest and notifications;
+the whole-target note reads correctly in both languages; command lines inside backticks are
+unchanged in Chinese; `--json` stays English.

@@ -96,11 +96,11 @@ def question_view(
 
     issue = source_issue(q)
     if issue is not None:
-        # Raised before the review asked any model: a source it needed could not be used.
+        # Raised by the source check (no model): a source it needed could not be used.
         # what_would_resolve says how to fix it.
         view["check"] = {
             "id": q.provenance.check_id,
-            "title": "source check before the review (no model)",
+            "title": "source check (no model)",
         }
         view["source_issue"] = issue
     elif q.provenance.check_id:
@@ -201,12 +201,14 @@ def review_view(
     if not review.scope.empty:
         view["scope"] = review.scope.model_dump(mode="json", exclude_defaults=True)
     if review.source_problems:
+        from questionme.review.sources import source_label
+
         # Sources it needed and could not use as it should (each also a question, first).
         view["source_problems"] = [
             {
                 "issue": p.issue.value,
                 "source": p.source,
-                "label": clean(p.label),
+                "label": clean(source_label(p.source)),
                 "reason": p.reason or p.issue.value,
                 "unchecked": clean(p.unchecked),
                 "fix": clean(p.fix, 2000),

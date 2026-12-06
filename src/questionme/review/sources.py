@@ -239,7 +239,7 @@ def source_label(source: str) -> str:
     if source.startswith("mcp:"):
         return tr("the {name} MCP server", name=source[4:])
     if source.startswith(TRADE_SOURCE):
-        return tr("trade source {name}", name=source[len(TRADE_SOURCE) :])
+        return tr("the trade source {name}", name=source[len(TRADE_SOURCE) :])
     if source.startswith("web:"):
         return source[len("web:") :]  # the website's own name
     return source
@@ -285,9 +285,14 @@ class _Found:
     as_of: datetime | None = None
     sessions: int = 0
 
+    rows: list[tuple[str, str, str | None]] = field(default_factory=list)
+    """(locator, what happened, ref) for each read, in order: what "already checked" shows.
+    An empty detail is a read not tried, because the source had already failed."""
+
     def add(self, locator: str, detail: str, ref: str | None) -> None:
         if locator and locator not in self.locators:
             self.locators.append(locator)
+            self.rows.append((locator, detail, ref))
         if detail and detail not in self.details:
             self.details.append(detail)
         if ref and ref not in self.refs:
@@ -306,7 +311,8 @@ def _fix(found: _Found, label: str, unchecked: str) -> str:
     """What to do about ``found``, in the current language."""
     source, issue = found.source, found.issue
     mingstreet_server = source == f"mcp:{mingstreet.SERVER_NAME}"
-    if source.startswith(TRADE_SOURCE) and issue is not SourceIssue.STALE:
+    os_refused = found.reason == N_("this computer did not let QuestionMe read it")
+    if source.startswith(TRADE_SOURCE) and issue is not SourceIssue.STALE and not os_refused:
         # The broker's own fix (a Webull key for the other environment, a clock that is
         # off) when QuestionMe recognises what it said; else the source's keys.
         name = source[len(TRADE_SOURCE) :]
@@ -373,6 +379,21 @@ def _fix(found: _Found, label: str, unchecked: str) -> str:
         )
     if issue is SourceIssue.BLOCKED:
         hint = found.fix_hint
+        if found.reason == N_("it refused the read") and source.startswith("web:"):
+            return tr(
+                "{source} refused to show the page to QuestionMe (it may need a login or block "
+                "automated readers). Review a page it shows to everyone, or leave it out.",
+                source=label,
+            )
+        if os_refused:
+            return tr(
+                "The files are there, but this computer refused to let QuestionMe open them. "
+                "On a Mac, folders such as Documents, Desktop and Downloads need permission: "
+                "in System Settings, Privacy & Security, Full Disk Access, turn on the program "
+                "that runs QuestionMe ({program}), or the QuestionMe app if the review started "
+                "there. Otherwise check the files' permissions. Then review again.",
+                program=_program(),
+            )
         if "allow" in hint:
             return tr(
                 "Let QuestionMe read it: `questionme allow {value}` (or Settings, What "
@@ -431,16 +452,22 @@ def _fix(found: _Found, label: str, unchecked: str) -> str:
             "moved or was renamed, review it at its new place (`questionme review "
             "<owner/repo>`)."
         )
-    if found.reason == N_("it refused the read") and source.startswith("web:"):
-        return tr(
-            "{source} refused to show the page to QuestionMe (it may need a login or block "
-            "automated readers). Review a page it shows to everyone, or leave it out.",
-            source=label,
-        )
     if network:
         return tr(
             "Check this computer's internet connection and {source}'s address in settings. "
             "If {source} itself is down, review again once it is back.",
+            source=label,
+        )
+    if found.fix_hint.get("empty"):
+        if source == "files":
+            return tr(
+                "The folder is there but holds nothing QuestionMe reads: it is empty, or has "
+                "only hidden, ignored or secret-looking files, which are never read. Add what "
+                "it should review, or review the folder that holds it."
+            )
+        return tr(
+            "{source} answered, but with nothing to read there. Check that the review points "
+            "at the right place, then review again.",
             source=label,
         )
     if found.reason == N_("it is not there (moved or deleted?)"):
@@ -455,6 +482,13 @@ def _fix(found: _Found, label: str, unchecked: str) -> str:
         source=label,
         reason=tr(found.reason),
     )
+
+
+def _program() -> str:
+    """The program running this review, as the Mac's privacy settings list it."""
+    import sys
+
+    return sys.executable or "python3"
 
 
 def _when(moment: datetime) -> str:
@@ -478,10 +512,14 @@ class SourceCheck:
         connectors: Sequence[Connector] = (),
         *,
         now: datetime | None = None,
+        language: str | None = None,
     ) -> None:
         self.toolbox = toolbox
         self.connectors = list(connectors)
         self._now = now
+        self.language = language
+        """The language questions are written in: QuestionMe's own words about a read
+        (``the tool ... is not on the allowed list``) are kept in it."""
         self.found: list[_Found] = []
         self.whole_target = False
         """Nothing of the target itself could be read for a source reason: the review stops
@@ -494,6 +532,10 @@ class SourceCheck:
 
     async def before(self, target: Target) -> list[_Found]:
         """Read what the target stands for, and gather what failed or came back stale."""
+        with use_language(self.language):
+            return await self._before(target)
+
+    async def _before(self, target: Target) -> list[_Found]:
         start = len(self.toolbox.calls)
         locator = target.locator
         if not readable_kind(locator):
@@ -537,12 +579,47 @@ class SourceCheck:
         if items and not itself:
             return set(), True
         fetched = await self.toolbox.fetch(locator)
+        if listing.ok and not items and not fetched.ok:
+            # Listed fine but holds nothing to read (an empty folder, or only files that are
+            # never read): reading it as one item then fails as "not there", which it is not.
+            exc = self.toolbox.failures.get(fetched.call.ref)
+            failure = classify_error(exc, own_read=True) if exc is not None else None
+            if failure is None or failure.reason == N_("it is not there (moved or deleted?)"):
+                source = source_of(locator, listing.call.connector)
+                f = self._get(
+                    SourceIssue.UNREADABLE,
+                    source,
+                    N_("there is nothing in it QuestionMe can read"),
+                    own=True,
+                )
+                f.fix_hint["empty"] = "1"
+                f.add(locator, tr("it listed no items"), listing.call.ref)
+                return {fetched.call.ref}, False
         if listing.ok:
             return set(), fetched.ok
-        down = isinstance(self.toolbox.failures.get(fetched.call.ref), SourceDownError)
-        if fetched.ok or not down:
-            return {listing.call.ref}, fetched.ok  # read fine, or its own error says more
-        return set(), False
+        if fetched.ok:
+            return {listing.call.ref}, True  # not a folder: read fine as one item
+        fetch_exc = self.toolbox.failures.get(fetched.call.ref)
+        if isinstance(fetch_exc, SourceDownError):
+            return set(), False  # the listing's failure put the source out of reach
+        # Both failed: keep the error that says more. "Not there" from reading a folder as
+        # one item says less than a listing refused by the computer or the source.
+        missing = N_("it is not there (moved or deleted?)")
+        listing_exc = self.toolbox.failures.get(listing.call.ref)
+        said = (
+            classify_error(listing_exc, own_read=True, connector=listing.call.connector)
+            if listing_exc is not None
+            else None
+        )
+        if said is not None and said.reason != missing:
+            got = (
+                classify_error(fetch_exc, own_read=True, connector=fetched.call.connector)
+                if fetch_exc is not None
+                else None
+            )
+            if got is None or got.reason == missing:
+                return {fetched.call.ref}, False
+        return {listing.call.ref}, False
 
     async def _mingstreet_reads(self, target: Target) -> list[str]:
         """Make the reads a Mingstreet target stands for (the same the review frames from)."""
@@ -576,6 +653,10 @@ class SourceCheck:
     def after(self) -> list[_Found]:
         """Problems in the reads the review made after the check (the model's own plans):
         only a source that is down or refused the key, never a locator that was wrong."""
+        with use_language(self.language):
+            return self._after()
+
+    def _after(self) -> list[_Found]:
         known = {(f.issue, f.source) for f in self.found}
         new: list[_Found] = []
         calls = self.toolbox.calls[max(self._own_calls, self._seen_after) :]
@@ -666,7 +747,7 @@ class SourceCheck:
                 SourceIssue.BLOCKED, source, N_("a source policy keeps it from this model"), own=own
             )
             f.fix_hint["policy"] = "1"
-            f.add(locator, "a source policy in settings keeps it from this review's model", ref)
+            f.add(locator, tr("a source policy in settings keeps it from this review's model"), ref)
             return
         if scheme == "mcp" or scheme == "mingstreet":
             server = source[4:] if source.startswith("mcp:") else source
@@ -681,17 +762,25 @@ class SourceCheck:
                 )
                 if tool:
                     f.fix_hint["tool"] = tool
-                f.add(locator, f"the tool {tool} is not on the allowed list for {server}", ref)
+                f.add(
+                    locator,
+                    tr(
+                        "the tool {tool} is not on the allowed list for {server}",
+                        tool=tool,
+                        server=server,
+                    ),
+                    ref,
+                )
                 return
             f = self._get(SourceIssue.BLOCKED, source, N_("it is not set up"), own=own)
-            f.add(locator, f"no MCP server named {server} is set up", ref)
+            f.add(locator, tr("no MCP server named {server} is set up", server=server), ref)
             return
         if source in FREE_DATA_SCHEMES.values():
             if source in NEEDS_SETUP:
                 f = self._get(SourceIssue.KEY, source, N_("it is not set up"), own=own)
             else:
                 f = self._get(SourceIssue.BLOCKED, source, N_("it is turned off"), own=own)
-            f.add(locator, "no connector is set up for it", ref)
+            f.add(locator, tr("no connector is set up for it"), ref)
             return
         f = self._get(
             SourceIssue.BLOCKED, source, N_("QuestionMe is not allowed to read it"), own=own
@@ -699,7 +788,7 @@ class SourceCheck:
         value = _allow_value(locator)
         if value:
             f.fix_hint["allow"] = value
-        f.add(locator, "it is outside what settings allow QuestionMe to read", ref)
+        f.add(locator, tr("it is outside what settings allow QuestionMe to read"), ref)
 
     def _refused_by_guard(self, locator: str) -> str | None:
         """``policy`` or ``scope`` when a connector could read ``locator`` but a guard in
@@ -727,7 +816,11 @@ class SourceCheck:
             warning = _stale_warning(item.data)
             if warning is not None:
                 f = self._get(SourceIssue.STALE, source, N_("it says its data is stale"), own=own)
-                f.add(call.locator, f"the source's own warning: {warning}", call.ref)
+                f.add(
+                    call.locator,
+                    tr("the source's own warning: {warning}", warning=warning),
+                    call.ref,
+                )
                 continue
             if not own or source != f"mcp:{mingstreet.SERVER_NAME}":
                 continue
@@ -744,8 +837,13 @@ class SourceCheck:
             )
             f.add(
                 call.locator,
-                f"its data is from {as_of.isoformat()}, read {read_at.isoformat()}: "
-                f"{missed} full trading session(s) since have no data",
+                tr(
+                    "its data is from {as_of}, read {read_at}: {missed} full trading "
+                    "session(s) since have no data",
+                    as_of=_when(as_of),
+                    read_at=_when(read_at),
+                    missed=missed,
+                ),
                 call.ref,
             )
             if f.as_of is None or as_of < f.as_of:
@@ -905,7 +1003,12 @@ def _texts(found: _Found, target: Target) -> tuple[str, str, str, str, str]:
             unchecked=unchecked,
             ask=_ask_line(found.issue),
         )
-        if found.whole_target:
+        if found.source.startswith(TRADE_SOURCE):
+            why = tr(
+                "Until it can be read, its new trades are not compared with their plans: a "
+                "trade that differs from its plan would go unseen."
+            )
+        elif found.whole_target:
             why = tr(
                 "Nothing of it could be read, so the review stopped before asking any model: "
                 "it had nothing to check. Until this is fixed, every review of it stops here."
@@ -1092,7 +1195,7 @@ def _ask(
         id=Evidence.make_id(),
         target_id=target.id,
         summary=tr(
-            "Source check before the review (no model): {source}: {detail}. Reads: {reads}.",
+            "Source check (no model): {source}: {detail}. Reads: {reads}.",
             source=problem.label,
             detail=problem.detail,
             reads=reads,
@@ -1119,7 +1222,7 @@ def _ask(
         source=problem.label,
         reason=tr(f.reason),
     )
-    cannot = _only_you(f.issue)
+    cannot = _only_you(f)
     hypothesis = Hypothesis(
         id=Hypothesis.make_id(),
         target_id=target.id,
@@ -1165,28 +1268,33 @@ def _ask(
     return question
 
 
-def _only_you(issue: SourceIssue) -> str:
-    """Why the question goes to the user: the check tried the source itself."""
-    if issue is SourceIssue.KEY:
-        return tr(
-            "QuestionMe tried it itself before reviewing. Only you can enter a key or sign in."
-        )
-    if issue is SourceIssue.BLOCKED:
-        return tr(
-            "QuestionMe tried it itself before reviewing. Only you can decide what it may read."
-        )
-    return tr(
-        "QuestionMe tried it itself before reviewing. Only you can check the source and its "
-        "settings, or ask whoever runs it."
-    )
+def _only_you(f: _Found) -> str:
+    """Why the question goes to the user: QuestionMe tried the source itself (when: before
+    the review, during it, or in the trade check), and only the user can fix this."""
+    if f.source.startswith(TRADE_SOURCE):
+        when = tr("QuestionMe tried it itself when it checked for new trades.")
+    elif f.own:
+        when = tr("QuestionMe tried it itself before reviewing.")
+    else:
+        when = tr("QuestionMe ran into it in the reads this review made.")
+    if f.issue is SourceIssue.KEY:
+        only = tr("Only you can enter a key or sign in.")
+    elif f.issue is SourceIssue.BLOCKED:
+        only = tr("Only you can decide what it may read.")
+    else:
+        only = tr("Only you can check the source and its settings, or ask whoever runs it.")
+    # Chinese sentences follow one another with no space after "。".
+    return when + ("" if when.endswith("。") else " ") + only
 
 
 def _checked_rows(f: _Found) -> list[tuple[str, str, str | None]]:
+    """Each read with what happened to it. A read skipped because the source had already
+    failed says so, rather than repeating the first read's error."""
     rows: list[tuple[str, str, str | None]] = []
-    for i, loc in enumerate(f.locators[:MAX_CHECKED]):
-        detail = f.details[i] if i < len(f.details) else (f.details[-1] if f.details else "")
-        ref = f.refs[i] if i < len(f.refs) else None
-        rows.append((loc, detail or tr(f.reason), ref))
+    for loc, detail, ref in f.rows[:MAX_CHECKED]:
+        if not detail:
+            detail = tr("not tried, since the source had already failed in this review")
+        rows.append((loc, detail, ref))
     return rows
 
 

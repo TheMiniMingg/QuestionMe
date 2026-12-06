@@ -94,14 +94,18 @@ review needs, **with no model and at no cost**, and raises each gap as the revie
 
 - **What it reads.** The target's own reads, through the review's toolbox (so the framer
   reuses them and nothing is read or paid twice): a Mingstreet target's read plan, a folder's
-  listing, a file, a repository. A locator no connector reads is explained from the
+  listing, a file, a repository, a web page (read, since listing a page reads nothing). A
+  folder that lists nothing QuestionMe reads (empty, or only hidden, ignored or
+  secret-looking files) is raised as having nothing to read, not as moved. A locator no connector reads is explained from the
   connectors as configured: not allowed (with the `questionme allow` value), a tool not on an
   MCP server's allowed list, an MCP server or a free data source not set up or turned off,
   or a source policy that keeps it from this review's model.
 - **What counts.** Four kinds, each with its check id: `QM-SRC-UNREADABLE` (cannot be
   reached, timed out, rate-limited, a server error, or the item is gone),
   `QM-SRC-KEY` (sign-in expired, key not stored or refused), `QM-SRC-BLOCKED` (settings
-  do not let QuestionMe read it) and `QM-SRC-STALE` (the source's own `STALE` warning, or
+  do not let QuestionMe read it, a website refused the page, or the computer refused to open
+  the files: on a Mac, a folder such as Documents that the program running QuestionMe has no
+  access to; the fix names the program and Full Disk Access) and `QM-SRC-STALE` (the source's own `STALE` warning, or
   daily Mingstreet data that missed a full trading session: a session counts once it closed
   6 hours before the read; 3 or more is high severity). Failures are sorted by
   `connectors/health.py` from the connector's own words, never from a server's untrusted
@@ -114,8 +118,8 @@ review needs, **with no model and at no cost**, and raises each gap as the revie
   for the rest of the review: later reads of it are not tried (no waiting on a timeout
   again), and the gap is raised when the review finishes, with what it tried to read.
 - **Asked once.** Each question has the fingerprint `source:<issue>:<source>` on its target.
-  Still open: carried, not asked again. Answered: asked again only after the source read
-  fine in a later review and broke again (`Review.sources_read`). An open one whose source
+  Still open: carried, not asked again. Answered: asked again only after a later review read
+  the source without the same problem and it then came back (`Review.sources_read`). An open one whose source
   reads fine again is marked stale, so it reads as possibly settled; only your tap closes it.
 - **Trade sources.** The scheduled trade check (`brokers/job.py`, also model-free) raises a
   trade source whose read failed the same way, on its own target `trade-source:<name>`, with

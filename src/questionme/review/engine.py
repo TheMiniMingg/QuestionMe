@@ -251,7 +251,11 @@ def build_engine(
         priorities=config.priorities,
         question_style=config.question_style,
         scope=scope,
-        source_check=SourceCheck(toolbox, configured) if config.check_sources else None,
+        source_check=(
+            SourceCheck(toolbox, configured, language=config.question_language)
+            if config.check_sources
+            else None
+        ),
         language=config.question_language,
     )
 

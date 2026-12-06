@@ -91,14 +91,15 @@ def _print_review(view: dict[str, Any]) -> None:
     problems = view.get("source_problems") or []
     if problems:
         from questionme.review.source_marks import issue_label
+        from questionme.review.sources import source_label
 
         typer.echo(
             "  " + tr("Sources it could not use as it should ({count}):", count=len(problems))
         )
         for p in problems:
-            what = labelled(p["label"], tr(p["reason"]))
-            unchecked = tr("Unchecked: {what}", what=p["unchecked"])
-            typer.echo(f"    [{issue_label(p['issue'])}] {what}. {unchecked}.")
+            what = labelled(source_label(p["source"]), tr(p["reason"]))
+            line = tr("{what}. Unchecked: {unchecked}.", what=what, unchecked=p["unchecked"])
+            typer.echo(f"    [{issue_label(p['issue'])}] {line}")
     if view.get("progress"):
         typer.echo(f"  {view['progress']}")
     if view.get("stop_reason"):
@@ -302,7 +303,7 @@ def _print_question(q: dict[str, Any], number: int | None = None) -> None:
         typer.echo(
             "    "
             + tr(
-                "source check, before any model was asked: {what} ({id})",
+                "source check (no model): {what} ({id})",
                 what=issue_label(q["source_issue"]),
                 id=(check or {}).get("id") or "",
             )
