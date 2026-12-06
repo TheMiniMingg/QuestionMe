@@ -1,0 +1,4 @@
+10:41 BIG BET   ZZMV put 180 2026-12-18  size 2,400 @ 4.35  premium $1.04M  bearish
+11:02 BIG BET   ZZQL call 95 2027-01-15  size 1,800 @ 6.10  premium $1.10M  bullish
+11:15 NEW POS   ZZMV put 180 2026-12-18  volume 3,100 vs open interest 2,650 (1.17x)
+13:30 GAMMA     ZZQL dealers long gamma above 100, short gamma below 90: pin 95-100

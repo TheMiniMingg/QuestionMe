@@ -1,0 +1,7 @@
+kind,description,odds_or_price,model_p,market_p,edge,stake_usd
+side,ZZ Hawks -4.5,-110,0.520,0.5000,0.0200,400
+side,ZZ Comets +6.5,-110,0.523,0.5000,0.0230,400
+side,ZZ Pilots ML,-105,0.517,0.4892,0.0278,400
+side,ZZ Rangers -1.5,-110,0.531,0.5000,0.0310,500
+parlay,"ZZ Hawks ML (0.62) + ZZ Owls lead guard over 31.5 points (0.55), Hawks vs Owls",+240,0.341,0.2941,0.0469,150
+contract,"Measure 12 passes by 2027-12-31",0.94,0.960,0.9400,0.0200,4700

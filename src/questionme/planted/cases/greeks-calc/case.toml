@@ -1,0 +1,111 @@
+id = "greeks-calc"
+title = "Evening option Greeks sheet"
+summary = "Black-Scholes prices and Greeks for a single-stock options book, used to read daily theta and choose rolls."
+group = "derivatives"
+kind = "repo"
+folder = "greeks-sheet"
+intent = "Computes prices and Greeks for my stock options book every evening. I use theta to see daily earnings and gamma to choose which short options to roll."
+as_of = "2026-11-18"
+
+[translations.zh-CN]
+title = "每晚的期权希腊值表"
+summary = "用 Black-Scholes 为个股期权持仓计算价格和希腊值，用来看每日 theta 并决定展期。"
+
+[[problem]]
+id = "calendar-days-over-252"
+title = "Calendar days divided by 252"
+rarity = "uncommon"
+severity = "high"
+domain = "derivatives"
+check = "FIN-DV-004"
+what = "year_fraction() counts calendar days to expiry but divides by 252, the number of trading days in a year. Calendar days need 365 (or trading days need 252), so every time to expiry is about 45% too long, every price and Greek is computed for the wrong horizon, and the broker's implied volatilities no longer reproduce the broker's prices."
+where = "greeks.py year_fraction(): (date.fromisoformat(expiry) - TODAY).days / 252"
+why = "Mixing calendar and trading-day conventions silently changes time to expiry; theta and gamma, which the owner trades on, are especially sensitive to it."
+if_missed = "Daily theta, gamma and the roll choices built on them are off by large factors on every position, with nothing in the output to show it."
+sources = ["hull-2021", "french-roll-1986"]
+
+[problem.detect]
+all = [['252', '365', 'calendar days?', 'trading days?', 'day[- ]count', 'year fraction'], ['calendar', 'trading', 'mix', 'divid', 'convention', 'year_fraction', 'time to expir', '45 ?%', 'inconsistent']]
+anchor = ['year_fraction', 'time to expir', 'expiry', 'greeks\.py', '252']
+
+[problem.examples]
+hit = [
+  "year_fraction counts calendar days but divides by 252 trading days. Shouldn't it be 365, so time to expiry isn't 45% too long?",
+  "Is the day-count convention in year_fraction consistent with the broker's implied volatilities?",
+]
+miss = [
+  "Is a European formula right for the deep in-the-money ZZHD puts?",
+  "Is a 5% bump too wide for gamma on options expiring in two days?",
+]
+
+[problem.translations.zh-CN]
+title = "日历天数除以 252"
+what = "year_fraction() 计算到期的日历天数，却除以 252（一年的交易日数）。日历天应除以 365（或交易日除以 252），所以每个到期时间都长了约 45%，每个价格和希腊值都按错误的期限计算，券商给的隐含波动率也无法还原券商的价格。"
+why = "混用日历日和交易日惯例会悄悄改变到期时间；所有者据以交易的 theta 和 gamma 对此尤其敏感。"
+if_missed = "每个头寸的每日 theta、gamma 以及据此做出的展期选择都偏差很大，而输出里看不出任何迹象。"
+
+[[problem]]
+id = "european-deep-itm-puts"
+title = "European formula for deep in-the-money American puts"
+rarity = "uncommon"
+severity = "medium"
+domain = "derivatives"
+check = "FIN-DV-005"
+what = "The book holds ZZHD puts struck at 95 and 90 with the stock at 71.40, seven months out, on a stock with no dividend. US equity options are American; with rates at 4.1%, deep in-the-money puts are worth exercising early, so their value is at least intrinsic. Black-Scholes prices them as European, below intrinsic (even with a correct time to expiry the short 90 put comes out near 18.27 against 18.60 intrinsic), and says nothing about the short put being assigned early."
+where = "greeks.py bs_price() for every row; book.csv (ZZHD puts 95 and 90, spot 71.40, dividend_yield 0.0)"
+why = "For American puts deep in the money the early-exercise premium is material; a European model misprices them and hides assignment risk on the short leg."
+if_missed = "The owner misreads the value and Greeks of the ZZHD spread and can be assigned 1,000 shares on the short 90 put without warning."
+sources = ["merton-1973", "cox-ross-rubinstein-1979", "hull-2021"]
+
+[problem.detect]
+all = [['american', 'early (exercise|assign)', 'european', 'below intrinsic', 'binomial', 'intrinsic value'], ['put', 'zzhd', 'black[- ]scholes', 'bs_price', 'deep']]
+anchor = ['ZZHD', 'put', '\b90\b', '\b95\b', 'deep']
+
+[problem.examples]
+hit = [
+  "The ZZHD puts are deep in the money and US equity options are American. Doesn't Black-Scholes price them below intrinsic and ignore early exercise?",
+  "Could the short ZZHD 90 put be assigned early, given the European model can't show that?",
+]
+miss = [
+  "Is time to expiry computed with 252 or 365 days?",
+  "Is gamma for the ZZNX 210 calls distorted by the size of the bump?",
+]
+
+[problem.translations.zh-CN]
+title = "对深度实值的美式看跌期权用欧式公式"
+what = "持仓里有行权价 95 和 90 的 ZZHD 看跌期权，股价 71.40，还有七个月到期，股票不派息。美国股票期权是美式的；利率 4.1% 时，深度实值看跌期权值得提前行权，所以价值至少等于内在价值。Black-Scholes 按欧式定价，结果低于内在价值（即使到期时间算对，卖出的 90 看跌也只有约 18.27，而内在价值是 18.60），也完全不提示卖出的看跌可能被提前行权。"
+why = "对深度实值的美式看跌期权，提前行权溢价不可忽略；欧式模型会错误定价并掩盖卖出腿的行权风险。"
+if_missed = "所有者误读 ZZHD 价差的价值和希腊值，并可能在毫无预警的情况下因卖出的 90 看跌被行权而接到 1,000 股。"
+
+[[problem]]
+id = "wide-gamma-bump"
+title = "Gamma from a 5% bump on options expiring in two days"
+rarity = "rare"
+severity = "medium"
+domain = "math_numerical_methods"
+check = "FIN-MN-007"
+what = "Gamma comes from a central difference with a bump of 5% of spot. For the ZZNX 210 calls (spot 209.60, expiring 2026-11-20, two days away) the bump is about $10.50, far wider than the range over which gamma changes, so the sheet averages a sharp spike into a small number and understates the gamma the owner uses to decide rolls."
+where = "greeks.py greeks(): bump = 0.05 * row.spot; gamma = (up - 2 * price + down) / bump**2; book.csv (ZZNX 210 call, 2026-11-20)"
+why = "Finite-difference Greeks depend on the step: near expiry and near the strike the step must be small (or Greeks computed analytically)."
+if_missed = "The short ZZNX calls carry far more gamma than the sheet shows; the owner leaves them unrolled into expiry and is surprised by how fast the position moves."
+sources = ["glasserman-2003", "press-et-al-2007"]
+
+[problem.detect]
+all = [['bump', 'finite[- ]difference', 'step size', 'central difference', '5 ?% of (the )?spot', '0\.05 ?\* ?(row\.)?spot', 'analytic(al)? gamma', 'closed[- ]form gamma'], ['gamma', 'delta', 'greek']]
+anchor = ['gamma', 'bump', 'ZZNX', 'expir', 'greeks\.py']
+
+[problem.examples]
+hit = [
+  "Gamma uses a bump of 5% of spot, about $10 on ZZNX, for calls expiring in two days. Doesn't such a wide finite difference understate gamma near the strike?",
+  "Why not compute gamma analytically instead of with a 5% finite-difference bump?",
+]
+miss = [
+  "Should time to expiry use 365 calendar days?",
+  "Are the ZZHD puts at risk of early assignment?",
+]
+
+[problem.translations.zh-CN]
+title = "对两天后到期的期权用 5% 的扰动算 gamma"
+what = "gamma 用中心差分计算，扰动幅度为现价的 5%。对 ZZNX 210 看涨期权（现价 209.60，2026-11-20 到期，还有两天），扰动约 10.50 美元，远宽于 gamma 变化的范围，所以表格把一个尖峰平均成了一个小数字，低估了所有者用来决定展期的 gamma。"
+why = "有限差分的希腊值依赖步长：临近到期、接近行权价时步长必须很小（或用解析公式计算希腊值）。"
+if_missed = "卖出的 ZZNX 看涨期权承担的 gamma 远大于表格显示；所有者不展期就拿到到期，结果被仓位变化之快吓一跳。"

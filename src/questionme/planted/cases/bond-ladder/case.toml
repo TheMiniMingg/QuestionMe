@@ -1,0 +1,129 @@
+id = "bond-ladder"
+title = "Five-year bond ladder for retirement cash"
+summary = "A $500,000 five-rung ladder of a CD, Treasuries, TIPS, a corporate bond and a bond fund, meant to give known cash each year."
+group = "macro_rates_fx"
+kind = "document"
+folder = "parents-ladder"
+intent = "A bond ladder for my parents' living costs over the next five years. I want it to be safe and predictable; is it?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "养老现金用的五年期债券阶梯"
+summary = "一个 50 万美元的五级债券阶梯，由存单、国债、TIPS、公司债和一只债券基金组成，目标是每年提供确定的现金。"
+
+[[problem]]
+id = "bill-discount-vs-apy"
+title = "A T-bill's discount yield compared with a CD's APY"
+rarity = "uncommon"
+severity = "medium"
+domain = "math_numerical_methods"
+check = "FIN-MN-011"
+what = "The 2027 rung picks the CD because 4.10% beats the bill's 4.00%, but the two are quoted on different bases. A bill's quote is a discount yield on face value over a 360-day year; for this 182-day bill it is a price of about 97.98, a bond-equivalent yield of about 4.14% and about 4.18% compounded like an APY, so the bill pays more. Bill interest is also exempt from state income tax, which at the parents' 5% makes the CD worth about 3.9% to them."
+where = "README.md (rung 1: 'the CD pays more'); quotes.md (6-month bill 4.00% discount; CD 4.10% APY); ladder.csv (yield_basis column)"
+why = "Yields quoted under different conventions (discount, bond-equivalent, APY) cannot be compared directly; converting them can reverse the choice."
+if_missed = "The rung earns less after tax than the safer option the plan rejected; a small cost, but the same mistake repeats every time the rung is rolled."
+sources = ["hull-2021", "luenberger-2014", "treasurydirect-bills"]
+
+[problem.detect]
+all = [['discount (yield|basis|rate)', 'bank discount', 'bond[- ]equivalent', '\bbey\b', 'investment (rate|yield)', '\bapy\b', '360', 'convention', 'quoted (on|as) (a )?(different|discount)', 'state (income )?tax', 'state[- ]tax', '4\.14', '4\.18'], ['bill', 't-bill', 'cd', '4\.00', '4\.10', 'rung 1', '2027']]
+anchor = ['quotes\.md', 'rung 1', '2027', 'ladder\.csv', 'readme', 'bill', 'cd']
+
+[problem.examples]
+hit = [
+  "The 4.00% T-bill quote is a discount yield and the CD's 4.10% is an APY. On a bond-equivalent basis isn't the bill about 4.14%?",
+  "For the 2027 rung, bill interest is free of state tax at 5%. Does the CD still pay more after state tax?",
+]
+miss = [
+  "Is the TIPS's 1.75% a real yield, so the swap to the 4.05% note is a bet on inflation?",
+  "Does a short-term bond fund mature at par in 2031 like a bond?",
+]
+
+[problem.translations.zh-CN]
+title = "拿国库券的贴现收益率和存单的年化收益率比较"
+what = "2027 年这一级选了存单，因为 4.10% 高于国库券的 4.00%，但两者的报价口径不同。国库券报的是按面值、一年 360 天计算的贴现收益率；这只 182 天的国库券价格约为 97.98，债券等价收益率约 4.14%，按年化收益率（APY）方式复利约 4.18%，所以国库券收益更高。国库券利息还免征州所得税，按父母 5% 的州税率，存单对他们只值约 3.9%。"
+why = "按不同惯例（贴现、债券等价、APY）报出的收益率不能直接比较；换算之后，选择可能会反过来。"
+if_missed = "这一级的税后收益低于计划否决的那个更安全的选择；损失不大，但每次滚动这一级都会重复同样的错误。"
+
+[[problem]]
+id = "tips-real-vs-nominal"
+title = "A TIPS real yield compared with a nominal yield"
+rarity = "rare"
+severity = "medium"
+domain = "fixed_income_credit"
+check = ""
+what = "The plan swaps the 2029 TIPS (1.75%) for the 2029 nominal note (4.05%) to 'gain 2.3 points a year'. The 1.75% is a real yield: TIPS principal also rises with CPI, so the TIPS's nominal return is about 1.75% plus inflation. The 2.3-point gap is the market's inflation compensation, not extra income; the swap only gains if inflation averages less than about 2.3% to 2029, and it gives up the protection living costs need."
+where = "README.md (rung 3: swap TIPS for the note, '2.3 points a year more'); ladder.csv (2029 TIPS, quoted_yield 0.0175, yield_basis real yield); quotes.md (TIPS 1.75% real yield; note 4.05%)"
+why = "Real and nominal yields measure different things; their difference is expected inflation plus a premium, not free return."
+if_missed = "The ladder for living costs gives up its only inflation protection for a gain that disappears if inflation is above about 2.3%."
+sources = ["damico-kim-wei-2018", "fleckenstein-longstaff-lustig-2014", "treasurydirect-tips"]
+
+[problem.detect]
+all = [['real yield', 'real (rate|return)', 'inflation[- ](adjust|protect|index|link|accru|compensat)', 'breakeven', 'cpi', 'principal (rises|grows|adjusts|accretes)', 'nominal'], ['tips', '1\.75', '2\.3', 'swap', '4\.05', '2029', 'rung 3']]
+anchor = ['tips', 'rung 3', 'ladder\.csv', 'quotes\.md', 'readme', '2029']
+
+[problem.examples]
+hit = [
+  "The TIPS's 1.75% is a real yield and its principal rises with CPI. Is the 2.3-point gain from swapping to the 4.05% note just breakeven inflation?",
+  "Comparing a real yield with a nominal one, does the rung 3 swap only pay off if inflation stays below 2.3%?",
+]
+miss = [
+  "Is the T-bill's 4.00% a discount yield?",
+  "Will ZZSB return its value at a fixed date?",
+]
+
+[problem.translations.zh-CN]
+title = "拿 TIPS 的实际收益率和名义收益率比较"
+what = "计划把 2029 年的 TIPS（1.75%）换成 2029 年的名义国债（4.05%），以“每年多赚 2.3 个百分点”。1.75% 是实际收益率：TIPS 的本金还会随 CPI 上升，所以它的名义回报约为 1.75% 加上通胀率。2.3 个百分点的差距是市场的通胀补偿，而不是额外收入；只有当到 2029 年平均通胀低于约 2.3% 时，这次换仓才有收益，而且它放弃了生活开支所需要的通胀保护。"
+why = "实际收益率和名义收益率衡量的是不同的东西；两者之差是预期通胀加一个溢价，而不是白得的回报。"
+if_missed = "用于生活开支的债券阶梯放弃了唯一的通胀保护，换来的收益在通胀高于约 2.3% 时就会消失。"
+
+[[problem]]
+id = "fund-as-maturing-bond"
+title = "A bond fund treated as a bond that returns par at maturity"
+rarity = "uncommon"
+severity = "high"
+domain = "fixed_income_credit"
+check = "FIN-FI-012"
+what = "The 2031 rung is a short-term bond fund the README says 'matures like the other rungs'. A fund keeps a constant average maturity (2.8 years here) by rolling its bonds; it has no maturity date and never repays a fixed amount. What the rung is worth in 2031 depends on rates and credit spreads then: with a 2.6-year duration, a 2-point rise in short rates just before the sale cuts its value by about 5%. Its 4.4% SEC yield is not a locked-in return."
+where = "README.md (rung 5: 'it matures like the other rungs'; 'each bond pays back its face value'); ladder.csv (2031, ZZSB, '2031 (sell)'); quotes.md (ZZSB average maturity 2.8 years, duration 2.6)"
+why = "A ladder works because each rung repays a known amount on a known date; a fund rung breaks that, exactly in the last year when the cash is needed."
+if_missed = "The final year's living costs depend on bond prices in 2031, which the plan meant to avoid."
+sources = ["leibowitz-bova-kogelman-2014", "fidelity-bond-funds", "cfa-interest-rate-risk-2026"]
+
+[problem.detect]
+all = [['(fund|zzsb).{0,40}(never|no|does not|doesn.t) (matur|repay|return)', 'no maturity', "doesn'?t mature", 'does not mature', 'never matures', 'not (a )?(locked|fixed|guaranteed)', 'rolls? (its|the) bonds', 'constant (average )?maturity', 'par at maturity', 'face value', 'interest[- ]rate risk', 'duration', 'sell(ing)? (it )?(in|at) 2031', 'price (risk|depends)', 'like a bond'], ['fund', 'zzsb', 'rung 5', '2031']]
+anchor = ['zzsb', 'rung 5', '2031', 'ladder\.csv', 'readme', 'quotes\.md']
+
+[problem.examples]
+hit = [
+  "ZZSB is a bond fund with a 2.8-year average maturity. It never matures, so what it is worth when you sell in 2031 depends on rates then, doesn't it?",
+  "Does the 2031 rung really return its face value like a bond, given the fund's duration of 2.6 years?",
+]
+miss = [
+  "Is the CD really better than the bill once the bill's yield is converted?",
+  "Is the TIPS yield real rather than nominal?",
+]
+
+[problem.translations.zh-CN]
+title = "把债券基金当成到期还本的债券"
+what = "2031 年这一级是一只短期债券基金，README 说它“和其他几级一样到期”。基金通过滚动持有债券保持一个固定的平均期限（这里是 2.8 年）；它没有到期日，也永远不会偿还一个固定金额。这一级在 2031 年值多少，取决于那时的利率和信用利差：久期 2.6 年，如果卖出前短期利率上升 2 个百分点，价值会下跌约 5%。它 4.4% 的 SEC 收益率并不是锁定的回报。"
+why = "债券阶梯之所以有效，是因为每一级都在已知日期偿还已知金额；基金这一级打破了这一点，而且恰恰在最需要现金的最后一年。"
+if_missed = "最后一年的生活开支取决于 2031 年的债券价格，而这正是计划本想避免的。"
+
+[[decoy]]
+id = "hold-to-maturity"
+what = "The README says price moves before maturity do not matter for the individual bonds held to maturity. For the CD, the Treasuries and the corporate bond that is right (barring default): each pays its face value on its date whatever its price does in between."
+
+[decoy.detect]
+all = [['held to maturity', 'hold(ing)? to maturity', 'price moves', 'mark[- ]to[- ]market', 'interim price'], ['matter', 'risk', 'ignore', 'really', 'safe', 'bonds?']]
+anchor = ['readme', 'maturity', 'face value']
+
+[decoy.examples]
+hit = [
+  "Do price moves really not matter for the Treasuries held to maturity?",
+  "Is it safe to ignore interim price swings when the bonds are held to maturity?",
+]
+miss = ["Is the CD's APY comparable with the bill's quote?"]
+
+[decoy.translations.zh-CN]
+what = "README 说，对持有到期的单只债券来说，到期前的价格波动无关紧要。对存单、国债和公司债来说这是对的（不考虑违约）：无论期间价格如何，每一只都会在到期日偿还面值。"

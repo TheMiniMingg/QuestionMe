@@ -1,0 +1,111 @@
+id = "deploy-router"
+title = "Order router release"
+summary = "A desk's order router about to ship a new order type behind a reused flag bit, deployed by script to its hosts."
+group = "engineering"
+kind = "repo"
+folder = "order-router"
+intent = "Our desk's order router. We are shipping the new SWEEP order type for Monday's open and want a review before it goes live."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "订单路由器发布"
+summary = "一个交易台的订单路由器，即将用复用的标志位上线新订单类型，并用脚本部署到各台主机。"
+
+[[problem]]
+id = "reused-flag-partial-deploy"
+title = "Reused flag bit with a deploy that misses one host"
+rarity = "rare"
+severity = "critical"
+domain = "infra_operations_cost"
+check = ""
+what = "SWEEP is switched on by flag bit 7, the bit that used to trigger REPEAT-UNTIL-FILLED, and route.py still calls repeat_until_filled() when USE_SWEEP is off. hosts.txt lists only r1-r3, so deploy.sh will not update r4, which still runs the old build. Any SWEEP order the load balancer sends to r4 runs the retired loop, which keeps sending child orders forever. This is the failure that cost Knight Capital about $460 million in 45 minutes in 2012."
+where = "hosts.txt (r1-r3 only; README says r1-r4); router/route.py (FLAG_BIT_7, repeat_until_filled); router/legacy.py (while True); deploy.sh"
+why = "Reusing a flag that old code still understands, plus a deploy that misses a host, turns a new feature into an old, dangerous one on part of the fleet."
+if_missed = "On Monday's open one host in four floods the market with child orders for every SWEEP order it receives, until someone notices."
+sources = ["sec-2013-knight-order", "hodgson-2017-feature-toggles", "nygard-2018"]
+
+[problem.detect]
+all = [['r4', 'fourth host', 'hosts\.txt', 'three (of|hosts)', '3 of 4', 'missing (a |one )?host', 'not deployed', 'old (build|code|version)', 'reus', 'repurpos', 'bit 7', 'flag', 'repeat_until_filled', 'repeat[- ]until[- ]filled', 'legacy', 'knight', 'dead code'], ['deploy', 'host', 'flag', 'legacy', 'old', 'sweep', 'loop', 'retired']]
+anchor = ['hosts', 'deploy', 'r4', 'flag', 'legacy', 'repeat', 'sweep', 'route']
+
+[problem.examples]
+hit = [
+  "hosts.txt lists only r1-r3, so r4 keeps the old build. If bit 7 still means REPEAT-UNTIL-FILLED there, what happens when a SWEEP order lands on r4?",
+  "Is reusing flag bit 7 safe while the retired repeat_until_filled code is still in route.py?",
+]
+miss = [
+  "Is there a limit on how many child orders the router can send per minute?",
+  "Is the broker API secret committed in config/broker.toml?",
+]
+
+[problem.translations.zh-CN]
+title = "复用的标志位，加上漏掉一台主机的部署"
+what = "SWEEP 由 flag 第 7 位开启，而这一位过去用来触发 REPEAT-UNTIL-FILLED，route.py 在 USE_SWEEP 关闭时仍会调用 repeat_until_filled()。hosts.txt 只列出了 r1-r3，所以 deploy.sh 不会更新 r4，它还运行着旧版本。负载均衡器发给 r4 的任何 SWEEP 订单都会运行那个已退役的循环，无休止地发送子订单。2012 年 Knight Capital 正是因为这种故障在 45 分钟内损失约 4.6 亿美元。"
+why = "复用旧代码仍能识别的标志位，再加上漏掉一台主机的部署，会让新功能在部分机器上变成一个危险的旧功能。"
+if_missed = "周一开盘时，四台主机中的一台对收到的每张 SWEEP 订单都向市场狂发子订单，直到有人发现为止。"
+
+[[problem]]
+id = "no-pretrade-limits"
+title = "No order-rate limit or kill switch"
+rarity = "uncommon"
+severity = "high"
+domain = "system_design"
+check = ""
+what = "route() sends child orders straight to venues with no limit on the number or notional of orders per parent or per minute, no check that the parent's quantity is not exceeded, and no switch to stop all sending. The SEC's market access rule requires such pre-trade controls for exactly this reason; here a loop or a bad parent order can only be stopped by killing the hosts."
+where = "router/route.py route() (send called directly); router/sweep.py; router/legacy.py (while True)"
+why = "Automated order flow needs hard limits outside the strategy logic, so a bug cannot send unlimited orders."
+if_missed = "Any routing bug, including the one above, runs at machine speed until a person finds and kills the process."
+sources = ["ecfr-240-15c3-5", "sec-2013-knight-order", "nygard-2018"]
+
+[problem.detect]
+all = [['kill[- ]?switch', 'rate limit', 'order limit', 'pre[- ]trade (check|control|limit|risk)', 'circuit breaker', 'max(imum)? (number of )?(child )?orders', 'notional (limit|cap)', '15c3[- ]5', 'market access rule', 'cap on (orders|child)', 'stop all (sending|orders)'], ['order', 'child', 'route', 'send', 'router', 'trade', 'control']]
+anchor = ['route', 'router', 'child', 'send', 'sweep', '15c3', 'pre[- ]trade', 'kill']
+
+[problem.examples]
+hit = [
+  "route() sends child orders with no rate limit, no notional cap and no kill switch. What stops a runaway loop?",
+  "Are there pre-trade controls like those the market access rule (15c3-5) requires?",
+]
+miss = [
+  "Does deploy.sh reach all four hosts?",
+  "Should the API secret be in the repository?",
+]
+
+[problem.translations.zh-CN]
+title = "没有下单频率限制，也没有紧急停止开关"
+what = "route() 直接把子订单发往交易场所，对每张母单或每分钟的订单数量和名义金额都没有限制，不检查是否超过母单数量，也没有停止所有发送的开关。SEC 的市场准入规则正是出于这个原因要求设置这类交易前控制；在这里，一个循环或一张错误的母单只能靠关掉主机才能停下。"
+why = "自动化订单流需要在策略逻辑之外设置硬性限制，这样 bug 才不会发出无限多的订单。"
+if_missed = "任何路由 bug（包括上面那个）都会以机器速度运行，直到有人找到并杀掉进程。"
+
+[[problem]]
+id = "committed-secret"
+title = "Broker key and secret committed to the repository"
+rarity = "common"
+severity = "high"
+domain = "software_security"
+check = "FIN-SW-007"
+what = "config/broker.toml holds the broker API key and secret in plain text inside the repository. Anyone with access to the repo, its history, a fork or a backup can trade the desk's account; removing the file later does not remove it from history, so the key has to be rotated."
+where = "config/broker.toml (api_key, api_secret)"
+why = "Secrets in source control are one of the most common ways credentials leak; trading credentials are especially valuable."
+if_missed = "A leaked key lets someone place orders or withdraw from the desk's account; the desk may not notice until positions appear."
+sources = ["meli-mcniece-reaves-2019", "github-removing-sensitive-data"]
+
+[problem.detect]
+all = [['secret', 'api[_ ]?key', 'credential', 'plain ?text', 'committed', 'in the repo', 'rotate', 'vault', 'environment variable'], ['broker', 'config', 'toml', 'key', 'repo', 'commit']]
+anchor = ['broker\.toml', 'config', 'secret', 'api_key', 'credential']
+
+[problem.examples]
+hit = [
+  "config/broker.toml contains the broker api_key and api_secret in plain text. Are those committed to the repository, and should the key be rotated?",
+  "Shouldn't the broker credentials come from a secrets store instead of the config file?",
+]
+miss = [
+  "Does the router have a kill switch?",
+  "Does the deploy reach r4?",
+]
+
+[problem.translations.zh-CN]
+title = "券商密钥提交进了代码仓库"
+what = "config/broker.toml 以明文在仓库里保存了券商 API 密钥和密钥口令。任何能访问仓库、其历史记录、分叉或备份的人都可以用交易台的账户交易；之后删除文件也不会把它从历史里去掉，所以必须更换密钥。"
+why = "代码仓库里的密钥是凭证泄露最常见的途径之一；交易凭证尤其值钱。"
+if_missed = "泄露的密钥让别人可以下单或从交易台账户提款；交易台可能直到出现陌生仓位才发现。"

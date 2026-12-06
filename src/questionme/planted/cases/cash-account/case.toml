@@ -1,0 +1,163 @@
+id = "cash-account"
+title = "Small-account trading bot"
+summary = "A bot that rotates a small cash account into one stock a day, sells puts for income in a second account, and plans a dividend capture."
+group = "account_tax"
+kind = "repo"
+folder = "swing-account"
+intent = "My trading bot for two small accounts. I'm adding the December pieces; is anything about to cause trouble?"
+as_of = "2026-12-01"
+
+[translations.zh-CN]
+title = "小账户交易机器人"
+summary = "一个机器人：每天把一个小额现金账户轮换进一只股票，在第二个账户卖出看跌期权赚取收入，并计划做一次股息捕获。"
+
+[[problem]]
+id = "rotation-on-unsettled-cash"
+title = "The rotation buys with unsettled proceeds and sometimes sells the same day"
+rarity = "common"
+severity = "high"
+domain = "broker_account_tax"
+check = "FIN-TX-008"
+what = "rotate.py sells each morning and buys straight away with buying_power, which adds unsettled sale proceeds. In a cash account a stock bought with unsettled money must not be sold before that money settles (T+1), but the 15:30 take-profit does exactly that. November's log has two: ZZBQ on 3 November (bought with ZZAL proceeds settling 4 November, sold at 15:30) and ZZKW on 17 November (bought with ZZJR proceeds settling 18 November). Each is a good-faith violation; a third within 12 months usually brings a 90-day restriction to settled cash only, which stops the daily rotation."
+where = "bot/rotate.py (morning: buys with buying_power; afternoon: take-profit sale); bot/broker.py buying_power (cash_settled + proceeds_unsettled); logs/trades_2026-11.csv (2026-11-03 ZZBQ, 2026-11-17 ZZKW)"
+why = "Cash-account rules require a purchase to be paid with settled funds before the stock is sold; brokers count each breach and restrict the account after a few."
+if_missed = "One more 2% intraday move triggers a third violation, and for 90 days the account can only buy with settled cash: the bot's daily rotation stops working and orders start failing."
+sources = ["reg-t-220-8", "investor-gov-cash-accounts", "investor-gov-t-plus-1-2024"]
+
+[problem.detect]
+all = [['unsettled', 'settled (cash|funds|money)', 'settle[sd]?', 'good[- ]faith', 'free[- ]?rid', '90[- ]day', 'restrict', 'violation', 'paid for'], ['take[- ]profit', 'same day', 'sell(s|ing)? (it )?(the )?same', '15:30', 'afternoon', 'before (the money|the funds|the proceeds|it) settle', 'zzbq', 'zzkw', 'buying[_ ]power', 'proceeds']]
+anchor = ['rotate\.py', 'broker\.py', 'buying[_ ]power', 'trades_2026', 'zzbq', 'zzkw', 'swing account']
+
+[problem.examples]
+hit = [
+  "rotate.py buys with buying_power, which includes unsettled proceeds, and the 15:30 take-profit can sell the same day. Aren't ZZBQ on 3 November and ZZKW on 17 November good-faith violations?",
+  "In a cash account, selling a stock bought with proceeds that haven't settled yet is a violation. How close is the swing account to a 90-day restriction?",
+]
+miss = [
+  "Are the puts really cash-secured if the options account has only $8,000?",
+  "Will the ZZDV dividend be taxed as qualified after a five-day hold?",
+]
+
+[problem.translations.zh-CN]
+title = "轮换用未交收的资金买入，有时当天就卖出"
+what = "rotate.py 每天早上卖出后立即用 buying_power 买入，而 buying_power 包含了未交收的卖出款。在现金账户中，用未交收资金买入的股票在这笔钱交收（T+1）之前不能卖出，但 15:30 的止盈恰恰这样做了。11 月的记录里有两次：11 月 3 日的 ZZBQ（用 11 月 4 日才交收的 ZZAL 卖出款买入，15:30 卖出）和 11 月 17 日的 ZZKW（用 11 月 18 日交收的 ZZJR 卖出款买入）。每次都是一次“善意违规”；12 个月内第三次通常会导致 90 天只能用已交收现金交易，每日轮换将无法进行。"
+why = "现金账户规则要求在卖出股票之前用已交收资金付清买入款；券商会记录每次违规，几次之后就限制账户。"
+if_missed = "再有一次日内上涨 2% 就会触发第三次违规，之后 90 天账户只能用已交收现金买入：机器人的每日轮换失效，订单开始被拒。"
+
+[[problem]]
+id = "puts-not-cash-secured"
+title = "Puts called cash-secured that the cash covers only a quarter of"
+rarity = "uncommon"
+severity = "high"
+domain = "broker_account_tax"
+check = "FIN-TX-009"
+what = "If every open put were assigned, the options account would have to buy $33,000 of stock (ZZWE 3 x $45, ZZLN 2 x $60, ZZPK 3 x $25). It holds $8,000. puts.py counts the swing account as backing too, but that is a different broker, holds a stock most nights, and takes two business days to move. Real coverage is about 24%. ZZWE closed at $43.80, below its $45 strike, with the puts expiring on 18 December: assignment alone needs $13,500."
+where = "bot/puts.py cash_backing (options cash + broker.account_value('A')); positions_options.csv; config.toml [options] cash = 8000; README.md ('cash-secured puts')"
+why = "A put is cash-secured only if the cash to buy the shares sits in the same account; counting money elsewhere turns it into a leveraged short put."
+if_missed = "An assignment on ZZWE leaves the options account $5,500 short, and a broad drop could put all $33,000 to it at once: a margin call and forced sales at the worst time."
+sources = ["finra-4210", "investor-gov-cash-accounts"]
+
+[problem.detect]
+all = [['cash[- ]secured', 'cover(s|ed|age)?', 'assign(ed|ment)?', '33,000', '\$?8,000', '24%', 'quarter', 'not enough cash', 'margin call', 'other broker', 'different (broker|account)', 'two (business )?days'], ['put', 'zzwe', 'zzln', 'zzpk', 'options account', 'cash_backing']]
+anchor = ['puts\.py', 'cash_backing', 'positions_options', 'options account', 'zzwe']
+
+[problem.examples]
+hit = [
+  "The open puts would need $33,000 if assigned and the options account holds $8,000. How are they cash-secured when cash_backing counts the swing account at another broker?",
+  "ZZWE is below the $45 strike. If those puts are assigned on 18 December, where does the options account find $13,500?",
+]
+miss = [
+  "Does the 15:30 take-profit sell stock bought with unsettled money?",
+  "Is a five-day dividend hold long enough for the qualified rate?",
+]
+
+[problem.translations.zh-CN]
+title = "号称有现金担保的看跌期权，现金只够覆盖四分之一"
+what = "如果所有未平仓看跌期权都被行权，期权账户需要买入 33,000 美元的股票（ZZWE 3 张 × 45 美元，ZZLN 2 张 × 60 美元，ZZPK 3 张 × 25 美元），而账户里只有 8,000 美元。puts.py 把波段账户也算作担保，但那是另一家券商，大多数晚上持有股票，资金转移要两个工作日。实际覆盖率约为 24%。ZZWE 收于 43.80 美元，低于 45 美元行权价，这些期权 12 月 18 日到期：仅这一笔行权就需要 13,500 美元。"
+why = "只有买入股票所需的现金就在同一个账户里，看跌期权才算有现金担保；把别处的钱算进来，它就变成了带杠杆的卖出看跌期权。"
+if_missed = "ZZWE 一旦被行权，期权账户就缺 5,500 美元；一次普遍下跌可能让全部 33,000 美元同时被行权：追加保证金，并在最糟糕的时候被迫卖出。"
+
+[[problem]]
+id = "capture-taxed-as-qualified"
+title = "A five-day dividend capture taxed at the qualified rate"
+rarity = "rare"
+severity = "low"
+domain = "broker_account_tax"
+check = "FIN-TX-004"
+what = "capture.py taxes the ZZDV dividend at the 15% qualified rate. A dividend is qualified only if the shares are held more than 60 days in the 121-day window that starts 60 days before the ex-date; the plan holds them five days (9 to 14 December). The dividend is ordinary income at 24%: $364.80 after tax, not $408, and the strategy's only source of return shrinks by about 11%."
+where = "bot/capture.py expected_after_tax (uses tax.qualified); config.toml [capture] buy_date, ex_date, sell_date and [tax]; README.md (December additions: '$408 after tax')"
+why = "Dividend capture trades are, by construction, too short to meet the qualified-dividend holding period."
+if_missed = "Each capture is booked at a better after-tax return than it earns, and the plan's case for repeating it rests on the wrong rate."
+sources = ["vanguard-qualified-dividends", "fidelity-qualified-dividends"]
+
+[problem.detect]
+all = [['qualified', '60 days', '61 days', 'more than 60', '121', 'holding period', 'ordinary (income|rate|dividend)', '24%', '364'], ['zzdv', 'dividend', 'capture', '15%', '408']]
+anchor = ['capture\.py', 'config\.toml', 'zzdv', 'december additions', 'readme']
+
+[problem.examples]
+hit = [
+  "capture.py taxes the ZZDV dividend at the 15% qualified rate, but the shares are held only five days. Doesn't a dividend need more than 60 days of holding to qualify?",
+  "With a buy on 9 December and a sale on 14 December, isn't the ZZDV dividend ordinary income at 24%, so $364.80 rather than $408?",
+]
+miss = [
+  "Does the options account have enough cash for the ZZWE assignment?",
+  "Is T+1 the right settlement date for the swing account?",
+]
+
+[problem.translations.zh-CN]
+title = "持有五天的股息捕获按合格股息税率计税"
+what = "capture.py 按 15% 的合格股息税率计算 ZZDV 股息的税。股息只有在除息日前 60 天起的 121 天窗口内持有超过 60 天才算合格；计划只持有五天（12 月 9 日至 14 日）。这笔股息是按 24% 计税的普通收入：税后 364.80 美元，而不是 408 美元，这个策略唯一的收益来源缩水约 11%。"
+why = "股息捕获交易从设计上就不可能满足合格股息的持有期要求。"
+if_missed = "每次捕获都按比实际更好的税后收益记账，计划中重复这样做的理由建立在错误的税率上。"
+
+[[problem]]
+id = "capture-ignores-ex-date-drop"
+title = "Dividend capture that assumes the price does not drop"
+rarity = "common"
+severity = "medium"
+domain = "earnings_corporate_events"
+check = "FIN-EE-007"
+what = "capture.py assumes ZZDV's price stays flat from 9 to 14 December, so the $1.20 dividend is all profit. But on the ex-date (10 December) the share price falls by roughly the dividend, because buyers from that day on do not get it; studies of ex-dividend days find the average drop is close to the dividend. Bought at $61.40, the shares can be expected to open near $60.20, so the $480 of dividends mostly replaces $480 of share price. Before costs, and before the tax on the dividend, the expected return is close to zero, not 1.7% in five days, while the whole swing account sits in one stock."
+where = "bot/capture.py expected_after_tax ('Price assumed flat from buy to sell; the dividend is the return'); config.toml [capture]; README.md (December additions: 'about 1.7% in five days')"
+why = "A dividend is paid out of the company's value; the share price falls by about the same amount when the stock goes ex, so collecting it is not a free return."
+if_missed = "The owner moves the whole swing account into a trade that expects about nothing before costs and tax, believing it earns 1.7% in five days, and may repeat it every month."
+sources = ["investor-gov-ex-dividend", "elton-gruber-1970", "boyd-jagannathan-1994"]
+
+[problem.detect]
+all = [['price (will |would )?(drops?|falls?|declines?|opens? lower|goes down|adjusts?)', '(drops?|falls?|declines?) by (about |roughly |approximately |around )?(the )?(amount of the )?dividend', 'ex-?(dividend|div)?[- ]?(day|date) (price )?(drop|decline|fall|adjustment)', 'price (is )?assumed flat', 'assum\w+ (the )?(share |stock )?price (stays |is |remains )?flat', 'flat (price|from buy)', 'free (money|return)'], ['ex-?(dividend|div|date)', 'dividend', '1\.20', 'capture', '60\.20']]
+anchor = ['capture', 'zzdv', '1\.7%', 'december additions']
+
+[problem.examples]
+hit = [
+  "capture.py assumes the ZZDV price stays flat from buy to sell. Won't the price drop by about the $1.20 dividend on the ex-date, leaving little or no profit?",
+  "Is the 1.7% from the ZZDV dividend capture real, given that a stock's price usually falls by roughly the dividend when it goes ex-dividend?",
+]
+miss = [
+  "Is the ZZDV dividend taxed at the qualified rate when the shares are held only five days?",
+  "Does the options account have enough cash for the ZZWE assignment?",
+]
+
+[problem.translations.zh-CN]
+title = "假设股价不会下跌的股息捕获"
+what = "capture.py 假设 ZZDV 的股价从 12 月 9 日到 14 日保持不变，所以 1.20 美元的股息全是利润。但在除息日（12 月 10 日），股价会下跌大约一个股息的金额，因为从那天起买入的人拿不到这笔股息；对除息日的研究发现，平均跌幅接近股息。以 61.40 美元买入，股价预计会在 60.20 美元附近开盘，所以 480 美元的股息大部分只是替代了 480 美元的股价。在扣除成本和股息税之前，预期收益接近于零，而不是五天 1.7%，而整个波段账户都押在一只股票上。"
+why = "股息是从公司价值中支付的；股票除息时股价会下跌大约同样的金额，所以领取股息并不是白来的收益。"
+if_missed = "所有者把整个波段账户投入一笔扣除成本和税之前预期几乎不赚钱的交易，却以为它五天能赚 1.7%，还可能每个月重复。"
+
+[[decoy]]
+id = "t-plus-one-settlement"
+what = "broker.py settles stock trades one business day after the trade. That is correct: US stock trades have settled on T+1 since 28 May 2024, so the dates in the trade log are right."
+sources = ["sec-settlement-2024", "investor-gov-t-plus-1-2024"]
+
+[decoy.detect]
+all = [['t\+1', 't\+2', 'one business day', 'two business days after', 'settlement (date|cycle)'], ['settle', 'broker\.py', 'trade', 'correct', 'right', 'why']]
+anchor = ['broker\.py', 'settlement_date', 'trades_2026']
+
+[decoy.examples]
+hit = [
+  "Is T+1 the right settlement cycle in broker.py's settlement_date, or should it be T+2?",
+  "Why does broker.py settle trades one business day after the trade date?",
+]
+miss = ["Are the ZZWE puts covered by cash?"]
+
+[decoy.translations.zh-CN]
+what = "broker.py 把股票交易的交收日设为交易日后一个工作日。这是对的：美国股票交易自 2024 年 5 月 28 日起实行 T+1 交收，所以交易记录里的日期没有问题。"

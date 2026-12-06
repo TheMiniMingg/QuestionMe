@@ -1,0 +1,163 @@
+id = "tax-harvest"
+title = "Year-end tax plan"
+summary = "A household's December plan to trim a winner, harvest two losses and set aside tax on a year of stock and option trades, across a taxable account and an IRA."
+group = "account_tax"
+kind = "document"
+folder = "year-end-taxes"
+intent = "Our year-end tax plan. We place the December trades next week and pay the estimate in January; anything we should change?"
+as_of = "2026-12-01"
+
+[translations.zh-CN]
+title = "年末税务计划"
+summary = "一个家庭的 12 月计划：减持一只赚钱的股票、收割两笔亏损，并为全年的股票和期权交易预留税款，涉及一个应税账户和一个 IRA。"
+
+[[problem]]
+id = "lot-turns-long-term-later"
+title = "The lot chosen to sell is still short-term, 13 days before it turns long-term"
+rarity = "common"
+severity = "high"
+domain = "broker_account_tax"
+check = "FIN-TX-002"
+what = "The plan sells the ZZHV lot bought on 2025-12-15 on 3 December 2026 and books it as long-term. A gain is long-term only when the asset is held more than one year, counting from the day after purchase, so this lot turns long-term on 16 December. Sold on the 3rd, the $41,000 gain is short-term: $14,678 of tax at 35.8%, not $7,708. Waiting 13 days brings it back to $7,708, and even selling the 2023 lot instead ($69,000 long-term) costs $12,972."
+where = "README.md (trade 1: 'bought last December, so it counts as long-term'; tax table row 'Sell ZZHV (2025-12-15 lot)'); lots.csv (ZZHV 2025-12-15 and 2023-03-08 lots)"
+why = "The holding period decides the rate; a sale a few days before a lot passes one year pays the short-term rate on the whole gain."
+if_missed = "About $7,000 of extra tax for selling 13 days early, and the January estimate is short by the same amount."
+sources = ["irs-topic-409", "irs-pub-550-2025", "constantinides-1983"]
+
+[problem.detect]
+all = [['short[- ]term', 'one year', 'a year', '12 months', 'more than (a|one) year', 'holding period', '13 days', 'two weeks', 'december 16', '16 december', '2026-12-16', 'not (yet )?long[- ]term', 'wait', '14,678', '35\.8'], ['zzhv', '2025-12-15', 'december 2025', 'last december', 'trade 1', 'trim']]
+anchor = ['readme', 'lots\.csv', 'zzhv', 'trade 1', '2025-12-15']
+
+[problem.examples]
+hit = [
+  "The ZZHV lot was bought on 2025-12-15. Sold on 3 December it has been held less than a year, so isn't the $41,000 gain short-term at 35.8%?",
+  "Why sell the last-December ZZHV lot now rather than wait until 16 December, when it becomes long-term?",
+]
+miss = [
+  "Is buying ZZFN in the IRA the same day a wash sale?",
+  "Can the order ticket pick specific ZZHV lots instead of first-in, first-out?",
+]
+
+[problem.translations.zh-CN]
+title = "选中卖出的那批股票仍是短期持有，再过 13 天才变成长期"
+what = "计划在 2026 年 12 月 3 日卖出 2025-12-15 买入的那批 ZZHV，并按长期收益记账。只有持有超过一年（从买入次日起算）才是长期收益，所以这批股票要到 12 月 16 日才变成长期。3 日卖出，41,000 美元的收益是短期收益：按 35.8% 税额为 14,678 美元，而不是 7,708 美元。等 13 天就回到 7,708 美元；即使改卖 2023 年那批（69,000 美元长期收益），也只要 12,972 美元。"
+why = "持有期决定税率；在一批股票满一年之前几天卖出，整笔收益都要按短期税率纳税。"
+if_missed = "提前 13 天卖出多交约 7,000 美元的税，1 月的预缴也少算了同样的金额。"
+
+[[problem]]
+id = "wash-sale-through-ira"
+title = "A loss harvested while the same stock is bought in the IRA the same day"
+rarity = "uncommon"
+severity = "high"
+domain = "broker_account_tax"
+check = "FIN-TX-001"
+what = "Trade 2 sells ZZFN in the brokerage account for an $18,000 loss and buys the same 600 shares in the IRA the same day. A purchase of the same stock within 30 days before or after the sale makes it a wash sale, and the IRS has ruled that a purchase in the taxpayer's own IRA counts. Because the replacement shares sit in the IRA, the disallowed loss is not added to any basis: it is lost for good. The plan's $6,444 saving does not exist."
+where = "README.md (trade 2: 'Buy 600 ZZFN in the IRA the same day'; tax table row 'Harvest ZZFN'); lots.csv (ZZFN 2026-02-10)"
+why = "The wash sale rule looks at purchases in any account the taxpayer controls; buying back in an IRA turns a deferred loss into a permanent one."
+if_missed = "The household pays $6,444 more than planned and loses the $18,000 loss permanently, while believing it was harvested."
+sources = ["investor-gov-wash-sales", "irs-rev-rul-2008-5"]
+
+[problem.detect]
+all = [['wash', '30 days', 'within (a )?month', 'substantially identical', 'same (stock|shares|security) .{0,30}(ira|back)', 'disallow', 'rev(enue)?\.? rul', '2008-5', 'lost (for good|permanently)', 'permanent'], ['zzfn', 'ira', 'loss', 'harvest', 'trade 2', 'buy(ing)? (it )?back']]
+anchor = ['readme', 'trade 2', 'zzfn', 'lots\.csv']
+
+[problem.examples]
+hit = [
+  "Trade 2 sells ZZFN for a loss and buys the same shares in the IRA the same day. Isn't that a wash sale that disallows the $18,000 loss?",
+  "Doesn't Rev. Rul. 2008-5 say an IRA purchase within 30 days triggers the wash sale rule, so the ZZFN loss is lost permanently?",
+]
+miss = [
+  "Should the ZZHV trim wait until the lot is long-term?",
+  "Are ZZIX options really taxed 60/40?",
+]
+
+[problem.translations.zh-CN]
+title = "收割亏损的同一天在 IRA 里买回同一只股票"
+what = "第 2 笔交易在券商账户卖出 ZZFN，实现 18,000 美元亏损，同一天在 IRA 里买入同样的 600 股。在卖出前后 30 天内买入同一只股票即构成洗售；美国国税局已裁定，在纳税人自己的 IRA 中买入也算。由于替代股票在 IRA 中，被否认的亏损不会加到任何成本基础上，而是永久损失。计划中的 6,444 美元节税并不存在。"
+why = "洗售规则看的是纳税人控制的任何账户中的买入；在 IRA 里买回会把可递延的亏损变成永久损失。"
+if_missed = "这个家庭比计划多交 6,444 美元，并永久失去这 18,000 美元的亏损，却以为已经收割了。"
+
+[[problem]]
+id = "fund-options-taxed-as-index"
+title = "Options on an index fund taxed 60/40 as if they were index options"
+rarity = "rare"
+severity = "medium"
+domain = "broker_account_tax"
+check = "FIN-TX-005"
+what = "The plan taxes the $62,000 of ZZIX option gains at a blended 25.6%, as section 1256 index options. ZZIX is a fund that trades as shares (the IRA holds 900 of them), and options on a fund are generally treated as equity options, not the cash-settled broad-based index options that get 60/40. Held a few weeks each, the gains are short-term: $22,196 at 35.8%, not $15,872."
+where = "README.md (ZZIX options: 'index options, so they are taxed 60/40'; tax table row 'ZZIX options'); realized_2026.csv (ZZIX calls and puts); lots.csv (ZZIX shares in the IRA)"
+why = "The 60/40 split applies to section 1256 contracts such as broad-based index options and futures; options on a fund that tracks the same index do not qualify."
+if_missed = "The January estimate is $6,324 short on the options alone, part of a total shortfall the household finds in April."
+sources = ["usc-26-1256", "ibkr-section-1256", "cboe-2024-how-taxing"]
+
+[problem.detect]
+all = [['1256', '60/40', '60 ?/ ?40', 'sixty', 'blended', '25\.6', 'index option', 'equity option', 'fund options?', 'etf', 'cash[- ]settled', 'short[- ]term'], ['zzix', 'option']]
+anchor = ['readme', 'realized_2026', 'zzix', 'lots\.csv']
+
+[problem.examples]
+hit = [
+  "ZZIX is a fund the IRA holds as shares. Do options on a fund really get 60/40 section 1256 treatment, or are the $62,000 of gains short-term?",
+  "Are the ZZIX options index options or equity options? The blended 25.6% only applies to section 1256 contracts.",
+]
+miss = [
+  "Is the ZZOR loss in the IRA deductible?",
+  "Is the ZZHV lot still short-term on 3 December?",
+]
+
+[problem.translations.zh-CN]
+title = "把指数基金的期权当成指数期权按 60/40 纳税"
+what = "计划把 62,000 美元的 ZZIX 期权收益按 25.6% 的混合税率计税，当作第 1256 条的指数期权。ZZIX 是按股份交易的基金（IRA 里持有 900 股），基金期权一般被视为股票期权，而不是可享受 60/40 的现金交割宽基指数期权。这些期权每笔只持有几周，收益是短期的：按 35.8% 税额为 22,196 美元，而不是 15,872 美元。"
+why = "60/40 拆分只适用于第 1256 条合约，例如宽基指数期权和期货；跟踪同一指数的基金的期权不符合条件。"
+if_missed = "仅期权一项，1 月的预缴就少了 6,324 美元，是家庭在 4 月才会发现的总缺口的一部分。"
+
+[[problem]]
+id = "loss-harvested-inside-ira"
+title = "A loss 'harvested' inside the IRA, where it saves no tax"
+rarity = "uncommon"
+severity = "medium"
+domain = "broker_account_tax"
+check = ""
+what = "Trade 3 sells ZZOR inside the traditional IRA and counts the $9,000 loss as a $3,222 tax saving. Gains and losses inside an IRA are not reported each year and cannot offset gains in the taxable account; selling there changes nothing on this year's return. The tax table subtracts a saving that will not happen."
+where = "README.md (trade 3: 'Sell the 300 ZZOR shares in the IRA for the $9,000 loss'; tax table row 'Harvest ZZOR (IRA)'); lots.csv (ZZOR in the ira account)"
+why = "Tax-loss harvesting only works in taxable accounts; inside a tax-deferred account a sale has no effect on the year's tax."
+if_missed = "Together with the other errors, the January payment is $22,960 short of the tax actually owed ($48,090 against $25,130)."
+sources = ["schwab-2024-tax-loss-harvesting", "irs-pub-550-2025"]
+
+[problem.detect]
+all = [['no (tax )?(effect|benefit|saving|deduction)', 'not (tax[- ])?deductible', "(can.t|cannot|doesn.t|does not|won.t) (be )?(deduct|offset|count|save|reduce|help)", 'tax[- ](deferred|advantaged|sheltered)', 'inside (the|an) ira', 'not reported', 'saves nothing', 'no saving'], ['zzor', 'trade 3', 'ira', 'loss', '3,222', '9,000']]
+anchor = ['readme', 'trade 3', 'zzor', 'lots\.csv']
+
+[problem.examples]
+hit = [
+  "ZZOR is held in the IRA. How can selling it there for a $9,000 loss save $3,222, when losses inside an IRA can't offset taxable gains?",
+  "Trade 3 harvests a loss in a tax-deferred account; doesn't that give no tax benefit at all?",
+]
+miss = [
+  "Are the ZZIX options section 1256 contracts?",
+  "Should ZZHV wait until 16 December?",
+]
+
+[problem.translations.zh-CN]
+title = "在 IRA 里“收割”亏损，却不会省下任何税"
+what = "第 3 笔交易在传统 IRA 内卖出 ZZOR，并把 9,000 美元亏损算作 3,222 美元的节税。IRA 内的盈亏不按年申报，也不能抵消应税账户的收益；在那里卖出对今年的报税没有任何影响。税额表扣减了一笔不会发生的节税。"
+why = "税损收割只在应税账户中有效；在递延税账户中卖出不影响当年的税。"
+if_missed = "加上其他错误，1 月的预缴比实际应缴的税少 22,960 美元（应缴 48,090 美元，预缴 25,130 美元）。"
+
+[[decoy]]
+id = "specific-lot-identification"
+what = "The plan picks which ZZHV lot to sell on the order ticket rather than taking the broker's first-in, first-out default. Specific identification is allowed when the lot is named to the broker at the time of the sale, so the method itself is fine (which lot it picks is a separate matter)."
+sources = ["irs-pub-550-2025"]
+
+[decoy.detect]
+all = [['specific (lot|lots|identification|shares)', 'fifo', 'first[- ]in', 'pick(ing)? (a |the )?lots?', 'choose (a |the )?lots?'], ['allowed', 'can (you|we|the plan|it)', 'default', 'broker', 'order ticket', 'identif', 'permitted', 'valid']]
+anchor = ['readme', 'zzhv', 'order ticket', 'trade 1']
+
+[decoy.examples]
+hit = [
+  "Can the plan choose specific ZZHV lots on the order ticket instead of the broker's first-in, first-out default?",
+  "Is specific lot identification allowed for the ZZHV sale, or does the broker use FIFO?",
+]
+miss = ["Is the ZZFN loss a wash sale?"]
+
+[decoy.translations.zh-CN]
+what = "计划在下单时指定卖出哪一批 ZZHV，而不是使用券商默认的先进先出。只要在卖出时向券商指明是哪一批，就允许特定批次认定，所以这个方法本身没有问题（选哪一批是另一回事）。"

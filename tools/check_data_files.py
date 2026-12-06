@@ -192,7 +192,11 @@ OPTION_SYMBOLS = (
 NOT_TICKERS = frozenset(
     {
         "A", "C", "P", "N", "Y", "X", "B", "S", "L",
+        # ISO 4217 currency codes: a table of rates or carry by currency is not a quote sheet.
         "USD", "EUR", "GBP", "JPY", "CAD", "CHF", "AUD", "CNY", "HKD",
+        "NZD", "MXN", "CNH", "SEK", "NOK", "DKK", "SGD", "KRW", "INR", "BRL", "ZAR",
+        "TRY", "PLN", "HUF", "CZK", "ILS", "TWD", "THB", "IDR", "MYR", "PHP", "CLP",
+        "COP", "PEN", "RUB", "SAR", "AED",
         "TRUE", "FALSE", "NULL", "NONE", "NAN", "NA", "INF",
         "BUY", "SELL", "CALL", "PUT", "LONG", "SHORT", "OPEN", "CLOSE",
         "HIGH", "LOW", "BID", "ASK", "LAST", "MID", "MARK",

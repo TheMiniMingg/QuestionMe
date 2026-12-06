@@ -1,0 +1,6 @@
+body { font-family: -apple-system, "Helvetica Neue", sans-serif; margin: 24px; background: #111; color: #ddd; }
+table { border-collapse: collapse; margin-bottom: 24px; }
+th, td { padding: 4px 12px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+.up { color: #1db954; }
+.down { color: #e5484d; }

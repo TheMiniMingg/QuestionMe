@@ -380,6 +380,7 @@ questionme trades check
 | `questionme costs` | 按模型统计的本月花费，以及最近的调用。 |
 | `questionme models` | 每个评审步骤用哪个模型，以及各自的花费。 |
 | `questionme exams` | 你的模型在哪些领域已开启；`exams run` 参加其余的测验。 |
+| `questionme planted` | 埋入问题测试集：埋了什么，以及随 QuestionMe 发布的分数。 |
 | `questionme pause` | 暂停定时任务（`--days 7`）；`questionme resume` 恢复。 |
 | `questionme schedule` | 调度程序：`status`、`jobs`、`install`、`uninstall`。 |
 | `questionme digest` | 最新的晨报。 |

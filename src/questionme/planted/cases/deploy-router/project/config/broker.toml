@@ -1,0 +1,5 @@
+[broker]
+endpoint = "https://fix-gw.examplebroker.com"
+api_key = "desk0042-<<generated-secret-16>>"
+api_secret = "<<generated-secret-38>>"
+account = "DESK-0042"

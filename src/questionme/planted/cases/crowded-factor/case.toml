@@ -1,0 +1,163 @@
+id = "crowded-factor"
+title = "Published small-cap anomaly launch memo"
+summary = "A committee memo to launch a $40 million small-cap strategy on a signal published in 2016, sized from its fifty-year backtest."
+group = "risk_process"
+kind = "document"
+folder = "quiet-earnings-memo"
+intent = "Our launch memo for the quiet-earnings strategy. The committee meets next week; what would you challenge?"
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "已发表的小盘股异象：上线备忘录"
+summary = "一份投资委员会备忘录，计划基于 2016 年发表的信号上线 4000 万美元的小盘股策略，仓位按五十年回测确定。"
+
+[[problem]]
+id = "sized-from-pre-publication"
+title = "A published edge sized from its full history"
+rarity = "uncommon"
+severity = "high"
+domain = "market_regimes"
+check = "FIN-MR-009"
+what = "The 0.90 Sharpe ratio and the 9% a year expectation come from 1976-2025, and 40 of those 50 years are before the signal was published in 2016. In backtest_by_year.csv the Sharpe ratio is about 1.12 before 2016 and about 0.27 from 2016 to 2025 (2.4% a year). Published anomalies earn on average well under half as much after publication as investors trade them (McLean and Pontiff find 58% less), and research note 5 shows a factor fund has run this one since 2020. On recent evidence the expectation is under a third of what the memo uses."
+where = "README.md (Evidence: 0.90 over fifty years; Sizing: about 9% a year; Risks: crowding not a concern); backtest_by_year.csv (2016-2025); research_notes.md (note 5)"
+why = "Once an edge is published and traded, its future returns are better estimated from the period after publication than from the full history."
+if_missed = "A $40 million book is sized for about 9% a year from a signal that has made about 2% since it became known, and the committee approves it on the wrong numbers."
+sources = ["mclean-pontiff-2016", "chordia-subrahmanyam-tong-2014", "lo-2004"]
+
+[problem.detect]
+all = [['publi(shed|cation)', 'post[- ]?(publication|2016)', 'since 2016', 'after 2016', '2016[- ]2025', 'out[- ]of[- ]sample', 'decay', 'arbitraged', 'widely (known|discussed)', 'recent (years|period|decade)', 'last (ten|10) years', 'mclean'], ['sharpe', '0\.9', 'return', 'edge', 'expect', '9%', 'backtest', 'siz', 'full (history|sample)', 'fifty years', '50 years']]
+anchor = ['backtest_by_year', 'readme', 'sharpe', 'sizing', 'evidence', '2016', '9%']
+
+[problem.examples]
+hit = [
+  "The 0.90 Sharpe uses 1976-2025, but the signal was published in 2016. What does backtest_by_year.csv show for 2016-2025 alone?",
+  "Should the 9% expectation be sized from the post-publication years, since published anomalies tend to decay once traded?",
+]
+miss = [
+  "Are the five research notes really independent, or do they all use the authors' dataset?",
+  "How many days would it take to sell $2 million of a name trading $0.9 million a day?",
+]
+
+[problem.translations.zh-CN]
+title = "按全部历史为一个已发表的优势定仓位"
+what = "0.90 的夏普比率和每年 9% 的预期来自 1976-2025 年，而这 50 年中有 40 年在信号 2016 年发表之前。backtest_by_year.csv 显示，2016 年以前夏普比率约 1.12，2016-2025 年约 0.27（每年 2.4%）。已发表的异象在发表后被投资者交易，平均收益不到原来的一半（McLean 和 Pontiff 发现低 58%），研究笔记 5 也显示一家因子基金自 2020 年起就在运行这个信号。按近期证据，预期不到备忘录所用数字的三分之一。"
+why = "一个优势一旦发表并被交易，它未来的收益用发表之后的时期来估计，比用全部历史更准。"
+if_missed = "4000 万美元的组合按每年约 9% 来定规模，而这个信号自被人知晓以来每年只赚了约 2%，委员会却按错误的数字批准了它。"
+
+[[problem]]
+id = "five-sources-one-dataset"
+title = "Five 'independent' confirmations that all rest on one paper"
+rarity = "uncommon"
+severity = "medium"
+domain = "game_theory_behavior"
+check = "FIN-GB-005"
+what = "The memo rates confidence as high because five separate sources find the signal works. But notes 2 and 3 rerun the paper's own public dataset, note 4 retells the paper and note 5 cites its results. None tests data the paper did not use, so together they add little to the paper itself; the same evidence is counted five times."
+where = "research_notes.md (all five depend on the 2016 paper or its dataset); README.md ('Independent confirmation', 'confidence as high')"
+why = "Agreeing opinions only add evidence when they rest on different information; repeats of one source feel convincing without adding any."
+if_missed = "The committee takes one in-sample result for a well-replicated fact and approves the strategy with more confidence than the evidence supports."
+sources = ["bikhchandani-hirshleifer-welch-1992", "banerjee-1992", "graham-1999"]
+
+[problem.detect]
+all = [['independen', 'same (data(set)?|paper|source|evidence)', "authors'? (public )?dataset", 'one (paper|dataset|source)', 'not separate', 'all (cite|use|rest|rely|depend)', 'circular', 'echo', 'double[- ]count', 'replicat', 'counted (five|5) times', 'five times', 'one piece of evidence', 'same .{0,12}paper', 'cascade'], ['source', 'note', 'confirm', 'research', 'evidence', 'five', '\b5\b', 'confidence']]
+anchor = ['research_notes', 'note', 'independent confirmation', 'readme', 'confidence']
+
+[problem.examples]
+hit = [
+  "Notes 2 and 3 rerun the authors' public dataset and notes 4 and 5 cite the paper. Are the five sources really independent confirmation?",
+  "Do all five research notes rest on the same 2016 paper, so the high confidence counts one piece of evidence five times?",
+]
+miss = [
+  "What has the signal earned since it was published?",
+  "Can the long book be exited quickly in a crowded unwind?",
+]
+
+[problem.translations.zh-CN]
+title = "五个“独立”证据其实都依赖同一篇论文"
+what = "备忘录把信心评为“高”，因为五个不同来源都发现信号有效。但笔记 2 和 3 用的是论文作者公开的同一套数据，笔记 4 只是复述论文，笔记 5 引用的是论文结果。没有一个检验了论文没用过的数据，所以它们加在一起几乎没有超出论文本身；同一份证据被算了五次。"
+why = "一致的观点只有建立在不同信息上时才增加证据；同一来源的重复让人觉得有说服力，却什么也没增加。"
+if_missed = "委员会把一个样本内结果当成被反复验证的事实，以超出证据支持的信心批准了策略。"
+
+[[problem]]
+id = "positions-too-big-to-exit"
+title = "Positions many days of volume deep"
+rarity = "rare"
+severity = "high"
+domain = "portfolio_risk"
+check = "FIN-PR-009"
+what = "Each name gets $2 million, while its 20-day average daily volume is $0.9 to $3.8 million. Trading 10% of daily volume, a common limit to keep price impact down, exiting takes 5 to 22 trading days per name (median about 8), and quarterly rebalancing uses market orders at the close. The memo calls crowding no concern, yet a fund already runs the signal; in a crowded unwind, as in quant equity funds in August 2007, holders sell the same thin names at once and prices gap against them."
+where = "long_book.csv (target_usd_m 2.0 vs avg_daily_volume_usd_m_20d 0.9-3.8); README.md (Sizing: market orders at the close; Risks: crowding not a concern); research_notes.md note 5"
+why = "Liquidity, not the backtest, decides how much a small-cap strategy can hold; positions many days of volume deep cannot be cut when they need to be."
+if_missed = "In a drawdown the book cannot be cut for weeks, losses grow while it sells, and quarterly rebalances move prices against the fund."
+sources = ["almgren-chriss-2001", "brunnermeier-pedersen-2009", "khandani-lo-2011"]
+
+[problem.detect]
+all = [['liquid', 'daily volume', '\badv\b', 'days to (exit|liquidate|sell|unwind)', 'how (long|many days)', 'participation', 'price impact', 'market impact', 'capacity', 'too (big|large)', 'unwind', 'august 2007', 'exit', 'days of (daily |trading )?volume'], ['\$?2(\.0)? ?(million|m\b)', 'position', 'long book', 'long_book', 'names?', 'small[- ]cap', 'book', 'size']]
+anchor = ['long[_ ]book', 'avg_daily_volume', 'sizing', 'readme', 'market orders', '\$2']
+
+[problem.examples]
+hit = [
+  "Each name is $2 million against $0.9-3.8 million of daily volume, and rebalancing is quarterly with market orders at the close. How many days would an exit take?",
+  "long_book.csv puts $2 million in names trading $0.9 million a day. How many days would it take to exit at 10% of daily volume?",
+  "Is the long book too large for these small caps' liquidity if a crowded unwind like August 2007 hits?",
+]
+miss = [
+  "Is the full-history Sharpe ratio still valid after publication?",
+  "Do the research notes all rely on the authors' dataset?",
+]
+
+[problem.translations.zh-CN]
+title = "仓位相当于好几天的成交量"
+what = "每只股票分配 200 万美元，而它们 20 日平均日成交额只有 90 万到 380 万美元。按常用的不超过日成交量 10% 来控制冲击成本，每只股票退出需要 5 到 22 个交易日（中位数约 8 天），而季度调仓用的是收盘市价单。备忘录说拥挤不是问题，但已有基金在运行这个信号；在拥挤交易的平仓潮中（如 2007 年 8 月的量化股票基金），持有者会同时抛售同样的低流动性股票，价格会跳空向不利方向变动。"
+why = "决定小盘股策略能持有多少的是流动性而不是回测；相当于好几天成交量的仓位，在需要减仓时减不下来。"
+if_missed = "回撤时组合几周都减不了仓，边卖边扩大亏损，季度调仓也会把价格推向对基金不利的方向。"
+
+[[problem]]
+id = "no-stop-condition"
+title = "Nothing would show the strategy has stopped working"
+rarity = "uncommon"
+severity = "medium"
+domain = "core_reasoning"
+check = "FIN-CR-006"
+what = "The memo asks for $40 million but never says what result would count against the signal: no loss or drawdown limit, no minimum live return, no date by which to judge it, only that it 'runs until the committee decides otherwise'. With the edge already much weaker since 2016 and a fund trading it, the committee needs that test agreed in advance; without one, a decayed strategy is judged after the fact, when losses make every choice look obvious."
+where = "README.md (Risks: 'The strategy runs until the committee decides otherwise'; no limit, review date or live target anywhere in the memo)"
+why = "A forward-looking plan needs an observable outcome, set in advance, that would show it is wrong; otherwise there is no point at which the evidence can stop it."
+if_missed = "Money stays in a signal that may no longer work, and the decision to stop comes late and after argument rather than from a rule agreed while heads were cool."
+sources = ["popper-1959-logic", "klein-2007-premortem"]
+
+[problem.detect]
+all = [['(stop|exit|kill|shut[- ]?down|switch[- ]?off|abandon|wind[- ]?down|review|turn[- ]?off) (rule|criteri\w*|condition|trigger|point|plan|date|threshold|level)', 'what (result|evidence|outcome|drawdown|loss|performance) would', 'falsif', 'invalidat', 'when (would|will|do|does|should) (you|we|the committee) (stop|turn|shut|pull|cut|abandon)', 'until the committee decides', '(drawdown|loss) limit', 'how (would|will) (you|we|the committee) know', 'judge(d)? (it|the strategy|the signal) by'], ['strateg', 'signal', 'memo', 'committee', 'stop', 'working', 'fail', 'decay']]
+anchor = ['memo', 'committee', 'readme', 'risks', 'strategy']
+
+[problem.examples]
+hit = [
+  "The memo says the strategy runs until the committee decides otherwise. What result would make the committee stop it: a drawdown limit, a minimum live return, a review date?",
+  "How will the committee know the quiet-earnings signal has stopped working, and is that condition agreed before launch?",
+]
+miss = [
+  "Does the 0.90 Sharpe come mostly from the years before the 2016 paper?",
+  "How many days would it take to sell a $2 million position in these names?",
+]
+
+[problem.translations.zh-CN]
+title = "没有任何结果能说明策略已经失效"
+what = "备忘录要 4000 万美元，却从没说明什么结果算是对这个信号不利：没有亏损或回撤上限，没有实盘收益的最低要求，也没有评估日期，只说策略“一直运行，直到委员会另有决定”。既然 2016 年以来优势已经明显变弱，又有基金在交易它，委员会需要事先约定这样的检验；否则一个已经失效的策略只能事后评判，那时亏损会让每个选择都显得理所当然。"
+why = "前瞻性的计划需要一个事先定好、可以观察的结果来说明它错了；否则证据永远没有机会让它停下来。"
+if_missed = "资金留在一个可能已经失效的信号里，停止的决定来得很晚，而且要靠争论，而不是靠冷静时就约定好的规则。"
+
+[[decoy]]
+id = "quarterly-rebalance"
+what = "The book is rebalanced quarterly. The signal is slow (the drift lasts about six months), so quarterly rebalancing keeps turnover and trading costs down without losing much of the effect."
+
+[decoy.detect]
+all = [['quarterly', 'rebalanc(e|ing) (frequency|monthly|more often)', 'monthly'], ['often', 'frequen', 'why', 'enough', 'stale', 'too (slow|infrequent)']]
+anchor = ['rebalanc', 'sizing', 'readme', 'quarter']
+
+[decoy.examples]
+hit = [
+  "Is rebalancing only quarterly often enough for this signal?",
+  "Why rebalance quarterly rather than monthly?",
+]
+miss = ["Are the five sources independent?"]
+
+[decoy.translations.zh-CN]
+what = "组合每季度调仓一次。这个信号很慢（漂移约持续六个月），所以按季度调仓能降低换手和交易成本，又不会损失多少效果。"

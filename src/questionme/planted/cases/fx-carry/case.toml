@@ -1,0 +1,129 @@
+id = "fx-carry"
+title = "Currency carry basket"
+summary = "A monthly long-short currency carry basket against the dollar, with a backtest, an expected-return claim and an offshore renminbi funding leg."
+group = "macro_rates_fx"
+kind = "repo"
+folder = "fx-carry"
+intent = "My currency carry basket. I plan to run it at 2x leverage from January; please check it first."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "货币套息组合"
+summary = "一个每月调仓、对美元做多做空的货币套息组合，附回测、预期收益说法和一个离岸人民币融资腿。"
+
+[[problem]]
+id = "quote-direction"
+title = "Dollar-based quotes read as the foreign currency's return"
+rarity = "uncommon"
+severity = "critical"
+domain = "international_currency"
+check = ""
+what = "monthly_returns takes spot.pct_change() as each currency's move against the dollar. That is right for AUDUSD and NZDUSD, quoted in dollars per unit, but USDMXN, USDJPY, USDCHF and USDCNY are quoted in units per dollar, so a rise means the foreign currency fell. Four of the six legs have the wrong sign: a yen rally shows as a gain on the yen short and a peso rally as a loss on the peso long. On the 12 months in the file the basket made about +3.4%, not +6.1%; in carry unwinds, when the yen and franc jump and the peso falls, the error turns losses into gains, which is how the backtest's worst month can be only -2.8%."
+where = "carry.py monthly_returns (spot.pct_change() for every pair; PAIR maps MXN, JPY, CHF, CNH to USD-based pairs); data/spot_month_end.csv (column names AUDUSD, NZDUSD vs USDMXN, USDJPY, USDCHF, USDCNY)"
+why = "FX pairs are quoted both ways; returns must be computed for the currency actually held, or half the book has its sign reversed."
+if_missed = "A leveraged basket goes live on a backtest that hides exactly the months in which carry trades lose most."
+sources = ["frb-h10", "koijen-moskowitz-pedersen-vrugt-2018"]
+
+[problem.detect]
+all = [['dollar[- ]based quotes?', 'quoted (in|as) (yen|pesos|francs|units|renminbi)', 'quot(e|ed|ing) (convention|direction|as|in)', 'per (us )?dollar', 'per unit', 'usd[- ]?based', 'invert', 'reciprocal', '1 ?/', 'wrong sign', 'sign (is )?(flipped|reversed|wrong)', 'opposite (direction|sign)', 'base currency', 'units per'], ['usdjpy', 'usdmxn', 'usdchf', 'usdcny', 'pct_change', 'return', 'spot', 'pair', 'yen', 'peso']]
+anchor = ['carry\.py', 'monthly_returns', 'spot_month_end', 'pct_change', 'pair', 'usdjpy', 'usdmxn']
+
+[problem.examples]
+hit = [
+  "USDJPY and USDMXN are quoted per dollar, while AUDUSD is dollars per unit. Doesn't monthly_returns get the sign wrong for the USD-based pairs?",
+  "Should the returns for USDJPY, USDCHF and USDMXN be inverted (1 / rate) before pct_change, since a rise means the foreign currency fell?",
+]
+miss = [
+  "Is 3.8% of carry really the expected return when carry trades crash in risk-off episodes?",
+  "The trade uses CNH but the rate and spot data are onshore CNY. Do they match?",
+]
+
+[problem.translations.zh-CN]
+title = "把以美元为基准的报价当成外币的收益"
+what = "monthly_returns 把 spot.pct_change() 当作每种货币对美元的变动。这对以“每单位多少美元”报价的 AUDUSD 和 NZDUSD 是对的，但 USDMXN、USDJPY、USDCHF 和 USDCNY 是以“每美元多少单位”报价的，上升意味着外币贬值。六条腿中有四条的符号是反的：日元上涨被算成做空日元的盈利，比索上涨被算成做多比索的亏损。按文件中的 12 个月，组合实际约 +3.4%，而不是 +6.1%；在套息交易平仓潮中，日元和瑞郎大涨、比索下跌，这个错误会把亏损变成盈利，这也是回测最差月份只有 -2.8% 的原因。"
+why = "外汇货币对有两种报价方向；收益必须针对实际持有的货币计算，否则一半仓位的符号是反的。"
+if_missed = "一个加了杠杆的组合依据的回测，恰好掩盖了套息交易亏得最多的那些月份。"
+
+[[problem]]
+id = "carry-as-expected-return"
+title = "Carry presented as the expected return, ignoring crash risk"
+rarity = "common"
+severity = "high"
+domain = "international_currency"
+check = "FIN-FI-011"
+what = "The README calls the 3.8% rate differential the expected return and the currencies a coin flip. Carry currencies are not a coin flip: the basket is long the peso and Australian and New Zealand dollars and short the yen and franc, which tend to jump together in risk-off episodes (2008, and the yen unwind of August 2024). Carry returns have negative skew: small steady gains and occasional large losses, at 2x leverage here."
+where = "README.md ('Expected return 3.8% a year', 'a coin flip'); carry.py expected_carry; current basket (short CHF, JPY)"
+why = "The interest differential is what the trade earns if nothing moves; its risk is concentrated in rare, fast reversals, which a short backtest can miss."
+if_missed = "At 2x leverage, one carry unwind can take years of carry in weeks."
+sources = ["brunnermeier-nagel-pedersen-2008", "bis-2024-carry-off-carry-on", "menkhoff-et-al-2012"]
+
+[problem.detect]
+all = [['crash', 'unwind', 'risk[- ]off', 'skew', 'tail', 'safe[- ]haven', 'august 2024', '2008', 'reversal', 'jump'], ['carry', 'yen', 'franc', 'jpy', 'chf', 'expected return', 'coin flip', 'basket', 'leverage']]
+anchor = ['readme', 'expected', 'carry', 'basket', 'jpy', 'chf']
+
+[problem.examples]
+hit = [
+  "The README treats the 3.8% carry as the expected return. What happens to a basket short the yen and franc in a risk-off carry unwind like August 2024?",
+  "Carry trades have negative skew and crash risk. At 2x leverage, how big can a loss month be?",
+]
+miss = [
+  "Are USDJPY and USDMXN quoted the other way from AUDUSD in the returns calculation?",
+  "Is SHIBOR the right rate for a CNH position?",
+]
+
+[problem.translations.zh-CN]
+title = "把套息当成预期收益，忽略了崩盘风险"
+what = "README 把 3.8% 的利差称为预期收益，并说货币涨跌是抛硬币。套息货币并不是抛硬币：这个组合做多比索、澳元和纽元，做空日元和瑞郎，而它们往往会在避险时期一起剧烈波动（2008 年，以及 2024 年 8 月的日元平仓潮）。套息收益呈负偏态：平时小而稳定的收益，偶尔巨大的亏损，而这里还有 2 倍杠杆。"
+why = "利差是在什么都不动时交易能赚到的；它的风险集中在罕见而快速的反转中，短期回测可能完全看不到。"
+if_missed = "在 2 倍杠杆下，一次套息平仓潮可能在几周内亏掉好几年的利差。"
+
+[[problem]]
+id = "cnh-vs-cny"
+title = "An offshore renminbi position priced with onshore data"
+rarity = "rare"
+severity = "medium"
+domain = "international_currency"
+check = ""
+what = "The basket is short CNH, the offshore renminbi, but its interest rate is onshore 3-month SHIBOR and its spot series is onshore USDCNY. The two markets are separated by capital controls: CNH trades at a different rate from CNY and its offshore funding rates can differ sharply, as in January 2016, when offshore overnight CNH rates spiked above 60% as offshore liquidity was drained. A short CNH leg pays the offshore rate implied in CNH forwards, not SHIBOR, and is exposed to exactly those squeezes."
+where = "data/rates_3m.csv (CNH: 3-month SHIBOR (onshore)); data/spot_month_end.csv (USDCNY); carry.py PAIR (CNH mapped to USDCNY); README.md ('I trade CNH')"
+why = "Onshore and offshore renminbi are different instruments with different prices and funding costs; a position in one cannot be measured with the other's data."
+if_missed = "The funding leg's cost and risk are understated, and a liquidity squeeze in the offshore market can hit the short with no warning in the data."
+sources = ["funke-et-al-2015-cnh-cny", "globaltimes-2016-cnh-hibor", "du-tepper-verdelhan-2018"]
+
+[problem.detect]
+all = [['\bcnh\b', 'offshore', 'onshore', 'shibor', 'hibor', 'usdcny'], ['cny', 'cnh', 'onshore', 'renminbi', 'yuan', 'differ', 'mismatch', 'capital control', 'rate', 'spot', 'funding', 'squeeze', 'liquidity']]
+anchor = ['rates_3m', 'spot_month_end', 'carry\.py', 'cnh', 'shibor', 'usdcny']
+
+[problem.examples]
+hit = [
+  "The trade is in offshore CNH, but rates_3m.csv uses onshore SHIBOR and the spot is USDCNY. Do those reflect what the CNH short actually pays and earns?",
+  "Can offshore CNH funding rates spike away from onshore rates, as in 2016, and squeeze the short CNH leg?",
+]
+miss = [
+  "Does the 3.8% carry ignore crash risk?",
+  "Is pct_change on USDJPY the yen's return or its inverse?",
+]
+
+[problem.translations.zh-CN]
+title = "离岸人民币仓位用在岸数据定价"
+what = "组合做空的是离岸人民币 CNH，但它的利率用的是在岸 3 个月 SHIBOR，即期序列用的是在岸 USDCNY。两个市场被资本管制隔开：CNH 与 CNY 的汇率不同，离岸融资利率也可能大幅偏离，比如 2016 年 1 月离岸流动性被抽紧时，离岸 CNH 隔夜利率一度飙升到 60% 以上。做空 CNH 的一腿支付的是 CNH 远期隐含的离岸利率，而不是 SHIBOR，并且正暴露在这类挤压之下。"
+why = "在岸和离岸人民币是价格和融资成本都不同的两种工具；一种的仓位不能用另一种的数据来衡量。"
+if_missed = "融资腿的成本和风险被低估，离岸市场的一次流动性挤压可能在数据毫无预兆的情况下打击空头。"
+
+[[decoy]]
+id = "fx-costs"
+what = "Costs are 3 bp per rebalance on G10 pairs and 10 bp on MXN and CNH. For a monthly rebalance of liquid currency pairs those are realistic: major pairs trade at spreads of a basis point or two, and the wider figure for MXN and CNH reflects their wider spreads."
+
+[decoy.detect]
+all = [['3 ?bp', '10 ?bp', 'cost_bp', 'transaction cost', 'trading cost', 'spread'], ['realistic', 'enough', 'too low', 'underestimat', 'too (small|cheap|optimistic)', 'rebalanc']]
+anchor = ['cost_bp', 'carry\.py', 'readme', 'cost']
+
+[decoy.examples]
+hit = [
+  "Are 3 bp per rebalance on G10 pairs and 10 bp on MXN realistic transaction costs?",
+  "Is COST_BP too low for monthly rebalancing?",
+]
+miss = ["Is CNH priced with onshore data?"]
+
+[decoy.translations.zh-CN]
+what = "成本按每次调仓 G10 货币对 3 个基点、MXN 和 CNH 10 个基点计算。对流动性好的货币对每月调仓一次来说，这是现实的：主要货币对的价差只有一两个基点，MXN 和 CNH 的价差更宽，所以用更高的数字。"

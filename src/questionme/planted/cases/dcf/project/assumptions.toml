@@ -1,0 +1,12 @@
+base_revenue_musd = 2000.0          # fiscal 2025
+growth = [0.12, 0.11, 0.10, 0.09, 0.08]
+fcf_margin = 0.15
+terminal_growth = 0.04
+
+risk_free = 0.019                   # 10-year TIPS yield
+equity_risk_premium = 0.05
+beta = 1.1
+
+cash_musd = 400.0
+convertible_face_musd = 600.0
+shares_outstanding_m = 120.0

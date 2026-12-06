@@ -1,0 +1,8 @@
+currency,rate_3m,source
+USD,0.0370,3-month T-bill
+AUD,0.0360,3-month bank bill
+NZD,0.0330,3-month bank bill
+MXN,0.0700,28-day TIIE
+JPY,0.0080,3-month TIBOR
+CHF,0.0010,3-month SARON compound
+CNH,0.0150,3-month SHIBOR (onshore)

@@ -1,0 +1,23 @@
+[swing]
+broker = "A"
+take_profit_pct = 2.0
+take_profit_time = "15:30"
+rotate_time = "09:45"
+
+[options]
+broker = "B"
+cash = 8000.00
+contract_multiplier = 100
+
+[tax]
+ordinary = 0.24
+qualified = 0.15
+
+[capture]
+symbol = "ZZDV"
+dividend = 1.20
+ex_date = "2026-12-10"
+buy_date = "2026-12-09"
+sell_date = "2026-12-14"
+shares = 400
+price = 61.40

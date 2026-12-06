@@ -598,6 +598,7 @@ Every command has `--help`. The most used:
 | `questionme costs` | This month's spend by model, and the latest calls. |
 | `questionme models` | Which model each review step uses, and what each cost. |
 | `questionme exams` | Which topics are on for your model; `exams run` takes the rest. |
+| `questionme planted` | The planted-problems suite: what it plants, and the shipped scores. |
 | `questionme pause` | Pause scheduled work (`--days 7`); `questionme resume` starts it again. |
 | `questionme schedule` | The scheduler: `status`, `jobs`, `install`, `uninstall`. |
 | `questionme digest` | The latest morning digest. |
@@ -1100,6 +1101,7 @@ questionme trades check
 | `questionme costs` | 按模型统计的本月花费，以及最近的调用。 |
 | `questionme models` | 每个评审步骤用哪个模型，以及各自的花费。 |
 | `questionme exams` | 你的模型在哪些领域已开启；`exams run` 参加其余的测验。 |
+| `questionme planted` | 埋入问题测试集：埋了什么，以及随 QuestionMe 发布的分数。 |
 | `questionme pause` | 暂停定时任务（`--days 7`）；`questionme resume` 恢复。 |
 | `questionme schedule` | 调度程序：`status`、`jobs`、`install`、`uninstall`。 |
 | `questionme digest` | 最新的晨报。 |
@@ -1197,7 +1199,7 @@ questionme trades check
         "trades paragraph:431 paragraph:232 heading:18 numbered:243+135+128+148+153 paragraph:16 code:176 paragraph:463 paragraph:226",
         "app heading:9 table:5+7+13+10/5+22+44+0/5+11+58+0/5+16+43+18/6+8+68+0/6+6+69+10/3+11+52+9/3+7+63+11/3+21+29+19/3+29+49+19 paragraph:110 heading:8 paragraph:259 table:4+13/13+87/16+57/8+65/15+46/13+77/14+68/14+91/7+92/15+143/17+59/10+56/24+94/15+93/7+49/16+78/13+72/23+43/8+36/6+82/5+79 heading:12 paragraph:276 heading:18 table:4+4/14+35/2+8/2+11/2+17/9+16/2+25 heading:25 paragraph:402",
         "elsewhere bullets:498+190+312+168+297",
-        "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
+        "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/20+67/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
         "tips bullets:218+195+128+127+109+183+116+105+143+141",
         "privacy bullets:328+90+132+125+193",
         "troubleshooting bullets:187+158+285+176+181+227+270+100+128+113+111+164+126",
@@ -1220,7 +1222,7 @@ questionme trades check
         "trades paragraph:139 paragraph:157 heading:13 numbered:125+83+80+67+67 paragraph:5 code:165 paragraph:247 paragraph:155",
         "app heading:3 table:1+2+2+2/1+13+14+0/1+5+23+0/1+8+12+6/1+4+19+0/1+3+23+2/1+4+19+2/1+3+24+4/1+7+11+4/1+9+15+6 paragraph:70 heading:2 paragraph:89 table:2+5/5+38/4+23/2+22/4+33/2+28/2+22/4+33/2+34/4+44/6+24/2+23/18+41/5+51/2+17/14+32/4+33/6+12/3+12/4+35/2+22 heading:3 paragraph:122 heading:5 table:2+2/11+11/2+2/2+4/2+5/7+5/2+8 heading:5 paragraph:157",
         "elsewhere bullets:283+147+136+95+141",
-        "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
+        "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/20+34/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
         "tips bullets:159+71+48+59+42+77+46+35+80+76",
         "privacy bullets:220+33+66+38+127",
         "troubleshooting bullets:84+107+152+80+80+104+125+49+65+43+41+84+53",

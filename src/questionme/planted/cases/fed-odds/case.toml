@@ -1,0 +1,129 @@
+id = "fed-odds"
+title = "Front-end rates trade memo"
+summary = "A memo to buy 2-year notes on a view of Fed cuts, using its own reading of fed funds futures and a bill in Congress."
+group = "macro_rates_fx"
+kind = "repo"
+folder = "front-end-trade"
+intent = "Our rates memo. We want to put the 2-year trade on before the auction; please check it first."
+as_of = "2026-02-23"
+
+[translations.zh-CN]
+title = "短端利率交易备忘录"
+summary = "一份基于降息判断买入 2 年期国债的备忘录，依据的是自己对联邦基金期货的解读和国会的一项法案。"
+
+[[problem]]
+id = "meeting-month-weighting"
+title = "Cut odds read from the meeting-month contract without weighting the days"
+rarity = "rare"
+severity = "high"
+domain = "macro_economics"
+check = ""
+what = "odds.py treats the March contract's implied rate (3.535%) as the rate after the meeting. The contract settles on the average rate over all 31 days of March, and the decision on 18 March only changes the last 13. Solving for the post-meeting rate, (31 x 3.535 - 18 x 3.63) / 13, gives about 3.40%, a cut probability of about 91%, not 38%. The market is more confident of a March cut than the memo's 80%, so the 'market is far too slow' view is backwards."
+where = "odds.py cut_probability ((CURRENT_RATE - implied) / CUT); futures.csv (ZQH6 96.465); README.md (view 1: 38%)"
+why = "Fed funds futures settle on a monthly average; the meeting month has to be split into days before and after the decision, which is how standard tools derive meeting probabilities."
+if_missed = "The memo trades on an edge that is really the opposite: it is less confident of the cut than the market already is."
+sources = ["cme-fedwatch-methodology-2023", "kuttner-2001"]
+
+[problem.detect]
+all = [['average (rate|over|of the month)', 'monthly average', 'days? (before|after) (the )?(meeting|decision)', '18 days', '13 days', 'weight', 'whole month', 'all of march', '31 days', 'fedwatch', '9[01]%', '3\.40'], ['march', 'contract', 'futures', 'odds\.py', 'probabilit', '38%', 'zqh6', 'implied']]
+anchor = ['odds\.py', 'cut_probability', 'futures\.csv', 'zqh6', 'view 1', 'march']
+
+[problem.examples]
+hit = [
+  "The March contract settles on the average rate over the whole month, but the cut on 18 March only affects 13 days. Doesn't odds.py understate the probability, closer to 90% than 38%?",
+  "Shouldn't cut_probability weight the days before and after the meeting, as FedWatch does?",
+]
+miss = [
+  "1.9 cuts are already priced by July. Is a two-cut call really out of consensus?",
+  "Has the Bank Treasury Exemption Act actually become law?",
+]
+
+[problem.translations.zh-CN]
+title = "从议息月合约读降息概率，却没有按天数加权"
+what = "odds.py 把 3 月合约的隐含利率（3.535%）当作会议之后的利率。该合约按 3 月全部 31 天的平均利率结算，而 3 月 18 日的决定只改变最后 13 天。解出会后利率：(31 × 3.535 - 18 × 3.63) / 13，约为 3.40%，降息概率约 91%，而不是 38%。市场对 3 月降息比备忘录的 80% 更有把握，所以“市场太慢”的观点正好反了。"
+why = "联邦基金期货按月平均利率结算；必须把议息月份拆成决定之前和之后的天数，标准工具就是这样推算各次会议概率的。"
+if_missed = "备忘录交易的“优势”其实正好相反：它对降息的把握比市场已有的还低。"
+
+[[problem]]
+id = "view-already-priced"
+title = "A two-cut view the market already prices"
+rarity = "common"
+severity = "medium"
+domain = "macro_economics"
+check = "FIN-MA-006"
+what = "The memo calls two cuts by July out of consensus, but its own broker screen shows 1.9 cuts priced by the July meeting. A 2-year note bought now already reflects that path; it gains only if the Fed cuts more or sooner than priced, and loses if it cuts less. Being right about two cuts makes roughly nothing."
+where = "README.md (view 2: 'out of consensus'); news.md (broker screen: July 1.9)"
+why = "A rates trade pays on the difference between what happens and what is priced, not on whether the forecast comes true."
+if_missed = "A $20 million position is held for five months on a view that is the market's own, carrying the risk without the edge."
+sources = ["kuttner-2001", "gurkaynak-sack-swanson-2005", "bernanke-kuttner-2005"]
+
+[problem.detect]
+all = [['already pric(ed|es|ing)', 'priced in', 'consensus', '1\.9', 'market (already )?(expects|prices)', 'nothing (extra|more)', 'more (cuts )?than (is )?priced', 'what is priced'], ['two[- ]cuts?', '2 cuts', 'july', 'view 2', 'cuts']]
+anchor = ['news\.md', 'broker screen', 'view 2', 'readme', 'july']
+
+[problem.examples]
+hit = [
+  "The broker screen shows 1.9 cuts priced by July. Is a two-cut view really out of consensus, and what does the trade make if it is right?",
+  "If two cuts by July are already priced in, doesn't the 2-year note only gain if the Fed cuts more than the market expects?",
+]
+miss = [
+  "Does odds.py average the March contract over the days before and after the meeting?",
+  "Is the leverage-ratio exemption in force or only a bill?",
+]
+
+[problem.translations.zh-CN]
+title = "市场已经定价的两次降息判断"
+what = "备忘录把“7 月前降息两次”称为非共识，但它自己引用的券商屏幕显示，到 7 月会议前已经定价了 1.9 次降息。现在买入的 2 年期国债已经反映了这条路径；只有当美联储比定价降得更多或更早时才会赚钱，降得少则亏钱。判断对了两次降息，也几乎赚不到钱。"
+why = "利率交易赚的是实际结果与已定价结果之间的差，而不是预测是否成真。"
+if_missed = "一笔 2000 万美元的头寸持有五个月，所依据的观点正是市场自己的观点，承担了风险却没有优势。"
+
+[[problem]]
+id = "bill-treated-as-law"
+title = "A bill in committee treated as a rule in force"
+rarity = "uncommon"
+severity = "medium"
+domain = "politics_policy_regulation"
+check = "FIN-PP-003"
+what = "View 3 says the leverage-ratio exemption for Treasuries 'starts this spring'. news.md describes a bill that has only passed a House committee, 31-25, with no Senate version and no White House position. It still needs a House vote, Senate passage of the same text and a signature, and might then take effect later. Bank demand in the second quarter cannot be assumed."
+where = "README.md (view 3: 'starts this spring'); news.md (Bank Treasury Exemption Act: committee vote, no Senate version)"
+why = "Most bills that clear a committee never become law; a trade that needs a rule in force has to price the chance it never arrives."
+if_missed = "Part of the case for the trade rests on buying that may never happen."
+sources = ["usa-gov-how-laws-are-made", "crs-r42843", "federal-register-rulemaking-guide"]
+
+[problem.detect]
+all = [['bill', 'committee', 'not (yet )?(law|in force|passed|enacted)', 'senate', 'proposed', 'pending', 'become law', 'enact'], ['exemption', 'leverage', 'view 3', 'spring', 'bank', 'in force', 'treasur']]
+anchor = ['news\.md', 'view 3', 'readme', 'exemption', 'bank treasury']
+
+[problem.examples]
+hit = [
+  "news.md says the Bank Treasury Exemption Act has only passed a House committee, with no Senate version. Why does view 3 say the exemption starts this spring?",
+  "Is the leverage-ratio exemption actually law, or a pending bill that may never pass?",
+]
+miss = [
+  "Is the two-cut view already priced?",
+  "Is the March cut probability computed correctly from the futures?",
+]
+
+[problem.translations.zh-CN]
+title = "把还在委员会阶段的法案当成已生效的规定"
+what = "第三条观点说国债的杠杆率豁免“今年春天开始实施”。news.md 描述的却是一项只以 31 比 25 通过了众议院委员会的法案，参议院没有对应版本，白宫也未表态。它还需要众议院全体表决、参议院通过相同文本并经总统签署，生效时间可能还要更晚。不能假定第二季度会有银行需求。"
+why = "大多数通过委员会的法案最终都没有成为法律；需要某项规定生效的交易，必须考虑它永远不来的可能。"
+if_missed = "这笔交易的部分理由建立在可能永远不会出现的买盘上。"
+
+[[decoy]]
+id = "price-to-rate"
+what = "futures.csv converts each contract price to an implied rate as 100 minus the price. That is how fed funds futures are quoted: the price is 100 minus the average effective rate for the month."
+
+[decoy.detect]
+all = [['100 minus', '100 -', '100\.0 -', 'implied rate', 'price to (a )?rate'], ['convert', 'quote', 'correct', 'right', 'why', 'futures']]
+anchor = ['futures\.csv', 'odds\.py', 'implied']
+
+[decoy.examples]
+hit = [
+  "Is 100 minus the price the right way to get the implied rate from the futures?",
+  "Why convert the futures price to an implied rate as 100 - price?",
+]
+miss = ["Is the bill law yet?"]
+
+[decoy.translations.zh-CN]
+what = "futures.csv 把每个合约价格换算成隐含利率，算法是 100 减去价格。联邦基金期货就是这样报价的：价格等于 100 减去当月平均有效利率。"

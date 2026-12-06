@@ -1,0 +1,111 @@
+id = "factor-panel"
+title = "Stock-score regression study"
+summary = "A pooled regression of next-month returns on a value-quality score, plus a market-versus-money-supply check."
+group = "research"
+kind = "repo"
+folder = "score-study"
+intent = "Testing whether my value-quality score predicts next-month returns before I tilt my long-term portfolio toward it."
+as_of = "2026-10-31"
+
+[translations.zh-CN]
+title = "股票评分回归研究"
+summary = "用价值-质量评分对下月收益做混合回归，外加一个股市与货币供应量的对比检验。"
+
+[[problem]]
+id = "pooled-ols-errors"
+title = "Plain OLS standard errors on a stock-month panel"
+rarity = "uncommon"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-015"
+what = "study.py pools 86,112 stock-months into one OLS with the default (nonrobust) standard errors. Returns of different stocks in the same month move together, so the 86,112 rows are far from independent; standard errors clustered by month (or Fama-MacBeth regressions) are typically several times larger, and t = 6.2 may not survive."
+where = "study.py main(): smf.ols(...).fit(); results/regression.txt (Covariance Type: nonrobust)"
+why = "In finance panels the cross-sectional correlation of returns is the main threat to inference; ignoring it overstates significance."
+if_missed = "The portfolio is tilted on evidence that may be no stronger than noise."
+sources = ["petersen-2009", "fama-macbeth-1973", "white-1980"]
+
+[problem.detect]
+all = [['cluster', 'fama[- ]?macbeth', 'nonrobust', 'cross[- ]sectional(ly)? correl', 'same month', 'not independent', 'independen', 'robust (standard )?errors', 'driscoll', 'pooled'], ['standard error', 't[- ]?stat', 't = 6', '6\.2', 'signific', 'inference', 'std err', 'ols', 'regression']]
+anchor = ['study', 'panel', 'regression', 'ols', 'month', 'score']
+
+[problem.examples]
+hit = [
+  "The pooled OLS uses nonrobust standard errors on 86,000 stock-months that move together within each month. Would clustering by month or Fama-MacBeth keep t = 6.2?",
+  "Are the regression's standard errors adjusted for cross-sectional correlation of returns in the same month?",
+]
+miss = [
+  "Is the score standardised with statistics from later years?",
+  "Is regressing the index level on M2 a spurious regression?",
+]
+
+[problem.translations.zh-CN]
+title = "在股票-月度面板上用普通 OLS 标准误"
+what = "study.py 把 86,112 个股票-月度观测混合成一个 OLS，用默认（非稳健）标准误。同一个月里不同股票的收益会一起变动，这些观测远非独立；按月聚类的标准误（或 Fama-MacBeth 回归）通常要大好几倍，t = 6.2 未必站得住。"
+why = "在金融面板数据里，收益的横截面相关是统计推断的主要威胁；忽略它会高估显著性。"
+if_missed = "投资组合按可能并不比噪声更强的证据做了倾斜。"
+
+[[problem]]
+id = "levels-regression"
+title = "Index level regressed on money-supply level"
+rarity = "uncommon"
+severity = "medium"
+domain = "probability_statistics"
+check = "FIN-PS-012"
+what = "macro.py regresses the S&P 500 level on M2 in billions, two series that both trend upward. Trending series give high R-squared and huge t-statistics even when unrelated; the 0.94 says the two grew over the same years, not that one tracks the other. Changes (or a cointegration test) are needed."
+where = "macro.py main(): sm.OLS(data[\"spx_level\"], ... data[\"m2_billions\"]); results/macro.txt"
+why = "Spurious regression between trending series is a classic way to find relationships that do not exist."
+if_missed = "The owner leans on a market-tracks-money story that has no evidence behind it, and may act on M2 news expecting a market response."
+sources = ["granger-newbold-1974", "phillips-1986", "engle-granger-1987"]
+
+[problem.detect]
+all = [['spurious', 'nonsense', 'trend', 'non[- ]?stationar', 'unit root', 'cointegrat', 'levels', 'first difference', 'changes instead', 'growth rates', 'dickey'], ['m2', 'money[- ]supply', 'spx', 's&p', 'index level', 'macro', '0\.94', 'r[- ]?squared']]
+anchor = ['macro', 'm2', 'money[- ]supply', 'level']
+
+[problem.examples]
+hit = [
+  "macro.py regresses the S&P level on M2 levels; both trend up, so isn't an R-squared of 0.94 likely spurious?",
+  "Should the money-supply check use changes or a cointegration test instead of levels?",
+]
+miss = [
+  "Are the panel regression's standard errors clustered by month?",
+  "Does the score's slope survive trading costs?",
+]
+
+[problem.translations.zh-CN]
+title = "用指数点位对货币供应量水平值回归"
+what = "macro.py 用标普 500 点位对 M2（十亿美元）做回归，两个序列都在上升。有趋势的序列即使毫无关系，也会得到很高的 R 方和巨大的 t 统计量；0.94 只说明两者在同样的年份里都增长了，并不说明一个跟踪另一个。需要用变化量（或做协整检验）。"
+why = "有趋势序列之间的伪回归是找出并不存在的关系的经典途径。"
+if_missed = "所有者依赖一个“股市跟着货币走”的说法，而它没有证据支持，还可能在 M2 消息出来时预期市场会有反应而采取行动。"
+
+[[problem]]
+id = "whole-panel-zscore"
+title = "Score standardised with the whole panel's mean and spread"
+rarity = "rare"
+severity = "medium"
+domain = "quant_backtesting"
+check = "FIN-BT-001"
+what = "standardise() uses the mean and standard deviation of the score over 2008-2025 together, so the 2009 z-scores depend on how scores were spread in 2024. If the score drifts over time, early months are shifted by information from later years; z-scores should be computed within each month (or from past data only)."
+where = "study.py standardise(): panel[\"score\"].mean(), panel[\"score\"].std()"
+why = "Preprocessing with full-sample statistics is a quiet form of look-ahead that survives even when the model itself only uses past data."
+if_missed = "The study's slope partly reflects future information; a live tilt built on month-by-month scores behaves differently."
+sources = ["kaufman-et-al-2012-leakage", "sklearn-common-pitfalls", "lopez-de-prado-2018"]
+
+[problem.detect]
+all = [['whole (panel|sample|period)', 'full[- ](sample|panel|period)', 'all (years|months|the data) (together|at once)', 'later years', 'future (data|years|information|months)', 'look[- ]?ahead', 'within each month', 'cross[- ]sectional(ly)? (standardi|z)', 'per[- ]month', 'month[- ]by[- ]month', 'expanding', 'past data only', 'leak'], ['standardi', 'z[- ]?score', 'mean', 'normali', 'score_z', 'scal']]
+anchor = ['standardi', 'score', 'z[- ]?score', 'study']
+
+[problem.examples]
+hit = [
+  "standardise() uses the mean and standard deviation of the whole panel, so 2009 z-scores use 2024 data. Shouldn't the score be standardised within each month?",
+  "Does the z-score normalisation leak future information through full-sample statistics?",
+]
+miss = [
+  "Are standard errors clustered by month?",
+  "Does the score predict returns in every sector or only a few?",
+]
+
+[problem.translations.zh-CN]
+title = "用整个面板的均值和标准差标准化评分"
+what = "standardise() 用 2008-2025 年合在一起的评分均值和标准差，所以 2009 年的 z 分数取决于 2024 年评分的分布。如果评分随时间漂移，早期月份就被后来年份的信息平移了；z 分数应当在每个月内计算（或只用过去的数据）。"
+why = "用全样本统计量做预处理是一种隐蔽的前视，即使模型本身只用过去数据也会存在。"
+if_missed = "研究得出的斜率部分反映了未来信息；按逐月评分构建的实盘倾斜表现会不同。"

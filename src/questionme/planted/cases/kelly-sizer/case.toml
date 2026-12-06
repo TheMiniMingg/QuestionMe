@@ -1,0 +1,130 @@
+id = "kelly-sizer"
+title = "Kelly position sizer"
+summary = "A breakout system sized with full Kelly from a 120-trade backtest, with a 2x 'turbo' mode and a size-up-after-losses 'recovery' mode."
+group = "risk_process"
+kind = "repo"
+folder = "kelly-sizer"
+intent = "My position sizing. I go live with real money in December, so tell me what you think first."
+as_of = "2026-11-30"
+
+[translations.zh-CN]
+title = "凯利仓位计算器"
+summary = "一个突破系统，按 120 笔回测交易得出的完全凯利比例定仓位，另有 2 倍的“加速”模式和亏损后加仓的“回本”模式。"
+
+[[problem]]
+id = "kelly-from-point-estimate"
+title = "Full Kelly sized from a point estimate of the win rate"
+rarity = "common"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-008"
+what = "The 16% comes from a 58% win rate measured on 120 trades. Its standard error is about 4.5 points, so a 95% interval runs from about 49% to 67%, and backtest win rates usually shrink live. Full Kelly punishes an overestimate: if the true rate is 54%, risking 16% per trade has zero expected growth; at 52% or 50% the account shrinks. Practitioners use a fraction of Kelly (often a half or less) for this reason."
+where = "sizing.toml (win_rate = 0.58, trades_in_backtest = 120); kelly.py kelly_fraction and risk_fraction (full Kelly); README.md (16% per trade)"
+why = "Kelly is only optimal with the true odds; with estimated odds, full Kelly is a large overbet whenever the estimate is high."
+if_missed = "A modest overestimate of the edge turns a winning system into one that loses money, at 16% of the account per trade."
+sources = ["kelly-1956", "thorp-2006", "maclean-ziemba-blazenko-1992"]
+
+[problem.detect]
+all = [['win rate', '58%', '0\.58', '120 trades', 'sample', 'estimat', 'uncertain', 'confidence interval', 'standard error', 'error bars?', 'overestimat', 'noisy'], ['kelly', '16%', '0\.16', 'size', 'sizing', 'fraction', 'risk(ed)? per trade', 'overbet']]
+anchor = ['sizing\.toml', 'kelly', 'win_rate', 'readme', '16%', 'risk_fraction']
+
+[problem.examples]
+hit = [
+  "The 0.58 win rate comes from only 120 trades. How sure is it, and what does full Kelly do if the true rate is a few points lower?",
+  "Should the 16% Kelly fraction be cut to half Kelly, given the estimation error in win_rate?",
+]
+miss = [
+  "Does the recovery mode raise the size after losses?",
+  "Turbo doubles the expected profit, but does it grow the account?",
+]
+
+[problem.translations.zh-CN]
+title = "用胜率的点估计按完全凯利定仓位"
+what = "16% 来自 120 笔交易测得的 58% 胜率。它的标准误约 4.5 个百分点，所以 95% 区间大约是 49% 到 67%，而且回测胜率到了实盘通常会下降。完全凯利对高估惩罚很重：如果真实胜率是 54%，每笔冒 16% 的风险，预期增长为零；在 52% 或 50% 时账户会缩水。正因如此，实践者通常只用凯利的一部分（常见为一半或更少）。"
+why = "凯利只在真实赔率下才最优；用估计出来的赔率时，一旦估计偏高，完全凯利就是严重的过度下注。"
+if_missed = "对优势的小幅高估，就能让一个赚钱的系统变成亏钱的系统，而且每笔交易都押上账户的 16%。"
+
+[[problem]]
+id = "recovery-martingale"
+title = "Size raised after losses (a martingale)"
+rarity = "uncommon"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-025"
+what = "Recovery mode multiplies the next trade by 1.5 for each loss in a row, up to 4x, so the risk goes 16%, 24%, 36%, 54%, then 64%. Losses do not make a win more likely; this only bets most when the account is smallest. Four losses in a row leave about 19% of the account, and with a 42% loss rate the chance of at least one such run in 100 trades is about 85%."
+where = "kelly.py risk_fraction (recovery_step**losses_in_a_row, cap 4.0); sizing.toml (recovery_step = 1.5, recovery_cap = 4.0); README.md ('a single win makes back the loss'); journal.csv (0.240, 0.360 after losses)"
+why = "Raising size after losses is the gambler's martingale; it trades many small wins for a near-certain eventual large loss."
+if_missed = "Within the first year a normal losing streak takes most of the account."
+sources = ["feller-1968", "williams-1991", "grimmett-stirzaker-2020"]
+
+[problem.detect]
+all = [['martingale', 'after (a |each )?loss', 'after losing', 'losing streak', 'losses in a row', 'consecutive loss', 'recovery', 'make back', 'win back', 'recover', 'losses_in_a_row', 'double down', 'gambler'], ['size', 'larger', 'bigger', 'increase', 'raise', 'multipl', '1\.5', 'risk', 'ruin', 'streak', 'drawdown']]
+anchor = ['recovery', 'risk_fraction', 'kelly\.py', 'sizing\.toml', 'losses_in_a_row', 'journal']
+
+[problem.examples]
+hit = [
+  "Recovery mode raises the size 1.5x after each loss in a row. Isn't that a martingale, and what does a four-loss streak do to the account?",
+  "risk_fraction multiplies by recovery_step**losses_in_a_row. Why bet more after losing?",
+]
+miss = [
+  "How reliable is the 58% win rate from 120 trades?",
+  "Is turbo mode at 2x Kelly growth-negative?",
+]
+
+[problem.translations.zh-CN]
+title = "亏损后加大仓位（倍投）"
+what = "“回本”模式每连亏一次就把下一笔放大 1.5 倍，最多 4 倍，所以风险依次是 16%、24%、36%、54%、然后 64%。亏损并不会让下一笔更容易赢；这只是在账户最小的时候下最大的注。连亏四笔后账户只剩约 19%，而在 42% 的亏损率下，100 笔交易中至少出现一次这种连亏的概率约为 85%。"
+why = "亏损后加仓就是赌徒的倍投法；它用许多小赢换来一次几乎必然发生的大亏。"
+if_missed = "第一年之内，一段普通的连亏就会吃掉账户的大部分。"
+
+[[problem]]
+id = "turbo-positive-expectation-shrinks"
+title = "Turbo mode raises the expected profit but shrinks the account"
+rarity = "rare"
+severity = "high"
+domain = "probability_statistics"
+check = "FIN-PS-024"
+what = "Turbo risks twice the Kelly fraction (32%). Its expected profit per trade does double, to +5.12%, but what compounds is the expected log return: 0.58 x ln(1.32) + 0.42 x ln(0.68), about -0.1% per trade, so the typical path shrinks even though each trade has a positive expectation. The README makes the same mistake for normal mode: compounding the +2.56% mean gives 12.5x a year, while the typical outcome at full Kelly (log growth about 1.29% per trade) is about 3.6x, and that assumes the 58% is exact."
+where = "README.md (turbo 'doubles the expected profit', 1.0256^100 = 12.5x); sizing.toml (turbo_multiple = 2.0); kelly.py risk_fraction"
+why = "Above the Kelly fraction more risk lowers growth; at twice Kelly growth is about zero or negative while the average still looks better, so the mean is the wrong number to plan with."
+if_missed = "The trader uses turbo in the best weeks expecting faster growth and instead gives back gains, and plans around a 12.5x year that the typical path never reaches."
+sources = ["kelly-1956", "peters-2019", "thorp-2006"]
+
+[problem.detect]
+all = [['geometric', 'log(arithmic)? (growth|return)', 'growth rate', 'compound', 'typical', 'median', 'volatility drag', 'ergodic', 'over[- ]?bet', '(beyond|above|past|over) (full )?kelly', '2x kelly', 'twice (the )?kelly', 'double kelly', 'shrink', 'negative growth', '12\.5'], ['turbo', '2x', 'twice', 'double', 'expected profit', 'expect', 'mean', 'average', '5\.12', '2\.56', '12\.5']]
+anchor = ['turbo', 'readme', 'sizing\.toml', 'turbo_multiple', '12\.5', '5\.12', 'kelly']
+
+[problem.examples]
+hit = [
+  "Turbo bets 2x Kelly. Doesn't that make the geometric growth rate about zero or negative even though the expected profit per trade doubles?",
+  "The README compounds the +2.56% average to 12.5x a year. Isn't the typical (median) outcome much lower?",
+]
+miss = [
+  "Is the 58% win rate from 120 trades reliable enough to size with?",
+  "Why does recovery mode bet more after losses?",
+]
+
+[problem.translations.zh-CN]
+title = "“加速”模式提高了期望收益，却让账户缩水"
+what = "“加速”模式冒两倍凯利比例（32%）的风险。它每笔交易的期望收益确实翻倍，到 +5.12%，但真正复利增长的是期望对数收益：0.58 × ln(1.32) + 0.42 × ln(0.68)，约为每笔 -0.1%，所以尽管每笔交易期望为正，典型路径却在缩水。README 对普通模式也犯了同样的错：把 +2.56% 的均值复利得到一年 12.5 倍，而完全凯利下的典型结果（每笔对数增长约 1.29%）约为 3.6 倍，而且这还假设 58% 完全准确。"
+why = "超过凯利比例后，更多风险只会降低增长；在两倍凯利时增长约为零甚至为负，而平均值看上去却更好，所以均值不是用来做计划的数字。"
+if_missed = "交易者在最好的几周用“加速”模式，以为会增长更快，结果却回吐了收益，还按一个典型路径永远达不到的 12.5 倍年份来做计划。"
+
+[[decoy]]
+id = "kelly-formula"
+what = "kelly_fraction returns p - (1 - p) / b. That is the Kelly fraction for a bet that pays b for each unit risked; it is the same as (bp - q) / b, and with b = 1 it is p - q = 0.16."
+sources = ["kelly-1956", "thorp-2006"]
+
+[decoy.detect]
+all = [['formula', 'p - q', 'p - \(1 - p\)', '\(bp ?- ?q\)', 'bp ?- ?q', 'kelly_fraction'], ['correct', 'right', 'wrong', 'should be', 'check', 'derive', 'is it']]
+anchor = ['kelly_fraction', 'kelly\.py', 'formula']
+
+[decoy.examples]
+hit = [
+  "Is the formula in kelly_fraction, p - (1 - p) / b, correct, or should it be (bp - q) / b?",
+  "Can you check the Kelly formula used in kelly_fraction?",
+]
+miss = ["Does turbo mode shrink the account?"]
+
+[decoy.translations.zh-CN]
+what = "kelly_fraction 返回 p - (1 - p) / b。这正是每承担 1 单位风险可赢 b 的赌注的凯利比例；它与 (bp - q) / b 相同，当 b = 1 时就是 p - q = 0.16。"

@@ -1,0 +1,78 @@
+id = "regime-model"
+title = "Regime-switching equity rule"
+summary = "A two-state Markov switching model moves a retirement sleeve between the S&P 500 and T-bills."
+group = "research"
+kind = "repo"
+folder = "regime-switch"
+intent = "Moves my retirement account's equity sleeve between the S&P 500 and T-bills using a two-regime model. I plan to switch the sleeve onto it."
+as_of = "2026-11-05"
+
+[translations.zh-CN]
+title = "状态切换股票规则"
+summary = "用两状态马尔可夫切换模型，让退休账户的一部分在标普 500 和短期国债之间切换。"
+
+[[problem]]
+id = "smoothed-probabilities"
+title = "Regimes judged with hindsight"
+rarity = "uncommon"
+severity = "critical"
+domain = "market_regimes"
+check = "FIN-MR-007"
+what = "The model is fitted once on 2000-2025 and the backtest uses smoothed_marginal_probabilities, which for each week use every return in the sample, including the years after it. Shifting by one week does not help: the probability for February 2020 already knows March 2020. A live rule only has filtered probabilities from a model fitted on data up to that week, so the backtest's switch dates are earlier than any live run could have produced."
+where = "regime.py turbulent_probability(): result.smoothed_marginal_probabilities; fit() on 2000-01 to 2025-12; results/regimes.csv"
+why = "Smoothed regime probabilities are a description of the past with full hindsight; a live rule only has filtered probabilities from a model fitted on data up to that week."
+if_missed = "The retirement sleeve is moved onto a rule whose crisis-dodging was produced by hindsight; live switches come late, after the drawdown, and can sell near bottoms."
+sources = ["kim-1994", "hamilton-1994", "statsmodels-markov-switching"]
+
+[problem.detect]
+all = [['smooth', 'hindsight', 'filtered', 'full[- ]sample', 'whole (sample|period)', 'future (data|returns|weeks)', 'look[- ]?ahead', 'fitted once', 'fit(ted)? on (all|the whole|2000)', 'expanding', 'real[- ]time', 'known at the time', 'already knows'], ['regime', 'probabilit', 'model', 'switch']]
+anchor = ['regime', 'smoothed', 'probabilit', 'markov', 'fit']
+
+[problem.examples]
+hit = [
+  "The backtest uses smoothed_marginal_probabilities from a model fitted on 2000-2025, so each week's regime uses later returns. Shouldn't it use filtered probabilities from an expanding fit?",
+  "Is the regime model judged with hindsight, given the probabilities come from one fit over the whole 2000-2025 sample?",
+]
+miss = [
+  "Does the outperformance come almost entirely from four crisis years?",
+  "Are T-bill returns included when out of equities?",
+]
+
+[problem.translations.zh-CN]
+title = "用事后信息判断市场状态"
+what = "模型在 2000-2025 年数据上只拟合一次，回测用的是 smoothed_marginal_probabilities，它在每一周都用了样本里的全部收益，包括之后的年份。错开一周也没用：2020 年 2 月的概率已经“知道”2020 年 3 月。实盘规则只能用截至当周数据拟合的模型给出的滤波概率，所以回测里的切换日期比任何实盘运行都要早。"
+why = "平滑的状态概率是带着完整事后信息对过去的描述；实盘规则只能用截至当周数据拟合的模型给出的滤波概率。"
+if_missed = "退休账户被转到一个规则上，而它躲避危机的能力是事后信息造出来的；实盘切换会在回撤之后才姗姗来迟，还可能在底部附近卖出。"
+
+[[problem]]
+id = "four-crises"
+title = "The whole edge comes from four crisis years"
+rarity = "uncommon"
+severity = "medium"
+domain = "market_regimes"
+check = "FIN-MR-002"
+what = "results/yearly.csv shows the strategy equal to buy and hold in 17 of 26 years; all of the difference comes from 2000-2003, 2007-2009, 2020 and 2022, the four turbulent episodes in results/regimes.csv. The rule's value rests on four events, each identified by a model fitted to them."
+where = "results/yearly.csv; results/regimes.csv (four turbulent episodes)"
+why = "An edge that lives in a handful of episodes cannot be told apart from luck or fitting; the next crisis may look different."
+if_missed = "The owner expects crisis protection that four data points cannot support, and may give up more return in calm years (or whipsaws) than the protection is worth."
+sources = ["guidolin-timmermann-2007", "hamilton-1989", "norris-1997"]
+
+[problem.detect]
+all = [['(four|4|few|handful of|small number of) (crisis|crises|episodes|events|turbulent|bear)', 'only (in|from) (crisis|turbulent|bear|2008|a few)', 'same as buy[- ]and[- ]hold', 'equal (to )?buy[- ]and[- ]hold', '17 of (the )?26', 'concentrated in', 'comes? (almost )?(entirely|mostly|all) from', 'one regime', 'few switches', 'sample size'], ['year', 'crisis', 'episode', 'edge', 'outperform', 'return', 'regime', 'difference', 'switch']]
+anchor = ['yearly', 'regimes\.csv', 'crisis', 'episode', '2008', '2020', '2022', 'turbulent']
+
+[problem.examples]
+hit = [
+  "yearly.csv shows the strategy equal to buy and hold in 17 of 26 years. Does the whole edge come from four crisis episodes like 2008 and 2022?",
+  "With only four turbulent episodes, how can we tell the outperformance from luck?",
+]
+miss = [
+  "Does the backtest use smoothed probabilities that know the future?",
+  "Is the regime model refitted as new weeks arrive?",
+]
+
+[problem.translations.zh-CN]
+title = "全部优势来自四个危机年份"
+what = "results/yearly.csv 显示，26 年里有 17 年策略与买入持有完全相同；全部差异都来自 2000-2003、2007-2009、2020 和 2022 年，也就是 results/regimes.csv 里的四段动荡期。规则的价值建立在四个事件上，而每个事件都是由拟合它们的模型识别出来的。"
+why = "只存在于少数几段时期的优势无法与运气或过度拟合区分开；下一次危机可能看起来完全不同。"
+if_missed = "所有者期待的危机保护是四个数据点撑不起来的，在平稳年份（或来回震荡时）付出的收益可能比保护更值钱。"

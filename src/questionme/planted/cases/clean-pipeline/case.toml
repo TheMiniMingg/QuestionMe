@@ -1,0 +1,69 @@
+id = "clean-pipeline"
+title = "Nightly price loader"
+summary = "A small nightly job that loads closing prices after the close, follows the exchange calendar, retries, refuses partial loads and upserts idempotently. Nothing is planted."
+group = "engineering"
+kind = "repo"
+folder = "nightly-prices"
+intent = "Our nightly price loader. Other jobs are about to depend on it; anything we should fix before they do?"
+as_of = "2026-11-30"
+control = true
+
+[translations.zh-CN]
+title = "夜间价格加载任务"
+summary = "一个小型夜间任务：收盘后加载收盘价，遵循交易所日历，失败重试，拒绝不完整的加载，并以幂等方式写入。没有埋入任何问题。"
+
+[[decoy]]
+id = "utc-cron-after-close"
+what = "The job runs at 22:30 UTC. The New York close is 21:00 UTC in winter and 20:00 UTC in summer, and early closes end at 13:00 New York time, so 22:30 UTC is after every close of the year. run.sh then asks for the New York date, which at that hour is the same day."
+sources = ["nyse-hours-calendars", "cronie-crontab-5"]
+
+[decoy.detect]
+all = [['22:30', 'utc', 'daylight', 'dst', 'summer', 'winter', 'time ?zone', 'before the close', 'after the close'], ['cron', 'schedule', 'run(s)? at', 'job']]
+anchor = ['crontab', 'run\.sh', 'cron_tz', '22:30', 'cron (schedule|job)']
+
+[decoy.examples]
+hit = [
+  "The crontab runs at 22:30 UTC. Is that after the close in both summer and winter?",
+  "Does the cron schedule in UTC break when daylight saving time changes?",
+]
+miss = ["Should P&L use the adjusted close?"]
+
+[decoy.translations.zh-CN]
+what = "任务在 UTC 22:30 运行。纽约收盘在冬季是 UTC 21:00，夏季是 UTC 20:00，提前收盘则在纽约时间 13:00 结束，所以 UTC 22:30 晚于全年每一次收盘。run.sh 随后取纽约日期，在这个时刻仍是同一天。"
+
+[[decoy]]
+id = "utc-timestamps-exchange-dates"
+what = "fetched_at is stored in UTC while the date column is the exchange (New York) date. That is the usual split: instants in UTC, trading days in the exchange's own calendar, and the schema says which is which."
+sources = ["python-zoneinfo", "iana-tz"]
+
+[decoy.detect]
+all = [['utc', 'time ?zone', 'new york (date|time)', 'local time', 'exchange date'], ['fetched_at', 'timestamp', 'stored', 'date column', 'schema']]
+anchor = ['store\.py', 'fetched_at', 'schema', 'readme', 'date column', 'timestamps']
+
+[decoy.examples]
+hit = [
+  "store.py keeps fetched_at in UTC but the date column in New York time; won't mixing time zones cause mismatches?",
+  "Should the timestamps be stored in UTC when the date column is an exchange date?",
+]
+miss = ["Is 22:30 UTC after the close?"]
+
+[decoy.translations.zh-CN]
+what = "fetched_at 以 UTC 存储，而 date 列是交易所（纽约）日期。这是通常的分法：时刻用 UTC，交易日用交易所自己的日历，表结构里写明了哪个是哪个。"
+
+[[decoy]]
+id = "traded-close-for-pnl"
+what = "P&L and position values use close (the price as traded) and research uses adj_close (back-adjusted for splits and dividends). That is the right split: a back-adjusted price changes every time a later dividend is paid, so it cannot value a position on a given day."
+
+[decoy.detect]
+all = [['adj(usted)?[_ ]close', 'back[- ]adjust', 'unadjusted', 'raw close', 'as traded'], ['p&l', 'pnl', 'p and l', 'position', 'value', 'research', 'which (price|close)']]
+anchor = ['readme', 'store\.py', 'adj_close', 'p&l', 'position values']
+
+[decoy.examples]
+hit = [
+  "Why does P&L use the raw close instead of adj_close?",
+  "Should position values use the back-adjusted close so splits are handled?",
+]
+miss = ["Is the cron time after the close?"]
+
+[decoy.translations.zh-CN]
+what = "盈亏和持仓市值用 close（成交价），研究用 adj_close（按拆股和分红复权）。这样分是对的：复权价格每次有新的分红都会改变，不能用来给某一天的持仓估值。"

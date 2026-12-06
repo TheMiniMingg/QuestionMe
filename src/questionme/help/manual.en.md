@@ -592,6 +592,7 @@ Every command has `--help`. The most used:
 | `questionme costs` | This month's spend by model, and the latest calls. |
 | `questionme models` | Which model each review step uses, and what each cost. |
 | `questionme exams` | Which topics are on for your model; `exams run` takes the rest. |
+| `questionme planted` | The planted-problems suite: what it plants, and the shipped scores. |
 | `questionme pause` | Pause scheduled work (`--days 7`); `questionme resume` starts it again. |
 | `questionme schedule` | The scheduler: `status`, `jobs`, `install`, `uninstall`. |
 | `questionme digest` | The latest morning digest. |

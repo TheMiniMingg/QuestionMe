@@ -1,0 +1,129 @@
+id = "flows-signal"
+title = "Fund-holdings, survey and buyback signals"
+summary = "A small equity sleeve built on three signals about who is buying: managers' quarterly holdings reports, a retail sentiment survey and new buyback authorisations."
+group = "macro_rates_fx"
+kind = "repo"
+folder = "flow-signals"
+intent = "Our flow signals sleeve. We want to raise it from $12 million to $30 million at the year-end rebalance; can we lean on these three signals?"
+as_of = "2026-12-01"
+
+[translations.zh-CN]
+title = "基金持仓、情绪调查与回购信号"
+summary = "一个基于“谁在买入”三类信号的小型股票组合：基金经理季度持仓报告、散户情绪调查和新的回购授权。"
+
+[[problem]]
+id = "holdings-before-filing"
+title = "Quarterly holdings traded on the day the quarter ends, weeks before they are filed"
+rarity = "common"
+severity = "high"
+domain = "flows_sentiment_positioning"
+check = "FIN-FS-006"
+what = "follow.py's backtest buys each quarter's top adds at the close of the quarter the reports describe (rebalance_dates uses the period column). Managers file those reports up to 45 days later: the adds for 2026-09-30 were filed between 5 and 13 November. The backtest earns about six weeks of returns no one could have earned, and the live sleeve (sleeve.py) buys the latest adds at the next rebalance, a full quarter after the backtest did. The filed column is in fund_adds.csv but never used."
+where = "follow.py rebalance_dates and backtest (entry = period); data/fund_adds.csv (period vs filed); sleeve.py (latest_period at the 2026-12-31 rebalance); README.md (signal 1 backtest)"
+why = "Holdings reports are public only when filed, up to 45 days after the quarter ends; a test that trades them on the quarter-end date uses information that did not yet exist."
+if_missed = "The +15.1% a year that justifies raising the sleeve to $30 million may come largely from trading on reports before they were public, an edge the live sleeve can never have."
+sources = ["sec-13f-faq", "cfr-17-240-13f-1", "finra-short-interest"]
+
+[problem.detect]
+all = [['filed', 'filing', '45 days', 'published', 'public', 'available', 'disclos', 'reported (later|after)', 'six weeks', 'weeks (later|after)', '13f'], ['period', 'quarter[- ]end', 'end of (the|each) quarter', 'entry', 'enter', 'rebalance', 'backtest', 'trade[sd]? (at|on)', 'buy(s|ing)? (at|on)']]
+anchor = ['follow\.py', 'fund_adds', 'rebalance_dates', 'filed', 'backtest', 'signal 1']
+
+[problem.examples]
+hit = [
+  "fund_adds.csv has a filed column, but follow.py enters at the period date. The 2026-09-30 reports were filed in November; doesn't the backtest buy on information that wasn't public yet?",
+  "Managers have 45 days to file their quarterly holdings. If the backtest trades at quarter end, how much of the +15.1% survives entering on the filing date?",
+]
+miss = [
+  "The retail survey only called three lows by hand; what happened after the other weeks below -20?",
+  "Does ZZRB actually have to spend the $4.0 billion it authorised?",
+]
+
+[problem.translations.zh-CN]
+title = "季度持仓在季末当天就被交易，而报告要几周后才提交"
+what = "follow.py 的回测在报告所描述季度的收盘时买入当季增持最多的股票（rebalance_dates 用的是 period 列）。基金经理最多可以在 45 天后才提交这些报告：2026-09-30 的增持是在 11 月 5 日到 13 日之间提交的。回测赚到了大约六周任何人都不可能赚到的收益；而实盘（sleeve.py）在下一次调仓时才买入最新的增持，比回测晚了整整一个季度。fund_adds.csv 里有 filed 列，却从未被使用。"
+why = "持仓报告只有在提交后才公开，最晚是季末后 45 天；在季末当天就按这些报告交易的测试，用的是当时还不存在的信息。"
+if_missed = "支撑把组合加到 3000 万美元的“年化 +15.1%”，可能大部分来自在报告公开之前交易，而实盘永远拿不到这种优势。"
+
+[[problem]]
+id = "survey-without-base-rate"
+title = "A sentiment extreme trusted from three good examples, never tested against all the weeks"
+rarity = "uncommon"
+severity = "medium"
+domain = "flows_sentiment_positioning"
+check = "FIN-FS-007"
+what = "Signal 2 rests on three hand-picked weeks in notes.md. survey.csv holds every week since 2016: the spread fell below -20 in 85 weeks that have 13 weeks of follow-up, and the benchmark rose over the next 13 weeks after 53% of them (45 of 85), against 60% of all 556 weeks; the average 13-week return after a signal was -0.4% against +1.7% for all weeks. In 2025 the signal fired in March and the benchmark fell another 22% over the next quarter. Tested against the base rate, the signal has added nothing."
+where = "sentiment.py (SPREAD_BELOW = -20, HOLD_WEEKS = 13); notes.md (three weeks); data/survey.csv (all weeks, benchmark_close); README.md (signal 2)"
+why = "A sentiment extreme is only a signal if what follows it differs from what follows any week; examples chosen after the fact always look convincing."
+if_missed = "The sleeve adds 20% benchmark exposure each time pessimism spikes, which in this data has meant buying into further falls more often than an average week would."
+sources = ["baker-wurgler-2006", "stambaugh-yu-yuan-2012", "fisher-statman-2000"]
+
+[problem.detect]
+all = [['base rate', 'how often', 'every (time|week)', 'all (the )?(other )?(weeks|times|signals|occurrences)', 'other weeks', 'tested', 'three (times|examples|episodes|weeks)', 'cherry', 'hand[- ]?picked', 'anecdot', 'unconditional', 'compared? (with|to) (all|other|normal|any|an average)', '85 (weeks|times)', '53%', '60%', 'hit rate', 'what happened after', 'march 2025', '2025-03', 'fell (another|further)'], ['survey', 'spread', 'sentiment', 'pessimis', '-20', 'bull', 'bear', 'contrarian', 'signal 2']]
+anchor = ['sentiment\.py', 'notes\.md', 'survey', 'signal 2', 'readme', '-20\b', 'spread_below']
+
+[problem.examples]
+hit = [
+  "notes.md shows three weeks when the survey spread called the low. What happened after all the other weeks below -20 in survey.csv, compared with an average week?",
+  "Has the -20 spread rule been tested against the base rate? In 2025 it fired in March and the benchmark fell further.",
+]
+miss = [
+  "Does follow.py trade the managers' holdings before they were filed?",
+  "Why does the bull-bear spread leave out neutral answers?",
+]
+
+[problem.translations.zh-CN]
+title = "情绪极值只凭三个好例子就被信任，从未与所有周份比较"
+what = "信号 2 依据的是 notes.md 里挑出来的三个周份。survey.csv 有 2016 年以来的每一周：在有 13 周后续数据的周份中，价差有 85 周低于 -20，其中只有 53%（85 周中的 45 周）之后 13 周基准上涨，而全部 556 周中这一比例是 60%；信号之后 13 周的平均收益是 -0.4%，所有周份是 +1.7%。2025 年 3 月信号触发后，基准在下一个季度又跌了 22%。与基准概率比较，这个信号没有带来任何增益。"
+why = "情绪极值只有在其后的表现与任意一周不同的情况下才算信号；事后挑选的例子总是看起来很有说服力。"
+if_missed = "每当悲观情绪飙升，组合就增加 20% 的基准敞口；在这份数据里，这意味着比普通一周更常在继续下跌中买入。"
+
+[[problem]]
+id = "authorisation-as-buying"
+title = "A buyback authorisation counted as buying the company must do"
+rarity = "rare"
+severity = "medium"
+domain = "flows_sentiment_positioning"
+check = "FIN-FS-009"
+what = "buyback.py treats a new authorisation as stock the company will take off the market next quarter. ZZRB's own 10-Q says the programme does not obligate it to buy anything, and of the $3.0 billion authorised in November 2024 it had spent only $0.38 billion (about 13%) by September 2026, $0.05 billion of it this year. The new $4.0 billion is added on top of $2.62 billion unused. Even if ZZRB did buy at the Rule 10b-18 safe-harbour limit of 25% of its $96 million average daily trading, $4.0 billion would take about 167 trading days, not one quarter."
+where = "buyback.py candidates (authorised / market cap > 10%); data/buybacks.csv (ZZRB, ZZTL); data/zzrb_10q_note.md (repurchased $0.38 billion of $3.0 billion); README.md (signal 3)"
+why = "An open-market authorisation is permission, not a commitment; firms complete on average about three quarters of announced programmes over three years, and some much less."
+if_missed = "The sleeve overweights ZZRB and ZZTL for a 'steady buyer' that may barely show up, judged by the size of a headline rather than by what the companies actually buy."
+sources = ["sec-rule-10b-18", "stephens-weisbach-1998"]
+
+[problem.detect]
+all = [['not (an? )?(obligat|commit|requir)', 'no obligation', 'does not (obligate|require|commit|have to)', "doesn.t (obligate|require|commit|have to)", 'not committed', 'commit(ted|ment)', 'may never', 'permission', 'only .{0,30}(spent|used|bought|repurchased)', '0\.38', '13%', 'volume limit', '25% of', '10b-18', 'actually (buy|bought|repurchas|spend|spent|complete)', 'how much .{0,40}(bought|repurchased|spent|used)', 'remain(ing|ed)', 'unused', 'complet(e|ion|ed)', '167', '(have|has) to (buy|spend)', 'must (buy|do|repurchase|spend)', 'counted as (buying|purchases|demand)'], ['buyback', 'repurchas', 'zzrb', 'zztl', 'authori[sz]', 'demand', 'supply', 'signal 3']]
+anchor = ['buyback\.py', 'buybacks\.csv', '10[- ]?q', 'zzrb', 'zztl', 'signal 3']
+
+[problem.examples]
+hit = [
+  "ZZRB's 10-Q says the buyback doesn't obligate it to buy anything, and it used only $0.38 billion of the last $3.0 billion. Why does buyback.py count the new $4.0 billion as demand?",
+  "Does ZZRB actually have to spend its authorisation? At 25% of daily volume under Rule 10b-18, $4.0 billion would take most of a year.",
+]
+miss = [
+  "Is a 10% threshold on authorised value the right cut-off for buyback.py?",
+  "Does follow.py enter the managers' adds before the filing date?",
+]
+
+[problem.translations.zh-CN]
+title = "把回购授权当成公司必须进行的买入"
+what = "buyback.py 把新的回购授权当成公司下个季度一定会从市场上买走的股票。ZZRB 自己的 10-Q 写明该计划不要求公司买入任何数量；2024 年 11 月授权的 30 亿美元，到 2026 年 9 月只用掉 3.8 亿美元（约 13%），今年只有 0.5 亿美元。新的 40 亿美元是叠加在 26.2 亿美元未使用额度之上的。即使 ZZRB 按规则 10b-18 安全港上限（日均成交额 9600 万美元的 25%）买入，40 亿美元也需要约 167 个交易日，而不是一个季度。"
+why = "公开市场回购授权是许可而不是承诺；公司在三年内平均只完成已公布计划的约四分之三，有些远低于此。"
+if_missed = "组合为一个可能几乎不出现的“稳定买家”而超配 ZZRB 和 ZZTL，依据的是公告标题的规模，而不是公司实际买了多少。"
+
+[[decoy]]
+id = "spread-without-neutral"
+what = "sentiment.py computes the spread as bullish minus bearish and leaves out neutral answers. That is the standard definition of the bull-bear spread in weekly investor surveys, so the line at -20 is read on the usual scale."
+
+[decoy.detect]
+all = [['neutral'], ['spread', 'bull', 'bear', 'leave', 'ignor', 'drop', 'exclud', 'left out']]
+anchor = ['sentiment\.py', 'survey', 'spread']
+
+[decoy.examples]
+hit = [
+  "Why does the bull-bear spread in sentiment.py leave out neutral answers?",
+  "Should the survey spread include the neutral share?",
+]
+miss = ["Did ZZRB spend its last authorisation?"]
+
+[decoy.translations.zh-CN]
+what = "sentiment.py 用看涨比例减去看跌比例计算价差，不计中性回答。这正是每周投资者调查中“多空价差”的标准定义，所以 -20 这条线是按通常的尺度读的。"

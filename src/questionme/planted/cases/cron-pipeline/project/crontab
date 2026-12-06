@@ -1,0 +1,9 @@
+# eod-jobs (server clock: UTC)
+SHELL=/bin/bash
+MAILTO=ops@example.com
+
+# m  h   dom mon dow   command
+30   20  *   *   1-5   /srv/eod-jobs/run_eod.sh >> /var/log/eod/run_eod.log 2>&1
+
+CRON_TZ=America/New_York
+45   15  *   *   5     /srv/eod-jobs/submit_moc.sh >> /var/log/eod/submit_moc.log 2>&1

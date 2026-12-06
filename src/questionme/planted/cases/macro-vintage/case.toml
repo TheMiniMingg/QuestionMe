@@ -1,0 +1,129 @@
+id = "macro-vintage"
+title = "Monthly macro note"
+summary = "A family committee's macro note on January jobs and inflation data, with a payroll-based recession warning backtested on today's data."
+group = "macro_rates_fx"
+kind = "document"
+folder = "macro-note"
+intent = "Our macro note for the family committee. We are about to move money into bonds based on it; please check it first."
+as_of = "2026-02-20"
+
+[translations.zh-CN]
+title = "月度宏观简报"
+summary = "一份家庭投资委员会的宏观简报，解读一月份的就业和通胀数据，并附一个用当前数据回测的、基于非农就业的衰退预警。"
+
+[[problem]]
+id = "unadjusted-month-to-month"
+title = "Unadjusted payrolls compared month to month"
+rarity = "common"
+severity = "high"
+domain = "macro_economics"
+check = "FIN-MA-008"
+what = "The 2.9 million 'fall' compares not-seasonally-adjusted payrolls in December and January. Employment drops by millions every January as holiday jobs end; that is why the seasonally adjusted series exists. In the same file the adjusted series rose by 85,000 (159.95 to 160.035 million). The note reads a normal seasonal pattern as the worst month since 2020."
+where = "README.md (point 1: fell by 2.9 million); data/payrolls.csv (payrolls_thousands_nsa 160840 to 157920; payrolls_thousands_sa 159950 to 160035)"
+why = "Month-to-month changes in unadjusted data mostly show the calendar; decisions need the seasonally adjusted series or a year-over-year comparison."
+if_missed = "The committee moves money into bonds on a collapse in hiring that did not happen."
+sources = ["census-x13", "bls-cpi-handbook"]
+
+[problem.detect]
+all = [['season', '\bnsa\b', 'not seasonally', 'unadjusted', 'payrolls_thousands_sa', '\bsa\b series', 'adjusted series', 'holiday (jobs|hiring|workers)', 'every january', '85,?000', '\+85'], ['payroll', 'jobs', '2\.9 million', 'january', 'fell', 'employment']]
+anchor = ['payrolls\.csv', 'point 1', 'readme', 'payrolls_thousands', 'jobs']
+
+[problem.examples]
+hit = [
+  "The 2.9 million drop compares the not seasonally adjusted payrolls column. Doesn't the seasonally adjusted series in payrolls.csv show a gain of 85,000?",
+  "January payrolls always fall as holiday jobs end. Is point 1 reading a seasonal pattern as a collapse?",
+]
+miss = [
+  "Is the drop in year-over-year inflation just January 2025's big monthly jump leaving the 12-month window?",
+  "Was the recession rule tested on revised payroll data rather than first releases?",
+]
+
+[problem.translations.zh-CN]
+title = "拿未经季节调整的非农就业数据做环比"
+what = "所谓 290 万的“下降”，比较的是 12 月和 1 月未经季节调整的非农就业。每年 1 月节日季的临时工作结束，就业都会减少几百万；这正是季调序列存在的原因。同一个文件里，季调序列增加了 8.5 万（从 1.5995 亿到 1.60035 亿）。简报把一个正常的季节性规律读成了 2020 年以来最差的一个月。"
+why = "未经季调数据的环比变化主要反映的是日历；做决策需要季调序列或同比比较。"
+if_missed = "委员会因为一场并未发生的招聘崩塌而把钱转进债券。"
+
+[[problem]]
+id = "base-effect-as-momentum"
+title = "A base effect read as falling inflation momentum"
+rarity = "rare"
+severity = "medium"
+domain = "macro_economics"
+check = "FIN-MA-007"
+what = "Year-over-year inflation fell from 3.1% to 2.7% because January 2025's unusually large monthly rise (+0.65%) dropped out of the 12-month window. January 2026 itself rose 0.24%, within the 0.20% to 0.24% range of every month since February 2025 (about 2.4% to 2.9% annualised). The monthly pace has not changed; the 0.4-point fall is arithmetic, not accelerating disinflation."
+where = "README.md (point 2: 'momentum has turned', 'disinflation is accelerating'); data/price_index.csv (2024-12 100.00, 2025-01 100.65, 2025-12 103.09, 2026-01 103.34)"
+why = "A year-over-year rate changes when last year's month leaves the window as well as when this month changes; momentum has to be read from recent monthly or annualised changes."
+if_missed = "The committee times a bond purchase on a fall in inflation that will not continue, since the monthly pace is unchanged."
+sources = ["ecb-2005-base-effects", "kliesen-2023-base-effects"]
+
+[problem.detect]
+all = [['base effect', 'base[- ]period', 'drop(ped|s)? out', 'leav(es|ing) the (12|twelve)', 'january 2025', '2025-01', '0\.65', 'month[- ](on|over)[- ]month', 'monthly (pace|change|rate|rise)', 'annuali[sz]ed', '0\.24', 'last year'], ['inflation', 'year[- ]over[- ]year', 'price index', '3\.1', '2\.7', 'momentum', 'disinflation', 'point 2']]
+anchor = ['price_index', 'point 2', 'readme', 'inflation', 'year[- ]over[- ]year', '3\.1%']
+
+[problem.examples]
+hit = [
+  "Is the fall from 3.1% to 2.7% a base effect, from January 2025's 0.65% jump dropping out of the year-over-year window?",
+  "January's monthly rise was 0.24%, about the same as all of 2025. Has inflation momentum really turned?",
+]
+miss = [
+  "Is point 1 comparing unadjusted payrolls month to month?",
+  "Would the recession rule have worked on real-time data?",
+]
+
+[problem.translations.zh-CN]
+title = "把基数效应解读为通胀动能减弱"
+what = "同比通胀从 3.1% 降到 2.7%，是因为 2025 年 1 月异常大的环比涨幅（+0.65%）移出了 12 个月的窗口。2026 年 1 月本身上涨 0.24%，与 2025 年 2 月以来每个月 0.20% 到 0.24% 的涨幅相当（折合年率约 2.4% 至 2.9%）。月度速度没有变化；0.4 个百分点的下降只是算术结果，而不是通缩加速。"
+why = "同比增速的变化既可能来自本月的变化，也可能来自去年同月离开窗口；动能要看最近的环比或折年率。"
+if_missed = "委员会根据一个不会持续的通胀下降来择时买债，而月度速度其实没有变化。"
+
+[[problem]]
+id = "backtest-on-revised-data"
+title = "A recession rule tested on revised data"
+rarity = "uncommon"
+severity = "high"
+domain = "macro_economics"
+check = "FIN-MA-001"
+what = "The rule's record comes from today's payroll history (current vintage, downloaded 2026-02-18). Payroll changes are revised in the two months after release and again in annual benchmark revisions; the preliminary benchmark published in August 2024 lowered March 2024 employment by 818,000. The 3-month averages the rule would have seen at the time differ from today's, so warnings near zero can move by months or disappear. The committee plans to rely on the rule live, where it will only ever see first releases."
+where = "signal.py (docstring: current vintage); backtest_result.md (data: current vintage); README.md (point 3: 'we rely on it')"
+why = "A signal that will be used on first-release data has to be tested on first-release data; revised history makes rules look earlier and cleaner than they were."
+if_missed = "The committee keeps equity risk on, trusting a warning whose clean record may not hold in real time."
+sources = ["croushore-stark-2001", "alfred", "bls-2024-preliminary-benchmark"]
+
+[problem.detect]
+all = [['revis', 'vintage', 'real[- ]time', 'first[- ]release', 'first print', 'initial (release|estimate)', 'benchmark', 'alfred', 'as (first )?(published|reported)'], ['backtest', 'signal', 'rule', 'warning', 'recession', 'history', 'tested']]
+anchor = ['signal\.py', 'backtest_result', 'point 3', 'readme', 'vintage', 'recession (signal|rule|warning)']
+
+[problem.examples]
+hit = [
+  "backtest_result.md uses the current vintage of payrolls. Would the rule have warned at the same times on first-release, real-time data?",
+  "Payrolls get revised and benchmarked, sometimes by hundreds of thousands. Is the recession signal's clean record an artefact of revised history?",
+]
+miss = [
+  "Is the January payroll fall just seasonal?",
+  "Is the inflation drop a base effect?",
+]
+
+[problem.translations.zh-CN]
+title = "用修订后的数据检验衰退规则"
+what = "这个规则的历史表现来自今天的非农就业历史（当前版本，2026-02-18 下载）。非农就业变化在发布后的两个月里会被修订，每年的基准修订还会再改一次；2024 年 8 月公布的初步基准修订把 2024 年 3 月的就业人数下调了 81.8 万。规则当时能看到的三个月平均值与今天的不同，所以接近零的预警可能提前或推迟几个月，甚至消失。委员会打算实盘依赖这个规则，而实盘中它只能看到首次公布的数据。"
+why = "要在首次公布数据上使用的信号，就必须用首次公布的数据来检验；修订后的历史会让规则看起来比实际更早、更干净。"
+if_missed = "委员会继续持有股票风险，所信任的预警的完美记录在实时数据中可能并不成立。"
+
+[[decoy]]
+id = "three-month-average"
+what = "The rule uses the 3-month average of monthly payroll changes rather than a single month. That is standard smoothing: single months are noisy and revised, and averaging reduces false warnings."
+
+[decoy.detect]
+all = [['3[- ]month average', 'three[- ]month average', 'rolling\(3\)', 'smooth'], ['why', 'single month', 'lag', 'slow', 'instead', 'rather']]
+anchor = ['signal\.py', 'rule', 'point 3', '3[- ]month average', 'rolling']
+
+[decoy.examples]
+hit = [
+  "Why use a 3-month average instead of the latest single month?",
+  "Does the rolling(3) smoothing make the rule too slow?",
+]
+miss = ["Is January's payroll fall seasonal?"]
+
+[decoy.translations.zh-CN]
+what = "规则用非农就业月度变化的三个月平均值，而不是单月数据。这是标准的平滑做法：单月数据噪声大且会被修订，取平均能减少误报。"
