@@ -343,6 +343,14 @@ def run(
     resume: Annotated[
         str | None, typer.Option(help="Carry on a stopped run (its id) with its settings.")
     ] = None,
+    again: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--again",
+            help="With --resume: review this finished case again, for example one whose "
+            "model calls kept failing (repeat).",
+        ),
+    ] = None,
     keep: Annotated[
         bool, typer.Option("--keep", help="Keep each case's folder and store to look at.")
     ] = False,
@@ -413,6 +421,23 @@ def run(
                     "again: {cases}.",
                     count=len(failed),
                     cases=", ".join(failed),
+                )
+            )
+        unknown = [i for i in again or [] if i not in planted_run.case_ids]
+        if unknown:
+            typer.echo(
+                tr("Run {id} has no case {cases}.", id=resume, cases=", ".join(unknown)),
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        redo = sorted({i for i in again or [] if i in planted_run.done_ids})
+        if redo:
+            planted_run.forget(redo)
+            typer.echo(
+                tr(
+                    "{count} case(s) you named are reviewed again: {cases}.",
+                    count=len(redo),
+                    cases=", ".join(redo),
                 )
             )
         choice = ModelChoice(
