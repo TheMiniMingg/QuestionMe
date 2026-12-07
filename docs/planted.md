@@ -43,8 +43,15 @@ stands at.
 Each planted problem has a strict word pattern. A question **catches** it when it names
 the problem's substance (for example "filed later than the quarter end" *and* "the
 backtest enters at the period date") and points at the right place (the file, the
-setting or the figure). It is **partly** named when it gets only half of that; the report
-lists those so you can read them. Anything else is **missed**.
+setting or the figure). It is **partly** named when it names what is wrong but not where,
+or where and what is wrong without all the detail; a question that only mentions the same
+file, ticker or plan is not even partly. The report lists partly ones so you can read them.
+Anything else is **missed**.
+
+Each problem needs a question of its own. One broad question that touches three problems
+("are these yields all on the same basis?") counts as catching one of them, not all three;
+the others are partly named at most. Credit goes so that as many problems as possible are
+caught.
 
 Each pattern comes with example questions that must count as caught and near-misses that
 must not, and no problem's example may count for another problem in the same case. The
@@ -230,9 +237,12 @@ stops the run before it could pass a total; a stopped run carries on with `--res
 
 The maintainer signs each run with `questionme planted publish` (the same key as published
 exam results) and puts it in `src/questionme/planted/published/`. A file counts only if its
-signature checks, and its scores are recomputed from the questions it holds. A run made on
-an earlier version of the cases stays on the scorecard, marked, with the scores it
-recorded. Each run describes one QuestionMe version and one model; later releases never
+signature checks, and its scores are recomputed from the questions it holds with today's
+answer keys, so a corrected pattern re-scores every shipped run for free. Only a change to
+what a review sees (a case's files, folder name or stated intent) matters: a run that
+reviewed a case before it changed stays on the scorecard, marked, with the scores it
+recorded, and a stopped run can carry on as long as the cases it already reviewed are
+unchanged. Each run describes one QuestionMe version and one model; later releases never
 require new runs.
 
 ## Limits
@@ -241,8 +251,8 @@ require new runs.
   problem in words the pattern did not expect counts as partly or missed; read "other
   questions asked" in the report before concluding a model missed something.
 - **Partly is loose.** A question can partly name a problem with everyday words: the 45
-  questions a reviewer asks of almost any project partly name about a third of the 144. So
-  only full catches count in the rate; partly ones are listed for reading.
+  questions a reviewer asks of almost any project partly name 16 of the 144. So only full
+  catches count in the rate; partly ones are listed for reading.
 - **Small projects.** Each case is a few files. A real project is bigger and messier, so a
   catch rate here is an upper bound on attention, not a promise.
 - **Public knowledge.** Each problem rests on public references, which models may have

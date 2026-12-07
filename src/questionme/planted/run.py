@@ -34,7 +34,7 @@ import re
 import shutil
 import string
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -43,7 +43,13 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import AwareDatetime, Field
 
 from questionme import __version__
-from questionme.planted.cases import Case, list_cases, suite_fingerprint
+from questionme.planted.cases import (
+    Case,
+    legacy_review_fingerprints,
+    list_cases,
+    review_fingerprints,
+    suite_fingerprint,
+)
 from questionme.planted.score import AskedQuestion, Summary, score_case, summarize
 from questionme.schemas import (
     Actor,
@@ -90,6 +96,9 @@ class CaseRun(QMModel):
     not_examined: list[str] = Field(default_factory=list)
     """Topics the review skipped because the model has not passed their exam."""
     not_inspected: list[str] = Field(default_factory=list)
+    questionme_version: str | None = None
+    """The QuestionMe version that reviewed it (``None`` on records made before 0.4.3: the
+    run's own). Differs from the run's when a case was reviewed again after it changed."""
 
 
 class RunSetup(QMModel):
@@ -119,6 +128,11 @@ class PlantedRun(QMModel):
     format: Literal[1] = 1
     id: str = Field(pattern=r"^pl-[0-9]{8}T[0-9]{6}-[0-9a-f]{4}$")
     suite_fingerprint: str = Field(min_length=16, max_length=16)
+    """The cases and answer keys the run was made on (:func:`suite_fingerprint`)."""
+    case_fingerprints: dict[str, str] = Field(default_factory=dict)
+    """What each case's review saw, or will see once it runs (:func:`case_review_fingerprint`).
+    Empty on runs made before it was recorded (0.4.2): :func:`legacy_review_fingerprints`
+    covers those."""
     questionme_version: str
     made_at: AwareDatetime
     finished_at: AwareDatetime | None = None
@@ -142,6 +156,49 @@ class PlantedRun(QMModel):
     @property
     def complete(self) -> bool:
         return set(self.case_ids) <= self.done_ids
+
+    @property
+    def saw(self) -> Mapping[str, str] | None:
+        """What each case's review saw, by case id, when known."""
+        return self.case_fingerprints or legacy_review_fingerprints().get(self.suite_fingerprint)
+
+    def changed_cases(self, cases: Sequence[Case] | None = None) -> list[str]:
+        """Finished cases whose files a review would now see differently. Their questions
+        answered other files, so they are not scored with today's answer keys. Every other
+        finished case is: answer keys can change freely."""
+        saw = self.saw
+        if saw is None:  # an unknown earlier suite: only an identical one is safe
+            if self.suite_fingerprint == suite_fingerprint(cases):
+                return []
+            return sorted(self.done_ids)
+        now = review_fingerprints(cases)
+        return sorted(i for i in self.done_ids if saw.get(i) is None or now.get(i) != saw[i])
+
+    def forget(self, case_ids: Sequence[str]) -> None:
+        """Drop what these cases' reviews asked, so the run reviews them again."""
+        gone = set(case_ids)
+        self.cases = [c for c in self.cases if c.case_id not in gone]
+        self.finished_at = None
+
+    def catch_up(self) -> None:
+        """Before carrying on a run with no :meth:`changed_cases`: record what the cases
+        still to run will see (today's files) and today's suite."""
+        now = review_fingerprints()
+        saw = self.saw or {}
+        done = self.done_ids
+        self.case_fingerprints = {
+            i: saw[i] if i in done and i in saw else now[i] for i in self.case_ids if i in now
+        }
+        self.suite_fingerprint = suite_fingerprint()
+
+    def without_local_paths(self, copies: Path) -> PlantedRun:
+        """A copy whose questions name no folder under ``copies`` (runs made before
+        :func:`local_paths_out` was applied as questions were recorded)."""
+        cases = [
+            c.model_copy(update={"questions": [_scrubbed(q, copies) for q in c.questions]})
+            for c in self.cases
+        ]
+        return self.model_copy(update={"cases": cases})
 
     def rescore(self, cases: Sequence[Case] | None = None) -> Summary:
         """Scores from the stored questions and the current answer keys."""
@@ -324,6 +381,25 @@ def _relative_point(locator: str, project: Path, lines: tuple[int, int] | None) 
     return rel
 
 
+def local_paths_out(text: str, copies: Path) -> str:
+    """``text`` without the folder on this computer that holds the case copies: a question
+    that names the copied project by its full path (``file:/Users/<name>/…/w-1a2b/p/plan``)
+    names it ``plan``, as the owner would. Such a path says whose computer ran the case, so it
+    must never reach a published file."""
+    roots = {str(copies), str(copies.resolve())}
+    for root in sorted(roots, key=len, reverse=True):
+        pattern = re.compile(
+            r"(?:file:(?://)?)?" + re.escape(root.rstrip("/\\")) + r"[/\\]w-[^/\\\s]+[/\\]p[/\\]"
+        )
+        text = pattern.sub("", text)
+    return text
+
+
+def _scrubbed(q: AskedQuestion, copies: Path) -> AskedQuestion:
+    fields = ("text", "why_it_matters", "what_would_resolve", "premise")
+    return q.model_copy(update={f: local_paths_out(getattr(q, f), copies) for f in fields})
+
+
 def _asked(q: Any, project: Path) -> AskedQuestion:
     model = q.provenance.model if q.provenance is not None else ""
     made_by = model if model in ("pack-check", "source-check") else "model"
@@ -401,7 +477,10 @@ async def run_case(
                 ),
             )
             done = await ReviewLoop(work, engine).run(review.id)
-            questions = [_asked(work.questions.require(i), project) for i in done.question_ids]
+            questions = [
+                _scrubbed(_asked(work.questions.require(i), project), base)
+                for i in done.question_ids
+            ]
             # Through the user's model layer the records land in the user's store (where
             # spend limits are kept); a bare provider writes them to the review's own.
             records = [
@@ -432,6 +511,7 @@ async def run_case(
                 models=sorted({r.model for r in records}),
                 not_examined=[d.value for d in cov.not_examined] if cov else [],
                 not_inspected=[d.value for d in cov.not_inspected] if cov else [],
+                questionme_version=__version__,
             )
     finally:
         if not keep:
@@ -529,6 +609,7 @@ def start_run(cases: Sequence[Case], setup: RunSetup, *, sample: int | None = No
     return PlantedRun(
         id=new_run_id(),
         suite_fingerprint=suite_fingerprint(),
+        case_fingerprints=review_fingerprints(cases),
         questionme_version=__version__,
         made_at=datetime.now(UTC),
         sample=sample,

@@ -115,7 +115,7 @@ id = "change-vs-previous-close"
 what = "The Day column measures the move against the previous close rather than today's open. That is the standard convention for a daily change and matches what brokers and exchanges show."
 
 [decoy.detect]
-all = [['prev(ious)?[_ ]close', "yesterday'?s close", 'prior close'], ['open', 'instead', 'why', 'should', 'rather']]
+all = [['prev(ious)?[_ ]close', "yesterday'?s close", 'prior close'], ['instead of', 'rather than', 'why (is|does|do) .{0,60}(prev|previous|prior|yesterday)', 'should .{0,60}(open|today)']]
 anchor = ['prev(ious)?[_ ]close', 'pct_change', 'change_cell', 'fmt']
 
 [decoy.examples]

@@ -116,7 +116,7 @@ what = "run_eod.sh takes the trading date from the UTC clock (date -u +%F). That
 sources = ["nyse-hours", "us-code-15-260a"]
 
 [decoy.detect]
-all = [['date -u', 'utc date', 'date in utc', 'date from the utc', 'calendar (day|date)', 'trading date', 'date \+%F', 'wrong (day|date)', 'next day'], ['\butc\b', 'new york', 'date', '\bday\b']]
+all = [['date -u', 'utc date', 'date in utc', 'date from the utc', 'calendar (day|date)', 'trading date', 'date \+%F', 'wrong (day|date)', 'next day'], ['could .{0,60}(wrong|different|next|previous) (day|date)', 'same (date|day) as', '(wrong|different) (trading |new york )?(day|date)', 'mismatch', 'off by (one|a) day']]
 anchor = ['run_eod', 'date', '\bDAY\b']
 
 [decoy.examples]

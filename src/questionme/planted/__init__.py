@@ -30,6 +30,7 @@ from questionme.planted.cases import (
     Source,
     list_cases,
     load_sources,
+    review_fingerprints,
     sample_cases,
     suite_fingerprint,
 )
@@ -43,6 +44,7 @@ __all__ = [
     "Source",
     "list_cases",
     "load_sources",
+    "review_fingerprints",
     "sample_cases",
     "suite_fingerprint",
 ]

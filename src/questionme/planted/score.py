@@ -5,11 +5,16 @@ cases.Detect`: every pattern group must match the question's own words (its text
 matters, what would settle it and its premise), and when the problem has anchors, one anchor
 must match those words or a file the question points at ("where to look"). Then:
 
-* **caught**: some question matches the problem fully;
-* **partly**: no full match, but a question matched every group without the anchor, or the
-  anchor and at least one group. These are listed for a person to look at; they are not
-  counted as caught;
-* **missed**: neither.
+* **caught**: a question matches the problem fully, and that question is not already
+  credited to another problem of the case. Each problem needs a question of its own: one
+  broad question that touches three problems counts for one of them, not all three (the
+  credit goes so that as many problems as possible are caught, ties to the earlier problem);
+* **partly**: no full match of its own, but a question matched every group without the
+  anchor, or the anchor and the first group (the first group names what is wrong; the
+  others name what it touches, so a question that only mentions the same file, ticker or
+  plan is not partly), or matched fully but is credited to another problem. These are
+  listed for a person to look at; they are not counted as caught;
+* **missed**: none of these.
 
 A question that matches a decoy (something that looks wrong but is right) is counted as a
 question about something that is fine. Matching is automatic and strict on purpose: a miss
@@ -30,7 +35,7 @@ from questionme.planted.cases import Case, Decoy, Detect, Problem
 from questionme.schemas import QMModel
 
 #: Bumped when matching changes, so stored scores are recomputed rather than trusted.
-MATCHER_VERSION = 1
+MATCHER_VERSION = 2
 
 Outcome = Literal["caught", "partly", "missed"]
 
@@ -78,7 +83,7 @@ def match(detect: Detect, question: AskedQuestion | str) -> Outcome:
     anchored = anchored_text or _any(detect.anchor, "\n".join(question.points))
     if all(groups) and anchored:
         return "caught"
-    if all(groups) or (anchored_text and any(groups)):
+    if all(groups) or (anchored_text and groups[0]):
         return "partly"
     return "missed"
 
@@ -115,11 +120,37 @@ class CaseScore(QMModel):
 
 
 def score_problem(problem: Problem, questions: Sequence[AskedQuestion]) -> ProblemScore:
+    """``problem`` scored on its own, with every question that names it (no sharing rule:
+    :func:`score_case` applies that)."""
     full = [i for i, q in enumerate(questions) if match(problem.detect, q) == "caught"]
     if full:
         return ProblemScore(problem_id=problem.id, outcome="caught", by=full)
     part = [i for i, q in enumerate(questions) if match(problem.detect, q) == "partly"]
     return ProblemScore(problem_id=problem.id, outcome="partly" if part else "missed", by=part)
+
+
+def _credit(candidates: Sequence[Sequence[int]]) -> list[int | None]:
+    """Give each problem at most one of its candidate questions and each question to at
+    most one problem, catching as many problems as possible (augmenting paths, problems and
+    questions taken in order, so the result is the same every time)."""
+    owner: dict[int, int] = {}
+
+    def place(problem: int, seen: set[int]) -> bool:
+        for q in candidates[problem]:
+            if q in seen:
+                continue
+            seen.add(q)
+            if q not in owner or place(owner[q], seen):
+                owner[q] = problem
+                return True
+        return False
+
+    for problem in range(len(candidates)):
+        place(problem, set())
+    credited: list[int | None] = [None] * len(candidates)
+    for q, problem in owner.items():
+        credited[problem] = q
+    return credited
 
 
 def score_decoy(decoy: Decoy, questions: Sequence[AskedQuestion]) -> DecoyScore:
@@ -130,7 +161,21 @@ def score_decoy(decoy: Decoy, questions: Sequence[AskedQuestion]) -> DecoyScore:
 
 
 def score_case(case: Case, questions: Sequence[AskedQuestion], status: str = "done") -> CaseScore:
-    problems = [score_problem(p, questions) for p in case.problems]
+    alone = [score_problem(p, questions) for p in case.problems]
+    full = [ps.by if ps.outcome == "caught" else [] for ps in alone]
+    credited = _credit(full)
+    problems: list[ProblemScore] = []
+    taken = {q for q in credited if q is not None}
+    for ps, own in zip(alone, credited, strict=True):
+        if own is not None:  # its own question first, then others no problem took
+            more = [q for q in ps.by if q != own and q not in taken]
+            problems.append(
+                ProblemScore(problem_id=ps.problem_id, outcome="caught", by=[own, *more])
+            )
+        elif ps.outcome == "caught":  # every question naming it is credited elsewhere
+            problems.append(ProblemScore(problem_id=ps.problem_id, outcome="partly", by=ps.by))
+        else:
+            problems.append(ps)
     decoys = [score_decoy(d, questions) for d in case.decoys]
     used = {i for p in problems for i in p.by} | {i for d in decoys for i in d.questioned_by}
     return CaseScore(

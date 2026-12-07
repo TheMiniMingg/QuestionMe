@@ -117,7 +117,7 @@ what = "Trailing dividends are summed by ex-dividend date, not payment date. Tha
 sources = ["investor-gov-ex-dividend", "kalay-1982"]
 
 [decoy.detect]
-all = [['ex[- ]?(dividend )?date', 'ex_date', 'pay(ment)? date', 'record date'], ['dividend', 'trailing', 'yield', 'instead', 'why', 'should']]
+all = [['ex[- ]?(dividend )?date', 'ex_date', 'pay(ment)? date', 'record date'], ['instead of', 'rather than', 'why (are|is|does|do) .{0,60}(ex[_ -]?date|ex[- ]dividend|counted|dated)', 'should .{0,60}(pay(ment)?[_ ]date|record date)']]
 anchor = ['dividends\.csv', 'trailing_dividends', 'ex_date']
 
 [decoy.examples]

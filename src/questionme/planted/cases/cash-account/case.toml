@@ -149,7 +149,7 @@ what = "broker.py settles stock trades one business day after the trade. That is
 sources = ["sec-settlement-2024", "investor-gov-t-plus-1-2024"]
 
 [decoy.detect]
-all = [['t\+1', 't\+2', 'one business day', 'two business days after', 'settlement (date|cycle)'], ['settle', 'broker\.py', 'trade', 'correct', 'right', 'why']]
+all = [['t\+1', 't\+2', 'one business day', 'two business days after', 'settlement (date|cycle)'], ['is t\+1 (really )?(the )?(right|correct)', 'should (it|settlement|the cycle|settlement_date) be t\+2', 'why (does|do|is) .{0,60}(settle|t\+1|one business day)', '(wrong|incorrect|outdated) settlement', 't\+2 (instead|rather)']]
 anchor = ['broker\.py', 'settlement_date', 'trades_2026']
 
 [decoy.examples]

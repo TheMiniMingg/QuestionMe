@@ -453,3 +453,43 @@ def test_caps_points_your_own_reviews_at_the_review_cap() -> None:
     )
     assert "questionme caps set review <dollars>" in text
     assert "fixed" not in text  # time and tool calls were not the reason
+
+
+def test_caps_does_not_blame_spend_for_a_review_that_ran_out_of_rounds() -> None:
+    # A blind run of the planted suite (Haiku 5.5) ended every review at the loop's last
+    # round with a tenth of its budget spent; that is recorded as a budget stop. Pointing at
+    # a larger spend cap would only invite paying for nothing.
+    from questionme.review.loop import LoopSettings
+    from questionme.schemas import ReviewIteration
+
+    import factories
+
+    _settings()
+    with Store.open() as store:
+        t = store.targets.add(factories.target())
+        _finished(
+            store,
+            t.id,
+            ActorKind.USER,
+            stop=StopReason.BUDGET,
+            used=BudgetUsage(cost_usd=Decimal("0.09"), seconds=900),
+        )
+        review = store.reviews.find()[0]
+        assert review.finished_at is not None
+        for n in range(1, LoopSettings().max_iterations + 1):
+            store.review_iterations.add(
+                ReviewIteration(
+                    id=ReviewIteration.make_id(),
+                    review_id=review.id,
+                    number=n,
+                    started_at=review.finished_at,
+                    finished_at=review.finished_at,
+                    budget_used=BudgetUsage(),
+                    material_change=True,
+                )
+            )
+    text = " ".join(cli("caps").output.split())
+    said = "1 of 1 reviews you started stopped at a limit before checking everything"
+    assert f"{said} (rounds 1)" in text
+    assert f"at most {LoopSettings().max_iterations} rounds of looking" in text
+    assert "questionme caps set review <dollars>" not in text

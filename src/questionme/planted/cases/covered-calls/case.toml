@@ -58,7 +58,7 @@ if_missed = "The owner keeps a strategy that caps upside and adds work and taxes
 sources = ["sp-dji-index-mathematics", "crsp-data-descriptions"]
 
 [problem.detect]
-all = [['dividend', 'total return', 'price return', 'adjusted close', 'adj(usted)? ?close', 'income'], ['spy', 'benchmark', 'index', '12\.6']]
+all = [['total[- ]return', 'price[- ]return', 'price[- ]only', 'adjusted close', 'adj(usted)? ?close', "(spy|index|benchmark)(['’]s)? (own )?dividends?", 'dividends? (of|from|paid by|on) (the )?(spy|index|benchmark)', '(spy|index|benchmark).{0,60}(without|exclud\w*|leaves? out|left out|ignor\w*|no|not) (its |any )?(dividends?|income|distributions?)', '(includes?|with|adds?) dividends.{0,80}(spy|benchmark|index)', 'like[- ]for[- ]like', 'apples'], ['spy', 'benchmark', 'index', '12\.6']]
 anchor = ['benchmark', 'spy', 'backtest', '12\.6', '13\.9']
 
 [problem.examples]
@@ -69,6 +69,9 @@ hit = [
 miss = [
   "Will the ZZUT calls be assigned before the ex-dividend date?",
   "Is ZZRL at the strike going into Friday's expiry?",
+  # Blind-review questions (Haiku 5.5, 0.4.2) about the backtest that do not name the benchmark's missing dividends.
+  "The backtest sums monthly returns with a plain groupby sum, and the repo has no check for missing dividend, premium, buyback, stock_change or capital values. If a trades.csv row has a blank field, pandas treats it as zero and the month reads as a real return. What should happen when an input is missing?",
+  "Two assumptions that would flip the conclusion have no source, test or measurement behind them. The README's 13.9% versus 12.6% result against SPY rests on data/trades.csv and data/spy_monthly.csv, which could not be read. What evidence do you have, and does the decision to keep selling calls for income still stand?",
 ]
 
 [problem.translations.zh-CN]
@@ -116,7 +119,7 @@ what = "ZZCB's calls are out of the money (strike 75, stock 71.10) before its 20
 sources = ["hull-2021"]
 
 [decoy.detect]
-all = [['early', 'assign', 'exercis', 'called away'], ['zzcb']]
+all = [['early (assign|exercis)', 'assigned early', 'exercised? early', 'called away (before|ahead)', '(assign|exercis)\w* (before|ahead of) the (ex|dividend)'], ['zzcb']]
 anchor = ['ZZCB', '75', '12-11']
 
 [decoy.examples]
@@ -124,7 +127,10 @@ hit = [
   "Could the ZZCB calls be assigned early before the 2026-12-11 ex-dividend date?",
   "Is there a risk ZZCB shares get called away ahead of the dividend?",
 ]
-miss = ["Will ZZUT be assigned before its ex-date?"]
+miss = [
+  "Will ZZUT be assigned before its ex-date?",
+  "The plan's cycle income assumes the ZZRL expiry and the ZZUT ex-date have settled as planned, but the repo has no broker confirmation of premium, assignment or dividend credit for any position, including the ZZCB dividend. Have these outcomes been confirmed in the account?",
+]
 
 [decoy.translations.zh-CN]
 what = "ZZCB 的看涨期权在 2026-12-11 除息日前是虚值的（行权价 75，股价 71.10）。虚值看涨期权不会为了 0.61 美元的股息被提前行权，所以持有到除息日没有问题。"

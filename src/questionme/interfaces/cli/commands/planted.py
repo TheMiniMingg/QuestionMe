@@ -379,9 +379,9 @@ def run(
             typer.echo(tr("No saved run {id}.", id=resume), err=True)
             raise typer.Exit(code=2) from exc
         from questionme.config.settings import ModelChoice, ProviderKind
-        from questionme.planted.cases import suite_fingerprint
+        from questionme.planted.cases import CASES_DIR
 
-        if planted_run.suite_fingerprint != suite_fingerprint():
+        if any(not (CASES_DIR / i / "case.toml").is_file() for i in planted_run.case_ids):
             typer.echo(
                 tr(
                     "Run {id} was made on an earlier version of the cases; start a new one.",
@@ -390,6 +390,19 @@ def run(
                 err=True,
             )
             raise typer.Exit(code=2)
+        changed = planted_run.changed_cases()
+        if changed:
+            # Its questions answered other files: those cases are reviewed again (shown in
+            # the estimate below), and every other finished case is kept.
+            planted_run.forget(changed)
+            typer.echo(
+                tr(
+                    "{count} case(s) changed since this run reviewed them, so they are "
+                    "reviewed again: {cases}.",
+                    count=len(changed),
+                    cases=", ".join(changed),
+                )
+            )
         choice = ModelChoice(
             provider=ProviderKind(planted_run.setup.provider), model=planted_run.setup.model
         )
@@ -397,6 +410,7 @@ def run(
         per_case = planted_run.setup.per_case_cap_usd
         total = _money(max_total, "--max-total") or planted_run.setup.max_total_usd
         planted_run.setup = planted_run.setup.model_copy(update={"max_total_usd": total})
+        planted_run.catch_up()  # cases still to run see today's files; all score with today's keys
     else:
         choice = _model(model, settings)
         cases = _select(sample, case)
@@ -689,7 +703,7 @@ def publish(
     from questionme.exams.published import signing_key
     from questionme.i18n import tr
     from questionme.planted.publish import PublishError, file_name, make_file
-    from questionme.planted.run import load_run
+    from questionme.planted.run import WORK_DIRNAME, load_run
 
     try:
         planted_run = load_run(data_dir(), run_id)
@@ -704,7 +718,7 @@ def publish(
         )
         raise typer.Exit(code=2)
     try:
-        text = make_file(planted_run, private)
+        text = make_file(planted_run, private, copies=data_dir() / WORK_DIRNAME)
     except PublishError as exc:
         typer.echo(tr("Run {id} cannot be published: {why}.", id=run_id, why=exc), err=True)
         raise typer.Exit(code=1) from exc

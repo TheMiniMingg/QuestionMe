@@ -18,7 +18,7 @@ what = "The call strike is closer to the price (+6.9%) than the put strike (-8.0
 sources = ["daglish-hull-suo-2007", "hull-2021"]
 
 [decoy.detect]
-all = [['skew', 'implied vol', '\biv\b', '32\.5', '27(\.0)?%', 'different vol', 'asymmetr', 'closer', 'further', 'not symmetric', 'uneven', 'unequal'], ['put', 'call', 'strike', 'collar']]
+all = [['skew', 'implied vol', '\biv\b', '32\.5', '27(\.0)?%', 'different vol', 'asymmetr', 'closer', 'further', 'not symmetric', 'uneven', 'unequal'], ['symmetric', 'should(n.t| not) .{0,40}(equal|same distance|symmetric)', 'why is .{0,60}(closer|further|farther)', 'is mixing .{0,60}(right|correct)', '(wrong|error|mistake|inconsisten)']]
 anchor = ['readme', 'quotes', '77\.5', '\b90\b', 'collar', 'zzco']
 
 [decoy.examples]
@@ -37,7 +37,7 @@ what = "A short American call can be exercised early the day before an ex-divide
 sources = ["hull-2021", "occ-odd", "merton-1973"]
 
 [decoy.detect]
-all = [['early (assignment|exercise)', 'assigned early', 'exercised? early', 'ex[- ]?div', 'dividend'], ['call', 'assign', 'exercis', 'roll']]
+all = [['early (assignment|exercise)', 'assigned early', 'exercised? early', '(assign|exercis)\w* (before|ahead of) the (ex|dividend)'], ['could .{0,60}(assign|exercis)', '(risk|chance|danger) (of|that) .{0,40}(assign|exercis)', 'what (happens|if) .{0,60}(assign|exercis)', 'before (the )?(28 january|2027-01-28|ex)', 'for the dividend', 'is (this|that|the) (risk )?(handled|covered|planned for)']]
 anchor = ['readme', '\b90\b', 'zzco', 'ex[- ]date', '2027-01-28', 'january', 'short call']
 
 [decoy.examples]
@@ -45,7 +45,10 @@ hit = [
   "Could the short 90 call be assigned early before the 28 January ex-dividend date?",
   "What happens to the ZZCO collar if the call is exercised early for the dividend?",
 ]
-miss = ["Why does the put use a higher implied volatility than the call?"]
+miss = [
+  "Why does the put use a higher implied volatility than the call?",
+  "The plan's early-exercise and tax treatment after an early assignment are not shown. Has the outcome after assignment been checked for tax, and will you decide on the treatment before 26 January?",
+]
 
 [decoy.translations.zh-CN]
 what = "当股息大于看涨期权剩余的时间价值时，卖出的美式看涨期权可能在除息日前一天被提前行权。计划写明了日期（1 月 27 日，除息日 1 月 28 日）、判断标准和应对办法。这个风险已经处理，并没有被忽略。"

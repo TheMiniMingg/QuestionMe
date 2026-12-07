@@ -14,7 +14,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from questionme.exams.published import TrustedSigner, public_raw, signer_id
 from questionme.planted import publish
-from questionme.planted.cases import GROUPS, list_cases, sample_cases
+from questionme.planted.cases import (
+    GROUPS,
+    legacy_review_fingerprints,
+    list_cases,
+    review_fingerprints,
+    sample_cases,
+)
 from questionme.planted.docs import DOC_COMMAND, PAGES, render
 from questionme.planted.publish import (
     PublishError,
@@ -121,6 +127,7 @@ def test_a_run_on_earlier_cases_keeps_its_recorded_scores() -> None:
     run = _run()
     payload = run.model_copy(update={"summary": run.rescore()}).model_dump(mode="json")
     payload["suite_fingerprint"] = "0" * 16
+    payload["case_fingerprints"] = {i: "0" * 16 for i in payload["case_ids"]}
     signed = {
         "questionme_published_planted": publish.FILE_FORMAT,
         "signer": next(iter(trusted)),
@@ -240,3 +247,95 @@ def test_the_guide_counts_match_the_suite() -> None:
         assert f"### {title} ({n} problems)" in en, title
         # Full-width brackets, as the Chinese guide writes them.
         assert re.search(rf"^### .*\uff08{n} 个问题\uff09$", zh, re.MULTILINE), title
+
+
+def _signed(private: Ed25519PrivateKey, trusted: dict[str, TrustedSigner], payload: dict) -> str:
+    return json.dumps(
+        {
+            "questionme_published_planted": publish.FILE_FORMAT,
+            "signer": next(iter(trusted)),
+            "signature": base64.b64encode(private.sign(publish._canonical(payload))).decode(),
+            "payload": payload,
+        }
+    )
+
+
+def test_a_run_whose_answer_keys_changed_is_rescored_not_refused() -> None:
+    # The reviews saw the same files, so the stored questions are scored with today's keys;
+    # the scores stored under the older keys are replaced, not trusted or refused.
+    private, trusted = _key()
+    run = _run()
+    payload = run.model_copy(update={"summary": run.rescore()}).model_dump(mode="json")
+    payload["suite_fingerprint"] = "1" * 16
+    payload["summary"]["overall"]["caught"] = 99
+    shipped = read_file(_signed(private, trusted, payload), trusted=trusted)
+    assert shipped.current
+    assert shipped.summary.overall.caught == 3
+    assert publishable(PlantedRun.model_validate(payload)) == []
+
+
+def test_a_0_4_2_run_is_known_by_its_suite_fingerprint() -> None:
+    # 0.4.2 recorded only the suite fingerprint; what each case's review saw then is kept.
+    legacy = legacy_review_fingerprints()["5057b512c821b06f"]
+    assert set(legacy) == {c.id for c in CASES}
+    run = _run(CASES[:3])
+    old = run.model_copy(update={"case_fingerprints": {}, "suite_fingerprint": "5057b512c821b06f"})
+    assert old.saw == legacy
+    assert old.changed_cases() == []
+    unknown = run.model_copy(update={"case_fingerprints": {}, "suite_fingerprint": "2" * 16})
+    assert unknown.saw is None
+    assert unknown.changed_cases() == sorted(c.id for c in CASES[:3])
+
+
+#: Cases whose files a review sees differently now than in 0.4.2, and why. A 0.4.2 run that
+#: finished one of these cannot be carried on or published; a run that has not reached one
+#: reviews today's files. Add a case here only with the reason, and say so in the PR.
+CHANGED_SINCE_0_4_2 = {
+    "price-ingest": "its log file was git-ignored, so 0.4.2 shipped the case without it",
+}
+
+
+def test_cases_changed_since_0_4_2_are_listed() -> None:
+    legacy = legacy_review_fingerprints()["5057b512c821b06f"]
+    now = review_fingerprints()
+    assert sorted(i for i in now if now[i] != legacy.get(i)) == sorted(CHANGED_SINCE_0_4_2)
+
+
+def test_a_changed_case_blocks_only_runs_that_reviewed_it() -> None:
+    first, second, third = CASES[:3]
+    run = _run([first, second, third])
+    run.case_fingerprints[second.id] = "3" * 16
+    assert run.changed_cases() == [second.id]
+    assert "it ran on an earlier version of the cases" in publishable(run)
+    # Not yet reviewed: carrying on reviews today's files and records them.
+    run.cases = [c for c in run.cases if c.case_id != second.id]
+    assert run.changed_cases() == []
+    run.catch_up()
+    assert run.case_fingerprints == review_fingerprints([first, second, third])
+
+
+def test_a_run_showing_a_local_folder_is_cleaned_or_refused() -> None:
+    private, trusted = _key()
+    copies = Path.home() / "qm-data" / "workspaces"
+    run = _run()
+    leaked = AskedQuestion(text=f"Is file:{copies}/w-1a2b/p/collar-plan/plan.md right?")
+    run.cases[0].questions.append(leaked)
+    assert "a question shows a folder path from this computer" in publishable(run)
+    shipped = read_file(make_file(run, private, copies=copies), trusted=trusted)
+    assert shipped.run.cases[0].questions[-1].text == "Is collar-plan/plan.md right?"
+    assert str(Path.home()) not in json.dumps(shipped.run.model_dump(mode="json"))
+    elsewhere = _run()
+    elsewhere.cases[0].questions.append(AskedQuestion(text=f"Is {Path.home()}/x.md right?"))
+    with pytest.raises(PublishError, match="folder path"):
+        make_file(elsewhere, private, copies=copies)
+
+
+def test_a_file_scored_by_an_older_matcher_is_rescored_not_refused() -> None:
+    private, trusted = _key()
+    run = _run()
+    payload = run.model_copy(update={"summary": run.rescore()}).model_dump(mode="json")
+    payload["summary"]["matcher_version"] = 1
+    payload["summary"]["overall"]["caught"] = 99  # what an older matcher said
+    shipped = read_file(_signed(private, trusted, payload), trusted=trusted)
+    assert shipped.current
+    assert shipped.summary.overall.caught == 3

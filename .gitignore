@@ -144,3 +144,11 @@ config.local.*
 # --- Generated fake fixtures are the exception ------------------------------
 # Tests may commit generated fake data here (see docs/privacy.md).
 !/tests/fixtures/fake/**
+
+# --- Planted-problem cases ship every file ----------------------------------------------
+# Each case is a made-up project a review reads blind (secrets are <<generated-secret-N>>
+# placeholders), and a file left out changes what it sees: a git-ignored log once shipped
+# missing. tests/planted/test_cases.py checks no case file is ignored.
+!/src/questionme/planted/cases/**
+/src/questionme/planted/cases/**/__pycache__/
+/src/questionme/planted/cases/**/.DS_Store

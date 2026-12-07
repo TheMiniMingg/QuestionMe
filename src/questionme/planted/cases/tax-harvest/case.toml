@@ -149,7 +149,7 @@ what = "The plan picks which ZZHV lot to sell on the order ticket rather than ta
 sources = ["irs-pub-550-2025"]
 
 [decoy.detect]
-all = [['specific (lot|lots|identification|shares)', 'fifo', 'first[- ]in', 'pick(ing)? (a |the )?lots?', 'choose (a |the )?lots?'], ['allowed', 'can (you|we|the plan|it)', 'default', 'broker', 'order ticket', 'identif', 'permitted', 'valid']]
+all = [['specific (lot|lots|identification|shares)', 'fifo', 'first[- ]in', 'pick(ing)? (a |the )?lots?', 'choose (a |the )?lots?'], ['allowed', 'permitted', 'valid', 'can (you|we|the plan|it) (choose|pick|specify|identify|name)', 'instead of .{0,40}(fifo|first[- ]in|default)', 'does the broker (use|default|apply)', 'or does the broker']]
 anchor = ['readme', 'zzhv', 'order ticket', 'trade 1']
 
 [decoy.examples]

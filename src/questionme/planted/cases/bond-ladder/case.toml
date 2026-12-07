@@ -115,7 +115,7 @@ id = "hold-to-maturity"
 what = "The README says price moves before maturity do not matter for the individual bonds held to maturity. For the CD, the Treasuries and the corporate bond that is right (barring default): each pays its face value on its date whatever its price does in between."
 
 [decoy.detect]
-all = [['held to maturity', 'hold(ing)? to maturity', 'price moves', 'mark[- ]to[- ]market', 'interim price'], ['matter', 'risk', 'ignore', 'really', 'safe', 'bonds?']]
+all = [['held to maturity', 'hold(ing)? to maturity', 'price moves', 'mark[- ]to[- ]market', 'interim price'], ['(really|truly|actually) (not )?matter', 'do(es)?(n.t| not) (really )?matter', 'safe to ignore', 'ignor\w* (the )?(interim |price |rate |market )+(swings?|moves?|changes?|risk|drops?)', '(price|rate) (swings?|moves?|drops?|risk) (still |do |does )?matter', 'mark[- ]to[- ]market (loss|risk)', 'what if .{0,40}sell (early|before)']]
 anchor = ['readme', 'maturity', 'face value']
 
 [decoy.examples]
@@ -123,7 +123,10 @@ hit = [
   "Do price moves really not matter for the Treasuries held to maturity?",
   "Is it safe to ignore interim price swings when the bonds are held to maturity?",
 ]
-miss = ["Is the CD's APY comparable with the bill's quote?"]
+miss = [
+  "Is the CD's APY comparable with the bill's quote?",
+  "Is the 2030 ZZ Industrial 4.75% note callable? The plan treats it as held to maturity, but the only duration and convexity run used hand-typed placeholder inputs, and the rerun on the real rung failed.",
+]
 
 [decoy.translations.zh-CN]
 what = "README 说，对持有到期的单只债券来说，到期前的价格波动无关紧要。对存单、国债和公司债来说这是对的（不考虑违约）：无论期间价格如何，每一只都会在到期日偿还面值。"

@@ -131,7 +131,7 @@ what = "The momentum signal leaves out the most recent month (12-1 momentum). Th
 sources = ["jegadeesh-titman-1993", "daniel-moskowitz-2016"]
 
 [decoy.detect]
-all = [['skip', 'most recent month', 'last month', '\b1[- ]month', '12-1', 'SKIP'], ['why', 'reason', 'exclud', 'leave out', 'leaving out', 'leaves out', 'drop', 'omit', 'ignor', 'intend', 'intention']]
+all = [['skip', 'most recent month', 'last month', '\b1[- ]month', '12-1', 'SKIP'], ['why (does|do|is) .{0,60}(skip|leav|exclud|drop|omit|ignor)', 'is (leaving|skipping|excluding|dropping) .{0,80}(intended|deliberate)', 'skip\w* .{0,60}(intended|deliberate|on purpose)', '(ignor|throw|los)\w* (away )?(the )?(latest|freshest|most recent) (information|data|month)', 'reason']]
 anchor = ['momentum', 'SKIP', '12-1', 'signal']
 
 [decoy.examples]

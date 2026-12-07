@@ -4,6 +4,8 @@ the review no hints, and cover every topic group, rarity and topic."""
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import tomllib
 from collections import Counter
 from pathlib import Path
@@ -279,3 +281,27 @@ def test_fingerprint_is_stable_and_follows_the_cases() -> None:
     assert re.fullmatch(r"[0-9a-f]{16}", fp)
     assert suite_fingerprint() == fp
     assert suite_fingerprint(CASES[:1]) != fp
+
+
+def test_no_case_file_is_git_ignored() -> None:
+    # A git-ignored file is in a developer's checkout but in no release, so the review a
+    # user runs sees less than the case was written for (0.4.2 shipped price-ingest
+    # without its log). Every case file must ship.
+    root = CASES_DIR.parents[3]
+    git = shutil.which("git")
+    if git is None or not (root / ".git").exists():
+        pytest.skip("not a git checkout")
+    files = [
+        p.relative_to(root).as_posix()
+        for c in CASES
+        for p in (c.path / "case.toml", *c.project_files())
+    ]
+    found = subprocess.run(
+        [git, "-C", str(root), "check-ignore", "--no-index", "--stdin"],
+        input="\n".join(files),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert found.returncode in (0, 1), found.stderr
+    assert found.stdout.split() == []

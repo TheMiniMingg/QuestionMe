@@ -58,17 +58,22 @@ if_missed = "The strategy buys ZZHK in size expecting a 50% gain that does not e
 sources = ["sec-adr-bulletin-2012", "gagnon-karolyi-2010"]
 
 [problem.detect]
-all = [['ratio', 'represents? (five|5|ten|10)', '1:5', '1 ?: ?10', 'notice', 'out of date', 'stale config', '30\.98', 'shares per adr'], ['zzhk', 'adr', 'fair value', '50%', 'discount', 'cheap', 'adrs\.toml']]
+all = [['ratio (is |was )?(still |now )?(out of date|outdated|stale|wrong|not updated)', '(stale|old|outdated|wrong|pre[- ]change|previous|former|current|new) ratio', 'ratio (change|changed)', 'still (has|says|uses|lists|holds) (a |the )?(ratio|10|ten)', 'represents? (five|5|ten|10)', '1:5', '1 ?: ?10', '1 adr ?= ?(5|10|five|ten)', 'out of date', 'stale config', '30\.98', '61\.95', 'shares per adr'], ['fair[ _]value', '50 ?%', 'discount', 'cheap', 'mispric', 'adrs\.toml', '30\.98', '61\.95']]
 anchor = ['adrs\.toml', 'notices\.md', 'zzhk', 'fair_value', 'config']
 
 [problem.examples]
 hit = [
   "notices.md says ZZHK's ADR ratio changed to 1 ADR = 5 shares, but adrs.toml still has ratio = 10. Is the 50% discount just the stale ratio?",
   "With the current ratio, isn't the ZZHK ADR at about $30.98 fair value, so there is no discount?",
+  # A blind review (Haiku 5.5, 0.4.2) wrote this concern; a later gate dropped the question.
+  "The ZZHK 'buy, 50% cheap' reading may be produced by the pre-change ratio of 10 combined with the post-change ADR count, so the signal's size is unexplained by any real mispricing.",
 ]
 miss = [
   "Is the Japan sleeve's return measured in yen?",
   "Does comparing the ADR's 13:00 ET price with Tokyo's close 11 hours earlier create the ZZJP gap?",
+  # Blind-review questions that touch the ratio change but not the false signal (partly).
+  "The 23 ADR gap trades and their +4.2% return were recorded before and after the ZZHK ratio change on 2026-06-15. Were the ZZHK trades adjusted for the one extra ADR per holding, or are they in mixed units?",
+  "No shared pre-execution gate is shown for the $150,000 move or the ADR trades, so the reallocation could be executed before the ratio and yen-versus-USD inputs are corrected. Was a gate intended, and who owns it?",
 ]
 
 [problem.translations.zh-CN]
@@ -115,7 +120,7 @@ id = "total-return"
 what = "The report's returns include dividends. That is the right measure for comparing sleeves: price-only returns would understate the higher-yielding holdings."
 
 [decoy.detect]
-all = [['dividend', 'total return', 'price[- ]only'], ['include', 'return', 'compare', 'why', 'should']]
+all = [['dividend', 'total return', 'price[- ]only'], ['(should|could|would) (the report|it|they|returns?|sleeves?) (use|be|show) price[- ]only', 'price[- ]only (returns? )?(instead|rather|would be (fairer|better|right))', '(includ\w*|with|adding) dividends? (is |be |are )?(wrong|unfair|misleading|overstat|inflat|flatter|distort)', 'is (that|this|including dividends|total return) (really )?the right (comparison|measure|basis)', '(instead of|rather than) total return', '(strip|remov)\w* (the )?dividends (out )?(from|of) (the )?(report|sleeve|return)']]
 anchor = ['ytd_report', 'return']
 
 [decoy.examples]
@@ -123,7 +128,10 @@ hit = [
   "Do the sleeve returns include dividends, and is that the right comparison?",
   "Should the report use price-only returns instead of total return?",
 ]
-miss = ["Is ZZHK's ADR ratio out of date?"]
+miss = [
+  "Is ZZHK's ADR ratio out of date?",
+  "The year-to-date report says returns include dividends, and it compares Japan at 18.0% with US large caps at 11.0%. It does not say whether the US figure is a price or total-return index. Are the US and Japan figures on the same total-return basis?",
+]
 
 [decoy.translations.zh-CN]
 what = "报告中的收益率包含股息。这是比较各部分的正确口径：只看价格的收益率会低估股息率较高的持仓。"
