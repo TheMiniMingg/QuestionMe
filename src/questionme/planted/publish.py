@@ -172,11 +172,15 @@ def read_file(
         raise PublishError(tr("the file's run does not load: {error}", error=exc)) from exc
     current = not run.changed_cases()
     if current:
-        # Scored with today's answer keys. Stored scores made with these same keys must
-        # agree; ones made with older keys are simply replaced.
+        # Scored with today's answer keys and matcher. Stored scores made with these same
+        # keys and matcher must agree; ones made with older ones are simply replaced.
         summary = run.rescore()
-        same_keys = run.suite_fingerprint == suite_fingerprint()
-        if same_keys and run.summary is not None and run.summary != summary:
+        same = (
+            run.suite_fingerprint == suite_fingerprint()
+            and run.summary is not None
+            and run.summary.matcher_version == MATCHER_VERSION
+        )
+        if same and run.summary != summary:
             raise PublishError(tr("the file's scores do not match its questions"))
     elif run.summary is not None and run.summary.matcher_version <= MATCHER_VERSION:
         summary = run.summary

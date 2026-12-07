@@ -328,3 +328,14 @@ def test_a_run_showing_a_local_folder_is_cleaned_or_refused() -> None:
     elsewhere.cases[0].questions.append(AskedQuestion(text=f"Is {Path.home()}/x.md right?"))
     with pytest.raises(PublishError, match="folder path"):
         make_file(elsewhere, private, copies=copies)
+
+
+def test_a_file_scored_by_an_older_matcher_is_rescored_not_refused() -> None:
+    private, trusted = _key()
+    run = _run()
+    payload = run.model_copy(update={"summary": run.rescore()}).model_dump(mode="json")
+    payload["summary"]["matcher_version"] = 1
+    payload["summary"]["overall"]["caught"] = 99  # what an older matcher said
+    shipped = read_file(_signed(private, trusted, payload), trusted=trusted)
+    assert shipped.current
+    assert shipped.summary.overall.caught == 3
