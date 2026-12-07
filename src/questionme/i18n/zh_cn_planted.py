@@ -84,6 +84,10 @@ PLANTED: dict[str, str] = {
     "{count} case(s) failed with an error last time, so they are reviewed again: {cases}.": (
         "上次有 {count} 个案例因出错而中断，所以会重新评审：{cases}。"
     ),
+    "Run {id} has no case {cases}.": "运行 {id} 中没有案例 {cases}。",
+    "{count} case(s) you named are reviewed again: {cases}.": (
+        "你指定的 {count} 个案例会重新评审：{cases}。"
+    ),
     "Run {id} was made on an earlier version of the cases; start a new one.": (
         "运行 {id} 是在较早版本的案例上做的；请重新开始一次。"
     ),

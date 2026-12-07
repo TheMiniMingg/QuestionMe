@@ -151,3 +151,22 @@ def test_resume_reviews_a_failed_case_again_and_counts_what_it_cost() -> None:
     assert after.failed_ids == []
     assert after.redone_cost_usd == Decimal("0.36")
     assert after.cost_usd >= before
+
+
+def test_resume_again_reviews_a_named_case_again() -> None:
+    from questionme.config.paths import data_dir
+    from questionme.planted.run import load_runs
+
+    use_mock_model()
+    ran = invoke("planted", "run", "--case", "clean-pipeline", "--case", "dcf", "--yes")
+    assert ran.exit_code == 0, ran.output
+    run = load_runs(data_dir())[0]
+    first = run.cost_usd
+    unknown = invoke("planted", "run", "--resume", run.id, "--again", "nope", "--yes")
+    assert unknown.exit_code == 2
+    again = invoke("planted", "run", "--resume", run.id, "--again", "dcf", "--yes")
+    assert again.exit_code == 0, again.output
+    assert "1 case(s) you named are reviewed again: dcf" in " ".join(again.output.split())
+    after = load_runs(data_dir())[0]
+    assert sorted(c.case_id for c in after.cases) == ["clean-pipeline", "dcf"]
+    assert after.cost_usd >= first

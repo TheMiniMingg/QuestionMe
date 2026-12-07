@@ -232,6 +232,9 @@ toward your spend limits. `--sample N` takes N cases spread over every topic gro
 rarity, always the same ones (with a control from 8 up), so models compare fairly on a
 sample. `--cap` sets the dollar cap per case (default: your review cap) and `--max-total`
 stops the run before it could pass a total; a stopped run carries on with `--resume`.
+`--resume` reviews again any case whose files changed or whose review failed with an error,
+and `--again <case>` any other case you name (one whose model calls kept failing, say);
+what the first review cost still counts toward the total.
 
 ## Shipped results
 
