@@ -61,6 +61,13 @@ def publishable(run: PlantedRun, cases: Sequence[Case] | None = None) -> list[st
         why.append(tr("runs on a local server are never published"))
     if run.changed_cases(cases):
         why.append(tr("it ran on an earlier version of the cases"))
+    if run.failed_ids:
+        why.append(
+            tr(
+                "{count} of its cases failed with an error (run them again with --resume)",
+                count=len(run.failed_ids),
+            )
+        )
     if not run.complete:
         missing = len(set(run.case_ids) - run.done_ids)
         why.append(tr("{count} of its cases did not run", count=missing))

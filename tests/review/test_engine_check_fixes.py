@@ -742,3 +742,12 @@ def test_a_checks_answer_is_the_facts_its_finding_and_question_show() -> None:
     assert "holding_horizon_months" in runway
     assert len(runway) == len(set(runway))
     assert shown("NO-SUCH-CHECK") == ()
+
+
+def test_an_infinite_or_huge_allowed_number_never_stops_the_numbers_gate() -> None:
+    """A planted run's review crashed here: a calculation divided by zero gave an infinite
+    allowed number, and rounding it raised InvalidOperation."""
+    from questionme.review.quality import stray_numbers
+
+    allowed = {"Infinity", "-Infinity", "NaN", "1e30", "123456789012345678901234567", "0.0912"}
+    assert stray_numbers(["Margin 9.12%, growth 4.5%."], allowed) == ["4.5"]
