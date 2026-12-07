@@ -118,7 +118,9 @@ def make_file(run: PlantedRun, private: Ed25519PrivateKey, *, copies: Path | Non
         "signature": base64.b64encode(private.sign(_canonical(payload))).decode("ascii"),
         "payload": payload,
     }
-    return json.dumps(signed, indent=1, ensure_ascii=False) + "\n"
+    # Compact: a full run is about 1 MB, close to the repository's limit for any file.
+    # The signature covers the canonical payload, so the layout never affects it.
+    return json.dumps(signed, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
 def file_name(run: PlantedRun) -> str:
@@ -310,7 +312,7 @@ def scorecard_markdown(runs: Sequence[ShippedRun]) -> str:
             ]
         )
         + " |",
-        "|" + "---|" * (8 + len(RARITIES)),
+        "|" + "---|" * (7 + len(RARITIES)),
     ]
     for r in rows:
         cases = (

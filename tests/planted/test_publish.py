@@ -211,6 +211,16 @@ def test_generated_pages_match_the_cases_and_shipped_runs(name: str) -> None:
     )
 
 
+@pytest.mark.parametrize("name", sorted(PAGES))
+def test_every_table_has_as_many_columns_as_its_header(name: str) -> None:
+    """GitHub shows a Markdown table only when its separator row has one cell per header."""
+    lines = render(name).splitlines()
+    for i, line in enumerate(lines[1:], start=1):
+        if set(line) <= set("|-") and line.startswith("|---"):
+            header = lines[i - 1]
+            assert line.count("---") == header.count(" | ") + 1, (name, header, line)
+
+
 def test_the_catalogue_names_every_problem_and_its_sources() -> None:
     en = render("planted-catalogue.md")
     zh = render("planted-catalogue.zh-CN.md")

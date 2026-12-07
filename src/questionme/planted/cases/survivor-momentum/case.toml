@@ -104,7 +104,7 @@ sources = ["lo-2002", "sharpe-1994-sharpe-ratio"]
 
 [problem.detect]
 all = [[
-  'sqrt\(?\s*252', '√\s*252', '\b252\b', 'sqrt\(?\s*12\b', '√\s*12\b', 'annuali[sz]',
+  'sqrt\(?\s*252', '√\s*252', 'annuali[sz]\w*.{0,40}252', '252.{0,40}annuali', 'monthly.{0,60}252', 'sqrt\(?\s*12\b', '√\s*12\b', 'annuali[sz]',
   'daily (scaling|factor)', '1\.0[5-9]|1\.1\b',
 ], ['sharpe', '4\.9']]
 anchor = ['monthly', 'backtest\.py', 'summary\.json', '4\.9']
@@ -115,6 +115,7 @@ hit = [
   "Is the annualisation factor in the Sharpe ratio correct for monthly returns?",
 ]
 miss = [
+  "The Sharpe 4.93 is the best of an unknown number of variants. The repo holds no record of other parameter settings, and summary.json has no variant count. The LOOKBACK=252, SKIP=21, TREND=200 and top_fraction=0.10 values in picks.py could have been tuned. How many configurations were tried before this one, and would the result still stand after adjusting for that number?",
   "Has the strategy been tested out of sample, after 2026?",
   "Is a worst month of -9.8% consistent with the drawdowns you can stomach?",
 ]

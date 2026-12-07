@@ -16,7 +16,8 @@ What it blocks (``tests/fixtures/fake/`` is exempt from rules 1, 3 and 4):
    (``.pem``, ``.key``, ``.p12``...), SSH keys, ``.netrc``, cloud credential
    JSON, keychains and password vaults. Templates named ``*.example``,
    ``*.sample`` or ``*.template`` are allowed.
-3. Text data files (CSV, TSV, JSON, JSONL) larger than ``--max-data-kb``.
+3. Text data files (CSV, TSV, JSON, JSONL) larger than ``--max-data-kb``, except the
+   signed planted-problems runs (``.json`` in ``SIGNED_RUN_DIR``).
 4. Text data files that look like real market data: rows or records that pair a
    real-looking ticker with a price. Generated fake data either lives under
    ``tests/fixtures/fake/`` or uses fake tickers that start with FAKE, DEMO,
@@ -57,6 +58,10 @@ FAKE_FIXTURE_DIR = "tests/fixtures/fake/"
 DEFAULT_MAX_DATA_KB = 256
 DEFAULT_MAX_ANY_KB = 1024
 LARGE_FILE_EXEMPT = frozenset({"uv.lock"})
+# Signed planted-problems runs: QuestionMe's own review questions, signed on the
+# maintainer's machine and checked by ``planted.publish.read_file``. They skip the
+# data-size limit (rule 3) only; the market-data rule and the hard limit still apply.
+SIGNED_RUN_DIR = "src/questionme/planted/published/"
 
 # Built by concatenation so this file does not carry the marker itself.
 PRIVATE_MARKER = "questionme" + ":" + "private"
@@ -472,7 +477,8 @@ def check_blob(
         )
 
     if suffix in TEXT_DATA_SUFFIXES:
-        if size > max_data_kb * 1024:
+        signed_run = path.startswith(SIGNED_RUN_DIR) and suffix == ".json"
+        if size > max_data_kb * 1024 and not signed_run:
             problems.append(
                 Problem(
                     path,

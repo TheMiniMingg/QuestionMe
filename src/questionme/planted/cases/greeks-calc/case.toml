@@ -91,7 +91,7 @@ if_missed = "The short ZZNX calls carry far more gamma than the sheet shows; the
 sources = ["glasserman-2003", "press-et-al-2007"]
 
 [problem.detect]
-all = [['bump', 'finite[- ]difference', 'step size', 'central difference', '5 ?% of (the )?spot', '0\.05 ?\* ?(row\.)?spot', 'analytic(al)? gamma', 'closed[- ]form gamma'], ['gamma', 'delta', 'greek']]
+all = [['bump (size|width|of 5|is (too )?(wide|large))', '(wide|large|5 ?%) bump', 'finite[- ]difference', 'step size', 'central difference', '5 ?% of (the )?spot', '0\.05 ?\* ?(row\.)?spot', 'analytic(al)? gamma', 'closed[- ]form gamma'], ['gamma', 'delta', 'greek']]
 anchor = ['gamma', 'bump', 'ZZNX', 'expir', 'greeks\.py']
 
 [problem.examples]
@@ -100,6 +100,7 @@ hit = [
   "Why not compute gamma analytically instead of with a 5% finite-difference bump?",
 ]
 miss = [
+  "The sheet's theta and gamma outputs (written to greeks.csv) depend on five unnamed-by-source inputs in greeks.py and book.csv that have no test or cited source in the repo: the hardcoded RATE = 0.041, the hardcoded TODAY = 2026-11-18 used in year_fraction, the 252-day year divisor in year_fraction, the broker implied_vol column for the five positions in book.csv (ZZHD 0.29 and 0.30, ZZNX 0.44 and 0.41, ZZFT 0.36), and the dividend_yield column (0.0 for four symbols, 0.018 for ZZFT). Do you hold a source outside the repo for each of these, and if one were wrong, would the roll choices made from the gamma figures for ZZNX and ZZFT still stand?",
   "Should time to expiry use 365 calendar days?",
   "Are the ZZHD puts at risk of early assignment?",
 ]

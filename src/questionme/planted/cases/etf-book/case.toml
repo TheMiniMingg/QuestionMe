@@ -25,11 +25,12 @@ if_missed = "The chip view can be right and the position still lose money, and t
 sources = ["cheng-madhavan-2009", "avellaneda-zhang-2010", "sec-leveraged-inverse-etfs-2023"]
 
 [problem.detect]
-all = [['daily (reset|rebalanc|leverage|return|objective)', 'resets? (daily|each day)', 'volatility (decay|drag)', 'decay', 'compound', 'path[- ]dependen', 'beta slippage', 'not 3x', 'more than (a|one) day', 'over (a|the) (year|holding period)', 'long[- ]term hold'], ['ZZSX', '3x', 'leveraged', 'triple', '60%', 'chip fund']]
+all = [['daily[- ](reset|rebalanc|leverage|return|objective)', 'resets? (daily|each day)', 'volatility (decay|drag)', 'decay', 'compound', 'path[- ]dependen', 'beta slippage', 'not 3x', 'more than (a|one) day', 'over (a|the) (year|holding period)', 'long[- ]term hold'], ['ZZSX', '3x', 'leveraged', 'triple', '60%', 'chip fund']]
 anchor = ['ZZSX', 'fund_facts', 'readme', '60%', '3x']
 
 [problem.examples]
 hit = [
+  "ZZSX is a 3x daily-reset fund (value_usd 30000, held since 2026-09-15). The README plans to hold it 6 to 12 months and expects chips to rise about 20% so that ZZSX makes about 60%. Are you accepting that a daily-reset fund can return something other than 3x the index over that span, and what do you do if it lags?",
   "ZZSX resets its 3x leverage daily. Over a 12-month hold, won't volatility decay make its return far less than 3x the sector's, rather than 60%?",
   "Is the 60% expectation for the 3x fund right, given its daily objective and the sector's 40% volatility?",
 ]

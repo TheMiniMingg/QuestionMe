@@ -92,7 +92,7 @@ if_missed = "The position is bought at $72 on a fair value of $101.80 that is ab
 sources = ["wessels-koller-goedhart-2025", "damico-kim-wei-2018", "damodaran-dcf-myths-2016"]
 
 [problem.detect]
-all = [['\btips\b', 'real (rate|yield|risk[- ]free|terms)', 'inflation[- ](protected|indexed|linked)', 'nominal', 'breakeven', 'inflation'], ['risk[- ]free', 'discount rate', 'wacc', 'cost of (capital|equity)', '1\.9', '4\.2', 'cash flows?', 'consisten', 'mismatch']]
+all = [['real (rate|yield|risk[- ]free|terms)', 'inflation[- ](protected|indexed|linked)', 'nominal', 'breakeven', 'inflation'], ['risk[- ]free', 'discount rate', 'wacc', 'cost of (capital|equity)', '1\.9', '4\.2', 'cash flows?', 'consisten', 'mismatch']]
 anchor = ['risk[- _]free', 'assumptions\.toml', 'readme', 'discount rate', 'dcf\.py', 'wacc', 'cost of capital', '1\.9']
 
 [problem.examples]
@@ -101,6 +101,8 @@ hit = [
   "Is it consistent to discount nominal cash flows (with 3% price increases) at a cost of capital built on a real risk-free rate?",
 ]
 miss = [
+  "The 1.9% TIPS yield is quoted as act/365 semiannual but the formula uses it as act/365 annual, which moves the value by 8.866324335369457 basis points. Should every rate be converted to one convention where it enters the system, and which convention should that be?",
+  "The 1.9% risk_free input in assumptions.toml (labelled '10-year TIPS yield', and used in the README's 7.4% cost of capital) states no source date, compounding frequency or day count. dcf.py uses it directly as an annual rate in wacc = risk_free + beta * equity_risk_premium. Under which compounding convention is the 1.9% quoted, and should dcf.py convert it to the convention its discount factors assume before it enters the wacc?",
   "Should options and RSUs be in the share count?",
   "Is 86% of the value in the terminal value too much?",
 ]

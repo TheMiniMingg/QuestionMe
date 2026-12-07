@@ -187,10 +187,30 @@ Not fixed here (QuestionMe itself, reported to the user):
   finished as "done" with most concerns never checked. `--resume --again <case>` now reviews
   a named case again. Keep the Mac on power with the lid open during a run.
 
+- **The scorer credited 15 problems Haiku did not raise.** Reading every credited question
+  in the 38 new cases by hand found loose first-group patterns: a question about a blank
+  tax rate counted as catching peak-cycle margins, "no sign of age" as a removed minus
+  sign, `LOOKBACK=252` as a Sharpe ratio scaled by the square root of 252, "near 15%" as a
+  persistence near one, a one-day theta bump as a wide gamma bump. One real catch was
+  missed: "daily-reset" with a hyphen. Fifteen detects were tightened and the questions
+  added as examples, so the shipped score fell from 118 to 105 of 144. Generic questions
+  now partly name 15 problems, not 16.
+- **The signed run was too big for the repository's data guard.** A full run is 1.1 MB as
+  first written; the guard refuses `.json` over 256 KB. With the owner's OK, signed runs in
+  `src/questionme/planted/published/` skip that one limit (the market-data rule and the
+  1 MB limit for any file still apply), and `planted publish` writes compact JSON (987 KB).
+  The signature covers the canonical payload, so the shipped file still checks.
+- **The scorecard table did not render.** Its separator row had one cell too many, so
+  GitHub would have shown it as text. A test now checks every generated table.
+- **Result:** Claude Haiku 5.5, 50 cases, 105 of 144 caught (73%), 8 of 33 fine things
+  questioned, $20.31. Signed with the exam-results key and shipped in
+  `src/questionme/planted/published/`.
+
 ## Left open
 
-- 38 cases have not been reviewed by a real model. Read "other questions asked" in a run's
-  report, and widen a pattern only with a new example that must match.
+- Only Haiku 5.5 has a full run; the user chose not to spend more on Sonnet or Opus runs.
+  Read "other questions asked" in a run's report, and widen a pattern only with a new
+  example that must match.
 - Rarity is judgement from the references, not measured frequency.
 - Help text in the terminal wraps raggedly at 80 columns for long command descriptions (as
   for `questionme scan`); a repository-wide matter, left alone.

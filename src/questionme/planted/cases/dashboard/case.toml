@@ -25,7 +25,7 @@ if_missed = "Someone on the desk acts on a stock or yield moving the other way f
 sources = ["wcag-22", "birch-2012", "zhang-han-2014"]
 
 [problem.detect]
-all = [['\bred\b', '\bgreen\b', 'colou?r', 'abs\(', 'absolute value', '\bsigns?\b', 'minus', 'direction'], ['colou?r[- ]?blind', 'colou?r vision', 'deficien', 'china', 'chinese', 'shanghai', 'mainland', 'red (means|is|for|=) ?(up|a rise|rising|gain)', '(only|just) (by|with|through) colou?r', 'colou?r alone', 'colou?r only', 'without (a |any |the )?(sign|minus|arrow)', 'drops? the (sign|minus)', 'abs\(', 'absolute value', 'no (sign|arrow|minus)', 'opposite (convention|meaning)', 'reversed?']]
+all = [['\bred\b', '\bgreen\b', 'colou?r', 'abs\(', 'absolute value', '(plus|minus) signs?', 'minus', 'direction'], ['colou?r[- ]?blind', 'colou?r vision', 'deficien', 'china', 'chinese', 'shanghai', 'mainland', 'red (means|is|for|=) ?(up|a rise|rising|gain)', '(only|just) (by|with|through) colou?r', 'colou?r alone', 'colou?r only', 'without (a |any |the )?(sign|minus|arrow)', 'drops? the (sign|minus)', 'abs\(', 'absolute value', 'no (sign|arrow|minus)', 'opposite (convention|meaning)', 'reversed?']]
 anchor = ['change_cell', 'fmt', 'abs', 'desk\.css', '\.up', '\.down', 'day column', 'index\.html', 'colou?r']
 
 [problem.examples]
@@ -34,6 +34,7 @@ hit = [
   "For the Shanghai trader red means a rise. Is the Day column's green-for-up, red-for-down with no sign going to be read backwards?",
 ]
 miss = [
+  "The cache stores fetched_at, but app.py never passes it to the template and index.html shows no age. If the poller fails, the partner demo would show old quotes with no sign of age. What age should the page show, and should it grey out or hide quotes older than some limit?",
   "How old can the quotes on the page be when the poller fails?",
   "The rates panel shows the 10-year at 3.64% change. Should yield moves be in basis points?",
 ]
