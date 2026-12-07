@@ -91,7 +91,7 @@ if_missed = "The trade is sized on 11% event moves that this quarter's report is
 sources = ["cohen-frazzini-2008", "thomas-zhang-2008", "menzly-ozbas-2010"]
 
 [problem.detect]
-all = [['ZZBG', 'customer', 'peer', 'supplier'], ['report', 'earnings', '12-08', 'before', 'first', 'earlier', 'move', 'relevant', 'priced', 'news', 'guidance', 'spill']]
+all = [['customer', 'peer', 'supplier', '40 ?% of', 'of (ZZNV.s )?revenue', 'largest (customer|buyer|client)'], ['report', 'earnings', '12-08', 'before', 'first', 'earlier', 'move', 'relevant', 'priced', 'news', 'guidance', 'spill']]
 anchor = ['ZZBG', 'calendar\.csv', 'readme', 'other things', 'customer']
 
 [problem.examples]
@@ -100,6 +100,7 @@ hit = [
   "Why is the largest customer's earnings report not relevant? Last year it came after ZZNV's; this year it comes first.",
 ]
 miss = [
+  "The option quotes are a snapshot from 2026-12-07 at 01:35 UTC, and the ZZNV report date of 2026-12-10 is only estimated by a data vendor. Have you pulled fresh bid and ask quotes and the ZZBG report outcome for tomorrow, and does the report date change your exit?",
   "Is the 12-10 date confirmed, or only the vendor's estimate?",
   "Does the backtest use implied volatility?",
 ]

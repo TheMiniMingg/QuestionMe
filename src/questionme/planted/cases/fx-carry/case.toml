@@ -91,7 +91,7 @@ if_missed = "The funding leg's cost and risk are understated, and a liquidity sq
 sources = ["funke-et-al-2015-cnh-cny", "globaltimes-2016-cnh-hibor", "du-tepper-verdelhan-2018"]
 
 [problem.detect]
-all = [['\bcnh\b', 'offshore', 'onshore', 'shibor', 'hibor', 'usdcny'], ['cny', 'cnh', 'onshore', 'renminbi', 'yuan', 'differ', 'mismatch', 'capital control', 'rate', 'spot', 'funding', 'squeeze', 'liquidity']]
+all = [['offshore', 'usdcny', '\bcny\b', 'onshore (and|vs\.?|versus|or) offshore'], ['cny', 'cnh', 'onshore', 'renminbi', 'yuan', 'differ', 'mismatch', 'capital control', 'rate', 'spot', 'funding', 'squeeze', 'liquidity']]
 anchor = ['rates_3m', 'spot_month_end', 'carry\.py', 'cnh', 'shibor', 'usdcny']
 
 [problem.examples]
@@ -100,6 +100,8 @@ hit = [
   "Can offshore CNH funding rates spike away from onshore rates, as in 2016, and squeeze the short CNH leg?",
 ]
 miss = [
+  "Your README says the thesis depends on several things holding together: the longs keep paying their carry, the shorts stay cheap to hold, the currency moves stay roughly a coin flip, costs stay at 3 bp on G10 pairs and 10 bp on MXN and CNH, and the backtest repeats going forward. It gives no combined probability for all of them. What is the chance they all hold together over the period you run at 2x, and is the trade still worth taking at that chance?",
+  "The rates file mixes a 28-day TIIE rate for MXN, a compounded overnight SARON rate for CHF, onshore SHIBOR for CNH and 3-month bills or bank bills for the rest. The code ranks these raw. Which legs would be chosen if every rate were put on one tenor and convention?",
   "Does the 3.8% carry ignore crash risk?",
   "Is pct_change on USDJPY the yen's return or its inverse?",
 ]

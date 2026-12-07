@@ -25,7 +25,7 @@ if_missed = "The +15.1% a year that justifies raising the sleeve to $30 million 
 sources = ["sec-13f-faq", "cfr-17-240-13f-1", "finra-short-interest"]
 
 [problem.detect]
-all = [['filed', 'filing', '45 days', 'published', 'public', 'available', 'disclos', 'reported (later|after)', 'six weeks', 'weeks (later|after)', '13f'], ['period', 'quarter[- ]end', 'end of (the|each) quarter', 'entry', 'enter', 'rebalance', 'backtest', 'trade[sd]? (at|on)', 'buy(s|ing)? (at|on)']]
+all = [['filed', 'filing', '45 days', 'published', 'public', 'disclos', 'reported (later|after)', 'six weeks', 'weeks (later|after)', '13f'], ['period', 'quarter[- ]end', 'end of (the|each) quarter', 'entry', 'enter', 'rebalance', 'backtest', 'trade[sd]? (at|on)', 'buy(s|ing)? (at|on)']]
 anchor = ['follow\.py', 'fund_adds', 'rebalance_dates', 'filed', 'backtest', 'signal 1']
 
 [problem.examples]
@@ -34,6 +34,7 @@ hit = [
   "Managers have 45 days to file their quarterly holdings. If the backtest trades at quarter end, how much of the +15.1% survives entering on the filing date?",
 ]
 miss = [
+  "The sleeve has no decision-time price or fill record. Only you know whether the broker or order system keeps decision-time prices and fills for this sleeve, and how far back they go. Would a paper-versus-traded record at $12M be available before you move to $30M?",
   "The retail survey only called three lows by hand; what happened after the other weeks below -20?",
   "Does ZZRB actually have to spend the $4.0 billion it authorised?",
 ]

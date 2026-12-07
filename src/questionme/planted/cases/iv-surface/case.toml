@@ -58,7 +58,7 @@ if_missed = "Anything priced from the far wings (tail hedges, the cheap far opti
 sources = ["lee-2004-moment-formula", "breeden-litzenberger-1978", "gatheral-2006"]
 
 [problem.detect]
-all = [['extrapolat', 'beyond (the )?(quoted|data|last|observed)', 'outside (the )?(quoted|data|range)', 'wings?', 'quadratic', 'polynomial', 'parabola', 'polyfit', 'negative (density|probabilit)', 'arbitrage', 'butterfly', '0\.5 (to|and) 1\.5', '50 ?% (to|and) 150 ?%'], ['surface', 'smile', 'grid', 'strike', 'fit', 'iv', 'vol']]
+all = [['extrapolat', 'beyond (the )?(quoted|data|last|observed)', 'outside (the )?(quoted|data|range)', 'wings? (blow|explode|rise|grow|too high|unbounded)', 'quadratic.{0,60}(beyond|outside|wings?|extrapolat|grid|0\.5|1\.5)', 'polynomial', 'parabola', 'polyfit', 'negative (density|probabilit)', 'arbitrage', 'butterfly', '0\.5 (to|and) 1\.5', '50 ?% (to|and) 150 ?%'], ['surface', 'smile', 'grid', 'strike', 'fit', 'iv', 'vol']]
 anchor = ['GRID', 'polyfit', 'surface', 'smile', 'wing', 'extrapolat']
 
 [problem.examples]
@@ -67,6 +67,8 @@ hit = [
   "Can the fitted smile imply a negative probability density at the far strikes?",
 ]
 miss = [
+  "The screen fits one quadratic across both puts and calls. The tested smile shows put implied vols above a flat vol, so the out-of-the-money put flags may reflect skew rather than mispricing. Should the screen fit puts and calls separately before any put is sold as rich?",
+  "The rich/cheap flag is the raw implied-vol gap with no vega, premium or spread weighting. The largest flags may fall on the 0.10 to 0.45 dollar wing options whose premiums cannot absorb a spread. Should flags be ranked by edge after the spread, or by vega-weighted or premium-weighted gap?",
   "Are the IVs computed from stale last trades?",
   "Should the model include ZZAP's dividend?",
 ]
@@ -91,7 +93,7 @@ if_missed = "Trades are placed on a systematic put-rich, call-cheap signal that 
 sources = ["hull-2021", "merton-1973"]
 
 [problem.detect]
-all = [['dividend', 'DIVIDEND ?= ?0', 'forward', 'put[- ]call parity', 'carry', 'RATE ?= ?0', 'interest rate'], ['zero', '0\.0', 'ignor', 'missing', 'left out', 'not included', '3\.5', '1\.30', 'put', 'call', 'parity']]
+all = [['dividend', 'DIVIDEND ?= ?0', 'forward', 'put[- ]call parity', 'carry', 'RATE ?= ?0', 'interest rate'], ['ignor', 'missing', 'left out', 'not included', '3\.5', '1\.30', 'parity', 'ex[- ]?(date|dividend)', 'pays', 'yield', 'set to (0|zero)', '= ?0']]
 anchor = ['DIVIDEND', 'dividend', 'surface', 'ZZAP', 'forward', 'RATE']
 
 [problem.examples]
@@ -100,6 +102,8 @@ hit = [
   "Is the forward wrong because the dividend and rate are left out, breaking put-call parity?",
 ]
 miss = [
+  "The thesis needs about five conditions to hold together (pricing model, zero dividend, vol inversion, residual threshold, tradeable quotes), and no joint probability is stated. What is the chance they all hold together, and is the trade still worth it at that chance?",
+  "The valuation date is fixed at 35/365 for a 2026-11-13 snapshot, but the expiry is 2026-12-18 and the review date is 2026-12-07. Should flags be recomputed with the actual remaining life and dividend status before any trade?",
   "Is the quadratic smile extrapolated beyond the data?",
   "Do the far strikes have stale last trades?",
 ]

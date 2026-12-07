@@ -91,7 +91,7 @@ if_missed = "The risk report shows a confident long-run number that could be hal
 sources = ["engle-2001-garch101", "bollerslev-1986", "hamilton-1994"]
 
 [problem.detect]
-all = [['persist', 'alpha ?\+ ?beta', 'α ?\+ ?β', '0\.999', 'igarch', 'integrated', 'near(ly)? (one|1|unit)', 'close to (one|1)', 'denominator', 'half[- ]life', '0\.0009'], ['long[- ]run', 'unconditional', 'revert', 'reversion', 'long_run', 'omega', '34\.7', 'risk report']]
+all = [['persist', 'alpha ?\+ ?beta', 'α ?\+ ?β', '0\.999', 'igarch', 'integrated', 'near(ly)? (one\b|1\b|unit)', 'close to (one|1)', 'denominator', 'half[- ]life', '0\.0009'], ['long[- ]run', 'unconditional', 'revert', 'reversion', 'long_run', 'omega', '34\.7', 'risk report']]
 anchor = ['long[- ]run', 'garch', 'unconditional', 'risk report', 'alpha', 'persist']
 
 [problem.examples]
@@ -100,6 +100,7 @@ hit = [
   "With persistence that close to one, does the GARCH model really revert to an unconditional volatility?",
 ]
 miss = [
+  "The logged forecast vol is 0.0019 while the logged long-run vol is 0.3472, and the README targets about 15% annualised. Is the forecast being annualised on a different scale from the long-run figure, and does anything compare the two before sizing?",
   "Did the optimizer converge?",
   "Does the forecast use the square root of the variance?",
 ]

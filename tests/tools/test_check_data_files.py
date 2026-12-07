@@ -139,6 +139,20 @@ def test_text_data_over_the_limit_is_blocked() -> None:
     assert check("data/x.csv", big, max_data_kb=1024) == []
 
 
+def test_signed_planted_runs_skip_only_the_data_size_limit() -> None:
+    big = '{"payload":"' + "a" * (300 * 1024) + '"}\n'
+    assert check("src/questionme/planted/published/x--y.json", big) == []
+    # Only .json in that folder; the hard limit and the market-data rule still apply.
+    assert any("over the 256 KB limit" in r for r in check("src/questionme/planted/x.json", big))
+    assert any("over the 256 KB limit" in r for r in check("data/published/x.json", big))
+    huge = b"#" * (1024 * 1024 + 1)
+    signed = "src/questionme/planted/published/x--y.json"
+    assert any("limit for any file" in r for r in check(signed, huge))
+    quotes = real_quotes_csv(40)
+    beside = "src/questionme/planted/published/x.csv"
+    assert any("real market data" in r for r in check(beside, quotes))
+
+
 def test_any_file_over_the_hard_limit_is_blocked_except_uv_lock() -> None:
     blob = b"#" * (1024 * 1024 + 1)
     assert any("limit for any file" in r for r in check("README.md", blob))
