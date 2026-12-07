@@ -124,3 +124,30 @@ def test_resume_reviews_a_changed_case_again_and_keeps_the_rest() -> None:
     assert sorted(c.case_id for c in after.cases) == ["clean-pipeline", "dcf"]
     assert after.changed_cases() == []
     assert all(c.questionme_version for c in after.cases)
+
+
+def test_resume_reviews_a_failed_case_again_and_counts_what_it_cost() -> None:
+    from decimal import Decimal
+
+    from questionme.config.paths import data_dir
+    from questionme.planted.run import CaseRun, load_runs, save_run
+
+    use_mock_model()
+    ran = invoke("planted", "run", "--case", "clean-pipeline", "--case", "dcf", "--yes")
+    assert ran.exit_code == 0, ran.output
+    run = load_runs(data_dir())[0]
+    # As if dcf's review had broken off with an error after spending 36 cents.
+    run.cases = [c for c in run.cases if c.case_id != "dcf"] + [
+        CaseRun(case_id="dcf", status="failed", error="boom", cost_usd=Decimal("0.36"))
+    ]
+    before = run.cost_usd
+    save_run(run, data_dir())
+    again = invoke("planted", "run", "--resume", run.id, "--yes")
+    assert again.exit_code == 0, again.output
+    assert "1 case(s) failed with an error last time, so they are reviewed again: dcf" in (
+        " ".join(again.output.split())
+    )
+    after = load_runs(data_dir())[0]
+    assert after.failed_ids == []
+    assert after.redone_cost_usd == Decimal("0.36")
+    assert after.cost_usd >= before

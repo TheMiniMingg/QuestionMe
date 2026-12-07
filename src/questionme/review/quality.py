@@ -323,10 +323,12 @@ def _percent_of_allowed(shown: str, allowed: set[str]) -> bool:
     for a in allowed:
         try:
             value = abs(Decimal(a)) * 100
+            # An allowed number can be infinite (a ratio over zero) or too long to round:
+            # neither is any shown percentage, and neither may stop the review.
+            if value.is_finite() and value.quantize(places) == p:
+                return True
         except InvalidOperation:
             continue
-        if value.quantize(places) == p:
-            return True
     return False
 
 

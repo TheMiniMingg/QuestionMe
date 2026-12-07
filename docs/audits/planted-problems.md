@@ -169,6 +169,19 @@ Not fixed here (QuestionMe itself, reported to the user):
   "writing one failed ... Review again", though a second review would hit the same wall.
 - One model call timed out (clean-pipeline).
 
+## Round 7: the rest of the run (38 cases)
+
+- **A review crashed in the numbers gate** (quality-screen, a real QuestionMe bug, not a
+  model miss): one of the review's own calculations divided by zero, so an allowed number
+  was infinite, and rounding it to compare with a shown percentage raised
+  `InvalidOperation`. The review ended with no questions. Ordinary reviews could hit the
+  same thing. The gate now skips allowed numbers that are infinite or too long to round.
+- **A failed case counted as reviewed.** `--resume` now reviews again a case that broke
+  off with an error, and `planted publish` refuses a run with one.
+- **Reviewing a case again lowered the run's cost.** `forget` dropped what the first
+  review spent, so `--max-total` could let the run spend that much more. That spend now
+  stays in `redone_cost_usd` and counts in the run's cost and toward its cap.
+
 ## Left open
 
 - 38 cases have not been reviewed by a real model. Read "other questions asked" in a run's

@@ -144,6 +144,9 @@ class PlantedRun(QMModel):
     stopped: str | None = None
     """Why the run stopped before every case ran (the total cap, an interruption)."""
     summary: Summary | None = None
+    redone_cost_usd: Decimal = Decimal(0)
+    """What reviews later done again cost (:meth:`forget`): spent all the same, so it counts
+    in :attr:`cost_usd` and toward the run's total cap."""
 
     @property
     def done_ids(self) -> set[str]:
@@ -151,7 +154,13 @@ class PlantedRun(QMModel):
 
     @property
     def cost_usd(self) -> Decimal:
-        return sum((c.cost_usd for c in self.cases), Decimal(0))
+        """Everything the run spent, reviews done again included."""
+        return self.redone_cost_usd + sum((c.cost_usd for c in self.cases), Decimal(0))
+
+    @property
+    def failed_ids(self) -> list[str]:
+        """Cases whose review broke off with an error (not the model's answer: run again)."""
+        return sorted(c.case_id for c in self.cases if c.status == "failed")
 
     @property
     def complete(self) -> bool:
@@ -177,6 +186,9 @@ class PlantedRun(QMModel):
     def forget(self, case_ids: Sequence[str]) -> None:
         """Drop what these cases' reviews asked, so the run reviews them again."""
         gone = set(case_ids)
+        self.redone_cost_usd += sum(
+            (c.cost_usd for c in self.cases if c.case_id in gone), Decimal(0)
+        )
         self.cases = [c for c in self.cases if c.case_id not in gone]
         self.finished_at = None
 

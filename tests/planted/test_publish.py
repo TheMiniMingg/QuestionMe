@@ -165,6 +165,9 @@ def test_an_unfinished_run_or_two_model_versions_are_refused() -> None:
     run = _run()
     run.cases[0].models = ["claude-haiku-5-5-20261101"]
     assert any("more than one model version" in w for w in publishable(run))
+    run = _run()
+    run.cases[0] = run.cases[0].model_copy(update={"status": "failed", "questions": []})
+    assert any("failed with an error" in w for w in publishable(run))
 
 
 def test_file_names_say_model_and_sample() -> None:

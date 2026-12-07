@@ -403,6 +403,18 @@ def run(
                     cases=", ".join(changed),
                 )
             )
+        failed = [i for i in planted_run.failed_ids if i not in changed]
+        if failed:
+            # An error is not the model's answer: those cases are reviewed again too.
+            planted_run.forget(failed)
+            typer.echo(
+                tr(
+                    "{count} case(s) failed with an error last time, so they are reviewed "
+                    "again: {cases}.",
+                    count=len(failed),
+                    cases=", ".join(failed),
+                )
+            )
         choice = ModelChoice(
             provider=ProviderKind(planted_run.setup.provider), model=planted_run.setup.model
         )

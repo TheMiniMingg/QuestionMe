@@ -81,6 +81,9 @@ PLANTED: dict[str, str] = {
     ),
     "{count} case(s) changed since this run reviewed them, so they are reviewed again: "
     "{cases}.": "这次运行评审过之后，有 {count} 个案例改动了，所以会重新评审：{cases}。",
+    "{count} case(s) failed with an error last time, so they are reviewed again: {cases}.": (
+        "上次有 {count} 个案例因出错而中断，所以会重新评审：{cases}。"
+    ),
     "Run {id} was made on an earlier version of the cases; start a new one.": (
         "运行 {id} 是在较早版本的案例上做的；请重新开始一次。"
     ),
@@ -147,6 +150,9 @@ PLANTED: dict[str, str] = {
     "runs on a local server are never published": "在本地服务器上的运行从不发布",
     "it ran on an earlier version of the cases": "它是在较早版本的案例上运行的",
     "{count} of its cases did not run": "其中 {count} 个案例没有运行",
+    "{count} of its cases failed with an error (run them again with --resume)": (
+        "其中 {count} 个案例因出错而中断（用 --resume 重新运行）"
+    ),
     "some packs or checks were switched off": "有些知识包或检查被关闭了",
     "learning-report overrides were in force": "当时有学习报告的覆盖设置在生效",
     "more than one model version answered": "回答来自不止一个模型版本",
