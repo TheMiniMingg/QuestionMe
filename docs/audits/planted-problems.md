@@ -181,6 +181,11 @@ Not fixed here (QuestionMe itself, reported to the user):
 - **Reviewing a case again lowered the run's cost.** `forget` dropped what the first
   review spent, so `--max-total` could let the run spend that much more. That spend now
   stays in `redone_cost_usd` and counts in the run's cost and toward its cap.
+- **A review that lost its connection still counted.** The Mac slept for eight hours mid-run
+  (lid closed on battery, which `caffeinate` cannot prevent). The case under review then ran
+  on stale connections: most of its model calls failed with `APIConnectionError`, yet it
+  finished as "done" with most concerns never checked. `--resume --again <case>` now reviews
+  a named case again. Keep the Mac on power with the lid open during a run.
 
 ## Left open
 
