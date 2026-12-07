@@ -25,7 +25,7 @@ if_missed = "A $40 million book is sized for about 9% a year from a signal that 
 sources = ["mclean-pontiff-2016", "chordia-subrahmanyam-tong-2014", "lo-2004"]
 
 [problem.detect]
-all = [['publi(shed|cation)', 'post[- ]?(publication|2016)', 'since 2016', 'after 2016', '2016[- ]2025', 'out[- ]of[- ]sample', 'decay', 'arbitraged', 'widely (known|discussed)', 'recent (years|period|decade)', 'last (ten|10) years', 'mclean'], ['sharpe', '0\.9', 'return', 'edge', 'expect', '9%', 'backtest', 'siz', 'full (history|sample)', 'fifty years', '50 years']]
+all = [['publi(shed|cation) in 2016', '(was|got|became) publi(shed|c)', 'once (it was |the paper was )?(published|public|known|traded)', '(since|after|before) (it was |the (paper|signal|anomaly) was )?publi', 'pre[- ]?publication', 'post[- ]?(publication|2016)', 'since 2016', 'after 2016', '2016[- ](2025|onward|on)', 'decay', 'arbitraged', 'widely (known|discussed)', 'recent (years|period|decade)', 'last (ten|10) years', 'mclean', 'pontiff', '\b1\.12\b', '\b0\.27\b'], ['sharpe', '0\.9', 'return', 'edge', 'expect', '9%', 'backtest', 'siz', 'full (history|sample)', 'fifty years', '50 years']]
 anchor = ['backtest_by_year', 'readme', 'sharpe', 'sizing', 'evidence', '2016', '9%']
 
 [problem.examples]
@@ -36,6 +36,8 @@ hit = [
 miss = [
   "Are the five research notes really independent, or do they all use the authors' dataset?",
   "How many days would it take to sell $2 million of a name trading $0.9 million a day?",
+  # A blind review (Haiku 5.5, 0.4.2): tuning on the extension years, not decay after publication (partly).
+  "The 1976-2013 published sample is the paper's period; the memo's 1976-2025 backtest adds 2014-2025 with no stated freeze date for the rule set. Were the rules fixed before 2014, or were any settings adjusted after seeing the extension years? If so, the 0.90 Sharpe and 9% expected return overstate what the rule would earn on unseen data.",
 ]
 
 [problem.translations.zh-CN]
@@ -149,7 +151,7 @@ id = "quarterly-rebalance"
 what = "The book is rebalanced quarterly. The signal is slow (the drift lasts about six months), so quarterly rebalancing keeps turnover and trading costs down without losing much of the effect."
 
 [decoy.detect]
-all = [['quarterly', 'rebalanc(e|ing) (frequency|monthly|more often)', 'monthly'], ['often', 'frequen', 'why', 'enough', 'stale', 'too (slow|infrequent)']]
+all = [['quarterly', 'rebalanc(e|ing) (frequency|monthly|more often)', 'monthly'], ['(often|frequent)\w* enough', 'too (slow|infrequent|rare|seldom)', 'why (rebalanc\w* )?quarterly', 'quarterly (rather than|instead of)', '(rather than|instead of) monthly', 'more (often|frequently)']]
 anchor = ['rebalanc', 'sizing', 'readme', 'quarter']
 
 [decoy.examples]
@@ -157,7 +159,10 @@ hit = [
   "Is rebalancing only quarterly often enough for this signal?",
   "Why rebalance quarterly rather than monthly?",
 ]
-miss = ["Are the five sources independent?"]
+miss = [
+  "Are the five sources independent?",
+  "The memo does not show a freshness check or the age of its data. If the earnings feed stops updating, the book would keep trading on stale picks with no error raised. What is the longest the data can be before the quarterly picks should be treated as wrong?",
+]
 
 [decoy.translations.zh-CN]
 what = "组合每季度调仓一次。这个信号很慢（漂移约持续六个月），所以按季度调仓能降低换手和交易成本，又不会损失多少效果。"

@@ -115,7 +115,7 @@ id = "roe-average-equity"
 what = "Return on equity divides 2025 net income by the average of 2024 and 2025 equity. That is the standard way to compute it: profit is earned over the year, so it is compared with the equity the company had over the year, not only at its end."
 
 [decoy.detect]
-all = [['average equity', 'average of .{0,30}equity', 'ending equity', 'beginning equity', 'opening equity'], ['roe', 'return on equity', 'why', 'should', 'instead']]
+all = [['average equity', 'average of .{0,30}equity', 'ending equity', 'beginning equity', 'opening equity'], ['why (does|do|is) .{0,60}(average|use)', 'should .{0,60}(ending|beginning|opening|year[- ]end)', 'instead of', 'rather than']]
 anchor = ['roe', 'return on equity', 'screen\.py', 'features', 'measure 3']
 
 [decoy.examples]

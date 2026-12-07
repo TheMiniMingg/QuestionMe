@@ -148,7 +148,7 @@ id = "tax-rate"
 what = "Earnings use a 15% tax rate, below the 21% US federal rate. That matches the company's reported effective rate of 15-18% in recent years (financials.csv), so it is a fair assumption."
 
 [decoy.detect]
-all = [['tax'], ['15%', 'rate', 'low', '21%', 'realistic', 'effective']]
+all = [['tax'], ['realistic', 'too low', '(15 ?%|tax rate|tax) .{0,40}(low|optimistic|wrong|understat)', '21 ?%', 'effective (tax )?rate']]
 anchor = ['tax', 'financials\.csv', 'valuation notes']
 
 [decoy.examples]

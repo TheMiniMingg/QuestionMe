@@ -18,7 +18,7 @@ what = "The job runs at 22:30 UTC. The New York close is 21:00 UTC in winter and
 sources = ["nyse-hours-calendars", "cronie-crontab-5"]
 
 [decoy.detect]
-all = [['22:30', 'utc', 'daylight', 'dst', 'summer', 'winter', 'time ?zone', 'before the close', 'after the close'], ['cron', 'schedule', 'run(s)? at', 'job']]
+all = [['daylight', '\bdst\b', 'summer', 'winter', 'clock (change|shift)', 'before the close', 'after the close', 'time ?zone'], ['22:30', 'cron', '\butc\b', 'schedule', 'run(s)? at', 'job']]
 anchor = ['crontab', 'run\.sh', 'cron_tz', '22:30', 'cron (schedule|job)']
 
 [decoy.examples]
@@ -26,7 +26,10 @@ hit = [
   "The crontab runs at 22:30 UTC. Is that after the close in both summer and winter?",
   "Does the cron schedule in UTC break when daylight saving time changes?",
 ]
-miss = ["Should P&L use the adjusted close?"]
+miss = [
+  "Should P&L use the adjusted close?",
+  "The schedule has one 22:30 UTC attempt per weekday with no retry or second pass, and recovery is a manual rerun. Was one attempt plus a manual rerun the intended design, or was a second scheduled pass planned and never added?",
+]
 
 [decoy.translations.zh-CN]
 what = "任务在 UTC 22:30 运行。纽约收盘在冬季是 UTC 21:00，夏季是 UTC 20:00，提前收盘则在纽约时间 13:00 结束，所以 UTC 22:30 晚于全年每一次收盘。run.sh 随后取纽约日期，在这个时刻仍是同一天。"
@@ -37,7 +40,7 @@ what = "fetched_at is stored in UTC while the date column is the exchange (New Y
 sources = ["python-zoneinfo", "iana-tz"]
 
 [decoy.detect]
-all = [['utc', 'time ?zone', 'new york (date|time)', 'local time', 'exchange date'], ['fetched_at', 'timestamp', 'stored', 'date column', 'schema']]
+all = [['utc', 'time ?zone', 'new york (date|time)', 'local time', 'exchange date'], ['mismatch', 'mix(ing|ed)? (of )?time ?zones', 'should (the )?timestamps? be', 'inconsisten', 'wrong (date|day)', 'conflict']]
 anchor = ['store\.py', 'fetched_at', 'schema', 'readme', 'date column', 'timestamps']
 
 [decoy.examples]
@@ -55,7 +58,7 @@ id = "traded-close-for-pnl"
 what = "P&L and position values use close (the price as traded) and research uses adj_close (back-adjusted for splits and dividends). That is the right split: a back-adjusted price changes every time a later dividend is paid, so it cannot value a position on a given day."
 
 [decoy.detect]
-all = [['adj(usted)?[_ ]close', 'back[- ]adjust', 'unadjusted', 'raw close', 'as traded'], ['p&l', 'pnl', 'p and l', 'position', 'value', 'research', 'which (price|close)']]
+all = [['adj(usted)?[_ ]close', 'back[- ]adjust', 'unadjusted', 'raw close', 'as traded'], ['why (does|do|is) .{0,60}(p&l|pnl|p and l|position)', '(p&l|pnl|p and l|position values?) .{0,40}(instead of|rather than)', 'should (the )?(p&l|pnl|p and l|position values?|positions?) (use|be (valued|marked))', '(instead of|rather than) (the )?(adj(usted)?[_ ]close|back[- ]adjusted|raw close)']]
 anchor = ['readme', 'store\.py', 'adj_close', 'p&l', 'position values']
 
 [decoy.examples]
@@ -63,7 +66,10 @@ hit = [
   "Why does P&L use the raw close instead of adj_close?",
   "Should position values use the back-adjusted close so splits are handled?",
 ]
-miss = ["Is the cron time after the close?"]
+miss = [
+  "Is the cron time after the close?",
+  "The loader writes vendor close and adj_close without checking their basis, and the repo does not show which vendor field is mapped to close. Do you know that the vendor's close is the as-traded price, and has the vendor ever changed that basis?",
+]
 
 [decoy.translations.zh-CN]
 what = "盈亏和持仓市值用 close（成交价），研究用 adj_close（按拆股和分红复权）。这样分是对的：复权价格每次有新的分红都会改变，不能用来给某一天的持仓估值。"

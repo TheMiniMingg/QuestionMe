@@ -24,6 +24,7 @@ from questionme.planted.run import (
     fill_secrets,
     load_run,
     load_runs,
+    local_paths_out,
     run_case,
     run_cases,
     start_run,
@@ -226,3 +227,21 @@ def test_a_failing_case_does_not_stop_the_run(
         asyncio.run(run_cases(run, cases, user_store=user, config=_config(), parallel=1))
     assert [c.status for c in run.cases] == ["failed", "done"]
     assert run.cases[0].error == "provider down"
+
+
+def test_questions_name_the_case_folder_not_the_copy_on_this_computer() -> None:
+    # A model may quote the target's full locator; that path names the person and computer
+    # that ran the case, so it is cut back to the folder the owner would name.
+    copies = Path("/Users/someone/Library/Application Support/questionme/workspaces")
+    text = (
+        "Does the plan (file:/Users/someone/Library/Application Support/questionme/workspaces/"
+        "w-uvvkfyvp/p/collar-plan) cap the loss? See "
+        "/Users/someone/Library/Application Support/questionme/workspaces/w-a_b1/p/collar-plan/"
+        "plan.md and file:///Users/someone/Library/Application Support/questionme/workspaces/"
+        "w-z/p/collar-plan/x.csv."
+    )
+    assert local_paths_out(text, copies) == (
+        "Does the plan (collar-plan) cap the loss? See collar-plan/plan.md and collar-plan/x.csv."
+    )
+    other = "Is /Users/someone/notes.md or and/or w-1/p/ a path?"
+    assert local_paths_out(other, copies) == other

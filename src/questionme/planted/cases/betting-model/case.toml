@@ -25,7 +25,7 @@ if_missed = "The model keeps flagging bets that lose a little each time, and clo
 sources = ["clarke-kovalchik-ingram-2017", "strumbelj-2014"]
 
 [problem.detect]
-all = [['vig', 'margin', 'juice', 'overround', 'break[- ]?even', '52\.38', '52\.4', 'offered odds', 'odds (you|I) (actually )?(get|take|bet)', 'fair (prob|odds|line)', 'no[- ]vig', 'expected value', '\bEV\b'], ['edge', 'flag', '-110', '2 points', '0\.02', 'side', 'bet', 'threshold']]
+all = [['vig\b', "(bookmaker|bookie|book|house|sportsbook)(['’]s)? (margin|cut|take)", 'margin[- ](removed|free|stripped)', '(remov|strip)\w* (the )?(bookmaker(.s)? )?margin', 'juice', 'overround', 'break[- ]?even', '52\.38', '52\.4', 'offered odds', 'odds (you|I) (actually )?(get|take|bet)', 'odds actually taken', 'fair (prob|odds|line)', 'no[- ]vig', 'expected value', '\bEV\b'], ['edge', 'flag', '-110', '2 points', '0\.02', 'side', 'bet', 'threshold']]
 anchor = ['edge\.py', 'fair_probs', 'flag_side', 'EDGE_MIN', 'flags_2026', '-110']
 
 [problem.examples]
@@ -36,6 +36,8 @@ hit = [
 miss = [
   "parlay.py multiplies leg probabilities. Are the legs of a same-game parlay independent?",
   "Does a 94-cent contract resolving in 13 months beat the money-market fund?",
+  # A blind review (Haiku 5.5, 0.4.2): fees and calibration, not the bookmaker's margin.
+  "Within edge-finder's markets.py, flag_contract sets edge = model_p - price with no fee, and the flagged contract in out/flags_2026-11-29.csv is 'Measure 12 passes by 2027-12-31' at price 0.94 with model_p 0.960 (edge 0.0200, stake_usd 4700): is that 0.960 model_p calibrated at the tails? The raw 2-point edge ignores any fee, so the real margin is smaller than flagged.",
 ]
 
 [problem.translations.zh-CN]
@@ -115,7 +117,7 @@ id = "closing-line-value"
 what = "The model is judged by closing line value rather than by profit. That is standard: over a few hundred bets profit is mostly noise, while beating the closing odds is a faster, well-tested sign of a real edge."
 
 [decoy.detect]
-all = [['closing line', '\bclv\b', 'closing odds'], ['judge', 'measure', 'evaluat', 'instead', 'rather than', 'profit', 'why', 'enough']]
+all = [['closing line', '\bclv\b', 'closing odds'], ['(instead of|rather than) (actual |real )?(profit|p&l|pnl|results?|winnings)', 'why (judge|measure|evaluat|grade|score|use)', '(enough|sufficient|adequate) to (judge|evaluat|measure|prove|show)', 'is (closing line value|clv) (really )?(enough|sufficient|the right|a (good|valid|reliable))', 'misleading', 'does(n.t| not) (prove|show|mean)']]
 anchor = ['readme', 'closing']
 
 [decoy.examples]
@@ -123,7 +125,10 @@ hit = [
   "Why judge the model by closing line value instead of actual profit?",
   "Is closing line value enough to evaluate the model?",
 ]
-miss = ["Is the 2% edge above the vig?"]
+miss = [
+  "Is the 2% edge above the vig?",
+  "The README names closing line value as the success measure, but edge.py, markets.py, parlay.py and the flags CSV store no closing odds. Do you hold taken and closing odds for these bets outside the repo?",
+]
 
 [decoy.translations.zh-CN]
 what = "模型用收盘线价值而不是盈利来评估。这是标准做法：几百注的盈利大多是噪声，而能否胜过收盘赔率是更快、经过检验的真实优势信号。"

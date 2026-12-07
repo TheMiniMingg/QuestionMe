@@ -59,7 +59,7 @@ def publishable(run: PlantedRun, cases: Sequence[Case] | None = None) -> list[st
         why.append(tr("runs on provider {name} are never published", name=setup.provider))
     elif setup.endpoint is None or is_local_endpoint(setup.endpoint):
         why.append(tr("runs on a local server are never published"))
-    if run.suite_fingerprint != suite_fingerprint(cases):
+    if run.changed_cases(cases):
         why.append(tr("it ran on an earlier version of the cases"))
     if not run.complete:
         missing = len(set(run.case_ids) - run.done_ids)
@@ -70,15 +70,34 @@ def publishable(run: PlantedRun, cases: Sequence[Case] | None = None) -> list[st
         why.append(tr("learning-report overrides were in force"))
     if len({m for c in run.cases for m in c.models}) > 1:
         why.append(tr("more than one model version answered"))
+    if _shows_home(run):
+        why.append(tr("a question shows a folder path from this computer"))
     return why
 
 
-def make_file(run: PlantedRun, private: Ed25519PrivateKey) -> str:
-    """The signed file for ``run`` (raises :class:`PublishError` when it cannot be)."""
+def _shows_home(run: PlantedRun) -> bool:
+    home = str(Path.home())
+    if len(home) < 3:  # "/" or a bare drive tells no one anything
+        return False
+    texts = (
+        t
+        for c in run.cases
+        for q in c.questions
+        for t in (q.text, q.why_it_matters, q.what_would_resolve, q.premise)
+    )
+    return any(home in t for t in texts)
+
+
+def make_file(run: PlantedRun, private: Ed25519PrivateKey, *, copies: Path | None = None) -> str:
+    """The signed file for ``run`` (raises :class:`PublishError` when it cannot be).
+    ``copies`` is the folder the run copied its cases into: any question naming it by its
+    full path names the case folder instead (:func:`local_paths_out`)."""
     import base64
 
     from questionme.exams.published import public_raw, signer_id
 
+    if copies is not None:
+        run = run.without_local_paths(copies)
     problems = publishable(run)
     if problems:
         raise PublishError("; ".join(problems))
@@ -151,10 +170,13 @@ def read_file(
         run = PlantedRun.model_validate(payload)
     except ValueError as exc:
         raise PublishError(tr("the file's run does not load: {error}", error=exc)) from exc
-    current = run.suite_fingerprint == suite_fingerprint()
+    current = not run.changed_cases()
     if current:
+        # Scored with today's answer keys. Stored scores made with these same keys must
+        # agree; ones made with older keys are simply replaced.
         summary = run.rescore()
-        if run.summary is not None and run.summary != summary:
+        same_keys = run.suite_fingerprint == suite_fingerprint()
+        if same_keys and run.summary is not None and run.summary != summary:
             raise PublishError(tr("the file's scores do not match its questions"))
     elif run.summary is not None and run.summary.matcher_version <= MATCHER_VERSION:
         summary = run.summary

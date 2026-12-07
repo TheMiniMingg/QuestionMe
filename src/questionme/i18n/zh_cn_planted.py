@@ -79,6 +79,8 @@ PLANTED: dict[str, str] = {
         "{cases} 个案例，含 {problems} 个埋入的问题。以上都是估算；"
         "运行前会再次显示并先征求你的同意。"
     ),
+    "{count} case(s) changed since this run reviewed them, so they are reviewed again: "
+    "{cases}.": "这次运行评审过之后，有 {count} 个案例改动了，所以会重新评审：{cases}。",
     "Run {id} was made on an earlier version of the cases; start a new one.": (
         "运行 {id} 是在较早版本的案例上做的；请重新开始一次。"
     ),
@@ -148,6 +150,7 @@ PLANTED: dict[str, str] = {
     "some packs or checks were switched off": "有些知识包或检查被关闭了",
     "learning-report overrides were in force": "当时有学习报告的覆盖设置在生效",
     "more than one model version answered": "回答来自不止一个模型版本",
+    "a question shows a folder path from this computer": "有问题显示了这台电脑上的文件夹路径",
     "the file is not a published planted-problems run": "这个文件不是已发布的埋入问题运行",
     "the file is not signed by a trusted key": "这个文件不是由受信任的密钥签名的",
     "the file's signature is not valid": "这个文件的签名无效",

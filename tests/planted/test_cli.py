@@ -102,3 +102,25 @@ def test_scorecard_and_pages() -> None:
 def test_help_lists_the_suite_next_to_exams() -> None:
     out = invoke("--help")
     assert "planted" in out.output
+
+
+def test_resume_reviews_a_changed_case_again_and_keeps_the_rest() -> None:
+    from questionme.config.paths import data_dir
+    from questionme.planted.run import load_runs, save_run
+
+    use_mock_model()
+    ran = invoke("planted", "run", "--case", "clean-pipeline", "--case", "dcf", "--yes")
+    assert ran.exit_code == 0, ran.output
+    run = load_runs(data_dir())[0]
+    run.case_fingerprints["dcf"] = "0" * 16  # as if dcf's files changed after its review
+    save_run(run, data_dir())
+    again = invoke("planted", "run", "--resume", run.id, "--yes")
+    assert again.exit_code == 0, again.output
+    assert "1 case(s) changed since this run reviewed them, so they are reviewed again: dcf" in (
+        " ".join(again.output.split())
+    )
+    assert "Blind review of 1 case(s)" in again.output
+    after = load_runs(data_dir())[0]
+    assert sorted(c.case_id for c in after.cases) == ["clean-pipeline", "dcf"]
+    assert after.changed_cases() == []
+    assert all(c.questionme_version for c in after.cases)

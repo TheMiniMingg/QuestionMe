@@ -116,7 +116,7 @@ what = "The surprise compares this quarter's EPS with the same quarter a year ea
 sources = ["bernard-thomas-1989"]
 
 [decoy.detect]
-all = [['same quarter (a|last|of the previous|of the prior) year', 'year[- ](earlier|ago)', 'diff\(4\)', 'four quarters', '4 quarters', 'seasonal'], ['why', 'instead of', 'rather than', 'previous quarter', 'prior quarter', 'sequential', 'should']]
+all = [['same quarter (a|last|of the previous|of the prior) year', 'year[- ](earlier|ago)', 'diff\(4\)', 'four quarters', '4 quarters', 'seasonal'], ['why', 'instead of', 'rather than', 'previous quarter', 'prior quarter', 'sequential', 'should (the )?(sue|surprise|it) (use|compare)']]
 anchor = ['sue', 'surprise', 'eps', 'expect']
 
 [decoy.examples]

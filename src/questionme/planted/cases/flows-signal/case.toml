@@ -115,7 +115,7 @@ id = "spread-without-neutral"
 what = "sentiment.py computes the spread as bullish minus bearish and leaves out neutral answers. That is the standard definition of the bull-bear spread in weekly investor surveys, so the line at -20 is read on the usual scale."
 
 [decoy.detect]
-all = [['neutral'], ['spread', 'bull', 'bear', 'leave', 'ignor', 'drop', 'exclud', 'left out']]
+all = [['neutral'], ['why (does|do|is) .{0,60}(leav|ignor|drop|exclud|omit)', 'should .{0,60}include', '(leav|ignor|drop|exclud|omit)\w* (out )?(the )?neutral']]
 anchor = ['sentiment\.py', 'survey', 'spread']
 
 [decoy.examples]

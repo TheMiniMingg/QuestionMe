@@ -1,0 +1,7 @@
+18:30:02 start load 2026-11-24
+18:30:09 loaded 1000 rows for 2026-11-24
+18:30:09 ERROR notify: smtp timeout
+18:30:09 exit 1
+19:30:01 start load 2026-11-24
+19:30:07 loaded 1000 rows for 2026-11-24
+19:30:07 exit 0

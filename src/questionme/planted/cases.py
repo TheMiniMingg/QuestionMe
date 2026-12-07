@@ -21,6 +21,7 @@ has a Simplified Chinese version under ``translations.zh-CN``.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import tomllib
 from collections.abc import Iterable, Mapping, Sequence
@@ -98,7 +99,8 @@ class Detect(QMModel):
     """How a question that names something is recognised.
 
     ``all`` lists groups of patterns (regular expressions, case ignored): the question must
-    match at least one pattern of every group. ``anchor`` patterns say *where* (a file, a
+    match at least one pattern of every group. The first group names what is wrong (the
+    mechanism); the others name what it touches. ``anchor`` patterns say *where* (a file, a
     function, a column, an instrument); with anchors, one must match the question's text or
     the files it points at, so a generic question ("is there look-ahead bias?") is not
     credited with a specific problem."""
@@ -318,9 +320,43 @@ def load_sources() -> Mapping[str, Source]:
     return out
 
 
+def case_review_fingerprint(case: Case) -> str:
+    """16 hex digits over what a blind review of ``case`` sees: the folder name, the kind,
+    the owner's intent and the project files. Questions asked while it is unchanged stay
+    valid however the answer keys change, so a fixed answer key re-scores a paid run instead
+    of throwing it away, and a fixed case costs a re-run of that case only."""
+    h = hashlib.sha256(f"planted review format {SUITE_FORMAT}\n".encode())
+    h.update(f"{case.id}\n{case.folder}\n{case.kind}\n{case.intent}\n".encode())
+    for path in case.project_files():
+        rel = path.relative_to(case.project).as_posix()
+        h.update(f"\n--{rel}--\n".encode())
+        h.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:16]
+
+
+def review_fingerprints(cases: Sequence[Case] | None = None) -> dict[str, str]:
+    """:func:`case_review_fingerprint` of every case, by case id."""
+    return {
+        c.id: case_review_fingerprint(c) for c in (cases if cases is not None else list_cases())
+    }
+
+
+LEGACY_FILE = ROOT / "legacy_reviews.json"
+
+
+@cache
+def legacy_review_fingerprints() -> Mapping[str, Mapping[str, str]]:
+    """What each case's review saw in a release whose runs recorded only the suite
+    fingerprint (0.4.2), keyed by that suite fingerprint. Made once from the release's own
+    case files, so a run made then can still be carried on and published."""
+    raw = json.loads(LEGACY_FILE.read_text(encoding="utf-8"))
+    return {fp: dict(entry["cases"]) for fp, entry in raw.items()}
+
+
 def suite_fingerprint(cases: Sequence[Case] | None = None) -> str:
-    """16 hex digits over every case file and the reference library. A run records it, so
-    its scores are only compared with runs on the same cases and answer keys."""
+    """16 hex digits over every case file and the reference library: what the review sees
+    and the answer keys. A signed run records it, so a file can tell whether its stored
+    scores were made with today's answer keys."""
     h = hashlib.sha256(f"planted suite format {SUITE_FORMAT}\n".encode())
     h.update(SOURCES_FILE.read_bytes())
     for case in cases if cases is not None else list_cases():

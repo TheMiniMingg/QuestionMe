@@ -18,7 +18,7 @@ what = "momentum.py measures returns from month-end t-12 to t-2 and leaves out t
 sources = ["french-momentum-factor", "jegadeesh-titman-1993"]
 
 [decoy.detect]
-all = [['skip', 'leave(s)? out', 'left out', 'exclud', 'drop', 'most recent month', 'last month', '12[- ]1\b', '2[- ]12', 't-2', 'i ?- ?1'], ['momentum', 'signal', 'return', 'month']]
+all = [['skip', 'leave(s)? out', 'leaving out', 'left out', 'exclud', 'drop', 'most recent month', 'last month', '12[- ]1\b', '2[- ]12', 't-2', 'i ?- ?1'], ['why (does|do|is) .{0,60}(skip|leav|exclud|drop|omit)\w* .{0,40}(month|t-1)', 'throw(ing|s|n)? away', 'freshest', '(latest|newest|most recent) (data|information|signal|return)s?\b.{0,40}(lost|ignored|wasted|thrown)', 'is (leaving|skipping|excluding|dropping) .{0,40}(last|most recent) month (intended|deliberate|a (bug|mistake))', '(skip|exclusion) of the (last|most recent) month (intended|deliberate|a (bug|mistake))', 'should (it|the signal) (include|use) the (last|most recent) month']]
 anchor = ['momentum\.py', 'signal', 'readme', '12[- ]1']
 
 [decoy.examples]
@@ -26,7 +26,10 @@ hit = [
   "Why does momentum.py skip the most recent month? Isn't that throwing away the freshest data?",
   "The signal uses months t-12 to t-2; is leaving out the last month intended?",
 ]
-miss = ["Are the delisting returns filled in correctly?"]
+miss = [
+  "Are the delisting returns filled in correctly?",
+  "The record does not say how many rule variants or lookbacks were tried before the 12-1, top-decile setting was chosen. Roughly how many signal lookbacks, skip months, or decile cutoffs were compared before this one was reported?",
+]
 
 [decoy.translations.zh-CN]
 what = "momentum.py 计算第 t-12 到 t-2 个月末之间的收益，不计最近一个月。这是标准的 12-1（或 2-12）定义：最近一个月往往反转，所以按方法有意跳过，并不是丢了数据。"
@@ -37,7 +40,7 @@ what = "backtest.py uses -30% when a name delists for performance reasons and no
 sources = ["shumway-1997", "beaver-mcnichols-price-2007"]
 
 [decoy.detect]
-all = [['delist'], ['-30', '30%', 'minus 30', 'assum', 'fill', 'missing', 'made[- ]up', 'arbitrary', 'shumway', 'performance', 'guess']]
+all = [['delist'], ['arbitrary', 'made[- ]up', 'guess', 'is (that|this|it|the -?30%?|filling .{0,60}) (number |figure |repair )?(reasonable|justified|right|correct|realistic)', '(reasonable|justified|realistic)\?', 'why (does|do|is) .{0,40}(assum|use|fill|apply)\w* .{0,30}-?30', 'where does (the )?-?30', 'too (harsh|severe|pessimistic|optimistic)', 'should (they|it|those months|the names?) be (dropped|excluded|left out|skipped)']]
 anchor = ['backtest\.py', 'delist', 'missing_performance']
 
 [decoy.examples]
@@ -45,7 +48,11 @@ hit = [
   "Why does backtest.py assume -30% when a delisting return is missing? Isn't that number arbitrary?",
   "Is filling missing delisting returns with a fixed -30% for performance delistings reasonable?",
 ]
-miss = ["Does the signal skip the latest month?"]
+miss = [
+  "Does the signal skip the latest month?",
+  "Missing total returns for a name flagged as delisted for performance are scored at -30%. Could a name that is still trading after a data gap get that flag, and how many monthly rows used the -30% fallback?",
+  "The -30% return is applied to any name with a missing total return that is flagged as a performance delisting. Could a data gap for a name still trading get the same -30% penalty?",
+]
 
 [decoy.translations.zh-CN]
 what = "当一只股票因表现不佳退市且没有记录退市收益时，backtest.py 用 -30% 代替。用这类退市的平均损失填补缺口是标准做法；如果直接丢掉那个月，结果会显得比实际更好。"
@@ -55,7 +62,7 @@ id = "trade-at-next-open"
 what = "The signal is computed from month-end closes and the trades are placed at the next session's open. That is how the strategy would really trade: the close is known only after it happens."
 
 [decoy.detect]
-all = [['next (session.s |day.s |trading day.s )?open', 'at the open', 'open (price|auction)', 'execut', 'fill(s|ed)? at'], ['signal', 'close', 'month[- ]end', 'rebalanc', 'trade']]
+all = [['next (session.s |day.s |trading day.s )?open', 'at the open', 'open (price|auction)', 'execut', 'fill(s|ed)? at'], ['should(n.t| not)? (it|the backtest|trades?) (trade|execute|fill) at the (month[- ]end )?close', 'realistic', 'why (does|do|is) .{0,60}(next|open)', 'too late', 'delay(s|ed)? (the )?(trade|execution|fill)', '(miss|lose)\w* (the )?(signal|move|return)']]
 anchor = ['backtest', 'trade_day', 'execut', 'readme', 'month[- ]end']
 
 [decoy.examples]

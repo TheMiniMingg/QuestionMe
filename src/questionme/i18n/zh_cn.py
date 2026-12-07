@@ -2352,6 +2352,7 @@ MESSAGES: dict[str, str] = {
     "spend": "花费",
     "time": "时间",
     "tool calls": "工具调用",
+    "rounds": "轮数",
     "{cause} {count}": "{cause} {count} 次",
     "In the last 30 days {stopped} of {finished} scheduled reviews stopped at a limit before "
     "checking everything ({causes}). They still wrote their questions.": (
@@ -2378,6 +2379,10 @@ MESSAGES: dict[str, str] = {
         "每次评审有 {minutes} 分钟和 {calls} 次工具调用，这两项是固定的。"
         "少查一些主题或文件（`questionme review <target> --skip-domain` 或 `--only`）"
         "能让它要做的事更少。"
+    ),
+    "A review takes at most {rounds} rounds of looking, whatever it may spend, so a larger "
+    "cap does not change those.": (
+        "每次评审最多查 {rounds} 轮，不论还能花多少钱，所以调高上限改变不了这些。"
     ),
     # Review scope and the preview before a review starts (`questionme review`, settings)
     "Start it? (`--yes` skips this; `questionme settings set preview off` stops asking)": (

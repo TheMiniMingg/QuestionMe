@@ -115,7 +115,7 @@ id = "closed-calls-only"
 what = "The scorecard counts only calls that were closed by the time of the review. That is the right way to score: open trades have no result yet, and here all 120 calls had closed."
 
 [decoy.detect]
-all = [['open (trades|positions|calls)', 'still open', 'closed (calls|trades) only', 'only closed', 'unclosed', 'not (yet )?closed'], ['count', 'exclud', 'left out', 'scor', 'include', 'win rate']]
+all = [['open (trades|positions|calls)', 'still open', 'closed (calls|trades) only', 'only closed', 'unclosed', 'not (yet )?closed'], ['leave(s)? out', 'left out', 'exclud', 'only closed', 'ignor', 'miss(es|ing)? (the )?open']]
 anchor = ['scorecard', 'closed', 'journal\.csv']
 
 [decoy.examples]

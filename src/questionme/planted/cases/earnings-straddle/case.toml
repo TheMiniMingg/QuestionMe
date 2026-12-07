@@ -115,7 +115,7 @@ id = "exit-morning-after"
 what = "The plan closes the straddles the morning after the report instead of holding to expiry. That is the usual way to trade an event: once the report is out, what is left is ordinary time value that decays every day."
 
 [decoy.detect]
-all = [['morning after', 'hold(ing)? (them |it )?(to|until) expir', 'close (the )?(whole )?position', 'exit (the )?(morning|next)', 'sell(ing)? (them |it )?the (next|following) morning'], ['why', 'instead', 'rather', 'should', 'early', 'expir']]
+all = [['morning after', 'hold(ing)? (them |it )?(to|until) expir', 'close (the )?(whole )?position', 'exit (the )?(morning|next)', 'sell(ing)? (them |it )?the (next|following) morning'], ['why (close|exit|sell)', 'instead of', 'rather than', 'should (the position|it|they|we|the straddles?) be held', 'too early', 'leav\w* (money|value|gains?) on the table']]
 anchor = ['readme', 'close', 'exit']
 
 [decoy.examples]

@@ -73,3 +73,18 @@ def test_generic_questions_catch_nothing_specific() -> None:
                 if match(item.detect, q) == "caught" and (case.id, item.id, q) not in FAIR:
                     wrong.append((case.id, item.id, q))
     assert wrong == []
+
+
+def test_the_guide_says_how_many_problems_they_partly_name() -> None:
+    from pathlib import Path
+
+    from questionme.planted.cases import list_cases
+
+    problems = [p for c in list_cases() for p in c.problems]
+    named = sum(1 for p in problems if any(match(p.detect, q) == "partly" for q in GENERIC))
+    docs = Path(__file__).resolve().parents[2] / "docs"
+    en = " ".join((docs / "planted.md").read_text(encoding="utf-8").split())
+    zh = (docs / "planted.zh-CN.md").read_text(encoding="utf-8")
+    said = f"the {len(GENERIC)} questions a reviewer asks of almost any project partly name"
+    assert f"{said} {named} of the {len(problems)}" in en
+    assert f"{len(problems)} 个问题中的 {named} 个" in zh

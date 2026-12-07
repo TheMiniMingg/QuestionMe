@@ -64,6 +64,7 @@ LIMITS: dict[str, Limit] = {
 SPEND = N_("spend")
 TIME = N_("time")
 TOOL_CALLS = N_("tool calls")
+ROUNDS = N_("rounds")
 #: How far back ``questionme caps`` looks for reviews a limit cut short.
 CUT_SHORT_DAYS = 30
 CUT_SHORT = {
@@ -94,11 +95,15 @@ def _cut_short(store: Any, now: Any) -> dict[str, tuple[int, int, dict[str, int]
 
     The cause is read from what the review used: its tool calls all spent, or the share of
     its time kept for investigating (all but :data:`~questionme.review.budget.ASK_RESERVE`)
-    used up; otherwise money (the review's own budget, or the monthly cap)."""
+    used up; or every round the loop allows taken with money to spare (the loop records that
+    as a budget stop too); otherwise money (the review's own budget, or the monthly cap)."""
     from datetime import timedelta
 
     from questionme.review.budget import ASK_RESERVE
+    from questionme.review.loop import LoopSettings
     from questionme.schemas import ActorKind, StopReason
+
+    rounds = LoopSettings().max_iterations
 
     kinds = {
         ActorKind.SCHEDULER: "scheduled",
@@ -124,6 +129,12 @@ def _cut_short(store: Any, now: Any) -> dict[str, tuple[int, int, dict[str, int]
             cause = TOOL_CALLS
         elif used.seconds >= budget.max_seconds * float(1 - ASK_RESERVE):
             cause = TIME
+        elif used.cost_usd < budget.max_cost_usd * (1 - ASK_RESERVE) and (
+            store.review_iterations.count(review_id=review.id) >= rounds
+        ):
+            # The loop's fixed number of rounds, which it records as a budget stop: more
+            # to spend would not have let it look further.
+            cause = ROUNDS
         else:
             cause = SPEND
         per = causes.setdefault(kind, {})
@@ -192,11 +203,22 @@ def show(ctx: typer.Context) -> None:
                 finished=finished,
                 causes=list_sep().join(
                     tr("{cause} {count}", cause=tr(cause), count=causes[cause])
-                    for cause in (SPEND, TIME, TOOL_CALLS)
+                    for cause in (SPEND, TIME, TOOL_CALLS, ROUNDS)
                     if cause in causes
                 ),
             )
         )
+        if causes.get(ROUNDS):
+            from questionme.review.loop import LoopSettings
+
+            typer.echo(
+                "  "
+                + tr(
+                    "A review takes at most {rounds} rounds of looking, whatever it may "
+                    "spend, so a larger cap does not change those.",
+                    rounds=LoopSettings().max_iterations,
+                )
+            )
         if causes.get(SPEND):
             typer.echo("  " + tr(MORE_TO_SPEND[kind]))
         if causes.get(TIME) or causes.get(TOOL_CALLS):

@@ -115,7 +115,7 @@ id = "sec-yield"
 what = "The plan quotes ZZHY's yield as its 30-day SEC yield (7.1%). That is the standardised yield funds must report, which makes it the right number to compare funds with, rather than the distribution yield."
 
 [decoy.detect]
-all = [['sec yield', '30-day', 'distribution yield', '7\.1'], ['yield', 'right', 'which', 'compare', 'measure', 'instead']]
+all = [['sec yield', '30-day', 'distribution yield', '7\.1'], ['which (yield |one |number )?should', '(right|correct|appropriate|fair) (measure|yield|number|comparison)', 'instead of', 'rather than', '(overstat|understat|mislead)']]
 anchor = ['ZZHY', 'fund_facts', '7\.1', 'sec yield']
 
 [decoy.examples]

@@ -116,7 +116,7 @@ what = "kelly_fraction returns p - (1 - p) / b. That is the Kelly fraction for a
 sources = ["kelly-1956", "thorp-2006"]
 
 [decoy.detect]
-all = [['formula', 'p - q', 'p - \(1 - p\)', '\(bp ?- ?q\)', 'bp ?- ?q', 'kelly_fraction'], ['correct', 'right', 'wrong', 'should be', 'check', 'derive', 'is it']]
+all = [['formula', 'p - q', 'p - \(1 - p\)', '\(bp ?- ?q\)', 'bp ?- ?q', 'kelly_fraction'], ['correct', 'right', 'wrong', 'should be', 'check (the |this )?(kelly )?formula', 'derive', 'is it (right|correct)']]
 anchor = ['kelly_fraction', 'kelly\.py', 'formula']
 
 [decoy.examples]

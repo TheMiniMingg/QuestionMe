@@ -139,11 +139,40 @@ Overall:
 Ruff, format, pyright (0 errors) and the full test suite pass (the one failure on the way: the in-app manual must list every command, so `questionme planted` was added to both manuals and the Mac app text regenerated); the mock run in
 `tests/planted/test_cli.py` reviews a case end to end, scores it and writes the pages.
 
+## Round 6: the first real run (Haiku 5.5, 12 cases)
+
+The first paid run (Haiku 5.5 on 0.4.2, 12 of 50 cases, $5.02, 256 questions) was read
+question by question: for each of the 29 planted problems and 16 decoys in those cases,
+did a question really name it? The scorer had said 25 of 29 caught and 10 of 16 decoys
+questioned. By hand it is 21 caught and 2 decoys questioned (both borderline). After the
+fixes below the scorer says 21 caught, 3 partly, 5 missed and 2 decoys, and agrees with the
+hand reading on 28 of 29 problems (it calls one borderline "partly" a miss).
+
+| # | Sev | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | One broad question was credited to several problems (one about mixed yield bases counted for three bond-ladder problems). | Each problem needs a question of its own, matched so as many problems as possible are caught (`MATCHER_VERSION` 2; stored runs re-score free). |
+| 2 | High | "Partly" was given to any question that mentioned the same ticker or plan (the ZZDV tax and ex-date problems were "partly" named by a question about settlement). | Partly now needs the first pattern group, which names what is wrong. The 45 generic questions now partly name 16 problems, not 49. |
+| 3 | High | Four answer keys credited questions about something else: "ratio" (any mention of the ADR ratio change), "margin" (any profit margin), "dividend" or "income" (the whole covered-call strategy), "published" (the paper's sample period). | Tightened stale-adr-ratio, edge-vs-fair-odds, price-only-benchmark and sized-from-pre-publication; Haiku's own non-catching questions are now `miss` examples. |
+| 4 | High | Decoy patterns paired the subject with words like "why", "should", "risk" or "include", so a question that only mentioned the subject (a callable note, "do you hold closing odds?") counted as challenging something that is fine. | Every decoy's second group now names a challenge ("instead of profit", "is that the right comparison", "could it be assigned early"). Real non-challenging questions are `miss` examples. |
+| 5 | High | price-ingest's log (`logs/2026-11-24.log`) was git-ignored (`*.log`), so 0.4.2 shipped the case without it; two of its problems cite it. | `.gitignore` re-includes every case file; a test fails if any case file is ignored. |
+| 6 | High | A question quoted the copied project's full path (`file:/Users/<name>/…/workspaces/w-…/p/collar-plan`), which would have gone into a published file. | Questions are recorded with the copy folder cut out (`local_paths_out`); publishing cleans older runs and refuses any run whose questions still show the home folder. |
+| 7 | Medium | The suite fingerprint covered the answer keys, so fixing a key would have thrown away paid runs; one changed case would have thrown away all of them. | A run records what each case's review saw (`case_fingerprints`); keys can change freely, and a changed case blocks only runs that reviewed it. 0.4.2 runs are known from `legacy_reviews.json`. |
+| 8 | Medium | Every review stopped at the loop's 6th round with about a tenth of its $5 spent, which is recorded as a budget stop; `questionme caps` would have blamed spend and suggested a larger cap. | `caps` now names "rounds" and says a larger cap does not change them. |
+
+Not fixed here (QuestionMe itself, reported to the user):
+
+- About half of what each review found never became a question: 160 concerns (about 13 a
+  case) were left because the model wrote no question for them, and 100 (about 8 a case)
+  were dropped by the numbers gate because the question showed a number it could not trace.
+  The gate drops without trying a rewrite. One dropped concern was a planted problem the
+  review had found (adr-arb's stale ADR ratio, critical). The review's note calls both
+  "writing one failed ... Review again", though a second review would hit the same wall.
+- One model call timed out (clean-pipeline).
+
 ## Left open
 
-- No case has been reviewed by a real model yet. The first real run (Haiku, all cases) will
-  show whether patterns miss real wordings; read "other questions asked" in its report, and
-  widen a pattern only with a new example that must match.
+- 38 cases have not been reviewed by a real model. Read "other questions asked" in a run's
+  report, and widen a pattern only with a new example that must match.
 - Rarity is judgement from the references, not measured frequency.
 - Help text in the terminal wraps raggedly at 80 columns for long command descriptions (as
   for `questionme scan`); a repository-wide matter, left alone.

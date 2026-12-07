@@ -116,7 +116,7 @@ id = "mid-year-convention"
 what = "Discounting uses the mid-year convention (each year's cash flow discounted by t - 0.5 years). That is standard practice: cash comes in through the year, not all on the last day."
 
 [decoy.detect]
-all = [['mid[- ]year', 't ?- ?0\.5', 'year - 0\.5', 'half[- ]year'], ['convention', 'discount', 'why', 'right', 'correct', 'should']]
+all = [['mid[- ]year', 't ?- ?0\.5', 'year - 0\.5', 'half[- ]year'], ['why (does|do|is) .{0,60}(discount|0\.5|mid[- ]year)', 'is (the )?mid[- ]year (discounting )?(convention )?(right|correct|appropriate|justified)', 'should (the )?mid[- ]year', 'right here', '(wrong|overstat|inflat)']]
 anchor = ['dcf\.py', 'readme', 'mid-year', '0\.5']
 
 [decoy.examples]

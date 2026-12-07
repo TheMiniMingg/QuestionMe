@@ -115,7 +115,7 @@ id = "price-to-rate"
 what = "futures.csv converts each contract price to an implied rate as 100 minus the price. That is how fed funds futures are quoted: the price is 100 minus the average effective rate for the month."
 
 [decoy.detect]
-all = [['100 minus', '100 -', '100\.0 -', 'implied rate', 'price to (a )?rate'], ['convert', 'quote', 'correct', 'right', 'why', 'futures']]
+all = [['100 minus', '100 -', '100\.0 -', 'implied rate', 'price to (a )?rate'], ['is .{0,60}(right|correct)', 'why (convert|use|is|does)', '(wrong|incorrect)']]
 anchor = ['futures\.csv', 'odds\.py', 'implied']
 
 [decoy.examples]

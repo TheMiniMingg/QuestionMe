@@ -115,7 +115,7 @@ id = "fx-costs"
 what = "Costs are 3 bp per rebalance on G10 pairs and 10 bp on MXN and CNH. For a monthly rebalance of liquid currency pairs those are realistic: major pairs trade at spreads of a basis point or two, and the wider figure for MXN and CNH reflects their wider spreads."
 
 [decoy.detect]
-all = [['3 ?bp', '10 ?bp', 'cost_bp', 'transaction cost', 'trading cost', 'spread'], ['realistic', 'enough', 'too low', 'underestimat', 'too (small|cheap|optimistic)', 'rebalanc']]
+all = [['3 ?bp', '10 ?bp', 'cost_bp', 'transaction cost', 'trading cost', 'spread'], ['realistic', 'enough', 'too low', 'underestimat', 'too (small|cheap|optimistic)']]
 anchor = ['cost_bp', 'carry\.py', 'readme', 'cost']
 
 [decoy.examples]
