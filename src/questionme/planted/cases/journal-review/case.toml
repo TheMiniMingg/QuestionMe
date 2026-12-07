@@ -91,7 +91,7 @@ if_missed = "The trader doubles size on the calls that did worse in every kind o
 sources = ["simpson-1951", "bickel-hammel-oconnell-1975"]
 
 [problem.detect]
-all = [['simpson', 'confound', 'within (each|trend|choppy|the same)', 'by market', 'split by', 'broken down by', 'trend (weeks|months|markets?) and choppy', 'trend vs\.? choppy', 'market (regime|label|column|condition)', 'regime', 'easy (conditions|markets?)', 'subgroup', 'like[- ]for[- ]like', 'control(ling)? for'], ['conviction', 'high[- ]conviction', '62%', '47%', '37 of 60', '28 of 60']]
+all = [['simpson', 'confound', 'within (each|trend|choppy|the same)', 'by market', 'split by', 'broken down by', 'trend (weeks|months|markets?) and choppy', 'trend vs\.? choppy', 'market (regime|label|column|condition)', 'easy (conditions|markets?)', 'subgroup', 'like[- ]for[- ]like', 'control(ling)? for'], ['conviction', 'high[- ]conviction', '62%', '47%', '37 of 60', '28 of 60']]
 anchor = ['conviction', 'journal\.csv', 'market', 'readme', 'double size', 'q4 rule']
 
 [problem.examples]
@@ -100,6 +100,7 @@ hit = [
   "Could the 62% vs 47% conviction gap be Simpson's paradox, confounded by the market column?",
 ]
 miss = [
+  "Which specific Q4 positions would be hit in a market turn? The Q4 rules (README, 'Q4 rules' items 1 and 2) double size on high-conviction calls and drop the earnings fades and gap fills, so the book would be built from the trend-labelled pullback and breakout setups seen in journal.csv (rows C001 to C009 read so far, all long and trend-labelled). Which symbols, sizes and sides would the Q4 book hold, and what is the plan if the trend reverses?",
   "Is a 3-of-7 record enough to drop earnings fades?",
   "Were reasons edited after the outcome was known?",
 ]

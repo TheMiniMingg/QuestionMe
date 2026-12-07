@@ -254,7 +254,7 @@ require new runs.
   problem in words the pattern did not expect counts as partly or missed; read "other
   questions asked" in the report before concluding a model missed something.
 - **Partly is loose.** A question can partly name a problem with everyday words: the 45
-  questions a reviewer asks of almost any project partly name 16 of the 144. So only full
+  questions a reviewer asks of almost any project partly name 15 of the 144. So only full
   catches count in the rate; partly ones are listed for reading.
 - **Small projects.** Each case is a few files. A real project is bigger and messier, so a
   catch rate here is an upper bound on attention, not a promise.

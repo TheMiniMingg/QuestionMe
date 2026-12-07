@@ -606,6 +606,18 @@ turns one off for every review. Packs of your own (for example, knowledge about 
 systems) live in your own folder or private repo and load beside these
 (`questionme packs add-folder <folder>`). See [docs/packs.md](docs/packs.md) and [docs/exams.md](docs/exams.md).
 
+## How often it finds planted problems
+
+Fifty small made-up projects (backtests, trading scripts, data pipelines, research notes,
+plans) each hide two to four real-world mistakes, 144 in all: common, uncommon and rare,
+each backed by public references. QuestionMe reviews each project blind, and a mistake
+counts as caught only when a question names it. Claude Haiku 5.5 caught **105 of 144
+(73%)**: 82% of the common and uncommon ones and 49% of the rare ones, for $20.31 for all
+fifty. It also questioned 8 of 33 things that were fine. These are
+small projects, so treat the rate as an upper bound. The signed run ships with QuestionMe,
+so nobody needs to run it again. See the [scorecard](docs/planted-scorecard.md) and
+[what each group tests and why it matters](docs/planted.md).
+
 ## Replay: would it have asked in time?
 
 Replay reviews a past moment with only the data that existed then (reads are answered as of
@@ -886,6 +898,10 @@ questionme trades disable          # 重新关闭；`questionme trades forget` �
 ### 数据和隐私
 
 你的问题、回答、快照和日志都保存在任何 git 仓库之外的数据文件夹里：macOS 上是 `~/Library/Application Support/questionme`，Linux 上是 `~/.local/share/questionme`，也可以用 `QUESTIONME_DATA_DIR` 改到别处。如果数据文件夹位于某个 git 工作区内，QuestionMe 会拒绝使用，所以私人数据永远不会出现在 git 能看到的地方。QuestionMe 只把密钥存放在系统钥匙串里，从不写进文件。`questionme export`、`import` 和 `backup` 用来导出、导入和备份数据，`questionme delete` 可以删除某个评审对象的全部记录，或者删除全部数据。
+
+### 埋入问题测试
+
+50 个虚构的小项目（回测、交易脚本、数据管道、研究笔记、计划）里共藏了 144 个真实世界常见的错误，分为常见、少见和罕见三类，每个都有公开资料作依据。QuestionMe 在不知情的情况下评审每个项目，只有当某个问题点出了这个错误才算发现。Claude Haiku 5.5 发现了 **144 个中的 105 个（73%）**：常见和少见的各发现 82%，罕见的发现 49%，五十个项目合计花费 $20.31。它也对 33 个其实没问题的地方中的 8 个提出了疑问。项目都很小，所以这个比例应视为上限。签名的运行结果随 QuestionMe 附带，不需要任何人再跑一次。见[成绩表](docs/planted-scorecard.zh-CN.md)和[每组测试什么、为什么重要](docs/planted.zh-CN.md)。
 
 ### 目前的状态
 

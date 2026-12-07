@@ -310,7 +310,7 @@ def scorecard_markdown(runs: Sequence[ShippedRun]) -> str:
             ]
         )
         + " |",
-        "|" + "---|" * (8 + len(RARITIES)),
+        "|" + "---|" * (7 + len(RARITIES)),
     ]
     for r in rows:
         cases = (

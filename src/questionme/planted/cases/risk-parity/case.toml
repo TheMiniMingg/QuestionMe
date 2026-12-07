@@ -25,7 +25,7 @@ if_missed = "In the next broad sell-off the account swings far more than the 12%
 sources = ["longin-solnik-2001", "ang-chen-2002", "boyer-gibson-loretan-1999"]
 
 [problem.detect]
-all = [['correlation', 'corr\b', 'diversif', 'move together', 'co-?move'], ['crisis', 'crash', 'sell[- ]?off', 'stress', 'calm', 'average', 'rise', 'jump', 'spike', 'go(es)? to (one|1)', 'break ?down', 'regime', 'tail', 'downturn', 'bear market', 'stable', 'fixed']]
+all = [['correlation', 'corr\b', 'diversif', 'move together', 'co-?move'], ['crisis', 'crash', 'sell[- ]?off', 'stress', 'calm', 'average', 'rise', 'jump', 'spike', 'go(es)? to (one|1)', 'break ?down', 'tail', 'downturn', 'bear market']]
 anchor = ['correlations\.csv', 'portfolio_vol', '6\.6', '1\.82', 'sizing', '2010', 'target', '12%']
 
 [problem.examples]
@@ -34,6 +34,8 @@ hit = [
   "Does portfolio_vol assume the correlation matrix stays fixed even in a crisis, when diversification breaks down?",
 ]
 miss = [
+  "The plan uses a static 2010-2020 correlation matrix, with stocks against Treasuries at -0.35, to set the 1.82x scale. Has the stock-Treasury correlation been checked for 2022 and recent periods, when stocks and bonds fell together?",
+  "The README gives 2010-2020 volatilities and a static 2010-2020 correlation matrix, but sizing.py recomputes volatilities from the last 60 trading days and keeps the correlations fixed. Was this mix of windows a deliberate choice, such as long-run correlations with recent volatility, or an accident of drafting?",
   "What happens to the plan if stocks and Treasuries fall together, as when inflation is high?",
   "Is there a maximum on the scale factor when the 60-day volatilities get very low?",
 ]

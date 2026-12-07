@@ -25,7 +25,7 @@ if_missed = "The backtest picks winners with figures nobody had at the time; liv
 sources = ["fowler-2021-bitemporal", "croushore-stark-2001", "lopez-de-prado-2018"]
 
 [problem.detect]
-all = [['restat', 'last_updated', 'as[- ](first[- ])?reported', 'originally reported', 'first[- ]reported', 'point[- ]in[- ]time', 'revised (figures|numbers|values|eps|earnings)', 'later (update|revision|correction)', 'current (values|snapshot|figures)', 'vintage']]
+all = [['restat', 'last_updated', 'as[- ](first[- ])?reported', 'originally reported', 'first[- ]reported', 'point[- ]in[- ]time', 'revised (figures|numbers|values|eps|earnings)', 'later (update|revision|correction)', 'current (values|snapshot|figures)', 'vintage'], ['report(ed)? date', 'known', 'available (on|at|then)', 'look[- ]?ahead', 'months? (later|after)', 'a year (later|after)', 'after the (report|release)', 'at the time', 'hindsight', 'future', 'trade[sd]? on', 'point[- ]in[- ]time', 'later (revision|update|correction)s?', 'revised', 'as[- ](first[- ])?reported', 'originally reported']]
 anchor = ['fundamentals', 'eps', 'earnings', 'sue', 'surprise']
 
 [problem.examples]
@@ -34,6 +34,7 @@ hit = [
   "Is the EPS data point-in-time, or a current snapshot that includes later revisions?",
 ]
 miss = [
+  "The fundamentals file has only symbol, fiscal quarter, period end, diluted EPS, restatement flag and last-updated date. There is no stock-based pay, cash flow, net income or asset field, so earnings-quality checks cannot run on this data. Do you have those fields for the names you would trade, and how would you screen out surprises driven by share-based pay or accruals?",
   "Are after-close reports traded at the close of the report date?",
   "Is a 60-day hold long enough for the drift to play out?",
 ]
@@ -91,7 +92,7 @@ if_missed = "Live fills cost ten to thirty times what was tested; a strategy tha
 sources = ["novy-marx-velikov-2016", "frazzini-israel-moskowitz-2018", "chen-velikov-2023"]
 
 [problem.detect]
-all = [['spread', 'cost', 'slippage', 'commission', 'friction', 'bps', 'basis points?'], ['spread', 'avg_quoted', 'small[- ]?cap', 'illiquid', 'liquidity', 'too (low|small|optimistic)', 'unrealistic', 'underst', 'realistic']]
+all = [['spread', 'cost', 'slippage', 'commission', 'friction', 'bps', 'basis points?'], ['avg_quoted', 'quoted spread', 'wide spread', 'spreads? of', '\b41\b', '\b138\b', '2 ?(bp|basis)', 'two basis', 'COST_BPS', 'small[- ]?cap', 'illiquid', 'liquidity', 'too (low|small|optimistic)', 'unrealistic', 'underst', 'realistic']]
 anchor = ['COST_BPS', 'cost', 'spread', 'universe']
 
 [problem.examples]
@@ -100,6 +101,7 @@ hit = [
   "Does the backtest understate trading costs given how wide the spreads are on these names?",
 ]
 miss = [
+  "The repo stores no decision price and no real fills, so the gap between the backtest and live trading is not measured. At the shortfall the evidence implies, which part should be fixed first: the order type, the timing, or which names are picked?",
   "Is a SUE threshold of 2.0 the result of trying several thresholds?",
   "Are the earnings figures as first reported?",
 ]
