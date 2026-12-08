@@ -5,6 +5,7 @@ Markdown or JSON with `--out -`, refuses a place git can see, and names question
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -52,7 +53,9 @@ def test_stdout_and_formats(qs: list[Question]) -> None:
     assert json.loads(data.output)["count"] == len(qs)
     pdf = cli("export-questions", "--format", "pdf", "--out", "-")
     assert pdf.exit_code != 0
-    assert "give --out a file name" in pdf.output
+    # Typer frames the message (colours, a box, wrapped lines) where the terminal allows it.
+    plain = " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", pdf.output).split())
+    assert "a PDF cannot be printed" in plain
     bad = cli("export-questions", "--format", "exe", "--out", "-")
     assert bad.exit_code != 0
 

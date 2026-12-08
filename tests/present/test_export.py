@@ -247,6 +247,42 @@ def test_pdf_in_chinese_embeds_a_chinese_font() -> None:
     assert "严重程度" in text
 
 
+def test_pdf_latin_words_between_chinese_lines_keep_their_font() -> None:
+    """fpdf2 lost track of the font after a line that switched to the Chinese font: the
+    next line's Latin words came out as other letters (``QuestionMe`` read "V-P12/076P")."""
+    if chinese_font() is None:
+        pytest.skip("no Chinese font installed here (every Mac has one)")
+    from datetime import UTC, datetime
+
+    from questionme.present.export_pdf import to_pdf
+
+    trade = "CRWV-P-12/07/26-11:09"
+    doc = ex.Document(
+        title="QuestionMe 问题",
+        subtitle="导出于 2026-12-08 07:12 UTC · 一个问题 · QuestionMe 0.4.2",
+        blocks=[
+            ex.Para("QuestionMe 输出。文本由模型撰写，只供阅读。", small=True, note=True),
+            ex.Para(f"你是否已在券商处下了 {trade} 这笔单？"),
+            ex.Para("Plain English after Chinese."),
+            ex.Grid(
+                header=[[ex.Cell("trade", head=True), ex.Cell("note", head=True)]],
+                rows=[
+                    [ex.Cell(trade, mark=True), ex.Cell("CRWV Jan 15 2027 put debit spread " * 4)]
+                ],
+            ),
+        ],
+        questions=[],
+        selection=ex.Selection(),
+        exported_at=datetime(2026, 12, 8, tzinfo=UTC),
+    )
+    with use_language("zh-CN"):
+        text = _pdf_text(to_pdf(doc))
+    assert "QuestionMe 输出" in text
+    assert "Plain English after Chinese." in text
+    # The table gives the id the room it needs: it is never cut across lines.
+    assert text.count(trade) == 2
+
+
 @pytest.mark.skipif(os.uname().sysname != "Darwin", reason="macOS fonts")
 def test_a_mac_has_a_chinese_font_for_pdfs() -> None:
     assert chinese_font() is not None

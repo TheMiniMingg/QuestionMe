@@ -41,6 +41,7 @@ SMALL_SIZE = 8.5
 CODE_SIZE = 7.5
 HEADING_SIZES = {1: 17, 2: 13.5, 3: 12, 4: 11, 5: 10.5, 6: 10}
 _CJK = re.compile(f"[{CJK}]")
+CELL_PADDING = 2.5  # mm: the table's padding (1 mm a side) and a little room
 _LOCK = threading.Lock()
 
 
@@ -111,6 +112,17 @@ def _new_pdf(doc: Document) -> Any:
     from fpdf import FPDF
 
     class _Pdf(FPDF):
+        def _render_styled_text_line(self, *args: Any, **kwargs: Any) -> Any:
+            try:
+                return super()._render_styled_text_line(*args, **kwargs)  # type: ignore[misc]
+            finally:
+                # fpdf2 (2.9) can set the font inside a line's own q...Q block (a line that
+                # switches to the Chinese fallback font is drawn that way) and then take it
+                # as still set after the Q. The next line in that font was then drawn in
+                # whatever font the Q brought back: Latin words in Chinese exports came out
+                # as other letters. So every line states its font again.
+                self.current_font_is_set_on_page = False
+
         def footer(self) -> None:
             self.set_y(-12)
             self.set_font("qm", size=7.5)
@@ -245,12 +257,17 @@ def _grid(pdf: Any, grid: Grid) -> None:
     rows = [*grid.header, *grid.rows]
     with pdf.table(
         width=pdf.epw,
+        col_widths=_column_widths(pdf, rows, width),
         first_row_as_headings=bool(grid.header),
         num_heading_rows=max(1, len(grid.header)),
         headings_style=head_style,
         line_height=size * 0.55,
         text_align="LEFT",
-        wrapmode=WrapMode.CHAR,
+        # Between words, as a page would (a word longer than its column is still cut);
+        # Chinese has no spaces, so a table with Chinese in it wraps anywhere.
+        wrapmode=WrapMode.CHAR
+        if any(_has_cjk(str(c.text)) for r in rows for c in r)
+        else WrapMode.WORD,
         padding=1,
         align="LEFT",
     ) as table:
@@ -264,6 +281,47 @@ def _grid(pdf: Any, grid: Grid) -> None:
             for _ in range(width - used):
                 row.cell("")
     _gap(pdf, 2)
+
+
+def _column_widths(pdf: Any, rows: list[list[Any]], columns: int) -> tuple[float, ...]:
+    """Each column's width: what its cells need (in bold, the widest way a cell is drawn),
+    so that an id or a date stays on one line and a short column (a row number) stays
+    narrow. When the columns need more than the page, the widest are narrowed to one
+    common width, but not below their longest word while that fits: notes wrap between
+    words and ids are not cut."""
+    style, size = pdf.font_style, pdf.font_size_pt
+    pdf.set_font("qm", "B", size)
+    try:
+        need = [pdf.get_string_width("000") + CELL_PADDING] * columns
+        word = list(need)
+        for r in rows:
+            at = 0
+            for c in r:
+                if c.span == 1 and at < columns:
+                    text = str(c.text)
+                    need[at] = max(need[at], pdf.get_string_width(text) + CELL_PADDING)
+                    longest = max(
+                        (pdf.get_string_width(w) for w in text.split() if not _has_cjk(w)),
+                        default=0,
+                    )
+                    word[at] = max(word[at], min(longest + CELL_PADDING, need[at]))
+                at += c.span
+    finally:
+        pdf.set_font("qm", style, size)
+    room = pdf.epw
+    if sum(need) <= room:
+        return tuple(need)
+    if sum(word) > room:
+        word = [0.0] * columns  # words alone overflow: share by need only
+
+    def widths(cap: float) -> list[float]:
+        return [max(w, min(n, cap)) for n, w in zip(need, word, strict=True)]
+
+    low, high = 0.0, max(need)
+    for _ in range(40):  # the largest common width that fits
+        mid = (low + high) / 2
+        low, high = (mid, high) if sum(widths(mid)) <= room else (low, mid)
+    return tuple(widths(low))
 
 
 def _picture(pdf: Any, png: bytes) -> None:

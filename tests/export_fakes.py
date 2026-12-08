@@ -12,9 +12,11 @@ from factories import evidence, finding, hypothesis, question, review, target
 FORMATS = ("chart", "table", "comparison", "timeline", "diagram", "worked_example", "code")
 
 
-def stored_questions(store: Store, *, formats: tuple[str, ...] = FORMATS) -> list[Question]:
+def stored_questions(
+    store: Store, *, formats: tuple[str, ...] = FORMATS, locator: str = "/tmp/fake-engine"
+) -> list[Question]:
     """One plain question and one per format, in one review of one target."""
-    t = store.targets.add(target())
+    t = store.targets.add(target(locator))
     e = store.evidence.add(evidence(t))
     h = store.hypotheses.add(hypothesis(t))
     f = store.findings.add(finding(t, h, e.id))
