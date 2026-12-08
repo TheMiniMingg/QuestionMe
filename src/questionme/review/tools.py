@@ -5,7 +5,8 @@ Components never touch a connector or the sandbox directly; they go through a
 
 * refuses any connector that exposes a write-like method (rule 4: read-only to every target);
 * charges every call to the review's :class:`~questionme.review.budget.BudgetMeter`, except a
-  repeat of a read it already made, which hands back the copy in hand (logged as reused);
+  repeat of a read it already made, which hands back the copy in hand (logged as reused),
+  and a repeat of a read that already failed, which fails at once without trying it again;
 * runs tested calculation functions and, when the sandbox can run it under OS isolation,
   short calculations the review writes itself (roadmap step 6), whose numbers are labelled
   "computed ad hoc" everywhere (:mod:`questionme.review.adhoc`);
@@ -37,8 +38,13 @@ from questionme.connectors.base import (
     ItemRef,
     write_like_methods,
 )
-from questionme.connectors.health import SourceDownError, classify_error, down_key
-from questionme.connectors.mcp_client import mcp_locator, parse_mcp_locator
+from questionme.connectors.health import (
+    AlreadyFailedError,
+    SourceDownError,
+    classify_error,
+    down_key,
+)
+from questionme.connectors.mcp_client import compact_arguments, mcp_locator, parse_mcp_locator
 from questionme.review.adhoc import EVIDENCE_PREFIXES, SOURCE_SUFFIXES
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
@@ -100,11 +106,28 @@ LOCATOR_FORMS: dict[str, tuple[str, ...]] = {
     "fedreg": ("fedreg:search?term=short+sale", "fedreg:doc/2024-12345"),
 }
 
+#: Locator schemes of records QuestionMe keeps itself: no connector reads them.
+OWN_RECORD_SCHEMES = frozenset({"decision", "trade", "trades", "trade-source", "user"})
+
 #: A Mingstreet target's name, shown in the plan prompt beside the reads it stands for.
 _MINGSTREET_NAME = (
     "mingstreet:<kind>/<key> is a target's name: fetching it reads the target's main read, "
     "and listing it gives every read it stands for"
 )
+
+
+def tool_schemas(connector: Connector) -> dict[str, dict[str, object]]:
+    """An MCP connector's allowed tools with their input schemas, once a session has listed
+    them; empty for any other connector. Looks through the guards wrapped around it."""
+    layer: object | None = connector
+    for _ in range(10):
+        if layer is None:
+            break
+        found = getattr(layer, "tool_schemas", None)
+        if isinstance(found, dict):
+            return found
+        layer = getattr(layer, "_inner", None)
+    return {}
 
 
 def locator_forms(connector_name: str) -> tuple[str, ...]:
@@ -164,6 +187,10 @@ class ToolCall(QMModel):
     reused: str | None = None
     """For a fetch or listing this review had already made: the ref of that earlier call,
     whose copy was handed back. Nothing was read again and nothing was charged."""
+    failed_before: str | None = None
+    """For a fetch or listing that already failed in this review: the ref of that failed
+    call. It was not tried again and nothing was charged (a review once asked for the same
+    unreadable record about 50 times, paying for a plan around each)."""
     asked_as: str | None = None
     """When the plan named a Mingstreet target (``mingstreet:position/AMD``) instead of a
     read: that name. ``locator`` is then the read it stands for."""
@@ -236,6 +263,9 @@ class ToolBox:
         """Locator -> the first successful fetch of it: a repeat hands back that copy."""
         self._listings: dict[str, tuple[ToolCall, list[ItemRef], int]] = {}
         """Locator -> the first successful listing of it, with the limit it was listed to."""
+        self._failed_reads: dict[tuple[ToolKind, str], ToolCall] = {}
+        """(fetch or list, locator) -> the first call that failed on it: a repeat fails at
+        once with the same error instead of being tried again."""
         self.failures: dict[str, BaseException] = {}
         """Failed reads and listings by ``tool:<call id>``: what the connector raised, so the
         source check can tell a source that is down from a locator that was wrong."""
@@ -279,6 +309,16 @@ class ToolBox:
                 description += " Locators look like: " + ", ".join(forms) + "."
             if connector.name == f"mcp:{mingstreet.SERVER_NAME}":
                 description += f" {_MINGSTREET_NAME}."
+            schemas = tool_schemas(connector)
+            if schemas:
+                description += (
+                    " Its tools and their arguments (use these names; * = required, "
+                    "[] = a list): "
+                    + "; ".join(
+                        f"{name}({compact_arguments(schemas[name])})" for name in sorted(schemas)
+                    )
+                    + "."
+                )
             specs.append(
                 ToolSpec(kind=ToolKind.FETCH, name=connector.name, description=description)
             )
@@ -342,7 +382,13 @@ class ToolBox:
         if any(c.name == f"mcp:{mingstreet.SERVER_NAME}" for c in self.connectors):
             forms.append("mingstreet:<kind>/<key> (a target's name)")
         text = "no connector can read this locator (or it is outside the allowlist)"
-        if locator.startswith(mingstreet.TARGET_SCHEME):
+        if locator.split(":", 1)[0] in OWN_RECORD_SCHEMES:
+            text = (
+                "this is a record QuestionMe keeps itself (a decision or trade it recorded), "
+                "not something a connector reads: what it says is already in this review as "
+                "the target's stated plan and facts. Read the sources it is about instead"
+            )
+        elif locator.startswith(mingstreet.TARGET_SCHEME):
             text += (
                 "; a Mingstreet target's name is mingstreet:<kind>/<key> with kind feature, "
                 "engine, top_pick, stock or position"
@@ -382,6 +428,8 @@ class ToolBox:
             self.calls.append(call)
             return ToolOutcome(call=call, items=list(items[:limit]))
         call = ToolCall(kind=ToolKind.LIST, locator=locator)
+        if (failed := self._failed_reads.get((ToolKind.LIST, key))) is not None:
+            return self._failed_again(call, failed)
         connector = self.connector_for(locator)
         if connector is not None and down_key(connector.name, locator) in self.down:
             return self._not_tried(call, connector.name)
@@ -400,6 +448,8 @@ class ToolBox:
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
                 self._failed(call, connector.name, exc)
+        if not call.ok:
+            self._failed_reads.setdefault((ToolKind.LIST, key), call)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result
@@ -410,6 +460,32 @@ class ToolBox:
         failure = classify_error(exc, connector=connector)
         if failure is not None and failure.whole_source:
             self.down.setdefault(down_key(connector, call.locator or ""), failure.reason)
+
+    def _failed_again(self, call: ToolCall, first: ToolCall) -> ToolOutcome:
+        """A read this review already tried, and that failed: it fails again at once, with
+        the first error, uncharged. Asking again cannot change the answer within one review
+        (a source that is down is already not tried again; see :meth:`_not_tried`)."""
+        call.connector = first.connector
+        call.failed_before = first.ref
+        first_error = first.error or "no result"
+        call.error = (
+            f"not tried again: this exact read already failed in this review ({first_error}). "
+            "Do not plan it again; read something else or say why it cannot be investigated"
+        )[:2000]
+        self.failures[call.ref] = AlreadyFailedError(
+            first.ref, first_error, self.failures.get(first.ref)
+        )
+        self.calls.append(call)
+        return ToolOutcome(call=call)
+
+    def failed_reads(self) -> list[tuple[str, str]]:
+        """(locator, error) for every read that failed in this review, first failure only:
+        shown to the plans, so none asks for one of them again."""
+        out: list[tuple[str, str]] = []
+        for call in self._failed_reads.values():
+            if call.locator:
+                out.append((call.locator, call.error or "no result"))
+        return out
 
     def _not_tried(self, call: ToolCall, connector: str) -> ToolOutcome:
         """A read from a source that already failed as a whole in this review: refused at
@@ -473,6 +549,8 @@ class ToolBox:
             self.calls.append(call)
             return ToolOutcome(call=call, item=item)
         call = ToolCall(kind=ToolKind.FETCH, locator=locator, asked_as=asked_as, focus=kept_focus)
+        if (failed := self._failed_reads.get((ToolKind.FETCH, _same_read(locator)))) is not None:
+            return self._failed_again(call, failed)
         connector = self.connector_for(locator)
         if connector is not None and down_key(connector.name, locator) in self.down:
             return self._not_tried(call, connector.name)
@@ -519,6 +597,8 @@ class ToolBox:
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
                 self._failed(call, connector.name, exc)
+        if not call.ok:
+            self._failed_reads.setdefault((ToolKind.FETCH, _same_read(locator)), call)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result

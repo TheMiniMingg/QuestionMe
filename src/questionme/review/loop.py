@@ -326,6 +326,8 @@ class ReviewLoop:
         """Hypotheses whose last investigation gathered nothing new: their tools are tried
         out, so a missing tool fact is no reason to send their question back again."""
         self._generation_failed = False
+        self._failing_iterations = 0
+        """Iterations in a row whose reads and calculations all failed."""
         self.report: LoopReport | None = None
         self._source_asked: list[str] = []
         """Questions the source check asked in this review."""
@@ -567,6 +569,7 @@ class ReviewLoop:
             before = engine.meter.usage()
             number = ctx.iteration_number
             started = utcnow()
+            calls_before = len(engine.toolbox.calls) if engine.toolbox else 0
             added: list[str] = []
             changed: list[str] = []
             material = False
@@ -615,12 +618,17 @@ class ReviewLoop:
                 hypotheses_added=added,
                 hypotheses_changed=changed,
                 material_change=material,
-                summary=self._iteration_summary(ctx, added, changed, exhausted),
+                summary=self._iteration_summary(ctx, added, changed, exhausted)
+                + (f"; {stuck}" if (stuck := self._stuck_on_failed_reads(calls_before)) else ""),
             )
             self.store.review_iterations.add(iteration)
             ctx.iterations.append(iteration)
             if exhausted or engine.meter.loop_exhausted:
                 return StopReason.BUDGET
+            if stuck:
+                # Another round would plan around the same failed reads and pay for the
+                # model calls again; nothing it could read would change.
+                return StopReason.NO_MATERIAL_CHANGE
             reason = engine.stop_rule.should_stop(ctx, iteration)
             if reason is not None:
                 return reason
@@ -828,6 +836,30 @@ class ReviewLoop:
                 except VersionConflictError:
                     continue
                 ctx.evidence[i] = stored
+
+    def _stuck_on_failed_reads(self, calls_before: int) -> str | None:
+        """Why the loop should stop because its tools are getting nowhere, or ``None``.
+
+        Every tool call of an iteration repeated a read that had already failed, or every
+        call failed two iterations in a row: the next iteration would plan around the same
+        failures (a postmortem once asked for the same unreadable record about 50 times).
+        Iterations that made no tool call (generation only) do not count either way."""
+        toolbox = self.engine.toolbox
+        if toolbox is None:
+            return None
+        made = toolbox.calls[calls_before:]
+        if not made:
+            return None
+        if all(c.ok is False for c in made):
+            self._failing_iterations += 1
+        else:
+            self._failing_iterations = 0
+            return None
+        if all(c.failed_before for c in made):
+            return "stopped: every read it planned had already failed"
+        if self._failing_iterations >= 2:
+            return "stopped: every read failed two iterations in a row"
+        return None
 
     def _iteration_summary(
         self, ctx: ReviewContext, added: list[str], changed: list[str], exhausted: bool

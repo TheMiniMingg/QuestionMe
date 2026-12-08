@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -56,8 +56,13 @@ NO_ORDER_LIMITS = {
     "WEBULL_MAX_ORDER_NOTIONAL_JPY": "0",
 }
 WINDOW = timedelta(days=7)
-PAGE = 100
-MIN_WINDOW = timedelta(days=1)
+#: Pages of order history read for one window at most (Webull pages with a cursor).
+MAX_PAGES = 50
+#: How Webull's server words a failed call (its tools answer errors as text, not as errors).
+_ERROR = re.compile(
+    r"^(Validation|Parameter|Server|Internal) error\b|^Error\b", re.IGNORECASE | re.MULTILINE
+)
+_NEXT_PAGE = re.compile(r"(?m)^Next pagination_key:\s*(\S{1,2048})\s*$")
 
 _FILLED = {"FILLED", "PARTIAL_FILLED", "PARTIALLY_FILLED", "PARTIAL_FILL"}
 _INTENTS = {
@@ -247,6 +252,20 @@ def parse_orders(text: str) -> list[dict[str, Any]]:
     return orders
 
 
+def next_page_key(text: str) -> str | None:
+    """The cursor for the next page of a ``get_order_history`` answer, if it has one."""
+    found = _NEXT_PAGE.findall(text)
+    return found[-1] if found else None
+
+
+def utc_stamp(moment: datetime) -> str:
+    """``moment`` as Webull's servers take it: an ISO 8601 UTC time ending in ``Z``, to
+    the second (a time without a zone is taken as UTC)."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def parse_account_ids(text: str) -> list[str]:
     return re.findall(r"(?m)^\s*\d+\.\s+ID:\s+(\S+)", text)
 
@@ -407,55 +426,74 @@ class WebullMcpAdapter:
     async def _history(
         self, reader: Any, account: str, start: datetime, end: datetime
     ) -> list[dict[str, Any]]:
-        text = await self._call(
-            reader,
-            "get_order_history",
-            account_id=account,
-            start=start.date().isoformat(),
-            end=end.date().isoformat(),
-            limit=PAGE,
+        """Every order placed from ``start`` to ``end``, following Webull's page cursor.
+
+        Webull's server (1.2.x) takes ``start_time`` and ``end_time`` as UTC timestamps and
+        pages with an opaque ``pagination_key``. QuestionMe sent the older ``start``, ``end``
+        and ``limit``, which it refuses (found in the first live trial, 2026-12-08)."""
+        orders: list[dict[str, Any]] = []
+        key: str | None = None
+        seen: set[str] = set()
+        for _ in range(MAX_PAGES):
+            arguments: dict[str, Any] = {
+                "account_id": account,
+                "start_time": utc_stamp(start),
+                "end_time": utc_stamp(end),
+            }
+            if key:
+                arguments["pagination_key"] = key
+            text = await self._call(reader, "get_order_history", **arguments)
+            if "[Order Entry" not in text:
+                if not text.strip().endswith("No data available.") and _ERROR.search(text[:600]):
+                    raise AdapterError(f"Webull answered: {' '.join(text.split())[:200]}")
+                return orders
+            orders.extend(parse_orders(text))
+            key = next_page_key(text)
+            if key is None or key in seen:
+                return orders
+            seen.add(key)
+        self._warnings.append(
+            f"Webull had more than {MAX_PAGES} pages of orders from {utc_stamp(start)} to "
+            f"{utc_stamp(end)}; later orders in that range may be missing"
         )
-        if text.strip().endswith("No data available.") or "[Order Entry" not in text:
-            if "error" in text.lower()[:400] and "[Order Entry" not in text:
-                raise AdapterError(f"Webull answered: {' '.join(text.split())[:200]}")
-            return []
-        orders = parse_orders(text)
-        entries = len(re.findall(r"^\[Order Entry \d+\]", text, flags=re.MULTILINE))
-        if entries >= PAGE:
-            if end - start >= MIN_WINDOW:
-                mid = start + (end - start) / 2
-                first = await self._history(reader, account, start, mid)
-                second = await self._history(reader, account, mid + timedelta(days=1), end)
-                return first + second
-            self._warnings.append(
-                f"Webull returned {PAGE} orders for {start.date().isoformat()}, its most per "
-                "request; later orders that day may be missing"
-            )
         return orders
 
     async def fetch(self, since: datetime, until: datetime) -> ImportResult:
         out = FillBuilder(self.importer, name=None, data=None, options=self._options, kind="mcp")
+        # Raised after the session closes: the session wraps whatever escapes it as a server
+        # failure, which hid what Webull answered.
+        failed: AdapterError | None = None
         try:
             async with self._connector.session() as reader:
-                accounts = self._accounts
-                if not accounts:
-                    accounts = parse_account_ids(await self._call(reader, "get_account_list"))
-                if not accounts:
-                    raise AdapterError("the Webull key can see no accounts")
-                for account in accounts:
-                    start = since
-                    while start <= until:
-                        end = min(start + WINDOW, until)
-                        orders = await self._history(reader, account, start, end)
-                        add_orders(out, orders, self._options, account)
-                        start = end + timedelta(days=1)
+                try:
+                    await self._read(reader, out, since, until)
+                except AdapterError as exc:
+                    failed = exc
         except AdapterError:
             raise
         except Exception as exc:
             raise AdapterError(f"Webull's MCP server could not be read: {str(exc)[:300]}") from None
+        if failed is not None:
+            raise failed
         result = out.done()
         result.warnings.extend(self._warnings)
         return result
+
+    async def _read(self, reader: Any, out: FillBuilder, since: datetime, until: datetime) -> None:
+        accounts = self._accounts
+        if not accounts:
+            accounts = parse_account_ids(await self._call(reader, "get_account_list"))
+        if not accounts:
+            raise AdapterError("the Webull key can see no accounts")
+        for account in accounts:
+            start = since
+            while start <= until:
+                end = min(start + WINDOW, until)
+                orders = await self._history(reader, account, start, end)
+                add_orders(out, orders, self._options, account)
+                # Webull's range includes both ends: the next one starts a second later, so
+                # an order at the boundary is not read twice.
+                start = end + timedelta(seconds=1)
 
 
 TOKEN_FOLDER = "webull-token"  # noqa: S105 - a folder name
@@ -483,9 +521,11 @@ def token_dir(
 __all__ = [
     "WebullMcpAdapter",
     "add_orders",
+    "next_page_key",
     "parse_account_ids",
     "parse_orders",
     "server_config",
     "signin_command",
     "token_dir",
+    "utc_stamp",
 ]

@@ -57,7 +57,17 @@ class Outcome:
     """Source facts shown in the postmortem (entry, exit, reason...)."""
     related_locators: list[str] = field(default_factory=list)
     """Targets whose earlier questions may have named the problem."""
+    reads: list[str] | None = None
+    """What the postmortem review reads (locators or Mingstreet target names). The decision
+    it reviews is a record QuestionMe keeps itself, which no connector reads. ``None``: the
+    related stocks (``mingstreet:stock/<symbol>``). A closed Top Pick's own name is left
+    out by default: a closed pick is no longer on the current list."""
     source: str = "mingstreet"
+
+    def review_reads(self) -> list[str]:
+        if self.reads is not None:
+            return list(self.reads)
+        return [loc for loc in self.related_locators if loc.startswith("mingstreet:stock/")]
 
 
 @dataclass
@@ -126,7 +136,11 @@ def handle(
         ctx.store,
         decision_target.locator,
         kind=decision_target.kind,
-        attributes={"schedule_group": "postmortem", "outcome_key": outcome.key},
+        attributes={
+            "schedule_group": "postmortem",
+            "outcome_key": outcome.key,
+            "reads": outcome.review_reads(),
+        },
     )
     ctx.decision_ids.append(decision.id)
     related = _related_targets(ctx, outcome.related_locators)

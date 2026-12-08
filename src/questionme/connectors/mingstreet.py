@@ -167,10 +167,36 @@ def _call(tool: str, **arguments: object) -> str:
     return mcp_locator(SERVER_NAME, tool, dict(arguments) or None)
 
 
+#: Pages Mingstreet reads with a tool of their own rather than ``get_feature`` (their
+#: ``read_with`` in ``list_features``), where that tool needs no argument. ``get_feature``
+#: answers these with an error: the data-health review of 2026-12-08 read
+#: ``update-checker`` that way and saw nothing.
+FEATURE_READ_TOOLS: dict[str, str] = {
+    "update-checker": "get_data_health",
+    "picks": "get_top_picks",
+    "open-picks": "get_track_record",
+    "track": "get_track_record",
+    "my-trades": "get_book_exposure",
+    "owner-settings": "get_site_settings",
+    "running-costs": "get_running_costs",
+    "prediction-markets": "get_prediction_markets",
+    "ai-disruption": "get_ai_launches",
+    "tickers": "get_stock_grades",
+}
+
+
+def _feature_read(feature_id: str) -> str:
+    """The read that answers a page: its own tool where it has one, else ``get_feature``."""
+    tool = FEATURE_READ_TOOLS.get(feature_id)
+    return _call(tool) if tool else _call("get_feature", feature_id=feature_id)
+
+
 def _base_plan(target: MingstreetTarget) -> list[str]:
     health = _call("get_data_health", problems_only=True)
     if target.kind == "feature":
-        return [_call("get_feature", feature_id=target.key), health]
+        main = _feature_read(target.key)
+        # The data-health page is read whole; its problems-only view would repeat it.
+        return [main] if main.startswith(_call("get_data_health")) else [main, health]
     if target.kind == "engine":
         return [_call("get_feature", feature_id="engines", path="compare"), health]
     if target.kind == "top_pick":
@@ -206,7 +232,7 @@ def target_read(target: MingstreetTarget) -> str:
     describes it. A review's plan may name the target instead of one of its reads; no
     connector reads a name, so this is read in its place."""
     if target.kind == "feature":
-        return _call("get_feature", feature_id=target.key)
+        return _feature_read(target.key)
     if target.kind == "engine":
         return _call("get_feature", feature_id="engines", path="compare")
     if target.kind == "top_pick":
@@ -230,6 +256,17 @@ def read_plan(locator: str) -> list[str]:
     return _base_plan(target)
 
 
+def left_the_list(error: BaseException) -> bool:
+    """Whether ``error`` is Mingstreet saying a symbol is not on the current Top Picks list
+    (its ``NOT_FOUND`` answer to ``get_top_picks`` with a ``symbol``)."""
+    from questionme.connectors.health import AlreadyFailedError
+    from questionme.connectors.mcp_client import McpToolError
+
+    if isinstance(error, AlreadyFailedError) and error.first is not None:
+        error = error.first
+    return isinstance(error, McpToolError) and error.code == "NOT_FOUND"
+
+
 @dataclass
 class ReadPlan:
     """Locators to snapshot, plus items already read while making the plan."""
@@ -238,6 +275,40 @@ class ReadPlan:
     prefetched: list[FetchedItem] = field(default_factory=list)
     note: str | None = None
     """Why the plan is smaller than usual, when a lookup could not be made."""
+    gone: list[str] = field(default_factory=list)
+    """Reads that failed because the target itself has moved on (a Top Pick traded or
+    dropped since it was picked is no longer on the current list): a fact about the
+    target, never a source that could not be read."""
+    gone_note: str | None = None
+    """What moved on, for the review to know (English, written by QuestionMe)."""
+
+
+async def _top_pick_plan(
+    target: MingstreetTarget, plan: list[str], fetch: Callable[[str], Awaitable[FetchedItem]]
+) -> ReadPlan:
+    """Read the pick first. A pick traded, closed or dropped since it was picked is no
+    longer on the current list (Mingstreet answers ``NOT_FOUND``): the review then reads
+    the rest of the plan, the track record that holds its trade included, and is told
+    the pick moved on. The trial of 2026-12-08 raised two such picks (QQQ and CRWV) as
+    sources it could not read."""
+    pick = plan[0]
+    try:
+        item = await fetch(pick)
+    except AccessDeniedError:
+        raise
+    except ConnectorError as exc:
+        if left_the_list(exc):
+            return ReadPlan(
+                plan[1:],
+                gone=[pick],
+                gone_note=(
+                    f"Mingstreet says {target.key} is not on the current Top Picks list: it "
+                    "was traded, closed or dropped since it was picked. An open or closed "
+                    "trade on it is in the track record."
+                ),
+            )
+        return ReadPlan(plan)  # the failure is examined with the target's other reads
+    return ReadPlan(plan, prefetched=[item])
 
 
 async def resolve_read_plan(
@@ -255,6 +326,8 @@ async def resolve_read_plan(
     """
     target = parse_target(locator)
     plan = _base_plan(target)
+    if target.kind == "top_pick":
+        return await _top_pick_plan(target, plan, fetch)
     if target.kind != "engine":
         return ReadPlan(plan)
     try:

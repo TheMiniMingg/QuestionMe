@@ -18,7 +18,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from questionme.connectors.base import ConnectorError
-from questionme.connectors.mingstreet import TARGET_SCHEME
+from questionme.connectors.mcp_client import mcp_locator
+from questionme.connectors.mingstreet import SERVER_NAME, TARGET_SCHEME
 from questionme.i18n import N_, item_sep, labelled, list_sep, tr
 from questionme.review.service import record_decision, resolve_target
 from questionme.review.untrusted import clean
@@ -53,6 +54,8 @@ MAX_POSITION_REVIEWS = 3
 NEWS_WINDOW = timedelta(days=2)
 #: Owner Lab test states that are already read (nothing is coming due).
 READ_STATES = ("pass", "fail", "inconclusive")
+#: The Top Picks track record, where a closed pick's trade is kept.
+TRACK_RECORD_READ = mcp_locator(SERVER_NAME, "get_track_record", {"recent_closed": 25})
 
 
 def parse_time(value: Any) -> datetime | None:
@@ -237,6 +240,9 @@ async def _sweep_trades(
                 N_("closed"): trade.get("exit_date"),
             },
             related_locators=[f"{TARGET_SCHEME}top_pick/{sym}", f"{TARGET_SCHEME}stock/{sym}"],
+            # The pick has closed, so it is off the current list: read the stock and the
+            # track record that holds the closed trade instead.
+            reads=[f"{TARGET_SCHEME}stock/{sym}", TRACK_RECORD_READ],
         )
         done = postmortem.handle(
             ctx,

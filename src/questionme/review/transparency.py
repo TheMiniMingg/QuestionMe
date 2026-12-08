@@ -73,6 +73,7 @@ def _call_row(call: dict[str, Any]) -> dict[str, Any]:
         "ms": call.get("duration_ms"),
         "code": clean(str(call["code"]), 4000) if call.get("code") else None,
         "reused": bool(call.get("reused")),
+        "failed_before": bool(call.get("failed_before")),
         "asked_as": clean(str(call["asked_as"]), 1000) if call.get("asked_as") else None,
     }
 
@@ -185,6 +186,15 @@ def log_lines(log: dict[str, Any]) -> list[str]:
             or tr("none"),
         )
     )
+    repeats = [c for c in calls if c.get("failed_before")]
+    if repeats:
+        out.append(
+            tr(
+                "{count} of them asked again for a read that had already failed: it was not "
+                "tried again, at no cost.",
+                count=len(repeats),
+            )
+        )
     if reused:
         out.append(
             tr(
@@ -202,6 +212,8 @@ def log_lines(log: dict[str, Any]) -> list[str]:
             line += " " + tr("(asked for {name})", name=_cut(c["asked_as"]))
         if c.get("reused"):
             line += " " + tr("(already read; copy reused)")
+        elif c.get("failed_before"):
+            line += " " + tr("(failed earlier; not tried again)")
         elif c.get("ms") is not None:
             line += f" ({c['ms']} ms)"
         if c.get("error"):

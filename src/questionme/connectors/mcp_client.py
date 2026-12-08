@@ -225,6 +225,24 @@ class McpToolError(ConnectorError):
         self.detail = detail[:2000]
         super().__init__(f"MCP tool call {locator} returned an error (server text, untrusted)")
 
+    @property
+    def code(self) -> str | None:
+        """The error's code when the server sent a JSON error with one, such as Mingstreet's
+        ``{"error": {"code": "NOT_FOUND", ...}}``; only a short upper-case word is taken.
+        Untrusted like the rest of the detail: use it only to choose between QuestionMe's
+        own readings of a failure, never to show or to act on."""
+        try:
+            data = json.loads(self.detail)
+        except ValueError:
+            return None
+        found = data.get("error") if isinstance(data, dict) else None
+        code = found.get("code") if isinstance(found, dict) else None
+        if code is None and isinstance(data, dict):
+            code = data.get("code")
+        if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,39}", code):
+            return code
+        return None
+
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[ClientSession]]
 
@@ -249,6 +267,9 @@ class McpConnector:
         self._oauth = oauth
         self._factory = session_factory or self._default_session
         self._allowed = frozenset(t for t in config.allowed_tools if not write_like_tool(t))
+        self.tool_schemas: dict[str, dict[str, Any]] = {}
+        """The input schema of each allowed tool, as the server last listed it (filled by the
+        first session): shown to a review's plans so they use the real argument names."""
 
     @property
     def name(self) -> str:
@@ -405,6 +426,11 @@ class McpReader:
                 if not cursor:
                     break
             self._tools = found
+            self._c.tool_schemas = {
+                name: dict(tool.inputSchema)
+                for name, tool in found.items()
+                if name in self._c.allowed_tools and isinstance(tool.inputSchema, dict)
+            }
         return self._tools
 
     async def _check_tool(self, name: str) -> types.Tool:
@@ -444,12 +470,16 @@ class McpReader:
         loc = self._c.parse(locator)
         if loc.tool is None:
             return await self._catalogue(loc)
-        await self._check_tool(loc.tool)
+        name = loc.tool
+        tool = await self._check_tool(name)
         cfg = self._c.config
+        arguments = fit_arguments(name, tool.inputSchema, loc.arguments or {})
+        if arguments != (loc.arguments or {}):
+            loc = McpLocator(loc.server, name, arguments or None)
         canonical = loc.render()
         result = await self._session.call_tool(
-            loc.tool,
-            loc.arguments or {},
+            name,
+            arguments,
             read_timeout_seconds=timedelta(seconds=cfg.timeout_seconds),
         )
         texts = [c.text for c in result.content if isinstance(c, types.TextContent)]
@@ -508,6 +538,119 @@ class McpReader:
             media_type="application/json",
             data=rows,
         )
+
+
+#: Argument names a plan often writes for one another: each may stand for the others when
+#: a tool takes exactly one of them (a review asked Mingstreet's ``get_stock``, which takes
+#: ``ticker``, for ``symbol``). A plural takes a single value as a list of one.
+ARGUMENT_ALIASES: dict[str, tuple[str, ...]] = {
+    "symbol": ("ticker", "symbols", "tickers"),
+    "ticker": ("symbol", "tickers", "symbols"),
+    "symbols": ("tickers", "symbol", "ticker"),
+    "tickers": ("symbols", "ticker", "symbol"),
+}
+
+
+def _kinds(spec: Any) -> set[str]:
+    """The JSON types an argument's schema allows (``Optional[list]`` is array and null)."""
+    if not isinstance(spec, dict):
+        return set()
+    found: set[str] = set()
+    kind = spec.get("type")
+    if isinstance(kind, str):
+        found.add(kind)
+    elif isinstance(kind, list):
+        found.update(k for k in kind if isinstance(k, str))
+    for key in ("anyOf", "oneOf"):
+        for sub in spec.get(key) or []:
+            found |= _kinds(sub)
+    return found
+
+
+def fit_arguments(tool: str, schema: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    """``arguments`` checked against the tool's input schema before anything is sent.
+
+    A name the tool does not take is replaced by an alias it does take (``symbol`` for
+    ``ticker``; the first in :data:`ARGUMENT_ALIASES` order) that is not given already. Any
+    other unknown name (unless the schema allows names it does not list), or a
+    required argument left out, is refused here with the tool's real arguments listed, so
+    the next plan can put it right without a round trip to the server. A tool whose schema
+    lists no properties is sent what it was given."""
+    if not isinstance(schema, dict):
+        return arguments
+    props = schema.get("properties")
+    if not isinstance(props, dict) or not props:
+        return arguments
+    fitted: dict[str, Any] = {}
+    unknown: list[str] = []
+    for name, value in arguments.items():
+        if name in props:
+            fitted[name] = value
+            continue
+        fits = [
+            a
+            for a in ARGUMENT_ALIASES.get(name, ())
+            if a in props and a not in arguments and a not in fitted
+        ]
+        if fits:
+            alias = fits[0]
+            kinds = _kinds(props[alias])
+            if "array" in kinds and not isinstance(value, list):
+                value = [value]
+            elif "array" not in kinds and isinstance(value, list):
+                if len(value) != 1:
+                    unknown.append(name)
+                    continue
+                value = value[0]
+            fitted[alias] = value
+            continue
+        extra = schema.get("additionalProperties")
+        if extra is True or isinstance(extra, dict):
+            fitted[name] = value  # the tool takes names it does not list
+            continue
+        unknown.append(name)
+    required = schema.get("required")
+    missing = [r for r in (required if isinstance(required, list) else []) if r not in fitted]
+    if unknown or missing:
+        problems = []
+        if unknown:
+            problems.append("no argument named " + ", ".join(sorted(unknown)))
+        if missing:
+            problems.append("missing required " + ", ".join(sorted(map(str, missing))))
+        raise ConnectorError(
+            f"bad argument for {tool}: {'; '.join(problems)}. It takes: "
+            + describe_arguments(schema)
+        )
+    return fitted
+
+
+def describe_arguments(schema: Any, limit: int = 600) -> str:
+    """A tool's arguments in one short line, such as ``ticker* (string), sections (array)``
+    (``*`` marks a required one)."""
+    if not isinstance(schema, dict) or not isinstance(schema.get("properties"), dict):
+        return "no arguments"
+    required = schema.get("required") if isinstance(schema.get("required"), list) else []
+    parts: list[str] = []
+    for name, spec in schema["properties"].items():
+        kind: str | None = "|".join(sorted(_kinds(spec) - {"null"})) or None
+        if isinstance(spec, dict) and isinstance(spec.get("enum"), list):
+            kind = "|".join(str(v) for v in spec["enum"][:8])
+        parts.append(f"{name}{'*' if name in required else ''}" + (f" ({kind})" if kind else ""))
+    text = ", ".join(parts) or "no arguments"
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def compact_arguments(schema: Any) -> str:
+    """A tool's argument names in a few characters, such as ``ticker*, sections[]``: ``*``
+    marks a required one, ``[]`` a list. For the tool list a plan is shown."""
+    if not isinstance(schema, dict) or not isinstance(schema.get("properties"), dict):
+        return ""
+    required = schema.get("required") if isinstance(schema.get("required"), list) else []
+    parts = []
+    for name, spec in schema["properties"].items():
+        listed = "array" in _kinds(spec)
+        parts.append(f"{name}{'*' if name in required else ''}{'[]' if listed else ''}")
+    return ", ".join(parts)
 
 
 def _failure(server: str, exc: BaseException) -> str:

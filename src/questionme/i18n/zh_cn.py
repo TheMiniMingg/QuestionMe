@@ -2570,6 +2570,9 @@ MESSAGES: dict[str, str] = {
     "no cost.": "其中 {count} 次是再次请求已读过的内容：直接用了手头的副本，没有花费。",
     "(asked for {name})": "（请求的是 {name}）",
     "(already read; copy reused)": "（已读过；沿用副本）",
+    "(failed earlier; not tried again)": "（之前已失败；没有再试）",
+    "{count} of them asked again for a read that had already failed: it was not tried again, "
+    "at no cost.": "其中 {count} 次是再次请求已失败过的读取：没有再试，没有花费。",
     "Why each question was kept, reworked or dropped:": "每个问题被保留、修改或舍弃的原因：",
     "Held back by the attention budget ({count}):": "因注意力预算而暂缓的问题（{count} 个）：",
     "Could not be answered by any tool:": "没有工具能回答：",
