@@ -6,11 +6,14 @@ import WebKit
 /// `QuestionMe --readme-pictures <pages.json> <folder>`: the pictures of the window in the
 /// README and docs/mac-app.md, taken from the real window (its toolbar with the back and
 /// forward arrows, the sidebar) at the size it opens at, in English and Chinese:
-/// `window-questions`, `window-watching` and `window-settings` (`-zh` for Chinese).
+/// `window-questions`, `window-watching`, `window-settings`, `window-help` and
+/// `window-source-check` (`-zh` for Chinese).
 ///
 /// Questions shows a sample page: `macos/scripts/sample_page.py` serves one per language
 /// (the bundled examples' questions, as the README words them) and `pages.json` gives their
-/// login links and the question to open, `{"en": {"url": ..., "question": ...}, "zh-CN": ...}`.
+/// login links and the questions to open, `{"en": {"url": ..., "question": ..., "source":
+/// ...}, "zh-CN": ...}`: `question` for `window-questions`, `source` (the source check's
+/// question, listed first) for `window-source-check`.
 /// The rest is the sample Mac `--snapshots` draws. Fails when a page is missing or a window
 /// has a part out of reach (the same check as `--window-pictures`).
 @MainActor
@@ -18,6 +21,9 @@ enum ReadmePictures {
     struct Page: Decodable {
         let url: String
         let question: String
+        let source: String?
+        /// How many open questions the page lists: the sidebar's count shows the same.
+        let open: Int?
     }
 
     static let size = CGSize(width: 1180, height: 820)
@@ -42,7 +48,11 @@ enum ReadmePictures {
             let live = await Snapshots.LiveCatalog.read(lang: lang)
             for section in AppModel.Section.allCases {
                 let name = "window-\(section.rawValue)" + (lang == .en ? "" : "-zh")
-                let model = AppModel(facts: facts, demo: Snapshots.state(.running), lang: lang, catalog: live.catalog)
+                let shown = section == .questions ? pages[lang.rawValue]?.open : nil
+                let model = AppModel(
+                    facts: facts, demo: Snapshots.state(.running, openQuestions: shown ?? 3),
+                    lang: lang, catalog: live.catalog
+                )
                 model.thresholds = live.thresholds
                 model.section = section
                 var ready: ((NSWindow) async -> String?)?
@@ -58,6 +68,24 @@ enum ReadmePictures {
                 let found = await WindowPictures.draw(
                     model, size: size, dark: false, name: name, to: folder,
                     keepSize: true, ready: ready
+                )
+                print("readme pictures: \(name): " + (found.isEmpty ? "ok" : "PROBLEMS"))
+                for problem in found { print("  - \(problem)") }
+                ok = ok && found.isEmpty
+            }
+            // The source check's question, picked: what a read that failed looks like.
+            if let page = pages[lang.rawValue], let source = page.source, let url = URL(string: page.url) {
+                let name = "window-source-check" + (lang == .en ? "" : "-zh")
+                let model = AppModel(
+                    facts: facts, demo: Snapshots.state(.running, openQuestions: page.open ?? 3),
+                    lang: lang, catalog: live.catalog
+                )
+                model.thresholds = live.thresholds
+                model.section = .questions
+                model.page.use(url, showing: "/?q=\(source)")
+                let found = await WindowPictures.draw(
+                    model, size: size, dark: false, name: name, to: folder,
+                    keepSize: true, ready: { window in await loaded(in: window, question: source) }
                 )
                 print("readme pictures: \(name): " + (found.isEmpty ? "ok" : "PROBLEMS"))
                 for problem in found { print("  - \(problem)") }

@@ -2,16 +2,21 @@
 
     uv run python macos/scripts/sample_page.py <en|zh-CN> <folder> <page.json>
 
-Copies the three bundled example projects into <folder>, stores a finished review of each
-with the question the README shows for it (its wording, in English or Chinese), starts the
-page on this computer and writes its login link and the id of the question to open into
-<page.json>. It then serves until stopped. CI runs it for `QuestionMe --readme-pictures`
-(docs/mac-app.md, "Building it yourself"); the data folder is a new temporary one,
-never yours.
+Copies the three bundled example projects into <folder>, stores finished reviews of them
+with questions the README shows (their wording, in English or Chinese): the source check's
+question about a read that failed (asked first, with no model), the backtest's look-ahead,
+the journal's overrides, the thesis's margin claim with its chart, and the thesis's
+position with a chart computed ad hoc. It starts the page on this computer and writes its
+login link, the ids of the questions to open (`question`: the position's, `source`: the
+source check's) and how many it lists (`open`) into <page.json>. It then serves until
+stopped. CI runs it for `QuestionMe --readme-pictures` (docs/mac-app.md, "Building it
+yourself"); the data folder is a new temporary one, never yours.
 
 The numbers in the questions are the README's, which tests/examples checks against the
-example files; the ones shown as figures and in the chart are computed here, from the
-files themselves, by QuestionMe's tested calculations.
+example files; the ones shown as figures and in the charts are computed here, from the
+files themselves: by QuestionMe's tested calculations, or, for the position's chart, by
+code of the kind a review writes when no tested calculation fits, run by the same
+executor and labelled "computed ad hoc" as a review labels it.
 """
 
 from __future__ import annotations
@@ -33,9 +38,13 @@ os.environ["QUESTIONME_NO_KEYRING"] = "1"
 from questionme.calc import registry  # noqa: E402
 from questionme.config.display import load_display, save_display  # noqa: E402
 from questionme.connectors.base import FetchedItem  # noqa: E402
+from questionme.i18n import N_  # noqa: E402
 from questionme.interfaces.web import make_server  # noqa: E402
 from questionme.present import PresentationOut, build_presentation  # noqa: E402
 from questionme.present.data import DataSources  # noqa: E402
+from questionme.review import sources as source_check  # noqa: E402
+from questionme.review.adhoc import EVIDENCE_PREFIXES, figure_suffix  # noqa: E402
+from questionme.sandbox import model_code  # noqa: E402
 from questionme.sandbox.base import CalcResult, CodeOrigin  # noqa: E402
 from questionme.schemas import (  # noqa: E402
     Actor,
@@ -48,9 +57,11 @@ from questionme.schemas import (  # noqa: E402
     HypothesisKind,
     HypothesisStatus,
     Question,
+    QuestionStatus,
     Review,
     ReviewStatus,
     Severity,
+    SourceIssue,
     SourceKind,
     SourceRef,
     StopReason,
@@ -411,7 +422,7 @@ def journal(store: Store) -> Question:
     )
 
 
-def thesis(store: Store) -> Question:
+def thesis(store: Store) -> tuple[Question, Target]:
     root = copy_example("thesis")
     numbers, text = root / "financials.csv", root / "thesis.md"
     rows = list(csv.DictReader(numbers.open()))
@@ -491,7 +502,7 @@ def thesis(store: Store) -> Question:
         raise SystemExit("the chart could not be drawn")
     line = line_of(text, "Margins keep expanding")
     before, after = margins[fell - 1], margins[fell]
-    return finish(
+    asked = finish(
         store,
         target,
         timedelta(minutes=40),
@@ -544,17 +555,328 @@ def thesis(store: Store) -> Question:
         evidence_ids=[e.id for e in found],
         summary="The margin claim is contradicted by the thesis's own financials.csv.",
     )
+    return asked, target
+
+
+#: Code of the kind a review writes when no tested calculation fits (here: what the plan's
+#: two positions, held from the first close, would have done to the account). It runs in
+#: the same executor as a review's own code, and its numbers are labelled "computed ad hoc".
+POSITION_CODE = """
+def compute(inputs):
+    \"\"\"The plan's 12% ZZQM and 4% ZZQS, held from the first close: what each would have
+    done to the account, in percent of it, week by week.\"\"\"
+    dates, zzqm, zzqs = inputs["dates"], inputs["zzqm"], inputs["zzqs"]
+    w_long, w_hedge = inputs["long_weight"], inputs["hedge_weight"]
+    days = []
+    for d, m, s in zip(dates, zzqm, zzqs):
+        position = w_long * (m / zzqm[0] - 1) * 100
+        hedge = w_hedge * (s / zzqs[0] - 1) * 100
+        days.append({"date": d, "position": position, "hedge": hedge, "net": position + hedge})
+    worst = min(range(len(days)), key=lambda i: days[i]["position"])
+    weekly = [days[i] for i in range(0, len(days), 5)]
+    if weekly[-1]["date"] != days[-1]["date"]:
+        weekly.append(days[-1])
+    w = days[worst]
+    return {
+        "weeks": [{k: (v if k == "date" else round(v, 2)) for k, v in r.items()} for r in weekly],
+        "worst_date": w["date"],
+        "position_pct_of_account": round(w["position"], 2),
+        "hedge_pct_of_account": round(w["hedge"], 2),
+        "net_pct_of_account": round(w["net"], 2),
+        "share_of_loss_hedged": round(-w["hedge"] / w["position"], 3),
+    }
+"""
+
+
+def ad_hoc(code: str, inputs: dict[str, Any]) -> CalcResult:
+    check = model_code.check_code(code)
+    if not check.ok:
+        raise SystemExit(f"the sample's code is refused: {check.error}")
+    return CalcResult(
+        function=model_code.function_name(code),
+        origin=CodeOrigin.MODEL_WRITTEN,
+        inputs=inputs,
+        outputs=model_code.execute(code, inputs),
+        ok=True,
+        sandboxed=True,
+    )
+
+
+def position(store: Store, target: Target) -> Question:
+    """The plan's position with no stop: its worst fall (tested) and what it and the hedge
+    would have done to the account (computed ad hoc), with a chart of the second."""
+    rows = list(csv.DictReader((FOLDER / "thesis" / "market" / "daily_closes.csv").open()))
+    zzqm = [float(r["ZZQM"]) for r in rows]
+    drawdown = tested("risk.drawdown", values=zzqm, kind="equity")
+    fell = abs(float((drawdown.outputs or {})["max_drawdown"]))
+    code = ad_hoc(
+        POSITION_CODE,
+        {
+            "dates": [r["date"] for r in rows],
+            "zzqm": zzqm,
+            "zzqs": [float(r["ZZQS"]) for r in rows],
+            "long_weight": 0.12,
+            "hedge_weight": 0.04,
+        },
+    )
+    out = code.outputs or {}
+    plan = FOLDER / "thesis" / "thesis.md"
+    plan_ref = "tool:0193c4e9"
+    read = evidence(
+        store,
+        target,
+        [
+            (
+                words(
+                    "Read thesis.md and market/daily_closes.csv",
+                    "读取了 thesis.md 和 market/daily_closes.csv",
+                ),
+                VerificationMethod.TOOL,
+                plan_ref,
+            )
+        ],
+    )
+    found = [
+        *read,
+        store.evidence.add(
+            Evidence(
+                id=Evidence.make_id(),
+                target_id=target.id,
+                summary=words(
+                    "Calculation risk.drawdown (sandboxed) for: ZZQM's worst fall from a peak "
+                    "in market/daily_closes.csv.",
+                    "运行了经过测试的计算 risk.drawdown：market/daily_closes.csv 中 ZZQM "
+                    "从高点的最大跌幅。",
+                ),
+                status=EvidenceStatus.SUPPORTED,
+                verification=Verification(
+                    method=VerificationMethod.SANDBOX,
+                    check_ref=drawdown.ref,
+                    scope="risk.drawdown on the inputs listed in this evidence",
+                ),
+                sources=[
+                    SourceRef(kind=SourceKind.SANDBOX, locator=drawdown.ref, title="risk.drawdown")
+                ],
+            )
+        ),
+        store.evidence.add(
+            Evidence(
+                id=Evidence.make_id(),
+                target_id=target.id,
+                summary=words(
+                    f"{EVIDENCE_PREFIXES[0]} code this review wrote, {code.function} (sandboxed, "
+                    "not a tested function) for: what the 12% ZZQM position and the 4% ZZQS "
+                    "hedge would have done to the account in 2025.",
+                    f"临时计算：运行了本次评审自己编写的代码 {code.function}"
+                    "（不是经过测试的函数）。",
+                ),
+                status=EvidenceStatus.SUPPORTED,
+                verification=Verification(
+                    method=VerificationMethod.SANDBOX,
+                    check_ref=code.ref,
+                    scope=f"code this review wrote, {code.function}, computed ad hoc (untested) "
+                    "on the inputs listed",
+                ),
+                sources=[
+                    SourceRef(
+                        kind=SourceKind.SANDBOX,
+                        locator=code.ref,
+                        title=f"{code.function} (computed ad hoc)",
+                        untrusted=True,
+                    )
+                ],
+            )
+        ),
+    ]
+    data = DataSources(calcs={drawdown.ref: drawdown, code.ref: code}, fetched={}, evidence=found)
+    weeks = "outputs.weeks[*]"
+    chart = build_presentation(
+        PresentationOut(
+            format="chart",
+            title=words(
+                "What 2025 would have done to the account (% of it)",
+                "2025 年这两笔仓位对账户的影响（占账户的 %）",
+            ),
+            request={
+                "chart": "line",
+                "x_label": words("Date (weekly)", "日期（每周）"),
+                "y_label": words("% of the account", "占账户的 %"),
+                "series": [
+                    {
+                        "name": words("ZZQM at 12%", "ZZQM（12%）"),
+                        "ref": code.ref,
+                        "y": f"{weeks}.position",
+                        "x": f"{weeks}.date",
+                    },
+                    {
+                        "name": words("ZZQS hedge at 4%", "ZZQS 对冲（4%）"),
+                        "ref": code.ref,
+                        "y": f"{weeks}.hedge",
+                        "x": f"{weeks}.date",
+                    },
+                    {
+                        "name": words("Both together", "两者合计"),
+                        "ref": code.ref,
+                        "y": f"{weeks}.net",
+                        "x": f"{weeks}.date",
+                    },
+                ],
+                "marks": [
+                    {
+                        "kind": "point",
+                        "label": words("lowest point, before any add", "最低点，还没有加仓"),
+                        "x": out["worst_date"],
+                    }
+                ],
+            },
+        ),
+        data,
+    )
+    if chart is None:
+        raise SystemExit("the position's chart could not be drawn")
+    suffix = figure_suffix(LANG)
+    percent = "{:+.1f}%"
+    return finish(
+        store,
+        target,
+        timedelta(minutes=40),
+        {
+            "text": words(
+                "The plan builds ZZQM to 12% of the account with no stop, and adds if it "
+                f"falls. In the thesis's own price data ZZQM fell {fell:.1%} from its 2025 "
+                "high. What is the most this one position may lose as a share of the "
+                "account, and at what price does adding stop?",
+                "计划把 ZZQM 建到账户的 12%，不设止损，跌了还要加仓。按论点自己的价格数据，"
+                f"ZZQM 从 2025 年的高点跌了 {fell:.1%}。这一笔仓位最多允许亏掉账户的多少？"
+                "跌到什么价格就不再加仓？",
+            ),
+            "why_it_matters": words(
+                "With no loss limit, every add raises the stake exactly when the thesis may be "
+                "breaking, and the hedge covers only part of the fall: the chart shows what "
+                "2025 would have done to the account before a single add.",
+                "没有亏损上限，每次加仓都恰好发生在论点可能正在失效的时候，而对冲只能抵消一部分"
+                "跌幅：图中是还没有任何加仓时，2025 年会对账户造成的影响。",
+            ),
+            "what_would_resolve": words(
+                "A maximum loss for the position, enforced before each add.",
+                "给这笔仓位定一个最大亏损，每次加仓前先对照检查。",
+            ),
+            "categories": [QuestionCategory.RISK, QuestionCategory.EDGE_CASE],
+            "domains": [Domain.PORTFOLIO_RISK],
+            "severity": Severity.HIGH,
+            "figures": [
+                Figure(
+                    label=words("ZZQM's worst fall from a peak", "ZZQM 从高点的最大跌幅"),
+                    value=f"{-fell:.1%}",
+                    calc_ref=drawdown.ref,
+                ),
+                Figure(
+                    label=words("12% position, as a share of the account", "12% 仓位，占账户")
+                    + suffix,
+                    value=percent.format(out["position_pct_of_account"]),
+                    calc_ref=code.ref,
+                ),
+                Figure(
+                    label=words("4% ZZQS hedge", "4% 的 ZZQS 对冲") + suffix,
+                    value=percent.format(out["hedge_pct_of_account"]),
+                    calc_ref=code.ref,
+                ),
+                Figure(
+                    label=words("share of the loss the hedge covered", "对冲抵消的亏损比例")
+                    + suffix,
+                    value=f"{out['share_of_loss_hedged']:.0%}",
+                    calc_ref=code.ref,
+                ),
+            ],
+            "checked": [
+                CheckedItem(
+                    what=words(
+                        "Ran the tested calculation risk.drawdown on ZZQM's daily closes",
+                        "对 ZZQM 的每日收盘价运行了经过测试的计算 risk.drawdown",
+                    ),
+                    ref=drawdown.ref,
+                ),
+                CheckedItem(
+                    what=words(
+                        "Computed ad hoc: ran code this review wrote, "
+                        f"{code.function} (not a tested function).",
+                        f"临时计算：运行了本次评审自己编写的代码 {code.function}"
+                        "（不是经过测试的函数）。",
+                    ),
+                    ref=code.ref,
+                ),
+            ],
+            "why_tools_cannot_answer": words(
+                "Only you can set how much of the account this one idea may lose.",
+                "只有你能决定这一个想法最多可以亏掉账户的多少。",
+            ),
+            "provenance": provenance("portfolio_risk@0.2.0", "FIN-PR-004"),
+            "presentation": chart,
+            "points": [
+                QuestionPoint(
+                    locator=f"file:{plan}",
+                    lines=(line_of(plan, "No stop"), line_of(plan, "No stop")),
+                    ref=plan_ref,
+                )
+            ],
+        },
+        statement="The position has a loss limit",
+        stake="One company's bad year could take a large part of the account",
+        kind=HypothesisKind.HIDDEN_ASSUMPTION,
+        evidence_ids=[e.id for e in found],
+        summary="The position has no stop and adds on the way down.",
+    )
+
+
+#: The source check's sample: a read of FRED that timed out in the backtest's review.
+SOURCE_LOCATOR = "fred:DTB3"
+
+
+def source_found() -> Any:
+    """What the source check found in the backtest's review, as it records it."""
+    found = source_check._Found(
+        issue=SourceIssue.UNREADABLE,
+        source="fred",
+        reason=N_("it did not answer in time"),
+    )
+    found.add(SOURCE_LOCATOR, "timed out after 30 s", "tool:0193b7d4")
+    return found
+
+
+def source_problem(store: Store, backtest_question: Question) -> Question:
+    """The source check's question about a read that failed, recorded as a review records
+    it (no model): it sorts first wherever questions are listed."""
+    review_id, target_id = backtest_question.review_id, backtest_question.target_id
+    review = store.reviews.get(review_id) if review_id else None
+    target = store.targets.get(target_id) if target_id else None
+    if review is None or target is None:
+        raise SystemExit("the backtest's review is missing")
+    recorded = source_check.record(
+        store, review, target, [source_found()], language=LANG, now=NOW - timedelta(hours=3)
+    )
+    if not recorded.asked:
+        raise SystemExit("the source check asked nothing")
+    asked = store.questions.get(recorded.asked[0])
+    if asked is None:
+        raise SystemExit("the source check's question is missing")
+    print(f"source check ({LANG}): {asked.text}", flush=True)
+    return asked
 
 
 def main() -> None:
     FOLDER.mkdir(parents=True, exist_ok=True)
     save_display(load_display().model_copy(update={"language": LANG}))
     with Store.open() as store:
-        backtest(store)
+        lookahead = backtest(store)
         journal(store)
-        shown = thesis(store)
+        _, thesis_target = thesis(store)
+        shown = position(store, thesis_target)
+        source = source_problem(store, lookahead)
+        listed = store.questions.count(status=QuestionStatus.OPEN)
     server, _, url = make_server("127.0.0.1", 0)
-    OUT.write_text(json.dumps({"url": url, "question": shown.id}))
+    OUT.write_text(
+        json.dumps({"url": url, "question": shown.id, "source": source.id, "open": listed})
+    )
     print(f"sample page ({LANG}): {url.split('/login')[0]}", flush=True)
     server.serve_forever()
 

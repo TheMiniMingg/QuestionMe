@@ -323,10 +323,13 @@ Two more steps draw the real window rather than its parts. `QuestionMe --window-
 <folder>` opens it at 900×600, 1180×820 and 1680×1000, light and dark, on Questions,
 Watching and Settings, and fails if anything sits under the title bar or past the window's
 edge. `QuestionMe --readme-pictures <pages.json> <folder>` takes the README's pictures
-(`window-questions`, `window-watching`, `window-settings`, and `-zh` for Chinese) with a
-sample questions page that `macos/scripts/sample_page.py` serves from the bundled examples.
-To refresh the README's pictures, copy them from the `screens` artifact's `readme` folder
-into `docs/images/mac-app/`.
+(`window-questions`, `window-watching`, `window-settings`, `window-help` and
+`window-source-check`, and `-zh` for Chinese) with a sample questions page that
+`macos/scripts/sample_page.py` serves from the bundled examples: the source check's
+question about a read that failed, listed first, and a question whose chart was computed
+ad hoc. To refresh the README's pictures, copy them from the `screens` artifact's `readme`
+folder into `docs/images/mac-app/`, and `en-scan-sheet.png` and `zh-CN-scan-sheet.png`
+from the artifact's top folder as `scan-sheet.png` and `scan-sheet-zh.png`.
 
 ### Signing and notarizing
 

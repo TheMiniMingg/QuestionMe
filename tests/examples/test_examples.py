@@ -411,6 +411,33 @@ def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
         f"= {d['realised_vol_annualised']:.1%} a year",
     ]
 
+    # 5: the position with no stop: its worst fall (tested) and what it and the hedge would
+    # have done to the account, held from the first close (the README shows these as
+    # computed ad hoc, the way the sample page for its pictures computes them).
+    zzqm = [float(r["ZZQM"]) for r in closes]
+    zzqs = [float(r["ZZQS"]) for r in closes]
+    dd = calc("risk.drawdown", values=zzqm, kind="equity")
+    trough = dd["trough_index"]
+    position = 12 * (zzqm[trough] / zzqm[0] - 1)
+    hedge = 4 * (zzqs[trough] / zzqs[0] - 1)
+    assert dd["peak_index"] == 0  # the first close is the 2025 high
+    assert trough == min(range(len(zzqm)), key=lambda k: zzqm[k])
+    position_text = [
+        f"ZZQM fell {dd['max_drawdown']:.1%} from its 2025 high",
+        f"ZZQM's worst fall from a peak = -{dd['max_drawdown']:.1%}",
+        f"12% position, as a share of the account = {position:+.1f}%",
+        f"4% ZZQS hedge = {hedge:+.1f}%",
+        f"share of the loss the hedge covered = {-hedge / position:.0%}",
+    ]
+    position_zh = [
+        f"ZZQM 从 2025 年的高点跌了 {dd['max_drawdown']:.1%}",
+        f"ZZQM 从高点的最大跌幅 = -{dd['max_drawdown']:.1%}",
+        f"12% 仓位，占账户 = {position:+.1f}%",
+        f"4% 的 ZZQS 对冲 = {hedge:+.1f}%",
+        f"对冲抵消的亏损比例 = {-hedge / position:.0%}",
+    ]
+    expected += position_text
+
     # 6: overrides in the journal.
     journal = rows("trade-journal", "journal.csv")
     decisions: list[dict[str, Any]] = []
@@ -442,7 +469,7 @@ def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
     missing_text = [e for e in expected if e not in shown]
     assert not missing_text, missing_text
 
-    # The Simplified Chinese section repeats questions 1 and 6 with the same numbers.
+    # The Simplified Chinese section repeats questions 1, 6 and 5 with the same numbers.
     zh = _readme_section("## 简体中文")
     expected_zh = [
         f"晚了 {min(lags)} 到 {max(lags)} 天才发布",
@@ -458,8 +485,33 @@ def test_readme_example_questions_match_the_examples(tmp_path: Path) -> None:
         f"推翻规则带来的盈亏 = -${-ov['override_value_added']:,.2f}",
         f"只有 {ov['overrides_total']} 次推翻",
     ]
+    expected_zh += position_zh
     missing_zh = [e for e in expected_zh if e not in zh]
     assert not missing_zh, missing_zh
+
+
+def test_readme_source_check_sample_is_what_the_source_check_writes() -> None:
+    """The README's sample of the source check's question (a FRED read that timed out, in
+    English and Chinese) is word for word what the source check writes for that problem,
+    as macos/scripts/sample_page.py records it for the README's pictures."""
+    from questionme.i18n import EN, N_, ZH_CN, use_language
+    from questionme.review import sources
+    from questionme.schemas import SourceIssue, Target, TargetKind
+
+    found = sources._Found(
+        issue=SourceIssue.UNREADABLE, source="fred", reason=N_("it did not answer in time")
+    )
+    found.add("fred:DTB3", "timed out after 30 s", "tool:0193b7d4")
+    target = Target.create(TargetKind.REPO, "/tmp/backtest-repo", "backtest-repo")
+    for language, section in ((EN, _readme_examples()), (ZH_CN, _readme_section("## 简体中文"))):
+        with use_language(language):
+            _, _, fix, text, why = sources._texts(found, target)
+        flat = [" ".join(t.split()) for t in (text, why, fix)]
+        missing = [t for t in flat if t not in section]
+        assert not missing, (language, missing)
+    script = (REPO / "macos" / "scripts" / "sample_page.py").read_text(encoding="utf-8")
+    assert 'SOURCE_LOCATOR = "fred:DTB3"' in script
+    assert 'reason=N_("it did not answer in time")' in script
 
 
 def test_every_example_reads_in_chinese() -> None:
