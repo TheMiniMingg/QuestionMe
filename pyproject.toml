@@ -35,6 +35,8 @@ dependencies = [
     # through a Claude stream surfaces as its TransportError.
     "httpx2>=2.12,<3",
     "matplotlib>=3.9",
+    # PDF exports of questions (`questionme export --format pdf`).
+    "fpdf2>=2.8",
 ]
 
 [project.urls]
@@ -52,6 +54,7 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "pyright>=1.1.390",
+    "pypdf>=5",
 ]
 
 [build-system]
@@ -94,6 +97,8 @@ known-local-folder = ["factories", "fake_mingstreet", "fakes", "repo_guard"]
 "tests/review/test_ad_hoc_math.py" = ["RUF001", "RUF002", "RUF003"]
 "tests/brokers/test_trades_chinese.py" = ["RUF001", "RUF002", "RUF003"]
 "tests/examples/test_examples.py" = ["RUF001", "RUF002", "RUF003"]
+"tests/present/test_export.py" = ["RUF001", "RUF002", "RUF003"]
+"tests/interfaces/test_web_export.py" = ["RUF001", "RUF002", "RUF003"]
 # The README pictures' sample questions, in Chinese too.
 "macos/scripts/sample_page.py" = ["RUF001", "RUF002", "RUF003"]
 

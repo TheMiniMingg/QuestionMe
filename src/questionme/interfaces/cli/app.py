@@ -97,7 +97,10 @@ HELP_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "What it found and learned",
-        ("reviews", "show", "digest", "problem", "stats", "learning", "replay"),
+        (
+            "reviews", "show", "export-questions", "digest", "problem", "stats", "learning",
+            "replay",
+        ),
     ),
     (
         "Your data",

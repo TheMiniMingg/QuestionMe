@@ -61,6 +61,21 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("n")
             .disabled(model.phase != .ready)
+            Divider()
+            Menu(tr("Export Open Questions")) {
+                Button(tr("As {format}…", ["format": "Markdown"])) {
+                    show()
+                    model.exportOpenQuestions("md")
+                }
+                .keyboardShortcut("e")
+                ForEach(["pdf", "json", "html"], id: \.self) { format in
+                    Button(tr("As {format}…", ["format": ExportRequest(format: format).formatName])) {
+                        show()
+                        model.exportOpenQuestions(format)
+                    }
+                }
+            }
+            .disabled(model.phase != .ready)
         }
         CommandGroup(replacing: .appSettings) {
             Button(tr("Settings…")) {

@@ -149,9 +149,10 @@ def _metadata(fmt: str) -> dict[str, Any]:
     return {}
 
 
-def png(p: Presentation) -> bytes | None:
-    """PNG bytes, or ``None`` when it cannot be drawn."""
-    return _save(p, "png")
+def png(p: Presentation, *, titled: bool = True) -> bytes | None:
+    """PNG bytes, or ``None`` when it cannot be drawn (``titled=False``: without its title,
+    for a page that shows it as a heading)."""
+    return _save(p, "png", titled=titled)
 
 
 def svg(p: Presentation, *, titled: bool = True) -> str | None:

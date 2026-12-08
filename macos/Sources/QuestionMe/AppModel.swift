@@ -1,6 +1,7 @@
 import AppKit
 import QuestionMeCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Everything the windows and the menu bar show, and every action they take. Actions run
 /// the `questionme` command line; the app keeps no settings of its own besides two
@@ -656,6 +657,47 @@ final class AppModel: ObservableObject {
             settingsPart = part
         case .section, .web: break
         }
+    }
+
+    // MARK: - Export
+
+    /// An Export link on the page (or the File menu): asks where to save the file, then runs
+    /// `questionme export-questions` there. Read-only: no model, no cost. Shows the file in the Finder
+    /// once it is written; the result bar says why when it is not.
+    func export(_ request: ExportRequest) {
+        guard phase == .ready, runner != nil else { return }
+        let panel = NSSavePanel()
+        panel.title = tr("Export questions")
+        panel.message = request.questionIds.count == 1
+            ? tr("Save this question as {format}.", ["format": request.formatName])
+            : tr("Save these questions as {format}.", ["format": request.formatName])
+        panel.prompt = tr("Export")
+        panel.nameFieldStringValue = request.suggestedName()
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        if let type = UTType(filenameExtension: request.fileExtension) {
+            panel.allowedContentTypes = [type]
+        }
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        if let downloads { panel.directoryURL = downloads }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            let result = await run(
+                CLI.export(request, to: url.path), title: tr("Export questions"), full: false)
+            if result.succeeded { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }
+    }
+
+    /// Every open question, in the order the questions page shows them now.
+    func exportOpenQuestions(_ format: String) {
+        var sort: String?
+        if let path = pagePath, let items = URLComponents(string: path)?.queryItems,
+           let picked = items.first(where: { $0.name == "sort" })?.value,
+           ExportRequest.sorts.contains(picked)
+        {
+            sort = picked
+        }
+        export(ExportRequest(format: format, sort: sort))
     }
 
     /// A `questionme-app://` link on the page.

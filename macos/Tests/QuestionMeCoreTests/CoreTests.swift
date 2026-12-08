@@ -827,3 +827,40 @@ final class ScanTests: XCTestCase {
                        ["scan", "--json", "--watch", "file:/x", "--watch", "github:a/b"])
     }
 }
+
+final class ExportRequestTests: XCTestCase {
+    let id = "qst_01a2546b0944635b8c32fb031f98189f"
+
+    func testReadsTheQuestionLinkOnThePage() throws {
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:5555/export?format=pdf&q=\(id)"))
+        let request = try XCTUnwrap(ExportRequest(url: url))
+        XCTAssertEqual(request, ExportRequest(format: "pdf", questionIds: [id]))
+        XCTAssertEqual(request.suggestedName(), "questionme-\(id).pdf")
+        XCTAssertEqual(
+            CLI.export(request, to: "/Users/me/Downloads/q.pdf"),
+            ["export-questions", "--format", "pdf", "--out", "/Users/me/Downloads/q.pdf", "--", id])
+    }
+
+    func testReadsTheListAndReviewLinks() throws {
+        let all = try XCTUnwrap(
+            ExportRequest(url: XCTUnwrap(URL(string: "http://127.0.0.1:5555/export?format=md&sort=topic"))))
+        XCTAssertEqual(all, ExportRequest(format: "md", sort: "topic"))
+        XCTAssertTrue(all.suggestedName().hasPrefix("questionme-questions-"))
+        XCTAssertEqual(CLI.export(all, to: "/tmp/x.md"), ["export-questions", "--format", "md", "--out", "/tmp/x.md", "--sort", "topic"])
+        let review = "rev_01a2546b0941e176a285863564b7e212"
+        let one = try XCTUnwrap(ExportRequest(url: XCTUnwrap(URL(
+            string: "http://127.0.0.1:5555/export?format=json&review=\(review)&status=all"))))
+        XCTAssertEqual(one, ExportRequest(format: "json", status: "all", review: review))
+    }
+
+    func testDropsAnythingItDoesNotKnow() throws {
+        func request(_ query: String) -> ExportRequest? {
+            URL(string: "http://127.0.0.1:5555/export?\(query)").flatMap(ExportRequest.init(url:))
+        }
+        XCTAssertNil(request("format=exe"))
+        XCTAssertNil(request("q=\(id)"))
+        XCTAssertNil(URL(string: "http://127.0.0.1:5555/reviews?format=md").flatMap(ExportRequest.init(url:)))
+        let odd = try XCTUnwrap(request("format=md&q=--allow-git&q=\(id)&sort=;rm&status=x&review=../x"))
+        XCTAssertEqual(odd, ExportRequest(format: "md", questionIds: [id]))
+    }
+}
