@@ -126,8 +126,10 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
   (this Mac, and which model).
 - **Your questions, with the one you picked beside them.** Sorted most serious first (or
   newest first, by what each is about, by topic), each with its chart, evidence and the
-  exact lines it is about. Back and forward arrows in the title bar (⌘[ and ⌘]) take you
-  back to where you were.
+  exact lines it is about. A source that could not be read comes first. **Export** on each
+  question (and **Export all** above the list) saves it as Markdown, PDF or JSON to hand to
+  Claude. Back and forward arrows in the title bar (⌘[ and ⌘]) take you back to where you
+  were.
 - **Point it at your work.** **Review something…** takes a folder on your Mac, a GitHub
   repository or a web page, reviews it now, and keeps watching it if you like. Each one shows
   its open questions and last review (and why, if it failed), with Review now. **Review now
@@ -144,9 +146,11 @@ The same QuestionMe in one window, for anyone who would rather not use a termina
   too), costs, how to get the most from QuestionMe, and what to do when something goes
   wrong, with contents and a search. The local web page has the same manual at `/help`.
 
-<img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with the picked question's chart beside the list, and back and forward arrows in the title bar" width="760">
+<img src="docs/images/mac-app/window-questions.png" alt="The QuestionMe window: open questions sorted most serious first, with a source that could not be read at the top; the picked question has Export links and a chart computed ad hoc of what a position and its hedge would have done to the account" width="760">
 
 <img src="docs/images/mac-app/window-watching.png" alt="Watching: the green light, Review something and Scan, Review now shows Quick, Standard or Deep, and each folder, repository or page with its last review" width="760">
+
+<img src="docs/images/mac-app/scan-sheet.png" alt="Scan: folders and GitHub repositories, each new, reviewed before or watched with about what a review costs, two ticked, and what they cost a month" width="560">
 
 <img src="docs/images/mac-app/window-settings.png" alt="Settings: every setting on one page, with an index at the top" width="760">
 
@@ -227,16 +231,23 @@ since the review model writes each question.
 > **Computed by tested code:** sector return = -23.5%; 3x target = +70.5%; ZZQS = +55.7%;
 > shortfall against target = -14.8 points; sector volatility over that half = 34.6% a year
 
-> **5. The plan builds ZZQM to 12% of the account with no stop, and adds if it falls. What
-> is the most this one position may lose as a share of the account, and at what price does
-> adding stop?**
+> **5. The plan builds ZZQM to 12% of the account with no stop, and adds if it falls. In
+> the thesis's own price data ZZQM fell 56.5% from its 2025 high. What is the most this one
+> position may lose as a share of the account, and at what price does adding stop?**
 >
 > _high · risk · edge case_ · `thesis`
 >
 > **Why it matters:** with no loss limit, every add raises the stake exactly when the thesis
-> may be breaking, so one company's bad quarter can take a large part of the account.
+> may be breaking, so one company's bad year can take a large part of the account. The hedge
+> covers only part of the fall.
 >
 > **What would settle it:** a maximum loss for the position, enforced before each add.
+>
+> **Computed by tested code:** ZZQM's worst fall from a peak = -56.5%
+>
+> **Computed ad hoc** (code the review wrote and ran in the sandbox, since no tested
+> calculation fits): 12% position, as a share of the account = -6.8%; 4% ZZQS hedge = +4.1%;
+> share of the loss the hedge covered = 60%
 
 > **6. You overrode your entry rule on about half of the trades after a loss but on one in
 > twenty after a win, and 13 of the 15 overrides lost money. Were those overrides based on
@@ -259,6 +270,28 @@ When QuestionMe settles a problem itself, such as the margin claim contradicting
 `financials.csv`, it records a finding and never asks whether it is true. It asks only the
 judgement the problem leaves to you, as in question 3. `questionme examples answers <name>`
 lists every problem planted in an example.
+
+In the Mac app and on the local web page, question 5 looks like the first picture under
+[The Mac app](#the-mac-app): its chart of the position and the hedge through 2025 is drawn
+from those ad hoc numbers and says so.
+
+**When a source can't be read, that comes first.** Before any model is asked, the source
+check tries every read a review needs, and a read that fails becomes a question of its own,
+written by code (no model, no cost) and listed above the rest. This sample is a read of
+FRED that timed out while the backtest was reviewed:
+
+> **I couldn't read FRED (it did not answer in time), so what this review tried to read
+> from it (fred:DTB3) went unchecked. Is it working again, or does it need fixing?**
+>
+> _source could not be read · medium · data integrity_ · `backtest-repo`
+>
+> **Why it matters:** The rest of this review's questions rest only on what it could read. A
+> problem in what it could not read would go unseen, while the review looks complete.
+>
+> **What would settle it:** Check this computer's internet connection and FRED's address in
+> settings. If FRED itself is down, review again once it is back.
+
+<img src="docs/images/mac-app/window-source-check.png" alt="The source check's question picked in the QuestionMe window: FRED did not answer in time, what went unchecked, why it matters and the fix, with Export links" width="760">
 
 ## More install options
 
@@ -727,14 +760,16 @@ curl -LsSf https://raw.githubusercontent.com/TheMiniMingg/QuestionMe/main/instal
 同一个 QuestionMe，放在一个窗口里，不想用终端也能用：
 
 - **一盏状态灯，告诉你它在不在运行。** QuestionMe 自己在工作时是绿灯（并显示下次检查的时间），刚启动或已暂停时是黄灯，后台任务关闭、停止、达到每月花费上限或有运行失败时是红灯，旁边有一个按钮直接解决。灯下面写着它运行在哪里：这台 Mac，用的是哪个模型。
-- **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
+- **问题列表旁边就是你选中的那个问题。** 默认最严重的排在最前（也可以按最新、按评审对象、按主题排序），每个问题都带着它的图表、证据和所指的那几行代码。无法读取的数据源排在最前面。每个问题上的**导出**（列表上方还有“导出全部”）可以把它存成 Markdown、PDF 或 JSON，方便交给 Claude。标题栏里有后退和前进箭头（⌘[ 和 ⌘]），随时回到刚才的位置。
 - **把它指向你正在做的东西。** 点“评审内容…”，选 Mac 上的一个文件夹，或者填一个 GitHub 仓库、一个网页；可以马上评审，也可以一直关注。每一项都显示待处理的问题和上次评审（失败时会写明原因），旁边有“立即评审”。“立即评审”显示的问题数可以选快速（最多 5 个问题）、标准（8 个）或深入（30 个）。旁边的“扫描…”会列出 QuestionMe 能看到的所有内容，并写明评审每一项大约花多少钱，你直接勾选要关注的，不用一个一个地添加（扫描不调用模型，不花钱）。
 - **所有设置都在同一页。** 模型（列出各模型的价格）、花费和钱花在了哪里、后台任务、通知（带测试按钮）、晨报、每项定时任务、显示、QuestionMe 可以读取的内容、阈值、备份、读取交易（Webull 来源的密钥和口令、“登录 Webull”、实盘或模拟交易密钥）等等，顶部有目录可以直接跳转。
 - **帮助，有英文和简体中文两个标签。** 在侧边栏“设置”下面（⌘4）：一本说明手册，讲整个工作流程、每个部分和每条命令做什么、怎么设置（包括 Webull 实盘和模拟交易密钥）、费用、怎样用好 QuestionMe，以及出错时怎么办，带目录和搜索。本地网页的 `/help` 也有同一本手册。
 
-<img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，选中问题的图表显示在列表旁边，标题栏有后退和前进箭头" width="760">
+<img src="docs/images/mac-app/window-questions-zh.png" alt="QuestionMe 窗口：待处理问题按严重程度排序，无法读取的数据源排在最前；选中的问题带导出链接，以及一张临时计算的图表，显示一笔仓位和它的对冲对账户的影响" width="760">
 
 <img src="docs/images/mac-app/window-watching-zh.png" alt="关注：绿灯、“评审内容…”和“扫描…”、“立即评审”显示（快速、标准、深入），以及每个文件夹、仓库或网页和它的上次评审" width="760">
+
+<img src="docs/images/mac-app/scan-sheet-zh.png" alt="扫描：文件夹和 GitHub 仓库，每一项标明是新的、评审过还是已关注，以及评审一次大约花多少钱；勾选了两项，并显示它们每月的花费" width="560">
 
 <img src="docs/images/mac-app/window-settings-zh.png" alt="设置：所有设置都在同一页，顶部有目录" width="760">
 
@@ -815,7 +850,7 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 
 ### 问题是什么样的
 
-下面两个问题来自自带的示例项目，每个数字都由示例数据算出（有测试逐一核对）。措辞只是示例：实际的问题由评审模型撰写，界面设为中文后，新问题默认也用中文书写。
+下面三个问题来自自带的示例项目，每个数字都由示例数据算出（有测试逐一核对）。措辞只是示例：实际的问题由评审模型撰写，界面设为中文后，新问题默认也用中文书写。
 
 问题里的数字都由代码算出，而不是由模型给出：优先用经过测试的计算；没有合适的计算时，评审会自己写一小段计算代码，在隔离的沙箱里运行，算出的数字在图表、结论和问题里都标注为“临时计算”。
 
@@ -839,6 +874,32 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 >
 > **由经过测试的代码算出：** 亏损后推翻比例 = 51.9%；盈利后 = 5.0%；亏钱的推翻 = 13 / 15；推翻规则带来的盈亏 = -$3,148.50（只有 15 次推翻，仅供粗略参考）
 
+> **3. 计划把 ZZQM 建到账户的 12%，不设止损，跌了还要加仓。按论点自己的价格数据，ZZQM 从 2025 年的高点跌了 56.5%。这一笔仓位最多允许亏掉账户的多少？跌到什么价格就不再加仓？**
+>
+> _高 · 风险 · 边界情况_ · `thesis`
+>
+> **为什么重要：** 没有亏损上限，每次加仓都恰好发生在论点可能正在失效的时候，一家公司糟糕的一年就可能吃掉账户的一大块。对冲只能抵消其中一部分。
+>
+> **什么能解答这个问题：** 给这笔仓位定一个最大亏损，每次加仓前先对照检查。
+>
+> **由经过测试的代码算出：** ZZQM 从高点的最大跌幅 = -56.5%
+>
+> **临时计算**（没有合适的经过测试的计算，评审自己写了代码在沙箱里运行）：12% 仓位，占账户 = -6.8%；4% 的 ZZQS 对冲 = +4.1%；对冲抵消的亏损比例 = 60%
+
+在 Mac 应用和本机网页上，第 3 个问题就是 [Mac 应用](#mac-应用) 下面第一张图的样子：它的图表画出这笔仓位和对冲在 2025 年对账户的影响，数据来自上面的临时计算，图上也会注明。
+
+**数据源读不到时，这个问题排在最前面。** 在询问任何模型之前，数据源检查会先试读评审需要的每个数据源；读取失败就单独成为一个问题，由代码写成（不调用模型，不花钱），排在其他问题之前。下面这个示例是评审回测时读取 FRED 超时：
+
+> **我无法读取 FRED（没有及时响应），所以这次评审想从中读取的内容（fred:DTB3）没有得到检查。它已经恢复了，还是需要修复？**
+>
+> _数据源无法读取 · 中 · 数据完整性_ · `backtest-repo`
+>
+> **为什么重要：** 这次评审的其他问题只基于能读到的内容。读不到的部分即使有数据异常也看不见，而评审看起来却是完整的。
+>
+> **什么能解答这个问题：** 请检查这台电脑的网络连接，以及设置中 FRED 的地址。如果是 FRED 本身宕机，请等它恢复后再评审。
+
+<img src="docs/images/mac-app/window-source-check-zh.png" alt="在 QuestionMe 窗口中选中数据源检查的问题：FRED 没有及时响应、哪些内容没有得到检查、为什么重要和修复方法，带导出链接" width="760">
+
 能用图说得更清楚时，问题还会附上一张图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据数据，模型只负责指定用哪些数据；每个问题也都有纯文字版本。`questionme show <编号或 id>` 会生成这张图并打印文字版。
 
 想把问题交给 Claude 或留存下来，可以导出：在 Mac 应用和网页上，每个问题都有**导出**链接（列表上方还有“导出全部”），也可以用 `questionme export-questions`（默认 Markdown；`--format pdf`、`json` 或 `html`）。每个文件都包含完整的问题、它的数据和“去哪里看”。不调用模型，不花钱。
@@ -847,7 +908,7 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 
 QuestionMe 能自己核实的事，会记为结论，不会问你真假，只问留给你判断的部分。它用自己的工具就能回答的问题，会回到调查环节，而不是推给你。
 
-在询问任何模型之前，一项免费的数据源检查会先试读评审需要的每个数据源。登录过期、密钥不对、服务器宕机，或者数据停止更新，都会成为第一个问题（“我无法读取 X，所以 Y 没有得到检查”），并附上修复方法，不会让漏掉的部分藏在一个看起来完整的评审后面。
+除了上面这种超时，登录过期、密钥不对、服务器宕机，或者数据停止更新，也都会成为第一个问题，并附上修复方法，不会让漏掉的部分藏在一个看起来完整的评审后面。
 
 ### 中文界面
 
