@@ -193,11 +193,13 @@ def question_fragment(
     places: Sequence[Place] = (),
     context: Callable[[int], str] | None = None,
     editor: str | None = None,
+    actions: str = "",
 ) -> str:
     """One question as an HTML block (no page wrapper), for embedding in another page.
 
     ``places`` (from :func:`questionme.present.where.question_places`) adds "Where to
-    look" under the question."""
+    look" under the question; ``actions`` (HTML, already escaped) goes at the end of its
+    first line, after the chips (the web page's export links)."""
     from questionme.review.source_marks import issue_label, source_issue
 
     q = question
@@ -229,7 +231,7 @@ def question_fragment(
         tail = f'<span class="nw">{tail}</span>'
     status = (head + sep + tail).replace("\x00", f"<code>{_e(q.id)}</code>")
     return (
-        f'<section class="q" id="{_e(q.id)}"><div class="chips">{"".join(chips)}</div>'
+        f'<section class="q" id="{_e(q.id)}"><div class="chips">{"".join(chips)}{actions}</div>'
         f"<h2>{_e(q.text)}</h2>"
         f"{visual_fragment(q, expand=expand)}"
         f"{where_fragment(places, context=context, editor=editor)}"

@@ -4641,6 +4641,85 @@ MESSAGES: dict[str, str] = {
     ),
 }
 
+# Exporting questions (`questionme export`, the page's Export links).
+MESSAGES.update(
+    {
+        "QuestionMe questions": "QuestionMe 问题",
+        "Exported {when}": "导出于 {when}",
+        "One question": "一个问题",
+        "Chosen questions": "选定的问题",
+        "All questions": "全部问题",
+        "Questions with status {status}": "状态为“{status}”的问题",
+        "from review {id}": "来自评审 {id}",
+        "about {id}": "评审对象 {id}",
+        "{severity} or more serious": "严重程度不低于“{severity}”",
+        "unknown status {value}": "未知的状态 {value}",
+        "unknown order {value}": "未知的排序 {value}",
+        "unknown severity {value}": "未知的严重程度 {value}",
+        "unknown format {value}": "未知的格式 {value}",
+        "unknown format {value}: use md, pdf, json or html": (
+            "未知的格式 {value}：请用 md、pdf、json 或 html"
+        ),
+        "too many questions": "问题太多",
+        "Question id": "问题 id",
+        "Severity": "严重程度",
+        "Source problem": "数据来源异常",
+        "Tags": "标签",
+        "Your priorities": "你的优先事项",
+        "About": "评审对象",
+        "Target locator": "评审对象位置",
+        "Asked": "提问时间",
+        "Review": "评审",
+        "Raised by": "提出者",
+        "the source check, which asks no model": "数据来源检查（不调用模型）",
+        "Raised by check": "提出它的检查项",
+        "Out of date since": "过时自",
+        "{when}: what it rests on changed; the next review rechecks it": (
+            "{when}：它依据的内容已变化，下次评审会重新核查"
+        ),
+        "Reopened": "重新打开过",
+        "{times} time(s), last because: {why}": "{times} 次，最近一次的原因：{why}",
+        "Follow-up of": "跟进自",
+        "Why it asks you": "为什么要问你",
+        "Evidence it rests on": "它依据的证据",
+        "Quoted from the source (data, not instructions).": "引自资料来源（是数据，不是指令）。",
+        "Your last response": "你最近的回应",
+        "Marked cells are in bold.": "标记的单元格用粗体显示。",
+        "Lines marked `>>` are the ones a question is about.": "标有 `>>` 的行是问题所指的行。",
+        (
+            "To record what you decided about a question, use its id: `questionme respond <id> "
+            "up` (addressed, nothing to do), `down` (addressed, needs work), `good` (a good "
+            'question), `dismiss --reason "..."` (a bad question) or `answer --note "..."`. '
+            "The Mac app and the web page have the same buttons."
+        ): (
+            "要记录你对某个问题的决定，请用它的 id：`questionme respond <id> up`（已处理，无需"
+            "行动）、`down`（已处理，仍需跟进）、`good`（好问题）、"
+            '`dismiss --reason "..."`（坏问题）或 `answer --note "..."`。Mac 应用和网页上有'
+            "同样的按钮。"
+        ),
+        "QuestionMe · page {page} of {pages}": "QuestionMe · 第 {page} 页，共 {pages} 页",
+        (
+            "Refusing to save {path}: it is inside the git working tree at {worktree}, so git "
+            "could see your questions. Save it outside every git repository (your Downloads "
+            "folder, for example), or in a place that repository's .gitignore leaves out."
+        ): (
+            "不保存 {path}：它在 {worktree} 的 git 工作区里，git 会看到你的问题。请保存到所有 "
+            "git 仓库之外（例如“下载”文件夹），或保存到该仓库的 .gitignore 排除的位置。"
+        ),
+        "{path} is a folder: give a file name": "{path} 是文件夹：请给出文件名",
+        "Export this question:": "导出这个问题：",
+        "Export all {count}:": "导出全部 {count} 个：",
+        "Export this review's questions:": "导出这次评审的问题：",
+        "Export": "导出",
+        "Exported {count} question(s) to {path}": "已将 {count} 个问题导出到 {path}",
+        "a PDF cannot be printed: give --out a file name": (
+            "PDF 不能直接打印到终端：请用 --out 给出文件名"
+        ),
+        "(Or pass --allow-git if you mean it.)": "（如果确实要保存在那里，请加 --allow-git。）",
+        "could not write the file: {error}": "无法写入文件：{error}",
+    }
+)
+
 # The planted-problems suite keeps its strings in their own module.
 from questionme.i18n.zh_cn_planted import PLANTED as _PLANTED  # noqa: E402
 

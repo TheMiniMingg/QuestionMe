@@ -512,6 +512,11 @@ in question marked. The model only names which data to use; every value is drawn
 data. Each question always has a text version too. `questionme show <number or id>` writes
 the picture and prints the text. See [docs/question-formats.md](docs/question-formats.md).
 
+To hand questions to Claude or keep them, export them: the **Export** links on each question
+(and **Export all** above the list) in the Mac app and on the web page, or
+`questionme export-questions` (Markdown by default; `--format pdf`, `json` or `html`). Each
+file holds the whole question with its data and where to look. No model, no cost.
+
 Every question also says where to look, most precise first: the lines a code excerpt marks,
 the places the question names, the data its picture shows, then the sources of its
 evidence. Places come only from what QuestionMe itself read. The command line prints
@@ -835,6 +840,8 @@ questionme respond --accept all             # 接受 Claude 代你提出的所�
 > **由经过测试的代码算出：** 亏损后推翻比例 = 51.9%；盈利后 = 5.0%；亏钱的推翻 = 13 / 15；推翻规则带来的盈亏 = -$3,148.50（只有 15 次推翻，仅供粗略参考）
 
 能用图说得更清楚时，问题还会附上一张图表、表格、对比、时间线、示意图、计算示例或代码片段，并标出要问的那一点。图里的每个值都取自证据数据，模型只负责指定用哪些数据；每个问题也都有纯文字版本。`questionme show <编号或 id>` 会生成这张图并打印文字版。
+
+想把问题交给 Claude 或留存下来，可以导出：在 Mac 应用和网页上，每个问题都有**导出**链接（列表上方还有“导出全部”），也可以用 `questionme export-questions`（默认 Markdown；`--format pdf`、`json` 或 `html`）。每个文件都包含完整的问题、它的数据和“去哪里看”。不调用模型，不花钱。
 
 每个问题都会写明“去哪里看”：先是代码片段标出的那几行，然后是问题提到的地方、图里用到的数据，最后是证据的来源。这些位置只来自 QuestionMe 自己读过的内容。命令行会打印 `path:line` 或链接；在本机网页上，每个位置都能打开一个上下文页面，显示那几行前后的内容（按评审读到的版本重新读取），并附上网页链接和能在编辑器里直接跳到那一行的链接。
 

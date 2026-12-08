@@ -110,6 +110,14 @@ nothing is waiting, the page says what is watched and when it is checked next, w
 QuestionMe should have caught and approves or rejects the monthly learning report's
 proposals.
 
+**Export:** each question's first line has **Export this question: Markdown PDF JSON**, the
+list has **Export all** (HTML too) in the order shown, and a review's page exports its
+questions. The app asks where to save the file (Downloads to start) and shows it in the
+Finder; **File › Export Open Questions** (Command-E for Markdown) does the same for every
+open question. Markdown is the one to hand to Claude. Exporting calls no model and costs
+nothing, and it refuses a folder inside a git repository unless the repository ignores the
+file.
+
 ### Watching: point QuestionMe at your work
 
 **Review something…** (the button, the toolbar's **+**, or Command-N) asks what to look at:

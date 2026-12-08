@@ -150,6 +150,11 @@ nav.sort a { color: var(--text2); text-decoration: none; padding: 2px 8px; borde
 nav.sort a:hover { color: var(--text); }
 nav.sort a[aria-current="true"] { color: var(--text); border-color: var(--line);
   background: var(--card); }
+.qexport { margin-left: auto; font-size: 0.8rem; color: var(--text2); display: flex;
+  flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.qexport a, nav.export a { color: var(--accent); text-decoration: none; white-space: nowrap; }
+.qexport a:hover, nav.export a:hover { text-decoration: underline; }
+nav.export { margin-top: -10px; }
 .qg { font-size: 0.8rem; font-weight: 600; color: var(--text2); margin: 8px 2px 0; }
 .qg:first-child { margin-top: 0; }
 a.qi { display: block; text-decoration: none; color: var(--text); background: var(--card);
@@ -483,6 +488,9 @@ class WebApp:
             places=question_places(store, q),
             context=lambda i: f"/where/{q.id}/{i}",
             editor=d.editor.value,
+            actions=_export_links(
+                tr("Export this question:"), {"q": q.id}, QUESTION_EXPORT_FORMATS, "qexport"
+            ),
         )
         proposals = pending_proposals(store, q.id)
         extra = ""
@@ -531,7 +539,12 @@ class WebApp:
                 chosen = selected if any(q.id == selected for q in qs) else None
                 here = _home_path(chosen, order)
                 groups = _sorted_questions(store, qs, order)
-                body = _sort_bar(order, chosen) + self._split(store, groups, chosen, order, d)
+                every = tr("Export all {count}:", count=len(qs))
+                body = (
+                    _sort_bar(order, chosen)
+                    + _export_links(every, {"sort": order}, EXPORT_FORMATS, "sort export")
+                    + self._split(store, groups, chosen, order, d)
+                )
             else:
                 body = "".join(self._question_block(store, q, "/", d) for q in qs)
             waiting = _proposals_waiting(store)
@@ -750,6 +763,15 @@ class WebApp:
                 heading = _e(tr("Findings, settled by its own tools"))
                 parts.append(f'<h2>{heading}</h2><ul class="q">{items}</ul>')
             parts.append(f"<h2>{_e(tr('Questions ({count})', count=len(qs)))}</h2>")
+            if len(qs) > 1:
+                parts.append(
+                    _export_links(
+                        tr("Export this review's questions:"),
+                        {"review": r.id, "status": "all"},
+                        EXPORT_FORMATS,
+                        "sort export",
+                    )
+                )
             parts += [self._question_block(store, q, back, d) for q in qs] or [
                 f"<p>{_e(tr('None.'))}</p>"
             ]
@@ -848,6 +870,36 @@ class WebApp:
                 f'<h2>{_e(tr("What the review read here"))}</h2><ul class="q">{"".join(items)}</ul>'
             )
         return self._page(place.label, "".join(parts), here=f"/where/{q.id}/{i}", d=d)
+
+    def export(self, query: dict[str, list[str]]) -> tuple[bytes, str, str] | None:
+        """An export for ``/export``: (bytes, media type, file name), or ``None`` when the
+        request names something that is not there. Raises ``ValueError`` for a bad one.
+        Read-only: no model, no cost."""
+        from questionme.present import export as ex
+
+        fmt = (query.get("format") or ["md"])[0]
+        if fmt not in ex.FORMATS:
+            raise ValueError(tr("unknown format {value}", value=fmt))
+        sort = (query.get("sort") or ["serious"])[0]
+        status = (query.get("status") or ["open"])[0]
+        review_id = (query.get("review") or [None])[0]
+        ids = ex.ensure_ids(query.get("q") or [])
+        if len(ids) > ex.MAX_QUESTIONS:
+            raise ValueError(tr("too many questions"))
+        selection = ex.Selection(
+            status=status if status in ex.STATUSES else "open",
+            sort=sort if sort in ex.SORTS else "serious",
+            question_ids=ids,
+            review_id=review_id,
+        )
+        with self._open_store() as store:
+            if review_id and store.reviews.get(review_id) is None:
+                return None
+            try:
+                data = ex.render_export(store, selection, fmt, base=self._base)
+            except ex.ExportError:
+                return None
+        return data, ex.MEDIA_TYPES[fmt], ex.file_name(selection, fmt)
 
     def _log_block(self, store: Store, review_id: str) -> str:
         """What the review did (Roadmap v3 transparency), folded away until opened."""
@@ -1784,34 +1836,33 @@ def _sources_block(problems: Sequence[SourceProblem]) -> str:
 def _sorted_questions(
     store: Any, qs: list[Question], order: str
 ) -> list[tuple[str | None, list[Question]]]:
-    """``qs`` (already most serious first, then newest) in ``order``, as groups with a
-    heading: one group without a heading for the plain orders, one per target or topic
-    (most serious group first, then by name) for the others."""
-    from questionme.review.source_marks import source_first
-    from questionme.schemas import SEVERITY_RANK
+    """``qs`` in ``order``, grouped as the export groups them (one place for both)."""
+    from questionme.present.export import group_questions
 
-    if order == "newest":
-        return [(None, sorted(qs, key=lambda q: q.created_at, reverse=True))]
-    if order not in ("target", "topic"):
-        return [(None, list(qs))]
-    groups: dict[str, list[Question]] = {}
-    for q in qs:  # keeps most serious first within each group
-        if order == "target":
-            t = store.targets.get(q.target_id)
-            name = t.short_name if t else q.target_id
-        else:
-            name = term(q.domains[0]) if q.domains else tr("Other")
-        groups.setdefault(name, []).append(q)
-    # A group holding a source the reviews could not use comes first, like its question.
-    ranked = sorted(
-        groups.items(),
-        key=lambda kv: (
-            min(source_first(q) for q in kv[1]),
-            SEVERITY_RANK[kv[1][0].severity],
-            kv[0].casefold(),
-        ),
+    return group_questions(store, qs, order)
+
+
+#: Formats offered on the page: every one for a list, the three to read or hand on for
+#: one question.
+EXPORT_FORMATS = ("md", "pdf", "json", "html")
+QUESTION_EXPORT_FORMATS = ("md", "pdf", "json")
+
+
+def _export_links(label: str, query: dict[str, str], formats: Sequence[str], cls: str) -> str:
+    """Links that download an export (``/export``). The Mac app catches them and asks where
+    to save the file; a browser saves it where it saves downloads."""
+    from urllib.parse import urlencode
+
+    from questionme.present.export import FORMAT_NAMES
+
+    links = "".join(
+        f'<a href="/export?{_e(urlencode({"format": f, **query}))}" download>'
+        f"{_e(FORMAT_NAMES[f])}</a>"
+        for f in formats
     )
-    return [(name, group) for name, group in ranked]
+    tag = "nav" if cls.startswith("sort") else "div"
+    aria = f' aria-label="{_e(tr("Export"))}"' if tag == "nav" else ""
+    return f'<{tag} class="{cls}"{aria}><span>{_e(label)}</span>{links}</{tag}>'
 
 
 def safe_back(value: str | None) -> str:
@@ -1855,6 +1906,21 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
             self.send_header("Content-Length", str(len(data)))
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+
+        def _send_bytes(self, data: bytes, media: str, name: str) -> None:
+            """A file to save (an export), never shown in the page."""
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", media)
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", REFERRER_POLICY)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(data)
@@ -1924,6 +1990,17 @@ def make_handler(app: WebApp, allowed_hosts: set[str]) -> type[BaseHTTPRequestHa
                 self._send(HTTPStatus.OK, app.home(self._flash(), selected=picked, sort=order))
             elif path == "/reviews":
                 self._send(HTTPStatus.OK, app.reviews())
+            elif path == "/export":
+                try:
+                    made = app.export(parse_qs(url.query))
+                except ValueError as exc:
+                    self._send(HTTPStatus.BAD_REQUEST, app.not_found(str(exc)))
+                    return
+                if made is None:
+                    self._send(HTTPStatus.NOT_FOUND, app.not_found(tr("Not found.")))
+                    return
+                data, media, name = made
+                self._send_bytes(data, media, name)
             elif path == "/learning":
                 self._send(HTTPStatus.OK, app.learning_page(self._flash()))
             elif path == "/help":

@@ -221,6 +221,18 @@ struct PageWebView: NSViewRepresentable {
                     decisionHandler(.cancel)
                     return
                 }
+                // An Export link: the app asks where to save it (a web view would show the
+                // file instead of saving it).
+                if target.path == "/export" {
+                    if loggedIn, let request = ExportRequest(url: target) {
+                        // After this answer: the save window waits for you.
+                        DispatchQueue.main.async {
+                            MainActor.assumeIsolated { AppModel.shared.export(request) }
+                        }
+                    }
+                    decisionHandler(.cancel)
+                    return
+                }
                 decisionHandler(.allow)
                 return
             }

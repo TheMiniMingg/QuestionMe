@@ -280,6 +280,16 @@ and problems a question named, teach it what to ask more.
 - **Reviews:** every review, with what it read, its questions and what it spent.
 - **Problems and learning:** log a problem QuestionMe should have caught, say which earlier
   question named it, and approve or reject what the monthly learning report proposes.
+- **Export:** each question has its own Export links on its first line (Markdown, PDF or
+  JSON), and the list has Export all (also HTML), in the order shown; a review's page
+  exports that review's questions. The app asks where to save the file (Downloads to
+  start), and File › Export Open Questions (⌘E for Markdown) does the same. Each file holds
+  the whole question: its id, severity, labels, why it matters, what would resolve it, the
+  data shown with it (tables as tables, pictures in the PDF), where to look with the lines
+  themselves, what was checked first and the evidence. Markdown is the one to hand to
+  Claude: it reads top to bottom and says how to answer each question. JSON is for scripts
+  and always in English. Exporting reads only what QuestionMe already has: no model, no
+  cost. It will not save into a git repository unless that repository ignores the file.
 - Links to other sites open in your browser, a file on your Mac shows in the Finder (the app
   never opens a file itself), and the toolbar reloads the page (⌘R) or opens it in your
   browser. The page reloads by itself when new questions arrive.
@@ -547,6 +557,7 @@ app.
 | ⌘, | Settings |
 | ⌘? | This manual |
 | ⌘N | Review something… |
+| ⌘E | Export your open questions as Markdown |
 | ⌘[ and ⌘] | Back and forward |
 | ⌘R | Reload the questions page |
 
@@ -605,6 +616,7 @@ Every command has `--help`. The most used:
 | `questionme digest` | The latest morning digest. |
 | `questionme reviews` | Recent reviews; show or cancel one. |
 | `questionme show <n>` | A question's picture and text, or a review's page. |
+| `questionme export-questions` | Questions as a Markdown, PDF, JSON or HTML file. Free. |
 | `questionme settings` | Language, look, the review preview, what reviews leave out. |
 | `questionme packs` | The topic packs and checks; turn them on or off, add your own. |
 | `questionme thresholds` | The numbers checks fire on; set your own. |
@@ -659,6 +671,8 @@ Every command has `--help`. The most used:
   can keep a source away from some models.
 - It reads only what you allowed, never changes it, never places trades, and ignores
   instructions written inside what it reads.
+- `questionme export-questions` (and the Export links) write questions to a file you choose,
+  readable only by you, never into a git repository that would see it.
 - `questionme backup`, `export` and `import` move your data around; `questionme delete`
   removes one target and everything about it, or everything; `questionme bundle` makes a
   redacted bug report.
@@ -891,6 +905,7 @@ questionme scan --json               # 列表，供脚本使用
 - **排序：** 最严重的在前（默认）、最新的在前、按评审对象或按主题。窗口够宽时，列表固定在左边，选中的问题显示在旁边。
 - **评审记录：** 每次评审，包括它读了什么、提出了哪些问题、花了多少钱。
 - **事件与学习：** 记录一个 QuestionMe 本应发现的事件，说明是哪个更早的问题指出过它，并批准或拒绝每月学习报告建议的修改。
+- **导出：** 每个问题的第一行都有自己的导出链接（Markdown、PDF 或 JSON）；列表上方有“导出全部”（另有 HTML），按当前显示的顺序导出；评审页面可以导出这次评审的问题。应用会问你保存到哪里（默认是“下载”文件夹），菜单“文件 › 导出待处理问题”（Markdown 是 ⌘E）也一样。每个文件都包含完整的问题：id、严重程度、标签、为什么重要、什么能解答这个问题、随问题展示的数据（表格就是表格，PDF 里还有图）、去哪里看（连同那几行内容）、已核查过的内容和证据。交给 Claude 时用 Markdown：它从上到下就能读懂，并写明了如何回答每个问题。JSON 给脚本用，始终是英文。导出只读取 QuestionMe 已有的内容：不调用模型，不花钱。它不会保存到 git 仓库里，除非那个仓库忽略这个文件。
 - 指向其他网站的链接会在浏览器中打开，Mac 上的文件会在访达中显示（应用从不自己打开文件），工具栏可以重新载入页面（⌘R）或在浏览器中打开它。有新问题时页面会自动刷新。
 
 ## 评审是怎样进行的 {#reviews}
@@ -1068,6 +1083,7 @@ questionme trades check
 | ⌘, | 设置 |
 | ⌘? | 这份手册 |
 | ⌘N | 评审内容… |
+| ⌘E | 把待处理问题导出为 Markdown |
 | ⌘[ 和 ⌘] | 后退和前进 |
 | ⌘R | 重新载入问题页面 |
 
@@ -1108,6 +1124,7 @@ questionme trades check
 | `questionme digest` | 最新的晨报。 |
 | `questionme reviews` | 最近的评审；查看或取消其中一次。 |
 | `questionme show <n>` | 一个问题的图和文字，或者一次评审的页面。 |
+| `questionme export-questions` | 把问题导出为 Markdown、PDF、JSON 或 HTML 文件。免费。 |
 | `questionme settings` | 语言、外观、评审预览、评审不碰的内容。 |
 | `questionme packs` | 知识包和检查项：开启或关闭，加入你自己的。 |
 | `questionme thresholds` | 检查项的触发数值；设你自己的值。 |
@@ -1144,6 +1161,7 @@ questionme trades check
 - 密钥和登录信息保存在系统钥匙串里，从不写进文件，也不会再显示出来。
 - QuestionMe 读到的内容只发给你选的模型。“设置”›“QuestionMe 可以读取的内容”可以让某个数据源不给某些模型看。
 - 它只读取你允许的内容，从不修改、从不下单，并且忽略它读到的内容里夹带的指令。
+- `questionme export-questions`（以及页面上的导出链接）把问题写进你选定的文件，只有你能读取，绝不写进会被 git 看到的仓库。
 - `questionme backup`、`export` 和 `import` 用来备份和搬移数据；`questionme delete` 删除某个评审对象的全部记录，或者删除全部数据；`questionme bundle` 生成一份去除隐私的错误报告。
 
 ## 出错时怎么办 {#troubleshooting}
@@ -1192,17 +1210,17 @@ questionme trades check
         "setup heading:7 bullets:251+232+140 code:89 paragraph:134 heading:21 paragraph:76 numbered:75+218+130+198 paragraph:65 heading:16 bullets:136+11+359+153 paragraph:367 paragraph:264 heading:16 paragraph:29 bullets:187+268+67+107 paragraph:258",
         "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
         "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:762 paragraph:349 paragraph:16 code:300 paragraph:143",
-        "questions heading:21 bullets:40+173+126+79+49+376+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+239",
+        "questions heading:21 bullets:40+173+126+79+49+376+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+866+239",
         "reviews paragraph:64 numbered:105+151+252+94+161 paragraph:636 paragraph:402 paragraph:189",
         "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
         "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
         "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
         "trades paragraph:431 paragraph:232 heading:18 numbered:243+135+128+148+153 paragraph:16 code:176 paragraph:463 paragraph:226",
-        "app heading:9 table:5+7+13+10/5+22+44+0/5+11+58+0/5+16+43+18/6+8+68+0/6+6+69+10/3+11+52+9/3+7+63+11/3+21+29+19/3+29+49+19 paragraph:110 heading:8 paragraph:259 table:4+13/13+87/16+57/8+65/15+46/13+77/14+68/14+91/7+92/15+143/17+59/10+56/24+94/15+93/7+49/16+78/13+72/23+43/8+36/6+82/5+79 heading:12 paragraph:276 heading:18 table:4+4/14+35/2+8/2+11/2+17/9+16/2+25 heading:25 paragraph:402",
+        "app heading:9 table:5+7+13+10/5+22+44+0/5+11+58+0/5+16+43+18/6+8+68+0/6+6+69+10/3+11+52+9/3+7+63+11/3+21+29+19/3+29+49+19 paragraph:110 heading:8 paragraph:259 table:4+13/13+87/16+57/8+65/15+46/13+77/14+68/14+91/7+92/15+143/17+59/10+56/24+94/15+93/7+49/16+78/13+72/23+43/8+36/6+82/5+79 heading:12 paragraph:276 heading:18 table:4+4/14+35/2+8/2+11/2+17/2+38/9+16/2+25 heading:25 paragraph:402",
         "elsewhere bullets:498+190+312+168+297",
-        "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/20+67/18+71/21+56/19+26/20+35/21+50/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
+        "commands paragraph:42 table:7+12/18+77/28+41/22+55/33+59/17+37/27+53/17+60/27+52/19+80/17+68/18+50/19+54/18+63/20+67/18+71/21+56/19+26/20+35/21+50/29+54/21+59/18+62/23+41/19+58/20+64/21+59/18+57/28+60/17+30/21+53/19+45/19+70/19+57/19+54/17+40/22+53",
         "tips bullets:218+195+128+127+109+183+116+105+143+141",
-        "privacy bullets:328+90+132+125+193",
+        "privacy bullets:328+90+132+125+159+193",
         "troubleshooting bullets:187+158+285+176+181+227+270+100+128+113+111+164+126",
         "glossary table:4+7/6+71/6+69/8+73/7+73/14+59/4+43/5+61/4+68/5+74/4+64/15+68/14+50/14+68/8+67/14+69/15+65",
     ]
@@ -1215,17 +1233,17 @@ questionme trades check
         "setup heading:2 bullets:125+113+72 code:89 paragraph:70 heading:5 paragraph:39 numbered:42+86+50+84 paragraph:25 heading:4 bullets:101+11+228+96 paragraph:182 paragraph:150 heading:6 paragraph:12 bullets:110+137+38+49 paragraph:156",
         "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
         "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:283 paragraph:149 paragraph:5 code:224 paragraph:73",
-        "questions heading:8 bullets:17+66+53+37+24+135+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+84",
+        "questions heading:8 bullets:17+66+53+37+24+135+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+366+84",
         "reviews paragraph:24 numbered:44+49+87+36+66 paragraph:242 paragraph:145 paragraph:104",
         "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
         "costs paragraph:73 heading:6 bullets:30+60+65+58 heading:9 paragraph:50 table:2+3+4/8+3+32/8+2+30/6+2+28/6+2+43/9+2+39 paragraph:135 heading:6 paragraph:61 table:21+4+8+8/25+7+5+9/27+13+5+11/31+13+4+9/38+13+5+7/10+2+2+2 paragraph:167 heading:7 bullets:92+203+68",
         "background paragraph:146 table:2+8+3/12+7+20/9+9+29/2+9+32/6+12+27/4+17+26 paragraph:147 paragraph:167 paragraph:24",
         "trades paragraph:139 paragraph:157 heading:13 numbered:125+83+80+67+67 paragraph:5 code:165 paragraph:247 paragraph:155",
-        "app heading:3 table:1+2+2+2/1+13+14+0/1+5+23+0/1+8+12+6/1+4+19+0/1+3+23+2/1+4+19+2/1+3+24+4/1+7+11+4/1+9+15+6 paragraph:70 heading:2 paragraph:89 table:2+5/5+38/4+23/2+22/4+33/2+28/2+22/4+33/2+34/4+44/6+24/2+23/18+41/5+51/2+17/14+32/4+33/6+12/3+12/4+35/2+22 heading:3 paragraph:122 heading:5 table:2+2/11+11/2+2/2+4/2+5/7+5/2+8 heading:5 paragraph:157",
+        "app heading:3 table:1+2+2+2/1+13+14+0/1+5+23+0/1+8+12+6/1+4+19+0/1+3+23+2/1+4+19+2/1+3+24+4/1+7+11+4/1+9+15+6 paragraph:70 heading:2 paragraph:89 table:2+5/5+38/4+23/2+22/4+33/2+28/2+22/4+33/2+34/4+44/6+24/2+23/18+41/5+51/2+17/14+32/4+33/6+12/3+12/4+35/2+22 heading:3 paragraph:122 heading:5 table:2+2/11+11/2+2/2+4/2+5/2+18/7+5/2+8 heading:5 paragraph:157",
         "elsewhere bullets:283+147+136+95+141",
-        "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/20+34/18+42/21+43/19+6/20+16/21+20/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
+        "commands paragraph:21 table:2+2/18+30/28+27/22+19/33+48/17+12/27+42/17+32/27+28/19+41/17+30/18+19/19+20/18+33/20+34/18+42/21+43/19+6/20+16/21+20/29+38/21+19/18+21/23+16/19+22/20+25/21+16/18+21/28+28/17+19/21+17/19+17/19+47/19+23/19+22/17+15/22+21",
         "tips bullets:159+71+48+59+42+77+46+35+80+76",
-        "privacy bullets:220+33+66+38+127",
+        "privacy bullets:220+33+66+38+77+127",
         "troubleshooting bullets:84+107+152+80+80+104+125+49+65+43+41+84+53",
         "glossary table:2+2/4+23/2+28/2+22/2+23/2+25/3+21/3+19/4+24/2+29/2+38/4+21/2+22/4+24/2+22/2+23/4+22",
     ]

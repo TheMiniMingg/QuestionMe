@@ -31,6 +31,13 @@ addressed (needs work), good question, later, dismiss (with an optional reason),
 written answer. Where Claude proposed a response through the MCP server, you can accept it
 as your own. Responses from the page are your own taps.
 
+**Export** links download questions as a file: **Export this question** on each question's
+first line (Markdown, PDF, JSON), **Export all** above the list in the order shown (also
+HTML), and on a review's page its questions. `/export` makes the file from what the
+database holds (no model, no cost) and sends it as a download; inside the Mac app the app
+asks where to save it. `questionme export-questions` does the same from the terminal
+(`--out -` prints Markdown or JSON); see [question-formats.md](question-formats.md#exporting-questions).
+
 **Help** (`/help`, in the header) is the manual, the same one as the Mac app's Help: the
 whole workflow, setting up, costs, each command, tips and what to do when something goes
 wrong, with an **English** and a **简体中文** tab, contents and a search. Inside the Mac app

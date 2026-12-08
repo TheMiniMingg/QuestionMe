@@ -274,6 +274,16 @@ and problems a question named, teach it what to ask more.
 - **Reviews:** every review, with what it read, its questions and what it spent.
 - **Problems and learning:** log a problem QuestionMe should have caught, say which earlier
   question named it, and approve or reject what the monthly learning report proposes.
+- **Export:** each question has its own Export links on its first line (Markdown, PDF or
+  JSON), and the list has Export all (also HTML), in the order shown; a review's page
+  exports that review's questions. The app asks where to save the file (Downloads to
+  start), and File › Export Open Questions (⌘E for Markdown) does the same. Each file holds
+  the whole question: its id, severity, labels, why it matters, what would resolve it, the
+  data shown with it (tables as tables, pictures in the PDF), where to look with the lines
+  themselves, what was checked first and the evidence. Markdown is the one to hand to
+  Claude: it reads top to bottom and says how to answer each question. JSON is for scripts
+  and always in English. Exporting reads only what QuestionMe already has: no model, no
+  cost. It will not save into a git repository unless that repository ignores the file.
 - Links to other sites open in your browser, a file on your Mac shows in the Finder (the app
   never opens a file itself), and the toolbar reloads the page (⌘R) or opens it in your
   browser. The page reloads by itself when new questions arrive.
@@ -541,6 +551,7 @@ app.
 | ⌘, | Settings |
 | ⌘? | This manual |
 | ⌘N | Review something… |
+| ⌘E | Export your open questions as Markdown |
 | ⌘[ and ⌘] | Back and forward |
 | ⌘R | Reload the questions page |
 
@@ -599,6 +610,7 @@ Every command has `--help`. The most used:
 | `questionme digest` | The latest morning digest. |
 | `questionme reviews` | Recent reviews; show or cancel one. |
 | `questionme show <n>` | A question's picture and text, or a review's page. |
+| `questionme export-questions` | Questions as a Markdown, PDF, JSON or HTML file. Free. |
 | `questionme settings` | Language, look, the review preview, what reviews leave out. |
 | `questionme packs` | The topic packs and checks; turn them on or off, add your own. |
 | `questionme thresholds` | The numbers checks fire on; set your own. |
@@ -653,6 +665,8 @@ Every command has `--help`. The most used:
   can keep a source away from some models.
 - It reads only what you allowed, never changes it, never places trades, and ignores
   instructions written inside what it reads.
+- `questionme export-questions` (and the Export links) write questions to a file you choose,
+  readable only by you, never into a git repository that would see it.
 - `questionme backup`, `export` and `import` move your data around; `questionme delete`
   removes one target and everything about it, or everything; `questionme bundle` makes a
   redacted bug report.

@@ -105,6 +105,36 @@ password, a script or a control character is never made; a read with no page of 
 | Digest and notification files | "Where to look:" with up to three places as Markdown links and the local `path:line` |
 | Saved pages (`questionme show --open`) | "Where to look" with direct links, including `file://` (a page opened from disk can follow them) |
 
+## Exporting questions
+
+`questionme export-questions` (and the Export links on the web page and in the Mac app)
+writes questions to a file: `md` (the default), `pdf`, `json` or `html`. Every format holds
+the whole question: its id, severity, status, labels, topics, what it is about, why it
+matters and what would resolve it, its presentation (tables and grids as tables with the
+marked cells, code with its marked lines, charts, timelines and diagrams by their text
+version, and as pictures in PDF and HTML), figures, where to look (links, `path:line`, and
+the lines around the ones it points at, read through the allowlisted local connectors),
+what was checked first, why it asks you, and the evidence it rests on with quoted excerpts.
+
+- **Markdown** follows the display language and is written for a person or Claude to read
+  top to bottom: a contents list, then each question, and how to answer one
+  (`questionme respond <id> ...`). Text a model wrote or a source said is escaped, so it
+  cannot start a heading, list, quote or code block, or add HTML.
+- **PDF** (A4) embeds DejaVu Sans and an installed Chinese font (the charts' fallbacks), with
+  a bookmark per question; web pages are links, local files are paths.
+- **JSON** is always English: the MCP server's question view, plus `about`, times, the
+  evidence and your last response.
+- **HTML** is a saved page like `questionme show --review`, with pictures and no scripts.
+
+Choose questions by naming them (numbers from `questionme questions`, ids or unique parts),
+or with `--status` (open by default; `all`), `--review`, `--target`, `--min-severity` and
+`--sort` (`serious`, `newest`, `target`, `topic`, as on the page). `--out` names the file
+(its extension picks the format) or a folder; `--out -` prints Markdown, JSON or HTML;
+without it the file goes to your Downloads folder. Files are written readable only by you,
+and a path inside a git working tree is refused unless that repository ignores it
+(`--allow-git` overrides). `--no-lines` leaves the local file lines out. Exporting never
+calls a model.
+
 ## Adding a format
 
 Subclass `questionme.present.formats.base.FormatHandler`, set `name`, `label`, `when`,
