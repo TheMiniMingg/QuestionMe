@@ -62,6 +62,7 @@ from questionme.schemas import (
     QMModel,
     SourceKind,
     SourceRef,
+    Target,
     Verification,
     VerificationMethod,
     content_hash,
@@ -106,6 +107,10 @@ LOCATOR_FORMS: dict[str, tuple[str, ...]] = {
     "fedreg": ("fedreg:search?term=short+sale", "fedreg:doc/2024-12345"),
 }
 
+#: Characters of an MCP server's tool arguments shown in the tool list, at most (a server with
+#: many tools is cut; a call with a wrong argument is told that tool's real ones).
+TOOL_ARGUMENTS_CHARS = 4000
+
 #: Locator schemes of records QuestionMe keeps itself: no connector reads them.
 OWN_RECORD_SCHEMES = frozenset({"decision", "trade", "trades", "trade-source", "user"})
 
@@ -128,6 +133,20 @@ def tool_schemas(connector: Connector) -> dict[str, dict[str, object]]:
             return found
         layer = getattr(layer, "_inner", None)
     return {}
+
+
+#: Reads a target that no connector reads may name (``Target.attributes["reads"]``).
+MAX_TARGET_READS = 8
+
+
+def target_reads(target: Target) -> list[str]:
+    """What a review reads for a target no connector reads itself (a decision QuestionMe
+    recorded): the locators or Mingstreet names in its ``reads`` attribute."""
+    raw = target.attributes.get("reads")
+    if not isinstance(raw, list):
+        return []
+    out = [str(x).strip()[:2000] for x in raw if isinstance(x, str) and x.strip()]
+    return list(dict.fromkeys(out))[:MAX_TARGET_READS]
 
 
 def locator_forms(connector_name: str) -> tuple[str, ...]:
@@ -311,13 +330,14 @@ class ToolBox:
                 description += f" {_MINGSTREET_NAME}."
             schemas = tool_schemas(connector)
             if schemas:
+                listed = "; ".join(
+                    f"{name}({compact_arguments(schemas[name])})" for name in sorted(schemas)
+                )
+                if len(listed) > TOOL_ARGUMENTS_CHARS:
+                    listed = listed[:TOOL_ARGUMENTS_CHARS].rsplit("; ", 1)[0] + "; ..."
                 description += (
                     " Its tools and their arguments (use these names; * = required, "
-                    "[] = a list): "
-                    + "; ".join(
-                        f"{name}({compact_arguments(schemas[name])})" for name in sorted(schemas)
-                    )
-                    + "."
+                    f"[] = a list): {listed}."
                 )
             specs.append(
                 ToolSpec(kind=ToolKind.FETCH, name=connector.name, description=description)

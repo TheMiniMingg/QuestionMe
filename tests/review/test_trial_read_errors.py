@@ -38,8 +38,8 @@ from questionme.connectors.mcp_client import (
 from questionme.review.loop import ReviewLoop
 from questionme.review.service import create_review, resolve_target
 from questionme.review.sources import SourceCheck
-from questionme.review.steps import ModelFramer, failed_reads_block, target_reads
-from questionme.review.tools import ToolBox, ToolCall, ToolKind
+from questionme.review.steps import ModelFramer, failed_reads_block
+from questionme.review.tools import ToolBox, ToolCall, ToolKind, target_reads
 from questionme.review.transparency import _call_row, log_lines
 from questionme.schemas import Actor, SourceKind, SourceRef, TargetKind
 from questionme.store import Store
@@ -212,6 +212,26 @@ def test_a_decision_target_is_framed_from_the_reads_it_names() -> None:
     assert record in read
     assert len(read) == len(set(read))
     assert "No item of the target could be read" not in client.prompts[0]
+
+
+def test_a_decision_whose_named_reads_all_failed_is_incomplete() -> None:
+    target = SimpleNamespace(locator="decision:0123456789abcdef", attributes={"reads": ["x:y"]})
+    loop = _loop_with(ToolBox([]))
+    assert loop._target_unread(SimpleNamespace(snapshot=None, target=target))  # type: ignore[arg-type]
+    plain = SimpleNamespace(locator="decision:0123456789abcdef", attributes={})
+    assert not loop._target_unread(SimpleNamespace(snapshot=None, target=plain))  # type: ignore[arg-type]
+
+
+def test_a_server_with_many_tools_has_its_argument_list_cut() -> None:
+    from questionme.review.tools import TOOL_ARGUMENTS_CHARS
+
+    many = FakeConnector(prefix="mcp:big/", items={}, connector_name="mcp:big")
+    many.tool_schemas = {  # type: ignore[attr-defined]
+        f"tool_{i:03d}": {"properties": {"argument_name": {}}} for i in range(400)
+    }
+    (spec,) = ToolBox([many]).catalog(schemas_for=())
+    assert len(spec.description) < TOOL_ARGUMENTS_CHARS + 600
+    assert spec.description.endswith("; ....")
 
 
 # --------------------------------------------------------------------------------------

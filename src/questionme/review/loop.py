@@ -63,7 +63,7 @@ from questionme.review.quality import (
     normalize_text,
 )
 from questionme.review.scope import apply_domains
-from questionme.review.tools import ToolBox
+from questionme.review.tools import ToolBox, target_reads
 from questionme.schemas import (
     SETTLED_STATUSES,
     CheckedItem,
@@ -1041,8 +1041,8 @@ class ReviewLoop:
         if ctx.snapshot is not None and ctx.snapshot.items:
             return False
         locator = ctx.target.locator
-        if locator.startswith(MINGSTREET_SCHEME):
-            return True
+        if locator.startswith(MINGSTREET_SCHEME) or target_reads(ctx.target):
+            return True  # a decision that names what to read counts the reads it named
         toolbox = self.engine.toolbox
         return toolbox is not None and toolbox.can_read(locator)
 

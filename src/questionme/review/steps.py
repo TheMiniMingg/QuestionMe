@@ -36,7 +36,14 @@ from questionme.review.budget import BudgetExhaustedError
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepError, StepOutput
 from questionme.review.loop import DefaultClarifier
-from questionme.review.tools import ToolBox, ToolKind, ToolSpec, evidence_excerpt, item_text
+from questionme.review.tools import (
+    ToolBox,
+    ToolKind,
+    ToolSpec,
+    evidence_excerpt,
+    item_text,
+    target_reads,
+)
 from questionme.review.untrusted import clean, quote, quote_json
 from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
@@ -847,20 +854,6 @@ class ModelFramer:
         if decision is None:
             return None
         return decision_summary(decision)
-
-
-#: Reads a target that no connector reads may name (``Target.attributes["reads"]``).
-MAX_TARGET_READS = 8
-
-
-def target_reads(target: Target) -> list[str]:
-    """What a review reads for a target no connector reads itself (a decision QuestionMe
-    recorded): the locators or Mingstreet names in its ``reads`` attribute."""
-    raw = target.attributes.get("reads")
-    if not isinstance(raw, list):
-        return []
-    out = [str(x).strip()[:2000] for x in raw if isinstance(x, str) and x.strip()]
-    return list(dict.fromkeys(out))[:MAX_TARGET_READS]
 
 
 def decision_summary(decision: Decision) -> str:
