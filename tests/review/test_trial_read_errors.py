@@ -431,3 +431,21 @@ def test_any_other_failure_of_the_pick_read_is_still_a_source_problem() -> None:
     (found,) = sc.found
     assert found.reason == "it answered the read with an error"
     assert connector.fetched.count(PICK) == 1  # not read a second time by the plan
+
+
+def test_after_the_source_check_the_review_still_knows_the_pick_moved_on() -> None:
+    """The check reads first; the framer then meets the same failure as a repeat, which must
+    still be read as "off the list", and must not be read from Mingstreet a second time."""
+    connector = _picks()
+    box = ToolBox([connector])
+    client = _FrameClient()
+    with Store.open() as store:
+        target = resolve_target(store, f"mingstreet:top_pick/{GONE}")
+        sc = SourceCheck(box, [connector], now=READ_AT)
+        asyncio.run(sc.before(target))
+        review = create_review(store, target, requested_by=Actor.user())
+        asyncio.run(ModelFramer(client, box, store=store).frame(review, target))  # type: ignore[arg-type]
+    assert f"Mingstreet says {GONE} is not on the current Top Picks list" in client.prompts[0]
+    assert connector.fetched.count(PICK) == 1
+    assert sc.found == []
+    assert sc.after() == []
