@@ -312,7 +312,9 @@ enum Snapshots {
 
     /// A Mac that has been set up: three things looked at, three questions waiting, part of
     /// the month's money spent (most of it on exams), in the way `kind` asks.
-    static func state(_ kind: Sample) -> AppState {
+    /// `openQuestions`: what the sidebar's Questions count shows (the README's pictures pass
+    /// the number on their sample page, so the two agree).
+    static func state(_ kind: Sample, openQuestions: Int = 3) -> AppState {
         let hour: TimeInterval = 3600
         let installed = kind != .off
         let lastTick = kind == .starting ? "null" : "\"\(iso(kind == .stopped ? -3 * hour : -4 * 60))\""
@@ -348,7 +350,7 @@ enum Snapshots {
                    "price_known": true,
                    "key": {"needed": true, "stored": true, "source": "keychain", "env_var": null,
                            "in_keychain": true}},
-         "waiting": {"open_questions": 3, "proposals": 0},
+         "waiting": {"open_questions": \(openQuestions), "proposals": 0},
          "pause": \(paused),
          "spend": {"month_usd": "\(spent)", "limits": \(limits), "by_kind": \(byKind)},
          "exams_running": \(kind == .exams),

@@ -22,6 +22,8 @@ enum ReadmePictures {
         let url: String
         let question: String
         let source: String?
+        /// How many open questions the page lists: the sidebar's count shows the same.
+        let open: Int?
     }
 
     static let size = CGSize(width: 1180, height: 820)
@@ -46,7 +48,11 @@ enum ReadmePictures {
             let live = await Snapshots.LiveCatalog.read(lang: lang)
             for section in AppModel.Section.allCases {
                 let name = "window-\(section.rawValue)" + (lang == .en ? "" : "-zh")
-                let model = AppModel(facts: facts, demo: Snapshots.state(.running), lang: lang, catalog: live.catalog)
+                let shown = section == .questions ? pages[lang.rawValue]?.open : nil
+                let model = AppModel(
+                    facts: facts, demo: Snapshots.state(.running, openQuestions: shown ?? 3),
+                    lang: lang, catalog: live.catalog
+                )
                 model.thresholds = live.thresholds
                 model.section = section
                 var ready: ((NSWindow) async -> String?)?
@@ -70,7 +76,10 @@ enum ReadmePictures {
             // The source check's question, picked: what a read that failed looks like.
             if let page = pages[lang.rawValue], let source = page.source, let url = URL(string: page.url) {
                 let name = "window-source-check" + (lang == .en ? "" : "-zh")
-                let model = AppModel(facts: facts, demo: Snapshots.state(.running), lang: lang, catalog: live.catalog)
+                let model = AppModel(
+                    facts: facts, demo: Snapshots.state(.running, openQuestions: page.open ?? 3),
+                    lang: lang, catalog: live.catalog
+                )
                 model.thresholds = live.thresholds
                 model.section = .questions
                 model.page.use(url, showing: "/?q=\(source)")

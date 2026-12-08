@@ -7,10 +7,10 @@ with questions the README shows (their wording, in English or Chinese): the sour
 question about a read that failed (asked first, with no model), the backtest's look-ahead,
 the journal's overrides, the thesis's margin claim with its chart, and the thesis's
 position with a chart computed ad hoc. It starts the page on this computer and writes its
-login link and the ids of the questions to open into <page.json> (`question`: the
-position's, `source`: the source check's). It then serves until stopped. CI runs it for
-`QuestionMe --readme-pictures` (docs/mac-app.md, "Building it yourself"); the data folder
-is a new temporary one, never yours.
+login link, the ids of the questions to open (`question`: the position's, `source`: the
+source check's) and how many it lists (`open`) into <page.json>. It then serves until
+stopped. CI runs it for `QuestionMe --readme-pictures` (docs/mac-app.md, "Building it
+yourself"); the data folder is a new temporary one, never yours.
 
 The numbers in the questions are the README's, which tests/examples checks against the
 example files; the ones shown as figures and in the charts are computed here, from the
@@ -57,6 +57,7 @@ from questionme.schemas import (  # noqa: E402
     HypothesisKind,
     HypothesisStatus,
     Question,
+    QuestionStatus,
     Review,
     ReviewStatus,
     Severity,
@@ -871,8 +872,11 @@ def main() -> None:
         _, thesis_target = thesis(store)
         shown = position(store, thesis_target)
         source = source_problem(store, lookahead)
+        listed = store.questions.count(status=QuestionStatus.OPEN)
     server, _, url = make_server("127.0.0.1", 0)
-    OUT.write_text(json.dumps({"url": url, "question": shown.id, "source": source.id}))
+    OUT.write_text(
+        json.dumps({"url": url, "question": shown.id, "source": source.id, "open": listed})
+    )
     print(f"sample page ({LANG}): {url.split('/login')[0]}", flush=True)
     server.serve_forever()
 

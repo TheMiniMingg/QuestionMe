@@ -49,6 +49,7 @@ def test_the_sample_page_serves_the_pictured_questions(
             pytest.fail(f"the sample page did not start:\n{logged}")
         page = json.loads(out.read_text())
         assert page["question"] != page["source"]
+        assert page["open"] == 5  # what the sidebar's count in the pictures shows
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
         opener.open(page["url"], timeout=30).read()
         base = page["url"].split("/login")[0]
