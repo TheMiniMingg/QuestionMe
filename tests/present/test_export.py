@@ -285,7 +285,17 @@ def test_pdf_latin_words_between_chinese_lines_keep_their_font() -> None:
 
 @pytest.mark.skipif(os.uname().sysname != "Darwin", reason="macOS fonts")
 def test_a_mac_has_a_chinese_font_for_pdfs() -> None:
-    assert chinese_font() is not None
+    from fontTools.ttLib import TTFont
+
+    found = chinese_font()
+    assert found is not None
+    # A TrueType face, so every PDF reader gets the Chinese text back as written.
+    path, index = found
+    font = TTFont(path, fontNumber=index, lazy=True)
+    try:
+        assert "glyf" in font, found
+    finally:
+        font.close()
 
 
 # --------------------------------------------------------------------------------------

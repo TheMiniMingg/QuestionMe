@@ -51,12 +51,15 @@ def _mpl_font(name: str) -> str:
     return str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name)
 
 
-def _face_index(path: str, family: str) -> int | None:
+def _face_index(path: str, family: str, *, outlines: str | None = None) -> int | None:
     """The face of a font collection (``.ttc``) named ``family`` that has Chinese, or of a
-    single font file (0); ``None`` when it has no Chinese characters."""
+    single font file (0); ``None`` when it has no Chinese characters. With ``outlines``
+    ("glyf" for TrueType, "CFF " for PostScript), only a face drawn that way."""
     from fontTools.ttLib import TTCollection, TTFont
 
-    def has_chinese(font: Any) -> bool:
+    def usable(font: Any) -> bool:
+        if outlines is not None and outlines not in font:
+            return False
         cmap = font.getBestCmap() or {}
         return ord("中") in cmap and ord("问") in cmap
 
@@ -69,14 +72,14 @@ def _face_index(path: str, family: str) -> int | None:
                     for n in font["name"].names
                     if n.nameID in (1, 16) and n.platformID in (1, 3)
                 }
-                if family in names and has_chinese(font):
+                if family in names and usable(font):
                     return i
         finally:
             collection.close()
         return None
     font = TTFont(path, lazy=True)
     try:
-        return 0 if has_chinese(font) else None
+        return 0 if usable(font) else None
     finally:
         font.close()
 
@@ -84,23 +87,27 @@ def _face_index(path: str, family: str) -> int | None:
 @cache
 def chinese_font() -> tuple[str, int] | None:
     """An installed font with Chinese characters (path, face index), in the charts' order
-    of preference, or ``None``."""
+    of preference, or ``None``. A TrueType font comes first: fpdf2 embeds a PostScript
+    (CFF) one, such as Hiragino Sans GB on a Mac, with its own character map, which some
+    PDF readers (pypdf, so tools that read PDFs for a model) read back with a stray NUL
+    before every Chinese character."""
     from matplotlib import font_manager
 
     from questionme.present.style import CJK_FONTS
 
     entries = font_manager.fontManager.ttflist
-    for name in CJK_FONTS:
-        for entry in entries:
-            if entry.name != name or not entry.fname.lower().endswith((".ttf", ".otf", ".ttc")):
-                continue
-            try:
-                index = _face_index(entry.fname, name)
-            except Exception:  # unreadable or unusual file: try the next one
-                log.debug("skipping font %s", entry.fname, exc_info=True)
-                continue
-            if index is not None:
-                return entry.fname, index
+    for outlines in ("glyf", None):
+        for name in CJK_FONTS:
+            for entry in entries:
+                if entry.name != name or not entry.fname.lower().endswith((".ttf", ".otf", ".ttc")):
+                    continue
+                try:
+                    index = _face_index(entry.fname, name, outlines=outlines)
+                except Exception:  # unreadable or unusual file: try the next one
+                    log.debug("skipping font %s", entry.fname, exc_info=True)
+                    continue
+                if index is not None:
+                    return entry.fname, index
     return None
 
 
