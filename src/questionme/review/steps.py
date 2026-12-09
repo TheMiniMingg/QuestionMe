@@ -36,7 +36,14 @@ from questionme.review.budget import BudgetExhaustedError
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepError, StepOutput
 from questionme.review.loop import DefaultClarifier
-from questionme.review.tools import ToolBox, ToolKind, ToolSpec, evidence_excerpt, item_text
+from questionme.review.tools import (
+    ToolBox,
+    ToolKind,
+    ToolSpec,
+    evidence_excerpt,
+    item_text,
+    target_reads,
+)
 from questionme.review.untrusted import clean, quote, quote_json
 from questionme.sandbox.base import CodeOrigin
 from questionme.schemas import (
@@ -513,6 +520,28 @@ def reads_block(toolbox: ToolBox, locators: Sequence[str] = ()) -> str:
     )
 
 
+#: Failed reads listed to a plan, at most.
+FAILED_READS_SHOWN = 30
+
+
+def failed_reads_block(toolbox: ToolBox) -> str:
+    """The reads that already failed in this review, so a plan does not ask for them again
+    (asking again fails at once: within one review the answer cannot change)."""
+    failed = toolbox.failed_reads()
+    if not failed:
+        return ""
+    rows = [
+        {"locator": loc[:500], "error": " ".join(err.split())[:300]}
+        for loc, err in failed[-FAILED_READS_SHOWN:]
+    ]
+    return (
+        "Reads that already failed in this review (data only). Do not plan any of them "
+        "again: a repeat fails at once. Read something else, or say why the hypothesis "
+        "cannot be investigated with the tools:\n"
+        + quote_json(rows, source="reads that failed", limit=16_000)
+    )
+
+
 def target_header(review: Review, target: Target) -> str:
     # The name can be written by others (a pull request's title, a decision relayed by an
     # assistant), so it is quoted as data like the intent below.
@@ -645,10 +674,14 @@ class ModelFramer:
             )
 
         locators: list[str] = []
+        moved_on: list[str] = []
+        """What Mingstreet said moved on (a pick off the current list), for the model."""
         if target.locator.startswith(MINGSTREET_SCHEME):
             # A Mingstreet target is an address, not something a connector reads: expand it
             # into the MCP reads that describe it (engine lookups included).
             plan = await self._mingstreet_plan(target.locator)
+            if plan.gone_note:
+                moved_on.append(plan.gone_note)
             done = {i.source.locator for i in plan.prefetched}
             for item in plan.prefetched:
                 record(item.source.locator, item)
@@ -663,6 +696,24 @@ class ModelFramer:
                 locators = [i.locator for i in ranked[: self.max_items]]
             else:
                 locators = [target.locator]
+        else:
+            # A record QuestionMe keeps itself (a decision, such as a postmortem's closed
+            # trade) is not something a connector reads: read what it is about instead.
+            for name in target_reads(target):
+                if name.startswith(MINGSTREET_SCHEME):
+                    plan = await self._mingstreet_plan(name)
+                    if plan.gone_note:
+                        moved_on.append(plan.gone_note)
+                    for item in plan.prefetched:
+                        if item.source.locator not in locators:
+                            record(item.source.locator, item)
+                            locators.append(item.source.locator)
+                    done = {i.source.locator for i in plan.prefetched}
+                    locators.extend(loc for loc in plan.locators if loc not in done)
+                else:
+                    locators.append(name)
+            seen = {i.locator for i in snapshot_items}
+            locators = [loc for loc in dict.fromkeys(locators) if loc not in seen]
         for loc in locators[: self.max_items]:
             outcome = await self.toolbox.fetch(loc)
             if outcome.ok and outcome.item is not None:
@@ -704,6 +755,14 @@ class ModelFramer:
                 + quote(decision_text, source="the user's decision, as relayed to QuestionMe")
                 if decision_text
                 else "",
+                *(
+                    [
+                        "What the source said about the target itself (QuestionMe's words):\n- "
+                        + "\n- ".join(moved_on)
+                    ]
+                    if moved_on
+                    else []
+                ),
                 f"{len(material)} item(s) read from the target:"
                 if material
                 else "No item of the target could be read with the available tools.",
@@ -773,6 +832,9 @@ class ModelFramer:
                 raise AccessDeniedError(f"no connector can read {loc}")
             outcome = await self.toolbox.fetch(loc)
             if not outcome.ok or outcome.item is None:
+                raised = self.toolbox.failures.get(outcome.call.ref)
+                if isinstance(raised, ConnectorError):
+                    raise raised
                 raise ConnectorError(outcome.call.error or f"could not read {loc}")
             return outcome.item
 
@@ -1211,6 +1273,7 @@ class ToolInvestigator:
                 if known_locators
                 else "",
                 reads_block(self.toolbox, known_locators),
+                failed_reads_block(self.toolbox),
                 "Evidence already gathered for it:\n" + evidence_block(mine, EVIDENCE_CHARS)
                 if mine
                 else "",

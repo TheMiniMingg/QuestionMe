@@ -32,6 +32,17 @@ class SourceDownError(ConnectorError):
         super().__init__(f"not tried again: {connector} failed earlier in this review ({reason})")
 
 
+class AlreadyFailedError(ConnectorError):
+    """A read not tried again because this exact read already failed in this review."""
+
+    def __init__(self, first_ref: str, error: str, first: BaseException | None = None) -> None:
+        self.first_ref = first_ref
+        self.error = error
+        self.first = first
+        """What the first try raised, when it raised anything."""
+        super().__init__(f"not tried again: this read already failed in this review ({error})")
+
+
 @dataclass(frozen=True)
 class Failure:
     """What a failed read means for its source."""
@@ -166,7 +177,7 @@ def classify_error(
     from questionme.connectors.mcp_client import McpToolError
     from questionme.connectors.oauth import SignInNeededError
 
-    if isinstance(error, SourceDownError):
+    if isinstance(error, (SourceDownError, AlreadyFailedError)):
         return None  # already counted where it first failed
     if isinstance(error, SignInNeededError):
         return Failure(SourceIssue.KEY, N_("its sign-in expired"), True)

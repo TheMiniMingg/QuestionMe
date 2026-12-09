@@ -292,10 +292,12 @@ def test_ibkr_flex_refuses_a_statement_url_outside_ibkr() -> None:
 class FakeWebull:
     """Webull's MCP tools, answering in its text format; order tools are there too."""
 
-    def __init__(self, history: str) -> None:
+    def __init__(self, history: str, *, pages: list[str] | None = None) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.server = FastMCP("fake-webull")
         accounts = (FIXTURES / "webull_mcp_accounts.txt").read_text(encoding="utf-8")
+        #: Extra pages of the window holding 2026-12-01, each behind the cursor "pN".
+        self.pages = list(pages or [])
 
         @self.server.tool(structured_output=False)
         def get_account_list() -> str:
@@ -303,13 +305,40 @@ class FakeWebull:
             self.calls.append(("get_account_list", {}))
             return accounts
 
+        # The signature and checks of webull-openapi-mcp 1.2.9's get_order_history: UTC
+        # times ending in Z and an opaque page cursor (no start, end or limit).
         @self.server.tool(structured_output=False)
         def get_order_history(
-            account_id: str, start: str | None = None, end: str | None = None, limit: int = 100
+            account_id: str,
+            start_time: str | None = None,
+            end_time: str | None = None,
+            pagination_key: str | None = None,
         ) -> str:
             """Order history."""
-            self.calls.append(("get_order_history", {"account_id": account_id, "start": start}))
-            return history if start == "2026-12-01" else "No data available."
+            self.calls.append(
+                (
+                    "get_order_history",
+                    {
+                        "account_id": account_id,
+                        "start_time": start_time,
+                        "end_time": end_time,
+                        "pagination_key": pagination_key,
+                    },
+                )
+            )
+            for value in (start_time, end_time):
+                if value is not None and ("T" not in value or not value.endswith("Z")):
+                    return "Validation error: start_time must be an ISO 8601 UTC timestamp"
+            if not (start_time or "") <= "2026-12-01T14:45:03Z" <= (end_time or "~"):
+                return "⚠️ Disclaimer: for reference only.\n\nNo data available."
+            if pagination_key is None:
+                page = history
+                nxt = "p1" if self.pages else None
+            else:
+                n = int(pagination_key[1:])
+                page = self.pages[n - 1]
+                nxt = f"p{n + 1}" if n < len(self.pages) else None
+            return page + (f"\n\nNext pagination_key: {nxt}" if nxt else "")
 
         @self.server.tool(structured_output=False)
         def place_stock_order(symbol: str, quantity: int) -> str:
@@ -347,6 +376,38 @@ def test_webull_reads_filled_orders_only_through_read_tools(tmp_path) -> None:  
     assert result.fills[2].effect is Effect.OPEN  # the order's intent, for each of its legs
     assert result.fills[0].executed_at == et(1, 9, 45).replace(second=3)
     assert all("per-leg" in " ".join(f.warnings) or f.price is not None for f in result.fills)
+
+
+def test_webull_asks_for_order_history_the_way_its_current_server_takes_it(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The live trial (2026-12-08): QuestionMe sent start, end and limit, which Webull's
+    server no longer takes. It now sends UTC start_time and end_time and follows the page
+    cursor."""
+    history = (FIXTURES / "webull_mcp_orders.txt").read_text(encoding="utf-8")
+    page2 = history.replace("FAKEORD1", "FAKEORD9").replace("fakeclient1", "fakeclient9")
+    fake = FakeWebull(history, pages=[page2])
+    result = asyncio.run(_webull(fake, tmp_path).fetch(SINCE, UNTIL))
+    asks = [args for name, args in fake.calls if name == "get_order_history"]
+    assert asks[0]["start_time"] == "2026-12-01T05:00:00Z"  # midnight Eastern, in UTC
+    assert asks[0]["end_time"] == "2026-12-04T05:00:00Z"
+    assert all(set(a) == {"account_id", "start_time", "end_time", "pagination_key"} for a in asks)
+    assert [a["pagination_key"] for a in asks] == [None, "p1"]  # followed the cursor once
+    order_ids = {f.order_id for f in result.fills}
+    assert {"FAKEORD1", "FAKEORD9"} <= order_ids
+
+
+def test_webull_text_errors_are_reported_not_read_as_no_orders(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    fake = FakeWebull("Validation error: start_time must not be later than end_time")
+    with pytest.raises(AdapterError, match="Validation error"):
+        asyncio.run(_webull(fake, tmp_path).fetch(SINCE, UNTIL))
+
+
+def test_webull_times_are_utc_with_a_z() -> None:
+    from questionme.brokers.adapters.webull_mcp import next_page_key, utc_stamp
+
+    assert utc_stamp(et(1, 9, 30)) == "2026-12-01T14:30:00Z"
+    assert utc_stamp(datetime(2026, 12, 1, 9, 30)) == "2026-12-01T09:30:00Z"  # no zone: UTC
+    assert next_page_key("x\n\nNext pagination_key: abc_123=") == "abc_123="
+    assert next_page_key("No data available.") is None
 
 
 def test_webull_adapter_refuses_a_config_that_allows_order_tools(tmp_path) -> None:  # type: ignore[no-untyped-def]

@@ -86,7 +86,10 @@ def test_the_same_mcp_read_written_in_another_order_is_still_a_repeat() -> None:
     assert second.call.reused
 
 
-def test_a_failed_read_is_tried_again() -> None:
+def test_a_failed_read_is_not_tried_again_in_the_same_review() -> None:
+    """Changed after the live trial (2026-12-08): a postmortem asked for the same unreadable
+    record about 50 times. Within one review the answer cannot change (a source that is down
+    is already not tried again), so a repeat fails at once with the first error, uncharged."""
     fake = FakeConnector(prefix="mcp:mingstreet/", items={})
     box = ToolBox([fake], meter=meter())
     one = asyncio.run(box.fetch(EXPOSURE))
@@ -94,8 +97,12 @@ def test_a_failed_read_is_tried_again() -> None:
     assert not one.ok
     assert not two.ok
     assert two.call.reused is None
+    assert two.call.failed_before == one.call.ref
+    assert one.call.error is not None
+    assert one.call.error in (two.call.error or "")
     assert box.meter is not None
-    assert box.meter.tool_calls == 2
+    assert box.meter.tool_calls == 1
+    assert fake.fetched.count(EXPOSURE) <= 1
 
 
 def test_a_repeated_listing_is_reused_too() -> None:

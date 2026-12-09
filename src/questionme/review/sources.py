@@ -42,6 +42,7 @@ from typing import Any
 from questionme.connectors import mingstreet
 from questionme.connectors.base import Connector
 from questionme.connectors.health import (
+    AlreadyFailedError,
     Failure,
     SourceDownError,
     classify_error,
@@ -531,6 +532,9 @@ class SourceCheck:
         before any model call."""
         self._own_calls = 0
         """How many toolbox calls the check itself made (later ones are the review's)."""
+        self._gone: set[str] = set()
+        """Reads that failed because the target moved on (a pick off the current list):
+        a fact about the target, not a source problem."""
         self._seen_after = 0
 
     # -- before the review --------------------------------------------------------------
@@ -557,6 +561,7 @@ class SourceCheck:
             skip, read_ok = await self._probe(locator)
             reads = [locator]
         calls = self.toolbox.calls[start:]
+        skip |= {c.ref for c in calls if c.locator in self._gone}
         for call in calls:
             if not call.ok and call.ref not in skip:
                 self._failed_call(call, own=True)
@@ -633,6 +638,9 @@ class SourceCheck:
         async def fetch(loc: str) -> FetchedItem:
             outcome = await self.toolbox.fetch(loc)
             if not outcome.ok or outcome.item is None:
+                raised = self.toolbox.failures.get(outcome.call.ref)
+                if isinstance(raised, ConnectorError):
+                    raise raised
                 raise ConnectorError(outcome.call.error or f"could not read {loc}")
             return outcome.item
 
@@ -643,6 +651,7 @@ class SourceCheck:
             # or target kind is not a source problem.
             log.info("no read plan for %s: %s", target.locator, exc)
             return []
+        self._gone.update(plan.gone)
         done = {i.source.locator for i in plan.prefetched}
         for loc in plan.locators:
             if loc in done:
@@ -668,7 +677,7 @@ class SourceCheck:
         self._seen_after = len(self.toolbox.calls)
         before = len(self.found)
         for call in calls:
-            if not call.ok:
+            if not call.ok and call.locator not in self._gone:
                 self._failed_call(call, own=False)
         self._stale(calls, own=False)
         for f in self.found[before:]:
@@ -703,6 +712,8 @@ class SourceCheck:
         if call.kind not in (ToolKind.FETCH, ToolKind.LIST) or not call.locator:
             return
         exc = self.toolbox.failures.get(call.ref)
+        if isinstance(exc, AlreadyFailedError):
+            return  # the same read failed earlier in this review: counted there
         if isinstance(exc, SourceDownError):
             # Not tried again: counted where it first failed; name the read it cost.
             for f in self.found:

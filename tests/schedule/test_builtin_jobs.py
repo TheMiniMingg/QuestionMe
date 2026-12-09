@@ -320,6 +320,13 @@ def test_a_losing_closed_trade_gets_a_postmortem_and_a_problem() -> None:
         (review,) = store.reviews.find()
         assert "Postmortem of" in (review.angle or "")
         assert "-62.5%" in (review.angle or "")
+        # The decision it reviews is QuestionMe's own record, which nothing reads: the review
+        # reads the stock and the track record instead (the live MU postmortem of 2026-12-08
+        # asked for the record itself about 50 times).
+        from questionme.schedule.sweeps import TRACK_RECORD_READ
+
+        target = store.targets.require(review.target_id)
+        assert target.attributes["reads"] == ["mingstreet:stock/FAKC", TRACK_RECORD_READ]
         sections = state_get(store, SCHEDULER_STATE, "digest_sections", {})
         assert any("FAKC" in line for line in sections["Postmortems"])
         # Seen once; the next sweep does not repeat it.
