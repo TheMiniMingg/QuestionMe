@@ -64,6 +64,9 @@ log = logging.getLogger(__name__)
 _MICROS = Decimal(1_000_000)
 #: ``SpendCapError.scope`` when the review's own budget refused the call.
 REVIEW_SCOPE = N_("this review's")
+#: ``SpendCapError.scope`` when a call that investigates would have spent the share of the
+#: review's budget kept for writing its questions (``hold_back``).
+INVESTIGATING_SCOPE = N_("this review's investigating")
 #: The least output room :meth:`ModelClient.fit_to_review_budget` shrinks a call to.
 MIN_FITTED_TOKENS = 4096
 
@@ -100,6 +103,9 @@ CAP_FIXES: dict[str, str] = {
     N_("this review's"): N_(
         "A review's budget comes from `questionme caps set review` (reviews you start), "
         "`questionme caps set scheduled-review`, or the PR check's `max_cost_usd`."
+    ),
+    N_("this review's investigating"): N_(
+        "The rest of the review's budget is kept for writing its questions."
     ),
 }
 
@@ -323,8 +329,13 @@ class ModelClient:
         *,
         provider: ProviderKind | None = None,
         sources: Iterable[str] = (),
+        hold_back: Decimal = Decimal(0),
     ) -> ModelCall:
         """Run one request. ``sources`` names where the prompt's content came from.
+
+        ``hold_back``: dollars of the request's review budget this call may not use (the
+        share kept for writing questions, when the call investigates). It is refused with
+        :data:`INVESTIGATING_SCOPE` when its worst case would reach into them.
 
         Raises :class:`SpendCapError` or :class:`SourcePolicyError` before any network call
         when a limit would be broken, and :class:`ModelError` when the provider fails.
@@ -339,7 +350,7 @@ class ModelClient:
         worst = worst_case_cost(request, price)
         cfg = self._settings.provider_config(kind)
         ttl = reservation_ttl(request.timeout_s or cfg.timeout_s, cfg.max_retries)
-        token = self._check_and_reserve(request.review_id, worst, ttl=ttl)
+        token = self._check_and_reserve(request.review_id, worst, ttl=ttl, hold_back=hold_back)
         started = time.monotonic()
         try:
             try:
@@ -378,9 +389,10 @@ class ModelClient:
         *,
         provider: ProviderKind | None = None,
         floor: int = MIN_FITTED_TOKENS,
+        hold_back: Decimal = Decimal(0),
     ) -> ModelRequest:
         """``request`` with ``max_tokens`` lowered so its worst case fits what is left of
-        its review's budget, never below ``floor``.
+        its review's budget (less ``hold_back``, see :meth:`complete`), never below ``floor``.
 
         Every call is checked at its worst case (the full ``max_tokens`` of output), which
         on a thinking model is far above what a call usually costs. Near the end of a small
@@ -399,6 +411,7 @@ class ModelClient:
                 self._review_cap(request.review_id)
                 - self._ledger.recorded_for_review(request.review_id)
                 - self._ledger.reserved(request.review_id)
+                - max(Decimal(0), hold_back)
             )
         if worst_case_cost(request, price) <= room:
             return request
@@ -473,7 +486,12 @@ class ModelClient:
                 )
 
     def _check_and_reserve(
-        self, review_id: RecordId | None, worst: Decimal, *, ttl: timedelta = timedelta(hours=1)
+        self,
+        review_id: RecordId | None,
+        worst: Decimal,
+        *,
+        ttl: timedelta = timedelta(hours=1),
+        hold_back: Decimal = Decimal(0),
     ) -> int:
         spend = self._settings.spend
         # One check at a time: the lock within this process, the write transaction across
@@ -489,6 +507,10 @@ class ModelClient:
                 )
                 if spent + worst > cap:
                     raise SpendCapError(REVIEW_SCOPE, cap, spent, worst)
+                if hold_back > 0 and spent + worst > cap - hold_back:
+                    raise SpendCapError(
+                        INVESTIGATING_SCOPE, max(Decimal(0), cap - hold_back), spent, worst
+                    )
             if spend.monthly_usd is not None:
                 spent = self._ledger.recorded_since(month_start(utcnow())) + self._ledger.reserved()
                 if spent + worst > spend.monthly_usd:

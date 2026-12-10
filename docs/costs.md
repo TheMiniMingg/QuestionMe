@@ -108,7 +108,9 @@ pull request the PR check reads.
 **On Opus 5.5 and Sonnet 5.5, expect reviews to reach their budget: $1 for scheduled ones,
 $2 for yours.** A review that reaches its budget stops investigating and still writes its
 questions (a fifth of the budget is
-kept for that), so you get questions, but some concerns may go unchecked.
+kept for that, and no investigating call may spend it), so you get questions, but some
+concerns may go unchecked. If even that fifth cannot pay for wording them, the concerns
+it found still get plain questions written without a model.
 `questionme caps` counts the reviews of the last 30 days that a limit stopped early, and
 why. To let them finish, either give them more
 (`questionme caps set scheduled-review 3`) or make the busiest step cheaper

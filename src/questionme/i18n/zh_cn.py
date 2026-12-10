@@ -4723,6 +4723,40 @@ MESSAGES.update(
     }
 )
 
+# A review's budget kept for its questions, and questions written without a model.
+MESSAGES.update(
+    {
+        "this review's investigating": "本次评审的调查",
+        "The rest of the review's budget is kept for writing its questions.": (
+            "评审预算的其余部分要留给撰写问题。"
+        ),
+        "Its tools found this: {summary} Is it intended, or does it need work?": (
+            "QuestionMe 的工具发现了这一点：{summary} 这是有意的，还是需要处理？"
+        ),
+        "Its tools found a problem here (see what was checked). Is it intended, or does it "
+        "need work?": (
+            "QuestionMe 的工具在这里发现了一个问题（见已核查的内容）。这是有意的，还是需要处理？"
+        ),
+        "Its tools could not settle this: {statement} Is it a real problem?": (
+            "QuestionMe 的工具无法查明这一点：{statement} 这是真正的问题吗？"
+        ),
+        "Written without a model: the review's budget ran out before this question could be "
+        "worded, so it uses plain words from what was found.": (
+            "未使用模型撰写：评审预算在这个问题措辞之前就用完了，所以它直接用所发现的内容写成。"
+        ),
+        "its budget ran out before {count} question(s) could be worded, so they were written "
+        "without a model, in plain words from what it found": (
+            "预算在 {count} 个问题措辞之前就用完了，所以这些问题未使用模型，直接用所发现的内容写成"
+        ),
+        "the review's budget ran out before its questions were worded": (
+            "评审预算在问题措辞之前就用完了"
+        ),
+        "Written without a model (the budget ran out before they could be worded):": (
+            "未使用模型撰写（预算在措辞之前就用完了）："
+        ),
+    }
+)
+
 # The planted-problems suite keeps its strings in their own module.
 from questionme.i18n.zh_cn_planted import PLANTED as _PLANTED  # noqa: E402
 

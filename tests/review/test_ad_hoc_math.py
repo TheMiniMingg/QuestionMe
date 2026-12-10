@@ -25,7 +25,7 @@ from questionme.present import DataSources, PresentationOut, build_presentation,
 from questionme.present.html import visual_fragment
 from questionme.review import adhoc
 from questionme.review.base import ReviewContext
-from questionme.review.budget import BudgetMeter
+from questionme.review.budget import BudgetExhaustedError, BudgetMeter
 from questionme.review.llm import ModelClient
 from questionme.review.packs import PackEvaluator, PackIndex
 from questionme.review.steps import (
@@ -264,8 +264,11 @@ def test_no_second_plan_once_the_investigation_budget_is_spent() -> None:
     assert toolbox.meter is not None
     toolbox.meter.charge_cost(Decimal("0.9"))  # only the share kept for asking is left
     inv = ToolInvestigator(client, toolbox)
-    asyncio.run(inv.investigate(context(), hypothesis()))
-    assert len(rec.prompts["investigate"]) == 1
+    # No plan at all: an investigating call is refused before it can spend the share kept
+    # for asking (it used to be checked only between concerns).
+    with pytest.raises(BudgetExhaustedError):
+        asyncio.run(inv.investigate(context(), hypothesis()))
+    assert not rec.prompts.get("investigate")
 
 
 def test_no_second_plan_when_code_is_off() -> None:

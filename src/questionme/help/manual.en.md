@@ -316,7 +316,9 @@ Before a review you start in the terminal, a preview shows what it will read, wh
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
 still writes its questions (a fifth of its money and time is kept for that), but some concerns may go
-unchecked; its row says so.
+unchecked; its row says so. If that fifth cannot pay for wording them all, the rest get plain
+questions written without a model, marked "Written without a model". If a source stops
+answering for a moment, the review waits a little and tries it again rather than skipping it.
 
 You decide what a review may look at: `--domain` and `--skip-domain` limit the topics,
 `--only` and `--skip` the files, for one review or, under Settings › How reviews run, for all

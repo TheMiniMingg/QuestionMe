@@ -33,6 +33,12 @@ class BudgetExhaustedError(RuntimeError):
 #: unresolved hypotheses and no question about any of them (the ask call is refused).
 ASK_RESERVE = Decimal("0.2")
 
+#: Model steps that write and screen questions: the only ones that may spend the share kept
+#: for asking. Every other step investigates, and is refused before its worst case could
+#: reach into that share (a data-health review on 2026-12-09 spent $4.66 of $5 investigating,
+#: past the $4 line between checks, and the ask that needed ~$0.78 was refused: 0 questions).
+ASKING_PURPOSES = frozenset({"ask", "sharpen", "self_answer", "clarify"})
+
 
 class BudgetMeter:
     """Tracks what one review has spent. Not thread-safe; one meter per running review."""
@@ -59,6 +65,11 @@ class BudgetMeter:
             seconds=max(0.0, self._clock() - self._start),
             cost_usd=self.cost_usd,
         )
+
+    @property
+    def ask_reserve_usd(self) -> Decimal:
+        """Dollars of the review's budget kept for writing and screening its questions."""
+        return self.budget.max_cost_usd * self.ask_reserve
 
     @property
     def exhausted(self) -> bool:

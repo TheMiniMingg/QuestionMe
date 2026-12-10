@@ -136,9 +136,9 @@ def _review_prompts(policy: dict[str, SourcePolicy]) -> tuple[ReviewStatus, str,
         gateway = Gateway(store, settings, {ProviderKind.MOCK: provider})
         complete = gateway.complete
 
-        async def spy(request, *, provider=None, sources=()):  # type: ignore[no-untyped-def]
+        async def spy(request, *, provider=None, sources=(), **rest):  # type: ignore[no-untyped-def]
             declared.append(list(sources))
-            return await complete(request, provider=provider, sources=sources)
+            return await complete(request, provider=provider, sources=sources, **rest)
 
         gateway.complete = spy  # type: ignore[method-assign]
         target = resolve_target(store, TRACKER, kind=TargetKind.ENGINE, tags=["backtest", "engine"])

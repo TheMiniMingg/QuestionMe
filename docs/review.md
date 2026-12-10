@@ -56,7 +56,15 @@ A review is an iterative, evidence-driven loop, not a pipeline (`review/loop.py`
    review's budget at its worst case (the full output room), so near the end of a small
    budget a call's output room is lowered to what is left (not below 4,096 tokens) rather
    than refused, and a refusal by the review's own budget ends the investigating but not
-   the asking.
+   the asking. Every investigating call (anything but `ask`, `sharpen`, `self_answer` and
+   `clarify`) is checked against the budget less that fifth before it is made, so one
+   concern's calls can no longer run past the line between checks (a review on 2026-12-09
+   spent $4.66 of $5 investigating and could not afford its ask). An ask the budget
+   refuses is tried again in halves, most severe concerns first, down to one concern at a
+   time (a refused call costs nothing). A concern no ask can be afforded for still gets a
+   plain question written without a model: its pack check's own question, or plain words
+   around what its tools found, marked "Written without a model" in what was checked and
+   in the review's note.
 6. **Ask.** Only unresolved, consequential hypotheses and the problems its tools
    established (above) become questions, and each candidate
    passes the quality gates (`review/quality.py`): linkage, understanding, relevance,
@@ -114,9 +122,20 @@ review needs, **with no model and at no cost**, and raises each gap as the revie
 - **When nothing of the target can be read**, the review stops there with status `failed`
   and a note, before any model is asked: the model would only be paid to say it has nothing
   to look at.
-- **Halfway.** A failure that says the whole source is down or refused the key marks it down
-  for the rest of the review: later reads of it are not tried (no waiting on a timeout
-  again), and the gap is raised when the review finishes, with what it tried to read.
+- **Halfway.** A failure that says the whole source refused the key marks it down for the
+  rest of the review: later reads of it are not tried, and the gap is raised when the
+  review finishes, with what it tried to read. A source that drops (it cannot be reached,
+  times out, limits requests or answers a server error) is left alone for 15 seconds, then
+  one read tries it again; a second drop waits 60 seconds, and a third keeps it out for the
+  rest of the review. Each read that failed only because of a drop is tried once more when
+  the source is back, never a third time. A drop the source came back from is not raised
+  as a question (on 2026-12-09 Mingstreet stopped answering for 18 seconds, and every
+  later Mingstreet read of that review used to be skipped).
+- **Pages with a tool of their own.** Mingstreet answers a `get_feature` read of a page it
+  reads with another tool with `USE_TOOL` and names the tool. When that tool is on
+  QuestionMe's own read list and allowed in your settings, the page is read with it once,
+  keeping the arguments it takes; the first read is logged with where it went. When the
+  tool needs an argument the read did not have, the next plan is told to use it.
 - **Asked once.** Each question has the fingerprint `source:<issue>:<source>` on its target.
   Still open: carried, not asked again. Answered: asked again only after a later review read
   the source without the same problem and it then came back (`Review.sources_read`). An open one whose source

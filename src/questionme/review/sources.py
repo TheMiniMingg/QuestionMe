@@ -678,6 +678,10 @@ class SourceCheck:
         before = len(self.found)
         for call in calls:
             if not call.ok and call.locator not in self._gone:
+                if self.toolbox.brief_drop(call):
+                    # The source dropped for a while and read fine again: not a problem to
+                    # ask the user about (on 2026-12-09 Mingstreet dropped for 18 seconds).
+                    continue
                 self._failed_call(call, own=False)
         self._stale(calls, own=False)
         for f in self.found[before:]:
@@ -711,6 +715,8 @@ class SourceCheck:
     def _failed_call(self, call: ToolCall, *, own: bool) -> None:
         if call.kind not in (ToolKind.FETCH, ToolKind.LIST) or not call.locator:
             return
+        if call.redirected_to is not None and call.redirected_to in self.toolbox.fetched:
+            return  # Mingstreet named the tool for it, and that read worked
         exc = self.toolbox.failures.get(call.ref)
         if isinstance(exc, AlreadyFailedError):
             return  # the same read failed earlier in this review: counted there
