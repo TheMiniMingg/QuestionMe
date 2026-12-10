@@ -39,6 +39,12 @@ ASK_RESERVE = Decimal("0.2")
 #: past the $4 line between checks, and the ask that needed ~$0.78 was refused: 0 questions).
 ASKING_PURPOSES = frozenset({"ask", "sharpen", "self_answer", "clarify"})
 
+#: Provenance of a question written without a model, for a concern the budget left no call
+#: to word (``ModelAsker.plain``). Such a question is not rewritten by a model later either:
+#: it says it was written without one.
+PLAIN_PROVIDER = "questionme"
+PLAIN_MODEL = "no-model"
+
 
 class BudgetMeter:
     """Tracks what one review has spent. Not thread-safe; one meter per running review."""

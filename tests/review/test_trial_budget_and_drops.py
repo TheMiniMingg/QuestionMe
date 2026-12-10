@@ -502,6 +502,24 @@ def test_a_refused_key_is_never_tried_again() -> None:
     assert server.fetched == [A]
 
 
+def test_an_error_the_server_answered_shows_it_is_back() -> None:
+    server, box, clock = _flaky()
+    server.down = True
+    first = asyncio.run(box.fetch(A))
+    server.down = False
+    clock.now += 20
+    server.items = {}
+
+    async def answers_with_an_error(locator: str) -> FetchedItem:
+        server.fetched.append(locator)
+        raise McpToolError(locator, '{"error":{"code":"NOT_FOUND","message":"no such"}}')
+
+    server.fetch = answers_with_an_error  # type: ignore[method-assign]
+    asyncio.run(box.fetch(B))
+    assert "mcp:mingstreet" in box.recovered
+    assert box.brief_drop(first.call)
+
+
 def test_a_drop_it_recovered_from_raises_no_source_question() -> None:
     server, box, clock = _flaky()
     check = SourceCheck(box, [server], now=BUILD)

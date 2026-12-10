@@ -44,7 +44,12 @@ from questionme.connectors.health import (
     classify_error,
     down_key,
 )
-from questionme.connectors.mcp_client import compact_arguments, mcp_locator, parse_mcp_locator
+from questionme.connectors.mcp_client import (
+    McpToolError,
+    compact_arguments,
+    mcp_locator,
+    parse_mcp_locator,
+)
 from questionme.review.adhoc import EVIDENCE_PREFIXES, SOURCE_SUFFIXES
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
@@ -112,7 +117,6 @@ LOCATOR_FORMS: dict[str, tuple[str, ...]] = {
 #: many tools is cut; a call with a wrong argument is told that tool's real ones).
 TOOL_ARGUMENTS_CHARS = 4000
 
-#: Locator schemes of records QuestionMe keeps itself: no connector reads them.
 #: Seconds to wait before one read may try a source again after it dropped (it could not be
 #: reached, timed out, limited requests or answered a server error), for its first and second
 #: drop in a review. A third drop keeps it out for the rest of the review. On 2026-12-09
@@ -120,6 +124,7 @@ TOOL_ARGUMENTS_CHARS = 4000
 #: review was skipped. A key or sign-in it refused is never tried again.
 RECHECK_AFTER_SECONDS: tuple[float, ...] = (15.0, 60.0)
 
+#: Locator schemes of records QuestionMe keeps itself: no connector reads them.
 OWN_RECORD_SCHEMES = frozenset({"decision", "trade", "trades", "trade-source", "user"})
 
 #: A Mingstreet target's name, shown in the plan prompt beside the reads it stands for.
@@ -510,6 +515,9 @@ class ToolBox:
         self.failures[call.ref] = exc
         failure = classify_error(exc, connector=connector)
         if failure is None or not failure.whole_source:
+            if isinstance(exc, McpToolError):
+                # The server answered (with an error about this read): it is reachable.
+                self._read_ok(connector, call.locator or "")
             return False
         key = down_key(connector, call.locator or "")
         if failure.issue is not SourceIssue.UNREADABLE:

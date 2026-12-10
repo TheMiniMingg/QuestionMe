@@ -459,6 +459,21 @@ def test_a_vague_question_is_rewritten_to_name_the_members() -> None:
     assert [s.action for s in rewritten] == [GateAction.REWORKED]
 
 
+def test_a_question_written_without_a_model_is_not_rewritten_by_one() -> None:
+    from questionme.review.budget import PLAIN_MODEL
+
+    ctx, h = make_ctx()
+    sharpener = _Sharpener("Do the sector-growth and iv-rule grade models hide weak results?")
+    plain = q(ctx, h, text=VAGUE)
+    plain = plain.model_copy(
+        update={"provenance": plain.provenance.model_copy(update={"model": PLAIN_MODEL})}
+    )
+    result = screen(ctx, [plain], sharpener=sharpener)
+    [accepted] = result.accepted
+    assert accepted.text == VAGUE
+    assert sharpener.calls == []
+
+
 def test_a_question_that_says_nothing_about_effects_is_sent_for_a_rewrite() -> None:
     ctx, h = make_ctx()
     sharpener = _Sharpener(

@@ -32,7 +32,7 @@ from questionme.present import (
 )
 from questionme.review import adhoc, prompts
 from questionme.review.base import ReviewContext, Verdict, WritingNotes
-from questionme.review.budget import BudgetExhaustedError
+from questionme.review.budget import PLAIN_MODEL, PLAIN_PROVIDER, BudgetExhaustedError
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepError, StepOutput
 from questionme.review.loop import DefaultClarifier
@@ -79,11 +79,6 @@ from questionme.schemas import (
 from questionme.store import Store
 
 log = logging.getLogger(__name__)
-
-#: Provenance of a question written without a model (``ModelAsker.plain``): the review's
-#: budget left no call to word it.
-PLAIN_PROVIDER = "questionme"
-PLAIN_MODEL = "no-model"
 
 SeverityName = Literal["critical", "high", "medium", "low", "info"]
 
