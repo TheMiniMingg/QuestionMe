@@ -32,7 +32,7 @@ from questionme.present import (
 )
 from questionme.review import adhoc, prompts
 from questionme.review.base import ReviewContext, Verdict, WritingNotes
-from questionme.review.budget import BudgetExhaustedError
+from questionme.review.budget import PLAIN_MODEL, PLAIN_PROVIDER, BudgetExhaustedError
 from questionme.review.gate import GateAssessment
 from questionme.review.llm import ModelClient, StepError, StepOutput
 from questionme.review.loop import DefaultClarifier
@@ -65,6 +65,7 @@ from questionme.schemas import (
     QuestionCategory,
     QuestionKind,
     QuestionPoint,
+    QuestionProvenance,
     Review,
     Severity,
     Snapshot,
@@ -1979,6 +1980,99 @@ class ModelAsker:
                 continue
             questions.append(question)
         return questions
+
+    def plain(self, ctx: ReviewContext, h: Hypothesis) -> Question | None:
+        """A question for ``h`` written without a model, for a concern the review's budget
+        left no call to word (see ``ReviewLoop._ask``): its pack check's own question, else
+        plain words around what its tools found, labelled as written without a model.
+        ``None`` when there is nothing it can say in the question's language."""
+        lang = self.language
+        finding = next(
+            (f for f in ctx.findings if f.hypothesis_id == h.id),
+            None,
+        )
+        if h.status is not HypothesisStatus.SUPPORTED:
+            finding = None
+        hint = self.question_hint(h) if self.question_hint else None
+        if hint and readable_in(hint, lang) and hint.rstrip().endswith(("?", "\uff1f")):
+            text = hint
+        elif finding is not None:
+            summary = finding_text(finding, lang).strip()
+            text = (
+                tr_in(
+                    lang,
+                    "Its tools found this: {summary} Is it intended, or does it need work?",
+                    summary=summary,
+                )
+                if readable_in(summary, lang)
+                else tr_in(
+                    lang,
+                    "Its tools found a problem here (see what was checked). Is it intended, "
+                    "or does it need work?",
+                )
+            )
+        elif readable_in(h.statement, lang):
+            text = tr_in(
+                lang,
+                "Its tools could not settle this: {statement} Is it a real problem?",
+                statement=h.statement.strip(),
+            )
+        else:
+            return None
+        premise = ""
+        if not h.evidence_ids:
+            premise = (
+                tr_in(lang, "If this holds: {statement}", statement=h.statement)
+                if readable_in(h.statement, lang)
+                else tr_in(
+                    lang,
+                    "Not checked by its tools: this question rests on a concern they could "
+                    "not check.",
+                )
+            )
+        note = tr_in(
+            lang,
+            "Written without a model: the review's budget ran out before this question could "
+            "be worded, so it uses plain words from what was found.",
+        )
+        pack_refs = list(h.provenance.pack_refs) if h.provenance else []
+        check_id = h.provenance.check_id if h.provenance else None
+        try:
+            return Question(
+                id=Question.make_id(),
+                target_id=ctx.target.id,
+                review_id=ctx.review.id,
+                hypothesis_id=h.id,
+                kind=QuestionKind.SUBSTANTIVE,
+                text=clean(text, 1000),
+                why_it_matters=(
+                    clean(h.stake, 2000)
+                    if readable_in(h.stake, lang)
+                    else tr_in(lang, "It could change a decision that rests on it.")
+                ),
+                what_would_resolve=tr_in(lang, "An answer from you."),
+                categories=question_categories(
+                    h, [], self.check_categories(h) if self.check_categories else [], "substantive"
+                ),
+                domains=h.domains,
+                severity=question_severity(h, None),
+                hypothetical_premise=clean(premise, 2000) or None,
+                evidence_ids=list(h.evidence_ids),
+                checked=[
+                    *checked_items(h, ctx.evidence, finding, language=lang),
+                    CheckedItem(what=note[:1000]),
+                ],
+                why_tools_cannot_answer=self._why_you(h)[:2000],
+                provenance=QuestionProvenance(
+                    provider=PLAIN_PROVIDER,
+                    model=PLAIN_MODEL,
+                    pack_refs=sorted(set(pack_refs)),
+                    check_id=check_id,
+                ),
+            )
+        except ValidationError as exc:
+            log.warning("the plain question for %s is not valid: %s", h.id, exc)
+            return None
 
 
 # --------------------------------------------------------------------------------------

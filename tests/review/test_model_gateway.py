@@ -95,9 +95,9 @@ def test_prompts_name_the_sources_they_carry() -> None:
         gateway = Gateway(store, Settings(default_model=MOCK), {ProviderKind.MOCK: provider})
         complete = gateway.complete
 
-        async def spy(request: Any, *, provider: Any = None, sources: Any = ()) -> Any:
+        async def spy(request: Any, *, provider: Any = None, sources: Any = (), **rest: Any) -> Any:
             seen.append(list(sources))
-            return await complete(request, provider=provider, sources=sources)
+            return await complete(request, provider=provider, sources=sources, **rest)
 
         gateway.complete = spy  # type: ignore[method-assign]
         done, engine, _ = run(store, provider, Settings(default_model=MOCK), gateway)

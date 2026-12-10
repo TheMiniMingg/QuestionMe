@@ -36,6 +36,7 @@ from questionme.config.priorities import Priority, raise_one_step, touched
 from questionme.i18n import CJK, text_units, word_count
 from questionme.review.adhoc import is_ad_hoc_figure
 from questionme.review.base import ReviewContext
+from questionme.review.budget import PLAIN_MODEL
 from questionme.review.gate import GateAssessment
 from questionme.review.untrusted import copied_span, looks_like_instructions
 from questionme.schemas import (
@@ -731,7 +732,12 @@ class QualityGates:
         if not problems:
             return q
         why = "; ".join(problems)
-        if self.sharpener is None or self._sharpened >= MAX_SHARPEN or not self._may_sharpen():
+        if (
+            self.sharpener is None
+            or self._sharpened >= MAX_SHARPEN
+            or not self._may_sharpen()
+            or q.provenance.model == PLAIN_MODEL  # it says no model wrote it
+        ):
             note(QualityGate.SPECIFICITY, GateAction.FLAGGED, q, f"kept as written: {why}")
             return q
         self._sharpened += 1

@@ -322,7 +322,9 @@ Before a review you start in the terminal, a preview shows what it will read, wh
 may question and its estimated cost, and asks first (`--yes` skips it). A review stops at
 your limit per review, after 30 minutes, or after 200 tool calls. When it stops early it
 still writes its questions (a fifth of its money and time is kept for that), but some concerns may go
-unchecked; its row says so.
+unchecked; its row says so. If that fifth cannot pay for wording them all, the rest get plain
+questions written without a model, marked "Written without a model". If a source stops
+answering for a moment, the review waits a little and tries it again rather than skipping it.
 
 You decide what a review may look at: `--domain` and `--skip-domain` limit the topics,
 `--only` and `--skip` the files, for one review or, under Settings › How reviews run, for all
@@ -920,7 +922,7 @@ questionme scan --json               # 列表，供脚本使用
 
 在第 1 步之前，**数据源检查**会先试读这次评审需要的内容，不使用模型，也不花钱。如果某个数据源连不上、不接受密钥或登录、未获允许，或者它的行情数据缺了一个完整的交易时段，这就成为评审的第一个问题：“我无法读取 X，所以 Y 没有得到检查”，并附上修复方法。如果评审对象本身一点都读不到，评审会在询问任何模型之前就停止。交易来源也会这样检查（比如模拟交易密钥用在了实盘的 Webull 来源上）。已经问过、仍未处理的情况不会重复提问；数据源恢复正常后，对应的问题会标为可能已解决。
 
-在终端里发起评审之前，会先预览要读取的内容、可以提问的领域和预计花费，等你确认（`--yes` 跳过这一步）。一次评审在达到单次评审上限、30 分钟或 200 次工具调用时停止。提前停止时，它仍会写出问题（预算和时间的五分之一专门留作这一步），但有些疑点可能没来得及核实；那一行会写明原因。
+在终端里发起评审之前，会先预览要读取的内容、可以提问的领域和预计花费，等你确认（`--yes` 跳过这一步）。一次评审在达到单次评审上限、30 分钟或 200 次工具调用时停止。提前停止时，它仍会写出问题（预算和时间的五分之一专门留作这一步），但有些疑点可能没来得及核实；那一行会写明原因。如果这五分之一不够把所有问题都写好措辞，其余的会不使用模型、直接写成问题，并标明“未使用模型撰写”。如果某个来源短暂没有响应，评审会稍等一下再试，而不是跳过它。
 
 评审可以看什么由你决定：`--domain` 和 `--skip-domain` 限定领域，`--only` 和 `--skip` 限定文件，可以只用于一次评审，也可以在“设置”›“评审方式”里用于所有评审。
 
@@ -1211,7 +1213,7 @@ questionme trades check
         "watching paragraph:83 paragraph:77 bullets:74+64+84 paragraph:82 bullets:89+98 paragraph:446 paragraph:370 paragraph:143 note:212",
         "scan paragraph:307 paragraph:130 bullets:72+33+164+59+70+189 paragraph:762 paragraph:349 paragraph:16 code:300 paragraph:143",
         "questions heading:21 bullets:40+173+126+79+49+376+354+275 paragraph:240 heading:9 table:6+11+15/26+40+25/23+31+27/15+41+27/5+21+28/7+77+43/6+46+40 paragraph:329 heading:30 bullets:178+78+173+866+239",
-        "reviews paragraph:64 numbered:105+151+252+94+161 paragraph:636 paragraph:402 paragraph:189",
+        "reviews paragraph:64 numbered:105+151+252+94+161 paragraph:636 paragraph:649 paragraph:189",
         "exams paragraph:292 paragraph:345 bullets:256+309+208 paragraph:335",
         "costs paragraph:203 heading:16 bullets:64+165+117+118 heading:25 paragraph:145 table:5+9+9/31+3+32/21+2+30/15+2+28/21+2+43/23+2+39 paragraph:296 heading:25 paragraph:127 table:35+10+31+11/26+8+9+19/28+14+9+25/32+14+8+19/39+14+9+11/24+2+2+2 paragraph:365 heading:25 bullets:160+348+139",
         "background paragraph:334 table:3+22+12/32+16+60/29+15+65/14+18+68/23+14+78/11+28+77 paragraph:396 paragraph:327 paragraph:89",
@@ -1234,7 +1236,7 @@ questionme trades check
         "watching paragraph:55 paragraph:36 bullets:40+40+49 paragraph:33 bullets:36+36 paragraph:163 paragraph:146 paragraph:51 note:89",
         "scan paragraph:138 paragraph:61 bullets:30+21+80+24+34+79 paragraph:283 paragraph:149 paragraph:5 code:224 paragraph:73",
         "questions heading:8 bullets:17+66+53+37+24+135+148+92 paragraph:89 heading:2 table:2+5+4/10+11+25/10+13+27/5+17+27/4+6+28/2+27+43/2+15+40 paragraph:151 heading:11 bullets:60+37+68+366+84",
-        "reviews paragraph:24 numbered:44+49+87+36+66 paragraph:242 paragraph:145 paragraph:104",
+        "reviews paragraph:24 numbered:44+49+87+36+66 paragraph:242 paragraph:225 paragraph:104",
         "exams paragraph:115 paragraph:130 bullets:170+139+122 paragraph:176",
         "costs paragraph:73 heading:6 bullets:30+60+65+58 heading:9 paragraph:50 table:2+3+4/8+3+32/8+2+30/6+2+28/6+2+43/9+2+39 paragraph:135 heading:6 paragraph:61 table:21+4+8+8/25+7+5+9/27+13+5+11/31+13+4+9/38+13+5+7/10+2+2+2 paragraph:167 heading:7 bullets:92+203+68",
         "background paragraph:146 table:2+8+3/12+7+20/9+9+29/2+9+32/6+12+27/4+17+26 paragraph:147 paragraph:167 paragraph:24",

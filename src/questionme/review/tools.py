@@ -23,7 +23,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -44,7 +44,12 @@ from questionme.connectors.health import (
     classify_error,
     down_key,
 )
-from questionme.connectors.mcp_client import compact_arguments, mcp_locator, parse_mcp_locator
+from questionme.connectors.mcp_client import (
+    McpToolError,
+    compact_arguments,
+    mcp_locator,
+    parse_mcp_locator,
+)
 from questionme.review.adhoc import EVIDENCE_PREFIXES, SOURCE_SUFFIXES
 from questionme.review.budget import BudgetMeter
 from questionme.sandbox import model_code as model_code_mod
@@ -60,6 +65,7 @@ from questionme.schemas import (
     EvidenceStatus,
     JSONValue,
     QMModel,
+    SourceIssue,
     SourceKind,
     SourceRef,
     Target,
@@ -110,6 +116,13 @@ LOCATOR_FORMS: dict[str, tuple[str, ...]] = {
 #: Characters of an MCP server's tool arguments shown in the tool list, at most (a server with
 #: many tools is cut; a call with a wrong argument is told that tool's real ones).
 TOOL_ARGUMENTS_CHARS = 4000
+
+#: Seconds to wait before one read may try a source again after it dropped (it could not be
+#: reached, timed out, limited requests or answered a server error), for its first and second
+#: drop in a review. A third drop keeps it out for the rest of the review. On 2026-12-09
+#: Mingstreet stopped answering for 18 seconds and every later Mingstreet read of that
+#: review was skipped. A key or sign-in it refused is never tried again.
+RECHECK_AFTER_SECONDS: tuple[float, ...] = (15.0, 60.0)
 
 #: Locator schemes of records QuestionMe keeps itself: no connector reads them.
 OWN_RECORD_SCHEMES = frozenset({"decision", "trade", "trades", "trade-source", "user"})
@@ -212,7 +225,11 @@ class ToolCall(QMModel):
     unreadable record about 50 times, paying for a plan around each)."""
     asked_as: str | None = None
     """When the plan named a Mingstreet target (``mingstreet:position/AMD``) instead of a
-    read: that name. ``locator`` is then the read it stands for."""
+    read: that name. ``locator`` is then the read it stands for. Also the read Mingstreet
+    answered with ``USE_TOOL``, when this call is the read with the tool it named."""
+    redirected_to: str | None = None
+    """For a read Mingstreet answered with ``USE_TOOL`` (the page has a tool of its own):
+    the ref of the read QuestionMe made with that tool instead."""
 
     @property
     def ref(self) -> str:
@@ -255,6 +272,7 @@ class ToolBox:
         meter: BudgetMeter | None = None,
         model_code: bool = False,
         copies: BlobStore | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         for connector in connectors:
             bad = write_like_methods(connector)
@@ -292,7 +310,21 @@ class ToolBox:
         """Source (a connector's name; one website, ``web:<host>``, for the web reader) ->
         why it failed as a whole (it cannot be reached, it refused the key or sign-in, its
         key is not stored). Later reads from it in this review are not tried again: each
-        would wait and fail the same way."""
+        would wait and fail the same way, until it may be tried again (see ``_recheck_at``)."""
+        self._clock = clock
+        self._recheck_at: dict[str, float] = {}
+        """Source in ``down`` that dropped (rather than refusing a key) -> when one read may
+        try it again. A source in ``down`` without one stays out for the rest of the review."""
+        self._drops: dict[str, int] = {}
+        """Source -> how many times it dropped in this review."""
+        self._dropped_calls: dict[str, str] = {}
+        """``tool:<call id>`` of a read that failed, or was not tried, while its source was
+        dropped -> that source."""
+        self._dropped_reads: set[tuple[ToolKind, str]] = set()
+        """Reads that failed only because their source dropped: tried once more when it is
+        back, and only once (a second failure is a failure like any other)."""
+        self.recovered: dict[str, str] = {}
+        """Source -> why it had dropped, for a source that dropped and then read fine again."""
 
     # -- discovery ----------------------------------------------------------------------
 
@@ -451,11 +483,12 @@ class ToolBox:
         if (failed := self._failed_reads.get((ToolKind.LIST, key))) is not None:
             return self._failed_again(call, failed)
         connector = self.connector_for(locator)
-        if connector is not None and down_key(connector.name, locator) in self.down:
+        if connector is not None and self._held_out(connector.name, locator):
             return self._not_tried(call, connector.name)
         self._charge()
         started = time.monotonic()
         result = ToolOutcome(call=call)
+        dropped = False
         if connector is None:
             call.error = self._unreadable(locator)
         else:
@@ -465,21 +498,74 @@ class ToolBox:
                 call.listed = list(result.items[:LISTED_KEPT])
                 call.ok = True
                 self._listings[key] = (call, list(result.items), limit)
+                self._read_ok(connector.name, locator)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
-                self._failed(call, connector.name, exc)
+                dropped = self._failed(call, connector.name, exc)
         if not call.ok:
-            self._failed_reads.setdefault((ToolKind.LIST, key), call)
+            self._keep_failure((ToolKind.LIST, key), call, dropped=dropped)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
         return result
 
-    def _failed(self, call: ToolCall, connector: str, exc: BaseException) -> None:
-        """Keep what a read raised; a source that failed as a whole is not called again."""
+    def _failed(self, call: ToolCall, connector: str, exc: BaseException) -> bool:
+        """Keep what a read raised. A source that failed as a whole is not called again: for
+        the rest of the review when it refused the key or sign-in, and until a short wait has
+        passed when it dropped (see :data:`RECHECK_AFTER_SECONDS`). True when it dropped."""
         self.failures[call.ref] = exc
         failure = classify_error(exc, connector=connector)
-        if failure is not None and failure.whole_source:
-            self.down.setdefault(down_key(connector, call.locator or ""), failure.reason)
+        if failure is None or not failure.whole_source:
+            if isinstance(exc, McpToolError):
+                # The server answered (with an error about this read): it is reachable.
+                self._read_ok(connector, call.locator or "")
+            return False
+        key = down_key(connector, call.locator or "")
+        if failure.issue is not SourceIssue.UNREADABLE:
+            if key in self._recheck_at or key not in self.down:
+                self.down[key] = failure.reason  # a refused key outranks an earlier drop
+            self._recheck_at.pop(key, None)
+            return False
+        drops = self._drops[key] = self._drops.get(key, 0) + 1
+        self.down.setdefault(key, failure.reason)
+        self.recovered.pop(key, None)
+        if drops <= len(RECHECK_AFTER_SECONDS):
+            self._recheck_at[key] = self._clock() + RECHECK_AFTER_SECONDS[drops - 1]
+        else:
+            self._recheck_at.pop(key, None)
+            log.info("%s dropped %d times in this review; not tried again", key, drops)
+        self._dropped_calls[call.ref] = key
+        return True
+
+    def _held_out(self, connector: str, locator: str) -> bool:
+        """True while ``locator``'s source is down: for good after a refused key, or until
+        its wait has passed after a drop (then one read tries it again)."""
+        key = down_key(connector, locator)
+        if key not in self.down:
+            return False
+        at = self._recheck_at.get(key)
+        return at is None or self._clock() < at
+
+    def _read_ok(self, connector: str, locator: str) -> None:
+        """A read worked: a source that had dropped is back."""
+        key = down_key(connector, locator)
+        if key in self.down and key in self._recheck_at:
+            self.recovered[key] = self.down.pop(key)
+            del self._recheck_at[key]
+            log.info("%s answers again", key)
+
+    def _keep_failure(self, read: tuple[ToolKind, str], call: ToolCall, *, dropped: bool) -> None:
+        """Remember a failed read so a repeat fails at once, except a first failure caused
+        only by its source dropping: that read is tried once more when the source is back."""
+        if dropped and read not in self._dropped_reads:
+            self._dropped_reads.add(read)
+            return
+        self._failed_reads.setdefault(read, call)
+
+    def brief_drop(self, call: ToolCall) -> bool:
+        """True when ``call`` failed, or was not tried, only because its source dropped for a
+        while, and the source read fine again afterwards (and is not down now)."""
+        key = self._dropped_calls.get(call.ref)
+        return key is not None and key in self.recovered and key not in self.down
 
     def _failed_again(self, call: ToolCall, first: ToolCall) -> ToolOutcome:
         """A read this review already tried, and that failed: it fails again at once, with
@@ -512,6 +598,8 @@ class ToolBox:
         once, not charged (nothing was read)."""
         key = down_key(connector, call.locator or "")
         exc = SourceDownError(key, self.down[key])
+        if key in self._recheck_at:
+            self._dropped_calls[call.ref] = key
         call.connector = connector
         call.error = str(exc)
         self.failures[call.ref] = exc
@@ -539,7 +627,9 @@ class ToolBox:
         self.calls.append(call)
         return ToolOutcome(call=call, items=items)
 
-    async def fetch(self, locator: str, *, focus: Sequence[str] = ()) -> ToolOutcome:
+    async def fetch(
+        self, locator: str, *, focus: Sequence[str] = (), _instead_of: str | None = None
+    ) -> ToolOutcome:
         """Read one item. ``focus``: paths into it (``data.results.rows[0]``) whose parts the
         evidence keeps, instead of the start of the item, when the item is too large to
         show whole.
@@ -548,7 +638,7 @@ class ToolBox:
         locator this review already read hands back that copy, so every part of the review
         sees the same data and a repeat costs nothing."""
         kept_focus = [str(p)[:300] for p in focus][:MAX_LOGGED_FOCUS]
-        asked_as: str | None = None
+        asked_as: str | None = _instead_of
         target = self._target_name(locator)
         if target is not None:
             asked_as, locator = locator, mingstreet.target_read(target)
@@ -572,11 +662,12 @@ class ToolBox:
         if (failed := self._failed_reads.get((ToolKind.FETCH, _same_read(locator)))) is not None:
             return self._failed_again(call, failed)
         connector = self.connector_for(locator)
-        if connector is not None and down_key(connector.name, locator) in self.down:
+        if connector is not None and self._held_out(connector.name, locator):
             return self._not_tried(call, connector.name)
         self._charge()
         started = time.monotonic()
         result = ToolOutcome(call=call)
+        dropped = False
         if connector is None:
             call.error = (
                 f"no connector can read {locator}, the read {asked_as} stands for: Mingstreet "
@@ -614,14 +705,49 @@ class ToolBox:
                 if text:
                     self.untrusted_texts.append(text)
                 self._keep_copy(locator, item)
+                self._read_ok(connector.name, locator)
             except Exception as exc:  # one broken call must not fail the whole review
                 call.error = f"{type(exc).__name__}: {exc}"
-                self._failed(call, connector.name, exc)
-        if not call.ok:
-            self._failed_reads.setdefault((ToolKind.FETCH, _same_read(locator)), call)
+                dropped = self._failed(call, connector.name, exc)
         call.duration_ms = int((time.monotonic() - started) * 1000)
         self.calls.append(call)
+        if not call.ok and connector is not None and _instead_of is None:
+            instead = await self._read_named_tool(connector, call, kept_focus)
+            if instead is not None:
+                return instead
+        if not call.ok:
+            self._keep_failure((ToolKind.FETCH, _same_read(locator)), call, dropped=dropped)
         return result
+
+    async def _read_named_tool(
+        self, connector: Connector, call: ToolCall, focus: Sequence[str]
+    ) -> ToolOutcome | None:
+        """Mingstreet answered ``call`` with ``USE_TOOL`` (the page has a tool of its own) and
+        named a read tool: read it with that tool, once, instead of leaving the review to
+        plan around the error (each plan pays a model call; 3 such reads on 2026-12-09)."""
+        if connector.name != f"mcp:{mingstreet.SERVER_NAME}" or not call.locator:
+            return None
+        tool = mingstreet.named_tool(self.failures.get(call.ref))
+        if tool is None or tool not in getattr(connector, "allowed_tools", ()):
+            return None
+        schemas = getattr(connector, "tool_schemas", None) or {}
+        instead = mingstreet.redirected_read(call.locator, tool, schemas.get(tool))
+        if instead is None:
+            call.error = (
+                f"{call.error} Mingstreet reads this with {tool}: plan a {tool} read instead"
+            )[:2000]
+            return None
+        outcome = await self.fetch(instead, focus=focus, _instead_of=call.locator)
+        call.redirected_to = outcome.call.ref
+        call.error = (
+            f"{call.error} Mingstreet reads this with {tool}; QuestionMe read {instead} "
+            f"instead ({outcome.call.ref}{'' if outcome.call.ok else ', which failed too'})"
+        )[:2000]
+        if not outcome.call.ok:
+            return None
+        # A repeat of the first read hands back this copy.
+        self._reads[_same_read(call.locator)] = outcome.call
+        return outcome
 
     def _keep_copy(self, locator: str, item: FetchedItem) -> None:
         """Save what was read (secrets already removed). A copy that cannot be written only

@@ -127,6 +127,7 @@ def review_log(store: Store, review_id: str) -> dict[str, Any]:
             "held_back": [clean(str(t), 1000) for t in report.get("held_question_texts") or []],
             "unanswerable": report.get("unanswerable") or {},
             "unwritten": report.get("unwritten") or {},
+            "plain_written": report.get("plain_written") or {},
             "presentations_dropped": report.get("presentations_dropped") or {},
             "tested_first": report.get("tested_first") or {},
             "step_failures": report.get("step_failures") or [],
@@ -238,6 +239,10 @@ def log_lines(log: dict[str, Any]) -> list[str]:
         ),
         ("unanswerable", tr("Could not be answered by any tool:")),
         ("unwritten", tr("No question could be written:")),
+        (
+            "plain_written",
+            tr("Written without a model (the budget ran out before they could be worded):"),
+        ),
         ("presentations_dropped", tr("Chart, table or other format refused:")),
     ):
         rows = log.get(key) or {}

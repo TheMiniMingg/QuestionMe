@@ -414,7 +414,7 @@ def _scrubbed(q: AskedQuestion, copies: Path) -> AskedQuestion:
 
 def _asked(q: Any, project: Path) -> AskedQuestion:
     model = q.provenance.model if q.provenance is not None else ""
-    made_by = model if model in ("pack-check", "source-check") else "model"
+    made_by = model if model in ("pack-check", "source-check", "no-model") else "model"
     points = [
         p
         for p in (_relative_point(pt.locator, project, pt.lines) for pt in q.points)

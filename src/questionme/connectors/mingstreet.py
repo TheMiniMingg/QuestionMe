@@ -267,6 +267,61 @@ def left_the_list(error: BaseException) -> bool:
     return isinstance(error, McpToolError) and error.code == "NOT_FOUND"
 
 
+#: The tool a ``USE_TOOL`` answer names: ``Read "update-checker" with get_data_health.``
+_NAMED_TOOL = re.compile(r"\bwith ([a-z][a-z0-9_]{1,60})\b")
+
+
+def named_tool(error: BaseException | None) -> str | None:
+    """The read tool Mingstreet names when it answers a read with ``USE_TOOL`` (a page that
+    has a tool of its own, read with ``get_feature``), when it is one of :data:`READ_TOOLS`.
+    The trial of 2026-12-09 made three such reads; each answer named the right tool.
+
+    The server's text is untrusted: only a name on QuestionMe's own list is taken, and it
+    is only used to choose a read the review could have planned itself."""
+    import json
+
+    from questionme.connectors.health import AlreadyFailedError
+    from questionme.connectors.mcp_client import McpToolError
+
+    if isinstance(error, AlreadyFailedError) and error.first is not None:
+        error = error.first
+    if not isinstance(error, McpToolError) or error.code != "USE_TOOL":
+        return None
+    try:
+        data = json.loads(error.detail)
+    except ValueError:
+        return None
+    found = data.get("error") if isinstance(data, dict) else None
+    message = found.get("message") if isinstance(found, dict) else None
+    if not isinstance(message, str):
+        return None
+    match = _NAMED_TOOL.search(message[:300])
+    if match is None or match.group(1) not in READ_TOOLS:
+        return None
+    return match.group(1)
+
+
+def redirected_read(locator: str, tool: str, schema: dict[str, object] | None) -> str | None:
+    """``locator`` read with ``tool`` instead: the arguments ``tool`` takes are kept and
+    the rest dropped. ``None`` when ``tool`` needs an argument the read did not have, when
+    its arguments are not known, or when it is the tool already used."""
+    from questionme.connectors.mcp_client import parse_mcp_locator
+
+    try:
+        loc = parse_mcp_locator(locator)
+    except (ValueError, AccessDeniedError):
+        return None
+    if loc.server != SERVER_NAME or loc.tool is None or loc.tool == tool or schema is None:
+        return None
+    properties = schema.get("properties")
+    names = set(properties) if isinstance(properties, dict) else set()
+    kept = {k: v for k, v in (loc.arguments or {}).items() if k in names}
+    required = schema.get("required")
+    if isinstance(required, list) and any(r not in kept for r in required):
+        return None
+    return mcp_locator(SERVER_NAME, tool, kept or None)
+
+
 @dataclass
 class ReadPlan:
     """Locators to snapshot, plus items already read while making the plan."""

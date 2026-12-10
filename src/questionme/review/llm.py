@@ -18,6 +18,7 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -34,10 +35,10 @@ from questionme.models.base import (
     ModelResponse,
     cost_record_for,
 )
-from questionme.models.client import REVIEW_SCOPE, SpendCapError
+from questionme.models.client import INVESTIGATING_SCOPE, REVIEW_SCOPE, SpendCapError
 from questionme.models.client import ModelClient as Gateway
 from questionme.models.errors import ModelTransportError
-from questionme.review.budget import BudgetExhaustedError, BudgetMeter
+from questionme.review.budget import ASKING_PURPOSES, BudgetExhaustedError, BudgetMeter
 from questionme.schemas import BudgetUsage, CostRecord, QuestionProvenance, content_hash
 from questionme.store import Store
 
@@ -196,6 +197,10 @@ class ModelClient:
     ) -> ModelResponse:
         if self.meter is not None:
             self.meter.ensure_model_available()
+            if purpose not in ASKING_PURPOSES:
+                # Investigating stops at the share kept for asking, checked before every
+                # call and not only between concerns (one concern's calls once ran past it).
+                self.meter.ensure_loop_available()
         route = self.route(purpose)
         request = ModelRequest(
             model=route.model,
@@ -231,10 +236,13 @@ class ModelClient:
     ) -> ModelResponse:
         assert self.gateway is not None
         sources = sorted(set(self.sources())) if self.sources is not None else []
+        hold_back = self._hold_back(purpose)
         try:
-            request = self.gateway.fit_to_review_budget(request, provider=route.provider_kind)
+            request = self.gateway.fit_to_review_budget(
+                request, provider=route.provider_kind, hold_back=hold_back
+            )
             call = await self.gateway.complete(
-                request, provider=route.provider_kind, sources=sources
+                request, provider=route.provider_kind, sources=sources, hold_back=hold_back
             )
         except SpendCapError as exc:
             # A user spend cap stops the review the same way its own budget does: nothing
@@ -242,7 +250,7 @@ class ModelClient:
             # The review's own cap only ends the investigating: asking may still fit in
             # what is left (it is fitted to it, see ``fit_to_review_budget``).
             if self.meter is not None:
-                if exc.scope == REVIEW_SCOPE:
+                if exc.scope in (REVIEW_SCOPE, INVESTIGATING_SCOPE):
                     self.meter.stop_investigating(str(exc))
                 else:
                     self.meter.halt(str(exc))
@@ -261,6 +269,13 @@ class ModelClient:
         if self.meter is not None:
             self.meter.charge_cost(call.total_cost_usd)
         return call.response
+
+    def _hold_back(self, purpose: str) -> Decimal:
+        """What a ``purpose`` call may not spend of the review's budget: the share kept for
+        asking, unless the call is one of the asking steps."""
+        if self.meter is None or purpose in ASKING_PURPOSES:
+            return Decimal(0)
+        return self.meter.ask_reserve_usd
 
     def _charge_earlier_tries(self, records: Iterable[CostRecord]) -> None:
         """Tries that failed part-way were recorded as estimates: the meter counts them."""

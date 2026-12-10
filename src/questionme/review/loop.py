@@ -266,6 +266,9 @@ class LoopReport(QMModel):
     validate). The review went on without them and says so in its ``error``."""
     unwritten: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> why no question could be written for it."""
+    plain_written: dict[str, str] = Field(default_factory=dict)
+    """Hypothesis id -> why its question was written without a model (the budget left no
+    call for it): plain wording from what its tools found, labelled as such."""
     tested_first: dict[str, str] = Field(default_factory=dict)
     """Hypothesis id -> tested calculations offered in place of code its plan wrote, and
     whether the next plan used them (tested calculations come first; code is computed ad
@@ -987,26 +990,57 @@ class ReviewLoop:
         Every question is written in one call, so a refusal, an answer cut off at its length
         limit or a full context window (often caused by one concern, or by how many there are)
         lost them all. A failed call is tried again in halves, and a concern the model skipped
-        is asked once more on its own, within :data:`ASK_RETRIES` extra calls. What still has
-        no question is recorded (``LoopReport.unwritten``) and named in the review's result.
+        is asked once more on its own, within :data:`ASK_RETRIES` extra calls.
+
+        Concerns are asked most severe first. A call the budget refuses (refused before it is
+        sent, so it costs nothing) is tried again in halves down to one concern at a time, as a
+        smaller prompt may fit what is left. A concern no call could be afforded for still gets
+        a plain question written without a model from what its tools found
+        (``LoopReport.plain_written``): on 2026-12-09 a review that found 14 concerns ended with
+        none asked. What still has no question is recorded (``LoopReport.unwritten``) and named
+        in the review's result.
         """
         assert self.report is not None
         asker = self.engine.asker
-        batches = [list(hypotheses)]
+        batches = [by_stake(hypotheses)]
         retries = 0
         retried_skips = False
+        refusals = 0
+        refused: BudgetExhaustedError | None = None
         out: list[Question] = []
+        unaffordable: list[Hypothesis] = []
         while batches:
             batch = batches.pop(0)
             try:
                 got = await asker.ask(ctx, batch)
             except BudgetExhaustedError as exc:
-                self._step_failed(N_("writing questions"), exc)
-                for h in [h for b in [batch, *batches] for h in b]:
+                refusals += 1
+                refused = exc
+                if (
+                    len(batch) > 1
+                    and self.engine.meter.halted is None
+                    and refusals <= 2 * len(hypotheses)
+                ):
+                    log.info("writing %d questions does not fit the budget; halves", len(batch))
+                    half = len(batch) // 2
+                    batches[:0] = [batch[:half], batch[half:]]
+                    continue
+                for h in batch:
                     self.report.unwritten[h.id] = tr(
                         "the budget ran out first: {error}", error=exc
                     )[:500]
-                break
+                unaffordable += batch
+                if self.engine.meter.halted is not None:
+                    # A spend cap from settings: nothing more may be spent, so no smaller
+                    # call is tried; the rest get plain questions too.
+                    for b in batches:
+                        for h in b:
+                            self.report.unwritten[h.id] = tr(
+                                "the budget ran out first: {error}", error=exc
+                            )[:500]
+                        unaffordable += b
+                    batches = []
+                continue
             except StepError as exc:
                 if len(batch) > 1 and retries + 2 <= ASK_RETRIES:
                     retries += 2
@@ -1033,6 +1067,30 @@ class ReviewLoop:
                 continue
             for h in skipped:
                 self.report.unwritten[h.id] = tr("the model wrote no question for it")
+        out += self._plain_questions(ctx, unaffordable)
+        if refused is not None and any(h.id in self.report.unwritten for h in unaffordable):
+            self._step_failed(N_("writing questions"), refused)
+        return out
+
+    def _plain_questions(
+        self, ctx: ReviewContext, hypotheses: Sequence[Hypothesis]
+    ) -> list[Question]:
+        """Questions written without a model for concerns the budget left no call for."""
+        assert self.report is not None
+        plain = getattr(self.engine.asker, "plain", None)
+        if not callable(plain):
+            return []
+        out: list[Question] = []
+        for h in hypotheses:
+            try:
+                q = plain(ctx, h)
+            except Exception:  # a plain question is a fallback: it never fails the review
+                log.exception("plain question for %s failed", h.id)
+                continue
+            if not isinstance(q, Question):
+                continue
+            out.append(q)
+            self.report.plain_written[h.id] = self.report.unwritten.pop(h.id, "")
         return out
 
     def _target_unread(self, ctx: ReviewContext) -> bool:
@@ -1054,6 +1112,7 @@ class ReviewLoop:
             not self.report.step_failures
             and not self.report.unwritten
             and not self.report.wording_refused
+            and not self.report.plain_written
             and not unread
         ):
             return None
@@ -1086,6 +1145,15 @@ class ReviewLoop:
                     ),
                 )
             )
+        plain = [h for h in ctx.hypotheses if h.id in self.report.plain_written]
+        if plain:
+            parts.append(
+                tr(
+                    "its budget ran out before {count} question(s) could be worded, so they "
+                    "were written without a model, in plain words from what it found",
+                    count=len(plain),
+                )
+            )
         refused = [
             h
             for h in by_stake(ctx.hypotheses)
@@ -1105,7 +1173,12 @@ class ReviewLoop:
                     ),
                 )
             )
-        if not parts and not self.report.step_failures and not self.report.unwritten:
+        if (
+            not parts
+            and not self.report.step_failures
+            and not self.report.unwritten
+            and not self.report.plain_written
+        ):
             return None  # every refused one is a minor concern or got a question after all
         if not parts:
             parts.append(
@@ -1114,6 +1187,8 @@ class ReviewLoop:
         failed = item_sep().join(self.report.step_failures[:3]) or (
             tr("the model wrote no question")
             if self.report.unwritten
+            else tr("the review's budget ran out before its questions were worded")
+            if self.report.plain_written
             else tr("the numbers check refused the question's wording")
             if self.report.wording_refused
             else tr(
